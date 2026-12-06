@@ -1,1 +1,99 @@
-# plumbing-planner
+# DWV framing planner
+
+A browser tool for laying out a residential drain-waste-vent run through wood joists and studs. It is aimed at the choice that costs the most time on a remodel: **which route drills the fewest holes and still drains and vents**.
+
+The sample is a hall-bath wet wall. The studs and the joists are on grids 4 inches apart. A 2 inch washer drain falls through the joists with **0.30 inch left** in the bore window. Its vent crosses back over that drain under the joists with **0.30 inch** between the outsides, then rises in the wall. Lavatories leave both faces of the wall, a water closet turns down in the joist bay, and a tub offsets through one joist into a wye on the stack.
+
+This is layout guidance. It is not a code ruling and it is not an engineering stamp.
+
+## Run it
+
+```bash
+npm install
+npm test
+npm run dev
+```
+
+Open the URL Vite prints. The sample project loads on its own.
+
+- **Save locally** writes the project to `localStorage`.
+- **Export JSON** / **Import** move a project between browsers.
+- The optional save server is separate. The app works with it turned off.
+
+```bash
+npm run server
+```
+
+That listens on `127.0.0.1:8787`. Start Vite with `VITE_SAVE_API=http://127.0.0.1:8787` and **Save to server** will POST the project. Saved files land in `server/data/`, which is gitignored.
+
+`npm run build` typechecks and writes `dist/`.
+
+## What the screen is for
+
+**Route scores.** For each fixture run the planner tries a few polylines: the route you drew, a path through the studs, a path under the joists, and a detour across extra bays. The score is holes first, then fittings, then pipe length. A route with a hard failure ranks behind a route that passes. The recommended path is drawn dashed when it is not the one you drew.
+
+**Slope budget.** Each horizontal drain is checked against the vertical room it has. On a joist bore that room is the solid-sawn window: 2 inches off the top and the bottom, with the hole diameter included. The spare is that window minus the fall the slope requires. The washer line is the tight one.
+
+**Crossings.** Pipes that pass near each other are checked with the real outside diameter. Closer than 1/4 inch is a warning past the layout allowance; an overlap fails. A branch that ends on another pipe is a joint, not a crossing. Vents are also checked for grade back toward the drain, and for a horizontal offset below 6 inches over the flood rim.
+
+**Hole schedule and parts.** Every bore lists its member, diameter (pipe OD plus 1/8 inch), offset, and the wood left at the edges. The parts list counts fittings and cut length. Prices are a PVC shelf reference. See below.
+
+The 3D view colors bores green, amber, or red, and marks a tight crossing in magenta. Fittings are spheres at the center of the turn. The molded shape of a tee or a bend is not drawn; the schedule uses catalog center-to-end lengths.
+
+## Checks
+
+Rules are small functions. Each hit carries an id, the profiles it applies to, a section number, pass / warn / fail, and a paraphrase. The section citation is a number only. The text is not copied from a code book.
+
+The default profile is the **2021 Uniform Plumbing Code as adopted in Washington** (WAC 51-56, effective March 15, 2024). An IRC / IPC profile is included for slope, fittings, and trap-arm distance. Where that profile reuses a UPC table, the hit is marked unverified.
+
+Plumbing checks in this build:
+
+- Minimum slope. UPC keeps 1/4 inch per foot. Only 4 inch and larger may drop to 1/8 inch per foot when 1/4 is impractical and the authority agrees. A 3 inch line at 1/8 inch per foot fails on the Washington profile.
+- Drainage fixture units against the horizontal and vertical caps used here, including the note that a 2 inch drain does not take a water closet.
+- Trap arm length, measured along the pipe from the start of the run to the vent connection. A water closet uses the 6 foot limit.
+- Which fitting the turn is. A sanitary tee is for a horizontal branch into a vertical barrel. A single 90 on a flat drain fails. Vertical into horizontal prefers a wye or a combo; a long-sweep 90 stays a warning because that section does not name it. The water closet uses a closet bend.
+- Vent grade (the vent may not fall as you walk away from the drain) and the low horizontal offset.
+- Vent size: at least 1-1/4 inch and at least half the drain it serves.
+
+Framing checks are separate and run on both profiles. They follow the residential boring rules: solid-sawn joist holes at most one-third of the depth and at least 2 inches from the edges and from each other; stud bores at most 60 percent of the depth and at least 5/8 inch from the edge, with a warning over 40 percent on a bearing stud; a plate hole wider than the plate fails, and a hole past half the plate width warns that a tie is needed. I-joists are not given the solid-sawn limits. Their holes belong to the manufacturer's chart.
+
+`ExplainRequest` on each hit is the slot a later explainer could fill. Nothing in this build calls a model.
+
+## Where the numbers come from
+
+Checked 2026-12-06 unless noted.
+
+| What | Source |
+| --- | --- |
+| Fitting center-to-end, socket depth, OD | Charlotte Pipe *Plastic Pipe and Fittings* DC-DWV609, updated April 7, 2026. https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf |
+| Pipe OD | Same catalog, ASTM D2665 dimensions: 1-1/4 = 1.660, 1-1/2 = 1.900, 2 = 2.375, 3 = 3.500, 4 = 4.500 |
+| Socket depth | Coupling part 100: (overall length − stop-to-stop gap) / 2 |
+| Dressed lumber | Nominal 2x sizes used in the trade (1.5 × 3.5, 1.5 × 5.5, 1.5 × 7.25, 1.5 × 9.25, 1.5 × 11.25). The PS 20 PDF was not re-opened for this build. |
+| Washington plumbing | 2021 UPC via WAC 51-56. Chapters 5, 12, and 14 are not adopted. The DFU, slope, fitting, and trap-arm sections used here were not amended in the WAC text that was checked. |
+| UPC tables | Table 702.1 fixture units, Table 703.2 pipe capacity, Table 1002.2 trap arm, sections 706 and 905, section 708.1 slope. Read from public postings of the UPC, not copied here. |
+| Joist and stud boring | IRC R502.8.1 and R602.6 / R602.6.1. Washington residential framing follows the IRC even though the plumbing is the UPC. |
+| Prices | Home Depot search snippets for PVC fittings, dated 2026-12-06. Product pages were not confirmed. Every price is `unverified`. ABS was not priced. Pipe sticks are not priced. The subtotal is a PVC reference only. |
+
+NIBCO and Mueller / Streamline dimension sheets were not retrieved. Where a Charlotte letter was ambiguous, the data file says so. The 3 inch cleanout's overall length was a messy extract and is not used for layout.
+
+## Deferred
+
+- Wet venting and circuit venting.
+- Cleanout spacing (the amended cleanout rule was read and not encoded).
+- An isometric or a printed cut sheet.
+- Real fitting solids in the 3D view. Street fittings are in the library and are not auto-selected.
+- I-joist manufacturer hole charts.
+- Multi-story stacks, and a stack that is cut into pieces between fittings. The stack is one vertical pipe.
+- Pipe nesting and a stick price.
+- ABS prices, and any price that was not on a snippet.
+- NIBCO and Mueller dimensions.
+- Double sanitary tees. The sample uses two tees at different heights.
+- The IRC drainage-fixture-unit tables. That profile still uses the UPC numbers and marks the hits unverified.
+- A model that explains a failure in prose. The request object is the only hook.
+- Notching, and the metal tie itself. The plate warning names the tie; it does not draw one.
+
+## Tests
+
+`npm test` covers socket depth, hole diameter, the 4 inch grid offset, joist and stud bore limits, route scoring (holes beat fittings and length), the UPC slope failure, the washer's 0.30 inch window, and the vent-over-drain clearance.
+
+Screenshots of the sample (side view with the score panel, the view under the joists, and the hole schedule) are in `docs/screenshots/`.

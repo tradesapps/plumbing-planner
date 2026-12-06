@@ -1,0 +1,329 @@
+/** Inches, Y up, right-handed. Wall length is usually along X. */
+
+export type Nominal = 1.25 | 1.5 | 2 | 3 | 4;
+export type Material = "PVC" | "ABS";
+export type ProfileId = "upc-wa" | "irc";
+export type Service = "drain" | "vent";
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Box {
+  min: Vec3;
+  max: Vec3;
+}
+
+export type MemberKind = "joist" | "stud" | "plate" | "blocking" | "subfloor";
+
+export interface Member {
+  id: string;
+  kind: MemberKind;
+  label: string;
+  box: Box;
+  /** True for I-joists: do not apply solid-sawn bore limits. */
+  engineered: boolean;
+  /** Bearing stud or bearing-wall plate. */
+  bearing: boolean;
+  /** Nominal depth (joist) or stud "depth" (wall thickness), inches. */
+  depthIn: number;
+  /** Thickness perpendicular to depth, inches. */
+  thicknessIn: number;
+}
+
+export type JoistKind = "2x8" | "2x10" | "2x12" | "i-joist";
+export type StudKind = "2x4" | "2x6";
+
+export interface FloorSpec {
+  joistKind: JoistKind;
+  /** Used when joistKind is i-joist. Solid-sawn depths come from dressed sizes. */
+  iJoistDepthIn: number;
+  iJoistFlangeIn: number;
+  spacingIn: number;
+  /** Joists run parallel to this axis. */
+  runAxis: "x" | "z";
+  /** Center of the first joist on the axis perpendicular to the run. */
+  firstCenterIn: number;
+  count: number;
+  runStartIn: number;
+  runEndIn: number;
+  /** Y of the top of the joist. */
+  topIn: number;
+}
+
+export interface WallSpec {
+  studKind: StudKind;
+  spacingIn: number;
+  along: "x" | "z";
+  startIn: number;
+  lengthIn: number;
+  /** Near face, on the axis perpendicular to `along`. */
+  faceIn: number;
+  bearing: boolean;
+  /** Precut stud length. Plates are added on top of this. */
+  studHeightIn: number;
+}
+
+export interface StackSpec {
+  size: Nominal;
+  /** Position along the wall. */
+  alongIn: number;
+  /** Override the perpendicular position. Defaults to the wall centerline. */
+  perpIn?: number;
+  bottomIn: number;
+  topIn: number;
+}
+
+export interface BlockSpec {
+  id: string;
+  label: string;
+  box: Box;
+}
+
+/** Authored centerline. Drains flow from points[0] toward the stack. Vents start at the drain connection and run away from it. */
+export interface RunSpec {
+  id: string;
+  name: string;
+  service: Service;
+  size: Nominal;
+  points: Vec3[];
+  /** When set, the optimizer builds alternate polylines for this run. */
+  search?: RouteSearch;
+}
+
+export interface RouteSearch {
+  mode: "drain-to-stack" | "vent-to-stack";
+  from: Vec3;
+  /** Fixed elevation where a drain meets the stack. Vent search may ignore this. */
+  joinY: number;
+  floodRimIn?: number;
+}
+
+export type FixtureKind =
+  | "lavatory"
+  | "water-closet"
+  | "clothes-washer"
+  | "bathtub"
+  | "kitchen-sink";
+
+export interface FixtureSpec {
+  id: string;
+  name: string;
+  kind: FixtureKind;
+  occupancy: "private" | "public";
+  drainRunId: string;
+  ventRunId?: string;
+  /** Developed-length target: where the vent hits this drain. Weir is points[0] of the drain. */
+  ventTie: Vec3;
+  floodRimIn: number;
+}
+
+export interface Project {
+  name: string;
+  material: Material;
+  profile: ProfileId;
+  /** Inches of fall per foot. UPC default is 1/4. */
+  slopeInPerFt: number;
+  /** Added to outside diameter to size the bored hole. Layout allowance, not a code minimum. */
+  holeClearanceIn: number;
+  /** Clear gap asked for between the outsides of two pipes. Layout allowance. */
+  pipeClearanceIn: number;
+  subfloorIn: number;
+  floor: FloorSpec;
+  wall: WallSpec;
+  stack: StackSpec;
+  blocking: BlockSpec[];
+  runs: RunSpec[];
+  fixtures: FixtureSpec[];
+}
+
+export type DirClass = "H-V" | "V-H" | "H-H" | "V-V";
+
+export interface FittingUse {
+  id: string;
+  catalogId: string;
+  runId: string;
+  sizeLabel: string;
+  at: Vec3;
+  dirClass: DirClass;
+  angleDeg: number;
+  role: "elbow" | "branch" | "trap" | "flange" | "closet-bend";
+  note: string;
+}
+
+export interface Segment {
+  id: string;
+  runId: string;
+  service: Service;
+  size: Nominal;
+  a: Vec3;
+  b: Vec3;
+  index: number;
+}
+
+export interface BuiltRun {
+  spec: RunSpec;
+  segments: Segment[];
+  fittings: FittingUse[];
+  lengthIn: number;
+  score: RouteScore;
+}
+
+export interface RouteScore {
+  holes: number;
+  fittings: number;
+  lengthIn: number;
+  /** Holes dominate, then fittings, then length. */
+  score: number;
+  hardFails: number;
+}
+
+export interface RouteOption {
+  id: string;
+  label: string;
+  manual: boolean;
+  points: Vec3[];
+  score: RouteScore;
+  recommended: boolean;
+  bestScore: boolean;
+}
+
+export interface RouteComparison {
+  runId: string;
+  name: string;
+  service: Service;
+  options: RouteOption[];
+}
+
+export type HoleStatus = "pass" | "warn" | "fail";
+
+export interface Hole {
+  id: string;
+  runId: string;
+  segmentId: string;
+  memberId: string;
+  memberLabel: string;
+  memberKind: MemberKind;
+  service: Service;
+  size: Nominal;
+  center: Vec3;
+  diameterIn: number;
+  /** Signed distance of the hole center above the member mid-depth. */
+  offsetFromMidDepthIn: number;
+  edgeTopIn: number;
+  edgeBottomIn: number;
+  edgeNearIn: number;
+  edgeFarIn: number;
+  /** Position along the member's long axis, from its minimum. */
+  alongIn: number;
+  status: HoleStatus;
+  notes: string[];
+}
+
+export interface Crossing {
+  id: string;
+  aRunId: string;
+  bRunId: string;
+  aService: Service;
+  bService: Service;
+  point: Vec3;
+  /** Center-to-center distance. */
+  centerGapIn: number;
+  /** Positive means the outsides clear by this much. Negative is an overlap. */
+  surfaceClearanceIn: number;
+  /** Which pipe is higher at the crossing. */
+  upperRunId: string;
+  status: "pass" | "warn" | "fail";
+  note: string;
+}
+
+export interface SlopeBudget {
+  runId: string;
+  name: string;
+  service: Service;
+  lengthIn: number;
+  slopeInPerFt: number;
+  requiredFallIn: number;
+  actualFallIn: number;
+  /** Extra fall beyond the chosen slope. Negative means the run is flatter than asked. */
+  slopeSurplusIn: number;
+  /** How much more fall the framing window could still give. */
+  marginIn: number;
+  highCenterIn: number;
+  lowCenterIn: number;
+  roomAboveIn: number;
+  roomBelowIn: number;
+  limitedBy: string;
+  status: "pass" | "warn" | "fail";
+}
+
+export interface PartLine {
+  key: string;
+  kind: "fitting" | "pipe";
+  label: string;
+  qty: number;
+  unit: string;
+  /** Null when no confirmed price exists. */
+  unitPrice: number | null;
+  extended: number | null;
+  priceStatus: "unverified" | "none";
+  priceNote: string;
+}
+
+export interface PartsList {
+  lines: PartLine[];
+  /** Sum of unit prices we actually have. Labeled unverified in the UI. */
+  referenceSubtotal: number;
+  unpricedLines: number;
+  pipeFeet: number;
+  note: string;
+}
+
+export type RuleStatus = "pass" | "fail" | "warn";
+
+/** Payload a later explainer can read. This build does not call a model. */
+export interface ExplainRequest {
+  kind: "dwv-rule" | "structural-rule";
+  ruleId: string;
+  section: string;
+  status: RuleStatus;
+  subjectId: string;
+  facts: Record<string, string | number | boolean | null>;
+}
+
+export interface RuleHit {
+  ruleId: string;
+  category: "dwv" | "structural";
+  profiles: ProfileId[];
+  section: string;
+  title: string;
+  status: RuleStatus;
+  subjectId: string;
+  explanation: string;
+  inputs: Record<string, string | number | boolean | null>;
+  /** True when a number in this check was not confirmed against the adopted text. */
+  unverified: boolean;
+  explainRequest: ExplainRequest;
+}
+
+export interface Analysis {
+  project: Project;
+  members: Member[];
+  built: BuiltRun[];
+  holes: Hole[];
+  crossings: Crossing[];
+  budgets: SlopeBudget[];
+  comparisons: RouteComparison[];
+  /** Polylines for non-manual options worth drawing faintly. */
+  ghosts: { runId: string; label: string; points: Vec3[] }[];
+  parts: PartsList;
+  rules: RuleHit[];
+  misalignment: {
+    stackAlongIn: number;
+    studBayCenterIn: number;
+    joistBayCenterIn: number;
+    offsetIn: number;
+  };
+}

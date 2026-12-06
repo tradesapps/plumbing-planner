@@ -1,0 +1,246 @@
+import { FITTINGS, PIPE_OD_SOURCE } from "./data/fittings";
+import { formatFtIn, formatIn } from "./geom";
+import type { Analysis, Project } from "./types";
+
+export interface Panel {
+  element: HTMLElement;
+  setTab: (name: string) => void;
+}
+
+export function renderPanel(host: HTMLElement, analysis: Analysis): Panel {
+  host.replaceChildren();
+  const tabs = ["Overview", "Holes", "Rules", "Parts", "Fittings"];
+  const tabRow = el("div", "tabs");
+  const body = el("div");
+  let current = "Overview";
+  const buttons = tabs.map((name) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.addEventListener("click", () => show(name));
+    tabRow.append(button);
+    return button;
+  });
+  host.append(tabRow, body);
+
+  function show(name: string): void {
+    current = name;
+    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.textContent === name)));
+    body.replaceChildren(section(name, analysis));
+  }
+  show(current);
+  return { element: host, setTab: show };
+}
+
+function section(name: string, analysis: Analysis): HTMLElement {
+  if (name === "Holes") return holesSection(analysis);
+  if (name === "Rules") return rulesSection(analysis);
+  if (name === "Parts") return partsSection(analysis);
+  if (name === "Fittings") return fittingsSection();
+  return overview(analysis);
+}
+
+function overview(analysis: Analysis): HTMLElement {
+  const wrap = el("div");
+  const align = analysis.misalignment;
+  wrap.append(
+    callout(
+      `Stud bay center ${formatIn(align.studBayCenterIn)}, joist bay center ${formatIn(align.joistBayCenterIn)}. The stack is ${formatIn(Math.abs(align.offsetIn))} off the joist grid.`,
+    ),
+  );
+  const tight = analysis.budgets.find((budget) => budget.runId === "washer-drain");
+  if (tight) {
+    wrap.append(
+      callout(
+        `${tight.name}: ${tight.marginIn.toFixed(2)} in to spare after ${formatIn(tight.requiredFallIn)} of fall over ${formatFtIn(tight.lengthIn)}. ${tight.limitedBy}`,
+      ),
+    );
+  }
+  const scores = el("div", "card");
+  scores.append(heading("Route scores"));
+  scores.append(note("Holes count first, then fittings, then pipe. A route with a hard failure is ranked behind one that passes, even if it drills less."));
+  for (const comparison of analysis.comparisons) {
+    scores.append(el("h3", "", comparison.name));
+    const table = document.createElement("table");
+    table.innerHTML = "<thead><tr><th>Route</th><th>Holes</th><th>Fittings</th><th>Fails</th><th></th></tr></thead>";
+    const body = document.createElement("tbody");
+    for (const option of comparison.options) {
+      const row = document.createElement("tr");
+      const mark = option.recommended ? "recommended" : option.manual ? "manual" : "";
+      row.innerHTML = `<td>${option.label}</td><td>${option.score.holes}</td><td>${option.score.fittings}</td><td class="${option.score.hardFails ? "fail" : "pass"}">${option.score.hardFails}</td><td>${mark}</td>`;
+      body.append(row);
+    }
+    table.append(body);
+    scores.append(table);
+  }
+  wrap.append(scores);
+
+  const slope = el("div", "card");
+  slope.append(heading("Slope budget"));
+  const slopeTable = document.createElement("table");
+  slopeTable.innerHTML = "<thead><tr><th>Run</th><th>Fall</th><th>Need</th><th>Spare</th></tr></thead>";
+  const slopeBody = document.createElement("tbody");
+  for (const budget of analysis.budgets) {
+    const row = document.createElement("tr");
+    row.innerHTML = `<td>${budget.name}</td><td>${formatIn(budget.actualFallIn)}</td><td>${formatIn(budget.requiredFallIn)}</td><td class="${budget.status}">${budget.marginIn.toFixed(2)} in</td>`;
+    slopeBody.append(row);
+  }
+  slopeTable.append(slopeBody);
+  slope.append(slopeTable);
+  wrap.append(slope);
+
+  const cross = el("div", "card");
+  cross.append(heading("Pipe crossings"));
+  const flagged = analysis.crossings.filter((item) => item.status !== "pass");
+  const clear = analysis.crossings.length - flagged.length;
+  if (flagged.length === 0) cross.append(note("No tight or conflicting crossings."));
+  for (const item of flagged) {
+    const line = el("div", "stat");
+    line.innerHTML = `<span>${item.aRunId} / ${item.bRunId}</span><b class="${item.status}">${item.surfaceClearanceIn.toFixed(2)}"</b>`;
+    cross.append(line, note(item.note));
+  }
+  if (clear > 0) cross.append(note(`${clear} other near pass${clear === 1 ? "" : "es"} clear the layout allowance.`));
+  wrap.append(cross);
+  return wrap;
+}
+
+function holesSection(analysis: Analysis): HTMLElement {
+  const wrap = el("div", "card");
+  wrap.append(heading("Hole schedule"));
+  wrap.append(
+    note(
+      "Diameter is the pipe OD plus 1/8 inch. Joist rows show the offset from mid-depth and the wood left at the top and bottom. Stud and plate rows show the offset across the member and the wood left at each face.",
+    ),
+  );
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>Member</th><th>Run</th><th>Dia</th><th>Offset</th><th>Edge</th><th>Edge</th><th></th></tr></thead>";
+  const body = document.createElement("tbody");
+  const holes = analysis.holes.filter((hole) => hole.memberKind !== "subfloor");
+  for (const hole of holes) {
+    const joist = hole.memberKind === "joist";
+    const edgeA = joist ? hole.edgeTopIn : hole.edgeNearIn;
+    const edgeB = joist ? hole.edgeBottomIn : hole.edgeFarIn;
+    const row = document.createElement("tr");
+    row.innerHTML = `<td>${hole.memberLabel}</td><td>${hole.runId}</td><td>${hole.diameterIn.toFixed(2)}</td><td>${hole.offsetFromMidDepthIn.toFixed(2)}</td><td>${edgeA.toFixed(2)}</td><td>${edgeB.toFixed(2)}</td><td class="${hole.status}">${hole.status}</td>`;
+    body.append(row);
+  }
+  table.append(body);
+  wrap.append(table);
+  return wrap;
+}
+
+function rulesSection(analysis: Analysis): HTMLElement {
+  const wrap = el("div");
+  wrap.append(note("Plumbing checks follow the selected profile. Framing checks are residential structural guidance and are not a design. Nothing here quotes the code book."));
+  for (const rule of analysis.rules) {
+    const card = el("div", "card");
+    const title = el("div", "stat");
+    title.innerHTML = `<span>${rule.section} · ${rule.title}</span><b class="${rule.status}">${rule.status}</b>`;
+    card.append(title);
+    card.append(note(`${rule.subjectId}. ${rule.explanation}${rule.unverified ? " Threshold marked unverified." : ""}`));
+    wrap.append(card);
+  }
+  return wrap;
+}
+
+function partsSection(analysis: Analysis): HTMLElement {
+  const wrap = el("div", "card");
+  wrap.append(heading("Cut and parts list"));
+  wrap.append(note(analysis.parts.note));
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Ext</th></tr></thead>";
+  const body = document.createElement("tbody");
+  for (const line of analysis.parts.lines) {
+    const row = document.createElement("tr");
+    const price = line.unitPrice === null ? "—" : `$${line.unitPrice.toFixed(2)}`;
+    const ext = line.extended === null ? "—" : `$${line.extended.toFixed(2)}`;
+    row.innerHTML = `<td>${line.label}<div class="note">${line.priceNote}</div></td><td>${line.qty} ${line.unit}</td><td>${price}</td><td>${ext}</td>`;
+    body.append(row);
+  }
+  table.append(body);
+  wrap.append(table);
+  const total = el("div", "stat");
+  total.innerHTML = `<span>PVC reference subtotal (unverified)</span><b>$${analysis.parts.referenceSubtotal.toFixed(2)}</b>`;
+  wrap.append(total);
+  wrap.append(note(`${analysis.parts.pipeFeet.toFixed(1)} ft of pipe is listed without a price. ${analysis.parts.unpricedLines} lines have no confirmed price and are not in the subtotal.`));
+  return wrap;
+}
+
+function fittingsSection(): HTMLElement {
+  const wrap = el("div", "card");
+  wrap.append(heading("Fitting library"));
+  wrap.append(
+    note(
+      `${PIPE_OD_SOURCE.maker} ${PIPE_OD_SOURCE.document}, updated ${PIPE_OD_SOURCE.updated}. Center-to-end figures are the catalog letters described in the data file. NIBCO and Mueller sheets were not retrieved.`,
+    ),
+  );
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>Fitting</th><th>Ends</th><th>Sizes on file</th></tr></thead>";
+  const body = document.createElement("tbody");
+  for (const family of FITTINGS) {
+    const row = document.createElement("tr");
+    row.innerHTML = `<td>${family.name}<div class="note">part pattern ${family.pattern}</div></td><td>${family.ends}</td><td>${Object.keys(family.rows).join(", ")}</td>`;
+    body.append(row);
+  }
+  table.append(body);
+  wrap.append(table);
+  return wrap;
+}
+
+export function readControls(root: HTMLElement, project: Project): void {
+  project.floor.joistKind = value(root, "joist") as Project["floor"]["joistKind"];
+  project.floor.spacingIn = Number(value(root, "joist-space"));
+  project.floor.firstCenterIn = Number(value(root, "joist-offset"));
+  project.wall.studKind = value(root, "stud") as Project["wall"]["studKind"];
+  project.wall.spacingIn = Number(value(root, "stud-space"));
+  project.wall.bearing = checked(root, "bearing");
+  project.slopeInPerFt = Number(value(root, "slope"));
+  project.profile = value(root, "profile") as Project["profile"];
+  project.material = value(root, "material") as Project["material"];
+}
+
+export function fillControls(root: HTMLElement, project: Project): void {
+  setValue(root, "joist", project.floor.joistKind);
+  setValue(root, "joist-space", String(project.floor.spacingIn));
+  setValue(root, "joist-offset", String(project.floor.firstCenterIn));
+  setValue(root, "stud", project.wall.studKind);
+  setValue(root, "stud-space", String(project.wall.spacingIn));
+  const bearing = root.querySelector<HTMLInputElement>('[data-field="bearing"]');
+  if (bearing) bearing.checked = project.wall.bearing;
+  setValue(root, "slope", String(project.slopeInPerFt));
+  setValue(root, "profile", project.profile);
+  setValue(root, "material", project.material);
+}
+
+function value(root: HTMLElement, field: string): string {
+  const node = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`);
+  return node?.value ?? "";
+}
+
+function checked(root: HTMLElement, field: string): boolean {
+  return root.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.checked ?? false;
+}
+
+function setValue(root: HTMLElement, field: string, next: string): void {
+  const node = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`);
+  if (node) node.value = next;
+}
+
+function el(tag: string, className = "", text = ""): HTMLElement {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function heading(text: string): HTMLElement {
+  return el("h2", "", text);
+}
+
+function note(text: string): HTMLElement {
+  return el("p", "note", text);
+}
+
+function callout(text: string): HTMLElement {
+  return el("div", "callout", text);
+}

@@ -1,0 +1,435 @@
+import { pointAlong } from "./route";
+import { fittingVerdictShape } from "./route";
+import type {
+  Analysis,
+  ExplainRequest,
+  FixtureKind,
+  Nominal,
+  ProfileId,
+  Project,
+  RuleHit,
+  RuleStatus,
+} from "./types";
+
+/**
+ * Rules paraphrase the section. They do not quote the code.
+ * Default profile is the 2021 UPC as adopted in Washington (WAC 51-56),
+ * effective March 15, 2024. Chapters 12 and 14 are not adopted. The drainage
+ * sections used here were not amended in the WAC text that was checked.
+ * Structural checks are IRC framing rules, which Washington uses for houses,
+ * and they are a separate category from the plumbing rules.
+ */
+
+export interface DfuEntry {
+  dfu: number;
+  trap: Nominal;
+  /** Some fixtures need a larger drain than the trap. */
+  minDrain: Nominal;
+  label: string;
+}
+
+const DFU: Record<FixtureKind, { private: DfuEntry; public: DfuEntry }> = {
+  lavatory: {
+    private: { dfu: 1, trap: 1.25, minDrain: 1.25, label: "lavatory" },
+    public: { dfu: 1, trap: 1.25, minDrain: 1.25, label: "lavatory" },
+  },
+  "water-closet": {
+    private: { dfu: 3, trap: 3, minDrain: 3, label: "1.6 gpf gravity water closet" },
+    public: { dfu: 4, trap: 3, minDrain: 3, label: "1.6 gpf gravity water closet" },
+  },
+  "clothes-washer": {
+    private: { dfu: 3, trap: 2, minDrain: 2, label: "domestic clothes washer" },
+    public: { dfu: 3, trap: 2, minDrain: 2, label: "domestic clothes washer" },
+  },
+  bathtub: {
+    private: { dfu: 2, trap: 1.5, minDrain: 1.5, label: "bathtub" },
+    public: { dfu: 2, trap: 1.5, minDrain: 1.5, label: "bathtub" },
+  },
+  "kitchen-sink": {
+    private: { dfu: 2, trap: 1.5, minDrain: 2, label: "domestic kitchen sink" },
+    public: { dfu: 2, trap: 1.5, minDrain: 2, label: "domestic kitchen sink" },
+  },
+};
+
+export function dfuFor(kind: FixtureKind, occupancy: "private" | "public"): DfuEntry {
+  return DFU[kind][occupancy];
+}
+
+/** UPC Table 703.2 rows this prototype uses. Read from the UpCodes display of the 2021 table on 2026-12-06. */
+export const UPC_703_2 = {
+  source: "UPC 2021 Table 703.2 via UpCodes, checked 2026-12-06",
+  horizontalDfu: { 1.25: 1, 1.5: 1, 2: 8, 3: 35, 4: 216 } as Record<Nominal, number>,
+  verticalDfu: { 1.25: 1, 1.5: 2, 2: 16, 3: 48, 4: 256 } as Record<Nominal, number>,
+  ventDfu: { 1.25: 1, 1.5: 8, 2: 24, 3: 84, 4: 256 } as Record<Nominal, number>,
+  ventLengthFt: { 1.25: 45, 1.5: 60, 2: 120, 3: 212, 4: 300 } as Record<Nominal, number>,
+  /** 2" drainage does not take a water closet. 3" takes at most five. */
+  maxWaterClosets: { 1.25: 0, 1.5: 0, 2: 0, 3: 5, 4: 5 } as Record<Nominal, number>,
+};
+
+/** UPC Table 1002.2, inches. Water closets use the 6 ft note instead. */
+export const UPC_TRAP_ARM = {
+  source: "UPC 2021 Table 1002.2 via UpCodes, checked 2026-12-06",
+  minIn: { 1.25: 2.5, 1.5: 3, 2: 4, 3: 6, 4: 8 } as Record<Nominal, number>,
+  maxIn: { 1.25: 30, 1.5: 42, 2: 60, 3: 72, 4: 120 } as Record<Nominal, number>,
+  waterClosetMaxIn: 72,
+};
+
+/**
+ * IPC trap-to-vent distances, used only by the IRC profile.
+ * Taken from a secondary write-up of IPC Table 909.1, not from the ICC page itself.
+ */
+export const IRC_TRAP_ARM_UNVERIFIED = {
+  maxIn: { 1.25: 60, 1.5: 72, 2: 96, 3: 144, 4: 192 } as Record<Nominal, number>,
+};
+
+function hit(partial: Omit<RuleHit, "explainRequest"> & { facts?: ExplainRequest["facts"] }): RuleHit {
+  const facts = partial.facts ?? partial.inputs;
+  const explainRequest: ExplainRequest = {
+    kind: partial.category === "dwv" ? "dwv-rule" : "structural-rule",
+    ruleId: partial.ruleId,
+    section: partial.section,
+    status: partial.status,
+    subjectId: partial.subjectId,
+    facts,
+  };
+  return { ...partial, explainRequest };
+}
+
+function profiles(project: Project): ProfileId[] {
+  return [project.profile];
+}
+
+export function evaluateRules(project: Project, analysis: Pick<Analysis, "built" | "holes" | "budgets" | "crossings">): RuleHit[] {
+  const hits: RuleHit[] = [];
+  hits.push(...slopeRules(project, analysis));
+  hits.push(...dfuRules(project, analysis));
+  hits.push(...trapRules(project, analysis));
+  hits.push(...fittingRules(project, analysis));
+  hits.push(...ventRules(project, analysis));
+  hits.push(...structuralRules(project, analysis));
+  return hits;
+}
+
+function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): RuleHit[] {
+  const upc = project.profile === "upc-wa";
+  return analysis.budgets.map((budget) => {
+    const run = project.runs.find((item) => item.id === budget.runId);
+    const size = run?.size ?? 2;
+    const slope = budget.slopeInPerFt;
+    let status: RuleStatus = "pass";
+    let explanation = `This horizontal drain falls ${slope.toFixed(3)} in/ft.`;
+    let unverified = false;
+    if (upc) {
+      if (size >= 4 && slope + 1e-6 >= 0.125 && slope + 1e-6 < 0.25) {
+        status = "warn";
+        explanation =
+          "Pipe 4 inches and larger may drop to 1/8 in/ft when a quarter-inch slope is impractical and the authority having jurisdiction agrees. This run is in that band.";
+      } else if (slope + 0.01 < 0.25) {
+        status = "fail";
+        explanation =
+          size >= 4
+            ? "Even the relaxed slope for 4 inch and larger pipe is 1/8 in/ft, and this run is flatter than that."
+            : "Under the UPC the minimum slope is 1/4 in/ft. The 1/8 in/ft relief is written for pipe 4 inches and larger, not for this size.";
+      } else {
+        explanation = "The run meets the 1/4 in/ft minimum slope.";
+      }
+    } else {
+      unverified = true;
+      const min = size >= 3 ? 0.125 : 0.25;
+      if (slope + 0.01 < min) {
+        status = "fail";
+        explanation = `The IRC profile uses the IPC slope table: 1/4 in/ft up through 2-1/2 inch pipe, and 1/8 in/ft from 3 inch through 6 inch. This run is flatter. The IPC table was not re-opened for this build, so the threshold is marked unverified.`;
+      } else if (size >= 3 && slope + 1e-6 < 0.25) {
+        status = "pass";
+        explanation =
+          "3 inch and larger pipe is being checked against an 1/8 in/ft minimum from the IPC slope table. That table was not re-opened here, so treat the pass as unverified.";
+      } else {
+        explanation = "The run is at least 1/4 in/ft. The IRC/IPC slope table was not re-opened for this build.";
+      }
+    }
+    return hit({
+      ruleId: "dwv.slope",
+      category: "dwv",
+      profiles: profiles(project),
+      section: upc ? "UPC 708.1" : "IPC 704.1",
+      title: "Minimum slope",
+      status,
+      subjectId: budget.runId,
+      explanation,
+      inputs: { size, slopeInPerFt: Number(slope.toFixed(4)), required: upc && size < 4 ? 0.25 : upc ? 0.125 : size >= 3 ? 0.125 : 0.25 },
+      unverified,
+    });
+  });
+}
+
+function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  const hits: RuleHit[] = [];
+  let total = 0;
+  let closets = 0;
+  for (const fixture of project.fixtures) {
+    const entry = dfuFor(fixture.kind, fixture.occupancy);
+    total += entry.dfu;
+    if (fixture.kind === "water-closet") closets += 1;
+    const drain = project.runs.find((run) => run.id === fixture.drainRunId);
+    const size = drain?.size ?? entry.minDrain;
+    const cap = UPC_703_2.horizontalDfu[size];
+    const wcCap = UPC_703_2.maxWaterClosets[size];
+    let status: RuleStatus = "pass";
+    let explanation = `${fixture.name} is ${entry.dfu} DFU on a ${size}" horizontal drain. The table allows ${cap} DFU on that size.`;
+    if (entry.dfu > cap) {
+      status = "fail";
+      explanation = `${fixture.name} is ${entry.dfu} DFU and a ${size}" horizontal drain is tabulated for ${cap}.`;
+    }
+    if (fixture.kind === "water-closet" && closets > wcCap) {
+      status = "fail";
+      explanation = `A ${size}" drain is not tabulated for this many water closets.`;
+    }
+    if (size < entry.minDrain) {
+      status = "fail";
+      explanation = `${entry.label} is carried here on ${size}" pipe. The fixture table's minimum drain for it is ${entry.minDrain}".`;
+    }
+    hits.push(
+      hit({
+        ruleId: "dwv.horizontal-dfu",
+        category: "dwv",
+        profiles: profiles(project),
+        section: "UPC Table 702.1 / Table 703.2",
+        title: "Fixture units on a horizontal drain",
+        status,
+        subjectId: fixture.id,
+        explanation,
+        inputs: { dfu: entry.dfu, size, horizontalCap: cap, minDrain: entry.minDrain },
+        unverified: project.profile === "irc",
+      }),
+    );
+  }
+  const stackCap = UPC_703_2.verticalDfu[project.stack.size];
+  const stackWc = UPC_703_2.maxWaterClosets[project.stack.size];
+  let stackStatus: RuleStatus = "pass";
+  let stackText = `The stack carries ${total} DFU and ${closets} water closet(s). A ${project.stack.size}" vertical pipe is tabulated for ${stackCap} DFU.`;
+  if (total > stackCap || closets > stackWc) {
+    stackStatus = "fail";
+    stackText = `The stack is over the tabulated load for ${project.stack.size}" vertical pipe (${stackCap} DFU, and a limit on water closets).`;
+  }
+  hits.push(
+    hit({
+      ruleId: "dwv.stack-dfu",
+      category: "dwv",
+      profiles: profiles(project),
+      section: "UPC Table 703.2",
+      title: "Fixture units on the stack",
+      status: stackStatus,
+      subjectId: "stack",
+      explanation: stackText,
+      inputs: { totalDfu: total, waterClosets: closets, stack: project.stack.size, verticalCap: stackCap },
+      unverified: project.profile === "irc",
+    }),
+  );
+  void analysis;
+  return hits;
+}
+
+function trapRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  return project.fixtures.map((fixture) => {
+    const drain = analysis.built.find((run) => run.spec.id === fixture.drainRunId);
+    const developed = drain ? pointAlong(drain.spec.points, fixture.ventTie) : 0;
+    const entry = dfuFor(fixture.kind, fixture.occupancy);
+    const size = drain?.spec.size ?? entry.trap;
+    const upc = project.profile === "upc-wa";
+    const max = fixture.kind === "water-closet" ? UPC_TRAP_ARM.waterClosetMaxIn : upc ? UPC_TRAP_ARM.maxIn[size] : IRC_TRAP_ARM_UNVERIFIED.maxIn[size];
+    const min = fixture.kind === "water-closet" ? 0 : upc ? UPC_TRAP_ARM.minIn[size] : size * 2;
+    let status: RuleStatus = "pass";
+    let explanation =
+      fixture.kind === "water-closet"
+        ? `Developed length from the flange to the vent is ${developed.toFixed(1)}". The water-closet note caps that at 6 ft.`
+        : `Developed length from the weir to the vent is ${developed.toFixed(1)}". The table band for ${size}" is ${min}" to ${max}".`;
+    if (developed > max + 0.5) {
+      status = "fail";
+      explanation = `The vent is ${developed.toFixed(1)}" from the trap, past the ${max}" maximum for this size.`;
+    } else if (fixture.kind !== "water-closet" && developed + 0.2 < min) {
+      status = "fail";
+      explanation = `The trap arm is ${developed.toFixed(1)}", shorter than the ${min}" minimum. The vent is too close to the trap.`;
+    }
+    return hit({
+      ruleId: "dwv.trap-arm",
+      category: "dwv",
+      profiles: profiles(project),
+      section: upc ? "UPC 1002.2" : "IPC Table 909.1",
+      title: "Trap arm length",
+      status,
+      subjectId: fixture.id,
+      explanation,
+      inputs: { developedIn: Number(developed.toFixed(2)), minIn: min, maxIn: max, size },
+      unverified: !upc,
+    });
+  });
+}
+
+function fittingRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  const hits: RuleHit[] = [];
+  for (const run of analysis.built) {
+    if (run.spec.service !== "drain" || run.spec.id === "stack") continue;
+    for (const fitting of run.fittings) {
+      const shape = fittingVerdictShape(fitting);
+      const section = project.profile === "upc-wa" ? "UPC 706.2 / 706.3 / 706.4" : "IPC Table 706.3";
+      let explanation = fitting.note;
+      let status: RuleStatus = shape;
+      if (project.profile === "irc" && fitting.catalogId === "quarter-bend") {
+        const small = run.spec.size <= 2;
+        if (fitting.dirClass === "H-V") status = "pass";
+        else status = small ? "pass" : "fail";
+        explanation = small
+          ? "The IRC/IPC fitting table allows a quarter bend on a 2 inch or smaller fixture drain for this turn."
+          : "The IRC/IPC fitting table limits a quarter bend on vertical-to-horizontal and horizontal-to-horizontal turns to a 2 inch or smaller fixture drain.";
+      } else if (fitting.catalogId.startsWith("san-tee") && fitting.dirClass !== "H-V") {
+        explanation =
+          "A sanitary tee is for a horizontal branch into a vertical barrel. It is the wrong pattern when both pipes are horizontal, or when a vertical pipe turns onto a horizontal drain.";
+      } else if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "H-H") {
+        explanation =
+          "A single 90 on a horizontal drain is not the pattern the UPC names for horizontal-to-horizontal flow. Use a wye, a combo, or two smaller bends.";
+      } else if (fitting.catalogId === "long-sweep" && fitting.dirClass === "V-H" && project.profile === "upc-wa") {
+        explanation =
+          "Vertical into horizontal is written as a wye or a combo, or another fitting of equivalent sweep that the authority accepts. A long-sweep quarter bend is the usual stack base, but it is not named in that sentence, so this stays a warning.";
+        status = "warn";
+      } else if (fitting.catalogId === "closet-bend") {
+        explanation = "The closet bend is the fixture fitting that turns the water closet down into the branch.";
+        status = "pass";
+      } else if (shape === "pass") {
+        explanation = `${fitting.catalogId} on a ${fitting.dirClass} turn matches the patterns used for that change of direction.`;
+      }
+      hits.push(
+        hit({
+          ruleId: "dwv.fitting-direction",
+          category: "dwv",
+          profiles: profiles(project),
+          section,
+          title: "Fitting for the change of direction",
+          status,
+          subjectId: fitting.id,
+          explanation,
+          inputs: {
+            catalogId: fitting.catalogId,
+            dirClass: fitting.dirClass,
+            angleDeg: Number(fitting.angleDeg.toFixed(1)),
+            size: fitting.sizeLabel,
+          },
+          unverified: false,
+        }),
+      );
+    }
+  }
+  return hits;
+}
+
+function ventRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  const hits: RuleHit[] = [];
+  for (const run of analysis.built) {
+    if (run.spec.service !== "vent") continue;
+    let back = false;
+    let lowHorizontal = false;
+    const fixture = project.fixtures.find((item) => item.ventRunId === run.spec.id);
+    const rim = (fixture?.floodRimIn ?? 0) + 6;
+    for (let i = 1; i < run.spec.points.length; i++) {
+      const a = run.spec.points[i - 1];
+      const b = run.spec.points[i];
+      if (b.y + 0.08 < a.y) back = true;
+      const plan = Math.hypot(b.x - a.x, b.z - a.z);
+      const rise = Math.abs(b.y - a.y);
+      if (plan > rise && a.y < rim - 0.1 && b.y < rim - 0.1) lowHorizontal = true;
+    }
+    hits.push(
+      hit({
+        ruleId: "dwv.vent-grade",
+        category: "dwv",
+        profiles: profiles(project),
+        section: project.profile === "upc-wa" ? "UPC 905.1" : "IPC 905.2",
+        title: "Vent graded back to the drain",
+        status: back ? "fail" : "pass",
+        subjectId: run.spec.id,
+        explanation: back
+          ? "Walking away from the drain connection, this vent loses elevation. Water would sit in the low spot instead of draining back."
+          : "Walking away from the drain connection, the vent stays level or rises, so it can drip back to the drain.",
+        inputs: { backgrade: back },
+        unverified: project.profile === "irc",
+      }),
+    );
+    if (lowHorizontal) {
+      const usesVentEll = run.fittings.some((fitting) => fitting.catalogId === "vent-ell");
+      hits.push(
+        hit({
+          ruleId: "dwv.vent-rise",
+          category: "dwv",
+          profiles: profiles(project),
+          section: "UPC 905.3",
+          title: "Vent rise before a horizontal offset",
+          status: usesVentEll ? "fail" : "warn",
+          subjectId: run.spec.id,
+          explanation: usesVentEll
+            ? "This offset is still below 6 inches over the flood rim and it uses a short vent ell. Below that height the offset needs drainage fittings and grade."
+            : "This offset runs before the vent is 6 inches above the flood rim. That is allowed only when the structure will not let it rise, and the offset then needs drainage fittings and grade back to the drain.",
+          inputs: { floodRimPlus6: rim },
+          unverified: project.profile === "irc",
+        }),
+      );
+    }
+    const drain = project.runs.find((item) => item.id === fixture?.drainRunId);
+    if (drain) {
+      const minVent = Math.max(1.25, drain.size / 2) as Nominal;
+      const rounded: Nominal = minVent <= 1.25 ? 1.25 : minVent <= 1.5 ? 1.5 : minVent <= 2 ? 2 : minVent <= 3 ? 3 : 4;
+      const ok = run.spec.size + 1e-6 >= rounded;
+      const load = fixture ? dfuFor(fixture.kind, fixture.occupancy).dfu : 0;
+      const cap = UPC_703_2.ventDfu[run.spec.size];
+      hits.push(
+        hit({
+          ruleId: "dwv.vent-size",
+          category: "dwv",
+          profiles: profiles(project),
+          section: "UPC Table 703.2 note 6",
+          title: "Vent size",
+          status: !ok || load > cap ? "fail" : "pass",
+          subjectId: run.spec.id,
+          explanation: !ok
+            ? `This vent is ${run.spec.size}". An individual vent is at least 1-1/4" and at least half the drain it serves (${drain.size}" drain, so ${rounded}" minimum).`
+            : `Vent is ${run.spec.size}" for a ${drain.size}" drain and ${load} DFU. The vent table allows ${cap} DFU at this size.`,
+          inputs: { vent: run.spec.size, drain: drain.size, minimum: rounded, dfu: load, cap },
+          unverified: false,
+        }),
+      );
+    }
+  }
+  return hits;
+}
+
+function structuralRules(project: Project, analysis: Pick<Analysis, "holes">): RuleHit[] {
+  return analysis.holes
+    .filter((hole) => hole.memberKind !== "subfloor")
+    .map((hole) => {
+      const section =
+        hole.memberKind === "joist"
+          ? project.floor.joistKind === "i-joist"
+            ? "IRC R502.8.2"
+            : "IRC R502.8.1"
+          : hole.memberKind === "plate"
+            ? "IRC R602.6.1"
+            : "IRC R602.6";
+      return hit({
+        ruleId: `structural.${hole.memberKind}-bore`,
+        category: "structural",
+        profiles: ["upc-wa", "irc"],
+        section,
+        title: `${hole.memberLabel} bore`,
+        status: hole.status,
+        subjectId: hole.id,
+        explanation: `${hole.notes.join(" ")} This is framing guidance from the residential code, not a plumbing section and not an engineered design.`,
+        inputs: {
+          diameterIn: Number(hole.diameterIn.toFixed(3)),
+          offsetFromMidDepthIn: Number(hole.offsetFromMidDepthIn.toFixed(3)),
+          edgeTopIn: Number(hole.edgeTopIn.toFixed(3)),
+          edgeBottomIn: Number(hole.edgeBottomIn.toFixed(3)),
+          edgeNearIn: Number(hole.edgeNearIn.toFixed(3)),
+          edgeFarIn: Number(hole.edgeFarIn.toFixed(3)),
+        },
+        unverified: false,
+      });
+    });
+}
