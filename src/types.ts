@@ -99,6 +99,11 @@ export interface RouteSearch {
   /** Fixed elevation where a drain meets the stack. Vent search may ignore this. */
   joinY: number;
   floodRimIn?: number;
+  /**
+   * When set, candidates end at this point instead of the vertical building stack.
+   * Omitted searches keep the original stack behavior.
+   */
+  target?: Vec3;
 }
 
 export type FixtureKind =

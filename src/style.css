@@ -23,7 +23,8 @@ body {
 
 button, select, input {
   font: inherit;
-  color: inherit;
+  color: var(--ink);
+  max-width: 100%;
 }
 
 #app {
@@ -57,7 +58,7 @@ header p {
 
 .layout {
   display: grid;
-  grid-template-columns: 280px 1fr 400px;
+  grid-template-columns: 340px 1fr 380px;
   min-height: 0;
 }
 
@@ -65,6 +66,7 @@ header p {
   overflow: auto;
   background: var(--paper);
   padding: 14px;
+  min-width: 0;
 }
 
 .controls { border-right: 1px solid var(--line); }
@@ -145,11 +147,52 @@ label {
 
 label span { color: var(--muted); }
 
+label small {
+  color: var(--muted);
+  font-size: 11px;
+  min-height: 1em;
+}
+
+label small.bad { color: var(--fail); }
+
+.trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.check { margin-top: 4px; }
+
+input[type="checkbox"] {
+  width: auto;
+  max-width: none;
+}
+
+label.check span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.controls.watching .card { opacity: 0.55; }
+
+.banner {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
 input, select {
   border: 1px solid var(--line);
   background: white;
   border-radius: 6px;
   padding: 6px 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .row {

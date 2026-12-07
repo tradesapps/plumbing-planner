@@ -613,7 +613,7 @@ function generatedPolylines(project: Project, spec: RunSpec): { id: string; labe
   if (!search) return [];
   const from = search.from;
   const along = project.wall.along;
-  const join = stackAt(project, search.joinY);
+  const join = search.target ? { ...search.target } : stackAt(project, search.joinY);
   const wallY = from.y;
   const inWallHorizontal = { ...from };
   inWallHorizontal[along] = join[along];
@@ -662,8 +662,15 @@ function ventOrDrainWall(
   const rim = (spec.search.floodRimIn ?? 30) + 6;
   const up = { ...from, y: Math.max(from.y, rim) };
   const over = { ...up };
+  const perp = perpAxis(project.wall.along);
+  if (spec.search.target) {
+    const into = { ...join, y: Math.max(join.y, up.y) };
+    over[project.wall.along] = into[project.wall.along];
+    over[perp] = into[perp];
+    return dedupe([from, up, over, into]);
+  }
   over[project.wall.along] = join[project.wall.along];
-  over[perpAxis(project.wall.along)] = wallCenterPerp(project.wall);
+  over[perp] = wallCenterPerp(project.wall);
   const into = stackAt(project, up.y);
   return dedupe([from, up, over, into]);
 }

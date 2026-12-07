@@ -1,27 +1,62 @@
+import { defaultJob, type JobInput } from "./job";
 import type { Project } from "./types";
 
 const KEY = "dwv-framing-planner.project";
 
-export function saveLocal(project: Project): void {
-  localStorage.setItem(KEY, JSON.stringify(project));
+export interface PlannerSave {
+  version: 2;
+  mode: "job" | "sample" | "imported";
+  autosaveSeconds: number | null;
+  job: JobInput;
+  project: Project;
 }
 
-export function loadLocal(): Project | null {
+export function saveLocal(save: PlannerSave): void {
+  localStorage.setItem(KEY, JSON.stringify(save));
+}
+
+export function loadLocal(): PlannerSave | null {
   const raw = localStorage.getItem(KEY);
   if (!raw) return null;
-  return JSON.parse(raw) as Project;
-}
-
-export function exportJson(project: Project): string {
-  return JSON.stringify(project, null, 2);
-}
-
-export function importJson(raw: string): Project {
-  const parsed = JSON.parse(raw) as Project;
-  if (!parsed || !parsed.floor || !parsed.wall || !Array.isArray(parsed.runs)) {
-    throw new Error("That file is not a DWV planner project.");
+  try {
+    return coerceSave(JSON.parse(raw));
+  } catch {
+    return null;
   }
-  return parsed;
+}
+
+export function exportJson(save: PlannerSave): string {
+  return JSON.stringify(save, null, 2);
+}
+
+export function importJson(raw: string): PlannerSave {
+  return coerceSave(JSON.parse(raw));
+}
+
+export function coerceSave(parsed: unknown): PlannerSave {
+  if (isProject(parsed)) {
+    return {
+      version: 2,
+      mode: "imported",
+      autosaveSeconds: 30,
+      job: defaultJob(),
+      project: parsed,
+    };
+  }
+  if (isSave(parsed)) return parsed;
+  throw new Error("That file is not a DWV planner project.");
+}
+
+function isProject(value: unknown): value is Project {
+  if (!value || typeof value !== "object") return false;
+  const project = value as Partial<Project>;
+  return Boolean(project.floor && project.wall && Array.isArray(project.runs));
+}
+
+function isSave(value: unknown): value is PlannerSave {
+  if (!value || typeof value !== "object") return false;
+  const save = value as Partial<PlannerSave>;
+  return save.version === 2 && isProject(save.project) && Boolean(save.job);
 }
 
 /**

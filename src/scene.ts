@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PIPE_OD } from "./data/fittings";
 import type { Analysis, Vec3 } from "./types";
+import { subfloorTopIn } from "./units";
 
 const WOOD = {
   joist: 0xc4a06a,
@@ -11,6 +12,23 @@ const WOOD = {
   subfloor: 0xf4efe6,
 };
 
+interface Frame {
+  cx: number;
+  cy: number;
+  cz: number;
+  span: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  floorZ: number;
+}
+
+/** Internal Y-up inches to on-screen Z-up inches. CAD Y is the plan depth. */
+function disp(point: Vec3): THREE.Vector3 {
+  return new THREE.Vector3(point.x, point.z, point.y);
+}
+
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -18,6 +36,7 @@ export class Viewer {
   readonly controls: OrbitControls;
   private readonly root = new THREE.Group();
   private frame = 0;
+  private bounds: Frame = { cx: 72, cy: 12, cz: 20, span: 160, minX: 0, maxX: 144, minY: -24, maxY: 80, floorZ: 0 };
 
   constructor(private readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -26,70 +45,77 @@ export class Viewer {
     this.renderer.setClearColor(0xd5dee4);
     host.appendChild(this.renderer.domElement);
     const rect = host.getBoundingClientRect();
-    this.camera = new THREE.PerspectiveCamera(42, Math.max(rect.width, 1) / Math.max(rect.height, 1), 0.5, 2000);
-    this.camera.position.set(-30, 48, -150);
+    this.camera = new THREE.PerspectiveCamera(42, Math.max(rect.width, 1) / Math.max(rect.height, 1), 0.5, 4000);
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.set(-80, -120, 80);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(78, 6, 4);
+    this.controls.target.set(40, 30, 14);
     this.controls.enableDamping = true;
     this.controls.update();
     this.scene.add(new THREE.HemisphereLight(0xf7f1e4, 0x6d5a45, 1.15));
     const sun = new THREE.DirectionalLight(0xfff6e8, 1.35);
-    sun.position.set(-40, 120, -80);
+    sun.position.set(-40, -80, 160);
     this.scene.add(sun);
     const fill = new THREE.DirectionalLight(0xd5e4ef, 0.45);
-    fill.position.set(80, 20, 40);
+    fill.position.set(80, 40, 40);
     this.scene.add(fill);
     this.scene.add(this.root);
-    const grid = new THREE.GridHelper(220, 22, 0x9aa8b0, 0xb7c3c9);
-    grid.position.set(72, -10.02, 10);
-    this.scene.add(grid);
     this.frame = requestAnimationFrame(() => this.tick());
   }
 
   setPreset(preset: "room" | "under" | "side"): void {
+    const { cx, cy, span, minY } = this.bounds;
     if (preset === "room") {
-      this.camera.position.set(70, 42, -150);
-      this.controls.target.set(90, 18, 4);
+      // Stand outside the origin corner so +X, +Y, and +Z are all in frame.
+      this.camera.position.set(-span * 0.72, -span * 0.95, span * 0.62);
+      this.controls.target.set(span * 0.28, span * 0.22, 14);
     } else if (preset === "under") {
-      this.camera.position.set(55, -36, 55);
-      this.controls.target.set(70, -4, 4);
+      this.camera.position.set(cx, cy - span * 0.15, -span * 0.62);
+      this.controls.target.set(cx, cy, -8);
     } else {
-      this.camera.position.set(-10, 18, -110);
-      this.controls.target.set(72, -2, 4);
+      this.camera.position.set(-span * 0.15, minY - span * 0.9, span * 0.42);
+      this.controls.target.set(cx, cy * 0.45, 16);
     }
     this.controls.update();
   }
 
   setAnalysis(analysis: Analysis): void {
     this.root.clear();
+    this.bounds = frameOf(analysis);
+    addPlanGrid(this.root, this.bounds);
+    addTriad(this.root, this.bounds.floorZ);
+
     for (const member of analysis.members) {
       if (member.kind === "subfloor") continue;
-      const size = member.box.max;
       const min = member.box.min;
-      const dx = size.x - min.x;
-      const dy = size.y - min.y;
-      const dz = size.z - min.z;
+      const max = member.box.max;
+      const dx = max.x - min.x;
+      const dy = max.y - min.y;
+      const dz = max.z - min.z;
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(dx, dy, dz),
-        new THREE.MeshStandardMaterial({
-          color: WOOD[member.kind],
-          roughness: 0.82,
-          metalness: 0.02,
-        }),
+        new THREE.BoxGeometry(dx, dz, dy),
+        new THREE.MeshStandardMaterial({ color: WOOD[member.kind], roughness: 0.82, metalness: 0.02 }),
       );
-      mesh.position.set(min.x + dx / 2, min.y + dy / 2, min.z + dz / 2);
+      const center = disp({ x: min.x + dx / 2, y: min.y + dy / 2, z: min.z + dz / 2 });
+      mesh.position.copy(center);
       this.root.add(mesh);
     }
-    const floor = analysis.project.floor;
-    const sub = new THREE.Mesh(
-      new THREE.BoxGeometry(floor.runEndIn - floor.runStartIn, analysis.project.subfloorIn, 120),
-      new THREE.MeshStandardMaterial({ color: WOOD.subfloor, transparent: true, opacity: 0.28, roughness: 1 }),
-    );
-    sub.position.set((floor.runStartIn + floor.runEndIn) / 2, floor.topIn + analysis.project.subfloorIn / 2, 20);
-    this.root.add(sub);
+
+    const slab = analysis.members.find((member) => member.kind === "subfloor");
+    if (slab) {
+      const dx = slab.box.max.x - slab.box.min.x;
+      const dy = slab.box.max.y - slab.box.min.y;
+      const dz = slab.box.max.z - slab.box.min.z;
+      const sub = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(dx, 1), Math.max(dz, 1), Math.max(dy, 0.25)),
+        new THREE.MeshStandardMaterial({ color: WOOD.subfloor, transparent: true, opacity: 0.28, roughness: 1 }),
+      );
+      sub.position.copy(disp({ x: slab.box.min.x + dx / 2, y: slab.box.min.y + dy / 2, z: slab.box.min.z + dz / 2 }));
+      this.root.add(sub);
+    }
 
     for (const ghost of analysis.ghosts) {
-      const points = ghost.points.map((point) => new THREE.Vector3(point.x, point.y, point.z));
+      const points = ghost.points.map((point) => disp(point));
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(points),
         new THREE.LineDashedMaterial({ color: 0x0f766e, dashSize: 2, gapSize: 1.2 }),
@@ -100,16 +126,15 @@ export class Viewer {
 
     for (const run of analysis.built) {
       const radius = PIPE_OD[run.spec.size] / 2;
-      const color = run.spec.id === "stack" ? 0x1c1c1c : run.spec.service === "vent" ? 0x3d6f8f : 0x2a2a2a;
-      for (const segment of run.segments) {
-        this.root.add(cylinder(segment.a, segment.b, radius, color, 1));
-      }
+      const vent = run.spec.service === "vent" || run.spec.id === "air-stack";
+      const color = vent ? 0x3d6f8f : 0x2a2a2a;
+      for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, 1));
       for (const fitting of run.fittings) {
         const marker = new THREE.Mesh(
           new THREE.SphereGeometry(radius + 0.35, 14, 10),
           new THREE.MeshStandardMaterial({ color: 0xd7a441, roughness: 0.45, metalness: 0.15 }),
         );
-        marker.position.set(fitting.at.x, fitting.at.y, fitting.at.z);
+        marker.position.copy(disp(fitting.at));
         this.root.add(marker);
       }
     }
@@ -121,14 +146,14 @@ export class Viewer {
       const color = hole.status === "fail" ? 0xd3453a : hole.status === "warn" ? 0xd89a14 : 0x1f9d6a;
       const mesh = cylinder(segment.a, segment.b, hole.diameterIn / 2, color, 0.45);
       mesh.scale.set(1, Math.min(1, 3.2 / Math.max(distance(segment.a, segment.b), 0.1)), 1);
-      mesh.position.set(hole.center.x, hole.center.y, hole.center.z);
+      mesh.position.copy(disp(hole.center));
       this.root.add(mesh);
     }
 
     const tight = analysis.budgets.find((budget) => budget.runId === "washer-drain");
     if (tight) {
       const label = sprite(`${tight.marginIn.toFixed(2)} in to spare`, "#f4b942");
-      label.position.set(60, -2.2, 8);
+      label.position.set(60, 8, -2);
       this.root.add(label);
     }
     const cross = analysis.crossings.find((item) => item.status !== "pass");
@@ -137,15 +162,13 @@ export class Viewer {
         new THREE.SphereGeometry(1.6, 16, 12),
         new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x6b1158, roughness: 0.4 }),
       );
-      mark.position.set(cross.point.x, cross.point.y, cross.point.z);
+      mark.position.copy(disp(cross.point));
       this.root.add(mark);
-      const tag = sprite("vent over drain", "#f0abfc");
-      tag.position.set(cross.point.x, cross.point.y + 6, cross.point.z);
+      const tag = sprite("crossing", "#f0abfc", 16);
+      tag.position.copy(disp(cross.point));
+      tag.position.z += 6;
       this.root.add(tag);
     }
-    const stackTag = sprite("stack", "#f5f0e6");
-    stackTag.position.set(analysis.project.stack.alongIn, 78, 8);
-    this.root.add(stackTag);
   }
 
   resize(): void {
@@ -170,12 +193,99 @@ export class Viewer {
   };
 }
 
+function frameOf(analysis: Analysis): Frame {
+  const floorZ = subfloorTopIn(analysis.project);
+  let minX = 0;
+  let maxX = 12;
+  let minY = 0;
+  let maxY = 12;
+  let minZ = floorZ;
+  let maxZ = floorZ + 12;
+  const take = (point: Vec3) => {
+    const shown = disp(point);
+    minX = Math.min(minX, shown.x);
+    maxX = Math.max(maxX, shown.x);
+    minY = Math.min(minY, shown.y);
+    maxY = Math.max(maxY, shown.y);
+    minZ = Math.min(minZ, shown.z);
+    maxZ = Math.max(maxZ, shown.z);
+  };
+  take({ x: 0, y: floorZ, z: 0 });
+  for (const member of analysis.members) {
+    take(member.box.min);
+    take(member.box.max);
+  }
+  for (const run of analysis.built) {
+    for (const segment of run.segments) {
+      take(segment.a);
+      take(segment.b);
+    }
+  }
+  const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 48);
+  return {
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2,
+    cz: (minZ + maxZ) / 2,
+    span,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    floorZ,
+  };
+}
+
+function addPlanGrid(parent: THREE.Group, frame: Frame): void {
+  const z = frame.floorZ;
+  const minX = Math.floor(frame.minX / 12) * 12;
+  const maxX = Math.ceil(frame.maxX / 12) * 12;
+  const minY = Math.floor(frame.minY / 12) * 12;
+  const maxY = Math.ceil(frame.maxY / 12) * 12;
+  const points: THREE.Vector3[] = [];
+  for (let x = minX; x <= maxX + 1e-6; x += 12) {
+    points.push(new THREE.Vector3(x, minY, z), new THREE.Vector3(x, maxY, z));
+  }
+  for (let y = minY; y <= maxY + 1e-6; y += 12) {
+    points.push(new THREE.Vector3(minX, y, z), new THREE.Vector3(maxX, y, z));
+  }
+  parent.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x7f9098 })));
+  for (let x = minX; x <= maxX + 1e-6; x += 12) {
+    const label = footLabel(`${x / 12}`);
+    label.position.set(x, minY - 16, z + 2);
+    parent.add(label);
+  }
+  for (let y = minY; y <= maxY + 1e-6; y += 12) {
+    if (Math.abs(y) < 1e-6) continue;
+    const label = footLabel(`${y / 12}`);
+    label.position.set(minX - 20, y, z + 2);
+    parent.add(label);
+  }
+}
+
+function addTriad(parent: THREE.Group, floorZ: number): void {
+  const origin = new THREE.Vector3(0, 0, floorZ);
+  const length = 48;
+  const axes: [THREE.Vector3, number, string, string][] = [
+    [new THREE.Vector3(1, 0, 0), 0xe11d48, "+X", "#fecdd3"],
+    [new THREE.Vector3(0, 1, 0), 0x16a34a, "+Y", "#bbf7d0"],
+    [new THREE.Vector3(0, 0, 1), 0x2563eb, "+Z", "#dbeafe"],
+  ];
+  for (const [dir, color, name, ink] of axes) {
+    parent.add(new THREE.ArrowHelper(dir, origin, length, color, 12, 6));
+    const tag = sprite(name, ink, 28);
+    tag.position.copy(origin).addScaledVector(dir, length + 14);
+    parent.add(tag);
+  }
+}
+
 function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
 function cylinder(a: Vec3, b: Vec3, radius: number, color: number, opacity: number): THREE.Mesh {
-  const direction = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z);
+  const start = disp(a);
+  const end = disp(b);
+  const direction = end.clone().sub(start);
   const length = Math.max(direction.length(), 0.05);
   const mesh = new THREE.Mesh(
     new THREE.CylinderGeometry(radius, radius, length, 18),
@@ -187,25 +297,43 @@ function cylinder(a: Vec3, b: Vec3, radius: number, color: number, opacity: numb
       opacity,
     }),
   );
-  mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  mesh.position.copy(start).add(end).multiplyScalar(0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   return mesh;
 }
 
-function sprite(text: string, color: string): THREE.Sprite {
+function footLabel(text: string): THREE.Sprite {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Sprite();
+  ctx.font = "bold 42px sans-serif";
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "rgba(255, 252, 247, 0.92)";
+  ctx.fillStyle = "#1f2933";
+  ctx.strokeText(text, 16, 46);
+  ctx.fillText(text, 16, 46);
+  const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false });
+  const label = new THREE.Sprite(material);
+  label.scale.set(10, 5, 1);
+  return label;
+}
+
+function sprite(text: string, color: string, scale = 22): THREE.Sprite {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
   canvas.height = 96;
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Sprite();
-  ctx.clearRect(0, 0, 512, 96);
-  ctx.fillStyle = "rgba(28, 24, 20, 0.88)";
-  ctx.fillRect(8, 18, 496, 60);
+  ctx.clearRect(0, 0, 256, 96);
+  ctx.fillStyle = "rgba(28, 24, 20, 0.82)";
+  ctx.fillRect(4, 22, 248, 52);
   ctx.fillStyle = color;
-  ctx.font = "bold 36px sans-serif";
-  ctx.fillText(text, 22, 58);
+  ctx.font = "bold 40px sans-serif";
+  ctx.fillText(text, 16, 60);
   const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false });
   const spriteMesh = new THREE.Sprite(material);
-  spriteMesh.scale.set(22, 4.1, 1);
+  spriteMesh.scale.set(scale, scale * 0.32, 1);
   return spriteMesh;
 }

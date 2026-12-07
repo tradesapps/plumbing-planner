@@ -1,9 +1,21 @@
 import { analyze } from "./analyze";
+import {
+  fillJobForm,
+  jobFormHtml,
+  maybeResetFixtureZ,
+  readJobForm,
+  refreshFeetHints,
+  refreshRimNote,
+  setBanner,
+  showFieldErrors,
+  syncDrainFields,
+} from "./job-form";
+import { buildJobProject, defaultJob, type JobInput } from "./job";
 import { createSampleProject } from "./sample";
 import { Viewer } from "./scene";
-import { exportJson, importJson, loadLocal, saveLocal, saveRemote } from "./storage";
-import type { Project } from "./types";
-import { fillControls, readControls, renderPanel } from "./ui";
+import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
+import type { FixtureKind, Project } from "./types";
+import { renderPanel } from "./ui";
 import "./style.css";
 
 const app = document.querySelector<HTMLElement>("#app");
@@ -13,10 +25,10 @@ app.innerHTML = `
   <header>
     <div>
       <h1>DWV framing planner</h1>
-      <p>Residential drain and vent runs through joists and studs. Guidance, not a code ruling.</p>
+      <p>Lay out one fixture in feet. Z is up, and the grid sits on the subfloor. Guidance, not a code ruling.</p>
     </div>
     <div class="row">
-      <button type="button" id="sample" class="primary">Sample project</button>
+      <button type="button" id="sample">Load sample</button>
       <button type="button" id="save">Save locally</button>
       <button type="button" id="load">Load</button>
       <button type="button" id="export">Export JSON</button>
@@ -37,7 +49,7 @@ app.innerHTML = `
         <span><i class="swatch warn"></i> Tight</span>
         <span><i class="swatch fail"></i> Fails</span>
         <span><i class="swatch cross"></i> Crossing</span>
-        <span>Dashed line is the recommended route</span>
+        <span>Grid is 1 ft. Arrows are +X +Y +Z.</span>
       </div>
     </div>
     <aside class="results" id="results"></aside>
@@ -45,96 +57,101 @@ app.innerHTML = `
 `;
 
 const controls = document.querySelector<HTMLElement>("#controls")!;
-controls.innerHTML = `
-  <div class="card">
-    <h2>Framing</h2>
-    <label><span>Joists</span>
-      <select data-field="joist">
-        <option>2x8</option><option>2x10</option><option>2x12</option><option>i-joist</option>
-      </select>
-    </label>
-    <label><span>Joist spacing (in)</span>
-      <select data-field="joist-space">
-        <option>12</option><option>16</option><option>19.2</option><option>24</option>
-      </select>
-    </label>
-    <label><span>First joist center (in)</span>
-      <input data-field="joist-offset" type="number" step="0.5" />
-    </label>
-    <label><span>Studs</span>
-      <select data-field="stud"><option>2x4</option><option>2x6</option></select>
-    </label>
-    <label><span>Stud spacing (in)</span>
-      <select data-field="stud-space"><option>12</option><option>16</option><option>24</option></select>
-    </label>
-    <label><span><input data-field="bearing" type="checkbox" /> Bearing wall</span></label>
-  </div>
-  <div class="card">
-    <h2>Code profile</h2>
-    <label><span>Plumbing</span>
-      <select data-field="profile">
-        <option value="upc-wa">Washington UPC 2021</option>
-        <option value="irc">IRC / IPC (secondary)</option>
-      </select>
-    </label>
-    <label><span>Slope (in/ft)</span>
-      <select data-field="slope">
-        <option value="0.25">1/4</option>
-        <option value="0.125">1/8</option>
-      </select>
-    </label>
-    <label><span>Material</span>
-      <select data-field="material"><option>ABS</option><option>PVC</option></select>
-    </label>
-    <p class="note">Washington houses use the UPC for plumbing and the IRC for framing. Changing the slope redraws the check against the runs as drawn; it does not move the pipes.</p>
-  </div>
-`;
-
+controls.innerHTML = jobFormHtml();
 const viewport = document.querySelector<HTMLElement>("#viewport")!;
 const results = document.querySelector<HTMLElement>("#results")!;
 const viewer = new Viewer(viewport);
-let project: Project = createSampleProject();
-let panel = renderPanel(results, analyze(project));
 
-function refresh(): void {
-  readControls(controls, project);
+let job: JobInput = defaultJob();
+let mode: PlannerSave["mode"] = "job";
+let project: Project = mustProject(job);
+let previousKind: FixtureKind = job.fixtureKind;
+let panel = renderPanel(results, analyze(project));
+let autosaveTimer = 0;
+
+fillJobForm(controls, job);
+show(project);
+viewer.setPreset("room");
+
+function mustProject(input: JobInput): Project {
+  const built = buildJobProject(input);
+  if (!built.ok) throw new Error(built.errors.map((error) => error.message).join(" "));
+  return built.project;
+}
+
+function currentSave(): PlannerSave {
+  return { version: 2, mode, autosaveSeconds: job.autosaveSeconds, job, project };
+}
+
+function show(next: Project): void {
+  project = next;
   const analysis = analyze(project);
   viewer.setAnalysis(analysis);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
   panel = renderPanel(results, analysis);
   panel.setTab(tab);
+  controls.classList.toggle("watching", mode !== "job");
+  if (mode === "job") setBanner(controls, null);
 }
 
-fillControls(controls, project);
-refresh();
-viewer.setPreset("side");
-viewer.resize();
-window.addEventListener("resize", () => viewer.resize());
+function applyForm(): void {
+  const next = readJobForm(controls);
+  job = next;
+  scheduleAutosave();
+  syncDrainFields(controls);
+  refreshRimNote(controls);
+  const built = buildJobProject(next);
+  if (!built.ok) {
+    showFieldErrors(controls, built.errors);
+    setBanner(controls, "Fix the highlighted length before the model updates.");
+    return;
+  }
+  mode = "job";
+  refreshFeetHints(controls);
+  show(built.project);
+}
 
-controls.addEventListener("change", () => refresh());
+controls.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target instanceof HTMLSelectElement && target.dataset.field === "fixtureKind") {
+    maybeResetFixtureZ(controls, previousKind);
+    previousKind = target.value as FixtureKind;
+  }
+  applyForm();
+});
+
+controls.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLSelectElement && target.dataset.field === "fixtureKind") {
+    maybeResetFixtureZ(controls, previousKind);
+    previousKind = target.value as FixtureKind;
+  }
+  applyForm();
+});
 
 document.querySelector("#sample")?.addEventListener("click", () => {
-  project = createSampleProject();
-  fillControls(controls, project);
-  refresh();
+  mode = "sample";
+  setBanner(controls, "Showing the sample hall bath. Change any job input to design your own.");
+  show(createSampleProject());
 });
 
 document.querySelector("#save")?.addEventListener("click", () => {
-  readControls(controls, project);
-  saveLocal(project);
+  if (mode === "job") {
+    const built = buildJobProject(readJobForm(controls));
+    if (built.ok) project = built.project;
+  }
+  saveLocal(currentSave());
 });
 
 document.querySelector("#load")?.addEventListener("click", () => {
   const stored = loadLocal();
   if (!stored) return;
-  project = stored;
-  fillControls(controls, project);
-  refresh();
+  adopt(stored);
 });
 
 document.querySelector("#export")?.addEventListener("click", () => {
-  readControls(controls, project);
-  const blob = new Blob([exportJson(project)], { type: "application/json" });
+  const blob = new Blob([exportJson(currentSave())], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -150,15 +167,12 @@ document.querySelector("#import")?.addEventListener("click", () => {
   input.addEventListener("change", async () => {
     const file = input.files?.[0];
     if (!file) return;
-    project = importJson(await file.text());
-    fillControls(controls, project);
-    refresh();
+    adopt(importJson(await file.text()));
   });
   input.click();
 });
 
 document.querySelector("#remote")?.addEventListener("click", async () => {
-  readControls(controls, project);
   const result = await saveRemote(project);
   const message = result.ok ? `Saved on the server as ${result.id}.` : `Server save did not run. ${result.reason ?? ""} Local save still works.`;
   window.alert(message);
@@ -171,4 +185,39 @@ viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => 
   });
 });
 
+window.addEventListener("resize", () => viewer.resize());
 requestAnimationFrame(() => viewer.resize());
+
+const stored = loadLocal();
+if (stored) adopt(stored);
+else scheduleAutosave();
+
+function adopt(save: PlannerSave): void {
+  job = save.job;
+  mode = save.mode;
+  previousKind = job.fixtureKind;
+  fillJobForm(controls, job);
+  scheduleAutosave();
+  if (mode === "sample") setBanner(controls, "Showing the sample hall bath. Change any job input to design your own.");
+  else if (mode === "imported") setBanner(controls, "Showing an imported project. Change any job input to design your own.");
+  else setBanner(controls, null);
+  if (mode === "job") {
+    const built = buildJobProject(job);
+    show(built.ok ? built.project : save.project);
+    if (!built.ok) showFieldErrors(controls, built.errors);
+  } else {
+    show(save.project);
+  }
+}
+
+function scheduleAutosave(): void {
+  window.clearInterval(autosaveTimer);
+  if (job.autosaveSeconds === null || job.autosaveSeconds <= 0) return;
+  autosaveTimer = window.setInterval(() => {
+    if (mode === "job") {
+      const built = buildJobProject(job);
+      if (built.ok) project = built.project;
+    }
+    saveLocal(currentSave());
+  }, job.autosaveSeconds * 1000);
+}
