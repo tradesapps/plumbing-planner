@@ -124,6 +124,8 @@ header p {
 .swatch.warn { background: #d89a14; }
 .swatch.fail { background: #d3453a; }
 .swatch.cross { background: #c026d3; }
+.swatch.stud-grid { background: #c2410c; }
+.swatch.joist-grid { background: #0e7490; }
 
 .card {
   background: white;

@@ -179,6 +179,14 @@ export function roundIn(n: number, step = 1 / 16): number {
   return Math.round(n / step) * step;
 }
 
+/** Slope as inches per foot and as percent. 1/4 in/ft is 2.08%, 1/8 in/ft is 1.04%. */
+export function formatSlope(inPerFt: number): string {
+  const percent = (inPerFt / 12) * 100;
+  const named =
+    Math.abs(inPerFt - 0.25) < 1e-6 ? "1/4 in/ft" : Math.abs(inPerFt - 0.125) < 1e-6 ? "1/8 in/ft" : `${inPerFt.toFixed(3)} in/ft`;
+  return `${named} (${percent.toFixed(2)}%)`;
+}
+
 export function formatIn(n: number): string {
   const sign = n < 0 ? "-" : "";
   const a = Math.abs(n);

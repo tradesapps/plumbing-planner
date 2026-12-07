@@ -49,6 +49,8 @@ app.innerHTML = `
         <span><i class="swatch warn"></i> Tight</span>
         <span><i class="swatch fail"></i> Fails</span>
         <span><i class="swatch cross"></i> Crossing</span>
+        <span><i class="swatch stud-grid"></i> Stud centers</span>
+        <span><i class="swatch joist-grid"></i> Joist centers</span>
         <span>Grid is 1 ft. Arrows are +X +Y +Z.</span>
       </div>
     </div>

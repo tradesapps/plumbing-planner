@@ -64,6 +64,11 @@ export interface WallSpec {
   bearing: boolean;
   /** Precut stud length. Plates are added on top of this. */
   studHeightIn: number;
+  /**
+   * Center of the first stud along `along`.
+   * Omitted means the first center is `startIn`, which is how the sample is laid out.
+   */
+  firstCenterIn?: number;
 }
 
 export interface StackSpec {

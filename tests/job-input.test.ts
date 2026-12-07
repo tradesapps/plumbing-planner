@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
+import { joistCenters, studCenters } from "../src/framing";
 import { buildJobProject, defaultJob } from "../src/job";
 import { createSampleProject } from "../src/sample";
 import { importJson } from "../src/storage";
+import { formatSlope } from "../src/geom";
 import { cadToInternal, internalToCad, parseFeet, subfloorTopIn } from "../src/units";
 
 describe("feet and inch text", () => {
@@ -92,7 +94,7 @@ describe("a job entered on the form", () => {
     if (!built.ok) return;
     const main = built.project.runs.find((run) => run.id === "main-drain")!;
     expect(main.points[1].x - main.points[0].x).toBeCloseTo(120, 5);
-    expect(main.points[1].y).toBeCloseTo(main.points[0].y, 5);
+    expect(main.points[0].y - main.points[1].y).toBeCloseTo(2.5, 5);
     expect(main.points[0].y).toBeCloseTo(-12, 5);
     expect(built.project.floor.runAxis).toBe("z");
     job.joistRun = "parallel";
@@ -100,6 +102,87 @@ describe("a job entered on the form", () => {
     expect(parallel.ok).toBe(true);
     if (!parallel.ok) return;
     expect(parallel.project.floor.runAxis).toBe("x");
+  });
+
+  it("names 1/4 in/ft as about 2.08 percent and 1/8 in/ft as about 1.04 percent", () => {
+    expect(formatSlope(0.25)).toBe("1/4 in/ft (2.08%)");
+    expect(formatSlope(0.125)).toBe("1/8 in/ft (1.04%)");
+  });
+
+  it("drops a 10 ft main running +Y by 2.5 in at 1/4 in/ft and ties the fixture onto that slope", () => {
+    const job = defaultJob();
+    job.drainOrientation = "horizontal";
+    job.drainX = "2";
+    job.drainY = "1";
+    job.drainZ = "-1";
+    job.drainDir = "+Y";
+    job.drainLength = "10";
+    job.slopeInPerFt = 0.25;
+    job.fixtureX = "2";
+    job.fixtureY = "6";
+    job.fixtureZ = "2'7\"";
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const main = built.project.runs.find((run) => run.id === "main-drain")!;
+    expect(main.points[1].z - main.points[0].z).toBeCloseTo(120, 5);
+    expect(main.points[0].x).toBeCloseTo(main.points[1].x, 5);
+    expect(main.points[0].y - main.points[1].y).toBeCloseTo(2.5, 5);
+
+    const analysis = analyze(built.project);
+    const budget = analysis.budgets.find((item) => item.runId === "main-drain");
+    expect(budget).toBeTruthy();
+    expect(budget!.actualFallIn).toBeCloseTo(2.5, 5);
+    expect(budget!.requiredFallIn).toBeCloseTo(2.5, 5);
+    expect(budget!.slopeInPerFt).toBeCloseTo(0.25, 5);
+    const rule = analysis.rules.find((item) => item.ruleId === "dwv.slope" && item.subjectId === "main-drain");
+    expect(rule?.status).toBe("pass");
+
+    const branch = built.project.runs.find((run) => run.id === "fixture-drain")!;
+    const tie = branch.points[branch.points.length - 1];
+    const span = main.points[1].z - main.points[0].z;
+    const t = (tie.z - main.points[0].z) / span;
+    const onSlope = main.points[0].y + (main.points[1].y - main.points[0].y) * t;
+    expect(tie.x).toBeCloseTo(main.points[0].x, 3);
+    expect(t).toBeGreaterThan(0.2);
+    expect(t).toBeLessThan(0.8);
+    expect(tie.y).toBeCloseTo(onSlope, 3);
+  });
+
+  it("lines the stud and joist centers up when the offsets match, and a 4 inch offset shifts them by 4 inches", () => {
+    const job = defaultJob();
+    job.joistRun = "perpendicular";
+    job.studSpacingIn = 16;
+    job.joistSpacingIn = 16;
+    job.wallLength = "12";
+    job.studOffset = "0";
+    job.joistOffset = "0";
+    const aligned = buildJobProject(job);
+    expect(aligned.ok).toBe(true);
+    if (!aligned.ok) return;
+    const studs = studCenters(aligned.project.wall);
+    const joists = joistCenters(aligned.project.floor);
+    expect(studs.length).toBeGreaterThan(2);
+    expect(joists).toEqual(studs);
+    expect(studs[0]).toBeCloseTo(0, 5);
+
+    job.studOffset = "1'4\"";
+    job.joistOffset = '16"';
+    const same = buildJobProject(job);
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(joistCenters(same.project.floor)).toEqual(studCenters(same.project.wall));
+    expect(studCenters(same.project.wall)[0]).toBeCloseTo(16, 5);
+
+    job.studOffset = "0";
+    job.joistOffset = '4"';
+    const shifted = buildJobProject(job);
+    expect(shifted.ok).toBe(true);
+    if (!shifted.ok) return;
+    const base = studCenters(shifted.project.wall);
+    const moved = joistCenters(shifted.project.floor);
+    expect(moved.length).toBeGreaterThan(2);
+    for (let i = 0; i < moved.length; i++) expect(moved[i] - base[i]).toBeCloseTo(4, 5);
   });
 
   it("still accepts a saved sample project from before the form existed", () => {

@@ -7,6 +7,8 @@ const FEET_FIELDS = [
   "wallLength",
   "wallHeight",
   "joistExtent",
+  "joistOffset",
+  "studOffset",
   "drainX",
   "drainY",
   "drainTopZ",
@@ -39,6 +41,8 @@ export function jobFormHtml(): string {
       <label><span>Spacing</span>
         <select data-field="studSpacingIn"><option value="12">12"</option><option value="16">16"</option><option value="24">24"</option></select>
       </label>
+      <label><span>Stud offset</span><input data-field="studOffset" type="text" /><small data-hint="studOffset"></small></label>
+      <p class="note">First stud center along X, measured from the origin. 0 puts a stud center on the origin.</p>
       <label class="check"><span><input data-field="bearing" type="checkbox" /> Bearing wall</span></label>
     </div>
     <div class="card">
@@ -57,6 +61,8 @@ export function jobFormHtml(): string {
           <option value="12">12"</option><option value="16">16"</option><option value="19.2">19.2"</option><option value="24">24"</option>
         </select>
       </label>
+      <label><span>Joist offset</span><input data-field="joistOffset" type="text" /><small data-hint="joistOffset"></small></label>
+      <p class="note">First joist center from the origin, along X when the joists are perpendicular to the wall and along Y when they run parallel. 0 lines the joists up with the studs when the spacing matches. 4" is the sample's gap between the two grids.</p>
       <label><span>Extent in +Y</span><input data-field="joistExtent" type="text" /><small data-hint="joistExtent"></small></label>
     </div>
     <div class="card">
@@ -80,9 +86,10 @@ export function jobFormHtml(): string {
         <label><span>Top Z</span><input data-field="drainTopZ" type="text" /><small data-hint="drainTopZ"></small></label>
       </div>
       <div data-drain="horizontal">
-        <label><span>Direction</span>
+        <label><span>Flow direction</span>
           <select data-field="drainDir"><option>+X</option><option>-X</option><option>+Y</option><option>-Y</option></select>
         </label>
+        <p class="note">Flow runs away from the start point. That start is the high end, and the drain falls along this direction at the job slope.</p>
         <label><span>Length</span><input data-field="drainLength" type="text" /><small data-hint="drainLength"></small></label>
       </div>
       <p class="note">Y = 0 is the face of the wall. A 2x4 centerline is 1.75".</p>
@@ -125,12 +132,13 @@ export function jobFormHtml(): string {
           <option value="irc">IRC / IPC (secondary)</option>
         </select>
       </label>
-      <label><span>Slope (in/ft)</span>
+      <label><span>Slope</span>
         <select data-field="slopeInPerFt">
-          <option value="0.25">1/4</option>
-          <option value="0.125">1/8</option>
+          <option value="0.25">1/4 in/ft (2.08%)</option>
+          <option value="0.125">1/8 in/ft (1.04%)</option>
         </select>
       </label>
+      <p class="note">1/4 in/ft is about 2.08%. 1/8 in/ft is about 1.04%.</p>
       <label><span>Material</span>
         <select data-field="material"><option>ABS</option><option>PVC</option></select>
       </label>

@@ -44,9 +44,16 @@ export function joistCenters(floor: FloorSpec): number[] {
 }
 
 export function studCenters(wall: WallSpec): number[] {
+  const spacing = wall.spacingIn > 0 ? wall.spacingIn : 16;
+  const start = wall.startIn;
+  const end = start + wall.lengthIn;
+  let x = wall.firstCenterIn ?? start;
+  if (x < start - 1e-6) {
+    const steps = Math.ceil((start - x) / spacing - 1e-9);
+    x += steps * spacing;
+  }
   const out: number[] = [];
-  const end = wall.startIn + wall.lengthIn;
-  for (let x = wall.startIn; x <= end + 1e-6; x += wall.spacingIn) out.push(x);
+  for (; x <= end + 1e-6; x += spacing) out.push(x);
   return out;
 }
 

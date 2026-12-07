@@ -1,5 +1,5 @@
 import { FITTINGS, PIPE_OD_SOURCE } from "./data/fittings";
-import { formatFtIn, formatIn } from "./geom";
+import { formatFtIn, formatIn, formatSlope } from "./geom";
 import type { Analysis, Project } from "./types";
 
 export interface Panel {
@@ -77,12 +77,13 @@ function overview(analysis: Analysis): HTMLElement {
 
   const slope = el("div", "card");
   slope.append(heading("Slope budget"));
+  slope.append(note(`Asked slope is ${formatSlope(analysis.project.slopeInPerFt)}. Each horizontal drain is checked, including the main.`));
   const slopeTable = document.createElement("table");
-  slopeTable.innerHTML = "<thead><tr><th>Run</th><th>Fall</th><th>Need</th><th>Spare</th></tr></thead>";
+  slopeTable.innerHTML = "<thead><tr><th>Run</th><th>Slope</th><th>Fall</th><th>Need</th><th>Spare</th></tr></thead>";
   const slopeBody = document.createElement("tbody");
   for (const budget of analysis.budgets) {
     const row = document.createElement("tr");
-    row.innerHTML = `<td>${budget.name}</td><td>${formatIn(budget.actualFallIn)}</td><td>${formatIn(budget.requiredFallIn)}</td><td class="${budget.status}">${budget.marginIn.toFixed(2)} in</td>`;
+    row.innerHTML = `<td>${budget.name}</td><td>${formatSlope(budget.slopeInPerFt)}</td><td>${formatIn(budget.actualFallIn)}</td><td>${formatIn(budget.requiredFallIn)}</td><td class="${budget.status}">${budget.marginIn.toFixed(2)} in</td>`;
     slopeBody.append(row);
   }
   slopeTable.append(slopeBody);

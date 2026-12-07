@@ -25,12 +25,19 @@ export interface JobInput {
   wallLength: string;
   studKind: StudKind;
   studSpacingIn: number;
+  /** First stud center along X, in feet. 0 puts that center on the origin. */
+  studOffset: string;
   bearing: boolean;
   /** Floor to the top of the double top plate, in feet. */
   wallHeight: string;
   joistRun: "parallel" | "perpendicular";
   joistKind: JoistKind;
   joistSpacingIn: number;
+  /**
+   * First joist center, in feet. Along X when the joists are perpendicular to the wall,
+   * and along Y when they run parallel to it.
+   */
+  joistOffset: string;
   /** How far the floor reaches in +Y, in feet. */
   joistExtent: string;
   drainSize: Nominal;
@@ -73,11 +80,13 @@ export function defaultJob(): JobInput {
     wallLength: "12",
     studKind: "2x4",
     studSpacingIn: 16,
+    studOffset: "0",
     bearing: false,
     wallHeight: "8",
     joistRun: "perpendicular",
     joistKind: "2x10",
     joistSpacingIn: 16,
+    joistOffset: "0",
     joistExtent: "12",
     drainSize: 3,
     drainOrientation: "vertical",
@@ -129,6 +138,8 @@ export function buildJobProject(job: JobInput): JobBuild {
   const wallLengthFt = positive("wallLength", job.wallLength, "Wall length");
   const wallHeightFt = positive("wallHeight", job.wallHeight, "Wall height");
   const extentFt = positive("joistExtent", job.joistExtent, "Joist extent");
+  const studOffsetFt = feet("studOffset", job.studOffset ?? "0", "Stud offset");
+  const joistOffsetFt = feet("joistOffset", job.joistOffset ?? "0", "Joist offset");
   const drainX = feet("drainX", job.drainX, "Drain X");
   const drainY = feet("drainY", job.drainY, "Drain Y");
   const vertical = job.drainOrientation === "vertical";
@@ -151,7 +162,7 @@ export function buildJobProject(job: JobInput): JobBuild {
   const extentIn = extentFt * 12;
   const studHeightIn = Math.max(1, wallHeightIn - PLATES_IN);
   const parallel = job.joistRun === "parallel";
-  const spaced = gridAlong(parallel ? extentIn : wallLengthIn, job.joistSpacingIn);
+  const spaced = gridAlong(parallel ? extentIn : wallLengthIn, job.joistSpacingIn, joistOffsetFt * 12);
 
   const project: Project = {
     name: job.name.trim() || "New job",
@@ -183,6 +194,7 @@ export function buildJobProject(job: JobInput): JobBuild {
       faceIn: 0,
       bearing: job.bearing,
       studHeightIn,
+      firstCenterIn: studOffsetFt * 12,
     },
     stack: {
       size: job.drainOrientation === "vertical" ? job.drainSize : job.ventSize,
@@ -216,7 +228,8 @@ export function buildJobProject(job: JobInput): JobBuild {
     };
   } else {
     drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainZ });
-    drainEnd = addDir(drainStart, job.drainDir, drainLengthFt * 12);
+    const fallIn = drainLengthFt * job.slopeInPerFt;
+    drainEnd = addDir(drainStart, job.drainDir, drainLengthFt * 12, fallIn);
     project.stack = {
       size: job.ventSize,
       alongIn: ventPlan.x,
@@ -235,7 +248,7 @@ export function buildJobProject(job: JobInput): JobBuild {
 
   const connection = job.drainOrientation === "vertical"
     ? verticalTie(project, fixture, drainStart, drainEnd)
-    : closestOnSegment(drainStart, drainEnd, fixture);
+    : onSlopedRun(drainStart, drainEnd, fixture);
 
   const ventRise = Math.max(fixture.y, floodRimIn + 6);
   const ventTarget = v(ventPlan.x, ventRise, ventPlan.z);
@@ -323,27 +336,42 @@ function verticalTie(project: Project, fixture: Vec3, bottom: Vec3, top: Vec3): 
   return v(bottom.x, y, bottom.z);
 }
 
-function closestOnSegment(start: Vec3, end: Vec3, near: Vec3): Vec3 {
+/** Plan projection onto the main, then the elevation of the sloped centerline at that station. */
+function onSlopedRun(start: Vec3, end: Vec3, near: Vec3): Vec3 {
   const dx = end.x - start.x;
-  const dy = end.y - start.y;
   const dz = end.z - start.z;
-  const len2 = dx * dx + dy * dy + dz * dz;
-  if (len2 < 1e-8) return { ...start };
-  const t = Math.max(0, Math.min(1, ((near.x - start.x) * dx + (near.y - start.y) * dy + (near.z - start.z) * dz) / len2));
-  return { x: start.x + dx * t, y: start.y + dy * t, z: start.z + dz * t };
+  const plan2 = dx * dx + dz * dz;
+  if (plan2 < 1e-8) return { ...start };
+  const t = Math.max(0, Math.min(1, ((near.x - start.x) * dx + (near.z - start.z) * dz) / plan2));
+  return {
+    x: start.x + dx * t,
+    y: start.y + (end.y - start.y) * t,
+    z: start.z + dz * t,
+  };
 }
 
-function addDir(start: Vec3, dir: JobDirection, lengthIn: number): Vec3 {
-  if (dir === "+X") return v(start.x + lengthIn, start.y, start.z);
-  if (dir === "-X") return v(start.x - lengthIn, start.y, start.z);
-  if (dir === "+Y") return v(start.x, start.y, start.z + lengthIn);
-  return v(start.x, start.y, start.z - lengthIn);
+function addDir(start: Vec3, dir: JobDirection, lengthIn: number, fallIn: number): Vec3 {
+  const end =
+    dir === "+X"
+      ? v(start.x + lengthIn, start.y, start.z)
+      : dir === "-X"
+        ? v(start.x - lengthIn, start.y, start.z)
+        : dir === "+Y"
+          ? v(start.x, start.y, start.z + lengthIn)
+          : v(start.x, start.y, start.z - lengthIn);
+  end.y -= fallIn;
+  return end;
 }
 
-function gridAlong(lengthIn: number, spacingIn: number): { first: number; count: number } {
+function gridAlong(lengthIn: number, spacingIn: number, offsetIn: number): { first: number; count: number } {
   const spacing = spacingIn > 0 ? spacingIn : 16;
-  const first = spacing / 2;
+  let first = offsetIn;
+  if (first < -1e-6) {
+    const steps = Math.ceil((0 - first) / spacing - 1e-9);
+    first += steps * spacing;
+  }
   let count = 0;
   for (let at = first; at <= lengthIn + 1e-6; at += spacing) count += 1;
-  return { first, count: Math.max(count, 1) };
+  if (count < 1) return { first: Math.min(Math.max(offsetIn, 0), lengthIn), count: 1 };
+  return { first, count };
 }

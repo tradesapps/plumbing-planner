@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PIPE_OD } from "./data/fittings";
-import type { Analysis, Vec3 } from "./types";
+import { joistCenters, studCenters } from "./framing";
+import { v } from "./geom";
+import type { Analysis, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
 
 const WOOD = {
@@ -84,6 +86,7 @@ export class Viewer {
     this.bounds = frameOf(analysis);
     addPlanGrid(this.root, this.bounds);
     addTriad(this.root, this.bounds.floorZ);
+    addFramingGrids(this.root, analysis);
 
     for (const member of analysis.members) {
       if (member.kind === "subfloor") continue;
@@ -260,6 +263,37 @@ function addPlanGrid(parent: THREE.Group, frame: Frame): void {
     label.position.set(minX - 20, y, z + 2);
     parent.add(label);
   }
+}
+
+/** Stud centers and joist centers, so a layout offset shows up as two grids that do not share a line. */
+function addFramingGrids(parent: THREE.Group, analysis: Analysis): void {
+  const project = analysis.project;
+  const floor = project.floor;
+  const yTop = subfloorTopIn(project);
+  const joists = joistCenters(floor);
+  const studs = studCenters(project.wall);
+  if (joists.length === 0 && studs.length === 0) return;
+  const span = gridSpan(project, joists);
+  for (const x of studs) {
+    parent.add(cylinder(v(x, yTop + 0.85, span.z0), v(x, yTop + 0.85, span.z1), 0.22, 0xc2410c, 1));
+  }
+  if (floor.runAxis === "z") {
+    for (const x of joists) {
+      parent.add(cylinder(v(x, yTop - 1.15, floor.runStartIn), v(x, yTop - 1.15, floor.runEndIn), 0.22, 0x0e7490, 1));
+    }
+  } else {
+    for (const z of joists) {
+      parent.add(cylinder(v(floor.runStartIn, yTop - 1.15, z), v(floor.runEndIn, yTop - 1.15, z), 0.22, 0x0e7490, 1));
+    }
+  }
+}
+
+function gridSpan(project: Project, joists: number[]): { z0: number; z1: number } {
+  const floor = project.floor;
+  if (floor.runAxis === "z") return { z0: floor.runStartIn, z1: floor.runEndIn };
+  const low = Math.min(...joists);
+  const high = Math.max(...joists);
+  return { z0: low - floor.spacingIn / 2, z1: high + floor.spacingIn / 2 };
 }
 
 function addTriad(parent: THREE.Group, floorZ: number): void {

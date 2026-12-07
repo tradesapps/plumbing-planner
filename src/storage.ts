@@ -43,7 +43,11 @@ export function coerceSave(parsed: unknown): PlannerSave {
       project: parsed,
     };
   }
-  if (isSave(parsed)) return parsed;
+  if (isSave(parsed)) {
+    parsed.job.studOffset ??= "0";
+    parsed.job.joistOffset ??= "0";
+    return parsed;
+  }
   throw new Error("That file is not a DWV planner project.");
 }
 

@@ -1,3 +1,4 @@
+import { formatSlope } from "./geom";
 import { pointAlong } from "./route";
 import { fittingVerdictShape } from "./route";
 import type {
@@ -117,7 +118,7 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
     const size = run?.size ?? 2;
     const slope = budget.slopeInPerFt;
     let status: RuleStatus = "pass";
-    let explanation = `This horizontal drain falls ${slope.toFixed(3)} in/ft.`;
+    let explanation = `This horizontal drain falls ${formatSlope(slope)}.`;
     let unverified = false;
     if (upc) {
       if (size >= 4 && slope + 1e-6 >= 0.125 && slope + 1e-6 < 0.25) {
@@ -131,7 +132,7 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
             ? "Even the relaxed slope for 4 inch and larger pipe is 1/8 in/ft, and this run is flatter than that."
             : "Under the UPC the minimum slope is 1/4 in/ft. The 1/8 in/ft relief is written for pipe 4 inches and larger, not for this size.";
       } else {
-        explanation = "The run meets the 1/4 in/ft minimum slope.";
+        explanation = `The run meets the ${formatSlope(0.25)} minimum slope.`;
       }
     } else {
       unverified = true;
