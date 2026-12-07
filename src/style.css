@@ -23,8 +23,11 @@ body {
 
 button, select, input {
   font: inherit;
-  color: var(--ink);
   max-width: 100%;
+}
+
+select, input {
+  color: var(--ink);
 }
 
 #app {
@@ -203,16 +206,39 @@ input, select {
 
 button {
   border: 1px solid #c8b8a2;
-  background: white;
+  background: #fff;
+  color: #2a2118;
   border-radius: 6px;
   padding: 6px 10px;
   cursor: pointer;
 }
 
+header button,
+.view-toolbar button {
+  color: #2a2118;
+  background: #fff;
+}
+
+button:disabled,
+header button:disabled,
+.view-toolbar button:disabled {
+  color: #4a4036;
+  background: #f3eee6;
+  border-color: #d9cfc2;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: white;
+  color: #fff;
+}
+
+button.primary:disabled {
+  color: #fff;
+  background: #b56a52;
+  border-color: #b56a52;
 }
 
 button:hover { border-color: #8a7560; }
