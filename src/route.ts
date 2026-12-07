@@ -1,9 +1,11 @@
 import { holeDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
-import { buildMembers, joistDepth, perpAxis, stackAt, wallCenterPerp } from "./framing";
+import { framingIssues, joistClearBand } from "./envelope";
+import { buildMembers, joistDepth, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
 import {
   add,
   angleDeg,
+  boxCenter,
   dist,
   isVertical,
   len,
@@ -15,7 +17,9 @@ import {
   segmentProximity,
   sub,
 } from "./geom";
+import { subfloorTopIn } from "./units";
 import type {
+  Box,
   BuiltRun,
   Crossing,
   DirClass,
@@ -177,7 +181,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
   }
   const last = spec.points[spec.points.length - 1];
   const prev = spec.points[spec.points.length - 2];
-  if (last && prev && onStack(project, last) && spec.id !== "stack") {
+  if (last && prev && onStack(project, last) && spec.id !== "stack" && spec.search) {
     const approach = sub(last, prev);
     const dir = dirClass(approach, { x: 0, y: -1, z: 0 });
     const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
@@ -331,7 +335,8 @@ export function findHoles(project: Project, members: Member[], segments: Segment
       const hit = segmentBox(segment.a, segment.b, member.box);
       if (!hit) continue;
       const diameter = holeDiameter(segment.size, project.holeClearanceIn);
-      const judged = assessHole(project, member, hit.mid, diameter);
+      const at = holeCenter(hit, member.box);
+      const judged = assessHole(project, member, at, diameter);
       holes.push({
         id: `${segment.id}:${member.id}`,
         runId: segment.runId,
@@ -341,7 +346,7 @@ export function findHoles(project: Project, members: Member[], segments: Segment
         memberKind: member.kind,
         service: segment.service,
         size: segment.size,
-        center: hit.mid,
+        center: at,
         diameterIn: diameter,
         offsetFromMidDepthIn: judged.offsetFromMidDepthIn,
         edgeTopIn: judged.edgeTopIn,
@@ -580,8 +585,21 @@ function countJoistAndStudHoles(holes: Hole[]): number {
 export function evaluatePolyline(project: Project, spec: RunSpec, members: Member[]): RouteScore {
   const built = buildOne(project, spec);
   const holes = findHoles(project, members, built.segments);
-  const fails = hardFailCount(holes, built.fittings, spec.service);
+  const framing = framingIssues(project, spec.points, spec.size, routeAnchors(project, spec)).length * 25;
+  const fails = hardFailCount(holes, built.fittings, spec.service) + framing;
   return scoreRoute(countJoistAndStudHoles(holes), built.fittings.length, built.lengthIn, fails);
+}
+
+function routeAnchors(project: Project, spec: RunSpec): Vec3[] {
+  const points: Vec3[] = [];
+  for (const fixture of project.fixtures) {
+    const drain = project.runs.find((run) => run.id === fixture.drainRunId);
+    if (drain?.points[0]) points.push(drain.points[0]);
+    points.push(fixture.ventTie);
+  }
+  if (spec.search?.from) points.push(spec.search.from);
+  if (spec.points[0]) points.push(spec.points[0]);
+  return points;
 }
 
 export function buildCandidates(project: Project, spec: RunSpec, members: Member[]): RouteOption[] {
@@ -613,36 +631,13 @@ function generatedPolylines(project: Project, spec: RunSpec): { id: string; labe
   const search = spec.search;
   if (!search) return [];
   const from = search.from;
-  const along = project.wall.along;
   const join = search.target ? { ...search.target } : stackAt(project, search.joinY);
-  const wallY = from.y;
-  const inWallHorizontal = { ...from };
-  inWallHorizontal[along] = join[along];
-  inWallHorizontal.y = wallY;
-  const inWallEnd = { ...join };
-  const bayDrop = { ...from, y: search.joinY };
-  const joistRun = project.floor.runAxis;
-  const parallel = { ...bayDrop };
-  parallel[joistRun] = join[joistRun];
-  const zig = { ...parallel };
-  const spacingAxis = perpAxis(joistRun);
-  zig[spacingAxis] = join[spacingAxis] + project.floor.spacingIn * 2;
   const items = [
     { id: "manual", label: "Manual route", points: spec.points },
     {
-      id: "in-wall",
-      label: search.mode === "vent-to-stack" ? "Up the wall, above the flood rim" : "Through the studs",
-      points: ventOrDrainWall(project, spec, from, join, inWallHorizontal, inWallEnd),
-    },
-    {
-      id: "under-joists",
-      label: "Under the joists, then across",
-      points: dedupe([from, bayDrop, parallel, join]),
-    },
-    {
-      id: "zigzag",
-      label: "Detour across extra bays",
-      points: dedupe([from, bayDrop, parallel, zig, join]),
+      id: "in-framing",
+      label: search.mode === "vent-to-stack" ? "Up inside the wall" : "Inside the framing",
+      points: orthogonalRoute(project, spec, from, join),
     },
   ];
   return items.filter((item, index, all) => {
@@ -651,38 +646,202 @@ function generatedPolylines(project: Project, spec: RunSpec): { id: string; labe
   });
 }
 
-function ventOrDrainWall(
-  project: Project,
-  spec: RunSpec,
-  from: Vec3,
-  join: Vec3,
-  inWallHorizontal: Vec3,
-  inWallEnd: Vec3,
-): Vec3[] {
-  if (spec.search?.mode !== "vent-to-stack") return dedupe([from, inWallHorizontal, inWallEnd]);
-  const rim = (spec.search.floodRimIn ?? 30) + 6;
-  const up = { ...from, y: Math.max(from.y, rim) };
-  const over = { ...up };
-  const perp = perpAxis(project.wall.along);
-  if (spec.search.target) {
-    const into = { ...join, y: Math.max(join.y, up.y) };
-    over[project.wall.along] = into[project.wall.along];
-    over[perp] = into[perp];
-    return dedupe([from, up, over, into]);
-  }
-  over[project.wall.along] = join[project.wall.along];
-  over[perp] = wallCenterPerp(project.wall);
-  const into = stackAt(project, up.y);
-  return dedupe([from, up, over, into]);
+/** Where a bored joist still has 2" of wood past the hole. */
+function boreWindow(project: Project, size: Nominal): { low: number; high: number } | null {
+  const holeR = (PIPE_OD[size] + project.holeClearanceIn) / 2;
+  const top = project.floor.topIn;
+  const bottom = top - joistDepth(project.floor);
+  const high = top - 2 - holeR;
+  const low = bottom + 2 + holeR;
+  if (high < low - 1e-6) return joistClearBand(project, size);
+  return { low, high };
 }
 
-function dedupe(points: Vec3[]): Vec3[] {
-  const out: Vec3[] = [];
-  for (const point of points) {
-    const prev = out[out.length - 1];
-    if (!prev || dist(prev, point) > 0.2) out.push(point);
+/** A centered bore in the stud depth keeps 5/8" to each face. */
+function fitsStudCavity(project: Project, size: Nominal): boolean {
+  const diameter = PIPE_OD[size] + project.holeClearanceIn;
+  return wallThickness(project.wall) / 2 - diameter / 2 >= 0.625 - 1e-6;
+}
+
+/**
+ * The hole sits on the pipe centerline, nearest the member's center.
+ * A run that stops at the wall center is judged there, not out at the face.
+ */
+function holeCenter(hit: { enter: Vec3; exit: Vec3; mid: Vec3 }, box: Box): Vec3 {
+  const center = boxCenter(box);
+  const chord = sub(hit.exit, hit.enter);
+  const travel = Math.abs(chord.x) >= Math.abs(chord.y) && Math.abs(chord.x) >= Math.abs(chord.z)
+    ? "x"
+    : Math.abs(chord.z) >= Math.abs(chord.y)
+      ? "z"
+      : "y";
+  if (Math.abs(chord[travel]) < 1e-9) return hit.mid;
+  const t = Math.max(0, Math.min(1, (center[travel] - hit.enter[travel]) / chord[travel]));
+  return lerp(hit.enter, hit.exit, t);
+}
+
+/** Axis-aligned path: a stub into the wall, then vertical and sloped runs that stay in the framing. */
+function orthogonalRoute(project: Project, spec: RunSpec, from: Vec3, join: Vec3): Vec3[] {
+  const along = project.wall.along;
+  const perp = perpAxis(along);
+  const center = wallCenterPerp(project.wall);
+  const points: Vec3[] = [{ ...from }];
+  const push = (point: Vec3) => {
+    const last = points[points.length - 1];
+    if (!last || dist(last, point) > 0.2) points.push({ ...point });
+  };
+  const samePlan =
+    Math.abs(from[along] - join[along]) < 0.35 && Math.abs(from[perp] - join[perp]) < 0.35;
+  if (samePlan) {
+    push(join);
+    return points;
   }
-  return out;
+
+  const entry: Vec3 = { ...from };
+  entry[perp] = center;
+  if (spec.service === "drain") {
+    const stubPlan = Math.abs(from[perp] - center);
+    entry.y = from.y - (stubPlan / 12) * project.slopeInPerFt;
+  }
+  push(entry);
+  const alongLen = Math.abs(join[along] - entry[along]);
+  const perpLen = Math.abs(join[perp] - center);
+  const radius = PIPE_OD[spec.size] / 2;
+
+  if (spec.service === "vent") {
+    const rim = (spec.search?.floodRimIn ?? from.y) + 6;
+    const rise = Math.max(entry.y, rim, join.y);
+    push({ ...entry, y: rise });
+    if (alongLen > 0.35) {
+      const over: Vec3 = { ...points[points.length - 1] };
+      over[along] = join[along];
+      push(over);
+    }
+    if (perpLen > 0.35) {
+      const side: Vec3 = { ...points[points.length - 1] };
+      side[perp] = join[perp];
+      push(side);
+    }
+    push({ ...join, y: Math.max(join.y, points[points.length - 1].y) });
+    return points;
+  }
+
+  const joinInWall = join.y >= subfloorTopIn(project) + radius && join.y <= wallTopIn(project) - radius;
+  const blocked = crossesAnotherStack(project, spec, entry[along], join[along], center);
+  if (fitsStudCavity(project, spec.size) && joinInWall && perpLen < 0.35 && !blocked) {
+    const bend: Vec3 = { ...entry, y: entry.y - 2 };
+    if (bend.y > subfloorTopIn(project) + radius) push(bend);
+    const last = points[points.length - 1];
+    const run: Vec3 = { ...join };
+    const planLen = Math.hypot(run[along] - last[along], run[perp] - last[perp]);
+    run.y = last.y - (planLen / 12) * project.slopeInPerFt;
+    push(run);
+    return points;
+  }
+
+  routeUnderJoists(project, spec, points, push, entry, join, along, perp, center, radius);
+  return points;
+}
+
+/** True when a wall-centerline run would pass through some other vertical stack. */
+function crossesAnotherStack(project: Project, spec: RunSpec, fromAlong: number, toAlong: number, perpAt: number): boolean {
+  const along = project.wall.along;
+  const perp = perpAxis(along);
+  const lo = Math.min(fromAlong, toAlong);
+  const hi = Math.max(fromAlong, toAlong);
+  for (const run of project.runs) {
+    if (run.id === spec.id || run.points.length < 2) continue;
+    const a = run.points[0];
+    const b = run.points[run.points.length - 1];
+    if (Math.abs(a[along] - b[along]) > 0.5 || Math.abs(a[perp] - b[perp]) > 0.5) continue;
+    if (Math.abs(a.y - b.y) < 6) continue;
+    const at = a[along];
+    if (at <= lo + 0.6 || at >= hi - 0.6) continue;
+    const need = PIPE_OD[run.size] / 2 + PIPE_OD[spec.size] / 2 + 0.35;
+    if (Math.abs(a[perp] - perpAt) < need) return true;
+  }
+  return false;
+}
+
+function bayBetween(project: Project, fromAlong: number, toAlong: number): number {
+  const spacing = project.wall.spacingIn > 0 ? project.wall.spacingIn : 16;
+  const origin = project.wall.firstCenterIn ?? project.wall.startIn;
+  const dir = Math.sign(toAlong - fromAlong) || 1;
+  let best = fromAlong + dir * (spacing / 2);
+  let bestDist = Infinity;
+  for (let i = -2; i < 48; i++) {
+    const at = origin + spacing / 2 + i * spacing;
+    if ((at - fromAlong) * dir < 1) continue;
+    if ((toAlong - at) * dir < spacing * 0.35) continue;
+    const gap = Math.abs(at - fromAlong);
+    if (gap < bestDist) {
+      bestDist = gap;
+      best = at;
+    }
+  }
+  return best;
+}
+
+/**
+ * Drop into a joist bay and run beside the wall, so the drain can pass other stacks
+ * and still fall at the job slope. Each horizontal piece, including the 45s, takes that fall.
+ */
+function routeUnderJoists(
+  project: Project,
+  spec: RunSpec,
+  points: Vec3[],
+  push: (point: Vec3) => void,
+  entry: Vec3,
+  join: Vec3,
+  along: "x" | "z",
+  perp: "x" | "z",
+  center: number,
+  radius: number,
+): void {
+  const dir = Math.sign(join[along] - entry[along]) || 1;
+  const bay = bayBetween(project, entry[along], join[along]);
+  const dodge = PIPE_OD[project.stack.size] / 2 + radius + Math.max(project.pipeClearanceIn, 0.5);
+  const side = center + dodge;
+  const swing = Math.abs(side - center);
+  const window = boreWindow(project, spec.size);
+  const fallOf = (planLen: number) => (planLen / 12) * project.slopeInPerFt;
+  const sloped = (point: Vec3) => {
+    const last = points[points.length - 1];
+    const planLen = Math.hypot(point.x - last.x, point.z - last.z);
+    point.y = last.y - fallOf(planLen);
+    push(point);
+  };
+
+  const neck: Vec3 = { ...entry, y: entry.y - 2 };
+  const floorY = subfloorTopIn(project) + radius + 1;
+  if (neck.y < floorY) neck.y = Math.max(floorY, entry.y - 0.75);
+  if (entry.y - neck.y > 0.35) push(neck);
+
+  const atBay: Vec3 = { ...points[points.length - 1] };
+  atBay[along] = bay;
+  sloped(atBay);
+
+  const long = Math.max(0, Math.abs(join[along] - bay) - swing);
+  const fortyFive = swing * Math.SQRT2;
+  const joistFall = fallOf(long + fortyFive * 2);
+  let joistEnd = window ? window.high - joistFall : points[points.length - 1].y - joistFall;
+  if (window && joistEnd < window.low) joistEnd = window.low;
+  const joistStart = joistEnd + joistFall;
+  push({ ...points[points.length - 1], y: joistStart });
+
+  const out: Vec3 = { ...points[points.length - 1] };
+  out[along] = bay + dir * swing;
+  out[perp] = side;
+  sloped(out);
+
+  const near: Vec3 = { ...points[points.length - 1] };
+  near[along] = join[along] - dir * swing;
+  near[perp] = side;
+  sloped(near);
+
+  const end: Vec3 = { ...join };
+  end[perp] = join[perp];
+  sloped(end);
 }
 
 export function comparisonsFor(project: Project, members: Member[]): RouteComparison[] {

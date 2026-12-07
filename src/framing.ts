@@ -1,6 +1,7 @@
 import { I_JOIST_NOTE, JOISTS, STUDS } from "./data/lumber";
 import { box, v } from "./geom";
 import type { Box, FloorSpec, Member, Project, Vec3, WallSpec } from "./types";
+import { subfloorTopIn } from "./units";
 
 export function perpAxis(along: "x" | "z"): "x" | "z" {
   return along === "x" ? "z" : "x";
@@ -12,6 +13,11 @@ export function wallThickness(wall: WallSpec): number {
 
 export function wallCenterPerp(wall: WallSpec): number {
   return wall.faceIn + wallThickness(wall) / 2;
+}
+
+/** Top of the double top plate. The stud cavity ends here. */
+export function wallTopIn(project: Project): number {
+  return subfloorTopIn(project) + 1.5 + project.wall.studHeightIn + 3;
 }
 
 export function stackPerp(project: Project): number {

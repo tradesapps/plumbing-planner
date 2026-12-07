@@ -4,8 +4,12 @@ import { joistCenters, studCenters } from "../src/framing";
 import { buildJobProject, defaultJob } from "../src/job";
 import { createSampleProject } from "../src/sample";
 import { importJson } from "../src/storage";
+import { classifySegment, framingIssues } from "../src/envelope";
 import { formatSlope } from "../src/geom";
+import { fixtureSummary, wallSummary } from "../src/summaries";
+import { coerceSave } from "../src/storage";
 import { cadToInternal, internalToCad, parseFeet, subfloorTopIn } from "../src/units";
+import { v } from "../src/geom";
 
 describe("feet and inch text", () => {
   it("reads decimal feet and feet-inches", () => {
@@ -49,18 +53,18 @@ describe("Z-up feet to the internal inch model", () => {
 describe("a job entered on the form", () => {
   it("routes one fixture to the main drain and the air stack", () => {
     const job = defaultJob();
-    job.fixtureKind = "lavatory";
-    job.fixtureX = "4";
-    job.fixtureY = "2";
-    job.fixtureZ = "2'7\"";
+    job.fixtures[0].kind = "lavatory";
+    job.fixtures[0].x = "4";
+    job.fixtures[0].y = "2";
+    job.fixtures[0].z = "2'7\"";
     const built = buildJobProject(job);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     const project = built.project;
     expect(project.fixtures).toHaveLength(1);
     expect(project.fixtures[0].floodRimIn).toBe(31);
-    const drain = project.runs.find((run) => run.id === "fixture-drain");
-    const vent = project.runs.find((run) => run.id === "fixture-vent");
+    const drain = project.runs.find((run) => run.id === "fixture-1-drain");
+    const vent = project.runs.find((run) => run.id === "fixture-1-vent");
     expect(drain?.search?.mode).toBe("drain-to-stack");
     expect(vent?.search?.mode).toBe("vent-to-stack");
     expect(drain!.points.length).toBeGreaterThan(1);
@@ -70,8 +74,8 @@ describe("a job entered on the form", () => {
     expect(analysis.built.length).toBe(project.runs.length);
     expect(analysis.holes.length).toBeGreaterThan(0);
     expect(Array.isArray(analysis.crossings)).toBe(true);
-    const drainScore = analysis.comparisons.find((item) => item.runId === "fixture-drain");
-    const ventScore = analysis.comparisons.find((item) => item.runId === "fixture-vent");
+    const drainScore = analysis.comparisons.find((item) => item.runId === "fixture-1-drain");
+    const ventScore = analysis.comparisons.find((item) => item.runId === "fixture-1-vent");
     expect(drainScore?.options.some((option) => option.recommended)).toBe(true);
     expect(ventScore?.options.some((option) => option.recommended)).toBe(true);
     const tie = drain!.points[drain!.points.length - 1];
@@ -95,7 +99,7 @@ describe("a job entered on the form", () => {
     const main = built.project.runs.find((run) => run.id === "main-drain")!;
     expect(main.points[1].x - main.points[0].x).toBeCloseTo(120, 5);
     expect(main.points[0].y - main.points[1].y).toBeCloseTo(2.5, 5);
-    expect(main.points[0].y).toBeCloseTo(-12, 5);
+    expect(main.points[1].y).toBeGreaterThan(-10);
     expect(built.project.floor.runAxis).toBe("z");
     job.joistRun = "parallel";
     const parallel = buildJobProject(job);
@@ -118,9 +122,9 @@ describe("a job entered on the form", () => {
     job.drainDir = "+Y";
     job.drainLength = "10";
     job.slopeInPerFt = 0.25;
-    job.fixtureX = "2";
-    job.fixtureY = "6";
-    job.fixtureZ = "2'7\"";
+    job.fixtures[0].x = "2";
+    job.fixtures[0].y = "6";
+    job.fixtures[0].z = "2'7\"";
     const built = buildJobProject(job);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
@@ -138,7 +142,7 @@ describe("a job entered on the form", () => {
     const rule = analysis.rules.find((item) => item.ruleId === "dwv.slope" && item.subjectId === "main-drain");
     expect(rule?.status).toBe("pass");
 
-    const branch = built.project.runs.find((run) => run.id === "fixture-drain")!;
+    const branch = built.project.runs.find((run) => run.id === "fixture-1-drain")!;
     const tie = branch.points[branch.points.length - 1];
     const span = main.points[1].z - main.points[0].z;
     const t = (tie.z - main.points[0].z) / span;
@@ -183,6 +187,76 @@ describe("a job entered on the form", () => {
     const moved = joistCenters(shifted.project.floor);
     expect(moved.length).toBeGreaterThan(2);
     for (let i = 0; i < moved.length; i++) expect(moved[i] - base[i]).toBeCloseTo(4, 5);
+  });
+
+  it("summarizes a collapsed wall and a fixture on one line", () => {
+    const job = defaultJob();
+    expect(wallSummary(job)).toBe('Wall: 12 ft along +X, 2x4 @ 16", offset 0, 8 ft, non-bearing');
+    expect(fixtureSummary(job.fixtures[0])).toBe("Lavatory at (4', 2', 2.6')");
+  });
+
+  it("routes and analyzes two fixtures", () => {
+    const job = defaultJob();
+    job.fixtures.push({ id: "fixture-2", kind: "kitchen-sink", x: "9", y: "3", z: "3'", open: true });
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.project.fixtures).toHaveLength(2);
+    const drains = built.project.runs.filter((run) => run.id.endsWith("-drain") && run.id !== "main-drain");
+    const vents = built.project.runs.filter((run) => run.id.endsWith("-vent") && run.id !== "air-stack");
+    expect(drains).toHaveLength(2);
+    expect(vents).toHaveLength(2);
+    for (const drain of drains) expect(drain.points.length).toBeGreaterThan(2);
+    const analysis = analyze(built.project);
+    expect(analysis.built.length).toBe(built.project.runs.length);
+    expect(analysis.holes.length).toBeGreaterThan(0);
+    expect(analysis.rules.some((rule) => rule.ruleId === "dwv.framing" && rule.status === "fail")).toBe(false);
+  });
+
+  it("migrates a single-fixture save into the fixture list", () => {
+    const legacy = defaultJob() as unknown as Record<string, unknown>;
+    delete legacy.fixtures;
+    legacy.fixtureKind = "bathtub";
+    legacy.fixtureX = "3";
+    legacy.fixtureY = "1";
+    legacy.fixtureZ = "1'2\"";
+    const loaded = coerceSave({
+      version: 2,
+      mode: "job",
+      autosaveSeconds: 30,
+      job: legacy,
+      project: createSampleProject(),
+    });
+    expect(loaded.job.fixtures).toHaveLength(1);
+    expect(loaded.job.fixtures[0].kind).toBe("bathtub");
+    expect(loaded.job.fixtures[0].x).toBe("3");
+  });
+
+  it("keeps pipes in the framing and rejects a diagonal or a pipe below the joists", () => {
+    const project = createSampleProject();
+    const below = framingIssues(project, [v(20, -20, 1.75), v(60, -20, 1.75)], 2, []);
+    expect(below.some((issue) => issue.kind === "outside")).toBe(true);
+    const diagonal = framingIssues(project, [v(20, 10, 1.75), v(40, 30, 12)], 1.5, []);
+    expect(diagonal.some((issue) => issue.kind === "diagonal")).toBe(true);
+    expect(classifySegment(v(0, 0, 0), v(10, 0.2, 0))).toBe("horizontal");
+    expect(classifySegment(v(0, 0, 0), v(0, 12, 0))).toBe("vertical");
+    expect(classifySegment(v(0, 0, 0), v(10, 0, 10))).toBe("offset45");
+    const analysis = analyze(project);
+    expect(analysis.rules.some((rule) => rule.ruleId === "dwv.framing" && rule.status === "fail")).toBe(false);
+    const bad = createSampleProject();
+    bad.runs = [
+      {
+        id: "hung",
+        name: "Hung drain",
+        service: "drain",
+        size: 2,
+        points: [v(20, -20, 1.75), v(80, -22, 1.75)],
+      },
+    ];
+    bad.fixtures = [];
+    const flagged = analyze(bad).rules.find((rule) => rule.ruleId === "dwv.framing" && rule.subjectId === "hung");
+    expect(flagged?.status).toBe("fail");
+    expect(flagged?.explanation).toContain("leaves the framing");
   });
 
   it("still accepts a saved sample project from before the form existed", () => {

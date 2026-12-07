@@ -1,5 +1,5 @@
-import { defaultJob, type JobInput } from "./job";
-import type { Project } from "./types";
+import { defaultJob, type FixtureInput, type JobInput } from "./job";
+import type { FixtureKind, Project } from "./types";
 
 const KEY = "dwv-framing-planner.project";
 
@@ -44,11 +44,47 @@ export function coerceSave(parsed: unknown): PlannerSave {
     };
   }
   if (isSave(parsed)) {
-    parsed.job.studOffset ??= "0";
-    parsed.job.joistOffset ??= "0";
+    parsed.job = normalizeJob(parsed.job);
     return parsed;
   }
   throw new Error("That file is not a DWV planner project.");
+}
+
+export function normalizeJob(value: object): JobInput {
+  const base = defaultJob();
+  const legacy = value as Partial<JobInput> & {
+    fixtureKind?: FixtureKind;
+    fixtureX?: string;
+    fixtureY?: string;
+    fixtureZ?: string;
+  };
+  const fixtures: FixtureInput[] = Array.isArray(legacy.fixtures)
+    ? legacy.fixtures.map((fixture, index) => ({
+        id: fixture.id || `fixture-${index + 1}`,
+        kind: fixture.kind ?? "lavatory",
+        x: fixture.x ?? "4",
+        y: fixture.y ?? "2",
+        z: fixture.z ?? "2'7\"",
+        open: fixture.open !== false,
+      }))
+    : [
+        {
+          id: "fixture-1",
+          kind: legacy.fixtureKind ?? "lavatory",
+          x: legacy.fixtureX ?? "4",
+          y: legacy.fixtureY ?? "2",
+          z: legacy.fixtureZ ?? "2'7\"",
+          open: true,
+        },
+      ];
+  return {
+    ...base,
+    ...(legacy as JobInput),
+    studOffset: legacy.studOffset ?? "0",
+    joistOffset: legacy.joistOffset ?? "0",
+    fixtures: fixtures.length ? fixtures : base.fixtures,
+    sections: legacy.sections ?? {},
+  };
 }
 
 function isProject(value: unknown): value is Project {

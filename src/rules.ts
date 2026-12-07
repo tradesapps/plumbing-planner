@@ -1,4 +1,5 @@
-import { formatSlope } from "./geom";
+import { framingIssues } from "./envelope";
+import { formatSlope, v } from "./geom";
 import { pointAlong } from "./route";
 import { fittingVerdictShape } from "./route";
 import type {
@@ -107,6 +108,7 @@ export function evaluateRules(project: Project, analysis: Pick<Analysis, "built"
   hits.push(...trapRules(project, analysis));
   hits.push(...fittingRules(project, analysis));
   hits.push(...ventRules(project, analysis));
+  hits.push(...framingRules(project));
   hits.push(...structuralRules(project, analysis));
   return hits;
 }
@@ -318,6 +320,34 @@ function fittingRules(project: Project, analysis: Pick<Analysis, "built">): Rule
         }),
       );
     }
+  }
+  return hits;
+}
+
+function framingRules(project: Project): RuleHit[] {
+  const hits: RuleHit[] = [];
+  for (const run of project.runs) {
+    const anchors: ReturnType<typeof v>[] = [];
+    for (const fixture of project.fixtures) {
+      if (fixture.drainRunId === run.id && run.points[0]) anchors.push(run.points[0]);
+      if (fixture.ventRunId === run.id) anchors.push(fixture.ventTie);
+    }
+    const issues = framingIssues(project, run.points, run.size, anchors);
+    if (!issues.length) continue;
+    hits.push(
+      hit({
+        ruleId: "dwv.framing",
+        category: "dwv",
+        profiles: profiles(project),
+        section: "Layout",
+        title: "Pipe stays in the framing",
+        status: "fail",
+        subjectId: run.id,
+        explanation: `${run.name}: ${issues.map((issue) => issue.message).join(" ")}`,
+        inputs: { issues: issues.map((issue) => issue.kind).join(",") },
+        unverified: false,
+      }),
+    );
   }
   return hits;
 }

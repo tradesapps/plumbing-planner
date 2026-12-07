@@ -298,16 +298,16 @@ function gridSpan(project: Project, joists: number[]): { z0: number; z1: number 
 
 function addTriad(parent: THREE.Group, floorZ: number): void {
   const origin = new THREE.Vector3(0, 0, floorZ);
-  const length = 48;
-  const axes: [THREE.Vector3, number, string, string][] = [
-    [new THREE.Vector3(1, 0, 0), 0xe11d48, "+X", "#fecdd3"],
-    [new THREE.Vector3(0, 1, 0), 0x16a34a, "+Y", "#bbf7d0"],
-    [new THREE.Vector3(0, 0, 1), 0x2563eb, "+Z", "#dbeafe"],
+  const length = 36;
+  const axes: [THREE.Vector3, number, string, string, THREE.Vector3][] = [
+    [new THREE.Vector3(1, 0, 0), 0xe11d48, "+X", "#fecdd3", new THREE.Vector3(0, 5, 4)],
+    [new THREE.Vector3(0, 1, 0), 0x16a34a, "+Y", "#bbf7d0", new THREE.Vector3(5, 0, 4)],
+    [new THREE.Vector3(0, 0, 1), 0x2563eb, "+Z", "#dbeafe", new THREE.Vector3(5, 4, 0)],
   ];
-  for (const [dir, color, name, ink] of axes) {
-    parent.add(new THREE.ArrowHelper(dir, origin, length, color, 12, 6));
-    const tag = sprite(name, ink, 28);
-    tag.position.copy(origin).addScaledVector(dir, length + 14);
+  for (const [dir, color, name, ink, nudge] of axes) {
+    parent.add(new THREE.ArrowHelper(dir, origin, length, color, 8, 4));
+    const tag = sprite(name, ink, 11);
+    tag.position.copy(origin).addScaledVector(dir, length + 2).add(nudge);
     parent.add(tag);
   }
 }

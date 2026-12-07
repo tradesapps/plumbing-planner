@@ -135,13 +135,46 @@ header p {
   margin-bottom: 12px;
 }
 
-.card h2 {
-  margin: 0 0 8px;
+.card h2,
+.section-toggle {
+  margin: 0;
   font-size: 13px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #2a2118;
+  font-weight: 650;
+}
+
+.section-toggle {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0 0 2px;
+  line-height: 1.35;
+}
+
+.section-toggle::before {
+  content: "▾ ";
   color: var(--muted);
 }
+
+.card[data-open="false"] .section-toggle::before { content: "▸ "; }
+
+.card[data-open="false"] .section-body { display: none; }
+
+.card[data-open="false"] { padding-bottom: 10px; }
+
+.fixture-head {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.fixture-head .section-toggle { flex: 1; }
+
+.fixture-card { margin-bottom: 8px; }
 
 label {
   display: grid;

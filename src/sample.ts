@@ -6,8 +6,9 @@ import type { Project } from "./types";
  * a 3" stack in a 2x4 wall, lavatories on both faces, a water closet in front,
  * a tub offset with 45s into the neighboring joist bay, and a washer whose
  * 2" line cannot bore the studs so it runs through the joists.
- * The washer vent leaves that drain under the joists, crosses it with about
- * 0.30" of outside clearance, then rises in a stud bay and returns to the stack.
+ * The washer vent rises off that drain inside the joist depth, crosses it with
+ * about 0.30" of outside clearance, then rises in a stud bay and returns to the stack.
+ * Nothing hangs below the joists or runs in open air except a short fixture stub.
  *
  * Joist centers start at 4" and step 16". The stack sits at x=120, the center
  * of the stud bay between 112 and 128. The joist bay around x=120 is centered
@@ -63,8 +64,8 @@ export function createSampleProject(): Project {
     stack: {
       size: 3,
       alongIn: stackX,
-      bottomIn: -16,
-      topIn: 118,
+      bottomIn: -8.25,
+      topIn: 95.375,
     },
     blocking: [
       {
@@ -79,7 +80,7 @@ export function createSampleProject(): Project {
         name: "3\" stack",
         service: "drain",
         size: 3,
-        points: [v(stackX, -16, zWall), v(stackX, 118, zWall)],
+        points: [v(stackX, -8.25, zWall), v(stackX, 95.375, zWall)],
       },
       {
         id: "washer-drain",
@@ -95,15 +96,16 @@ export function createSampleProject(): Project {
       },
       {
         id: "washer-vent",
-        name: "Washer vent under the joists",
+        name: "Washer vent in the joist depth",
         service: "vent",
         size: 1.5,
         points: [
           v(tieX, tieY, zWall),
-          v(tieX, -2.3125, 12),
-          v(tieX, -2.3125, -8),
-          v(tieX, -2.25, zWall),
+          v(tieX, tieY + 2.4375, zWall),
+          v(tieX, tieY + 2.4375, 12),
+          v(tieX, tieY + 2.4375, zWall),
           v(tieX, 48, zWall),
+          v(stackX, 48, zWall),
           v(stackX, 48.5, zWall),
         ],
         search: {
@@ -118,7 +120,7 @@ export function createSampleProject(): Project {
         name: "Lavatory, room side",
         service: "drain",
         size: 1.5,
-        points: [v(101, 17.2, -1.25), v(104, 17.112, zWall), v(stackX, 16.778, zWall)],
+        points: [v(101, 17.2, -1.25), v(101, 17.2, zWall), v(101, 15.2, zWall), v(stackX, 14.8, zWall)],
         search: {
           mode: "drain-to-stack",
           from: v(101, 17.2, -1.25),
@@ -130,7 +132,7 @@ export function createSampleProject(): Project {
         name: "Lavatory, other face",
         service: "drain",
         size: 1.5,
-        points: [v(86, 26.2, 4.75), v(89, 26.112, zWall), v(stackX, 25.466, zWall)],
+        points: [v(86, 26.2, 4.75), v(86, 26.2, zWall), v(86, 24.2, zWall), v(stackX, 23.49, zWall)],
         search: {
           mode: "drain-to-stack",
           from: v(86, 26.2, 4.75),
@@ -142,7 +144,7 @@ export function createSampleProject(): Project {
         name: "Water closet",
         service: "drain",
         size: 3,
-        points: [v(stackX, 0.5, -16), v(stackX, -11.13, -16), v(stackX, -11.5, zWall)],
+        points: [v(stackX, 0.5, -16), v(stackX, -3.4, -16), v(stackX, -3.4, zWall)],
         search: {
           mode: "drain-to-stack",
           from: v(stackX, 0.5, -16),
@@ -154,7 +156,13 @@ export function createSampleProject(): Project {
         name: "Tub offset into the stack",
         service: "drain",
         size: 2,
-        points: [v(140, 8, zWall), v(140, -5.1, zWall), v(124.2, -5.3, zWall), v(stackX, -9.5, zWall)],
+        points: [
+          v(140, 8, zWall),
+          v(140, -3.4, zWall),
+          v(140, -3.4, -8),
+          v(132, -3.4, -16),
+          v(stackX, -3.4, -16),
+        ],
         search: {
           mode: "drain-to-stack",
           from: v(140, 8, zWall),

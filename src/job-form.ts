@@ -1,7 +1,10 @@
 import { formatFtIn } from "./geom";
-import { FLOOD_RIM_IN, type JobInput } from "./job";
+import { blankFixture, FLOOD_RIM_IN, type FixtureInput, type JobInput, type SectionId } from "./job";
+import { fixtureSummary, sectionSummary } from "./summaries";
 import type { FixtureKind, Nominal } from "./types";
 import { parseFeet } from "./units";
+
+const SECTION_IDS: SectionId[] = ["job", "wall", "joists", "drain", "vent", "fixtures", "code", "autosave"];
 
 const FEET_FIELDS = [
   "wallLength",
@@ -17,22 +20,33 @@ const FEET_FIELDS = [
   "drainLength",
   "ventX",
   "ventY",
-  "fixtureX",
-  "fixtureY",
-  "fixtureZ",
 ] as const;
 
-export function jobFormHtml(): string {
+function openAttr(job: JobInput, id: SectionId): string {
+  return job.sections?.[id] === false ? "false" : "true";
+}
+
+function section(id: SectionId, job: JobInput, body: string): string {
+  const open = openAttr(job, id);
+  return `<section class="card" data-section="${id}" data-open="${open}">
+    <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${sectionSummary(id, job)}</button>
+    <div class="section-body">${body}</div>
+  </section>`;
+}
+
+export function jobFormHtml(job: JobInput): string {
   return `
     <div class="banner hidden" data-role="banner"></div>
     <p class="note">X, Y, and Z are feet. Z is up. The origin is the top of the subfloor at the start of the wall (x = 0, y = 0). Decimal feet or feet-inches both work: 12, 3.5, 3'6", 3' 6".</p>
-    <div class="card">
-      <h2>Job</h2>
-      <label><span>Name</span><input data-field="name" type="text" /></label>
-    </div>
-    <div class="card">
-      <h2>Wall</h2>
-      <p class="note">The wall always runs along +X from x = 0 to the length you enter, on y = 0.</p>
+    ${section(
+      "job",
+      job,
+      `<label><span>Name</span><input data-field="name" type="text" /></label>`,
+    )}
+    ${section(
+      "wall",
+      job,
+      `<p class="note">The wall always runs along +X from x = 0 to the length you enter, on y = 0.</p>
       <label><span>Length</span><input data-field="wallLength" type="text" /><small data-hint="wallLength"></small></label>
       <label><span>Height to top plate</span><input data-field="wallHeight" type="text" /><small data-hint="wallHeight"></small></label>
       <label><span>Studs</span>
@@ -43,11 +57,12 @@ export function jobFormHtml(): string {
       </label>
       <label><span>Stud offset</span><input data-field="studOffset" type="text" /><small data-hint="studOffset"></small></label>
       <p class="note">First stud center along X, measured from the origin. 0 puts a stud center on the origin.</p>
-      <label class="check"><span><input data-field="bearing" type="checkbox" /> Bearing wall</span></label>
-    </div>
-    <div class="card">
-      <h2>Floor joists</h2>
-      <label><span>Direction</span>
+      <label class="check"><span><input data-field="bearing" type="checkbox" /> Bearing wall</span></label>`,
+    )}
+    ${section(
+      "joists",
+      job,
+      `<label><span>Direction</span>
         <select data-field="joistRun">
           <option value="perpendicular">Perpendicular to the wall</option>
           <option value="parallel">Parallel to the wall</option>
@@ -63,11 +78,12 @@ export function jobFormHtml(): string {
       </label>
       <label><span>Joist offset</span><input data-field="joistOffset" type="text" /><small data-hint="joistOffset"></small></label>
       <p class="note">First joist center from the origin, along X when the joists are perpendicular to the wall and along Y when they run parallel. 0 lines the joists up with the studs when the spacing matches. 4" is the sample's gap between the two grids.</p>
-      <label><span>Extent in +Y</span><input data-field="joistExtent" type="text" /><small data-hint="joistExtent"></small></label>
-    </div>
-    <div class="card">
-      <h2>Main drain</h2>
-      <label><span>Size</span>
+      <label><span>Extent in +Y</span><input data-field="joistExtent" type="text" /><small data-hint="joistExtent"></small></label>`,
+    )}
+    ${section(
+      "drain",
+      job,
+      `<label><span>Size</span>
         <select data-field="drainSize"><option>1.5</option><option>2</option><option value="3" selected>3</option><option>4</option></select>
       </label>
       <label><span>Orientation</span>
@@ -92,41 +108,31 @@ export function jobFormHtml(): string {
         <p class="note">Flow runs away from the start point. That start is the high end, and the drain falls along this direction at the job slope.</p>
         <label><span>Length</span><input data-field="drainLength" type="text" /><small data-hint="drainLength"></small></label>
       </div>
-      <p class="note">Y = 0 is the face of the wall. A 2x4 centerline is 1.75".</p>
-    </div>
-    <div class="card">
-      <h2>Air stack</h2>
-      <p class="note">Rises from 1.5 ft below the subfloor to the top of the wall. Enter the plan location.</p>
+      <p class="note">A horizontal main sits in the joist depth. Y = 0 is the face of the wall. A 2x4 centerline is 1.75".</p>`,
+    )}
+    ${section(
+      "vent",
+      job,
+      `<p class="note">The stack stays inside the stud cavity and the joist depth. Enter the plan location.</p>
       <label><span>Size</span>
         <select data-field="ventSize"><option>1.5</option><option value="2" selected>2</option><option>3</option><option>4</option></select>
       </label>
       <div class="trio">
         <label><span>X</span><input data-field="ventX" type="text" /><small data-hint="ventX"></small></label>
         <label><span>Y</span><input data-field="ventY" type="text" /><small data-hint="ventY"></small></label>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Fixture</h2>
-      <label><span>Type</span>
-        <select data-field="fixtureKind">
-          <option value="lavatory">Lavatory</option>
-          <option value="water-closet">Water closet</option>
-          <option value="clothes-washer">Clothes washer</option>
-          <option value="bathtub">Bathtub</option>
-          <option value="kitchen-sink">Kitchen sink</option>
-        </select>
-      </label>
-      <div class="trio">
-        <label><span>X</span><input data-field="fixtureX" type="text" /><small data-hint="fixtureX"></small></label>
-        <label><span>Y</span><input data-field="fixtureY" type="text" /><small data-hint="fixtureY"></small></label>
-        <label><span>Z</span><input data-field="fixtureZ" type="text" /><small data-hint="fixtureZ"></small></label>
-      </div>
-      <p class="note" data-role="rim"></p>
-      <p class="note">Z starts at that type's flood rim. The drain and the vent are routed for you.</p>
-    </div>
-    <div class="card">
-      <h2>Code profile</h2>
-      <label><span>Plumbing</span>
+      </div>`,
+    )}
+    ${section(
+      "fixtures",
+      job,
+      `<div data-role="fixtures"></div>
+      <button type="button" id="add-fixture">Add +</button>
+      <p class="note">Each fixture gets its own drain to the main and its own vent to the air stack.</p>`,
+    )}
+    ${section(
+      "code",
+      job,
+      `<label><span>Plumbing</span>
         <select data-field="profile">
           <option value="upc-wa">Washington UPC 2021</option>
           <option value="irc">IRC / IPC (secondary)</option>
@@ -141,11 +147,12 @@ export function jobFormHtml(): string {
       <p class="note">1/4 in/ft is about 2.08%. 1/8 in/ft is about 1.04%.</p>
       <label><span>Material</span>
         <select data-field="material"><option>ABS</option><option>PVC</option></select>
-      </label>
-    </div>
-    <div class="card">
-      <h2>Autosave</h2>
-      <label><span>Local interval</span>
+      </label>`,
+    )}
+    ${section(
+      "autosave",
+      job,
+      `<label><span>Local interval</span>
         <select data-field="autosaveSeconds">
           <option value="off">Off</option>
           <option value="15">15 seconds</option>
@@ -153,9 +160,37 @@ export function jobFormHtml(): string {
           <option value="60">60 seconds</option>
         </select>
       </label>
-      <p class="note">Autosave writes this browser only. Export JSON if you want a file.</p>
-    </div>
+      <p class="note">Autosave writes this browser only. Export JSON if you want a file.</p>`,
+    )}
   `;
+}
+
+function fixtureCard(fixture: FixtureInput): string {
+  const open = fixture.open === false ? "false" : "true";
+  return `<section class="card fixture-card" data-fixture="${fixture.id}" data-open="${open}">
+    <div class="fixture-head">
+      <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${fixtureSummary(fixture)}</button>
+      <button type="button" data-remove="${fixture.id}">Remove</button>
+    </div>
+    <div class="section-body">
+      <label><span>Type</span>
+        <select data-field="kind">
+          <option value="lavatory">Lavatory</option>
+          <option value="water-closet">Water closet</option>
+          <option value="clothes-washer">Clothes washer</option>
+          <option value="bathtub">Bathtub</option>
+          <option value="kitchen-sink">Kitchen sink</option>
+        </select>
+      </label>
+      <div class="trio">
+        <label><span>X</span><input data-field="x" type="text" /><small data-hint="fixture:${fixture.id}:x"></small></label>
+        <label><span>Y</span><input data-field="y" type="text" /><small data-hint="fixture:${fixture.id}:y"></small></label>
+        <label><span>Z</span><input data-field="z" type="text" /><small data-hint="fixture:${fixture.id}:z"></small></label>
+      </div>
+      <p class="note" data-role="rim"></p>
+      <p class="note">Z starts at that type's flood rim. The drain and the vent are routed for you.</p>
+    </div>
+  </section>`;
 }
 
 export function fillJobForm(root: HTMLElement, job: JobInput): void {
@@ -170,31 +205,55 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "drainOrientation", job.drainOrientation);
   setText(root, "drainDir", job.drainDir);
   setText(root, "ventSize", String(job.ventSize));
-  setText(root, "fixtureKind", job.fixtureKind);
   setText(root, "profile", job.profile);
   setText(root, "slopeInPerFt", String(job.slopeInPerFt));
   setText(root, "material", job.material);
   setText(root, "autosaveSeconds", job.autosaveSeconds === null ? "off" : String(job.autosaveSeconds));
   const bearing = root.querySelector<HTMLInputElement>('[data-field="bearing"]');
   if (bearing) bearing.checked = job.bearing;
+  renderFixtures(root, job.fixtures);
+  for (const id of SECTION_IDS) setOpen(root, `[data-section="${id}"]`, job.sections?.[id] !== false);
   syncDrainFields(root);
   refreshFeetHints(root);
   refreshRimNote(root);
+  refreshSummaries(root, job);
+}
+
+export function renderFixtures(root: HTMLElement, fixtures: FixtureInput[]): void {
+  const host = root.querySelector<HTMLElement>('[data-role="fixtures"]');
+  if (!host) return;
+  host.innerHTML = fixtures.map((fixture) => fixtureCard(fixture)).join("");
+  for (const fixture of fixtures) {
+    const card = host.querySelector<HTMLElement>(`[data-fixture="${fixture.id}"]`);
+    if (!card) continue;
+    setText(card, "kind", fixture.kind);
+    setText(card, "x", fixture.x);
+    setText(card, "y", fixture.y);
+    setText(card, "z", fixture.z);
+  }
 }
 
 export function readJobForm(root: HTMLElement): JobInput {
-  const text = (field: string): string => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`)?.value ?? "";
+  const text = (field: string, scope: ParentNode = root): string =>
+    scope.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`)?.value ?? "";
   const autosave = text("autosaveSeconds");
+  const sections: JobInput["sections"] = {};
+  for (const id of SECTION_IDS) {
+    const node = root.querySelector<HTMLElement>(`[data-section="${id}"]`);
+    if (node) sections[id] = node.dataset.open !== "false";
+  }
   return {
     name: text("name"),
     wallLength: text("wallLength"),
     studKind: text("studKind") as JobInput["studKind"],
     studSpacingIn: Number(text("studSpacingIn")),
+    studOffset: text("studOffset"),
     bearing: root.querySelector<HTMLInputElement>('[data-field="bearing"]')?.checked ?? false,
     wallHeight: text("wallHeight"),
     joistRun: text("joistRun") as JobInput["joistRun"],
     joistKind: text("joistKind") as JobInput["joistKind"],
     joistSpacingIn: Number(text("joistSpacingIn")),
+    joistOffset: text("joistOffset"),
     joistExtent: text("joistExtent"),
     drainSize: Number(text("drainSize")) as Nominal,
     drainOrientation: text("drainOrientation") as JobInput["drainOrientation"],
@@ -208,15 +267,46 @@ export function readJobForm(root: HTMLElement): JobInput {
     ventX: text("ventX"),
     ventY: text("ventY"),
     ventSize: Number(text("ventSize")) as Nominal,
-    fixtureKind: text("fixtureKind") as FixtureKind,
-    fixtureX: text("fixtureX"),
-    fixtureY: text("fixtureY"),
-    fixtureZ: text("fixtureZ"),
+    fixtures: readFixtures(root),
+    sections,
     material: text("material") as JobInput["material"],
     profile: text("profile") as JobInput["profile"],
     slopeInPerFt: Number(text("slopeInPerFt")),
     autosaveSeconds: autosave === "off" ? null : Number(autosave),
   };
+}
+
+export function readFixtures(root: HTMLElement): FixtureInput[] {
+  const fixtures: FixtureInput[] = [];
+  root.querySelectorAll("[data-fixture]").forEach((node) => {
+    const card = node as HTMLElement;
+    const kind = card.querySelector('[data-field="kind"]') as HTMLSelectElement | null;
+    const x = card.querySelector('[data-field="x"]') as HTMLInputElement | null;
+    const y = card.querySelector('[data-field="y"]') as HTMLInputElement | null;
+    const z = card.querySelector('[data-field="z"]') as HTMLInputElement | null;
+    fixtures.push({
+      id: card.dataset.fixture ?? "fixture",
+      kind: (kind?.value ?? "lavatory") as FixtureKind,
+      x: x?.value ?? "",
+      y: y?.value ?? "",
+      z: z?.value ?? "",
+      open: card.dataset.open !== "false",
+    });
+  });
+  return fixtures;
+}
+
+export function refreshSummaries(root: HTMLElement, job: JobInput): void {
+  for (const id of SECTION_IDS) {
+    const button = root.querySelector<HTMLButtonElement>(`[data-section="${id}"] > .section-toggle, [data-section="${id}"] > .fixture-head .section-toggle`);
+    const direct = root.querySelector<HTMLButtonElement>(`[data-section="${id}"] > .section-toggle`);
+    if (direct) direct.textContent = sectionSummary(id, job);
+    if (button && button !== direct) button.textContent = sectionSummary(id, job);
+  }
+  for (const fixture of job.fixtures) {
+    const button = root.querySelector<HTMLButtonElement>(`[data-fixture="${fixture.id}"] .section-toggle`);
+    if (button) button.textContent = fixtureSummary(fixture);
+  }
 }
 
 export function setBanner(root: HTMLElement, message: string | null): void {
@@ -245,43 +335,69 @@ export function syncDrainFields(root: HTMLElement): void {
 
 export function refreshFeetHints(root: HTMLElement): void {
   for (const field of FEET_FIELDS) {
-    const hint = root.querySelector<HTMLElement>(`[data-hint="${field}"]`);
-    const input = root.querySelector<HTMLInputElement>(`[data-field="${field}"]`);
-    if (!hint || !input) continue;
-    const parsed = parseFeet(input.value);
-    hint.classList.toggle("bad", parsed === null && input.value.trim() !== "");
-    hint.textContent = parsed === null ? (input.value.trim() ? "Not feet." : "") : formatFtIn(parsed * 12);
+    paintHint(root.querySelector<HTMLElement>(`[data-hint="${field}"]`), root.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.value ?? "");
   }
+  root.querySelectorAll<HTMLElement>("[data-fixture]").forEach((card) => {
+    for (const axis of ["x", "y", "z"] as const) {
+      const id = card.dataset.fixture ?? "";
+      paintHint(
+        card.querySelector<HTMLElement>(`[data-hint="fixture:${id}:${axis}"]`),
+        card.querySelector<HTMLInputElement>(`[data-field="${axis}"]`)?.value ?? "",
+      );
+    }
+  });
 }
 
 export function refreshRimNote(root: HTMLElement): void {
-  const note = root.querySelector<HTMLElement>('[data-role="rim"]');
-  const kind = root.querySelector<HTMLSelectElement>('[data-field="fixtureKind"]')?.value as FixtureKind | undefined;
-  if (!note || !kind || !(kind in FLOOD_RIM_IN)) return;
-  note.textContent = `Flood rim for this type is ${formatFtIn(FLOOD_RIM_IN[kind])} above the subfloor.`;
+  root.querySelectorAll<HTMLElement>("[data-fixture]").forEach((card) => {
+    const note = card.querySelector<HTMLElement>('[data-role="rim"]');
+    const kind = card.querySelector<HTMLSelectElement>('[data-field="kind"]')?.value as FixtureKind | undefined;
+    if (!note || !kind || !(kind in FLOOD_RIM_IN)) return;
+    note.textContent = `Flood rim for this type is ${formatFtIn(FLOOD_RIM_IN[kind])} above the subfloor.`;
+  });
 }
 
 /** When the fixture type changes, move Z back to that type's flood rim if Z was still the previous default. */
-export function maybeResetFixtureZ(root: HTMLElement, previousKind: FixtureKind): void {
-  const input = root.querySelector<HTMLInputElement>('[data-field="fixtureZ"]');
-  const kind = root.querySelector<HTMLSelectElement>('[data-field="fixtureKind"]')?.value as FixtureKind | undefined;
-  if (!input || !kind || !(kind in FLOOD_RIM_IN)) return;
+export function maybeResetFixtureZ(select: HTMLSelectElement, previousKind: FixtureKind): void {
+  const card = select.closest<HTMLElement>("[data-fixture]");
+  const input = card?.querySelector<HTMLInputElement>('[data-field="z"]');
+  const kind = select.value as FixtureKind;
+  if (!input || !(kind in FLOOD_RIM_IN) || !(previousKind in FLOOD_RIM_IN)) return;
   const previous = formatFtIn(FLOOD_RIM_IN[previousKind]);
   const typed = input.value.trim();
   const parsed = parseFeet(typed);
   const stillDefault =
     typed === "" ||
-    typed === inchesAsFeetText(previousKind) ||
+    typed === formatFtIn(FLOOD_RIM_IN[previousKind]) ||
     (parsed !== null && Math.abs(parsed * 12 - FLOOD_RIM_IN[previousKind]) < 0.05) ||
     typed.replace(/\s/g, "") === previous.replace(/\s/g, "");
-  if (stillDefault) input.value = inchesAsFeetText(kind);
+  if (stillDefault) input.value = formatFtIn(FLOOD_RIM_IN[kind]);
 }
 
-function inchesAsFeetText(kind: FixtureKind): string {
-  return formatFtIn(FLOOD_RIM_IN[kind]);
+export function addFixtureCard(root: HTMLElement, job: JobInput): JobInput {
+  const next = blankFixture(job.fixtures);
+  const fixtures = [...job.fixtures, next];
+  renderFixtures(root, fixtures);
+  refreshFeetHints(root);
+  refreshRimNote(root);
+  return { ...job, fixtures };
 }
 
-function setText(root: HTMLElement, field: string, value: string): void {
+function paintHint(hint: HTMLElement | null, raw: string): void {
+  if (!hint) return;
+  const parsed = parseFeet(raw);
+  hint.classList.toggle("bad", parsed === null && raw.trim() !== "");
+  hint.textContent = parsed === null ? (raw.trim() ? "Not feet." : "") : formatFtIn(parsed * 12);
+}
+
+function setOpen(root: HTMLElement, selector: string, open: boolean): void {
+  const node = root.querySelector<HTMLElement>(selector);
+  if (!node) return;
+  node.dataset.open = String(open);
+  node.querySelector<HTMLButtonElement>(".section-toggle")?.setAttribute("aria-expanded", String(open));
+}
+
+function setText(root: ParentNode, field: string, value: string): void {
   const node = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`);
   if (node) node.value = value;
 }

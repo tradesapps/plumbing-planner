@@ -1,0 +1,89 @@
+import { formatFtIn, formatSlope } from "./geom";
+import type { FixtureInput, JobInput } from "./job";
+import type { FixtureKind } from "./types";
+import { parseFeet } from "./units";
+
+const FIXTURE_NAME: Record<FixtureKind, string> = {
+  lavatory: "Lavatory",
+  "water-closet": "Water closet",
+  "clothes-washer": "Clothes washer",
+  bathtub: "Bathtub",
+  "kitchen-sink": "Kitchen sink",
+};
+
+function wholeOrFt(raw: string): string {
+  const n = parseFeet(raw);
+  if (n === null) return raw.trim() || "?";
+  if (Math.abs(n - Math.round(n)) < 1e-6) return `${Math.round(n)} ft`;
+  return formatFtIn(n * 12);
+}
+
+function offsetText(raw: string): string {
+  const n = parseFeet(raw);
+  if (n === null) return raw.trim() || "?";
+  if (Math.abs(n) < 1e-6) return "0";
+  return formatFtIn(n * 12);
+}
+
+/** Decimal feet with a prime, rounded to a tenth: 2'7" becomes 2.6'. */
+export function feetMark(raw: string): string {
+  const n = parseFeet(raw);
+  if (n === null) return "?";
+  const rounded = Math.round(n * 10) / 10;
+  const text = Math.abs(rounded - Math.round(rounded)) < 1e-9 ? String(Math.round(rounded)) : rounded.toFixed(1);
+  return `${text}'`;
+}
+
+export function wallSummary(job: JobInput): string {
+  const bearing = job.bearing ? "bearing" : "non-bearing";
+  return `Wall: ${wholeOrFt(job.wallLength)} along +X, ${job.studKind} @ ${job.studSpacingIn}", offset ${offsetText(job.studOffset)}, ${wholeOrFt(job.wallHeight)}, ${bearing}`;
+}
+
+export function joistSummary(job: JobInput): string {
+  const dir = job.joistRun === "parallel" ? "parallel to the wall" : "perpendicular to the wall";
+  return `Floor joists: ${dir}, ${job.joistKind} @ ${job.joistSpacingIn}", offset ${offsetText(job.joistOffset)}, extent ${wholeOrFt(job.joistExtent)}`;
+}
+
+export function drainSummary(job: JobInput): string {
+  if (job.drainOrientation === "vertical") {
+    return `Main drain: ${job.drainSize}" vertical at (${feetMark(job.drainX)}, ${feetMark(job.drainY)}), ${feetMark(job.drainBottomZ)} to ${feetMark(job.drainTopZ)}`;
+  }
+  return `Main drain: ${job.drainSize}" ${formatSlope(job.slopeInPerFt)} toward ${job.drainDir} from (${feetMark(job.drainX)}, ${feetMark(job.drainY)}, ${feetMark(job.drainZ)}), ${wholeOrFt(job.drainLength)}`;
+}
+
+export function ventSummary(job: JobInput): string {
+  return `Air stack: ${job.ventSize}" at (${feetMark(job.ventX)}, ${feetMark(job.ventY)})`;
+}
+
+export function codeSummary(job: JobInput): string {
+  const profile = job.profile === "upc-wa" ? "Washington UPC 2021" : "IRC / IPC";
+  return `Code profile: ${profile}, ${formatSlope(job.slopeInPerFt)}, ${job.material}`;
+}
+
+export function autosaveSummary(job: JobInput): string {
+  if (job.autosaveSeconds === null) return "Autosave: off";
+  return `Autosave: every ${job.autosaveSeconds} seconds`;
+}
+
+export function jobSummary(job: JobInput): string {
+  return `Job: ${job.name.trim() || "Untitled"}`;
+}
+
+export function fixtureSummary(fixture: FixtureInput): string {
+  const name = FIXTURE_NAME[fixture.kind] ?? fixture.kind;
+  return `${name} at (${feetMark(fixture.x)}, ${feetMark(fixture.y)}, ${feetMark(fixture.z)})`;
+}
+
+export function sectionSummary(id: string, job: JobInput): string {
+  if (id === "wall") return wallSummary(job);
+  if (id === "joists") return joistSummary(job);
+  if (id === "drain") return drainSummary(job);
+  if (id === "vent") return ventSummary(job);
+  if (id === "code") return codeSummary(job);
+  if (id === "autosave") return autosaveSummary(job);
+  if (id === "fixtures") {
+    const count = job.fixtures.length;
+    return count === 1 ? "Fixtures: 1" : `Fixtures: ${count}`;
+  }
+  return jobSummary(job);
+}

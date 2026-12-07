@@ -1,0 +1,187 @@
+import { PIPE_OD } from "./data/fittings";
+import { joistCenters, joistDepth, joistThickness, perpAxis, wallThickness, wallTopIn } from "./framing";
+import { dist, v } from "./geom";
+import type { Nominal, Project, Vec3 } from "./types";
+import { subfloorTopIn } from "./units";
+
+export type SegmentClass = "vertical" | "horizontal" | "offset45" | "diagonal";
+
+export interface FramingIssue {
+  kind: "diagonal" | "outside";
+  message: string;
+}
+
+const FIT = 0.08;
+
+/** Vertical, horizontal at slope, or a 45-degree offset. Anything else is a diagonal. */
+export function classifySegment(a: Vec3, b: Vec3): SegmentClass {
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  const dz = Math.abs(b.z - a.z);
+  const span = Math.max(dx, dy, dz, 1e-6);
+  const flat = (n: number) => n <= Math.max(0.45, span * 0.06);
+  const near = (p: number, q: number) => Math.abs(p - q) <= Math.max(0.45, span * 0.12);
+  if (flat(dx) && flat(dz)) return "vertical";
+  const slope = 1 / 12 + 0.04;
+  if (flat(dz) && dx > 0.4 && dy / dx <= slope) return "horizontal";
+  if (flat(dx) && dz > 0.4 && dy / dz <= slope) return "horizontal";
+  if (flat(dy) && dx > 0.4 && dz > 0.4 && near(dx, dz)) return "offset45";
+  if (flat(dz) && dx > 0.4 && dy > 0.4 && near(dx, dy)) return "offset45";
+  if (flat(dx) && dz > 0.4 && dy > 0.4 && near(dz, dy)) return "offset45";
+  const plan = Math.hypot(dx, dz);
+  if (dx > 0.4 && dz > 0.4 && near(dx, dz) && plan > 0.4 && dy / plan <= slope) return "offset45";
+  return "diagonal";
+}
+
+export function travelAxis(a: Vec3, b: Vec3): "x" | "y" | "z" {
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  const dz = Math.abs(b.z - a.z);
+  if (dy >= dx && dy >= dz) return "y";
+  if (dz >= dx) return "z";
+  return "x";
+}
+
+/** Centerline band where a pipe's outside diameter fits between the joist bottom and the subfloor. */
+export function joistClearBand(project: Project, size: Nominal): { low: number; high: number } | null {
+  const radius = PIPE_OD[size] / 2;
+  const bottom = project.floor.topIn - joistDepth(project.floor);
+  const deck = project.floor.topIn;
+  const inset = 1;
+  const low = bottom + radius + inset;
+  const high = deck - radius - inset;
+  if (high < low - 1e-6) return null;
+  return { low, high };
+}
+
+/** Shift a falling run so the whole pipe stays in the joist band when the fall fits. */
+export function placeSlopedDrain(startY: number, fallIn: number, band: { low: number; high: number }): { startY: number; endY: number } {
+  const fall = Math.max(0, fallIn);
+  let start = startY;
+  let end = startY - fall;
+  if (end >= band.low - 1e-6 && start <= band.high + 1e-6) return { startY: start, endY: end };
+  const shift = band.low - end;
+  start += shift;
+  end += shift;
+  if (start > band.high + 1e-6) {
+    start = band.high;
+    end = band.high - fall;
+  }
+  return { startY: start, endY: end };
+}
+
+interface Box3 {
+  min: Vec3;
+  max: Vec3;
+}
+
+function wallBox(project: Project): Box3 {
+  const wall = project.wall;
+  const along = wall.along;
+  const perp = perpAxis(along);
+  const min = v(0, subfloorTopIn(project), 0);
+  const max = v(0, wallTopIn(project), 0);
+  min[along] = wall.startIn;
+  max[along] = wall.startIn + wall.lengthIn;
+  min[perp] = wall.faceIn;
+  max[perp] = wall.faceIn + wallThickness(wall);
+  return { min, max };
+}
+
+function joistBox(project: Project): Box3 {
+  const floor = project.floor;
+  const depth = joistDepth(floor);
+  const thick = joistThickness(floor);
+  const centers = joistCenters(floor);
+  const spacing = perpAxis(floor.runAxis);
+  const min = v(0, floor.topIn - depth, 0);
+  const max = v(0, subfloorTopIn(project), 0);
+  min[floor.runAxis] = floor.runStartIn;
+  max[floor.runAxis] = floor.runEndIn;
+  if (centers.length) {
+    const bay = floor.spacingIn > 0 ? floor.spacingIn / 2 : thick / 2;
+    min[spacing] = Math.min(...centers) - bay;
+    max[spacing] = Math.max(...centers) + bay;
+  }
+  return { min, max };
+}
+
+function insideBox(point: Vec3, box: Box3, radius: number, travel: "x" | "y" | "z", yTop = box.max.y): boolean {
+  for (const axis of ["x", "y", "z"] as const) {
+    const inset = axis === travel ? 0 : radius;
+    const lo = box.min[axis] + inset - FIT;
+    const hi = (axis === "y" ? yTop : box.max[axis]) - inset + FIT;
+    if (point[axis] < lo || point[axis] > hi) return false;
+  }
+  return true;
+}
+
+function inWall(project: Project, point: Vec3, radius: number, travel: "x" | "y" | "z"): boolean {
+  return insideBox(point, wallBox(project), radius, travel);
+}
+
+function inJoists(project: Project, point: Vec3, radius: number, travel: "x" | "y" | "z"): boolean {
+  const box = joistBox(project);
+  const yTop = travel === "y" ? box.max.y : project.floor.topIn;
+  return insideBox(point, box, radius, travel, yTop);
+}
+
+function fits(project: Project, point: Vec3, radius: number, travel: "x" | "y" | "z"): boolean {
+  return inWall(project, point, radius, travel) || inJoists(project, point, radius, travel);
+}
+
+function isStub(a: Vec3, b: Vec3, fixtures: Vec3[], project: Project, radius: number): boolean {
+  const kind = classifySegment(a, b);
+  if (kind !== "vertical" && kind !== "horizontal") return false;
+  if (dist(a, b) > 72) return false;
+  const atFixture = (point: Vec3) => fixtures.some((fixture) => dist(point, fixture) < 1.25);
+  const travel = travelAxis(a, b);
+  if (atFixture(a) && fits(project, b, radius, travel)) return true;
+  if (atFixture(b) && fits(project, a, radius, travel)) return true;
+  return false;
+}
+
+function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number): boolean {
+  const travel = travelAxis(a, b);
+  const steps = Math.max(2, Math.ceil(dist(a, b)));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const point = v(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    if (!fits(project, point, radius, travel)) return true;
+  }
+  return false;
+}
+
+/**
+ * A run stays in the stud cavity or the joist depth, and the pipe's outside diameter has to fit.
+ * A short vertical or horizontal stub from a fixture to that envelope is the only open-air piece.
+ */
+export function framingIssues(project: Project, points: Vec3[], size: Nominal, fixtures: Vec3[]): FramingIssue[] {
+  const radius = PIPE_OD[size] / 2;
+  const issues: FramingIssue[] = [];
+  let diagonal = false;
+  let outside = false;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (dist(a, b) < 0.2) continue;
+    const kind = classifySegment(a, b);
+    if (kind === "diagonal") diagonal = true;
+    else if (!isStub(a, b, fixtures, project, radius) && segmentOutside(project, a, b, radius)) outside = true;
+  }
+  if (diagonal) {
+    issues.push({
+      kind: "diagonal",
+      message:
+        "This run uses a diagonal that is not a 45-degree offset. Drains and vents run vertical or horizontal, with drains at the job slope. A 45-degree fitting offset is the only diagonal.",
+    });
+  }
+  if (outside) {
+    issues.push({
+      kind: "outside",
+      message:
+        "This run leaves the framing. Keep the pipe in the stud cavity or in the joist depth, and keep the outside diameter inside that zone. The only open-air piece is a short vertical or horizontal stub to the fixture.",
+    });
+  }
+  return issues;
+}

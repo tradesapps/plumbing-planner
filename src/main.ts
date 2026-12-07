@@ -6,15 +6,17 @@ import {
   readJobForm,
   refreshFeetHints,
   refreshRimNote,
+  refreshSummaries,
+  renderFixtures,
   setBanner,
   showFieldErrors,
   syncDrainFields,
 } from "./job-form";
-import { buildJobProject, defaultJob, type JobInput } from "./job";
+import { blankFixture, buildJobProject, defaultJob, type JobInput } from "./job";
 import { createSampleProject } from "./sample";
 import { Viewer } from "./scene";
 import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
-import type { FixtureKind, Project } from "./types";
+import type { Project } from "./types";
 import { renderPanel } from "./ui";
 import "./style.css";
 
@@ -25,7 +27,7 @@ app.innerHTML = `
   <header>
     <div>
       <h1>DWV framing planner</h1>
-      <p>Lay out one fixture in feet. Z is up, and the grid sits on the subfloor. Guidance, not a code ruling.</p>
+      <p>Lay out fixtures in feet. Z is up, and the grid sits on the subfloor. Guidance, not a code ruling.</p>
     </div>
     <div class="row">
       <button type="button" id="sample">Load sample</button>
@@ -59,7 +61,6 @@ app.innerHTML = `
 `;
 
 const controls = document.querySelector<HTMLElement>("#controls")!;
-controls.innerHTML = jobFormHtml();
 const viewport = document.querySelector<HTMLElement>("#viewport")!;
 const results = document.querySelector<HTMLElement>("#results")!;
 const viewer = new Viewer(viewport);
@@ -67,10 +68,10 @@ const viewer = new Viewer(viewport);
 let job: JobInput = defaultJob();
 let mode: PlannerSave["mode"] = "job";
 let project: Project = mustProject(job);
-let previousKind: FixtureKind = job.fixtureKind;
 let panel = renderPanel(results, analyze(project));
 let autosaveTimer = 0;
 
+controls.innerHTML = jobFormHtml(job);
 fillJobForm(controls, job);
 show(project);
 viewer.setPreset("room");
@@ -110,25 +111,55 @@ function applyForm(): void {
   }
   mode = "job";
   refreshFeetHints(controls);
+  refreshSummaries(controls, next);
   show(built.project);
 }
 
-controls.addEventListener("input", (event) => {
+controls.addEventListener("input", () => applyForm());
+
+controls.addEventListener("change", (event) => {
   const target = event.target;
-  if (!(target instanceof HTMLElement)) return;
-  if (target instanceof HTMLSelectElement && target.dataset.field === "fixtureKind") {
-    maybeResetFixtureZ(controls, previousKind);
-    previousKind = target.value as FixtureKind;
+  if (target instanceof HTMLSelectElement && target.dataset.field === "kind") {
+    const card = target.closest<HTMLElement>("[data-fixture]");
+    const previous = job.fixtures.find((fixture) => fixture.id === card?.dataset.fixture);
+    if (previous) maybeResetFixtureZ(target, previous.kind);
   }
   applyForm();
 });
 
-controls.addEventListener("change", (event) => {
+controls.addEventListener("click", (event) => {
   const target = event.target;
-  if (target instanceof HTMLSelectElement && target.dataset.field === "fixtureKind") {
-    maybeResetFixtureZ(controls, previousKind);
-    previousKind = target.value as FixtureKind;
+  if (!(target instanceof HTMLElement)) return;
+  const toggle = target.closest<HTMLElement>("[data-toggle]");
+  if (toggle) {
+    const card = toggle.closest<HTMLElement>("[data-fixture], [data-section]");
+    if (!card) return;
+    const open = card.dataset.open === "false";
+    card.dataset.open = String(open);
+    toggle.setAttribute("aria-expanded", String(open));
+    job = readJobForm(controls);
+    return;
   }
+  if (target.closest("#add-fixture")) {
+    const current = readJobForm(controls);
+    current.fixtures = [...current.fixtures, blankFixture(current.fixtures)];
+    renderFixtures(controls, current.fixtures);
+    refreshFeetHints(controls);
+    refreshRimNote(controls);
+    job = current;
+    refreshSummaries(controls, job);
+    applyForm();
+    return;
+  }
+  const remove = target.closest<HTMLElement>("[data-remove]");
+  if (!remove) return;
+  const current = readJobForm(controls);
+  current.fixtures = current.fixtures.filter((fixture) => fixture.id !== remove.dataset.remove);
+  renderFixtures(controls, current.fixtures);
+  refreshFeetHints(controls);
+  refreshRimNote(controls);
+  job = current;
+  refreshSummaries(controls, job);
   applyForm();
 });
 
@@ -197,7 +228,7 @@ else scheduleAutosave();
 function adopt(save: PlannerSave): void {
   job = save.job;
   mode = save.mode;
-  previousKind = job.fixtureKind;
+  controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
   scheduleAutosave();
   if (mode === "sample") setBanner(controls, "Showing the sample hall bath. Change any job input to design your own.");

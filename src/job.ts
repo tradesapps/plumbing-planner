@@ -1,9 +1,11 @@
-import { dfuFor } from "./rules";
-import { buildMembers, joistDepth } from "./framing";
+import { joistClearBand, placeSlopedDrain } from "./envelope";
+import { PIPE_OD } from "./data/fittings";
+import { dfuFor, UPC_TRAP_ARM } from "./rules";
+import { buildMembers, joistDepth, perpAxis, wallCenterPerp, wallTopIn } from "./framing";
 import { buildCandidates } from "./route";
 import type { FixtureKind, JoistKind, Nominal, Project, StudKind, Vec3 } from "./types";
-import { cadToInternal, parseFeet } from "./units";
-import { v } from "./geom";
+import { cadToInternal, parseFeet, subfloorTopIn } from "./units";
+import { dist, formatFtIn, v } from "./geom";
 
 /**
  * Flood-rim heights above the subfloor, in inches.
@@ -19,6 +21,18 @@ export const FLOOD_RIM_IN: Record<FixtureKind, number> = {
 };
 
 export type JobDirection = "+X" | "-X" | "+Y" | "-Y";
+
+export type SectionId = "job" | "wall" | "joists" | "drain" | "vent" | "fixtures" | "code" | "autosave";
+
+export interface FixtureInput {
+  id: string;
+  kind: FixtureKind;
+  x: string;
+  y: string;
+  z: string;
+  /** False when this fixture card is collapsed. */
+  open?: boolean;
+}
 
 export interface JobInput {
   name: string;
@@ -53,10 +67,9 @@ export interface JobInput {
   ventX: string;
   ventY: string;
   ventSize: Nominal;
-  fixtureKind: FixtureKind;
-  fixtureX: string;
-  fixtureY: string;
-  fixtureZ: string;
+  fixtures: FixtureInput[];
+  /** Missing keys stay open. */
+  sections?: Partial<Record<SectionId, boolean>>;
   material: Project["material"];
   profile: Project["profile"];
   slopeInPerFt: number;
@@ -100,10 +113,17 @@ export function defaultJob(): JobInput {
     ventX: "6",
     ventY: '1.75"',
     ventSize: 2,
-    fixtureKind: "lavatory",
-    fixtureX: "4",
-    fixtureY: "2",
-    fixtureZ: "2'7\"",
+    fixtures: [
+      {
+        id: "fixture-1",
+        kind: "lavatory",
+        x: "4",
+        y: "2",
+        z: "2'7\"",
+        open: true,
+      },
+    ],
+    sections: {},
     material: "ABS",
     profile: "upc-wa",
     slopeInPerFt: 0.25,
@@ -149,9 +169,14 @@ export function buildJobProject(job: JobInput): JobBuild {
   const drainLengthFt = vertical ? 0 : positive("drainLength", job.drainLength, "Drain length");
   const ventX = feet("ventX", job.ventX, "Air stack X");
   const ventY = feet("ventY", job.ventY, "Air stack Y");
-  const fixtureX = feet("fixtureX", job.fixtureX, "Fixture X");
-  const fixtureY = feet("fixtureY", job.fixtureY, "Fixture Y");
-  const fixtureZ = feet("fixtureZ", job.fixtureZ, "Fixture Z");
+  const fixtures = job.fixtures ?? [];
+  if (!fixtures.length) errors.push({ field: "fixtures", message: "Add a fixture." });
+  const parsedFixtures = fixtures.map((fixture) => ({
+    fixture,
+    x: feet(`fixture:${fixture.id}:x`, fixture.x, "Fixture X"),
+    y: feet(`fixture:${fixture.id}:y`, fixture.y, "Fixture Y"),
+    z: feet(`fixture:${fixture.id}:z`, fixture.z, "Fixture Z"),
+  }));
   if (vertical && !errors.some((error) => error.field === "drainTopZ" || error.field === "drainBottomZ") && drainTop <= drainBottom) {
     errors.push({ field: "drainTopZ", message: "Drain top Z has to be above bottom Z." });
   }
@@ -207,18 +232,22 @@ export function buildJobProject(job: JobInput): JobBuild {
     fixtures: [],
   };
 
-  const fixture = cadToInternal({ xFt: fixtureX, yFt: fixtureY, zFt: fixtureZ });
   const ventPlan = cadToInternal({ xFt: ventX, yFt: ventY, zFt: 0 });
-  const floodRimIn = FLOOD_RIM_IN[job.fixtureKind];
-  const entry = dfuFor(job.fixtureKind, "private");
-  const fixtureDrainSize = entry.minDrain;
-  const fixtureVentSize: Nominal = job.fixtureKind === "water-closet" ? 2 : entry.trap >= 1.5 ? entry.trap : 1.5;
+  const ventRadius = PIPE_OD[job.ventSize] / 2;
+  const ventBand = joistClearBand(project, job.ventSize);
+  const ventBottom = ventBand ? ventBand.low : -SUBFLOOR_IN;
+  const ventTop = wallTopIn(project) - ventRadius;
 
   let drainStart: Vec3;
   let drainEnd: Vec3;
   if (job.drainOrientation === "vertical") {
     drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainBottom });
     drainEnd = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainTop });
+    const band = joistClearBand(project, job.drainSize);
+    const radius = PIPE_OD[job.drainSize] / 2;
+    if (band) drainStart.y = Math.max(drainStart.y, band.low);
+    drainEnd.y = Math.min(drainEnd.y, wallTopIn(project) - radius);
+    if (drainEnd.y <= drainStart.y) drainEnd.y = drainStart.y + 12;
     project.stack = {
       size: job.drainSize,
       alongIn: drainStart.x,
@@ -230,28 +259,23 @@ export function buildJobProject(job: JobInput): JobBuild {
     drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainZ });
     const fallIn = drainLengthFt * job.slopeInPerFt;
     drainEnd = addDir(drainStart, job.drainDir, drainLengthFt * 12, fallIn);
+    const band = joistClearBand(project, job.drainSize);
+    if (band) {
+      const placed = placeSlopedDrain(drainStart.y, fallIn, band);
+      drainStart.y = placed.startY;
+      drainEnd.y = placed.endY;
+    }
     project.stack = {
       size: job.ventSize,
       alongIn: ventPlan.x,
       perpIn: ventPlan.z,
-      bottomIn: cadToInternal({ xFt: 0, yFt: 0, zFt: -1.5 }).y,
-      topIn: wallHeightIn,
+      bottomIn: ventBottom,
+      topIn: ventTop,
     };
   }
 
-  const airBottom = v(ventPlan.x, project.stack.bottomIn, ventPlan.z);
-  const airTop = v(ventPlan.x, wallHeightIn, ventPlan.z);
-  if (job.drainOrientation === "vertical") {
-    airBottom.y = drainStart.y;
-    airTop.y = Math.max(drainEnd.y, wallHeightIn);
-  }
-
-  const connection = job.drainOrientation === "vertical"
-    ? verticalTie(project, fixture, drainStart, drainEnd)
-    : onSlopedRun(drainStart, drainEnd, fixture);
-
-  const ventRise = Math.max(fixture.y, floodRimIn + 6);
-  const ventTarget = v(ventPlan.x, ventRise, ventPlan.z);
+  const airBottom = v(ventPlan.x, job.drainOrientation === "vertical" ? drainStart.y : ventBottom, ventPlan.z);
+  const airTop = v(ventPlan.x, Math.min(wallHeightIn, ventTop), ventPlan.z);
 
   project.runs = [
     {
@@ -268,49 +292,103 @@ export function buildJobProject(job: JobInput): JobBuild {
       size: job.ventSize,
       points: [airBottom, airTop],
     },
-    {
-      id: "fixture-drain",
-      name: `${entry.label} drain`,
-      service: "drain",
-      size: fixtureDrainSize,
-      points: [fixture, connection],
-      search: {
-        mode: "drain-to-stack",
-        from: fixture,
-        joinY: connection.y,
-        target: connection,
-      },
-    },
-    {
-      id: "fixture-vent",
-      name: `${entry.label} vent`,
-      service: "vent",
-      size: fixtureVentSize,
-      points: [fixture, ventTarget],
-      search: {
-        mode: "vent-to-stack",
-        from: fixture,
-        joinY: ventTarget.y,
-        floodRimIn,
-        target: ventTarget,
-      },
-    },
   ];
-  project.fixtures = [
-    {
-      id: "fixture-1",
+  project.fixtures = [];
+
+  for (const parsed of parsedFixtures) {
+    const fixture = cadToInternal({ xFt: parsed.x, yFt: parsed.y, zFt: parsed.z });
+    const floodRimIn = FLOOD_RIM_IN[parsed.fixture.kind];
+    const entry = dfuFor(parsed.fixture.kind, "private");
+    const fixtureDrainSize = entry.minDrain;
+    const fixtureVentSize: Nominal = parsed.fixture.kind === "water-closet" ? 2 : entry.trap >= 1.5 ? entry.trap : 1.5;
+    const connection = job.drainOrientation === "vertical"
+      ? verticalTie(project, fixture, drainStart, drainEnd)
+      : onSlopedRun(drainStart, drainEnd, fixture);
+    const ventRise = Math.min(Math.max(fixture.y, floodRimIn + 6), ventTop);
+    const ventTarget = v(ventPlan.x, ventRise, ventPlan.z);
+    const drainId = `${parsed.fixture.id}-drain`;
+    const ventId = `${parsed.fixture.id}-vent`;
+    project.runs.push(
+      {
+        id: drainId,
+        name: `${entry.label} drain`,
+        service: "drain",
+        size: fixtureDrainSize,
+        points: [fixture, connection],
+        search: {
+          mode: "drain-to-stack",
+          from: fixture,
+          joinY: connection.y,
+          target: connection,
+        },
+      },
+      {
+        id: ventId,
+        name: `${entry.label} vent`,
+        service: "vent",
+        size: fixtureVentSize,
+        points: [fixture, ventTarget],
+        search: {
+          mode: "vent-to-stack",
+          from: fixture,
+          joinY: ventTarget.y,
+          floodRimIn,
+          target: ventTarget,
+        },
+      },
+    );
+    project.fixtures.push({
+      id: parsed.fixture.id,
       name: entry.label,
-      kind: job.fixtureKind,
+      kind: parsed.fixture.kind,
       occupancy: "private",
-      drainRunId: "fixture-drain",
-      ventRunId: "fixture-vent",
+      drainRunId: drainId,
+      ventRunId: ventId,
       ventTie: fixture,
       floodRimIn,
-    },
-  ];
+    });
+  }
 
   applyRecommended(project);
+  seatVentTies(project);
+  applyRecommended(project);
   return { ok: true, project };
+}
+
+/** Put each vent on the drain, far enough along to be a real trap arm and still inside the table maximum. */
+function seatVentTies(project: Project): void {
+  for (const fixture of project.fixtures) {
+    if (fixture.kind === "water-closet") continue;
+    const drain = project.runs.find((run) => run.id === fixture.drainRunId);
+    const vent = project.runs.find((run) => run.id === fixture.ventRunId);
+    if (!drain || drain.points.length < 2 || !vent?.search) continue;
+    const min = UPC_TRAP_ARM.minIn[drain.size] ?? drain.size * 2;
+    const max = UPC_TRAP_ARM.maxIn[drain.size] ?? 60;
+    const first = dist(drain.points[0], drain.points[1]);
+    const arm = Math.min(Math.max(first, min + 0.5), Math.max(min + 0.5, max - 0.5));
+    const tie = pointAtLength(drain.points, arm);
+    fixture.ventTie = tie;
+    const target = vent.search.target ?? vent.points[vent.points.length - 1];
+    vent.search = { ...vent.search, from: tie };
+    vent.points = [{ ...tie }, { ...target }];
+  }
+}
+
+function pointAtLength(points: Vec3[], distance: number): Vec3 {
+  let left = Math.max(0, distance);
+  for (let i = 1; i < points.length; i++) {
+    const step = dist(points[i - 1], points[i]);
+    if (step >= left || i === points.length - 1) {
+      const t = step < 1e-6 ? 0 : Math.min(1, left / step);
+      return {
+        x: points[i - 1].x + (points[i].x - points[i - 1].x) * t,
+        y: points[i - 1].y + (points[i].y - points[i - 1].y) * t,
+        z: points[i - 1].z + (points[i].z - points[i - 1].z) * t,
+      };
+    }
+    left -= step;
+  }
+  return { ...points[points.length - 1] };
 }
 
 /** Replace searchable runs with the candidate the existing scorer ranks first. */
@@ -326,12 +404,20 @@ export function applyRecommended(project: Project): void {
 }
 
 function verticalTie(project: Project, fixture: Vec3, bottom: Vec3, top: Vec3): Vec3 {
-  const depth = joistDepth(project.floor);
-  const joistBottom = project.floor.topIn - depth;
-  let y = joistBottom + 2;
-  y = Math.min(y, fixture.y - 2);
+  const along = project.wall.along;
+  const perp = perpAxis(along);
+  const center = wallCenterPerp(project.wall);
+  const run = Math.abs(fixture[along] - bottom[along]) + Math.abs(center - bottom[perp]);
+  const fall = (run / 12) * project.slopeInPerFt;
+  let y = fixture.y - 2 - fall;
   const low = Math.min(bottom.y, top.y);
   const high = Math.max(bottom.y, top.y);
+  const radius = 1;
+  const inWall = y >= subfloorTopIn(project) + radius && y <= wallTopIn(project) - radius;
+  if (!inWall) {
+    const depth = joistDepth(project.floor);
+    y = project.floor.topIn - depth / 2;
+  }
   y = Math.min(Math.max(y, low + 0.5), high - 0.5);
   return v(bottom.x, y, bottom.z);
 }
@@ -361,6 +447,19 @@ function addDir(start: Vec3, dir: JobDirection, lengthIn: number, fallIn: number
           : v(start.x, start.y, start.z - lengthIn);
   end.y -= fallIn;
   return end;
+}
+
+export function blankFixture(existing: { id: string }[]): FixtureInput {
+  const base = `fixture-${existing.length + 1}`;
+  const id = existing.some((fixture) => fixture.id === base) ? `fixture-${Date.now().toString(36)}` : base;
+  return {
+    id,
+    kind: "lavatory",
+    x: String(4 + existing.length),
+    y: "2",
+    z: formatFtIn(FLOOD_RIM_IN.lavatory),
+    open: true,
+  };
 }
 
 function gridAlong(lengthIn: number, spacingIn: number, offsetIn: number): { first: number; count: number } {
