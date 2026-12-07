@@ -9,6 +9,8 @@ const FIXTURE_NAME: Record<FixtureKind, string> = {
   "clothes-washer": "Clothes washer",
   bathtub: "Bathtub",
   "kitchen-sink": "Kitchen sink",
+  shower: "Shower",
+  "floor-drain": "Floor drain",
 };
 
 function wholeOrFt(raw: string): string {
@@ -74,7 +76,9 @@ export function constraintsSummary(job: JobInput): string {
   const joist = constraints?.allowJoistPenetrations ? "joist penetrations on" : "joist penetrations off";
   const stud = constraints?.allowStudPenetrations === false ? "stud penetrations off" : "stud penetrations on";
   const bend = constraints?.allowSixteenthBends ? "22.5° fittings on" : "22.5° fittings off";
-  return `Constraints: ${joist}, ${stud}, ${bend}`;
+  const bump = constraints?.allowBumpOut ? "bump-out on" : "bump-out off";
+  const clearance = constraints?.minHoleClearanceAbovePlateIn ?? 2;
+  return `Constraints: ${joist}, ${stud}, ${bend}, ${bump}, ${clearance}" above the plate`;
 }
 
 const SECTION_TITLE: Record<string, string> = {
@@ -84,6 +88,7 @@ const SECTION_TITLE: Record<string, string> = {
   drain: "Main drain",
   vent: "Air stack",
   constraints: "Constraints",
+  openings: "Existing holes",
   fixtures: "Fixtures",
   code: "Code profile",
   autosave: "Autosave",
@@ -105,7 +110,15 @@ export function headingText(open: boolean, title: string, summary: string): stri
 
 export function fixtureSummary(fixture: FixtureInput): string {
   const name = FIXTURE_NAME[fixture.kind] ?? fixture.kind;
-  return `${name} at (${feetMark(fixture.x)}, ${feetMark(fixture.y)}, ${feetMark(fixture.z)})`;
+  const joist =
+    fixture.joistPenetrations === "allow" ? ", joist penetrations on" : fixture.joistPenetrations === "deny" ? ", joist penetrations off" : "";
+  return `${name} at (${feetMark(fixture.x)}, ${feetMark(fixture.y)}, ${feetMark(fixture.z)})${joist}`;
+}
+
+export function holeSummary(hole: { member: string; which: string; x: string; y: string; z: string; diameter: string }): string {
+  const member = hole.member === "bottom-plate" ? "Bottom plate" : hole.member === "top-plate" ? "Top plate" : hole.member === "subfloor" ? "Subfloor" : hole.member === "joist" ? "Joist" : "Stud";
+  const which = hole.which.trim() ? ` ${hole.which.trim()}` : "";
+  return `${member}${which}, ${hole.diameter || "?"}" at (${feetMark(hole.x)}, ${feetMark(hole.y)}, ${feetMark(hole.z)})`;
 }
 
 export function sectionSummary(id: string, job: JobInput): string {
@@ -116,6 +129,10 @@ export function sectionSummary(id: string, job: JobInput): string {
   if (id === "code") return codeSummary(job);
   if (id === "autosave") return autosaveSummary(job);
   if (id === "constraints") return constraintsSummary(job);
+  if (id === "openings") {
+    const count = job.holes?.length ?? 0;
+    return count === 1 ? "Existing holes: 1" : `Existing holes: ${count}`;
+  }
   if (id === "fixtures") {
     const count = job.fixtures.length;
     return count === 1 ? "Fixtures: 1" : `Fixtures: ${count}`;

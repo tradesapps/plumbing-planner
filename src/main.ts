@@ -8,18 +8,21 @@ import {
   refreshRimNote,
   refreshSummaries,
   renderFixtures,
+  renderHoles,
   renderProblems,
   setBanner,
   showFieldErrors,
+  showBumpOuts,
   showFixtureNotes,
   syncDrainFields,
 } from "./job-form";
 import { collectProblems } from "./problems";
-import { blankFixture, buildJobProject, defaultJob, type JobInput } from "./job";
+import { blankFixture, buildJobProject, defaultJob, type ExistingHoleInput, type JobInput } from "./job";
+import { defaultOutlet } from "./openings";
 import { createSampleProject } from "./sample";
 import { Viewer } from "./scene";
 import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
-import type { PlannerProblem, Project } from "./types";
+import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
 import "./style.css";
 
@@ -54,7 +57,7 @@ app.innerHTML = `
         <span><i class="swatch warn"></i> Tight</span>
         <span><i class="swatch fail"></i> Fails</span>
         <span><i class="swatch cross"></i> Crossing</span>
-        <span><i class="swatch stud-grid"></i> Stud centers</span>
+        <span><i class="swatch stud-grid"></i> Stud centers on the subfloor</span>
         <span><i class="swatch joist-grid"></i> Joist centers</span>
         <span>Grid is 1 ft. Arrows are +X +Y +Z.</span>
       </div>
@@ -104,6 +107,7 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   }
   const problems = collectProblems(project, analysis, [...extras, ...renderErrors]);
   renderProblems(controls, problems);
+  showBumpOuts(controls, project.bumpOuts);
   showFixtureNotes(controls, problems, analysis.built);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
   panel = renderPanel(results, analysis);
@@ -131,15 +135,13 @@ function applyForm(): void {
   show(built.project, built.problems);
 }
 
-controls.addEventListener("input", () => applyForm());
+controls.addEventListener("input", (event) => {
+  syncKindChange(event.target);
+  applyForm();
+});
 
 controls.addEventListener("change", (event) => {
-  const target = event.target;
-  if (target instanceof HTMLSelectElement && target.dataset.field === "kind") {
-    const card = target.closest<HTMLElement>("[data-fixture]");
-    const previous = job.fixtures.find((fixture) => fixture.id === card?.dataset.fixture);
-    if (previous) maybeResetFixtureZ(target, previous.kind);
-  }
+  syncKindChange(event.target);
   applyForm();
 });
 
@@ -168,13 +170,32 @@ controls.addEventListener("click", (event) => {
   }
   const toggle = target.closest<HTMLElement>("[data-toggle]");
   if (toggle) {
-    const card = toggle.closest<HTMLElement>("[data-fixture], [data-section]");
+    const card = toggle.closest<HTMLElement>("[data-hole], [data-fixture], [data-section]");
     if (!card) return;
     const open = card.dataset.open === "false";
     card.dataset.open = String(open);
     toggle.setAttribute("aria-expanded", String(open));
     job = readJobForm(controls);
     refreshSummaries(controls, job);
+    return;
+  }
+  if (target.closest("#add-hole")) {
+    const current = readJobForm(controls);
+    current.holes = [...(current.holes ?? []), blankHole(current.holes ?? [])];
+    renderHoles(controls, current.holes);
+    job = current;
+    refreshSummaries(controls, job);
+    applyForm();
+    return;
+  }
+  const removeHole = target.closest<HTMLElement>("[data-remove-hole]");
+  if (removeHole) {
+    const current = readJobForm(controls);
+    current.holes = (current.holes ?? []).filter((hole) => hole.id !== removeHole.dataset.removeHole);
+    renderHoles(controls, current.holes);
+    job = current;
+    refreshSummaries(controls, job);
+    applyForm();
     return;
   }
   if (target.closest("#add-fixture")) {
@@ -261,6 +282,23 @@ requestAnimationFrame(() => viewer.resize());
 const stored = loadLocal();
 if (stored) adopt(stored);
 else scheduleAutosave();
+
+function syncKindChange(target: EventTarget | null): void {
+  if (!(target instanceof HTMLSelectElement) || target.dataset.field !== "kind") return;
+  const card = target.closest<HTMLElement>("[data-fixture]");
+  const previous = job.fixtures.find((fixture) => fixture.id === card?.dataset.fixture);
+  if (!previous || previous.kind === target.value) return;
+  maybeResetFixtureZ(target, previous.kind);
+  const outlet = card?.querySelector<HTMLSelectElement>('[data-field="outlet"]');
+  const next = target.value as FixtureKind;
+  if (outlet && outlet.value === defaultOutlet(previous.kind)) outlet.value = defaultOutlet(next);
+}
+
+function blankHole(existing: ExistingHoleInput[]): ExistingHoleInput {
+  const base = `hole-${existing.length + 1}`;
+  const id = existing.some((hole) => hole.id === base) ? `hole-${Date.now().toString(36)}` : base;
+  return { id, member: "joist", which: "1", x: "4", y: "1", z: "-0.5", diameter: "2.5", open: true };
+}
 
 function adopt(save: PlannerSave): void {
   job = save.job;

@@ -1,10 +1,11 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
 import { designFixtureRoute, type Lane } from "./fixture-route";
+import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
-import { buildMembers, wallTopIn } from "./framing";
+import { buildMembers, perpAxis, wallTopIn } from "./framing";
 import { buildCandidates } from "./route";
-import type { FixtureKind, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, StudKind, Vec3 } from "./types";
+import type { DrainOutlet, ExistingHole, FixtureKind, JoistChoice, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, StudKind, Vec3 } from "./types";
 import { cadToInternal, parseFeet } from "./units";
 import { dist, formatFtIn, v } from "./geom";
 
@@ -19,11 +20,13 @@ export const FLOOD_RIM_IN: Record<FixtureKind, number> = {
   "clothes-washer": 42,
   bathtub: 14,
   "kitchen-sink": 36,
+  shower: 6,
+  "floor-drain": 0,
 };
 
 export type JobDirection = "+X" | "-X" | "+Y" | "-Y";
 
-export type SectionId = "job" | "wall" | "joists" | "drain" | "vent" | "constraints" | "fixtures" | "code" | "autosave";
+export type SectionId = "job" | "wall" | "joists" | "drain" | "vent" | "constraints" | "openings" | "fixtures" | "code" | "autosave";
 
 export interface FixtureInput {
   id: string;
@@ -32,6 +35,23 @@ export interface FixtureInput {
   y: string;
   z: string;
   /** False when this fixture card is collapsed. */
+  open?: boolean;
+  /** Omitted uses the type's default: floor for tub, shower, water closet, and floor drain. */
+  outlet?: DrainOutlet;
+  /** Omitted or "default" follows the job constraint. */
+  joistPenetrations?: JoistChoice;
+}
+
+export interface ExistingHoleInput {
+  id: string;
+  member: "joist" | "stud" | "bottom-plate" | "top-plate" | "subfloor";
+  /** Member number, or a feet position along that grid. */
+  which: string;
+  x: string;
+  y: string;
+  z: string;
+  /** Inches. */
+  diameter: string;
   open?: boolean;
 }
 
@@ -69,6 +89,7 @@ export interface JobInput {
   ventY: string;
   ventSize: Nominal;
   fixtures: FixtureInput[];
+  holes: ExistingHoleInput[];
   constraints: PlannerConstraints;
   /** Missing keys stay open. */
   sections?: Partial<Record<SectionId, boolean>>;
@@ -93,7 +114,14 @@ export function defaultConstraints(): PlannerConstraints {
     allowJoistPenetrations: false,
     allowStudPenetrations: true,
     allowSixteenthBends: false,
+    allowBumpOut: false,
+    minHoleClearanceAbovePlateIn: 2,
   };
+}
+
+export function clampHoleClearance(value: number): number {
+  if (!Number.isFinite(value)) return 2;
+  return Math.max(1, value);
 }
 
 const SUBFLOOR_IN = 0.75;
@@ -135,6 +163,7 @@ export function defaultJob(): JobInput {
         open: true,
       },
     ],
+    holes: [],
     constraints: defaultConstraints(),
     sections: {},
     material: "ABS",
@@ -247,9 +276,15 @@ export function buildJobProject(job: JobInput): JobBuild {
     blocking: [],
     runs: [],
     fixtures: [],
-    constraints: job.constraints ?? defaultConstraints(),
+    constraints: {
+      ...(job.constraints ?? defaultConstraints()),
+      minHoleClearanceAbovePlateIn: clampHoleClearance(job.constraints?.minHoleClearanceAbovePlateIn ?? 2),
+      allowBumpOut: job.constraints?.allowBumpOut === true,
+    },
+    existingHoles: [],
     markers: [],
   };
+  project.existingHoles = parseHoles(project, job);
 
   const ventPlan = cadToInternal({ xFt: ventX, yFt: ventY, zFt: 0 });
   const ventRadius = PIPE_OD[job.ventSize] / 2;
@@ -267,6 +302,11 @@ export function buildJobProject(job: JobInput): JobBuild {
     if (band) drainStart.y = Math.max(drainStart.y, band.low);
     drainEnd.y = Math.min(drainEnd.y, wallTopIn(project) - radius);
     if (drainEnd.y <= drainStart.y) drainEnd.y = drainStart.y + 12;
+    if (project.constraints?.allowBumpOut && furringExtra(project, job.drainSize) > 0) {
+      const z = cavityCenterZ(project, job.drainSize);
+      drainStart.z = z;
+      drainEnd.z = z;
+    }
     project.stack = {
       size: job.drainSize,
       alongIn: drainStart.x,
@@ -293,8 +333,9 @@ export function buildJobProject(job: JobInput): JobBuild {
     };
   }
 
-  const airBottom = v(ventPlan.x, job.drainOrientation === "vertical" ? drainStart.y : ventBottom, ventPlan.z);
-  const airTop = v(ventPlan.x, Math.min(wallHeightIn, ventTop), ventPlan.z);
+  const airZ = project.constraints?.allowBumpOut ? cavityCenterZ(project, job.ventSize) : ventPlan.z;
+  const airBottom = v(ventPlan.x, job.drainOrientation === "vertical" ? drainStart.y : ventBottom, airZ);
+  const airTop = v(ventPlan.x, Math.min(wallHeightIn, ventTop), airZ);
 
   project.runs = [
     {
@@ -331,6 +372,7 @@ export function buildJobProject(job: JobInput): JobBuild {
         fixtureId: parsed.fixture.id,
         name: entry.label,
         kind: parsed.fixture.kind,
+        outlet: parsed.fixture.outlet ?? defaultOutlet(parsed.fixture.kind),
         at: fixture,
         floodRimIn,
         drainSize: fixtureDrainSize,
@@ -338,10 +380,11 @@ export function buildJobProject(job: JobInput): JobBuild {
         mainStart: drainStart,
         mainEnd: drainEnd,
         verticalMain: job.drainOrientation === "vertical",
+        allowJoist: effectiveJoist(project, parsed.fixture.joistPenetrations),
         lanes,
       });
       routeProblems.push(...routed.problems);
-      if (routed.failed || routed.drain.length < 2 || routed.vent.length < 2) {
+      if (routed.failed || routed.drain.length < 2) {
         project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });
         if (!routed.problems.length) {
           routeProblems.push({
@@ -355,24 +398,33 @@ export function buildJobProject(job: JobInput): JobBuild {
         continue;
       }
       const connection = routed.drain[routed.drain.length - 1];
-      const ventTarget = routed.vent[routed.vent.length - 1];
-      project.runs.push(
-        {
-          id: drainId,
-          name: `${entry.label} drain`,
-          service: "drain",
-          size: fixtureDrainSize,
-          points: routed.drain,
-          armFrom: routed.armFrom,
-          search: {
-            mode: "drain-to-stack",
-            from: routed.drain[0],
-            joinY: connection.y,
-            target: connection,
-            locked: true,
-          },
+      if (routed.guide) {
+        project.guides = project.guides ?? [];
+        project.guides.push(routed.guide);
+      }
+      if (routed.washerBox) {
+        project.washerBoxes = project.washerBoxes ?? [];
+        project.washerBoxes.push(routed.washerBox);
+      }
+      project.runs.push({
+        id: drainId,
+        name: `${entry.label} drain`,
+        service: "drain",
+        size: fixtureDrainSize,
+        points: routed.drain,
+        armFrom: routed.armFrom,
+        omitTrap: routed.omitTrap,
+        search: {
+          mode: "drain-to-stack",
+          from: routed.drain[0],
+          joinY: connection.y,
+          target: connection,
+          locked: true,
         },
-        {
+      });
+      if (routed.vent.length >= 2) {
+        const ventTarget = routed.vent[routed.vent.length - 1];
+        project.runs.push({
           id: ventId,
           name: `${entry.label} vent`,
           service: "vent",
@@ -386,17 +438,18 @@ export function buildJobProject(job: JobInput): JobBuild {
             target: ventTarget,
             locked: true,
           },
-        },
-      );
+        });
+      }
       project.fixtures.push({
         id: parsed.fixture.id,
         name: entry.label,
         kind: parsed.fixture.kind,
         occupancy: "private",
         drainRunId: drainId,
-        ventRunId: ventId,
+        ventRunId: routed.vent.length >= 2 ? ventId : undefined,
         ventTie: routed.ventTie,
         floodRimIn,
+        outlet: parsed.fixture.outlet ?? defaultOutlet(parsed.fixture.kind),
       });
       if (routed.problems.some((problem) => problem.severity === "fail")) {
         project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });
@@ -417,7 +470,75 @@ export function buildJobProject(job: JobInput): JobBuild {
   applyRecommended(project);
   seatVentTies(project);
   applyRecommended(project);
+  project.bumpOuts = planBumpOuts(project);
+  routeProblems.push(...holeLimitProblems(project));
+  routeProblems.push(...floorHoleProblems(project));
   return { ok: true, project, problems: routeProblems };
+}
+
+function parseHoles(project: Project, job: JobInput): ExistingHole[] {
+  const holes: ExistingHole[] = [];
+  for (const hole of job.holes ?? []) {
+    const x = parseFeet(hole.x);
+    const y = parseFeet(hole.y);
+    const z = parseFeet(hole.z);
+    const diameter = Number(hole.diameter);
+    if (x === null || y === null || z === null || !Number.isFinite(diameter) || diameter <= 0) continue;
+    const center = cadToInternal({ xFt: x, yFt: y, zFt: z });
+    const which = hole.which.trim();
+    const asNumber = Number(which);
+    const index = Number.isFinite(asNumber) && asNumber >= 1 && !which.includes("'") && !which.includes("ft") ? Math.round(asNumber) : 0;
+    const axis = hole.member === "joist" ? perpAxis(project.floor.runAxis) : "x";
+    const centers = memberCenters(project, hole.member);
+    if (index >= 1 && centers[index - 1] !== undefined) center[axis] = centers[index - 1];
+    else {
+      const positioned = parseFeet(which);
+      if (positioned !== null && (hole.member === "joist" || hole.member === "stud")) center[axis] = positioned * 12;
+    }
+    holes.push({ id: hole.id, member: hole.member, index, center, diameterIn: diameter });
+  }
+  return holes;
+}
+
+function floorHoleProblems(project: Project): PlannerProblem[] {
+  const problems: PlannerProblem[] = [];
+  const crossings = subfloorCrossings(project);
+  for (const fixture of project.fixtures) {
+    const outlet = fixture.outlet ?? defaultOutlet(fixture.kind);
+    const drainId = fixture.drainRunId;
+    const drainHoles = crossings.filter((crossing) => crossing.runId === drainId);
+    const fixturePoint = project.runs.find((run) => run.id === drainId)?.points[0];
+    const atFixture = (crossing: { x: number; z: number }) =>
+      fixturePoint !== undefined && Math.hypot(crossing.x - fixturePoint.x, crossing.z - fixturePoint.z) < 6;
+    if (outlet === "floor") {
+      const outside = drainHoles.filter((crossing) => !underWall(project, crossing));
+      const extras = drainHoles.filter((crossing) => underWall(project, crossing) || !atFixture(crossing));
+      if (outside.length !== 1 || !outside.every(atFixture) || extras.length) {
+        problems.push({
+          id: `${fixture.id}:floor-hole`,
+          severity: "fail",
+          fixtureId: fixture.id,
+          sectionId: "fixtures",
+          message:
+            outside.length === 0
+              ? `${fixture.name} needs one subfloor penetration at the fixture, and this route does not have it.`
+              : `${fixture.name} has ${drainHoles.length} subfloor penetrations. A floor outlet gets one hole at the fixture and nowhere else.`,
+        });
+      }
+    } else {
+      const outside = crossings.filter((crossing) => crossing.runId === drainId && !underWall(project, crossing));
+      if (outside.length) {
+        problems.push({
+          id: `${fixture.id}:floor-hole`,
+          severity: "fail",
+          fixtureId: fixture.id,
+          sectionId: "fixtures",
+          message: `${fixture.name} is a wall outlet and its drain penetrates the subfloor in the room. The drop belongs under the wall.`,
+        });
+      }
+    }
+  }
+  return problems;
 }
 
 function fieldProblem(error: FieldError, index: number): PlannerProblem {

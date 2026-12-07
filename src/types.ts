@@ -101,6 +101,8 @@ export interface RunSpec {
   armFrom?: Vec3;
   /** When set, the optimizer builds alternate polylines for this run. */
   search?: RouteSearch;
+  /** Rough-in ends at a stub. The trap is installed under the fixture later. */
+  omitTrap?: boolean;
 }
 
 export interface RouteSearch {
@@ -123,7 +125,54 @@ export type FixtureKind =
   | "water-closet"
   | "clothes-washer"
   | "bathtub"
-  | "kitchen-sink";
+  | "kitchen-sink"
+  | "shower"
+  | "floor-drain";
+
+/** Where the fixture's drain leaves the room. Floor outlets drop through the subfloor once. */
+export type DrainOutlet = "floor" | "wall";
+
+/** Per-fixture override of the job's joist-penetration switch. */
+export type JoistChoice = "default" | "allow" | "deny";
+
+export type ExistingMember = "joist" | "stud" | "bottom-plate" | "top-plate" | "subfloor";
+
+/** A hole already drilled. Internal inches. */
+export interface ExistingHole {
+  id: string;
+  member: ExistingMember;
+  /** 1-based member number, or 0 when the card names a position instead. */
+  index: number;
+  center: Vec3;
+  diameterIn: number;
+}
+
+/** Minimum furring added so a pipe fits the stud cavity. Internal inches. */
+export interface BumpOut {
+  id: string;
+  label: string;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+  depthIn: number;
+  lengthIn: number;
+  heightIn: number;
+}
+
+/** Dashed finish item. Not a run, not a fitting, and not checked as pipe. */
+export interface FinishGuide {
+  label: string;
+  points: Vec3[];
+}
+
+export interface WasherBox {
+  label: string;
+  min: Vec3;
+  max: Vec3;
+}
 
 export interface FixtureSpec {
   id: string;
@@ -135,6 +184,8 @@ export interface FixtureSpec {
   /** Developed-length target: where the vent hits this drain. */
   ventTie: Vec3;
   floodRimIn: number;
+  /** Set by the job form. Sample fixtures omit it and use the type's default. */
+  outlet?: DrainOutlet;
 }
 
 /** Switches the router will not break without saying so. */
@@ -145,6 +196,13 @@ export interface PlannerConstraints {
   allowStudPenetrations: boolean;
   /** 22.5° (1/16 bend) offsets. Off allows only 90° and 45°. */
   allowSixteenthBends: boolean;
+  /** Fur the wall just enough for a pipe that does not fit the stud cavity. */
+  allowBumpOut: boolean;
+  /**
+   * Bottom of a horizontal hole through a stud or the bottom plate, measured
+   * above the top of the bottom plate. Never below 1".
+   */
+  minHoleClearanceAbovePlateIn: number;
 }
 
 export interface PlannerProblem {
@@ -180,6 +238,11 @@ export interface Project {
   constraints?: PlannerConstraints;
   /** Fixtures that failed or broke a constraint. Drawn as markers, not as a made-up pipe. */
   markers?: FixtureMarker[];
+  existingHoles?: ExistingHole[];
+  bumpOuts?: BumpOut[];
+  /** Finish-only outlines. The router, the fittings list, and the rules ignore them. */
+  guides?: FinishGuide[];
+  washerBoxes?: WasherBox[];
 }
 
 export type DirClass = "H-V" | "V-H" | "H-H" | "V-V";
@@ -206,7 +269,8 @@ export interface FittingUse {
     | "closet-bend"
     | "closet-flange"
     | "p-trap"
-    | "reducer";
+    | "reducer"
+    | "existing-hole";
   /** Set when the turn has no fitting the active constraints allow. */
   illegal?: boolean;
 }

@@ -210,7 +210,13 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     if (len(incoming) < 0.2 || len(outgoing) < 0.2) continue;
     const dir = dirClass(incoming, outgoing);
     const angle = angleDeg(incoming, outgoing);
-    const chosen = chooseFitting(project, spec, dir, angle, false);
+    if (angle < 11) continue;
+    const ventTakeoff = project.runs.some((run) => {
+      if (run.service !== "vent" || run.points.length < 2) return false;
+      if (dist(run.points[0], spec.points[i]) > 0.6) return false;
+      return Math.abs(run.points[1].x - run.points[0].x) < 0.45 && Math.abs(run.points[1].z - run.points[0].z) < 0.45 && run.points[1].y > run.points[0].y + 0.4;
+    });
+    const chosen = chooseFitting(project, spec, dir, angle, ventTakeoff && dir === "H-V");
     fittings.push({
       id: `${spec.id}-f${i}`,
       catalogId: chosen.catalogId,
@@ -265,6 +271,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       });
     }
   }
+  noteExistingHoles(project, spec, segments, fittings);
   if (isWaterClosetRun(project, spec)) {
     fittings.push({
       id: `${spec.id}-flange`,
@@ -278,7 +285,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       kind: "closet-flange",
       note: "Closet flange at the floor.",
     });
-  } else if (spec.service === "drain" && spec.id !== "stack" && spec.id !== "main-drain") {
+  } else if (spec.service === "drain" && spec.id !== "stack" && spec.id !== "main-drain" && !spec.omitTrap) {
     fittings.push({
       id: `${spec.id}-trap`,
       catalogId: "p-trap",
@@ -299,6 +306,25 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     lengthIn: polylineLength(spec.points),
     score: emptyScore(polylineLength(spec.points), fittings.length),
   };
+}
+
+function noteExistingHoles(project: Project, spec: RunSpec, segments: Segment[], fittings: FittingUse[]): void {
+  for (const hole of project.existingHoles ?? []) {
+    const used = segments.some((segment) => segmentProximity(segment.a, segment.b, hole.center, hole.center).gap < hole.diameterIn / 2 + 0.4);
+    if (!used) continue;
+    fittings.push({
+      id: `${spec.id}-existing-${hole.id}`,
+      catalogId: "existing-hole",
+      runId: spec.id,
+      sizeLabel: hole.diameterIn.toFixed(2),
+      at: hole.center,
+      dirClass: "H-H",
+      angleDeg: 0,
+      role: "branch",
+      kind: "existing-hole",
+      note: `Existing ${hole.diameterIn.toFixed(2)}" hole in the ${hole.member.replace("-", " ")}.`,
+    });
+  }
 }
 
 function nearPolyline(points: Vec3[], point: Vec3): boolean {
@@ -344,6 +370,7 @@ export function assessHole(
   member: Member,
   center: Vec3,
   diameter: number,
+  horizontalBore = false,
 ): { status: HoleStatus; notes: string[]; offsetFromMidDepthIn: number; edgeTopIn: number; edgeBottomIn: number; edgeNearIn: number; edgeFarIn: number; alongIn: number } {
   const r = diameter / 2;
   const notes: string[] = [];
@@ -403,6 +430,14 @@ export function assessHole(
       notes.push("Plate bore is within half the plate width.");
     }
   }
+  if (horizontalBore && (member.kind === "stud" || member.id === "plate-bottom")) {
+    const plateTop = subfloorTopIn(project) + 1.5;
+    const clearance = Math.max(1, project.constraints?.minHoleClearanceAbovePlateIn ?? 2);
+    const above = center.y - diameter / 2 - plateTop;
+    if (above < clearance - 1e-6) {
+      fail(`Hole bottom is ${above.toFixed(2)}" above the bottom plate. The minimum clearance is ${clearance.toFixed(2)}".`);
+    }
+  }
   m.status = status;
   m.notes = notes;
   return m;
@@ -447,7 +482,14 @@ export function findHoles(project: Project, members: Member[], segments: Segment
       if (!hit) continue;
       const diameter = holeDiameter(segment.size, project.holeClearanceIn);
       const at = holeCenter(hit, member.box);
-      const judged = assessHole(project, member, at, diameter);
+      const judgedMember = furredMember(project, member, at);
+      const horizontal = Math.abs(segment.b.y - segment.a.y) <= Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z) + 0.2;
+      const judged = assessHole(project, judgedMember, at, diameter, horizontal);
+      const existing = (project.existingHoles ?? []).find((hole) => holeMatches(hole, member, at) && hole.diameterIn + 1e-6 >= diameter);
+      if (existing) {
+        judged.status = "pass";
+        judged.notes = [`Existing ${existing.diameterIn.toFixed(2)}" hole. Not a new penetration.`];
+      }
       holes.push({
         id: `${segment.id}:${member.id}`,
         runId: segment.runId,
@@ -472,6 +514,26 @@ export function findHoles(project: Project, members: Member[], segments: Segment
   }
   flagCloseHoles(holes);
   return holes;
+}
+
+function furredMember(project: Project, member: Member, center: Vec3): Member {
+  if (member.kind !== "stud" && member.kind !== "plate") return member;
+  const bump = (project.bumpOuts ?? []).find(
+    (box) => center.x >= box.x0 - 0.5 && center.x <= box.x1 + 0.5 && center.y >= box.y0 - 0.5 && center.y <= box.y1 + 0.5,
+  );
+  if (!bump) return member;
+  return {
+    ...member,
+    depthIn: member.depthIn + bump.depthIn,
+    box: { min: { ...member.box.min }, max: { ...member.box.max, z: member.box.max.z + bump.depthIn } },
+  };
+}
+
+function holeMatches(hole: { member: string; center: Vec3 }, member: Member, at: Vec3): boolean {
+  const kind =
+    member.id === "plate-bottom" ? "bottom-plate" : member.id.startsWith("plate-top") ? "top-plate" : member.kind === "subfloor" ? "subfloor" : member.kind;
+  if (hole.member !== kind) return false;
+  return dist(hole.center, at) <= 4;
 }
 
 /** IRC R502.8.1: holes in a joist stay at least 2" apart, edge to edge. */
@@ -998,7 +1060,7 @@ export function buildParts(project: Project, built: BuiltRun[]): PartsList {
       else fitCount.set(key, { catalogId: fitting.catalogId, sizeKey: fitting.sizeLabel, qty: 1 });
     }
     const trapOnRun = run.fittings.some((fitting) => fitting.catalogId === "p-trap");
-    if (run.spec.service === "drain" && run.spec.id !== "stack" && !run.spec.id.startsWith("wc") && !isWaterClosetRun(project, run.spec) && !trapOnRun) {
+    if (run.spec.service === "drain" && run.spec.id !== "stack" && !run.spec.id.startsWith("wc") && !isWaterClosetRun(project, run.spec) && !run.spec.omitTrap && !trapOnRun) {
       const key = `p-trap|${run.spec.size}`;
       const existing = fitCount.get(key);
       if (existing) existing.qty += 1;

@@ -1,10 +1,12 @@
 import { formatFtIn } from "./geom";
-import { blankFixture, defaultConstraints, FLOOD_RIM_IN, type FixtureInput, type JobInput, type SectionId } from "./job";
-import { fixtureSummary, fixtureTitle, headingText, sectionSummary, sectionTitle } from "./summaries";
+import { blankFixture, defaultConstraints, FLOOD_RIM_IN, type ExistingHoleInput, type FixtureInput, type JobInput, type SectionId } from "./job";
+import { fixtureSummary, fixtureTitle, headingText, holeSummary, sectionSummary, sectionTitle } from "./summaries";
 import type { BuiltRun, FixtureKind, Nominal, PlannerProblem } from "./types";
+import { defaultOutlet } from "./openings";
+import type { BumpOut } from "./types";
 import { parseFeet } from "./units";
 
-const SECTION_IDS: SectionId[] = ["job", "wall", "joists", "drain", "vent", "constraints", "fixtures", "code", "autosave"];
+const SECTION_IDS: SectionId[] = ["job", "wall", "joists", "drain", "vent", "constraints", "openings", "fixtures", "code", "autosave"];
 
 const FEET_FIELDS = [
   "wallLength",
@@ -132,7 +134,18 @@ export function jobFormHtml(job: JobInput): string {
       <p class="note">Off: horizontal runs in the floor stay in one joist bay, parallel to the joists. They may cross a joist only where the main drain itself does.</p>
       <label class="check"><span><input data-field="allowStudPenetrations" type="checkbox" /> Allow stud and plate penetrations</span></label>
       <label class="check"><span><input data-field="allowSixteenthBends" type="checkbox" /> Allow 22.5° fittings (1/16 bends)</span></label>
-      <p class="note">Off: direction changes use a 90° (1/4 bend, or a long sweep where the code asks for it) or a 45° (1/8 bend).</p>`,
+      <p class="note">Off: direction changes use a 90° (1/4 bend, or a long sweep where the code asks for it) or a 45° (1/8 bend).</p>
+      <label class="check"><span><input data-field="allowBumpOut" type="checkbox" /> Allow bump-out (furred wall)</span></label>
+      <p class="note">Off: a pipe that does not fit the stud cavity stays a problem. On: add the thinnest furring that lets it fit, only as long and as tall as the pipe.</p>
+      <label><span>Min hole clearance above bottom plate</span><input data-field="minHoleClearanceAbovePlateIn" type="number" min="1" step="0.25" /> <small>inches, not below 1</small></label>
+      <div data-role="bump-outs"></div>`,
+    )}
+    ${section(
+      "openings",
+      job,
+      `<p class="note">Holes already drilled. A route may use one when the diameter fits the pipe plus the layout clearance, even if new penetrations of that member are off.</p>
+      <div data-role="holes"></div>
+      <button type="button" id="add-hole">Add +</button>`,
     )}
     ${section(
       "fixtures",
@@ -193,6 +206,21 @@ function fixtureCard(fixture: FixtureInput): string {
           <option value="clothes-washer">Clothes washer</option>
           <option value="bathtub">Bathtub</option>
           <option value="kitchen-sink">Kitchen sink</option>
+          <option value="shower">Shower</option>
+          <option value="floor-drain">Floor drain</option>
+        </select>
+      </label>
+      <label><span>Drain outlet</span>
+        <select data-field="outlet">
+          <option value="floor">Drain: through floor</option>
+          <option value="wall">Drain: into wall</option>
+        </select>
+      </label>
+      <label><span>Joist penetrations</span>
+        <select data-field="joistPenetrations">
+          <option value="default">Joist penetrations: use job default</option>
+          <option value="allow">Joist penetrations: allow</option>
+          <option value="deny">Joist penetrations: don't allow</option>
         </select>
       </label>
       <div class="trio">
@@ -230,10 +258,14 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   const joist = root.querySelector<HTMLInputElement>('[data-field="allowJoistPenetrations"]');
   const stud = root.querySelector<HTMLInputElement>('[data-field="allowStudPenetrations"]');
   const bend = root.querySelector<HTMLInputElement>('[data-field="allowSixteenthBends"]');
+  const bump = root.querySelector<HTMLInputElement>('[data-field="allowBumpOut"]');
   if (joist) joist.checked = constraints.allowJoistPenetrations;
   if (stud) stud.checked = constraints.allowStudPenetrations;
   if (bend) bend.checked = constraints.allowSixteenthBends;
+  if (bump) bump.checked = constraints.allowBumpOut === true;
+  setText(root, "minHoleClearanceAbovePlateIn", String(constraints.minHoleClearanceAbovePlateIn ?? 2));
   renderFixtures(root, job.fixtures);
+  renderHoles(root, job.holes ?? []);
   for (const id of SECTION_IDS) setOpen(root, `[data-section="${id}"]`, job.sections?.[id] !== false);
   syncDrainFields(root);
   refreshFeetHints(root);
@@ -249,6 +281,8 @@ export function renderFixtures(root: HTMLElement, fixtures: FixtureInput[]): voi
     const card = host.querySelector<HTMLElement>(`[data-fixture="${fixture.id}"]`);
     if (!card) continue;
     setText(card, "kind", fixture.kind);
+    setText(card, "outlet", fixture.outlet ?? defaultOutlet(fixture.kind));
+    setText(card, "joistPenetrations", fixture.joistPenetrations ?? "default");
     setText(card, "x", fixture.x);
     setText(card, "y", fixture.y);
     setText(card, "z", fixture.z);
@@ -299,8 +333,93 @@ export function readJobForm(root: HTMLElement): JobInput {
       allowJoistPenetrations: root.querySelector<HTMLInputElement>('[data-field="allowJoistPenetrations"]')?.checked ?? false,
       allowStudPenetrations: root.querySelector<HTMLInputElement>('[data-field="allowStudPenetrations"]')?.checked ?? true,
       allowSixteenthBends: root.querySelector<HTMLInputElement>('[data-field="allowSixteenthBends"]')?.checked ?? false,
+      allowBumpOut: root.querySelector<HTMLInputElement>('[data-field="allowBumpOut"]')?.checked ?? false,
+      minHoleClearanceAbovePlateIn: clampClearance(text("minHoleClearanceAbovePlateIn")),
     },
+    holes: readHoles(root),
   };
+}
+
+function holeCard(hole: ExistingHoleInput): string {
+  const open = hole.open === false ? "false" : "true";
+  const label = headingText(open !== "false", "Existing hole", holeSummary(hole));
+  return `<section class="card" data-hole="${hole.id}" data-open="${open}">
+    <div class="fixture-head">
+      <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${label}</button>
+      <button type="button" data-remove-hole="${hole.id}">Remove</button>
+    </div>
+    <div class="section-body">
+      <label><span>Member</span>
+        <select data-field="member">
+          <option value="joist">Joist</option>
+          <option value="stud">Stud</option>
+          <option value="bottom-plate">Bottom plate</option>
+          <option value="top-plate">Top plate</option>
+          <option value="subfloor">Subfloor</option>
+        </select>
+      </label>
+      <label><span>Which member</span><input data-field="which" type="text" /><small>Number, or a position like 4'</small></label>
+      <div class="trio">
+        <label><span>X</span><input data-field="x" type="text" /></label>
+        <label><span>Y</span><input data-field="y" type="text" /></label>
+        <label><span>Z</span><input data-field="z" type="text" /></label>
+      </div>
+      <label><span>Diameter</span><input data-field="diameter" type="text" /><small>inches</small></label>
+    </div>
+  </section>`;
+}
+
+export function renderHoles(root: HTMLElement, holes: ExistingHoleInput[]): void {
+  const host = root.querySelector<HTMLElement>('[data-role="holes"]');
+  if (!host) return;
+  host.innerHTML = holes.map((hole) => holeCard(hole)).join("");
+  for (const hole of holes) {
+    const card = host.querySelector<HTMLElement>(`[data-hole="${hole.id}"]`);
+    if (!card) continue;
+    setText(card, "member", hole.member);
+    setText(card, "which", hole.which);
+    setText(card, "x", hole.x);
+    setText(card, "y", hole.y);
+    setText(card, "z", hole.z);
+    setText(card, "diameter", hole.diameter);
+  }
+}
+
+export function readHoles(root: HTMLElement): ExistingHoleInput[] {
+  const holes: ExistingHoleInput[] = [];
+  root.querySelectorAll<HTMLElement>("[data-hole]").forEach((card) => {
+    const text = (field: string) => card.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`)?.value ?? "";
+    const member = text("member");
+    holes.push({
+      id: card.dataset.hole ?? "hole",
+      member: member === "stud" || member === "bottom-plate" || member === "top-plate" || member === "subfloor" ? member : "joist",
+      which: text("which"),
+      x: text("x"),
+      y: text("y"),
+      z: text("z"),
+      diameter: text("diameter"),
+      open: card.dataset.open !== "false",
+    });
+  });
+  return holes;
+}
+
+export function showBumpOuts(root: HTMLElement, bumps: BumpOut[] | undefined): void {
+  const host = root.querySelector<HTMLElement>('[data-role="bump-outs"]');
+  if (!host) return;
+  if (!bumps?.length) {
+    host.textContent = "";
+    return;
+  }
+  host.innerHTML = bumps
+    .map((bump) => `<p class="note">Bump-out: ${bump.depthIn.toFixed(2)}" deep, ${bump.lengthIn.toFixed(0)}" long, ${bump.heightIn.toFixed(0)}" high. ${bump.label}.</p>`)
+    .join("");
+}
+
+function clampClearance(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return 2;
+  return Math.max(1, value);
 }
 
 export function readFixtures(root: HTMLElement): FixtureInput[] {
@@ -311,9 +430,13 @@ export function readFixtures(root: HTMLElement): FixtureInput[] {
     const x = card.querySelector('[data-field="x"]') as HTMLInputElement | null;
     const y = card.querySelector('[data-field="y"]') as HTMLInputElement | null;
     const z = card.querySelector('[data-field="z"]') as HTMLInputElement | null;
+    const outlet = card.querySelector<HTMLSelectElement>('[data-field="outlet"]');
+    const joist = card.querySelector<HTMLSelectElement>('[data-field="joistPenetrations"]');
     fixtures.push({
       id: card.dataset.fixture ?? "fixture",
       kind: (kind?.value ?? "lavatory") as FixtureKind,
+      outlet: outlet?.value === "floor" ? "floor" : "wall",
+      joistPenetrations: joist?.value === "allow" || joist?.value === "deny" ? joist.value : "default",
       x: x?.value ?? "",
       y: y?.value ?? "",
       z: z?.value ?? "",
@@ -330,6 +453,14 @@ export function refreshSummaries(root: HTMLElement, job: JobInput): void {
     if (direct) {
       const open = card?.dataset.open !== "false";
       direct.textContent = headingText(open, sectionTitle(id), sectionSummary(id, job));
+    }
+  }
+  for (const hole of job.holes ?? []) {
+    const card = root.querySelector<HTMLElement>(`[data-hole="${hole.id}"]`);
+    const button = card?.querySelector<HTMLButtonElement>(".section-toggle");
+    if (button) {
+      const open = card?.dataset.open !== "false";
+      button.textContent = headingText(open, "Existing hole", holeSummary(hole));
     }
   }
   for (const fixture of job.fixtures) {
@@ -354,6 +485,7 @@ const FITTING_LABEL: Record<string, string> = {
   "closet-flange": "closet flange",
   "p-trap": "P-trap",
   reducer: "reducer",
+  "existing-hole": "existing hole",
   "san-tee": "sanitary tee",
   "san-tee-reducing": "sanitary tee",
   "wye-reducing": "wye",

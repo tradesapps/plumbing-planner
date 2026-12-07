@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { analyze } from "../src/analyze";
 import { classifySegment, crossesJoist, framingIssues } from "../src/envelope";
+import { disconnectedSegments } from "../src/fixture-route";
+import { subfloorCrossings, underWall } from "../src/openings";
 import * as routes from "../src/fixture-route";
 import { buildJobProject, defaultJob, type FixtureInput, type JobInput } from "../src/job";
 import { collectProblems } from "../src/problems";
@@ -61,10 +63,9 @@ describe("floor fixtures and traps", () => {
     expect(builtWc.fittings.some((fitting) => fitting.kind === "closet-flange")).toBe(true);
     expect(builtWc.fittings.some((fitting) => fitting.kind === "closet-bend")).toBe(true);
     expect(builtWc.fittings.some((fitting) => fitting.kind === "p-trap")).toBe(false);
-    const tie = wc.points[wc.points.length - 1];
-    const main = project.runs.find((run) => run.id === "main-drain")!;
-    expect(Math.abs(tie.x - main.points[0].x)).toBeLessThan(1.2);
-    expect(Math.abs(tie.z - main.points[0].z)).toBeLessThan(1.2);
+    const crossings = subfloorCrossings(project).filter((crossing) => crossing.runId === "fixture-2-drain");
+    expect(crossings).toHaveLength(1);
+    expect(Math.hypot(crossings[0].x - wc.points[0].x, crossings[0].z - wc.points[0].z)).toBeLessThan(6);
   });
 
   it("draws a P-trap for the lavatory, washer, and tub, and keeps the washer standpipe in band", () => {
@@ -74,12 +75,19 @@ describe("floor fixtures and traps", () => {
     const analysis = analyze(built.project);
     const fitting = (id: string, kind: string) =>
       analysis.built.find((run) => run.spec.id === id)?.fittings.some((item) => item.kind === kind);
-    expect(fitting("fixture-1-drain", "p-trap")).toBe(true);
+    expect(fitting("fixture-1-drain", "p-trap")).toBe(false);
     expect(fitting("fixture-3-drain", "p-trap")).toBe(true);
     expect(fitting("fixture-4-drain", "p-trap")).toBe(true);
     const washer = built.project.runs.find((run) => run.id === "fixture-3-drain")!;
     const top = washer.points[0].y;
     const weir = washer.armFrom?.y ?? 0;
+    expect(top).toBeGreaterThanOrEqual(42);
+    expect(top).toBeLessThanOrEqual(48);
+    const wall = built.project.wall;
+    for (const point of washer.points) {
+      if (point.y < top - 1) expect(point.z).toBeGreaterThanOrEqual(wall.faceIn);
+      if (point.y < top - 1) expect(point.z).toBeLessThanOrEqual(wall.faceIn + 3.5 + 0.2);
+    }
     expect(top - weir).toBeGreaterThanOrEqual(18);
     expect(top - weir).toBeLessThanOrEqual(42);
     expect(weir).toBeGreaterThanOrEqual(6);
@@ -177,12 +185,16 @@ describe("failure reporting", () => {
     if (!built.ok) return;
     const analysis = analyze(built.project);
     const problems = collectProblems(built.project, analysis, built.problems);
-    expect(problems.some((problem) => /trap/i.test(problem.message) && /maximum/i.test(problem.message))).toBe(true);
+    expect(problems.some((problem) => /trap/i.test(problem.message) && /maximum/i.test(problem.message))).toBe(false);
+    const drain = built.project.runs.find((run) => run.id === "fixture-1-drain")!;
+    expect(drain.points[0].z).toBeLessThan(8);
+    expect(analysis.built.find((run) => run.spec.id === "fixture-1-drain")?.fittings.some((item) => item.kind === "p-trap")).toBe(false);
+    expect(built.project.guides?.some((guide) => /under sink/i.test(guide.label))).toBe(true);
   });
 
   it("describes the constraints, including 22.5° fittings, on one line", () => {
     const job = defaultJob();
-    expect(constraintsSummary(job)).toBe("Constraints: joist penetrations off, stud penetrations on, 22.5° fittings off");
+    expect(constraintsSummary(job)).toBe('Constraints: joist penetrations off, stud penetrations on, 22.5° fittings off, bump-out off, 2" above the plate');
     job.constraints = { ...job.constraints, allowSixteenthBends: true, allowJoistPenetrations: true };
     expect(constraintsSummary(job)).toContain("22.5° fittings on");
     expect(constraintsSummary(job)).toContain("joist penetrations on");
@@ -208,5 +220,178 @@ describe("failure reporting", () => {
     expect(flat.illegal).toBe(true);
     const tee = chooseFitting(built.project, built.project.runs[1], "H-V", 0, true);
     expect(tee.kind).toBe("sanitary-tee");
+  });
+});
+
+describe("vents, bump-outs, clearance, and outlets", () => {
+  it("keeps every dry vent in the wall and above the flood rim before it turns", () => {
+    const built = buildJobProject(thomas());
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const face = built.project.wall.faceIn;
+    const thick = 3.5;
+    for (const run of built.project.runs) {
+      if (run.service !== "vent" || run.id === "air-stack") continue;
+      const fixture = built.project.fixtures.find((item) => item.ventRunId === run.id);
+      const rim = (fixture?.floodRimIn ?? 0) + 6;
+      for (let i = 1; i < run.points.length; i++) {
+        const a = run.points[i - 1];
+        const b = run.points[i];
+        const vertical = Math.abs(b.x - a.x) < 0.5 && Math.abs(b.z - a.z) < 0.5;
+        if (!vertical) expect(Math.min(a.y, b.y)).toBeGreaterThanOrEqual(rim - 0.2);
+        for (const point of [a, b]) {
+          if (point.y > 1) {
+            expect(point.z).toBeGreaterThanOrEqual(face - 0.3);
+            expect(point.z).toBeLessThanOrEqual(face + thick + 0.4);
+          }
+        }
+      }
+    }
+  });
+
+  it("puts the washer trap in the wall and leaves the lavatory trap out of the rough-in", () => {
+    const built = buildJobProject(thomas());
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const washer = built.project.runs.find((run) => run.id === "fixture-3-drain")!;
+    const low = washer.points.filter((point) => point.y < 20 && point.y > 2);
+    expect(low.length).toBeGreaterThan(2);
+    expect(low.every((point) => point.z < 3.7)).toBe(true);
+    const lav = built.project.runs.find((run) => run.id === "fixture-1-drain")!;
+    expect(lav.points[0].y).toBeGreaterThanOrEqual(18);
+    expect(lav.points[0].y).toBeLessThanOrEqual(22);
+    expect(built.project.guides?.some((guide) => guide.label === "under sink (later)")).toBe(true);
+    const guideHit = built.project.runs.some((run) => run.points.some((point) => built.project.guides?.some((guide) => guide.points.includes(point))));
+    expect(guideHit).toBe(false);
+  });
+
+  it("connects every segment to the fixture route", () => {
+    const built = buildJobProject(thomas());
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    for (const fixture of built.project.fixtures) {
+      const drain = built.project.runs.find((run) => run.id === fixture.drainRunId);
+      const vent = built.project.runs.find((run) => run.id === fixture.ventRunId);
+      expect(disconnectedSegments(drain?.points ?? [], vent?.points ?? []), fixture.id).toEqual([]);
+    }
+  });
+
+  it("adds a furring box only when bump-out is on", () => {
+    const off = buildJobProject(thomas());
+    expect(off.ok).toBe(true);
+    if (!off.ok) return;
+    expect(off.project.bumpOuts ?? []).toHaveLength(0);
+    const offProblems = collectProblems(off.project, analyze(off.project), off.problems);
+    expect(offProblems.some((problem) => /plate has to be cut out/i.test(problem.message))).toBe(true);
+
+    const on = buildJobProject({ ...thomas(), constraints: { ...thomas().constraints, allowBumpOut: true } });
+    expect(on.ok).toBe(true);
+    if (!on.ok) return;
+    expect((on.project.bumpOuts ?? []).length).toBeGreaterThan(0);
+    expect((on.project.bumpOuts ?? []).every((box) => box.depthIn >= 0.75)).toBe(true);
+    const onProblems = collectProblems(on.project, analyze(on.project), on.problems);
+    expect(onProblems.some((problem) => /Main drain: Bottom plate/.test(problem.message) && /cut out/.test(problem.message))).toBe(false);
+  });
+
+  it("will not set the plate clearance below 1 inch and keeps wall holes above it", () => {
+    const job = thomas();
+    job.constraints = { ...job.constraints, minHoleClearanceAbovePlateIn: 0.25 };
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.project.constraints?.minHoleClearanceAbovePlateIn).toBe(1);
+    const plateTop = 1.5;
+    for (const run of built.project.runs) {
+      if (!run.id.startsWith("fixture-")) continue;
+      for (let i = 1; i < run.points.length; i++) {
+        const a = run.points[i - 1];
+        const b = run.points[i];
+        const horizontal = Math.abs(b.y - a.y) < Math.hypot(b.x - a.x, b.z - a.z);
+        if (!horizontal || Math.min(a.y, b.y) < 1) continue;
+        if (Math.abs(a.z) > 4 && Math.abs(b.z) > 4) continue;
+        const radius = (run.size === 3 ? 3.625 : run.size === 2 ? 2.5 : run.size === 1.5 ? 2.025 : 1.785) / 2;
+        expect(Math.min(a.y, b.y) - radius).toBeGreaterThanOrEqual(plateTop + 1 - 0.2);
+      }
+    }
+  });
+
+  it("gives the tub, shower, and water closet one floor hole and the lav and washer none in the room", () => {
+    const job = thomas();
+    job.fixtures.push({ id: "fixture-5", kind: "shower", x: "9", y: "3", z: "0", open: true });
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const crossings = subfloorCrossings(built.project);
+    const at = (id: string) => {
+      const run = built.project.runs.find((item) => item.id === `${id}-drain`);
+      const holes = crossings.filter((crossing) => crossing.runId === `${id}-drain` && !underWall(built.project, crossing));
+      return { run, holes };
+    };
+    for (const id of ["fixture-2", "fixture-4", "fixture-5"]) {
+      const found = at(id);
+      expect(found.holes, id).toHaveLength(1);
+      expect(Math.hypot(found.holes[0].x - found.run!.points[0].x, found.holes[0].z - found.run!.points[0].z)).toBeLessThan(6);
+    }
+    for (const id of ["fixture-1", "fixture-3"]) {
+      const outside = crossings.filter((crossing) => crossing.runId === `${id}-drain` && !underWall(built.project, crossing));
+      expect(outside, id).toHaveLength(0);
+    }
+
+    const flipped = thomas();
+    flipped.fixtures[0].outlet = "floor";
+    flipped.fixtures[3].outlet = "wall";
+    const over = buildJobProject(flipped);
+    expect(over.ok).toBe(true);
+    if (!over.ok) return;
+    const again = subfloorCrossings(over.project);
+    const lavHoles = again.filter((crossing) => crossing.runId === "fixture-1-drain" && !underWall(over.project, crossing));
+    const tubHoles = again.filter((crossing) => crossing.runId === "fixture-4-drain" && !underWall(over.project, crossing));
+    expect(lavHoles).toHaveLength(1);
+    expect(tubHoles).toHaveLength(0);
+  });
+
+  it("uses a pre-drilled joist hole when joist penetrations are off, and flags a hole that is too small", () => {
+    const job = jobWith([{ id: "fixture-1", kind: "water-closet", x: "1.5", y: "2", z: "0", open: true }]);
+    job.drainX = "3.5";
+    job.holes = [{ id: "hole-1", member: "joist", which: "3", x: "2.67", y: "2", z: "-0.4", diameter: "4", open: true }];
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const drain = built.project.runs.find((run) => run.id === "fixture-1-drain")!;
+    const hole = built.project.existingHoles?.[0];
+    expect(hole).toBeTruthy();
+    expect(drain.points.some((point) => Math.hypot(point.x - hole!.center.x, point.y - hole!.center.y, point.z - hole!.center.z) < 1)).toBe(true);
+    expect(built.problems.some((problem) => /joist penetration/i.test(problem.message) && problem.fixtureId === "fixture-1")).toBe(false);
+    const listed = analyze(built.project).built.find((run) => run.spec.id === "fixture-1-drain");
+    expect(listed?.fittings.some((fitting) => fitting.kind === "existing-hole")).toBe(true);
+
+    job.holes[0].diameter = "1";
+    const small = buildJobProject(job);
+    expect(small.ok).toBe(true);
+    if (!small.ok) return;
+    expect(small.problems.some((problem) => /too small/i.test(problem.message))).toBe(true);
+  });
+
+  it("lets a fixture allow joist penetrations when the job default is off", () => {
+    const blocked = jobWith([{ id: "fixture-1", kind: "water-closet", x: "1.5", y: "2", z: "0", open: true, joistPenetrations: "deny" }]);
+    blocked.constraints = { ...blocked.constraints, allowJoistPenetrations: true };
+    const denied = buildJobProject(blocked);
+    expect(denied.ok).toBe(true);
+    if (!denied.ok) return;
+    const deniedDrain = denied.project.runs.find((run) => run.id === "fixture-1-drain")!;
+    let deniedCross = false;
+    for (let i = 1; i < deniedDrain.points.length; i++) {
+      if (crossesJoist(denied.project, deniedDrain.points[i - 1], deniedDrain.points[i], deniedDrain.size)) deniedCross = true;
+    }
+    expect(deniedCross).toBe(false);
+
+    const allowed = jobWith([{ id: "fixture-1", kind: "water-closet", x: "1.5", y: "2", z: "0", open: true, joistPenetrations: "allow" }]);
+    const opened = buildJobProject(allowed);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    const drain = opened.project.runs.find((run) => run.id === "fixture-1-drain")!;
+    const main = opened.project.runs.find((run) => run.id === "main-drain")!;
+    const end = drain.points[drain.points.length - 1];
+    expect(Math.abs(end.x - main.points[0].x)).toBeLessThan(1.5);
   });
 });

@@ -121,7 +121,16 @@ function insideBox(point: Vec3, box: Box3, radius: number, travel: "x" | "y" | "
 }
 
 function inWall(project: Project, point: Vec3, radius: number, travel: "x" | "y" | "z"): boolean {
-  return insideBox(point, wallBox(project), radius, travel);
+  const box = wallBox(project);
+  if (insideBox(point, box, radius, travel)) return true;
+  for (const bump of project.bumpOuts ?? []) {
+    if (point.x < bump.x0 - 0.6 || point.x > bump.x1 + 0.6) continue;
+    if (point.y < bump.y0 - 0.6 || point.y > bump.y1 + 0.6) continue;
+    const furred = { min: { ...box.min }, max: { ...box.max } };
+    furred.max.z = Math.max(furred.max.z, bump.z1);
+    if (insideBox(point, furred, radius, travel)) return true;
+  }
+  return false;
 }
 
 function inJoists(project: Project, point: Vec3, radius: number, travel: "x" | "y" | "z"): boolean {

@@ -1,4 +1,6 @@
 import { framingIssues } from "./envelope";
+import { wallThickness } from "./framing";
+import { PIPE_OD } from "./data/fittings";
 import { formatSlope, v } from "./geom";
 import { pointAlong } from "./route";
 import { fittingVerdictShape } from "./route";
@@ -50,6 +52,14 @@ const DFU: Record<FixtureKind, { private: DfuEntry; public: DfuEntry }> = {
   "kitchen-sink": {
     private: { dfu: 2, trap: 1.5, minDrain: 2, label: "domestic kitchen sink" },
     public: { dfu: 2, trap: 1.5, minDrain: 2, label: "domestic kitchen sink" },
+  },
+  shower: {
+    private: { dfu: 2, trap: 2, minDrain: 2, label: "shower" },
+    public: { dfu: 2, trap: 2, minDrain: 2, label: "shower" },
+  },
+  "floor-drain": {
+    private: { dfu: 0, trap: 2, minDrain: 2, label: "floor drain" },
+    public: { dfu: 0, trap: 2, minDrain: 2, label: "floor drain" },
   },
 };
 
@@ -108,6 +118,7 @@ export function evaluateRules(project: Project, analysis: Pick<Analysis, "built"
   hits.push(...trapRules(project, analysis));
   hits.push(...fittingRules(project, analysis));
   hits.push(...ventRules(project, analysis));
+  hits.push(...ventCavityRules(project, analysis));
   hits.push(...framingRules(project));
   hits.push(...structuralRules(project, analysis));
   return hits;
@@ -347,6 +358,53 @@ function framingRules(project: Project): RuleHit[] {
         subjectId: run.id,
         explanation: `${run.name}: ${issues.map((issue) => issue.message).join(" ")}`,
         inputs: { issues: issues.map((issue) => issue.kind).join(",") },
+        unverified: false,
+      }),
+    );
+  }
+  return hits;
+}
+
+function ventCavityRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  const hits: RuleHit[] = [];
+  const face = project.wall.faceIn;
+  const thick = wallThickness(project.wall);
+  const floor = project.floor.topIn;
+  for (const run of analysis.built) {
+    if (run.spec.service !== "vent" || run.spec.id === "air-stack") continue;
+    const fixture = project.fixtures.find((item) => item.ventRunId === run.spec.id);
+    const rim = (fixture?.floodRimIn ?? 0) + 6;
+    const radius = PIPE_OD[run.spec.size] / 2;
+    let bad: string | null = null;
+    for (let i = 1; i < run.spec.points.length; i++) {
+      const a = run.spec.points[i - 1];
+      const b = run.spec.points[i];
+      const vertical = Math.abs(b.x - a.x) < 0.45 && Math.abs(b.z - a.z) < 0.45;
+      if (!vertical && Math.min(a.y, b.y) < rim - 0.15) {
+        bad = "This dry vent turns horizontal before it is 6 inches above the flood rim. Below that height the only vent is the vertical rise in the wall.";
+      }
+      for (const point of [a, b]) {
+        if (point.y > floor + 0.6 && (point.z < face + radius - 0.35 || point.z > face + thick - radius + 0.45)) {
+          bad = "This vent runs outside the stud cavity above the floor. Vent piping stays in the wall.";
+        }
+      }
+      const midY = (a.y + b.y) / 2;
+      if (!vertical && midY < floor - 0.2 && midY > floor - 12) {
+        bad = "This dry vent runs horizontally in the joists. It has to rise in the wall before it can turn.";
+      }
+    }
+    if (!bad) continue;
+    hits.push(
+      hit({
+        ruleId: "dwv.vent-cavity",
+        category: "dwv",
+        profiles: profiles(project),
+        section: "UPC 905.2 / 905.3",
+        title: "Vent stays in the wall",
+        status: "fail",
+        subjectId: run.spec.id,
+        explanation: bad,
+        inputs: { floodRimPlus6: rim },
         unverified: false,
       }),
     );

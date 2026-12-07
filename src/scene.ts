@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PIPE_OD } from "./data/fittings";
 import { joistCenters, studCenters } from "./framing";
 import { v } from "./geom";
+import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
 import type { Analysis, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
 
@@ -117,6 +118,8 @@ export class Viewer {
       sub.position.copy(disp({ x: slab.box.min.x + dx / 2, y: slab.box.min.y + dy / 2, z: slab.box.min.z + dz / 2 }));
       this.root.add(sub);
     }
+
+    addJobMarks(this.root, analysis);
 
     for (const ghost of analysis.ghosts) {
       const points = ghost.points.map((point) => disp(point));
@@ -326,6 +329,66 @@ function addTriad(parent: THREE.Group, floorZ: number): void {
   }
 }
 
+function addJobMarks(parent: THREE.Group, analysis: Analysis): void {
+  const project = analysis.project;
+  for (const bump of project.bumpOuts ?? []) {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(bump.x1 - bump.x0, 0.4), Math.max(bump.z1 - bump.z0, 0.4), Math.max(bump.y1 - bump.y0, 0.4)),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xb45309, emissiveIntensity: 0.25, transparent: true, opacity: 0.42, roughness: 0.7, depthWrite: false }),
+    );
+    box.position.copy(disp({ x: (bump.x0 + bump.x1) / 2, y: (bump.y0 + bump.y1) / 2, z: (bump.z0 + bump.z1) / 2 }));
+    parent.add(box);
+  }
+  for (const guide of project.guides ?? []) {
+    const points = guide.points.map((point) => disp(point));
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineDashedMaterial({ color: 0x475569, dashSize: 2.4, gapSize: 1.4, transparent: true, opacity: 0.95 }),
+    );
+    line.computeLineDistances();
+    parent.add(line);
+    const end = guide.points[guide.points.length - 1];
+    if (end) {
+      const tag = sprite(guide.label, "#e2e8f0", 16);
+      tag.position.copy(disp(end));
+      tag.position.z += 6;
+      parent.add(tag);
+    }
+  }
+  for (const box of project.washerBoxes ?? []) {
+    const dx = box.max.x - box.min.x;
+    const dy = box.max.y - box.min.y;
+    const dz = box.max.z - box.min.z;
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(dx, 0.3), Math.max(dz, 0.3), Math.max(dy, 0.3)),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55, roughness: 0.6 }),
+    );
+    mesh.position.copy(disp({ x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: (box.min.z + box.max.z) / 2 }));
+    parent.add(mesh);
+  }
+  for (const hole of project.existingHoles ?? []) {
+    parent.add(ring(hole.center, Math.max(hole.diameterIn / 2, 0.4), 0x6d28d9, hole.member === "joist" || hole.member === "subfloor"));
+  }
+  for (const crossing of subfloorCrossings(project)) {
+    const fixture = project.fixtures.find((item) => item.drainRunId === crossing.runId || item.ventRunId === crossing.runId);
+    const outlet = fixture?.outlet ?? (fixture ? defaultOutlet(fixture.kind) : "wall");
+    const start = project.runs.find((run) => run.id === crossing.runId)?.points[0];
+    const atFixture = start ? Math.hypot(crossing.x - start.x, crossing.z - start.z) < 6 : false;
+    const legal = crossing.service === "vent" ? underWall(project, crossing) : outlet === "floor" ? atFixture && !underWall(project, crossing) : underWall(project, crossing);
+    parent.add(ring({ x: crossing.x, y: subfloorTopIn(project) + 0.55, z: crossing.z }, 2.4, legal ? 0x111827 : 0xd3453a, true));
+  }
+}
+
+function ring(at: Vec3, radius: number, color: number, flat: boolean): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.TorusGeometry(Math.max(radius, 1.1), 0.28, 8, 28),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.35 }),
+  );
+  mesh.position.copy(disp(at));
+  if (flat) mesh.rotation.x = Math.PI / 2;
+  return mesh;
+}
+
 function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
@@ -393,18 +456,23 @@ function footLabel(text: string): THREE.Sprite {
 
 function sprite(text: string, color: string, scale = 22): THREE.Sprite {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
+  const font = "bold 40px sans-serif";
+  const probe = document.createElement("canvas").getContext("2d");
+  if (probe) probe.font = font;
+  const textWidth = probe ? probe.measureText(text).width : text.length * 22;
+  const width = Math.max(256, Math.ceil(textWidth) + 40);
+  canvas.width = width;
   canvas.height = 96;
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Sprite();
-  ctx.clearRect(0, 0, 256, 96);
+  ctx.clearRect(0, 0, width, 96);
   ctx.fillStyle = "rgba(28, 24, 20, 0.82)";
-  ctx.fillRect(4, 22, 248, 52);
+  ctx.fillRect(4, 22, width - 8, 52);
   ctx.fillStyle = color;
-  ctx.font = "bold 40px sans-serif";
+  ctx.font = font;
   ctx.fillText(text, 16, 60);
   const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false });
   const spriteMesh = new THREE.Sprite(material);
-  spriteMesh.scale.set(scale, scale * 0.32, 1);
+  spriteMesh.scale.set(scale * (width / 256), scale * 0.32, 1);
   return spriteMesh;
 }

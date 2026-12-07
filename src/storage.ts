@@ -66,6 +66,8 @@ export function normalizeJob(value: object): JobInput {
         y: fixture.y ?? "2",
         z: fixture.z ?? "2'7\"",
         open: fixture.open !== false,
+        outlet: fixture.outlet,
+        joistPenetrations: fixture.joistPenetrations ?? "default",
       }))
     : [
         {
@@ -83,10 +85,13 @@ export function normalizeJob(value: object): JobInput {
     studOffset: legacy.studOffset ?? "0",
     joistOffset: legacy.joistOffset ?? "0",
     fixtures: fixtures.length ? fixtures : base.fixtures,
+    holes: Array.isArray(legacy.holes) ? legacy.holes : [],
     constraints: {
       allowJoistPenetrations: legacy.constraints?.allowJoistPenetrations ?? false,
       allowStudPenetrations: legacy.constraints?.allowStudPenetrations ?? true,
       allowSixteenthBends: legacy.constraints?.allowSixteenthBends ?? false,
+      allowBumpOut: legacy.constraints?.allowBumpOut ?? false,
+      minHoleClearanceAbovePlateIn: Math.max(1, legacy.constraints?.minHoleClearanceAbovePlateIn ?? 2),
     },
     sections: legacy.sections ?? {},
   };
