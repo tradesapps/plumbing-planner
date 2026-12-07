@@ -1,6 +1,6 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
-import { designFixtureRoute, type Lane } from "./fixture-route";
+import { designFixtureRoute, designSharedGroup, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
 import { buildMembers, perpAxis, wallTopIn } from "./framing";
@@ -40,6 +40,12 @@ export interface FixtureInput {
   outlet?: DrainOutlet;
   /** Omitted or "default" follows the job constraint. */
   joistPenetrations?: JoistChoice;
+  /**
+   * "auto" groups nearby wall outlets on this wall. "none" keeps a private
+   * riser. A fixture id shares with that fixture even when it is farther away.
+   * Omitted means auto.
+   */
+  shareRiser?: string;
 }
 
 export interface ExistingHoleInput {
@@ -356,9 +362,164 @@ export function buildJobProject(job: JobInput): JobBuild {
   project.fixtures = [];
   const routeProblems: PlannerProblem[] = fixtureErrors.map((error, index) => fieldProblem(error, index));
   const lanes: Lane[] = [];
+  const ready = parsedFixtures.filter((parsed) => !fixtureErrors.some((error) => error.field.startsWith(`fixture:${parsed.fixture.id}:`)));
+  const inputs = new Map<string, FixtureRouteInput>();
+  for (const parsed of ready) {
+    const entry = dfuFor(parsed.fixture.kind, "private");
+    inputs.set(parsed.fixture.id, {
+      project,
+      fixtureId: parsed.fixture.id,
+      name: entry.label,
+      kind: parsed.fixture.kind,
+      outlet: parsed.fixture.outlet ?? defaultOutlet(parsed.fixture.kind),
+      at: cadToInternal({ xFt: parsed.x, yFt: parsed.y, zFt: parsed.z }),
+      floodRimIn: FLOOD_RIM_IN[parsed.fixture.kind],
+      drainSize: entry.minDrain,
+      ventSize: parsed.fixture.kind === "water-closet" ? 2 : entry.trap >= 1.5 ? entry.trap : 1.5,
+      mainStart: drainStart,
+      mainEnd: drainEnd,
+      verticalMain: job.drainOrientation === "vertical",
+      allowJoist: effectiveJoist(project, parsed.fixture.joistPenetrations),
+      lanes,
+      shareWith: parsed.fixture.shareRiser ?? "auto",
+    });
+  }
+  const grouped = new Set<string>();
+  for (const group of sharedGroups([...inputs.values()])) {
+    for (const member of group) grouped.add(member.fixtureId);
+    try {
+      const designed = designSharedGroup(group);
+      routeProblems.push(...designed.problems);
+      const stackId = `${designed.id}-drain`;
+      const ventId = `${designed.id}-vent`;
+      const plateId = `${designed.id}-vent-riser`;
+      project.runs.push({
+        id: stackId,
+        name: "Shared drain",
+        service: "drain",
+        size: designed.stackSize,
+        points: designed.stack,
+        omitTrap: true,
+        search: {
+          mode: "drain-to-stack",
+          from: designed.stack[0],
+          joinY: designed.stack[designed.stack.length - 1]?.y ?? 0,
+          target: designed.stack[designed.stack.length - 1] ?? designed.stack[0],
+          locked: true,
+        },
+      });
+      if (designed.vent.length >= 2) {
+        project.runs.push({
+          id: ventId,
+          name: "Shared vent",
+          service: "vent",
+          size: designed.ventSize,
+          points: designed.vent,
+          search: {
+            mode: "vent-to-stack",
+            from: designed.vent[0],
+            joinY: designed.vent[designed.vent.length - 1].y,
+            floodRimIn: Math.max(...group.map((item) => item.floodRimIn)),
+            target: designed.vent[designed.vent.length - 1],
+            locked: true,
+          },
+        });
+      }
+      if (designed.plateVent.length >= 2) {
+        project.runs.push({
+          id: plateId,
+          name: "Shared vent riser",
+          service: "vent",
+          size: designed.ventSize,
+          points: designed.plateVent,
+          search: {
+            mode: "vent-to-stack",
+            from: designed.plateVent[0],
+            joinY: designed.plateVent[designed.plateVent.length - 1].y,
+            floodRimIn: Math.max(...group.map((item) => item.floodRimIn)),
+            target: designed.plateVent[designed.plateVent.length - 1],
+            locked: true,
+          },
+        });
+      }
+      if (designed.cleanout.length >= 2) {
+        project.runs.push({
+          id: `${designed.id}-cleanout`,
+          name: "Cleanout",
+          service: "drain",
+          size: designed.stackSize,
+          points: designed.cleanout,
+          omitTrap: true,
+          search: {
+            mode: "drain-to-stack",
+            from: designed.cleanout[0],
+            joinY: designed.cleanout[0].y,
+            target: designed.cleanout[designed.cleanout.length - 1],
+            locked: true,
+          },
+        });
+      }
+      for (const arm of designed.arms) {
+        const source = inputs.get(arm.fixtureId);
+        if (!source) continue;
+        if (arm.guide) {
+          project.guides = project.guides ?? [];
+          project.guides.push(arm.guide);
+        }
+        if (arm.washerBox) {
+          project.washerBoxes = project.washerBoxes ?? [];
+          project.washerBoxes.push(arm.washerBox);
+        }
+        project.runs.push({
+          id: `${arm.fixtureId}-drain`,
+          name: `${source.name} drain`,
+          service: "drain",
+          size: source.drainSize,
+          points: arm.drain,
+          armFrom: arm.armFrom,
+          omitTrap: arm.omitTrap,
+          cleanoutAt: arm.cleanoutAt ? [arm.cleanoutAt] : undefined,
+          search: {
+            mode: "drain-to-stack",
+            from: arm.drain[0],
+            joinY: arm.drain[arm.drain.length - 1]?.y ?? 0,
+            target: arm.drain[arm.drain.length - 1] ?? arm.drain[0],
+            locked: true,
+          },
+        });
+        project.fixtures.push({
+          id: arm.fixtureId,
+          name: source.name,
+          kind: source.kind,
+          occupancy: "private",
+          drainRunId: `${arm.fixtureId}-drain`,
+          ventRunId: designed.vent.length >= 2 ? ventId : undefined,
+          ventTie: arm.ventTie,
+          floodRimIn: source.floodRimIn,
+          outlet: source.outlet,
+        });
+        if (arm.problems.some((item) => item.severity === "fail") || designed.problems.some((item) => item.severity === "fail" && item.fixtureId === arm.fixtureId)) {
+          project.markers?.push({ fixtureId: arm.fixtureId, at: source.at });
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown routing error";
+      for (const member of group) {
+        routeProblems.push({
+          id: `${member.fixtureId}:threw`,
+          severity: "fail",
+          fixtureId: member.fixtureId,
+          sectionId: "fixtures",
+          message: `${member.name} failed while routing: ${message}`,
+        });
+        project.markers?.push({ fixtureId: member.fixtureId, at: member.at });
+      }
+    }
+  }
 
   for (const parsed of parsedFixtures) {
     if (fixtureErrors.some((error) => error.field.startsWith(`fixture:${parsed.fixture.id}:`))) continue;
+    if (grouped.has(parsed.fixture.id)) continue;
     const fixture = cadToInternal({ xFt: parsed.x, yFt: parsed.y, zFt: parsed.z });
     const floodRimIn = FLOOD_RIM_IN[parsed.fixture.kind];
     const entry = dfuFor(parsed.fixture.kind, "private");
@@ -366,8 +527,10 @@ export function buildJobProject(job: JobInput): JobBuild {
     const fixtureVentSize: Nominal = parsed.fixture.kind === "water-closet" ? 2 : entry.trap >= 1.5 ? entry.trap : 1.5;
     const drainId = `${parsed.fixture.id}-drain`;
     const ventId = `${parsed.fixture.id}-vent`;
+    const prepared = inputs.get(parsed.fixture.id);
     try {
-      const routed = designFixtureRoute({
+      const routed = designFixtureRoute(
+        prepared ?? {
         project,
         fixtureId: parsed.fixture.id,
         name: entry.label,
@@ -382,7 +545,8 @@ export function buildJobProject(job: JobInput): JobBuild {
         verticalMain: job.drainOrientation === "vertical",
         allowJoist: effectiveJoist(project, parsed.fixture.joistPenetrations),
         lanes,
-      });
+      },
+      );
       routeProblems.push(...routed.problems);
       if (routed.failed || routed.drain.length < 2) {
         project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });

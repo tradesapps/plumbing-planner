@@ -269,10 +269,26 @@ describe("vents, bump-outs, clearance, and outlets", () => {
     const built = buildJobProject(thomas());
     expect(built.ok).toBe(true);
     if (!built.ok) return;
+    const touch = (a: Vec3[], b: Vec3[]) => a.some((point) => b.some((other) => Math.hypot(point.x - other.x, point.y - other.y, point.z - other.z) < 0.8));
     for (const fixture of built.project.fixtures) {
-      const drain = built.project.runs.find((run) => run.id === fixture.drainRunId);
-      const vent = built.project.runs.find((run) => run.id === fixture.ventRunId);
-      expect(disconnectedSegments(drain?.points ?? [], vent?.points ?? []), fixture.id).toEqual([]);
+      const runs = built.project.runs.filter((run) => run.id !== "main-drain" && run.id !== "air-stack");
+      const selected = new Set<string>();
+      if (fixture.drainRunId) selected.add(fixture.drainRunId);
+      if (fixture.ventRunId) selected.add(fixture.ventRunId);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const run of runs) {
+          if (selected.has(run.id)) continue;
+          if (runs.some((other) => selected.has(other.id) && touch(run.points, other.points))) {
+            selected.add(run.id);
+            grew = true;
+          }
+        }
+      }
+      const polylines = runs.filter((run) => selected.has(run.id)).map((run) => run.points);
+      const issues = disconnectedSegments(polylines[0] ?? [], polylines[1] ?? [], ...polylines.slice(2));
+      expect(issues, fixture.id).toEqual([]);
     }
   });
 
@@ -348,6 +364,21 @@ describe("vents, bump-outs, clearance, and outlets", () => {
     const tubHoles = again.filter((crossing) => crossing.runId === "fixture-4-drain" && !underWall(over.project, crossing));
     expect(lavHoles).toHaveLength(1);
     expect(tubHoles).toHaveLength(0);
+  });
+
+  it("drops a wall fixture set to the floor just outside the finished face", () => {
+    const job = jobWith([{ id: "fixture-1", kind: "lavatory", x: "4", y: "2", z: "2", outlet: "floor", open: true }]);
+    job.constraints = { ...job.constraints, floorOutletEdgeIn: 2 };
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const face = built.project.wall.faceIn + 3.5;
+    const holes = subfloorCrossings(built.project).filter((hole) => hole.runId === "fixture-1-drain" && !underWall(built.project, hole));
+    expect(holes).toHaveLength(1);
+    expect(holes[0].z).toBeGreaterThan(face);
+    const edge = holes[0].z - face - 1.66 / 2;
+    expect(edge).toBeGreaterThan(1.6);
+    expect(edge).toBeLessThan(2.6);
   });
 
   it("uses a pre-drilled joist hole when joist penetrations are off, and flags a hole that is too small", () => {

@@ -372,8 +372,8 @@ function ventCavityRules(project: Project, analysis: Pick<Analysis, "built">): R
   const floor = project.floor.topIn;
   for (const run of analysis.built) {
     if (run.spec.service !== "vent" || run.spec.id === "air-stack") continue;
-    const fixture = project.fixtures.find((item) => item.ventRunId === run.spec.id);
-    const rim = (fixture?.floodRimIn ?? 0) + 6;
+    const rims = project.fixtures.filter((item) => item.ventRunId === run.spec.id).map((item) => item.floodRimIn);
+    const rim = (rims.length ? Math.max(...rims) : 0) + 6;
     const radius = PIPE_OD[run.spec.size] / 2;
     let bad: string | null = null;
     for (let i = 1; i < run.spec.points.length; i++) {
@@ -418,8 +418,9 @@ function ventRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit
     if (run.spec.service !== "vent") continue;
     let back = false;
     let lowHorizontal = false;
-    const fixture = project.fixtures.find((item) => item.ventRunId === run.spec.id);
-    const rim = (fixture?.floodRimIn ?? 0) + 6;
+    const sharing = project.fixtures.filter((item) => item.ventRunId === run.spec.id);
+    const fixture = sharing[0];
+    const rim = (sharing.length ? Math.max(...sharing.map((item) => item.floodRimIn)) : 0) + 6;
     for (let i = 1; i < run.spec.points.length; i++) {
       const a = run.spec.points[i - 1];
       const b = run.spec.points[i];

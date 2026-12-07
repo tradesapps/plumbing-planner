@@ -408,6 +408,9 @@ function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; ille
     mesh.rotation.x = Math.PI / 2;
   } else if (kind === "sanitary-tee" || kind === "san-tee" || kind === "wye" || kind === "combo") {
     mesh = new THREE.Mesh(new THREE.OctahedronGeometry(radius + 0.55, 0), material);
+  } else if (kind === "cleanout") {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.35, radius + 0.55, radius * 0.7, 16), material);
+    mesh.rotation.x = Math.PI / 2;
   } else {
     const scale = kind === "sixteenth-bend" ? 0.75 : kind === "eighth-bend" ? 0.9 : 1;
     mesh = new THREE.Mesh(new THREE.SphereGeometry((radius + 0.35) * scale, 14, 10), material);

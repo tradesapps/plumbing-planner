@@ -1,9 +1,10 @@
 import { crossesJoist, joistClearBand } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
-import { joistCenters, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness } from "./framing";
-import { dist, v } from "./geom";
+import { joistCenters, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
+import { angleDeg, dist, dot, len, norm, sub, v } from "./geom";
 import {
   cavityCenterZ,
+  defaultOutlet,
   fittingHole,
   joistsOnSegment,
   minHoleCenterY,
@@ -41,6 +42,8 @@ export interface FixtureRouteInput {
   verticalMain: boolean;
   allowJoist: boolean;
   lanes: Lane[];
+  /** "auto", "none", or another fixture id. Omitted means auto. */
+  shareWith?: string;
 }
 
 export interface FixtureRoute {
@@ -83,17 +86,11 @@ function routeWasher(input: FixtureRouteInput, problems: PlannerProblem[]): Fixt
   }
   const drain: Vec3[] = [];
   push(drain, v(xBay, outletY, face));
-  push(drain, v(xBay, outletY, wallZ));
-  const seal = 2.4;
-  const span = bay ? Math.min(3.2, (bay.high - bay.low) * 0.45) : 3;
-  const away = xBay - span >= (bay?.low ?? xBay - span) ? -1 : 1;
-  push(drain, v(xBay, weir + 1.1, wallZ));
-  pushSlope(drain, xBay + away * span, wallZ, input.project.slopeInPerFt);
-  pushVert(drain, Math.max(minHoleCenterY(input.project, input.drainSize), weir - seal));
   pushSlope(drain, xBay, wallZ, input.project.slopeInPerFt);
-  pushVert(drain, weir);
-  const armFrom = { ...last(drain) };
+  push(drain, v(xBay, weir, wallZ));
   const next = nextBayCenter(input, xBay, input.drainSize);
+  appendTrap(input, drain, v(next, weir, wallZ), problems);
+  const armFrom = { ...last(drain) };
   pushSlope(drain, next, wallZ, input.project.slopeInPerFt);
   const tee = { ...last(drain) };
   const vent = buildVent(input, tee, wallZ, problems);
@@ -141,7 +138,8 @@ function routeStub(input: FixtureRouteInput, problems: PlannerProblem[]): Fixtur
 function routeFloor(input: FixtureRouteInput, problems: PlannerProblem[]): FixtureRoute {
   const drainR = PIPE_OD[input.drainSize] / 2;
   const bay = nearestBay(input.project, input.at, drainR);
-  const drop = dropPlan(input, bay, input.allowJoist);
+  const drop = locateDrop(input, bay);
+  if (drop?.note) problems.push(problem(input, drop.note));
   if (!drop) {
     problems.push(
       problem(
@@ -156,28 +154,30 @@ function routeFloor(input: FixtureRouteInput, problems: PlannerProblem[]): Fixtu
     problems.push(problem(input, `${input.name}: a ${input.drainSize}" pipe does not fit in the joist depth.`));
     return { drain: [], vent: [], ventTie: input.at, armFrom: input.at, problems, failed: true, omitTrap: true };
   }
+  const wallZ = cavityCenterZ(input.project, input.ventSize);
   const drain: Vec3[] = [v(drop.x, 0, drop.z)];
   pushVert(drain, band.high);
   const armFrom = { ...drain[0] };
   if (input.kind !== "water-closet") {
-    const dip = 2.6;
-    if (band.high - dip < band.low - 0.05) {
+    if (band.high - 2 < band.low - 0.05) {
       problems.push(problem(input, `${input.name}: the P-trap doesn't fit in the joist depth.`));
     } else {
-      const runAxis = input.project.floor.runAxis;
-      const toward = Math.sign((runAxis === "z" ? wallCenterPerp(input.project.wall) : stackTarget(input).x) - (runAxis === "z" ? drop.z : drop.x)) || -1;
-      const u = 3;
-      if (runAxis === "z") pushSlope(drain, drop.x, drop.z + toward * u, input.project.slopeInPerFt);
-      else pushSlope(drain, drop.x + toward * u, drop.z, input.project.slopeInPerFt);
-      pushVert(drain, band.high - dip);
-      if (runAxis === "z") pushSlope(drain, drop.x, drop.z, input.project.slopeInPerFt);
-      else pushSlope(drain, drop.x, drop.z, input.project.slopeInPerFt);
-      pushVert(drain, Math.min(band.high, last(drain).y + dip * 0.7));
+      const connection = input.kind === "bathtub" || input.kind === "shower" ? v(drop.x, band.high, wallZ) : stackTarget(input);
+      appendTrap(input, drain, connection, problems);
     }
   }
-  const wallZ = cavityCenterZ(input.project, input.ventSize);
+  if ((input.kind === "bathtub" || input.kind === "shower") && Math.abs(last(drain).z - wallZ) > 0.8) {
+    const here = last(drain);
+    const toWall = v(here.x, here.y, wallZ);
+    const blocked =
+      !input.allowJoist &&
+      crossesJoist(input.project, here, toWall, input.drainSize) &&
+      !segmentUsesExistingHole(input.project, here, toWall, input.drainSize);
+    if (!blocked) pushSlope(drain, here.x, wallZ, input.project.slopeInPerFt);
+  }
   runInBay(input, drain, drop.bay, band, wallZ, problems);
-  const ventTie = { ...last(drain) };
+  const wallHit = drain.find((point, index) => index > 0 && underWallPoint(input, point));
+  const ventTie = input.kind === "bathtub" || input.kind === "shower" ? (wallHit ?? { ...last(drain) }) : { ...last(drain) };
   let vent: Vec3[] = [];
   if (underWallPoint(input, ventTie)) {
     vent = buildVent(input, ventTie, wallZ, problems);
@@ -231,7 +231,8 @@ function buildVent(input: FixtureRouteInput, tie: Vec3, wallZ: number, problems:
     return [];
   }
   const vent: Vec3[] = [{ x: tie.x, y: tie.y, z }];
-  const lane = reserveY(input.lanes, Math.max(rim, tie.y), radius, tie.x, air.x, z, false, rim);
+  const ceiling = wallTopIn(input.project) - 6;
+  const lane = Math.min(reserveY(input.lanes, Math.max(rim, tie.y, ceiling), radius, tie.x, air.x, z, false, rim), Math.max(ceiling, rim));
   if (lane > tie.y + 0.25) pushVert(vent, lane);
   else if (tie.y + 0.2 < rim) {
     problems.push(problem(input, `${input.name} has no legal vent. A dry vent has to rise 6" above the flood rim before it can turn.`));
@@ -289,8 +290,7 @@ function runInWall(input: FixtureRouteInput, drain: Vec3[], wallZ: number): void
   } else {
     pushSlope(drain, stack.x, Math.abs(dz) < 0.35 ? stack.z : wallZ, slope);
   }
-  const end = last(drain);
-  drain[drain.length - 1] = v(stack.x, end.y, end.z);
+  finishDownstream(input, drain, []);
 }
 
 function dropThroughPlate(input: FixtureRouteInput, drain: Vec3[], problems: PlannerProblem[]): void {
@@ -314,7 +314,10 @@ function dropThroughPlate(input: FixtureRouteInput, drain: Vec3[], problems: Pla
 function runUnderFloor(input: FixtureRouteInput, drain: Vec3[], problems: PlannerProblem[]): void {
   const stack = stackTarget(input);
   const here = last(drain);
-  if (reachThroughHoles(input, drain, stack, problems)) return;
+  if (reachThroughHoles(input, drain, stack, problems)) {
+    finishDownstream(input, drain, problems);
+    return;
+  }
   const free = input.project.floor.runAxis;
   const blocked = perpAxis(free);
   const bay = nearestBay(input.project, here, PIPE_OD[input.drainSize] / 2);
@@ -343,29 +346,21 @@ function runUnderFloor(input: FixtureRouteInput, drain: Vec3[], problems: Planne
     );
     return;
   }
-  const end = last(drain);
-  if (Math.abs(end.x - stack.x) < 1.2 && Math.abs(end.z - stack.z) < 1.2) {
-    if (Math.abs(end.y - stack.y) > 0.35) pushVert(drain, stack.y);
-    drain[drain.length - 1] = v(stack.x, stack.y, stack.z);
-  }
+  finishDownstream(input, drain, problems);
 }
 
 function runInBay(
   input: FixtureRouteInput,
   drain: Vec3[],
   bay: Bay | null,
-  band: { low: number; high: number },
+  _band: { low: number; high: number },
   wallZ: number,
   problems: PlannerProblem[],
 ): void {
   const here = last(drain);
   const stack = stackTarget(input);
   if (input.allowJoist || reachThroughHoles(input, drain, stack, problems)) {
-    if (Math.abs(last(drain).x - stack.x) > 0.8 || Math.abs(last(drain).z - stack.z) > 0.8) {
-      pushTurn(drain, stack.x, wallZ, input.project.slopeInPerFt, band);
-      const end = last(drain);
-      drain[drain.length - 1] = v(stack.x, Math.min(end.y, band.high), stack.z);
-    }
+    finishDownstream(input, drain, problems);
     return;
   }
   const free = input.project.floor.runAxis;
@@ -407,6 +402,7 @@ function runInBay(
       );
     } else {
       drain[drain.length - 1] = snapped;
+      finishDownstream(input, drain, problems);
     }
   }
 }
@@ -618,25 +614,6 @@ function overlap(a0: number, a1: number, b0: number, b1: number): boolean {
   return Math.min(Math.max(a0, a1), Math.max(b0, b1)) - Math.max(Math.min(a0, a1), Math.min(b0, b1)) > 0.5;
 }
 
-function pushTurn(points: Vec3[], x: number, z: number, slope: number, band: { low: number; high: number } | null): void {
-  const here = last(points);
-  const dx = Math.abs(x - here.x);
-  const dz = Math.abs(z - here.z);
-  if (dx > 0.4 && dz > 0.4) {
-    const leg = Math.min(dx, dz);
-    if (leg >= 1.2) {
-      const ix = here.x + Math.sign(x - here.x) * leg;
-      const iz = here.z + Math.sign(z - here.z) * leg;
-      pushSlope(points, ix, iz, slope);
-      pushSlope(points, x, z, slope);
-      return;
-    }
-    const jog = band ? Math.max(band.low, here.y - 2) : here.y - 3;
-    if (here.y - jog > 0.4) pushVert(points, jog);
-  }
-  pushSlope(points, x, z, slope);
-}
-
 function pushSlope(points: Vec3[], x: number, z: number, slope: number): void {
   const here = last(points);
   const plan = Math.hypot(x - here.x, z - here.z);
@@ -679,8 +656,388 @@ function problem(input: FixtureRouteInput, message: string): PlannerProblem {
   return { id: `${input.fixtureId}:${message.slice(0, 18)}`, severity: "fail", message, fixtureId: input.fixtureId, sectionId: "fixtures" };
 }
 
+/** Wall outlets within this distance share one drain riser and one vent riser. */
+export const SHARE_REACH_IN = 48;
+
+export interface SharedArm {
+  fixtureId: string;
+  drain: Vec3[];
+  vent: Vec3[];
+  ventTie: Vec3;
+  armFrom: Vec3;
+  omitTrap: boolean;
+  guide?: { label: string; points: Vec3[] };
+  washerBox?: { label: string; min: Vec3; max: Vec3 };
+  cleanoutAt?: Vec3;
+  problems: PlannerProblem[];
+}
+
+export interface SharedDesign {
+  id: string;
+  stack: Vec3[];
+  stackSize: Nominal;
+  vent: Vec3[];
+  plateVent: Vec3[];
+  ventSize: Nominal;
+  cleanout: Vec3[];
+  arms: SharedArm[];
+  problems: PlannerProblem[];
+}
+
+export function sharedGroups(inputs: FixtureRouteInput[]): FixtureRouteInput[][] {
+  const wall = inputs.filter((item) => item.outlet === "wall" && item.shareWith !== "none");
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    const next = parent.get(id) ?? id;
+    if (next === id) return id;
+    const root = find(next);
+    parent.set(id, root);
+    return root;
+  };
+  const unite = (a: string, b: string) => {
+    const left = find(a);
+    const right = find(b);
+    if (left !== right) parent.set(left, right);
+  };
+  for (const item of wall) parent.set(item.fixtureId, item.fixtureId);
+  for (const item of wall) {
+    if (item.shareWith && item.shareWith !== "auto" && wall.some((other) => other.fixtureId === item.shareWith)) {
+      unite(item.fixtureId, item.shareWith);
+    }
+  }
+  const autos = wall.filter((item) => !item.shareWith || item.shareWith === "auto").sort((a, b) => a.at.x - b.at.x);
+  for (let i = 1; i < autos.length; i++) {
+    if (Math.abs(autos[i].at.x - autos[i - 1].at.x) <= SHARE_REACH_IN) unite(autos[i - 1].fixtureId, autos[i].fixtureId);
+  }
+  const groups = new Map<string, FixtureRouteInput[]>();
+  for (const item of wall) {
+    const key = find(item.fixtureId);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()].filter((group) => group.length >= 2);
+}
+
+export function designSharedGroup(members: FixtureRouteInput[]): SharedDesign {
+  const sorted = [...members].sort((a, b) => a.at.x - b.at.x);
+  const project = sorted[0].project;
+  const stackSize = sorted.reduce<Nominal>((size, item) => (item.drainSize > size ? item.drainSize : size), sorted[0].drainSize);
+  const ventSize = sorted.reduce<Nominal>((size, item) => (item.ventSize > size ? item.ventSize : size), sorted[0].ventSize);
+  const ids = sorted.map((item) => item.fixtureId).join("-");
+  const problems: PlannerProblem[] = [];
+  const wallZ = cavityCenterZ(project, stackSize);
+  const face = project.wall.faceIn + wallThickness(project.wall);
+  const radius = PIPE_OD[stackSize] / 2;
+  const mid = (sorted[0].at.x + sorted[sorted.length - 1].at.x) / 2;
+  const bay = studBayAt(project, mid, radius);
+  const drainX = bay ? clamp(mid, bay.low, bay.high) : mid;
+  let ventX = drainX + 4.5;
+  if (bay && ventX > bay.high) ventX = drainX - 4.5;
+  if (bay) ventX = clamp(ventX, bay.low, bay.high);
+  if (Math.abs(ventX - drainX) < 3) {
+    const dir = Math.sign(sorted[sorted.length - 1].at.x - drainX) || 1;
+    const next = studBayAt(project, drainX + dir * project.wall.spacingIn, radius);
+    if (next) ventX = clamp((next.low + next.high) / 2, next.low, next.high);
+  }
+  const arms: SharedArm[] = sorted.map((member) => armToRiser(member, drainX, wallZ, face, problems));
+  const tees = arms.map((arm) => last(arm.drain)).sort((a, b) => b.y - a.y);
+  const stack: Vec3[] = [{ ...tees[0] }];
+  for (const tee of tees.slice(1)) pushVert(stack, tee.y);
+  const band = joistClearBand(project, stackSize);
+  const pipeRadius = PIPE_OD[stackSize] / 2;
+  const roughTie = onMain(sorted[0], v(drainX, 0, wallZ));
+  const planGuess = Math.abs(roughTie.x - ventX) + Math.abs(roughTie.z - wallZ);
+  const graded = roughTie.y + (planGuess / 12) * project.slopeInPerFt + 0.5;
+  const highest = project.floor.topIn - pipeRadius - 0.1;
+  const under = Math.max(band ? band.low + 0.3 : graded, Math.min(highest, graded));
+  pushVert(stack, under);
+  push(stack, v(ventX, under, wallZ));
+  const carrier: FixtureRouteInput = {
+    ...sorted[0],
+    name: sorted.map((item) => item.name).join(" and "),
+    drainSize: stackSize,
+    ventSize,
+    allowJoist: sorted.some((item) => item.allowJoist),
+    floodRimIn: Math.max(...sorted.map((item) => item.floodRimIn)),
+  };
+  finishDownstream(carrier, stack, problems);
+  const vent = buildVent(carrier, tees[0], wallZ, problems);
+  const ceilingY = vent.length ? last(vent).y : wallTopIn(project) - 6;
+  const plateVent: Vec3[] = [v(ventX, under, wallZ)];
+  pushVert(plateVent, ceilingY);
+  if (!pointOnPolyline(vent, last(plateVent))) pushLevel(plateVent, tees[0].x, wallZ);
+  const washer = arms.find((arm) => sorted.find((item) => item.fixtureId === arm.fixtureId)?.kind === "clothes-washer") ?? arms[0];
+  const cleanout = cleanoutStub(washer, face);
+  for (const item of problems) {
+    if (!arms[0].problems.some((have) => have.message === item.message)) arms[0].problems.push(item);
+  }
+  return { id: `riser-${ids}`, stack: clean(stack), stackSize, vent: clean(vent), plateVent: clean(plateVent), ventSize, cleanout, arms, problems };
+}
+
+function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, face: number, problems: PlannerProblem[]): SharedArm {
+  const local: PlannerProblem[] = [];
+  if (member.kind === "clothes-washer") {
+    const radius = PIPE_OD[member.drainSize] / 2;
+    const bay = studBayAt(member.project, member.at.x, radius);
+    const xBay = bay ? clamp(member.at.x, bay.low, bay.high) : member.at.x;
+    const outletY = 42;
+    const weir = Math.max(6, Math.min(18, minHoleCenterY(member.project, member.drainSize) + 1.25));
+    const stand = outletY - weir;
+    if (stand < 18 || stand > 42) {
+      local.push(problem(member, `${member.name}: the standpipe is ${stand.toFixed(0)}" above the trap. The UPC band is 18" to 42".`));
+    }
+    const drain: Vec3[] = [];
+    push(drain, v(xBay, outletY, face));
+    pushSlope(drain, xBay, wallZ, member.project.slopeInPerFt);
+    pushVert(drain, weir);
+    appendTrap(member, drain, v(drainX, weir, wallZ), local);
+    const armFrom = { ...last(drain) };
+    pushSlope(drain, drainX, wallZ, member.project.slopeInPerFt);
+    const end = last(drain);
+    drain[drain.length - 1] = v(drainX, end.y, wallZ);
+    const washerBox = { label: "Washer box", min: v(xBay - 4.5, 39.5, face - 0.4), max: v(xBay + 4.5, 48, face + 0.35) };
+    problems.push(...local);
+    return { fixtureId: member.fixtureId, drain: clean(drain), vent: [], ventTie: last(drain), armFrom, omitTrap: false, washerBox, problems: local };
+  }
+  const radius = PIPE_OD[member.drainSize] / 2;
+  const prefer = Math.sign(member.at.x - drainX) || 1;
+  const x = clearOfStud(member.project, member.at.x, radius, prefer);
+  const stubY = Math.max(19, minHoleCenterY(member.project, member.drainSize));
+  const roomZ = face + 1.25;
+  const drain: Vec3[] = [];
+  push(drain, v(x, stubY, roomZ));
+  const armFrom = { ...drain[0] };
+  pushPlan45(drain, drainX, wallZ, member.project.slopeInPerFt);
+  const end = last(drain);
+  drain[drain.length - 1] = v(drainX, end.y, wallZ);
+  const guide = {
+    label: "under sink (later)",
+    points: [v(x, stubY, face + 1.25), v(x, stubY, face + 4.2), v(x, stubY - 2.6, face + 4.2), v(x + 2.8, stubY - 2.6, face + 4.2), v(x + 2.8, stubY, face + 4.2)],
+  };
+  return { fixtureId: member.fixtureId, drain: clean(drain), vent: [], ventTie: last(drain), armFrom, omitTrap: true, guide, problems: local };
+}
+
+function cleanoutStub(arm: SharedArm, face: number): Vec3[] {
+  if (arm.drain.length < 2) return [];
+  const end = last(arm.drain);
+  const prev = arm.drain[arm.drain.length - 2];
+  const span = dist(prev, end);
+  if (span < 3.2) return [];
+  const back = Math.min(3.2, span * 0.45);
+  const t = (span - back) / span;
+  const at = v(prev.x + (end.x - prev.x) * t, prev.y + (end.y - prev.y) * t, prev.z + (end.z - prev.z) * t);
+  arm.drain.splice(arm.drain.length - 1, 0, at);
+  arm.cleanoutAt = at;
+  const plugZ = Math.min(face - 0.35, at.z + 1.7);
+  const plug = v(at.x, at.y - (Math.abs(plugZ - at.z) / 12) * 0.25, plugZ);
+  return [at, plug];
+}
+
+function clearOfStud(project: Project, x: number, radius: number, preferDir: number): number {
+  const centers = studCenters(project.wall);
+  const half = 0.75;
+  const hit = centers.find((center) => Math.abs(x - center) < half + radius + 0.25);
+  if (hit === undefined) return x;
+  const bay = studBayAt(project, hit + preferDir * (half + radius + 1.2), radius);
+  if (!bay) return x + preferDir * (half + radius + 0.8);
+  return clamp(hit + preferDir * (half + radius + 0.7), bay.low, bay.high);
+}
+
+function studBayAt(project: Project, x: number, radius: number): { low: number; high: number } | null {
+  const centers = studCenters(project.wall);
+  const half = 0.75;
+  let best: { low: number; high: number } | null = null;
+  let shift = Infinity;
+  for (let i = 0; i < centers.length - 1; i++) {
+    const low = centers[i] + half + radius;
+    const high = centers[i + 1] - half - radius;
+    if (high <= low + 0.3) continue;
+    const delta = x < low ? low - x : x > high ? x - high : 0;
+    if (delta < shift) {
+      shift = delta;
+      best = { low, high };
+    }
+  }
+  return best;
+}
+
+function pointOnPolyline(points: Vec3[], point: Vec3): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const ab = dist(a, b);
+    if (ab < 0.2) continue;
+    const t = ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y) + (point.z - a.z) * (b.z - a.z)) / (ab * ab);
+    if (t < -0.05 || t > 1.05) continue;
+    const proj = v(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    if (dist(proj, point) < 0.9) return true;
+  }
+  return false;
+}
+
+function locateDrop(input: FixtureRouteInput, bay: Bay | null): { x: number; z: number; bay: Bay | null; note?: string } | null {
+  if (defaultOutlet(input.kind) === "wall" && input.outlet === "floor") {
+    const radius = PIPE_OD[input.drainSize] / 2;
+    const face = input.project.wall.faceIn + wallThickness(input.project.wall);
+    const edge = input.project.constraints?.floorOutletEdgeIn ?? 2;
+    let z = face + edge + radius;
+    let x = input.at.x;
+    let note: string | undefined;
+    const holeBay = nearestBay(input.project, v(x, 0, z), radius);
+    if (holeBay && !inBay(holeBay, v(x, 0, z))) {
+      const before = holeBay.axis === "x" ? x : z;
+      if (holeBay.axis === "x") x = clamp(x, holeBay.low, holeBay.high);
+      else z = Math.abs(holeBay.low - z) <= Math.abs(holeBay.high - z) ? holeBay.low : holeBay.high;
+      const after = holeBay.axis === "x" ? x : z;
+      const shift = Math.abs(after - before);
+      if (shift > 0.2) {
+        note = `${input.name} floor outlet shifted ${shift.toFixed(1)}" ${holeBay.axis === "x" ? "along the wall" : "off the wall"} to miss a joist.`;
+      }
+    }
+    if (z < face + 0.2) z = face + edge + radius;
+    return { x, z, bay: holeBay, note };
+  }
+  const drop = dropPlan(input, bay, input.allowJoist);
+  return drop ? { ...drop } : null;
+}
+
+function appendTrap(input: FixtureRouteInput, points: Vec3[], toward: Vec3, problems: PlannerProblem[]): void {
+  const inlet = last(points);
+  const spread = input.drainSize >= 2 ? 4.75 : input.drainSize >= 1.5 ? 3 + 55 / 64 : 3.25;
+  const seal = 2;
+  const dx = toward.x - inlet.x;
+  const dz = toward.z - inlet.z;
+  const useX = Math.abs(dx) >= Math.abs(dz);
+  const sign = (useX ? Math.sign(dx) : Math.sign(dz)) || 1;
+  let span = spread;
+  if (inlet.y > 1 && useX) {
+    const bay = studBayAt(input.project, inlet.x, PIPE_OD[input.drainSize] / 2);
+    if (bay) {
+      const room = sign > 0 ? bay.high - inlet.x : inlet.x - bay.low;
+      if (room < span - 0.15) {
+        if (room >= 2.5) span = room;
+        else {
+          problems.push(
+            problem(
+              input,
+              `${input.name}: the P-trap doesn't fit in this stud bay facing the connection. It needs ${spread.toFixed(1)}" and this bay has ${Math.max(0, room).toFixed(1)}".`,
+            ),
+          );
+        }
+      }
+    }
+  }
+  const band = joistClearBand(input.project, input.drainSize);
+  const bottom = inlet.y - seal;
+  if (inlet.y < 1 && band && bottom < band.low - 0.05) {
+    problems.push(problem(input, `${input.name}: the P-trap doesn't fit in the joist depth.`));
+  }
+  const floor = inlet.y < 1 && band ? Math.max(bottom, band.low) : bottom;
+  pushVert(points, floor);
+  if (useX) pushSlope(points, inlet.x + sign * span, inlet.z, input.project.slopeInPerFt);
+  else pushSlope(points, inlet.x, inlet.z + sign * span, input.project.slopeInPerFt);
+  pushVert(points, inlet.y);
+}
+
+function entryOk(from: Vec3, to: Vec3, flow: Vec3): boolean {
+  const direction = sub(to, from);
+  if (len(direction) < 0.2) return false;
+  return angleDeg(direction, flow) <= 45.01 && dot(norm(direction), flow) > 0;
+}
+
+function finishDownstream(input: FixtureRouteInput, drain: Vec3[], problems: PlannerProblem[]): void {
+  if (drain.length < 2) return;
+  const raw = sub(input.mainEnd, input.mainStart);
+  if (len(raw) < 0.2) return;
+  const flow = norm(raw);
+  const slope = input.project.slopeInPerFt;
+  const vertical = Math.abs(flow.y) >= Math.hypot(flow.x, flow.z);
+  if (vertical) {
+    const stackX = input.mainStart.x;
+    const stackZ = input.mainStart.z;
+    const here = last(drain);
+    let x = stackX;
+    let z = stackZ;
+    if (!input.allowJoist && planWouldCross(input, here, stackX, here.z)) {
+      x = here.x;
+      if (Math.abs(stackX - here.x) > 2) {
+        const message = `${input.name} can't reach the stack without a joist penetration. The drain stays in its bay. Allow joist penetrations for this fixture, or use an existing hole on the joist.`;
+        if (!problems.some((item) => item.message === message)) problems.push(problem(input, message));
+      }
+    }
+    if (!input.allowJoist && planWouldCross(input, v(x, here.y, here.z), x, stackZ)) z = here.z;
+    if (Math.abs(x - here.x) > 0.4 || Math.abs(z - here.z) > 0.4) pushPlan45(drain, x, z, slope);
+    const at = last(drain);
+    push(drain, v(at.x, Math.min(at.y - 4, input.mainStart.y), at.z));
+    return;
+  }
+  let tie = onMain(input, last(drain));
+  const along = dot(sub(tie, input.mainStart), flow);
+  if (along < 3) {
+    let spread = 0;
+    for (const char of input.fixtureId) spread += char.charCodeAt(0);
+    const extra = 8 + (spread % 4) * 8;
+    const span = Math.max(len(raw), 1);
+    const t = Math.min(0.8, extra / span);
+    tie = v(
+      input.mainStart.x + (input.mainEnd.x - input.mainStart.x) * t,
+      input.mainStart.y + (input.mainEnd.y - input.mainStart.y) * t,
+      input.mainStart.z + (input.mainEnd.z - input.mainStart.z) * t,
+    );
+  }
+  if (drain.length > 2 && dist(last(drain), tie) < 2.5) {
+    if (entryOk(drain[drain.length - 2], last(drain), flow)) {
+      drain[drain.length - 1] = v(tie.x, tie.y, tie.z);
+      return;
+    }
+    drain.pop();
+  }
+  const back = 6;
+  const pre = v(tie.x - flow.x * back, tie.y - flow.y * back, tie.z - flow.z * back);
+  if (!input.allowJoist && planWouldCross(input, last(drain), pre.x, pre.z)) {
+    const here = last(drain);
+    if (Math.hypot(tie.x - here.x, tie.z - here.z) > 2) {
+      const message = `${input.name} can't reach the stack without a joist penetration. The drain stays in its bay. Allow joist penetrations for this fixture, or use an existing hole on the joist.`;
+      if (!problems.some((item) => item.message === message)) problems.push(problem(input, message));
+    }
+    return;
+  }
+  pushPlan45(drain, pre.x, pre.z, slope);
+  const remain = Math.max(Math.hypot(tie.x - last(drain).x, tie.z - last(drain).z), 0.2);
+  const yAt = tie.y + (remain / 12) * slope;
+  if (last(drain).y > yAt + 0.45) pushVert(drain, yAt);
+  const gradedEnd = last(drain).y - (remain / 12) * slope;
+  const endY = Math.abs(gradedEnd - tie.y) < 0.08 ? tie.y : gradedEnd < tie.y ? gradedEnd : tie.y;
+  push(drain, v(tie.x, endY, tie.z));
+}
+
+function planWouldCross(input: FixtureRouteInput, from: Vec3, x: number, z: number): boolean {
+  const mid = v(x, from.y, from.z);
+  const end = v(x, from.y, z);
+  const hit = (a: Vec3, b: Vec3) =>
+    Math.hypot(b.x - a.x, b.z - a.z) > 0.12 &&
+    crossesJoist(input.project, a, b, input.drainSize) &&
+    !segmentUsesExistingHole(input.project, a, b, input.drainSize);
+  return hit(from, mid) || hit(mid, end);
+}
+
+function pushPlan45(points: Vec3[], x: number, z: number, slope: number): void {
+  const here = last(points);
+  const dx = x - here.x;
+  const dz = z - here.z;
+  const adx = Math.abs(dx);
+  const adz = Math.abs(dz);
+  if (adx < 0.35 && adz < 0.35) return;
+  if (adx > 0.4 && adz > 0.4) {
+    const leg = Math.min(adx, adz);
+    pushSlope(points, here.x + Math.sign(dx) * leg, here.z + Math.sign(dz) * leg, slope);
+    pushSlope(points, x, z, slope);
+    return;
+  }
+  pushSlope(points, x, z, slope);
+}
+
 /** Every segment shares a vertex with the fixture's drain or vent, and none doubles back. */
-export function disconnectedSegments(drain: Vec3[], vent: Vec3[]): string[] {
+export function disconnectedSegments(drain: Vec3[], vent: Vec3[], ...more: Vec3[][]): string[] {
   const issues: string[] = [];
   const segments: [Vec3, Vec3][] = [];
   const collect = (points: Vec3[], label: string) => {
@@ -694,6 +1051,7 @@ export function disconnectedSegments(drain: Vec3[], vent: Vec3[]): string[] {
   };
   collect(drain, "drain");
   collect(vent, "vent");
+  more.forEach((points, index) => collect(points, `run-${index}`));
   for (let i = 0; i < segments.length; i++) {
     for (let j = i + 1; j < segments.length; j++) {
       const [a, b] = segments[i];
@@ -705,7 +1063,8 @@ export function disconnectedSegments(drain: Vec3[], vent: Vec3[]): string[] {
   }
   if (vent.length && drain.length) {
     const start = vent[0];
-    if (!drain.some((point) => dist(point, start) < 0.6)) issues.push("vent does not start on the drain");
+    const hosts = [drain, ...more];
+    if (!hosts.some((points) => points.some((point) => dist(point, start) < 0.8))) issues.push("vent does not start on the drain");
   }
   const nodes: Vec3[] = [];
   const idOf = (point: Vec3) => {

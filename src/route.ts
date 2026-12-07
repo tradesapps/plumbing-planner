@@ -76,8 +76,9 @@ export function chooseFitting(
   dir: DirClass,
   angle: number,
   branch: boolean,
+  barrelSize?: Nominal,
 ): Chosen {
-  const stack = project.stack.size;
+  const stack = barrelSize ?? project.stack.size;
   const size = run.size;
   const reducing = size !== stack;
   const sizeKey = reducing ? `${stack}x${size}` : String(size);
@@ -271,6 +272,52 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       });
     }
   }
+  const host =
+    last && spec.service === "drain" && !onStack(project, last) && !onMain
+      ? project.runs.find(
+          (run) =>
+            run.id !== spec.id &&
+            run.id !== "main-drain" &&
+            run.service === "drain" &&
+            run.points.length > 1 &&
+            nearPolyline(run.points, last),
+        )
+      : undefined;
+  if (host && last && prev && spec.search) {
+    const approach = sub(last, prev);
+    const barrel = barrelDirection(host.points, last);
+    const dir = dirClass(approach, barrel);
+    const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
+    const chosen = chooseFitting(project, spec, dir, fromHoriz, true, host.size);
+    fittings.push({
+      id: `${spec.id}-host`,
+      catalogId: chosen.catalogId,
+      runId: spec.id,
+      sizeLabel: chosen.sizeKey,
+      at: last,
+      dirClass: dir,
+      angleDeg: fromHoriz,
+      role: "branch",
+      note: chosen.note,
+      kind: chosen.kind,
+      illegal: chosen.illegal,
+    });
+    if (spec.size !== host.size) {
+      fittings.push({
+        id: `${spec.id}-host-reducer`,
+        catalogId: "bushing",
+        runId: spec.id,
+        sizeLabel: `${host.size}x${spec.size}`,
+        at: last,
+        dirClass: dir,
+        angleDeg: 0,
+        role: "branch",
+        kind: "reducer",
+        note: `Reducer, ${host.size}" to ${spec.size}".`,
+      });
+    }
+  }
+  placeCleanouts(project, spec, fittings);
   noteExistingHoles(project, spec, segments, fittings);
   if (isWaterClosetRun(project, spec)) {
     fittings.push({
@@ -325,6 +372,53 @@ function noteExistingHoles(project: Project, spec: RunSpec, segments: Segment[],
       note: `Existing ${hole.diameterIn.toFixed(2)}" hole in the ${hole.member.replace("-", " ")}.`,
     });
   }
+}
+
+/** UPC 707.4: upper end of a horizontal drain, and each aggregate turn past 135°. */
+function placeCleanouts(project: Project, spec: RunSpec, fittings: FittingUse[]): void {
+  if (spec.service !== "drain" || spec.points.length < 2) return;
+  const placed: Vec3[] = [];
+  const add = (at: Vec3, note: string) => {
+    if (placed.some((point) => dist(point, at) < 8)) return;
+    if (fittings.some((fitting) => fitting.kind === "cleanout" && dist(fitting.at, at) < 8)) return;
+    placed.push(at);
+    fittings.push({
+      id: `${spec.id}-cleanout-${placed.length}`,
+      catalogId: "cleanout",
+      runId: spec.id,
+      sizeLabel: String(spec.size),
+      at,
+      dirClass: "H-H",
+      angleDeg: 0,
+      role: "cleanout",
+      kind: "cleanout",
+      note,
+    });
+  };
+  for (const at of spec.cleanoutAt ?? []) {
+    add(at, "Cleanout tee with a plug, turned toward the room so it stays accessible in the wall (UPC 707.4).");
+  }
+  const end = spec.points[spec.points.length - 1];
+  const start = spec.points[0];
+  const drop = Math.abs(end.y - start.y);
+  const plan = Math.hypot(end.x - start.x, end.z - start.z);
+  if (spec.id === "main-drain" && plan > drop) {
+    add(start, "Cleanout at the upper end of the horizontal drain (UPC 707.4).");
+  }
+  let turned = 0;
+  for (let i = 1; i < spec.points.length - 1; i++) {
+    const incoming = sub(spec.points[i], spec.points[i - 1]);
+    const outgoing = sub(spec.points[i + 1], spec.points[i]);
+    if (len(incoming) < 0.2 || len(outgoing) < 0.2) continue;
+    const deflection = angleDeg(incoming, outgoing);
+    if (deflection < 11) continue;
+    turned += deflection;
+    if (turned > 135.5) {
+      add(spec.points[i], "Cleanout at an aggregate change of direction past 135° (UPC 707.4).");
+      turned = 0;
+    }
+  }
+  void project;
 }
 
 function nearPolyline(points: Vec3[], point: Vec3): boolean {
@@ -737,6 +831,7 @@ export function hardFailCount(holes: Hole[], fittings: FittingUse[], service: Ru
 /** Shape-only check used while ranking candidates. The full paraphrase lives in the rules. */
 export function fittingVerdictShape(fitting: FittingUse): "pass" | "warn" | "fail" {
   if (fitting.illegal) return "fail";
+  if (fitting.kind === "cleanout" || fitting.role === "cleanout") return "pass";
   if (fitting.role === "flange" || fitting.role === "closet-bend" || fitting.role === "trap") return "pass";
   if (fitting.catalogId === "san-tee" || fitting.catalogId === "san-tee-reducing") {
     return fitting.dirClass === "H-V" ? "pass" : "fail";

@@ -103,6 +103,8 @@ export interface RunSpec {
   search?: RouteSearch;
   /** Rough-in ends at a stub. The trap is installed under the fixture later. */
   omitTrap?: boolean;
+  /** Cleanout tees on this run. The plug faces the room. */
+  cleanoutAt?: Vec3[];
 }
 
 export interface RouteSearch {
@@ -203,6 +205,11 @@ export interface PlannerConstraints {
    * above the top of the bottom plate. Never below 1".
    */
   minHoleClearanceAbovePlateIn: number;
+  /**
+   * Wall-outlet fixtures overridden to a floor outlet drop this far from the
+   * finished face to the pipe edge. Omitted means 2 inches.
+   */
+  floorOutletEdgeIn?: number;
 }
 
 export interface PlannerProblem {
@@ -255,7 +262,7 @@ export interface FittingUse {
   at: Vec3;
   dirClass: DirClass;
   angleDeg: number;
-  role: "elbow" | "branch" | "trap" | "flange" | "closet-bend";
+  role: "elbow" | "branch" | "trap" | "flange" | "closet-bend" | "cleanout";
   note: string;
   /** Plain fitting type. Omitted on older records. */
   kind?:
@@ -270,6 +277,7 @@ export interface FittingUse {
     | "closet-flange"
     | "p-trap"
     | "reducer"
+    | "cleanout"
     | "existing-hole";
   /** Set when the turn has no fitting the active constraints allow. */
   illegal?: boolean;

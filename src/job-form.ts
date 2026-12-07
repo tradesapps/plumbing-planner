@@ -138,6 +138,7 @@ export function jobFormHtml(job: JobInput): string {
       <label class="check"><span><input data-field="allowBumpOut" type="checkbox" /> Allow bump-out (furred wall)</span></label>
       <p class="note">Off: a pipe that does not fit the stud cavity stays a problem. On: add the thinnest furring that lets it fit, only as long and as tall as the pipe.</p>
       <label><span>Min hole clearance above bottom plate</span><input data-field="minHoleClearanceAbovePlateIn" type="number" min="1" step="0.25" /> <small>inches, not below 1</small></label>
+      <label><span>Floor outlet, wall to pipe edge</span><input data-field="floorOutletEdgeIn" type="number" min="0.5" step="0.25" /> <small>inches, for a wall fixture set to drain through the floor</small></label>
       <div data-role="bump-outs"></div>`,
     )}
     ${section(
@@ -190,7 +191,7 @@ export function jobFormHtml(job: JobInput): string {
   `;
 }
 
-function fixtureCard(fixture: FixtureInput): string {
+function fixtureCard(fixture: FixtureInput, fixtures: FixtureInput[]): string {
   const open = fixture.open === false ? "false" : "true";
   const label = headingText(open !== "false", fixtureTitle(fixture), fixtureSummary(fixture));
   return `<section class="card fixture-card" data-fixture="${fixture.id}" data-open="${open}">
@@ -221,6 +222,16 @@ function fixtureCard(fixture: FixtureInput): string {
           <option value="default">Joist penetrations: use job default</option>
           <option value="allow">Joist penetrations: allow</option>
           <option value="deny">Joist penetrations: don't allow</option>
+        </select>
+      </label>
+      <label><span>Share riser</span>
+        <select data-field="shareRiser">
+          <option value="auto">Share riser: auto, nearby wall fixtures</option>
+          <option value="none">Share riser: none</option>
+          ${fixtures
+            .filter((other) => other.id !== fixture.id && (other.outlet ?? defaultOutlet(other.kind)) === "wall")
+            .map((other) => `<option value="${other.id}">Share riser with ${fixtureTitle(other)}</option>`)
+            .join("")}
         </select>
       </label>
       <div class="trio">
@@ -264,6 +275,7 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   if (bend) bend.checked = constraints.allowSixteenthBends;
   if (bump) bump.checked = constraints.allowBumpOut === true;
   setText(root, "minHoleClearanceAbovePlateIn", String(constraints.minHoleClearanceAbovePlateIn ?? 2));
+  setText(root, "floorOutletEdgeIn", String(constraints.floorOutletEdgeIn ?? 2));
   renderFixtures(root, job.fixtures);
   renderHoles(root, job.holes ?? []);
   for (const id of SECTION_IDS) setOpen(root, `[data-section="${id}"]`, job.sections?.[id] !== false);
@@ -276,13 +288,14 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
 export function renderFixtures(root: HTMLElement, fixtures: FixtureInput[]): void {
   const host = root.querySelector<HTMLElement>('[data-role="fixtures"]');
   if (!host) return;
-  host.innerHTML = fixtures.map((fixture) => fixtureCard(fixture)).join("");
+  host.innerHTML = fixtures.map((fixture) => fixtureCard(fixture, fixtures)).join("");
   for (const fixture of fixtures) {
     const card = host.querySelector<HTMLElement>(`[data-fixture="${fixture.id}"]`);
     if (!card) continue;
     setText(card, "kind", fixture.kind);
     setText(card, "outlet", fixture.outlet ?? defaultOutlet(fixture.kind));
     setText(card, "joistPenetrations", fixture.joistPenetrations ?? "default");
+    setText(card, "shareRiser", fixture.shareRiser ?? "auto");
     setText(card, "x", fixture.x);
     setText(card, "y", fixture.y);
     setText(card, "z", fixture.z);
@@ -335,6 +348,7 @@ export function readJobForm(root: HTMLElement): JobInput {
       allowSixteenthBends: root.querySelector<HTMLInputElement>('[data-field="allowSixteenthBends"]')?.checked ?? false,
       allowBumpOut: root.querySelector<HTMLInputElement>('[data-field="allowBumpOut"]')?.checked ?? false,
       minHoleClearanceAbovePlateIn: clampClearance(text("minHoleClearanceAbovePlateIn")),
+      floorOutletEdgeIn: clampEdge(text("floorOutletEdgeIn")),
     },
     holes: readHoles(root),
   };
@@ -422,6 +436,12 @@ function clampClearance(raw: string): number {
   return Math.max(1, value);
 }
 
+function clampEdge(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return 2;
+  return Math.max(0.5, value);
+}
+
 export function readFixtures(root: HTMLElement): FixtureInput[] {
   const fixtures: FixtureInput[] = [];
   root.querySelectorAll("[data-fixture]").forEach((node) => {
@@ -437,6 +457,7 @@ export function readFixtures(root: HTMLElement): FixtureInput[] {
       kind: (kind?.value ?? "lavatory") as FixtureKind,
       outlet: outlet?.value === "floor" ? "floor" : "wall",
       joistPenetrations: joist?.value === "allow" || joist?.value === "deny" ? joist.value : "default",
+      shareRiser: card.querySelector<HTMLSelectElement>('[data-field="shareRiser"]')?.value || "auto",
       x: x?.value ?? "",
       y: y?.value ?? "",
       z: z?.value ?? "",
@@ -484,6 +505,7 @@ const FITTING_LABEL: Record<string, string> = {
   "closet-bend": "closet bend",
   "closet-flange": "closet flange",
   "p-trap": "P-trap",
+  cleanout: "cleanout",
   reducer: "reducer",
   "existing-hole": "existing hole",
   "san-tee": "sanitary tee",

@@ -167,6 +167,38 @@ export function subfloorCrossings(project: Project): FloorCrossing[] {
   return out;
 }
 
+export interface PlateHole {
+  x: number;
+  z: number;
+  runId: string;
+  service: "drain" | "vent" | "supply";
+}
+
+/** Centerline crossings of the bottom plate, under the wall. */
+export function platePenetrations(project: Project): PlateHole[] {
+  const low = subfloorTopIn(project);
+  const high = plateTopIn(project);
+  const mid = (low + high) / 2;
+  const out: PlateHole[] = [];
+  for (const run of project.runs) {
+    if (run.id === "air-stack") continue;
+    for (let i = 1; i < run.points.length; i++) {
+      const a = run.points[i - 1];
+      const b = run.points[i];
+      if (Math.abs(b.y - a.y) < 0.2) continue;
+      const y0 = Math.min(a.y, b.y);
+      const y1 = Math.max(a.y, b.y);
+      if (y1 < low - 0.05 || y0 > high + 0.05) continue;
+      const t = (mid - a.y) / (b.y - a.y);
+      if (t < -0.02 || t > 1.02) continue;
+      const point = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+      if (!underWall(project, point)) continue;
+      out.push({ x: point.x, z: point.z, runId: run.id, service: run.service });
+    }
+  }
+  return out;
+}
+
 export function underWall(project: Project, point: { x: number; z: number }): boolean {
   const face = project.wall.faceIn;
   const thick = wallThickness(project.wall);

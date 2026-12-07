@@ -68,6 +68,7 @@ export function normalizeJob(value: object): JobInput {
         open: fixture.open !== false,
         outlet: fixture.outlet,
         joistPenetrations: fixture.joistPenetrations ?? "default",
+        shareRiser: fixture.shareRiser ?? "auto",
       }))
     : [
         {
@@ -92,6 +93,7 @@ export function normalizeJob(value: object): JobInput {
       allowSixteenthBends: legacy.constraints?.allowSixteenthBends ?? false,
       allowBumpOut: legacy.constraints?.allowBumpOut ?? false,
       minHoleClearanceAbovePlateIn: Math.max(1, legacy.constraints?.minHoleClearanceAbovePlateIn ?? 2),
+      floorOutletEdgeIn: Math.max(0.5, legacy.constraints?.floorOutletEdgeIn ?? 2),
     },
     sections: legacy.sections ?? {},
   };
