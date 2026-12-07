@@ -81,7 +81,8 @@ export class Viewer {
     this.controls.update();
   }
 
-  setAnalysis(analysis: Analysis): void {
+  setAnalysis(analysis: Analysis): string[] {
+    const renderErrors: string[] = [];
     this.root.clear();
     this.bounds = frameOf(analysis);
     addPlanGrid(this.root, this.bounds);
@@ -128,18 +129,30 @@ export class Viewer {
     }
 
     for (const run of analysis.built) {
-      const radius = PIPE_OD[run.spec.size] / 2;
-      const vent = run.spec.service === "vent" || run.spec.id === "air-stack";
-      const color = vent ? 0x3d6f8f : 0x2a2a2a;
-      for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, 1));
-      for (const fitting of run.fittings) {
-        const marker = new THREE.Mesh(
-          new THREE.SphereGeometry(radius + 0.35, 14, 10),
-          new THREE.MeshStandardMaterial({ color: 0xd7a441, roughness: 0.45, metalness: 0.15 }),
-        );
-        marker.position.copy(disp(fitting.at));
-        this.root.add(marker);
+      try {
+        const radius = PIPE_OD[run.spec.size] / 2;
+        const vent = run.spec.service === "vent" || run.spec.id === "air-stack";
+        const color = vent ? 0x3d6f8f : 0x2a2a2a;
+        for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, 1));
+        for (const fitting of run.fittings) this.root.add(drawFitting(fitting, radius));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown drawing error";
+        renderErrors.push(`${run.spec.name} did not draw: ${message}`);
       }
+    }
+
+    for (const marker of analysis.project.markers ?? []) {
+      const flag = new THREE.Mesh(
+        new THREE.OctahedronGeometry(2.2, 0),
+        new THREE.MeshStandardMaterial({ color: 0xd3453a, emissive: 0x7f1d1d, roughness: 0.4 }),
+      );
+      flag.position.copy(disp(marker.at));
+      flag.position.z += 4;
+      this.root.add(flag);
+      const tag = sprite("problem", "#fecaca", 18);
+      tag.position.copy(disp(marker.at));
+      tag.position.z += 10;
+      this.root.add(tag);
     }
 
     for (const hole of analysis.holes) {
@@ -172,6 +185,7 @@ export class Viewer {
       tag.position.z += 6;
       this.root.add(tag);
     }
+    return renderErrors;
   }
 
   resize(): void {
@@ -314,6 +328,29 @@ function addTriad(parent: THREE.Group, floorZ: number): void {
 
 function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean }, radius: number): THREE.Object3D {
+  const kind = fitting.kind ?? fitting.catalogId;
+  const color = fitting.illegal ? 0xd3453a : 0xd7a441;
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15 });
+  let mesh: THREE.Object3D;
+  if (kind === "p-trap") {
+    mesh = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.7, radius * 0.45, 10, 16, Math.PI), material);
+  } else if (kind === "closet-flange" || kind === "closet-flange") {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius + 1.1, radius + 1.1, 0.45, 20), material);
+    mesh.rotation.x = Math.PI / 2;
+  } else if (kind === "reducer" || kind === "bushing") {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.7, radius + 0.4, radius * 1.6, 12), material);
+    mesh.rotation.x = Math.PI / 2;
+  } else if (kind === "sanitary-tee" || kind === "san-tee" || kind === "wye" || kind === "combo") {
+    mesh = new THREE.Mesh(new THREE.OctahedronGeometry(radius + 0.55, 0), material);
+  } else {
+    const scale = kind === "sixteenth-bend" ? 0.75 : kind === "eighth-bend" ? 0.9 : 1;
+    mesh = new THREE.Mesh(new THREE.SphereGeometry((radius + 0.35) * scale, 14, 10), material);
+  }
+  mesh.position.copy(disp(fitting.at));
+  return mesh;
 }
 
 function cylinder(a: Vec3, b: Vec3, radius: number, color: number, opacity: number): THREE.Mesh {

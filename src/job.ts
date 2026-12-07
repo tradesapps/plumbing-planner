@@ -1,10 +1,11 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
+import { designFixtureRoute, type Lane } from "./fixture-route";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
-import { buildMembers, joistDepth, perpAxis, wallCenterPerp, wallTopIn } from "./framing";
+import { buildMembers, wallTopIn } from "./framing";
 import { buildCandidates } from "./route";
-import type { FixtureKind, JoistKind, Nominal, Project, StudKind, Vec3 } from "./types";
-import { cadToInternal, parseFeet, subfloorTopIn } from "./units";
+import type { FixtureKind, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, StudKind, Vec3 } from "./types";
+import { cadToInternal, parseFeet } from "./units";
 import { dist, formatFtIn, v } from "./geom";
 
 /**
@@ -22,7 +23,7 @@ export const FLOOD_RIM_IN: Record<FixtureKind, number> = {
 
 export type JobDirection = "+X" | "-X" | "+Y" | "-Y";
 
-export type SectionId = "job" | "wall" | "joists" | "drain" | "vent" | "fixtures" | "code" | "autosave";
+export type SectionId = "job" | "wall" | "joists" | "drain" | "vent" | "constraints" | "fixtures" | "code" | "autosave";
 
 export interface FixtureInput {
   id: string;
@@ -68,6 +69,7 @@ export interface JobInput {
   ventY: string;
   ventSize: Nominal;
   fixtures: FixtureInput[];
+  constraints: PlannerConstraints;
   /** Missing keys stay open. */
   sections?: Partial<Record<SectionId, boolean>>;
   material: Project["material"];
@@ -82,7 +84,17 @@ export interface FieldError {
   message: string;
 }
 
-export type JobBuild = { ok: true; project: Project } | { ok: false; errors: FieldError[] };
+export type JobBuild =
+  | { ok: true; project: Project; problems: PlannerProblem[] }
+  | { ok: false; errors: FieldError[]; problems: PlannerProblem[] };
+
+export function defaultConstraints(): PlannerConstraints {
+  return {
+    allowJoistPenetrations: false,
+    allowStudPenetrations: true,
+    allowSixteenthBends: false,
+  };
+}
 
 const SUBFLOOR_IN = 0.75;
 const PLATES_IN = 4.5;
@@ -123,6 +135,7 @@ export function defaultJob(): JobInput {
         open: true,
       },
     ],
+    constraints: defaultConstraints(),
     sections: {},
     material: "ABS",
     profile: "upc-wa",
@@ -180,7 +193,11 @@ export function buildJobProject(job: JobInput): JobBuild {
   if (vertical && !errors.some((error) => error.field === "drainTopZ" || error.field === "drainBottomZ") && drainTop <= drainBottom) {
     errors.push({ field: "drainTopZ", message: "Drain top Z has to be above bottom Z." });
   }
-  if (errors.length) return { ok: false, errors };
+  const structural = errors.filter((error) => !error.field.startsWith("fixture:"));
+  const fixtureErrors = errors.filter((error) => error.field.startsWith("fixture:"));
+  if (structural.length) {
+    return { ok: false, errors: structural, problems: errors.map((error, index) => fieldProblem(error, index)) };
+  }
 
   const wallLengthIn = wallLengthFt * 12;
   const wallHeightIn = wallHeightFt * 12;
@@ -230,6 +247,8 @@ export function buildJobProject(job: JobInput): JobBuild {
     blocking: [],
     runs: [],
     fixtures: [],
+    constraints: job.constraints ?? defaultConstraints(),
+    markers: [],
   };
 
   const ventPlan = cadToInternal({ xFt: ventX, yFt: ventY, zFt: 0 });
@@ -294,65 +313,130 @@ export function buildJobProject(job: JobInput): JobBuild {
     },
   ];
   project.fixtures = [];
+  const routeProblems: PlannerProblem[] = fixtureErrors.map((error, index) => fieldProblem(error, index));
+  const lanes: Lane[] = [];
 
   for (const parsed of parsedFixtures) {
+    if (fixtureErrors.some((error) => error.field.startsWith(`fixture:${parsed.fixture.id}:`))) continue;
     const fixture = cadToInternal({ xFt: parsed.x, yFt: parsed.y, zFt: parsed.z });
     const floodRimIn = FLOOD_RIM_IN[parsed.fixture.kind];
     const entry = dfuFor(parsed.fixture.kind, "private");
     const fixtureDrainSize = entry.minDrain;
     const fixtureVentSize: Nominal = parsed.fixture.kind === "water-closet" ? 2 : entry.trap >= 1.5 ? entry.trap : 1.5;
-    const connection = job.drainOrientation === "vertical"
-      ? verticalTie(project, fixture, drainStart, drainEnd)
-      : onSlopedRun(drainStart, drainEnd, fixture);
-    const ventRise = Math.min(Math.max(fixture.y, floodRimIn + 6), ventTop);
-    const ventTarget = v(ventPlan.x, ventRise, ventPlan.z);
     const drainId = `${parsed.fixture.id}-drain`;
     const ventId = `${parsed.fixture.id}-vent`;
-    project.runs.push(
-      {
-        id: drainId,
-        name: `${entry.label} drain`,
-        service: "drain",
-        size: fixtureDrainSize,
-        points: [fixture, connection],
-        search: {
-          mode: "drain-to-stack",
-          from: fixture,
-          joinY: connection.y,
-          target: connection,
+    try {
+      const routed = designFixtureRoute({
+        project,
+        fixtureId: parsed.fixture.id,
+        name: entry.label,
+        kind: parsed.fixture.kind,
+        at: fixture,
+        floodRimIn,
+        drainSize: fixtureDrainSize,
+        ventSize: fixtureVentSize,
+        mainStart: drainStart,
+        mainEnd: drainEnd,
+        verticalMain: job.drainOrientation === "vertical",
+        lanes,
+      });
+      routeProblems.push(...routed.problems);
+      if (routed.failed || routed.drain.length < 2 || routed.vent.length < 2) {
+        project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });
+        if (!routed.problems.length) {
+          routeProblems.push({
+            id: `${parsed.fixture.id}:route`,
+            severity: "fail",
+            fixtureId: parsed.fixture.id,
+            sectionId: "fixtures",
+            message: `${entry.label} could not be routed.`,
+          });
+        }
+        continue;
+      }
+      const connection = routed.drain[routed.drain.length - 1];
+      const ventTarget = routed.vent[routed.vent.length - 1];
+      project.runs.push(
+        {
+          id: drainId,
+          name: `${entry.label} drain`,
+          service: "drain",
+          size: fixtureDrainSize,
+          points: routed.drain,
+          armFrom: routed.armFrom,
+          search: {
+            mode: "drain-to-stack",
+            from: routed.drain[0],
+            joinY: connection.y,
+            target: connection,
+            locked: true,
+          },
         },
-      },
-      {
-        id: ventId,
-        name: `${entry.label} vent`,
-        service: "vent",
-        size: fixtureVentSize,
-        points: [fixture, ventTarget],
-        search: {
-          mode: "vent-to-stack",
-          from: fixture,
-          joinY: ventTarget.y,
-          floodRimIn,
-          target: ventTarget,
+        {
+          id: ventId,
+          name: `${entry.label} vent`,
+          service: "vent",
+          size: fixtureVentSize,
+          points: routed.vent,
+          search: {
+            mode: "vent-to-stack",
+            from: routed.ventTie,
+            joinY: ventTarget.y,
+            floodRimIn,
+            target: ventTarget,
+            locked: true,
+          },
         },
-      },
-    );
-    project.fixtures.push({
-      id: parsed.fixture.id,
-      name: entry.label,
-      kind: parsed.fixture.kind,
-      occupancy: "private",
-      drainRunId: drainId,
-      ventRunId: ventId,
-      ventTie: fixture,
-      floodRimIn,
-    });
+      );
+      project.fixtures.push({
+        id: parsed.fixture.id,
+        name: entry.label,
+        kind: parsed.fixture.kind,
+        occupancy: "private",
+        drainRunId: drainId,
+        ventRunId: ventId,
+        ventTie: routed.ventTie,
+        floodRimIn,
+      });
+      if (routed.problems.some((problem) => problem.severity === "fail")) {
+        project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown routing error";
+      routeProblems.push({
+        id: `${parsed.fixture.id}:threw`,
+        severity: "fail",
+        fixtureId: parsed.fixture.id,
+        sectionId: "fixtures",
+        message: `${entry.label} failed while routing: ${message}`,
+      });
+      project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });
+    }
   }
 
   applyRecommended(project);
   seatVentTies(project);
   applyRecommended(project);
-  return { ok: true, project };
+  return { ok: true, project, problems: routeProblems };
+}
+
+function fieldProblem(error: FieldError, index: number): PlannerProblem {
+  const fixture = /^fixture:([^:]+)/.exec(error.field);
+  return {
+    id: `field-${index}-${error.field}`,
+    severity: "fail",
+    message: error.message,
+    fixtureId: fixture?.[1],
+    sectionId: fixture ? "fixtures" : sectionForField(error.field),
+  };
+}
+
+function sectionForField(field: string): PlannerProblem["sectionId"] {
+  if (field.startsWith("drain")) return "drain";
+  if (field.startsWith("vent")) return "vent";
+  if (field.startsWith("joist") || field === "joistExtent") return "joists";
+  if (field.startsWith("wall") || field.startsWith("stud")) return "wall";
+  return "job";
 }
 
 /** Put each vent on the drain, far enough along to be a real trap arm and still inside the table maximum. */
@@ -361,7 +445,7 @@ function seatVentTies(project: Project): void {
     if (fixture.kind === "water-closet") continue;
     const drain = project.runs.find((run) => run.id === fixture.drainRunId);
     const vent = project.runs.find((run) => run.id === fixture.ventRunId);
-    if (!drain || drain.points.length < 2 || !vent?.search) continue;
+    if (!drain || drain.points.length < 2 || !vent?.search || vent.search.locked) continue;
     const min = UPC_TRAP_ARM.minIn[drain.size] ?? drain.size * 2;
     const max = UPC_TRAP_ARM.maxIn[drain.size] ?? 60;
     const first = dist(drain.points[0], drain.points[1]);
@@ -401,39 +485,6 @@ export function applyRecommended(project: Project): void {
     if (!winner) continue;
     run.points = winner.points.map((point) => ({ ...point }));
   }
-}
-
-function verticalTie(project: Project, fixture: Vec3, bottom: Vec3, top: Vec3): Vec3 {
-  const along = project.wall.along;
-  const perp = perpAxis(along);
-  const center = wallCenterPerp(project.wall);
-  const run = Math.abs(fixture[along] - bottom[along]) + Math.abs(center - bottom[perp]);
-  const fall = (run / 12) * project.slopeInPerFt;
-  let y = fixture.y - 2 - fall;
-  const low = Math.min(bottom.y, top.y);
-  const high = Math.max(bottom.y, top.y);
-  const radius = 1;
-  const inWall = y >= subfloorTopIn(project) + radius && y <= wallTopIn(project) - radius;
-  if (!inWall) {
-    const depth = joistDepth(project.floor);
-    y = project.floor.topIn - depth / 2;
-  }
-  y = Math.min(Math.max(y, low + 0.5), high - 0.5);
-  return v(bottom.x, y, bottom.z);
-}
-
-/** Plan projection onto the main, then the elevation of the sloped centerline at that station. */
-function onSlopedRun(start: Vec3, end: Vec3, near: Vec3): Vec3 {
-  const dx = end.x - start.x;
-  const dz = end.z - start.z;
-  const plan2 = dx * dx + dz * dz;
-  if (plan2 < 1e-8) return { ...start };
-  const t = Math.max(0, Math.min(1, ((near.x - start.x) * dx + (near.z - start.z) * dz) / plan2));
-  return {
-    x: start.x + dx * t,
-    y: start.y + (end.y - start.y) * t,
-    z: start.z + dz * t,
-  };
 }
 
 function addDir(start: Vec3, dir: JobDirection, lengthIn: number, fallIn: number): Vec3 {

@@ -83,6 +83,11 @@ export function normalizeJob(value: object): JobInput {
     studOffset: legacy.studOffset ?? "0",
     joistOffset: legacy.joistOffset ?? "0",
     fixtures: fixtures.length ? fixtures : base.fixtures,
+    constraints: {
+      allowJoistPenetrations: legacy.constraints?.allowJoistPenetrations ?? false,
+      allowStudPenetrations: legacy.constraints?.allowStudPenetrations ?? true,
+      allowSixteenthBends: legacy.constraints?.allowSixteenthBends ?? false,
+    },
     sections: legacy.sections ?? {},
   };
 }

@@ -1,10 +1,10 @@
 import { formatFtIn } from "./geom";
-import { blankFixture, FLOOD_RIM_IN, type FixtureInput, type JobInput, type SectionId } from "./job";
-import { fixtureSummary, sectionSummary } from "./summaries";
-import type { FixtureKind, Nominal } from "./types";
+import { blankFixture, defaultConstraints, FLOOD_RIM_IN, type FixtureInput, type JobInput, type SectionId } from "./job";
+import { fixtureSummary, fixtureTitle, headingText, sectionSummary, sectionTitle } from "./summaries";
+import type { BuiltRun, FixtureKind, Nominal, PlannerProblem } from "./types";
 import { parseFeet } from "./units";
 
-const SECTION_IDS: SectionId[] = ["job", "wall", "joists", "drain", "vent", "fixtures", "code", "autosave"];
+const SECTION_IDS: SectionId[] = ["job", "wall", "joists", "drain", "vent", "constraints", "fixtures", "code", "autosave"];
 
 const FEET_FIELDS = [
   "wallLength",
@@ -28,14 +28,16 @@ function openAttr(job: JobInput, id: SectionId): string {
 
 function section(id: SectionId, job: JobInput, body: string): string {
   const open = openAttr(job, id);
+  const label = headingText(open !== "false", sectionTitle(id), sectionSummary(id, job));
   return `<section class="card" data-section="${id}" data-open="${open}">
-    <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${sectionSummary(id, job)}</button>
+    <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${label}</button>
     <div class="section-body">${body}</div>
   </section>`;
 }
 
 export function jobFormHtml(job: JobInput): string {
   return `
+    <div class="problems ok" data-role="problems">All routed, no problems</div>
     <div class="banner hidden" data-role="banner"></div>
     <p class="note">X, Y, and Z are feet. Z is up. The origin is the top of the subfloor at the start of the wall (x = 0, y = 0). Decimal feet or feet-inches both work: 12, 3.5, 3'6", 3' 6".</p>
     ${section(
@@ -123,6 +125,16 @@ export function jobFormHtml(job: JobInput): string {
       </div>`,
     )}
     ${section(
+      "constraints",
+      job,
+      `<p class="note">Routes stay legal unless you turn a constraint on. A fixture that can't be routed without breaking one is listed above and marked in the view.</p>
+      <label class="check"><span><input data-field="allowJoistPenetrations" type="checkbox" /> Allow joist penetrations</span></label>
+      <p class="note">Off: horizontal runs in the floor stay in one joist bay, parallel to the joists. They may cross a joist only where the main drain itself does.</p>
+      <label class="check"><span><input data-field="allowStudPenetrations" type="checkbox" /> Allow stud and plate penetrations</span></label>
+      <label class="check"><span><input data-field="allowSixteenthBends" type="checkbox" /> Allow 22.5° fittings (1/16 bends)</span></label>
+      <p class="note">Off: direction changes use a 90° (1/4 bend, or a long sweep where the code asks for it) or a 45° (1/8 bend).</p>`,
+    )}
+    ${section(
       "fixtures",
       job,
       `<div data-role="fixtures"></div>
@@ -167,9 +179,10 @@ export function jobFormHtml(job: JobInput): string {
 
 function fixtureCard(fixture: FixtureInput): string {
   const open = fixture.open === false ? "false" : "true";
+  const label = headingText(open !== "false", fixtureTitle(fixture), fixtureSummary(fixture));
   return `<section class="card fixture-card" data-fixture="${fixture.id}" data-open="${open}">
     <div class="fixture-head">
-      <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${fixtureSummary(fixture)}</button>
+      <button type="button" class="section-toggle" data-toggle aria-expanded="${open}">${label}</button>
       <button type="button" data-remove="${fixture.id}">Remove</button>
     </div>
     <div class="section-body">
@@ -188,6 +201,8 @@ function fixtureCard(fixture: FixtureInput): string {
         <label><span>Z</span><input data-field="z" type="text" /><small data-hint="fixture:${fixture.id}:z"></small></label>
       </div>
       <p class="note" data-role="rim"></p>
+      <p class="fixture-problem" data-role="fixture-problem"></p>
+      <p class="note" data-role="fittings"></p>
       <p class="note">Z starts at that type's flood rim. The drain and the vent are routed for you.</p>
     </div>
   </section>`;
@@ -211,6 +226,13 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "autosaveSeconds", job.autosaveSeconds === null ? "off" : String(job.autosaveSeconds));
   const bearing = root.querySelector<HTMLInputElement>('[data-field="bearing"]');
   if (bearing) bearing.checked = job.bearing;
+  const constraints = job.constraints ?? defaultConstraints();
+  const joist = root.querySelector<HTMLInputElement>('[data-field="allowJoistPenetrations"]');
+  const stud = root.querySelector<HTMLInputElement>('[data-field="allowStudPenetrations"]');
+  const bend = root.querySelector<HTMLInputElement>('[data-field="allowSixteenthBends"]');
+  if (joist) joist.checked = constraints.allowJoistPenetrations;
+  if (stud) stud.checked = constraints.allowStudPenetrations;
+  if (bend) bend.checked = constraints.allowSixteenthBends;
   renderFixtures(root, job.fixtures);
   for (const id of SECTION_IDS) setOpen(root, `[data-section="${id}"]`, job.sections?.[id] !== false);
   syncDrainFields(root);
@@ -273,6 +295,11 @@ export function readJobForm(root: HTMLElement): JobInput {
     profile: text("profile") as JobInput["profile"],
     slopeInPerFt: Number(text("slopeInPerFt")),
     autosaveSeconds: autosave === "off" ? null : Number(autosave),
+    constraints: {
+      allowJoistPenetrations: root.querySelector<HTMLInputElement>('[data-field="allowJoistPenetrations"]')?.checked ?? false,
+      allowStudPenetrations: root.querySelector<HTMLInputElement>('[data-field="allowStudPenetrations"]')?.checked ?? true,
+      allowSixteenthBends: root.querySelector<HTMLInputElement>('[data-field="allowSixteenthBends"]')?.checked ?? false,
+    },
   };
 }
 
@@ -298,15 +325,86 @@ export function readFixtures(root: HTMLElement): FixtureInput[] {
 
 export function refreshSummaries(root: HTMLElement, job: JobInput): void {
   for (const id of SECTION_IDS) {
-    const button = root.querySelector<HTMLButtonElement>(`[data-section="${id}"] > .section-toggle, [data-section="${id}"] > .fixture-head .section-toggle`);
-    const direct = root.querySelector<HTMLButtonElement>(`[data-section="${id}"] > .section-toggle`);
-    if (direct) direct.textContent = sectionSummary(id, job);
-    if (button && button !== direct) button.textContent = sectionSummary(id, job);
+    const card = root.querySelector<HTMLElement>(`[data-section="${id}"]`);
+    const direct = card?.querySelector<HTMLButtonElement>(":scope > .section-toggle");
+    if (direct) {
+      const open = card?.dataset.open !== "false";
+      direct.textContent = headingText(open, sectionTitle(id), sectionSummary(id, job));
+    }
   }
   for (const fixture of job.fixtures) {
-    const button = root.querySelector<HTMLButtonElement>(`[data-fixture="${fixture.id}"] .section-toggle`);
-    if (button) button.textContent = fixtureSummary(fixture);
+    const card = root.querySelector<HTMLElement>(`[data-fixture="${fixture.id}"]`);
+    const button = card?.querySelector<HTMLButtonElement>(".section-toggle");
+    if (button) {
+      const open = card?.dataset.open !== "false";
+      button.textContent = headingText(open, fixtureTitle(fixture), fixtureSummary(fixture));
+    }
   }
+}
+
+const FITTING_LABEL: Record<string, string> = {
+  "quarter-bend": "1/4 bend",
+  "long-sweep": "long-sweep 1/4 bend",
+  "eighth-bend": "1/8 bend",
+  "sixteenth-bend": "1/16 bend",
+  "sanitary-tee": "sanitary tee",
+  wye: "wye",
+  combo: "combo",
+  "closet-bend": "closet bend",
+  "closet-flange": "closet flange",
+  "p-trap": "P-trap",
+  reducer: "reducer",
+  "san-tee": "sanitary tee",
+  "san-tee-reducing": "sanitary tee",
+  "wye-reducing": "wye",
+  bushing: "reducer",
+};
+
+export function renderProblems(root: HTMLElement, problems: PlannerProblem[]): void {
+  const panel = root.querySelector<HTMLElement>('[data-role="problems"]');
+  if (!panel) return;
+  const fails = problems.filter((problem) => problem.severity === "fail").length;
+  const warns = problems.length - fails;
+  panel.classList.remove("ok", "bad", "warn");
+  if (!problems.length) {
+    panel.classList.add("ok");
+    panel.textContent = "All routed, no problems";
+    return;
+  }
+  panel.classList.add(fails ? "bad" : "warn");
+  const count = problems.length === 1 ? "1 problem" : `${problems.length} problems`;
+  const tone = fails ? `${fails} need a fix` : `${warns} to look at`;
+  const items = problems
+    .map((problem) => {
+      const target = problem.fixtureId ? `data-jump="${problem.fixtureId}" data-jump-kind="fixture"` : `data-jump="${problem.sectionId ?? "job"}" data-jump-kind="section"`;
+      return `<li><button type="button" class="jump" ${target}>${escapeHtml(problem.message)}</button></li>`;
+    })
+    .join("");
+  panel.innerHTML = `<strong>${count}</strong> <span>${tone}</span><ul>${items}</ul>`;
+}
+
+export function showFixtureNotes(root: HTMLElement, problems: PlannerProblem[], built: BuiltRun[]): void {
+  root.querySelectorAll<HTMLElement>("[data-fixture]").forEach((card) => {
+    const id = card.dataset.fixture ?? "";
+    const mine = problems.filter((problem) => problem.fixtureId === id);
+    const note = card.querySelector<HTMLElement>('[data-role="fixture-problem"]');
+    if (note) note.textContent = mine.map((problem) => problem.message).join(" ");
+    card.classList.toggle("has-problem", mine.some((problem) => problem.severity === "fail"));
+    const fittings = card.querySelector<HTMLElement>('[data-role="fittings"]');
+    if (!fittings) return;
+    const names: string[] = [];
+    for (const run of built) {
+      if (!run.spec.id.startsWith(`${id}-`)) continue;
+      for (const fitting of run.fittings) {
+        names.push(FITTING_LABEL[fitting.kind ?? ""] ?? FITTING_LABEL[fitting.catalogId] ?? fitting.catalogId);
+      }
+    }
+    fittings.textContent = names.length ? `Fittings: ${names.join(", ")}` : "";
+  });
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 export function setBanner(root: HTMLElement, message: string | null): void {

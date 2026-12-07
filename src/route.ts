@@ -46,6 +46,8 @@ export interface Chosen {
   sizeKey: string;
   role: FittingUse["role"];
   note: string;
+  kind: NonNullable<FittingUse["kind"]>;
+  illegal?: boolean;
 }
 
 export function dirClass(inDir: Vec3, outDir: Vec3): DirClass {
@@ -79,44 +81,69 @@ export function chooseFitting(
   const size = run.size;
   const reducing = size !== stack;
   const sizeKey = reducing ? `${stack}x${size}` : String(size);
+  const allow16 = project.constraints ? project.constraints.allowSixteenthBends : true;
+  const bucket = bendBucket(angle);
+  if (!branch && bucket === 22.5 && !allow16) {
+    return {
+      catalogId: "sixteenth-bend",
+      sizeKey: String(size),
+      role: "elbow",
+      kind: "sixteenth-bend",
+      illegal: true,
+      note: "No legal fitting: 22.5° fittings are turned off. This offset needs a 45° or a 90°.",
+    };
+  }
   if (branch) {
-    const approach = angle;
-    if (approach > 30 && approach < 60) {
+    if (dir === "H-V" && (angle <= 30 || angle >= 60)) {
       return {
-        catalogId: reducing ? "wye-reducing" : "wye",
+        catalogId: reducing ? "san-tee-reducing" : "san-tee",
+        sizeKey: reducing ? sizeKey : String(stack),
+        role: "branch",
+        kind: "sanitary-tee",
+        note: "Horizontal branch into a vertical barrel. A sanitary tee is only for that turn.",
+      };
+    }
+    if (dir === "V-H" || dir === "H-H") {
+      return {
+        catalogId: reducing ? "wye-reducing" : "combo",
         sizeKey: reducing ? `${stack}x${size}` : String(stack),
         role: "branch",
-        note: "Branch enters the stack nearer 45°, so the takeoff is a wye.",
+        kind: dir === "H-H" ? "combo" : "wye",
+        note:
+          dir === "H-H"
+            ? "Horizontal into horizontal uses a combo wye and 1/8 bend, not a sanitary tee."
+            : "Vertical into horizontal uses a wye or a combo, not a sanitary tee.",
       };
     }
     return {
-      catalogId: reducing ? "san-tee-reducing" : "san-tee",
-      sizeKey: reducing ? sizeKey : String(stack),
+      catalogId: reducing ? "wye-reducing" : "wye",
+      sizeKey: reducing ? `${stack}x${size}` : String(stack),
       role: "branch",
-      note: "Horizontal branch into a vertical stack.",
+      kind: "wye",
+      note: "Branch enters nearer 45°, so the takeoff is a wye.",
     };
   }
-  const bucket = bendBucket(angle);
   if (run.service === "vent") {
     if (bucket === 90) {
-      return { catalogId: "quarter-bend", sizeKey: String(size), role: "elbow", note: "Vent 90." };
+      return { catalogId: "quarter-bend", sizeKey: String(size), role: "elbow", kind: "quarter-bend", note: "Vent 90. A 1/4 bend." };
     }
     if (bucket === 45) {
-      return { catalogId: "eighth-bend", sizeKey: String(size), role: "elbow", note: "Vent 45." };
+      return { catalogId: "eighth-bend", sizeKey: String(size), role: "elbow", kind: "eighth-bend", note: "Vent 45. A 1/8 bend." };
     }
-    return { catalogId: "sixteenth-bend", sizeKey: String(size), role: "elbow", note: "Vent 22½." };
+    return { catalogId: "sixteenth-bend", sizeKey: String(size), role: "elbow", kind: "sixteenth-bend", note: "Vent 22.5°. A 1/16 bend." };
   }
   if (bucket === 22.5) {
-    return { catalogId: "sixteenth-bend", sizeKey: String(size), role: "elbow", note: "Drainage 22½." };
+    return { catalogId: "sixteenth-bend", sizeKey: String(size), role: "elbow", kind: "sixteenth-bend", note: "Drainage 22.5°. A 1/16 bend." };
   }
   if (bucket === 45) {
-    return { catalogId: "eighth-bend", sizeKey: String(size), role: "elbow", note: "Drainage 45." };
+    return { catalogId: "eighth-bend", sizeKey: String(size), role: "elbow", kind: "eighth-bend", note: "Drainage 45°. A 1/8 bend." };
   }
-  if (dir === "V-H" && run.id.startsWith("wc")) {
+  if (dir === "V-H" && isWaterClosetRun(project, run)) {
     return {
       catalogId: "closet-bend",
       sizeKey: "3x4",
       role: "closet-bend",
+      kind: "closet-bend",
       note: "Water closet turn from the flange down into the horizontal.",
     };
   }
@@ -125,15 +152,32 @@ export function chooseFitting(
       catalogId: "long-sweep",
       sizeKey: String(size),
       role: "elbow",
-      note: "Vertical turning to horizontal. Long sweep, not a short 90.",
+      kind: "long-sweep",
+      note: "Vertical turning to horizontal. A long-sweep 1/4 bend, not a short 90.",
+    };
+  }
+  if (dir === "H-H") {
+    return {
+      catalogId: "quarter-bend",
+      sizeKey: String(size),
+      role: "elbow",
+      kind: "quarter-bend",
+      illegal: true,
+      note: "No legal fitting: a single 90° on a horizontal drain is not allowed. Use a wye, a combo, or two 45° bends.",
     };
   }
   return {
     catalogId: "quarter-bend",
     sizeKey: String(size),
     role: "elbow",
-    note: dir === "H-H" ? "90° on the flat." : "Horizontal turning to vertical.",
+    kind: "quarter-bend",
+    note: "Horizontal turning to vertical. A 1/4 bend.",
   };
+}
+
+function isWaterClosetRun(project: Project, run: RunSpec): boolean {
+  if (run.id.startsWith("wc")) return true;
+  return project.fixtures.some((fixture) => fixture.kind === "water-closet" && fixture.drainRunId === run.id);
 }
 
 export function buildOne(project: Project, spec: RunSpec): BuiltRun {
@@ -177,13 +221,20 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       angleDeg: angle,
       role: chosen.role,
       note: chosen.note,
+      kind: chosen.kind,
+      illegal: chosen.illegal,
     });
   }
   const last = spec.points[spec.points.length - 1];
   const prev = spec.points[spec.points.length - 2];
-  if (last && prev && onStack(project, last) && spec.id !== "stack" && spec.search) {
+  const main = project.runs.find((run) => run.id === "main-drain");
+  const air = project.runs.find((run) => run.id === "air-stack");
+  const onMain = Boolean(main && last && nearPolyline(main.points, last));
+  const onAir = Boolean(air && last && nearPolyline(air.points, last));
+  if (last && prev && (onStack(project, last) || onMain || onAir) && spec.id !== "stack" && spec.id !== "main-drain" && spec.id !== "air-stack" && spec.search) {
     const approach = sub(last, prev);
-    const dir = dirClass(approach, { x: 0, y: -1, z: 0 });
+    const barrel = onMain && main && !onStack(project, last) ? barrelDirection(main.points, last) : { x: 0, y: -1, z: 0 };
+    const dir = dirClass(approach, barrel);
     const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
     const chosen = chooseFitting(project, spec, dir, fromHoriz, true);
     fittings.push({
@@ -196,9 +247,25 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       angleDeg: fromHoriz,
       role: "branch",
       note: chosen.note,
+      kind: chosen.kind,
+      illegal: chosen.illegal,
     });
+    if (spec.size !== project.stack.size) {
+      fittings.push({
+        id: `${spec.id}-reducer`,
+        catalogId: "bushing",
+        runId: spec.id,
+        sizeLabel: `${project.stack.size}x${spec.size}`,
+        at: last,
+        dirClass: dir,
+        angleDeg: 0,
+        role: "branch",
+        kind: "reducer",
+        note: `Reducer, ${project.stack.size}" to ${spec.size}".`,
+      });
+    }
   }
-  if (spec.id.startsWith("wc")) {
+  if (isWaterClosetRun(project, spec)) {
     fittings.push({
       id: `${spec.id}-flange`,
       catalogId: "closet-flange",
@@ -208,7 +275,21 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       dirClass: "V-V",
       angleDeg: 0,
       role: "flange",
+      kind: "closet-flange",
       note: "Closet flange at the floor.",
+    });
+  } else if (spec.service === "drain" && spec.id !== "stack" && spec.id !== "main-drain") {
+    fittings.push({
+      id: `${spec.id}-trap`,
+      catalogId: "p-trap",
+      runId: spec.id,
+      sizeLabel: String(spec.size),
+      at: trapBottom(spec.points) ?? spec.points[0],
+      dirClass: "V-V",
+      angleDeg: 0,
+      role: "trap",
+      kind: "p-trap",
+      note: "P-trap.",
     });
   }
   return {
@@ -218,6 +299,36 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     lengthIn: polylineLength(spec.points),
     score: emptyScore(polylineLength(spec.points), fittings.length),
   };
+}
+
+function nearPolyline(points: Vec3[], point: Vec3): boolean {
+  for (let i = 1; i < points.length; i++) {
+    if (segmentProximity(points[i - 1], points[i], point, point).gap < 1.5) return true;
+  }
+  return false;
+}
+
+function barrelDirection(points: Vec3[], at: Vec3): Vec3 {
+  let best = sub(points[points.length - 1], points[0]);
+  let gap = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const prox = segmentProximity(points[i - 1], points[i], at, at);
+    if (prox.gap < gap) {
+      gap = prox.gap;
+      best = sub(points[i], points[i - 1]);
+    }
+  }
+  return best;
+}
+
+function trapBottom(points: Vec3[]): Vec3 | null {
+  let best: Vec3 | null = null;
+  for (let i = 1; i < points.length - 1; i++) {
+    if (points[i].y < points[i - 1].y - 1.2 && points[i].y < points[i + 1].y - 1.2) {
+      if (!best || points[i].y < best.y) best = points[i];
+    }
+  }
+  return best;
 }
 
 function emptyScore(lengthIn: number, fittings: number): RouteScore {
@@ -563,7 +674,8 @@ export function hardFailCount(holes: Hole[], fittings: FittingUse[], service: Ru
 
 /** Shape-only check used while ranking candidates. The full paraphrase lives in the rules. */
 export function fittingVerdictShape(fitting: FittingUse): "pass" | "warn" | "fail" {
-  if (fitting.role === "flange" || fitting.role === "closet-bend") return "pass";
+  if (fitting.illegal) return "fail";
+  if (fitting.role === "flange" || fitting.role === "closet-bend" || fitting.role === "trap") return "pass";
   if (fitting.catalogId === "san-tee" || fitting.catalogId === "san-tee-reducing") {
     return fitting.dirClass === "H-V" ? "pass" : "fail";
   }
@@ -630,6 +742,7 @@ function compareOptions(a: RouteOption, b: RouteOption): number {
 function generatedPolylines(project: Project, spec: RunSpec): { id: string; label: string; points: Vec3[] }[] {
   const search = spec.search;
   if (!search) return [];
+  if (search.locked) return [{ id: "manual", label: "Routed", points: spec.points }];
   const from = search.from;
   const join = search.target ? { ...search.target } : stackAt(project, search.joinY);
   const items = [
@@ -884,7 +997,8 @@ export function buildParts(project: Project, built: BuiltRun[]): PartsList {
       if (existing) existing.qty += 1;
       else fitCount.set(key, { catalogId: fitting.catalogId, sizeKey: fitting.sizeLabel, qty: 1 });
     }
-    if (run.spec.service === "drain" && run.spec.id !== "stack" && !run.spec.id.startsWith("wc")) {
+    const trapOnRun = run.fittings.some((fitting) => fitting.catalogId === "p-trap");
+    if (run.spec.service === "drain" && run.spec.id !== "stack" && !run.spec.id.startsWith("wc") && !isWaterClosetRun(project, run.spec) && !trapOnRun) {
       const key = `p-trap|${run.spec.size}`;
       const existing = fitCount.get(key);
       if (existing) existing.qty += 1;

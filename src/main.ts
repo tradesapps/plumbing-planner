@@ -8,15 +8,18 @@ import {
   refreshRimNote,
   refreshSummaries,
   renderFixtures,
+  renderProblems,
   setBanner,
   showFieldErrors,
+  showFixtureNotes,
   syncDrainFields,
 } from "./job-form";
+import { collectProblems } from "./problems";
 import { blankFixture, buildJobProject, defaultJob, type JobInput } from "./job";
 import { createSampleProject } from "./sample";
 import { Viewer } from "./scene";
 import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
-import type { Project } from "./types";
+import type { PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
 import "./style.css";
 
@@ -86,10 +89,22 @@ function currentSave(): PlannerSave {
   return { version: 2, mode, autosaveSeconds: job.autosaveSeconds, job, project };
 }
 
-function show(next: Project): void {
+function show(next: Project, extras: PlannerProblem[] = []): void {
   project = next;
   const analysis = analyze(project);
-  viewer.setAnalysis(analysis);
+  const renderErrors: PlannerProblem[] = [];
+  try {
+    const drawn = viewer.setAnalysis(analysis);
+    for (const message of drawn) {
+      renderErrors.push({ id: `render-${renderErrors.length}`, severity: "fail", message, sectionId: "fixtures" });
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown rendering error";
+    renderErrors.push({ id: "render", severity: "fail", message: `The 3D view failed: ${message}`, sectionId: "fixtures" });
+  }
+  const problems = collectProblems(project, analysis, [...extras, ...renderErrors]);
+  renderProblems(controls, problems);
+  showFixtureNotes(controls, problems, analysis.built);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
   panel = renderPanel(results, analysis);
   panel.setTab(tab);
@@ -106,13 +121,14 @@ function applyForm(): void {
   const built = buildJobProject(next);
   if (!built.ok) {
     showFieldErrors(controls, built.errors);
+    renderProblems(controls, built.problems);
     setBanner(controls, "Fix the highlighted length before the model updates.");
     return;
   }
   mode = "job";
   refreshFeetHints(controls);
   refreshSummaries(controls, next);
-  show(built.project);
+  show(built.project, built.problems);
 }
 
 controls.addEventListener("input", () => applyForm());
@@ -130,6 +146,26 @@ controls.addEventListener("change", (event) => {
 controls.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  const jump = target.closest<HTMLElement>("[data-jump]");
+  if (jump) {
+    const id = jump.dataset.jump ?? "";
+    const kind = jump.dataset.jumpKind;
+    const card =
+      kind === "fixture"
+        ? controls.querySelector<HTMLElement>(`[data-fixture="${id}"]`)
+        : controls.querySelector<HTMLElement>(`[data-section="${id}"]`);
+    if (kind === "fixture") {
+      const parent = controls.querySelector<HTMLElement>('[data-section="fixtures"]');
+      if (parent) parent.dataset.open = "true";
+    }
+    if (card) {
+      card.dataset.open = "true";
+      card.querySelector<HTMLButtonElement>(".section-toggle")?.setAttribute("aria-expanded", "true");
+      refreshSummaries(controls, readJobForm(controls));
+      card.scrollIntoView({ block: "nearest" });
+    }
+    return;
+  }
   const toggle = target.closest<HTMLElement>("[data-toggle]");
   if (toggle) {
     const card = toggle.closest<HTMLElement>("[data-fixture], [data-section]");
@@ -138,6 +174,7 @@ controls.addEventListener("click", (event) => {
     card.dataset.open = String(open);
     toggle.setAttribute("aria-expanded", String(open));
     job = readJobForm(controls);
+    refreshSummaries(controls, job);
     return;
   }
   if (target.closest("#add-fixture")) {
@@ -236,7 +273,7 @@ function adopt(save: PlannerSave): void {
   else setBanner(controls, null);
   if (mode === "job") {
     const built = buildJobProject(job);
-    show(built.ok ? built.project : save.project);
+    show(built.ok ? built.project : save.project, built.ok ? built.problems : built.problems);
     if (!built.ok) showFieldErrors(controls, built.errors);
   } else {
     show(save.project);

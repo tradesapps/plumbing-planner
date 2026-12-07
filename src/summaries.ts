@@ -69,6 +69,40 @@ export function jobSummary(job: JobInput): string {
   return `Job: ${job.name.trim() || "Untitled"}`;
 }
 
+export function constraintsSummary(job: JobInput): string {
+  const constraints = job.constraints;
+  const joist = constraints?.allowJoistPenetrations ? "joist penetrations on" : "joist penetrations off";
+  const stud = constraints?.allowStudPenetrations === false ? "stud penetrations off" : "stud penetrations on";
+  const bend = constraints?.allowSixteenthBends ? "22.5° fittings on" : "22.5° fittings off";
+  return `Constraints: ${joist}, ${stud}, ${bend}`;
+}
+
+const SECTION_TITLE: Record<string, string> = {
+  job: "Job",
+  wall: "Wall",
+  joists: "Floor joists",
+  drain: "Main drain",
+  vent: "Air stack",
+  constraints: "Constraints",
+  fixtures: "Fixtures",
+  code: "Code profile",
+  autosave: "Autosave",
+};
+
+/** Plain title used while a card is expanded. */
+export function sectionTitle(id: string): string {
+  return SECTION_TITLE[id] ?? "Section";
+}
+
+export function fixtureTitle(fixture: FixtureInput): string {
+  return FIXTURE_NAME[fixture.kind] ?? fixture.kind;
+}
+
+/** Expanded cards show the title. Collapsed cards show the one-line summary. */
+export function headingText(open: boolean, title: string, summary: string): string {
+  return open ? title : summary;
+}
+
 export function fixtureSummary(fixture: FixtureInput): string {
   const name = FIXTURE_NAME[fixture.kind] ?? fixture.kind;
   return `${name} at (${feetMark(fixture.x)}, ${feetMark(fixture.y)}, ${feetMark(fixture.z)})`;
@@ -81,6 +115,7 @@ export function sectionSummary(id: string, job: JobInput): string {
   if (id === "vent") return ventSummary(job);
   if (id === "code") return codeSummary(job);
   if (id === "autosave") return autosaveSummary(job);
+  if (id === "constraints") return constraintsSummary(job);
   if (id === "fixtures") {
     const count = job.fixtures.length;
     return count === 1 ? "Fixtures: 1" : `Fixtures: ${count}`;

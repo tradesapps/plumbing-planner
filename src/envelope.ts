@@ -4,7 +4,7 @@ import { dist, v } from "./geom";
 import type { Nominal, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
 
-export type SegmentClass = "vertical" | "horizontal" | "offset45" | "diagonal";
+export type SegmentClass = "vertical" | "horizontal" | "offset45" | "offset22" | "diagonal";
 
 export interface FramingIssue {
   kind: "diagonal" | "outside";
@@ -30,6 +30,10 @@ export function classifySegment(a: Vec3, b: Vec3): SegmentClass {
   if (flat(dx) && dz > 0.4 && dy > 0.4 && near(dz, dy)) return "offset45";
   const plan = Math.hypot(dx, dz);
   if (dx > 0.4 && dz > 0.4 && near(dx, dz) && plan > 0.4 && dy / plan <= slope) return "offset45";
+  const tan22 = Math.tan((22.5 * Math.PI) / 180);
+  const near22 = (rise: number, run: number) => Math.abs(rise - run * tan22) <= Math.max(0.5, run * 0.18);
+  if (flat(dz) && dx > 0.4 && near22(dy, dx)) return "offset22";
+  if (flat(dx) && dz > 0.4 && near22(dy, dz)) return "offset22";
   return "diagonal";
 }
 
@@ -130,17 +134,6 @@ function fits(project: Project, point: Vec3, radius: number, travel: "x" | "y" |
   return inWall(project, point, radius, travel) || inJoists(project, point, radius, travel);
 }
 
-function isStub(a: Vec3, b: Vec3, fixtures: Vec3[], project: Project, radius: number): boolean {
-  const kind = classifySegment(a, b);
-  if (kind !== "vertical" && kind !== "horizontal") return false;
-  if (dist(a, b) > 72) return false;
-  const atFixture = (point: Vec3) => fixtures.some((fixture) => dist(point, fixture) < 1.25);
-  const travel = travelAxis(a, b);
-  if (atFixture(a) && fits(project, b, radius, travel)) return true;
-  if (atFixture(b) && fits(project, a, radius, travel)) return true;
-  return false;
-}
-
 function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number): boolean {
   const travel = travelAxis(a, b);
   const steps = Math.max(2, Math.ceil(dist(a, b)));
@@ -152,36 +145,85 @@ function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number): boo
   return false;
 }
 
+function nearFixture(point: Vec3, fixtures: Vec3[]): boolean {
+  return fixtures.some(
+    (fixture) => Math.hypot(point.x - fixture.x, point.z - fixture.z) <= 144 && point.y >= -2 && point.y <= fixture.y + 48,
+  );
+}
+
 /**
  * A run stays in the stud cavity or the joist depth, and the pipe's outside diameter has to fit.
- * A short vertical or horizontal stub from a fixture to that envelope is the only open-air piece.
+ * The trap, standpipe, and the arm that reaches the framing may cross the room.
+ * After the pipe enters the framing, it stays there. A 45° or 22.5° offset is not a wild diagonal.
  */
 export function framingIssues(project: Project, points: Vec3[], size: Nominal, fixtures: Vec3[]): FramingIssue[] {
   const radius = PIPE_OD[size] / 2;
   const issues: FramingIssue[] = [];
   let diagonal = false;
   let outside = false;
+  let entered = false;
+  if (points.length > 1) entered = fits(project, points[0], radius, travelAxis(points[0], points[1]));
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
     if (dist(a, b) < 0.2) continue;
     const kind = classifySegment(a, b);
     if (kind === "diagonal") diagonal = true;
-    else if (!isStub(a, b, fixtures, project, radius) && segmentOutside(project, a, b, radius)) outside = true;
+    const travel = travelAxis(a, b);
+    const aIn = fits(project, a, radius, travel);
+    const bIn = fits(project, b, radius, travel);
+    if (!entered) {
+      if (!aIn && bIn) {
+        entered = true;
+        if (kind === "diagonal" || dist(a, b) > 144 || !nearFixture(a, fixtures)) outside = true;
+      } else if (aIn && bIn) {
+        entered = true;
+        if (segmentOutside(project, a, b, radius)) outside = true;
+      } else if (aIn && !bIn) {
+        outside = true;
+        entered = true;
+      } else if (kind === "diagonal" || dist(a, b) > 144 || (!nearFixture(a, fixtures) && !nearFixture(b, fixtures))) {
+        outside = true;
+      }
+    } else if (segmentOutside(project, a, b, radius)) {
+      outside = true;
+    }
   }
   if (diagonal) {
     issues.push({
       kind: "diagonal",
       message:
-        "This run uses a diagonal that is not a 45-degree offset. Drains and vents run vertical or horizontal, with drains at the job slope. A 45-degree fitting offset is the only diagonal.",
+        "This run uses a diagonal that is not a 45° or 22.5° fitting offset. Drains and vents run vertical or horizontal, with drains at the job slope.",
     });
   }
   if (outside) {
     issues.push({
       kind: "outside",
       message:
-        "This run leaves the framing. Keep the pipe in the stud cavity or in the joist depth, and keep the outside diameter inside that zone. The only open-air piece is a short vertical or horizontal stub to the fixture.",
+        "This run leaves the framing. Keep the pipe in the stud cavity or in the joist depth, and keep the outside diameter inside that zone. The trap and its arm may cross the room until the pipe enters that zone.",
     });
   }
   return issues;
+}
+
+/** A horizontal pipe in the joist depth whose body passes through joist wood. */
+export function crossesJoist(project: Project, a: Vec3, b: Vec3, size: Nominal): boolean {
+  const radius = PIPE_OD[size] / 2;
+  const bottom = project.floor.topIn - joistDepth(project.floor);
+  const top = project.floor.topIn;
+  const midY = (a.y + b.y) / 2;
+  if (midY > top - 0.15 || midY < bottom - 0.15) return false;
+  const axis = perpAxis(project.floor.runAxis);
+  const half = joistThickness(project.floor) / 2;
+  const travel = Math.abs(b[axis] - a[axis]);
+  for (const center of joistCenters(project.floor)) {
+    if (travel < 0.35) {
+      if (Math.abs(a[axis] - center) < half + radius - 0.08) return true;
+    } else {
+      const segLo = Math.min(a[axis], b[axis]) - radius;
+      const segHi = Math.max(a[axis], b[axis]) + radius;
+      if (segHi > center - half + 0.08 && segLo < center + half - 0.08) return true;
+    }
+  }
+  return false;
 }

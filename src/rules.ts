@@ -235,7 +235,9 @@ function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[
 function trapRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
   return project.fixtures.map((fixture) => {
     const drain = analysis.built.find((run) => run.spec.id === fixture.drainRunId);
-    const developed = drain ? pointAlong(drain.spec.points, fixture.ventTie) : 0;
+    const full = drain ? pointAlong(drain.spec.points, fixture.ventTie) : 0;
+    const fromWeir = drain?.spec.armFrom && fixture.kind !== "water-closet" ? pointAlong(drain.spec.points, drain.spec.armFrom) : 0;
+    const developed = Math.max(0, full - fromWeir);
     const entry = dfuFor(fixture.kind, fixture.occupancy);
     const size = drain?.spec.size ?? entry.trap;
     const upc = project.profile === "upc-wa";

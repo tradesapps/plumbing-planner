@@ -94,6 +94,11 @@ export interface RunSpec {
   service: Service;
   size: Nominal;
   points: Vec3[];
+  /**
+   * Where trap-arm developed length starts. The weir on a P-trap, or omitted when
+   * the arm is measured from points[0] (a water closet flange).
+   */
+  armFrom?: Vec3;
   /** When set, the optimizer builds alternate polylines for this run. */
   search?: RouteSearch;
 }
@@ -109,6 +114,8 @@ export interface RouteSearch {
    * Omitted searches keep the original stack behavior.
    */
   target?: Vec3;
+  /** The points are already the route to keep. Candidates are not rebuilt. */
+  locked?: boolean;
 }
 
 export type FixtureKind =
@@ -125,9 +132,32 @@ export interface FixtureSpec {
   occupancy: "private" | "public";
   drainRunId: string;
   ventRunId?: string;
-  /** Developed-length target: where the vent hits this drain. Weir is points[0] of the drain. */
+  /** Developed-length target: where the vent hits this drain. */
   ventTie: Vec3;
   floodRimIn: number;
+}
+
+/** Switches the router will not break without saying so. */
+export interface PlannerConstraints {
+  /** Horizontal floor runs may pass through joists. Off keeps each run in one bay. */
+  allowJoistPenetrations: boolean;
+  /** Horizontal wall runs may pass through studs and plates. */
+  allowStudPenetrations: boolean;
+  /** 22.5° (1/16 bend) offsets. Off allows only 90° and 45°. */
+  allowSixteenthBends: boolean;
+}
+
+export interface PlannerProblem {
+  id: string;
+  severity: "fail" | "warn";
+  message: string;
+  fixtureId?: string;
+  sectionId?: string;
+}
+
+export interface FixtureMarker {
+  fixtureId: string;
+  at: Vec3;
 }
 
 export interface Project {
@@ -147,6 +177,9 @@ export interface Project {
   blocking: BlockSpec[];
   runs: RunSpec[];
   fixtures: FixtureSpec[];
+  constraints?: PlannerConstraints;
+  /** Fixtures that failed or broke a constraint. Drawn as markers, not as a made-up pipe. */
+  markers?: FixtureMarker[];
 }
 
 export type DirClass = "H-V" | "V-H" | "H-H" | "V-V";
@@ -161,6 +194,21 @@ export interface FittingUse {
   angleDeg: number;
   role: "elbow" | "branch" | "trap" | "flange" | "closet-bend";
   note: string;
+  /** Plain fitting type. Omitted on older records. */
+  kind?:
+    | "quarter-bend"
+    | "long-sweep"
+    | "eighth-bend"
+    | "sixteenth-bend"
+    | "sanitary-tee"
+    | "wye"
+    | "combo"
+    | "closet-bend"
+    | "closet-flange"
+    | "p-trap"
+    | "reducer";
+  /** Set when the turn has no fitting the active constraints allow. */
+  illegal?: boolean;
 }
 
 export interface Segment {

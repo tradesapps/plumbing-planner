@@ -127,6 +127,59 @@ header p {
 .swatch.stud-grid { background: #c2410c; }
 .swatch.joist-grid { background: #0e7490; }
 
+.problems {
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.problems.ok {
+  background: #e7f6ee;
+  color: #0f6b45;
+  border: 1px solid #b7e4cc;
+}
+
+.problems.warn {
+  background: #fff6e0;
+  color: #8a5a00;
+  border: 1px solid #f0d48a;
+}
+
+.problems.bad {
+  background: #fde8e6;
+  color: #8f1d14;
+  border: 1px solid #f3b7b1;
+}
+
+.problems ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.problems .jump {
+  display: inline;
+  width: auto;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.card.has-problem { border-color: #b42318; }
+
+.fixture-problem {
+  color: #b42318;
+  font-size: 12px;
+  margin: 4px 0;
+}
+
+.fixture-problem:empty { display: none; }
+
 .card {
   background: white;
   border: 1px solid var(--line);
