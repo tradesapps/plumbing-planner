@@ -1,6 +1,6 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
-import { designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
+import { applyTopology, designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
 import { searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
@@ -47,6 +47,16 @@ export interface FixtureInput {
    * Omitted means auto.
    */
   shareRiser?: string;
+  /**
+   * Lavatory only. "wall" is a wall-mount and does not slide. "vanity" may.
+   * Omitted on a lavatory means vanity.
+   */
+  mount?: "vanity" | "wall";
+  /**
+   * Inches this fixture may slide along the wall, either way. Blank means the
+   * default: 3 for a vanity lavatory, 0 for a wall-mount lavatory and everything else.
+   */
+  flexIn?: string;
 }
 
 export interface ExistingHoleInput {
@@ -131,6 +141,17 @@ export function defaultConstraints(): PlannerConstraints {
 export function clampHoleClearance(value: number): number {
   if (!Number.isFinite(value)) return 2;
   return Math.max(1, value);
+}
+
+/** Vanity lavatories may slide ±3". A wall-mount lavatory, and every other fixture, stays put unless the card says otherwise. */
+export function fixtureFlex(fixture: FixtureInput): number {
+  const raw = fixture.flexIn?.trim() ?? "";
+  if (raw !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) return Math.max(0, parsed);
+  }
+  if (fixture.kind === "lavatory" && fixture.mount !== "wall") return 3;
+  return 0;
 }
 
 const SUBFLOOR_IN = 0.75;
@@ -398,6 +419,7 @@ export function buildJobProject(job: JobInput): JobBuild {
       allowJoist: effectiveJoist(project, parsed.fixture.joistPenetrations),
       lanes,
       shareWith: parsed.fixture.shareRiser ?? "auto",
+      flexIn: fixtureFlex(parsed.fixture),
     });
   }
   const grouped = new Set<string>();
@@ -649,13 +671,22 @@ export function buildJobProject(job: JobInput): JobBuild {
     }
   }
 
+  applyTopology(project);
+  const closet = project.fixtures.find((fixture) => fixture.kind === "water-closet");
+  if (closet?.ventRunId) {
+    for (let i = routeProblems.length - 1; i >= 0; i--) {
+      if (routeProblems[i].fixtureId === closet.id && /no legal vent/i.test(routeProblems[i].message)) routeProblems.splice(i, 1);
+    }
+  }
   applyRecommended(project);
   seatVentTies(project);
   applyRecommended(project);
   project.bumpOuts = planBumpOuts(project);
   routeProblems.push(...holeLimitProblems(project));
   routeProblems.push(...floorHoleProblems(project));
-  const searched = searchMoves(project, routeProblems);
+  const options = project.routeOptions;
+  const lockTopology = options?.wcVent === "dry" || (!!options?.tubJoin && options.tubJoin !== "auto") || (!!options?.group && options.group !== "auto");
+  const searched = searchMoves(project, routeProblems, lockTopology);
   refreshCleanout(project);
   project.trapMargins = measureTrapMargins(project);
   for (const margin of project.trapMargins) {

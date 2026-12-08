@@ -44,6 +44,8 @@ export interface FixtureRouteInput {
   lanes: Lane[];
   /** "auto", "none", or another fixture id. Omitted means auto. */
   shareWith?: string;
+  /** Inches the fixture may slide along the wall. 0 keeps the marked center. */
+  flexIn?: number;
 }
 
 export interface FixtureRoute {
@@ -167,9 +169,12 @@ function routeFloor(input: FixtureRouteInput, problems: PlannerProblem[]): Fixtu
     }
   }
   runInBay(input, drain, drop.bay, band, wallZ, problems);
-  const ventTie = { ...last(drain) };
+  let ventTie = { ...last(drain) };
   let vent: Vec3[] = [];
-  if (underWallPoint(input, ventTie)) {
+  if (input.kind === "water-closet" && input.project.routeOptions?.wcVent === "dry") {
+    vent = buildClosetDryVent(input, drain, wallZ, problems);
+    ventTie = vent[0] ?? ventTie;
+  } else if (underWallPoint(input, ventTie)) {
     vent = buildVent(input, ventTie, wallZ, problems);
   } else {
     problems.push(problem(input, `${input.name} has no legal vent. The dry vent has to rise in the stud cavity, and this bay does not reach the wall.`));
@@ -247,8 +252,19 @@ function illegalVent(input: FixtureRouteInput, vent: Vec3[]): PlannerProblem | n
     const a = vent[i - 1];
     const b = vent[i];
     const vertical = Math.abs(b.x - a.x) < 0.45 && Math.abs(b.z - a.z) < 0.45;
+    const rise = Math.abs(b.y - a.y);
+    const steep = rise > 0.4 && rise + 0.15 >= Math.hypot(b.x - a.x, b.z - a.z);
     const low = Math.min(a.y, b.y);
-    if (!vertical && low < rim - 0.15) {
+    const midY = (a.y + b.y) / 2;
+    const joistTop = input.project.floor.topIn;
+    const joistBottom = joistTop - joistDepth(input.project.floor);
+    if (!vertical && !steep && low < rim - 0.15) {
+      if (midY < joistTop - 0.2 && midY > joistBottom) {
+        return problem(
+          input,
+          `${input.name}: the dry vent is flat in the joists, ${(rim - low).toFixed(1)}" below 6" over the flood rim. It has to stay at 45° or steeper until it reaches the wall.`,
+        );
+      }
       return problem(input, `${input.name}: the dry vent turns horizontal ${ (rim - low).toFixed(1) }" below 6" over the flood rim. Below that height the vent has to rise in the wall.`);
     }
     for (const point of [a, b]) {
@@ -256,10 +272,7 @@ function illegalVent(input: FixtureRouteInput, vent: Vec3[]): PlannerProblem | n
         return problem(input, `${input.name}: the vent leaves the stud cavity above the floor. Vent pipe stays in the wall.`);
       }
     }
-    const midY = (a.y + b.y) / 2;
-    const joistTop = input.project.floor.topIn;
-    const joistBottom = joistTop - 9;
-    if (!vertical && midY < joistTop - 0.2 && midY > joistBottom) {
+    if (!vertical && !steep && midY < joistTop - 0.2 && midY > joistBottom) {
       return problem(input, `${input.name}: a dry vent runs horizontally in the joists. The vent has to rise in the wall first.`);
     }
   }
@@ -797,15 +810,18 @@ function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, fa
     problems.push(...local);
     return { fixtureId: member.fixtureId, drain: clean(drain), vent: [], ventTie: last(drain), armFrom, omitTrap: false, washerBox, problems: local };
   }
-  const radius = PIPE_OD[member.drainSize] / 2;
-  const prefer = Math.sign(member.at.x - drainX) || 1;
-  const x = clearOfStud(member.project, member.at.x, radius, prefer);
   const stubY = Math.max(19, minHoleCenterY(member.project, member.drainSize));
   const roomZ = face + 1.25;
+  const x = entryClearOfStud(member, drainX, wallZ);
   const drain: Vec3[] = [];
   push(drain, v(x, stubY, roomZ));
   const armFrom = { ...drain[0] };
-  pushPlan45(drain, drainX, wallZ, member.project.slopeInPerFt);
+  const wood = member.project.wall.faceIn + wallThickness(member.project.wall);
+  const dir = Math.sign(drainX - x) || -1;
+  const leg = Math.abs(wood - wallZ);
+  if (roomZ > wood + 0.2) pushSlope(drain, x, wood, member.project.slopeInPerFt);
+  pushSlope(drain, x + dir * leg, wallZ, member.project.slopeInPerFt);
+  pushSlope(drain, drainX, wallZ, member.project.slopeInPerFt);
   const end = last(drain);
   drain[drain.length - 1] = v(drainX, end.y, wallZ);
   const guide = {
@@ -846,14 +862,45 @@ function cleanoutRun(project: Project, arm: SharedArm, face: number): Vec3[] {
   return [at, bend, top];
 }
 
-function clearOfStud(project: Project, x: number, radius: number, preferDir: number): number {
-  const centers = studCenters(project.wall);
+/**
+ * Pick an entry x within the fixture's flexibility so a 45 into the cavity
+ * misses the stud the marked center sits on. The centerline stays outside the stud.
+ */
+function entryClearOfStud(member: FixtureRouteInput, drainX: number, wallZ: number): number {
+  const nominal = member.at.x;
+  const flex = Math.max(0, member.flexIn ?? 0);
+  const wood = member.project.wall.faceIn + wallThickness(member.project.wall);
+  const dir = Math.sign(drainX - nominal) || -1;
+  const leg = Math.abs(wood - wallZ);
+  const centers = studCenters(member.project.wall);
   const half = 0.75;
-  const hit = centers.find((center) => Math.abs(x - center) < half + radius + 0.25);
-  if (hit === undefined) return x;
-  const bay = studBayAt(project, hit + preferDir * (half + radius + 1.2), radius);
-  if (!bay) return x + preferDir * (half + radius + 0.8);
-  return clamp(hit + preferDir * (half + radius + 0.7), bay.low, bay.high);
+  const misses = (x: number) => centers.every((center) => Math.abs(x - center) >= half + 0.25);
+  let chosen = nominal;
+  if (flex > 0.15) {
+    let found = false;
+    for (let step = 0; step <= flex + 0.01 && !found; step += 0.1) {
+      for (const sign of [1, -1]) {
+        const x = nominal + sign * step;
+        if (Math.abs(x - nominal) > flex + 0.02) continue;
+        if (misses(x) && misses(x + dir * leg)) {
+          chosen = x;
+          found = true;
+          break;
+        }
+      }
+    }
+  }
+  const shift = chosen - nominal;
+  if (Math.abs(shift) > 0.15) {
+    const shifts = member.project.routeChoices?.shifts ?? [];
+    if (!shifts.some((item) => item.name === member.name)) {
+      member.project.routeChoices = {
+        ...member.project.routeChoices,
+        shifts: [...shifts, { name: member.name, inches: shift, flexIn: flex }],
+      };
+    }
+  }
+  return chosen;
 }
 
 function studBayAt(project: Project, x: number, radius: number): { low: number; high: number } | null {
@@ -1152,6 +1199,25 @@ function routeTub(
   const seat = trapSeat(input);
   const from = v(drop.x, 0, drop.z);
   const target = tubTarget(input, from);
+  const join = input.project.routeOptions?.tubJoin ?? "auto";
+  if (join === "own-bay" || join === "upstream" || join === "other-side") {
+    const plan = layJoinedTub(from, target, join, wallZ);
+    input.project.routeChoices = { ...input.project.routeChoices, tubHeadingDeg: plan.heading, tubHeading: plan.label };
+    const built = elevateTub(input, drop, plan, seat);
+    noteTrapAim(input, plan.heading, plan.label, built.drain, built.armFrom);
+    let vent: Vec3[] = [];
+    let ventTie = v(from.x, built.armFrom.y, wallZ);
+    if (plan.vent) {
+      const onWall = built.drain.find((point) => Math.abs(point.z - wallZ) < 1.2) ?? built.armFrom;
+      ventTie = { ...onWall };
+      vent = buildVent(input, ventTie, wallZ, problems);
+    } else {
+      const buried = built.drain.find((point) => point.y < input.project.floor.topIn - 0.5) ?? built.armFrom;
+      vent = buildBayVent(input, built.drain, buried, wallZ, problems);
+      ventTie = vent[0] ?? buried;
+    }
+    return finish(input, built.drain, vent, ventTie, built.armFrom, problems, false);
+  }
   let best: { plan: TubPlan; score: number } | null = null;
   for (const heading of tubHeadings(input, from, target)) {
     const plan = layTubPlan(from, heading.deg, heading.label, target, wallZ);
@@ -1184,6 +1250,7 @@ function routeTub(
     );
   }
   const built = elevateTub(input, drop, plan, seat);
+  noteTrapAim(input, plan.heading, plan.label, built.drain, built.armFrom);
   const tie = plan.plan.find((point) => Math.abs(point.z - wallZ) < 1.2) ?? built.armFrom;
   const ventTie = v(tie.x, tie.y || built.armFrom.y, wallZ);
   const onDrain = built.drain.reduce<{ point: Vec3; gap: number } | null>((bestTie, point) => {
@@ -1321,12 +1388,111 @@ function scoreTub(input: FixtureRouteInput, plan: TubPlan, seat: TrapSeat, targe
   if (!plan.vent) score += 350;
   if (plan.turn > 112) score += 800;
   if (!input.allowJoist && planCrosses(input, plan.plan)) score += 1000;
+  const next = plan.plan[1];
+  if (next) score += aimBetween(plan.heading, fromToDeg(plan.plan[0], next)) * 0.35;
   return score;
 }
 
+function fromToDeg(from: Vec3, to: Vec3): number {
+  return (Math.atan2(to.z - from.z, to.x - from.x) * 180) / Math.PI;
+}
+
+function aimBetween(a: number, b: number): number {
+  return Math.abs((((a - b) % 360) + 540) % 360 - 180);
+}
+
+function noteTrapAim(input: FixtureRouteInput, heading: number, label: string, drain: Vec3[], armFrom: Vec3): void {
+  let armDeg = heading;
+  const start = drain.findIndex((point) => dist(point, armFrom) < 0.6);
+  if (start >= 0) {
+    for (let i = start + 1; i < drain.length; i++) {
+      if (Math.hypot(drain[i].x - drain[i - 1].x, drain[i].z - drain[i - 1].z) > 4) {
+        armDeg = fromToDeg(drain[i - 1], drain[i]);
+        break;
+      }
+    }
+  }
+  input.project.routeChoices = { ...input.project.routeChoices, trapAim: describeAim(heading, label, armDeg) };
+}
+
+function describeAim(heading: number, label: string, armDeg: number): string {
+  const delta = aimBetween(heading, armDeg);
+  const arm = Math.round(armDeg);
+  if (delta < 1) return `Trap outlet ${Math.round(heading)}° (${label}), the same direction as the drain run.`;
+  return `Trap outlet ${Math.round(heading)}° (${label}); the drain leaves at ${arm}°. ${Math.round(delta)}° between them.`;
+}
+
+/** Axis-only tub plan for a join that is not the router's own heading search. */
+function layJoinedTub(from: Vec3, target: Vec3, mode: "own-bay" | "upstream" | "other-side", wallZ: number): TubPlan {
+  const points: Vec3[] = [v(from.x, 0, from.z)];
+  const push = (x: number, z: number) => {
+    const here = points[points.length - 1];
+    if (Math.hypot(x - here.x, z - here.z) < 0.4) return;
+    points.push(v(x, 0, z));
+  };
+  if (mode === "upstream") {
+    push(from.x, wallZ);
+    push(target.x, wallZ);
+    push(target.x, target.z);
+  } else {
+    push(from.x, target.z);
+    push(target.x, target.z);
+  }
+  const label = mode === "own-bay" ? "in its own bay" : mode === "upstream" ? "upstream of the closet" : "from downstream of the closet";
+  let length = 0;
+  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+  return { plan: points, heading: mode === "upstream" ? 270 : 90, label, vent: points.some((point) => Math.abs(point.z - wallZ) < 1.2), turn: 90, length };
+}
+
+/** 45° off the closet bend, through the bay, then up the nearest wall cavity. */
+function buildClosetDryVent(input: FixtureRouteInput, drain: Vec3[], wallZ: number, problems: PlannerProblem[]): Vec3[] {
+  let bendI = 1;
+  for (let i = 1; i < drain.length; i++) {
+    const drop = Math.abs(drain[i].x - drain[i - 1].x) < 0.4 && Math.abs(drain[i].z - drain[i - 1].z) < 0.4 && drain[i].y < drain[i - 1].y - 0.5;
+    if (drop) {
+      bendI = i;
+      break;
+    }
+  }
+  const top = drain[Math.max(0, bendI - 1)];
+  const bend = drain[Math.min(bendI, drain.length - 1)];
+  const takeoff = v(bend.x, bend.y + Math.max(1, (top.y - bend.y) * 0.6), bend.z);
+  if (dist(takeoff, bend) > 0.35 && dist(takeoff, top) > 0.35) drain.splice(bendI, 0, takeoff);
+  return buildBayVent(input, drain, takeoff, wallZ, problems);
+}
+
+/** Rise at 45° toward the wall while the pipe is under the floor, then in the cavity. */
+function buildBayVent(input: FixtureRouteInput, _drain: Vec3[], from: Vec3, wallZ: number, problems: PlannerProblem[]): Vec3[] {
+  const floor = input.project.floor.topIn;
+  const dir = Math.sign(wallZ - from.z) || -1;
+  const run = Math.abs(wallZ - from.z);
+  const under = Math.max(0, floor - 0.35 - from.y);
+  const steep = Math.min(run, under);
+  const vent: Vec3[] = [{ ...from }];
+  if (steep > 0.4) vent.push(v(from.x, from.y + steep, from.z + dir * steep));
+  const atWall = v(from.x, last(vent).y, wallZ);
+  if (Math.abs(atWall.z - last(vent).z) > 0.4) vent.push(atWall);
+  const risen = buildVent(input, last(vent), wallZ, problems);
+  for (const point of risen.slice(1)) vent.push(point);
+  return vent;
+}
+
 function tubTarget(input: FixtureRouteInput, from: Vec3): Vec3 {
+  const mode = input.project.routeOptions?.tubJoin ?? "auto";
   const a = input.mainStart;
   const b = input.mainEnd;
+  const on = (z: number): Vec3 => {
+    const span = b.z - a.z;
+    const t = Math.abs(span) < 0.2 ? 0 : Math.max(0, Math.min(1, (z - a.z) / span));
+    return v(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  };
+  if (mode === "upstream") return { ...a };
+  if (mode === "own-bay") return on(Math.max(from.z, a.z));
+  if (mode === "other-side") {
+    const closet = input.project.fixtures.find((fixture) => fixture.kind === "water-closet");
+    const past = (closet?.ventTie.z ?? from.z) + 28;
+    return on(Math.max(past, a.z + 18));
+  }
   const flow = v(b.x - a.x, 0, b.z - a.z);
   let best = b;
   let bestLen = Infinity;
@@ -1386,6 +1552,87 @@ function headingName(deg: number): string {
     }
   }
   return `${best[1]} (${Math.round(wrapped)}°)`;
+}
+
+function wallPoint(project: Project, points: Vec3[], belowFloor: boolean): Vec3 | undefined {
+  const face = project.wall.faceIn;
+  const thick = wallThickness(project.wall);
+  const inWall = (point: Vec3) => point.z >= face - 0.5 && point.z <= face + thick + 0.8;
+  return points.find((point) => inWall(point) && (belowFloor ? point.y < project.floor.topIn + 1 : true));
+}
+
+/** Lav on the tub's wet vent, or the tub tied into the one wall stack. Runs before the search so the wet-vent move sees the new ends. */
+export function applyTopology(project: Project): void {
+  const group = project.routeOptions?.group ?? "auto";
+  if (group === "bath") attachLavToTub(project);
+  if (group === "one-stack") attachTubToStack(project);
+  creditWetVent(project);
+}
+
+/** The tub already ties into the closet drain, so that tie is the wet vent. Don't leave the closet marked unvented. */
+function creditWetVent(project: Project): void {
+  const join = project.routeOptions?.tubJoin;
+  if (join !== "own-bay" && join !== "upstream" && join !== "other-side") return;
+  if (project.routeOptions?.wcVent === "dry") return;
+  const wc = project.fixtures.find((fixture) => fixture.kind === "water-closet");
+  const tub = project.fixtures.find((fixture) => fixture.kind === "bathtub" || fixture.kind === "shower");
+  const wcRun = project.runs.find((run) => run.id === wc?.drainRunId);
+  const tubRun = project.runs.find((run) => run.id === tub?.drainRunId);
+  if (!wc || !tub || !wcRun || !tubRun || !tub.ventRunId) return;
+  let best: { point: Vec3; gap: number } | undefined;
+  for (const point of wcRun.points) {
+    for (const other of tubRun.points) {
+      const gap = Math.hypot(point.x - other.x, point.y - other.y, point.z - other.z);
+      if (gap < 2.5 && (!best || gap < best.gap)) best = { point, gap };
+    }
+  }
+  if (!best) return;
+  wc.ventRunId = tub.ventRunId;
+  wc.ventTie = { ...best.point };
+}
+
+function attachLavToTub(project: Project): void {
+  const lav = project.fixtures.find((fixture) => fixture.kind === "lavatory");
+  const tub = project.fixtures.find((fixture) => fixture.kind === "bathtub" || fixture.kind === "shower");
+  const lavRun = project.runs.find((run) => run.id === lav?.drainRunId);
+  const tubRun = project.runs.find((run) => run.id === tub?.drainRunId);
+  if (!lav || !tub || !lavRun || !tubRun) return;
+  const tubPoint = wallPoint(project, tubRun.points, true) ?? wallPoint(project, tubRun.points, false);
+  if (!tubPoint) return;
+  const arm = lavRun.points.filter((point) => point.y > project.floor.topIn);
+  const kept = arm.length >= 2 ? [...arm] : lavRun.points.slice(0, Math.min(2, lavRun.points.length));
+  const here = kept[kept.length - 1];
+  if (!here) return;
+  if (Math.abs(here.x - tubPoint.x) > 0.8 || Math.abs(here.z - tubPoint.z) > 0.8) {
+    const fall = (Math.hypot(tubPoint.x - here.x, tubPoint.z - here.z) / 12) * project.slopeInPerFt;
+    kept.push(v(tubPoint.x, here.y - fall, tubPoint.z));
+  }
+  kept.push({ ...tubPoint });
+  lavRun.points = kept;
+  if (tub.ventRunId) {
+    project.runs = project.runs.filter((run) => run.id !== lav.ventRunId);
+    lav.ventRunId = tub.ventRunId;
+    lav.ventTie = { ...tubPoint };
+  }
+}
+
+function attachTubToStack(project: Project): void {
+  const tub = project.fixtures.find((fixture) => fixture.kind === "bathtub" || fixture.kind === "shower");
+  const stack = project.runs.find((run) => run.name === "Shared drain");
+  const tubRun = project.runs.find((run) => run.id === tub?.drainRunId);
+  if (!tub || !stack || !tubRun) return;
+  const stackPoint = wallPoint(project, stack.points, true);
+  if (!stackPoint) return;
+  const idx = tubRun.points.findIndex((point) => point.z <= stackPoint.z + 1.2 && point.y < project.floor.topIn + 8);
+  const cut = idx >= 0 ? idx : Math.min(4, tubRun.points.length - 1);
+  const kept = tubRun.points.slice(0, cut + 1);
+  const here = kept[kept.length - 1];
+  if (Math.abs(here.x - stackPoint.x) > 0.8) {
+    const fall = (Math.abs(stackPoint.x - here.x) / 12) * project.slopeInPerFt;
+    kept.push(v(stackPoint.x, here.y - fall, here.z));
+  }
+  kept.push({ ...stackPoint });
+  tubRun.points = kept;
 }
 
 /** Put the cleanout on the finished horizontal. A low wall drain gets a wye and an eighth bend up to the access height. */

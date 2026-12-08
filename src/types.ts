@@ -87,6 +87,20 @@ export interface BlockSpec {
   box: Box;
 }
 
+/**
+ * One stud cut out for a pipe. The stud is gone between y0 and y1, a flat header
+ * sits on y1, and two short cripples stand under the opening.
+ */
+export interface StudReframe {
+  id: string;
+  /** Stud center along the wall, inches. */
+  at: number;
+  /** Bottom of the opening. The cripples stop here. */
+  y0: number;
+  /** Top of the opening. The header sits on this. */
+  y1: number;
+}
+
 /** Authored centerline. Drains flow from points[0] toward the stack. Vents start at the drain connection and run away from it. */
 export interface RunSpec {
   id: string;
@@ -235,6 +249,17 @@ export interface RouteOptions {
   cleanout?: "auto" | "stub" | "riser";
   /** Dry vent turns at the ceiling instead of 6" above the governing flood rim. */
   ventRise?: "low" | "ceiling";
+  /** "dry" gives the water closet its own riser off the closet bend instead of a wet vent. */
+  wcVent?: "auto" | "dry";
+  /**
+   * Where the tub drain meets the building drain.
+   * own-bay stays on the tub's x until it reaches the main.
+   * upstream joins the main ahead of the closet.
+   * other-side approaches the closet from downstream.
+   */
+  tubJoin?: "auto" | "own-bay" | "upstream" | "other-side";
+  /** bath: washer alone, lav on the tub's wet vent. one-stack: every fixture enters one wall stack. */
+  group?: "auto" | "bath" | "one-stack";
 }
 
 /** Where a below-floor trap sits relative to the joist, and how the bore sits in the depth. */
@@ -314,8 +339,18 @@ export interface Project {
   /** Moves the search kept, in the order it applied them. */
   routeMoves?: RouteMove[];
   routeOptions?: RouteOptions;
+  /** Studs the router cut so a pipe crosses the line without an over-limit bore. */
+  reframes?: StudReframe[];
   /** Choices the router made while laying out this project. */
-  routeChoices?: { tubHeadingDeg?: number; tubHeading?: string; cleanout?: "stub" | "riser" };
+  routeChoices?: {
+    tubHeadingDeg?: number;
+    tubHeading?: string;
+    cleanout?: "stub" | "riser";
+    /** Trap outlet versus the first trap-arm direction. */
+    trapAim?: string;
+    /** How far a fixture was slid along the wall, within its flexibility. */
+    shifts?: { name: string; inches: number; flexIn: number }[];
+  };
   trapMargins?: TrapMargin[];
   layout?: LayoutFacts;
 }

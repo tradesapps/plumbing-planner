@@ -30,6 +30,8 @@ const RED = 1000;
 const AMBER = 18;
 const BUMP = 450;
 const JOIST = 24;
+/** Above a nail-plated stud bore (one amber) and below a wall fur-out. */
+const REFRAME = 72;
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -212,6 +214,7 @@ export function scoreProject(project: Project, extras: PlannerProblem[]): number
     else if (problem.severity === "deviation") cost += AMBER;
   }
   cost += (project.bumpOuts?.length ?? 0) * BUMP;
+  cost += (project.reframes?.length ?? 0) * REFRAME;
   let blocked = 0;
   let stranded = 0;
   for (const run of project.runs) {
@@ -623,8 +626,11 @@ const wetVent: Move = {
   label: "Wet vent, UPC 908",
   variants(project, extras) {
     const out: MoveVariant[] = [];
+    const tubJoin = project.routeOptions?.tubJoin;
+    if (tubJoin === "upstream" || tubJoin === "own-bay" || tubJoin === "other-side") return out;
     for (const fixture of project.fixtures) {
       if (!wcNeedsVent(project, fixture)) continue;
+      if (project.routeOptions?.wcVent === "dry") continue;
       const wc = project.runs.find((run) => run.id === fixture.drainRunId);
       if (!wc || wc.points.length < 3) continue;
       const bend = bendIndex(wc.points);
@@ -1849,10 +1855,77 @@ const joinRiser: Move = {
   },
 };
 
-export const MOVES: Move[] = [wetVent, joinRiser, rollWithinBay, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove];
+/**
+ * Cut one stud where a horizontal pipe's bore is over the limit. A flat header
+ * and two cripples replace that segment so the pipe crosses the line in the opening.
+ * Dearer than a nail-plated bore, cheaper than furring the wall.
+ */
+const reframeStud: Move = {
+  id: "reframe-stud",
+  label: "Reframe a stud",
+  variants(project, extras) {
+    const out: MoveVariant[] = [];
+    let holes: { memberKind: string; status: string; notes: string[]; memberLabel: string; runId: string; center: Vec3; diameterIn: number }[] = [];
+    try {
+      holes = analyze(project).holes;
+    } catch {
+      return out;
+    }
+    const groups = new Map<number, { at: number; y0: number; y1: number }>();
+    for (const hole of holes) {
+      if (hole.memberKind !== "stud" || (hole.status !== "fail" && hole.status !== "deviation")) continue;
+      const over = hole.status === "fail" || hole.notes.some((note) => /60%|does not fit|5\/8|inside the/i.test(note));
+      if (!over) continue;
+      const run = project.runs.find((item) => item.id === hole.runId);
+      if (!run) continue;
+      const crosses = run.points.some((point, index) => {
+        if (index === 0) return false;
+        const prev = run.points[index - 1];
+        const flat = Math.abs(point.y - prev.y) < 2 && Math.abs(point.x - prev.x) > 1;
+        const atHole = Math.min(prev.y, point.y) - 1 <= hole.center.y && hole.center.y <= Math.max(prev.y, point.y) + 1;
+        return flat && atHole && Math.min(prev.x, point.x) - 1 <= hole.center.x && hole.center.x <= Math.max(prev.x, point.x) + 1;
+      });
+      if (!crosses) continue;
+      const marked = /@\s*(-?\d+(?:\.\d+)?)/.exec(hole.memberLabel);
+      const studAt = marked ? Number(marked[1]) : hole.center.x;
+      const key = Math.round(studAt);
+      if ((project.reframes ?? []).some((item) => Math.abs(item.at - studAt) < 0.8)) continue;
+      const radius = hole.diameterIn / 2;
+      const y0 = hole.center.y - radius - 0.35;
+      const y1 = hole.center.y + radius + 0.35;
+      const have = groups.get(key);
+      if (!have) groups.set(key, { at: studAt, y0, y1 });
+      else {
+        have.y0 = Math.min(have.y0, y0);
+        have.y1 = Math.max(have.y1, y1);
+      }
+    }
+    for (const [key, opening] of groups) {
+      const next = clone(project);
+      next.reframes = [...(next.reframes ?? []), { id: `reframe-${key}`, at: opening.at, y0: opening.y0, y1: opening.y1 }];
+      const message = `Reframe stud at x=${key}: header plus 2 cripples.`;
+      const deviation: PlannerProblem = { id: `reframe:${key}`, severity: "deviation", message, sectionId: "wall" };
+      out.push({
+        project: next,
+        extras: [...extras.filter((problem) => problem.id !== deviation.id), deviation],
+        why: `${message} The pipe crosses that stud line through the opening instead of a bore past the limit.`,
+      });
+    }
+    return out;
+  },
+};
+
+export const MOVES: Move[] = [wetVent, joinRiser, rollWithinBay, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove, reframeStud];
 
 /** Try every move, keep a variant only when it costs less, and stop when nothing improves. */
-export function searchMoves(project: Project, extras: PlannerProblem[]): PlannerProblem[] {
+export function searchMoves(project: Project, extras: PlannerProblem[], lockTopology = false): PlannerProblem[] {
+  // A topology generator already chose the pipes. Searching would trade that idea for any plan that merely scores lower.
+  if (lockTopology) {
+    project.routeMoves = [];
+    project.bumpOuts = planBumpOuts(project);
+    const kept = extras.filter((problem) => !/can't reach the stack without a joist penetration/i.test(problem.message));
+    return [...kept, ...bayBlockNotes(project)];
+  }
   let best = clone(project);
   let bestExtras = extras.slice();
   let bestCost = scoreProject(best, bestExtras);
@@ -1887,6 +1960,7 @@ export function searchMoves(project: Project, extras: PlannerProblem[]): Planner
   project.fixtures = best.fixtures;
   project.markers = best.markers;
   project.deviations = best.deviations;
+  project.reframes = best.reframes;
   project.routeMoves = chosen;
   project.bumpOuts = planBumpOuts(project);
   const kept = bestExtras.filter((problem) => !/can't reach the stack without a joist penetration/i.test(problem.message));

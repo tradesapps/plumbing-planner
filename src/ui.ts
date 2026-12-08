@@ -108,6 +108,12 @@ function overview(analysis: Analysis): HTMLElement {
 function holesSection(analysis: Analysis): HTMLElement {
   const wrap = el("div", "card");
   wrap.append(heading("Hole schedule"));
+  const choices = analysis.project.routeChoices;
+  for (const shift of choices?.shifts ?? []) {
+    const way = shift.inches > 0 ? "toward +X" : "toward -X";
+    wrap.append(note(`${shift.name} shifted ${Math.abs(shift.inches).toFixed(1)}" ${way} of the marked center (±${shift.flexIn.toFixed(0)}" allowed) so the arm enters between studs.`));
+  }
+  if (choices?.trapAim) wrap.append(note(choices.trapAim));
   wrap.append(
     note(
       "Diameter is the pipe OD plus 1/8 inch. Joist rows show the offset from mid-depth and the wood left at the top and bottom. Stud and plate rows show the offset across the member and the wood left at each face.",

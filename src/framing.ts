@@ -169,21 +169,53 @@ export function buildMembers(project: Project): Member[] {
 
   const studBottom = yPlate0 + plateThick;
   const studTop = studBottom + wall.studHeightIn;
+  const halfStud = stud.thicknessIn / 2;
   studCenters(wall).forEach((center, index) => {
-    const min = v(0, studBottom, 0);
-    const max = v(0, studTop, 0);
-    min[along] = center - stud.thicknessIn / 2;
-    max[along] = center + stud.thicknessIn / 2;
-    min[perp] = wall.faceIn;
-    max[perp] = wall.faceIn + stud.depthIn;
-    members.push(
-      member(`stud-${index + 1}`, "stud", `Stud ${index + 1} @ ${center}"`, box(min, max), {
-        engineered: false,
-        bearing: wall.bearing,
-        depthIn: stud.depthIn,
-        thicknessIn: stud.thicknessIn,
-      }),
-    );
+    const reframe = (project.reframes ?? []).find((item) => Math.abs(item.at - center) < 0.8);
+    const studBox = (id: string, label: string, y0: number, y1: number, x: number) => {
+      if (y1 - y0 < 0.4) return;
+      const min = v(0, y0, 0);
+      const max = v(0, y1, 0);
+      min[along] = x - halfStud;
+      max[along] = x + halfStud;
+      min[perp] = wall.faceIn;
+      max[perp] = wall.faceIn + stud.depthIn;
+      members.push(
+        member(id, "stud", label, box(min, max), {
+          engineered: false,
+          bearing: wall.bearing,
+          depthIn: stud.depthIn,
+          thicknessIn: stud.thicknessIn,
+        }),
+      );
+    };
+    if (!reframe) {
+      studBox(`stud-${index + 1}`, `Stud ${index + 1} @ ${center}"`, studBottom, studTop, center);
+      return;
+    }
+    const y0 = Math.max(studBottom, Math.min(reframe.y0, studTop));
+    const y1 = Math.max(y0, Math.min(reframe.y1, studTop));
+    const header = 1.5;
+    studBox(`cripple-${index + 1}-a`, `Cripple @ ${center}"`, studBottom, y0, center - halfStud);
+    studBox(`cripple-${index + 1}-b`, `Cripple @ ${center}"`, studBottom, y0, center + halfStud);
+    const headerMin = v(0, y1, 0);
+    const headerMax = v(0, Math.min(studTop, y1 + header), 0);
+    const reach = Math.max(wall.spacingIn, stud.thicknessIn);
+    headerMin[along] = center - reach;
+    headerMax[along] = center + reach;
+    headerMin[perp] = wall.faceIn;
+    headerMax[perp] = wall.faceIn + stud.depthIn;
+    if (headerMax.y - headerMin.y > 0.3) {
+      members.push(
+        member(`header-${index + 1}`, "blocking", `Header @ ${center}"`, box(headerMin, headerMax), {
+          engineered: false,
+          bearing: false,
+          depthIn: stud.depthIn,
+          thicknessIn: header,
+        }),
+      );
+    }
+    studBox(`stud-${index + 1}-above`, `Stud ${index + 1} above header @ ${center}"`, y1 + header, studTop, center);
   });
 
   for (let i = 0; i < 2; i++) {

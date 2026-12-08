@@ -66,6 +66,7 @@ export class Viewer {
   private floorOpacity = 0.28;
   private labelZ: number | undefined;
   private labelX: number | undefined;
+  private focusMode: "below" | "section" | "iso" | "joists" | null = null;
 
   constructor(private readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -95,6 +96,7 @@ export class Viewer {
   /** Frame one fixture's drain-to-vent path. below looks up through the joists, section looks along the bay, iso ghosts the floor. */
   focusFixture(fixtureId: string, mode: "below" | "section" | "iso"): void {
     this.focusId = fixtureId;
+    this.focusMode = mode;
     this.showJoists = true;
     this.floorOpacity = mode === "iso" ? 0.12 : mode === "below" ? 0.16 : 0.28;
     const anchor = this.anchor();
@@ -114,9 +116,6 @@ export class Viewer {
       y: (box.minY + box.maxY) / 2,
       z: (box.minZ + box.maxZ) / 2,
     };
-    const aspect = this.camera.aspect || 1.2;
-    const vFov = (this.camera.fov * Math.PI) / 180;
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     this.camera.up.set(0, 0, 1);
     if (mode === "below") {
       // Stay under the joist bottoms and look across one bay. A steeper look would line up with the camera's up axis.
@@ -133,20 +132,38 @@ export class Viewer {
       this.camera.position.copy(disp({ x: mid.x + 8, y: box.minY + 6, z: box.maxZ + Math.max(spanZ * 0.9, 72) }));
       this.controls.target.copy(disp({ x: mid.x, y: box.minY + spanY * 0.38, z: (box.minZ + mid.z) / 2 }));
     } else {
-      const spanX = Math.max(box.maxX - box.minX, 36);
-      const spanY = Math.max(box.maxY - box.minY, 36);
-      const spanZ = Math.max(box.maxZ - box.minZ, 36);
-      const dist = Math.max(spanX, spanZ) / (2 * Math.tan(hFov / 2));
-      const rise = Math.max(spanY / (2 * Math.tan(vFov / 2)), dist) * 1.2;
-      this.camera.position.copy(disp({ x: box.minX - rise * 0.72, y: mid.y + rise * 0.15, z: box.minZ - rise * 0.48 }));
-      this.controls.target.copy(disp(mid));
+      // Room side and a little below, off to one side, so the closet bend, the bay, and the vent riser sit in one frame. Studs are behind the pipe.
+      const spanZ = Math.max(box.maxZ - box.minZ, 48);
+      this.camera.position.copy(disp({ x: mid.x + 36, y: -14, z: mid.z + spanZ * 0.72 }));
+      this.controls.target.copy(disp({ x: mid.x, y: 8, z: mid.z }));
     }
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
+  /** Close-up from below of every joist the pipes actually bore. */
+  focusJoists(): void {
+    this.focusId = "joists";
+    this.focusMode = "joists";
+    this.showJoists = true;
+    this.floorOpacity = 0.1;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    const holes = (this.analysis?.holes ?? []).filter((hole) => hole.memberKind === "joist");
+    const box = holes.length
+      ? boxOf(holes.map((hole) => hole.center))
+      : { minX: 48, maxX: 110, minY: -8, maxY: -2, minZ: 0, maxZ: 40 };
+    const mid = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, z: (box.minZ + box.maxZ) / 2 };
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.copy(disp({ x: mid.x + 18, y: mid.y - 22, z: mid.z + 34 }));
+    this.controls.target.copy(disp(mid));
     this.camera.lookAt(this.controls.target);
     this.controls.update();
   }
 
   setPreset(preset: "room" | "under" | "side"): void {
     this.focusId = null;
+    this.focusMode = null;
     this.labelZ = undefined;
     this.labelX = undefined;
     this.showJoists = preset === "under";
@@ -223,6 +240,8 @@ export class Viewer {
       addFramingGrids(this.root, analysis);
     }
 
+    const focused = analysis.project.fixtures.find((fixture) => fixture.id === this.focusId);
+    const pathRuns = new Set([focused?.drainRunId, focused?.ventRunId].filter((id): id is string => !!id));
     for (const member of analysis.members) {
       if (member.kind === "subfloor") continue;
       if (this.focusId && !memberNearFocus(member.kind, member.box, this.labelX)) continue;
@@ -231,13 +250,33 @@ export class Viewer {
       const dx = max.x - min.x;
       const dy = max.y - min.y;
       const dz = max.z - min.z;
+      const onPath = (this.analysis?.holes ?? []).some(
+        (hole) => hole.memberId === member.id && (pathRuns.size === 0 || pathRuns.has(hole.runId)),
+      );
+      const bored = this.focusMode === "joists" && member.kind === "joist" && onPath;
+      const fade =
+        (this.focusMode === "iso" && (member.kind === "stud" || member.kind === "plate" || (member.kind === "joist" && !onPath))) ||
+        (this.focusMode === "joists" && !bored && member.kind !== "blocking");
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(dx, dz, dy),
-        new THREE.MeshStandardMaterial({ color: WOOD[member.kind], roughness: 0.82, metalness: 0.02 }),
+        new THREE.MeshStandardMaterial({
+          color: WOOD[member.kind],
+          roughness: 0.82,
+          metalness: 0.02,
+          transparent: fade,
+          opacity: fade ? 0.07 : 1,
+          depthWrite: !fade,
+        }),
       );
       const center = disp({ x: min.x + dx / 2, y: min.y + dy / 2, z: min.z + dz / 2 });
       mesh.position.copy(center);
       this.root.add(mesh);
+      if (member.label.startsWith("Header") || member.label.startsWith("Cripple")) {
+        const tag = sprite(member.label, "#fde68a", 8);
+        tag.position.copy(center);
+        tag.position.z += 6;
+        this.root.add(tag);
+      }
     }
 
     const slab = analysis.members.find((member) => member.kind === "subfloor");
@@ -296,6 +335,15 @@ export class Viewer {
     }
 
     drawNailPlates(this.root, analysis);
+
+    if (this.focusMode === "joists") {
+      for (const hole of analysis.holes) {
+        if (hole.memberKind !== "joist") continue;
+        const tag = sprite(`${hole.diameterIn.toFixed(2)}" hole  ${hole.edgeTopIn.toFixed(2)}" top  ${hole.edgeBottomIn.toFixed(2)}" bottom`, "#f8fafc", 6);
+        tag.position.copy(disp({ x: hole.center.x + 6, y: hole.center.y - 2.2, z: hole.center.z }));
+        this.root.add(tag);
+      }
+    }
 
     for (const hole of analysis.holes) {
       if (hole.memberKind === "subfloor") continue;
@@ -561,6 +609,15 @@ function addTriad(parent: THREE.Group, floorZ: number): void {
 
 function addJobMarks(parent: THREE.Group, analysis: Analysis): void {
   const project = analysis.project;
+  for (const shift of project.routeChoices?.shifts ?? []) {
+    const fixture = project.fixtures.find((item) => item.name === shift.name);
+    const at = project.runs.find((run) => run.id === fixture?.drainRunId)?.points[0];
+    if (!at) continue;
+    const tag = sprite(`${shift.name} ${shift.inches > 0 ? "+" : ""}${shift.inches.toFixed(1)}"`, "#e2e8f0", 9);
+    tag.position.copy(disp(at));
+    tag.position.z += 8;
+    parent.add(tag);
+  }
   for (const bump of project.bumpOuts ?? []) {
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(Math.max(bump.x1 - bump.x0, 0.4), Math.max(bump.z1 - bump.z0, 0.4), Math.max(bump.y1 - bump.y0, 0.4)),

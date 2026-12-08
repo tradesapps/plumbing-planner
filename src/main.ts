@@ -55,6 +55,7 @@ app.innerHTML = `
         <button type="button" data-focus="fixture-2" data-mode="below">WC below</button>
         <button type="button" data-focus="fixture-2" data-mode="section">WC section</button>
         <button type="button" data-focus="fixture-2" data-mode="iso">WC iso</button>
+        <button type="button" data-view="joists">Joist crossings</button>
         <label class="layouts">Alternatives <select id="layouts"><option value="">Router pick</option></select></label>
       </div>
       <div class="legend">
@@ -314,7 +315,8 @@ document.querySelector("#remote")?.addEventListener("click", async () => {
 viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => {
   button.addEventListener("click", () => {
     const view = button.dataset.view;
-    if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
+    if (view === "joists") viewer.focusJoists();
+    else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
   });
 });
 
@@ -358,6 +360,7 @@ if (fixtureName === "real" || fixtureName === "real-30") {
   if (params.get("shot") === "1") document.body.classList.add("shot");
   const applyView = () => {
     if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
+    else if (view === "joists") viewer.focusJoists();
     else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
     if (tab) panel.setTab(tab);
   };

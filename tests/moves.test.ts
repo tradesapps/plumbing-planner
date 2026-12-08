@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
 import { classifySegment } from "../src/envelope";
 import { buildJobProject, defaultJob, type JobInput } from "../src/job";
+import { searchMoves } from "../src/moves";
 import { collectProblems } from "../src/problems";
 import { constraintsSummary } from "../src/summaries";
 
@@ -133,5 +134,32 @@ describe("router moves", () => {
       expect(match?.severity, problem.message).toBe("fail");
     }
     expect(strictProblems.some((problem) => problem.severity === "deviation")).toBe(false);
+  });
+
+  it("reframes a stud when the bore does not fit, and draws a header plus two cripples", () => {
+    const built = buildJobProject(pair());
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    built.project.runs.push({
+      id: "fat-vent",
+      name: "Fat vent",
+      service: "vent",
+      size: 3,
+      points: [
+        { x: 40, y: 50, z: 1.75 },
+        { x: 88, y: 50, z: 1.75 },
+      ],
+    });
+    const problems = searchMoves(built.project, built.problems);
+    expect(built.project.reframes?.length).toBeGreaterThan(0);
+    expect(problems.some((problem) => /Reframe stud at x=\d+: header plus 2 cripples/.test(problem.message))).toBe(true);
+    const analysis = analyze(built.project);
+    expect(analysis.members.some((member) => member.label.startsWith("Header"))).toBe(true);
+    expect(analysis.members.filter((member) => member.label.startsWith("Cripple")).length).toBeGreaterThanOrEqual(2);
+    const reframed = new Set((built.project.reframes ?? []).map((item) => Math.round(item.at)));
+    const stillFailing = analysis.holes.filter(
+      (hole) => hole.runId === "fat-vent" && hole.memberKind === "stud" && hole.status === "fail" && reframed.has(Math.round(hole.center.x)),
+    );
+    expect(stillFailing).toHaveLength(0);
   });
 });

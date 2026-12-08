@@ -37,6 +37,13 @@ describe("Thomas real job", () => {
     expect(Math.max(...horizontal.map((point) => point.y))).toBeLessThan(60);
     const problems = collectProblems(built.project, loaded.analysis, built.problems);
     expect(problems.filter((problem) => problem.severity === "fail")).toHaveLength(0);
+    expect(built.project.reframes ?? []).toHaveLength(0);
+    expect(built.project.routeChoices?.trapAim ?? "").toMatch(/Trap outlet/);
+    const shifts = built.project.routeChoices?.shifts ?? [];
+    expect(shifts.some((shift) => /lavatory/i.test(shift.name) && Math.abs(shift.inches) <= shift.flexIn && Math.abs(shift.inches) > 0.15)).toBe(true);
+    expect(problems.some((problem) => /0\.14" from the face/.test(problem.message))).toBe(false);
+    const ventStuds = loaded.analysis.holes.filter((hole) => hole.runId === "fixture-4-vent" && hole.memberKind === "stud");
+    expect(ventStuds.every((hole) => hole.status !== "fail")).toBe(true);
   });
 
   it("keeps the trap above the joists at drainZ -5.5 as well", () => {
@@ -58,10 +65,14 @@ describe("Thomas real job", () => {
 
   it("returns structurally different alternatives", () => {
     const layouts = exploreLayouts(realJob());
-    expect(layouts.length).toBeGreaterThan(1);
+    expect(layouts.length).toBeGreaterThanOrEqual(4);
     const signatures = new Set(layouts.map((layout) => layout.signature));
     expect(signatures.size).toBe(layouts.length);
     expect(layouts[0].red).toBe(0);
     expect(layouts[0].summary.length).toBeGreaterThan(20);
+    expect(layouts.every((layout) => !/cleanout/i.test(layout.signature))).toBe(true);
+    expect(layouts.every((layout) => !/vent risers at x/i.test(layout.signature))).toBe(true);
+    const ideas = new Set(layouts.map((layout) => layout.summary.split("—")[0].trim()));
+    expect(ideas.size).toBe(layouts.length);
   });
 });

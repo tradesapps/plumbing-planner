@@ -238,6 +238,14 @@ function fixtureCard(fixture: FixtureInput, fixtures: FixtureInput[]): string {
             .join("")}
         </select>
       </label>
+      <label><span>Mount</span>
+        <select data-field="mount">
+          <option value="">Mount: by type</option>
+          <option value="vanity">Vanity, can shift</option>
+          <option value="wall">Wall-mount, fixed</option>
+        </select>
+      </label>
+      <label><span>Position flexibility ±</span><input data-field="flexIn" type="number" min="0" step="0.5" placeholder="3 vanity lav, 0 wall-mount" /> <small>inches along the wall. Blank uses the default.</small></label>
       <div class="trio">
         <label><span>X</span><input data-field="x" type="text" /><small data-hint="fixture:${fixture.id}:x"></small></label>
         <label><span>Y</span><input data-field="y" type="text" /><small data-hint="fixture:${fixture.id}:y"></small></label>
@@ -304,6 +312,8 @@ export function renderFixtures(root: HTMLElement, fixtures: FixtureInput[]): voi
     setText(card, "outlet", fixture.outlet ?? defaultOutlet(fixture.kind));
     setText(card, "joistPenetrations", fixture.joistPenetrations ?? "default");
     setText(card, "shareRiser", fixture.shareRiser ?? "auto");
+    setText(card, "mount", fixture.mount ?? "");
+    setText(card, "flexIn", fixture.flexIn ?? "");
     setText(card, "x", fixture.x);
     setText(card, "y", fixture.y);
     setText(card, "z", fixture.z);
@@ -469,6 +479,8 @@ export function readFixtures(root: HTMLElement): FixtureInput[] {
       outlet: outlet?.value === "floor" ? "floor" : "wall",
       joistPenetrations: joist?.value === "allow" || joist?.value === "deny" ? joist.value : "default",
       shareRiser: card.querySelector<HTMLSelectElement>('[data-field="shareRiser"]')?.value || "auto",
+      mount: card.querySelector<HTMLSelectElement>('[data-field="mount"]')?.value === "wall" ? "wall" : card.querySelector<HTMLSelectElement>('[data-field="mount"]')?.value === "vanity" ? "vanity" : undefined,
+      flexIn: card.querySelector<HTMLInputElement>('[data-field="flexIn"]')?.value || undefined,
       x: x?.value ?? "",
       y: y?.value ?? "",
       z: z?.value ?? "",
