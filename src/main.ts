@@ -56,6 +56,8 @@ app.innerHTML = `
         <button type="button" data-focus="fixture-2" data-mode="section">WC section</button>
         <button type="button" data-focus="fixture-2" data-mode="iso">WC iso</button>
         <button type="button" data-view="joists">Joist crossings</button>
+        <button type="button" data-view="clash" data-angle="front">Clash check</button>
+        <button type="button" data-view="clash" data-angle="side">Clash side</button>
         <label class="layouts">Alternatives <select id="layouts"><option value="">Router pick</option></select></label>
       </div>
       <div class="legend">
@@ -146,7 +148,7 @@ function fillLayouts(): void {
   layouts.forEach((layout, index) => {
     const option = document.createElement("option");
     option.value = String(index);
-    option.textContent = `${index === 0 ? "Router pick" : `Alt ${index}`}: ${layout.red} red, ${layout.amber} amber, cost ${Math.round(layout.cost)}. ${layout.summary}`;
+    option.textContent = `${index === 0 ? "Router pick" : `Alt ${index}`}: ${layout.red} red, ${layout.amber} amber, cost ${Math.round(layout.cost)}. ${layout.fact || layout.summary}`;
     layoutSelect.append(option);
   });
 }
@@ -316,6 +318,7 @@ viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => 
   button.addEventListener("click", () => {
     const view = button.dataset.view;
     if (view === "joists") viewer.focusJoists();
+    else if (view === "clash") viewer.focusClash(button.dataset.angle === "side" ? "side" : "front");
     else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
   });
 });
@@ -362,6 +365,7 @@ if (fixtureName === "real" || fixtureName === "real-30") {
     if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
     else if (view === "joists") viewer.focusJoists();
     else if (view === "spot") viewer.focusSpot();
+    else if (view === "clash") viewer.focusClash(params.get("angle") === "side" ? "side" : "front");
     else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
     if (tab) panel.setTab(tab);
   };

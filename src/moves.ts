@@ -2106,14 +2106,20 @@ const clearClash: Move = {
 export const MOVES: Move[] = [wetVent, joinRiser, rollWithinBay, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove, reframeStud, clearClash];
 
 /** Try every move, keep a variant only when it costs less, and stop when nothing improves. */
-export function searchMoves(project: Project, extras: PlannerProblem[], lockTopology = false): PlannerProblem[] {
-  // A topology generator already chose the pipes. Searching would trade that idea for any plan that merely scores lower.
-  if (lockTopology) {
+export function searchMoves(
+  project: Project,
+  extras: PlannerProblem[],
+  lockTopology = false,
+  keep?: (project: Project) => boolean,
+): PlannerProblem[] {
+  // A topology generator already chose the pipes. Without a keep() check, searching would trade that idea for any cheaper plan.
+  if (lockTopology && !keep) {
     project.routeMoves = [];
     project.bumpOuts = planBumpOuts(project);
     const kept = extras.filter((problem) => !/can't reach the stack without a joist penetration/i.test(problem.message));
     return [...kept, ...bayBlockNotes(project)];
   }
+  const moves = lockTopology ? MOVES.filter((move) => move.id !== "wet-vent" && move.id !== "join-riser") : MOVES;
   let best = clone(project);
   let bestExtras = extras.slice();
   let bestCost = scoreProject(best, bestExtras);
@@ -2122,7 +2128,7 @@ export function searchMoves(project: Project, extras: PlannerProblem[], lockTopo
     let winner: MoveVariant | undefined;
     let winnerMove: Move | undefined;
     let winnerCost = bestCost;
-    for (const move of MOVES) {
+    for (const move of moves) {
       let variants: MoveVariant[] = [];
       try {
         variants = move.variants(best, bestExtras);
@@ -2130,6 +2136,7 @@ export function searchMoves(project: Project, extras: PlannerProblem[], lockTopo
         variants = [];
       }
       for (const variant of variants) {
+        if (keep && !keep(variant.project)) continue;
         const cost = scoreProject(variant.project, variant.extras);
         if (cost + 0.5 < winnerCost) {
           winner = variant;

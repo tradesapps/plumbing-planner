@@ -1,7 +1,7 @@
 import { crossesJoist, joistClearBand } from "./envelope";
 import { hubOutsideDiameter, PIPE_OD } from "./data/fittings";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
-import { angleDeg, dist, dot, len, norm, sub, v } from "./geom";
+import { angleDeg, dist, dot, len, norm, segmentProximity, sub, v } from "./geom";
 import {
   cavityCenterZ,
   defaultOutlet,
@@ -1488,35 +1488,71 @@ function layJoinedTub(from: Vec3, target: Vec3, mode: "own-bay" | "upstream" | "
 
 /** 45° off the closet bend, through the bay, then up the nearest wall cavity. */
 function buildClosetDryVent(input: FixtureRouteInput, drain: Vec3[], wallZ: number, problems: PlannerProblem[]): Vec3[] {
-  let bendI = 1;
-  for (let i = 1; i < drain.length; i++) {
-    const drop = Math.abs(drain[i].x - drain[i - 1].x) < 0.4 && Math.abs(drain[i].z - drain[i - 1].z) < 0.4 && drain[i].y < drain[i - 1].y - 0.5;
-    if (drop) {
-      bendI = i;
-      break;
-    }
-  }
-  const top = drain[Math.max(0, bendI - 1)];
-  const bend = drain[Math.min(bendI, drain.length - 1)];
-  const takeoff = v(bend.x, bend.y + Math.max(1, (top.y - bend.y) * 0.6), bend.z);
-  if (dist(takeoff, bend) > 0.35 && dist(takeoff, top) > 0.35) drain.splice(bendI, 0, takeoff);
-  return buildBayVent(input, drain, takeoff, wallZ, problems);
+  return buildBayVent(input, drain, closetBend(drain), wallZ, problems);
 }
 
-/** Rise at 45° toward the wall while the pipe is under the floor, then in the cavity. */
+/** Rise at 45° toward the wall while the center stays in the joist bay, then in the cavity. A flat run in the joists is not drawn. */
 function buildBayVent(input: FixtureRouteInput, _drain: Vec3[], from: Vec3, wallZ: number, problems: PlannerProblem[]): Vec3[] {
-  const floor = input.project.floor.topIn;
+  const risen = riseInBay(input.project, from, wallZ, input.ventSize, input.name, _drain);
+  if (risen.note) problems.push(problem(input, risen.note));
+  const vent = risen.points;
+  const end = last(vent);
+  if (vent.length < 2 || Math.abs(end.z - wallZ) > 1.2) return vent;
+  const up = buildVent(input, end, wallZ, problems);
+  for (const point of up.slice(1)) vent.push(point);
+  return vent;
+}
+
+function closetBend(drain: Vec3[]): Vec3 {
+  for (let i = 1; i < drain.length; i++) {
+    const drop =
+      Math.abs(drain[i].x - drain[i - 1].x) < 0.4 &&
+      Math.abs(drain[i].z - drain[i - 1].z) < 0.4 &&
+      drain[i].y < drain[i - 1].y - 0.5;
+    if (drop) return { ...drain[i] };
+  }
+  return { ...drain[Math.min(1, drain.length - 1)] };
+}
+
+/**
+ * 45° toward the wall, stopping at the underside of the subfloor.
+ * The note is the geometry that keeps the 45 from arriving in the cavity.
+ */
+function riseInBay(
+  project: Project,
+  from: Vec3,
+  wallZ: number,
+  size: Nominal,
+  name: string,
+  host: Vec3[] = [],
+): { points: Vec3[]; note: string | null } {
   const dir = Math.sign(wallZ - from.z) || -1;
   const run = Math.abs(wallZ - from.z);
-  const under = Math.max(0, floor - 0.35 - from.y);
-  const steep = Math.min(run, under);
-  const vent: Vec3[] = [{ ...from }];
-  if (steep > 0.4) vent.push(v(from.x, from.y + steep, from.z + dir * steep));
-  const atWall = v(from.x, last(vent).y, wallZ);
-  if (Math.abs(atWall.z - last(vent).z) > 0.4) vent.push(atWall);
-  const risen = buildVent(input, last(vent), wallZ, problems);
-  for (const point of risen.slice(1)) vent.push(point);
-  return vent;
+  const radius = PIPE_OD[size] / 2;
+  const ceiling = project.floor.topIn - radius - 0.15;
+  const room = Math.max(0, ceiling - from.y);
+  const reach = Math.min(run, room);
+  const points: Vec3[] = [{ ...from }];
+  if (reach > 0.35) {
+    const angled = v(from.x, from.y + reach, from.z + dir * reach);
+    const ridesHost = host.some((_point, index) => {
+      if (index === 0) return false;
+      return segmentProximity(host[index - 1], host[index], angled, angled).gap < radius + 0.25;
+    });
+    // A 45 that stays inside the drain is not a takeoff. Rise straight up in the bay instead.
+    points.push(ridesHost ? v(from.x, from.y + reach, from.z) : angled);
+  }
+  const end = points[points.length - 1];
+  if (points.length >= 2 && Math.abs(end.z - wallZ) <= 1.2) return { points, note: null };
+  const short = Math.max(0, run - reach);
+  const depth = project.floor.topIn - from.y;
+  const bay = joistDepth(project.floor);
+  const note =
+    `${name}: the takeoff is ${depth.toFixed(1)}" below the underside of the subfloor and ${run.toFixed(1)}" from the wall cavity. ` +
+    `The joist bay is ${bay.toFixed(2)}" deep, and a ${size}" vent has ${room.toFixed(1)}" of rise before the pipe meets that underside. ` +
+    `A 45° climb covers ${reach.toFixed(1)}" and stops ${short.toFixed(1)}" short of the wall. ` +
+    `A steeper rise meets the floor sooner, and the vent is not laid flat in the joists.`;
+  return { points, note };
 }
 
 function tubTarget(input: FixtureRouteInput, from: Vec3): Vec3 {
@@ -1609,6 +1645,91 @@ export function applyTopology(project: Project): void {
   if (group === "bath") attachLavToTub(project);
   if (group === "one-stack") attachTubToStack(project);
   creditWetVent(project);
+  ensureClosetVent(project);
+}
+
+/** A topology that left the closet without a vent gets a wet tie when one is actually there, otherwise the 45° dry vent. */
+function ensureClosetVent(project: Project): void {
+  if (!project.routeOptions) return;
+  const wc = project.fixtures.find((fixture) => fixture.kind === "water-closet");
+  if (!wc || wc.ventRunId) return;
+  if (project.routeOptions.wcVent !== "dry" && creditNearbyVent(project, wc)) return;
+  const drain = project.runs.find((run) => run.id === wc.drainRunId);
+  if (!drain || drain.points.length < 2) return;
+  const bend = closetBend(drain.points);
+  const wallZ = cavityCenterZ(project, 2);
+  const risen = riseInBay(project, bend, wallZ, 2, wc.name);
+  const fail = (message: string) => {
+    project.deviations = [
+      ...(project.deviations ?? []),
+      { id: `${wc.id}:dry-vent`, severity: "fail" as const, fixtureId: wc.id, sectionId: "fixtures" as const, message },
+    ];
+  };
+  if (risen.points.length < 2) {
+    fail(risen.note ?? `${wc.name} has no legal vent. The dry vent cannot reach the wall at 45°.`);
+    return;
+  }
+  let points = risen.points.map((point) => ({ ...point }));
+  if (!risen.note) {
+    const topY = Math.max(wc.floodRimIn + 6, points[points.length - 1].y);
+    const top = v(points[points.length - 1].x, topY, points[points.length - 1].z);
+    if (top.y > points[points.length - 1].y + 0.3) points.push(top);
+    const air = project.runs.find((run) => run.id === "air-stack")?.points[0];
+    if (air && Math.abs(air.x - points[points.length - 1].x) > 0.4) points.push(v(air.x, points[points.length - 1].y, points[points.length - 1].z));
+  }
+  const id = `${wc.id}-vent`;
+  project.runs.push({
+    id,
+    name: `${wc.name} vent`,
+    service: "vent",
+    size: 2,
+    points,
+    search: {
+      mode: "vent-to-stack",
+      from: { ...points[0] },
+      joinY: points[0].y,
+      floodRimIn: wc.floodRimIn,
+      target: { ...points[points.length - 1] },
+      locked: true,
+    },
+  });
+  wc.ventRunId = id;
+  wc.ventTie = { ...points[0] };
+  if (risen.note) fail(risen.note);
+}
+
+/** Another fixture's drain actually meets the closet drain inside the trap-arm limit, so that fixture's vent is the closet's vent. */
+function creditNearbyVent(project: Project, wc: { id: string; drainRunId: string; ventRunId?: string; ventTie: Vec3 }): boolean {
+  const wcRun = project.runs.find((run) => run.id === wc.drainRunId);
+  if (!wcRun) return false;
+  let best: { ventRunId: string; point: Vec3; gap: number } | undefined;
+  for (const other of project.fixtures) {
+    if (other.id === wc.id || !other.ventRunId) continue;
+    const drain = project.runs.find((run) => run.id === other.drainRunId);
+    if (!drain) continue;
+    for (const point of wcRun.points) {
+      for (const at of drain.points) {
+        const gap = dist(point, at);
+        if (gap < 0.45 && (!best || gap < best.gap)) best = { ventRunId: other.ventRunId, point, gap };
+      }
+    }
+  }
+  if (!best) return false;
+  let walked = 0;
+  let length = 0;
+  let left = Infinity;
+  for (let i = 0; i < wcRun.points.length; i++) {
+    const gap = dist(wcRun.points[i], best.point);
+    if (gap < left) {
+      left = gap;
+      length = walked;
+    }
+    if (i + 1 < wcRun.points.length) walked += dist(wcRun.points[i], wcRun.points[i + 1]);
+  }
+  if (length > 72.5) return false;
+  wc.ventRunId = best.ventRunId;
+  wc.ventTie = { ...best.point };
+  return true;
 }
 
 /** The tub already ties into the closet drain, so that tie is the wet vent. Don't leave the closet marked unvented. */

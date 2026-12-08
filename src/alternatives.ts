@@ -1,6 +1,6 @@
 import { analyze } from "./analyze";
 import { buildJobProject, type JobInput } from "./job";
-import { scoreProject } from "./moves";
+import { scoreProject, searchMoves } from "./moves";
 import { collectProblems } from "./problems";
 import type { FixtureSpec, LayoutFacts, PlannerProblem, Project, RunSpec } from "./types";
 
@@ -11,6 +11,9 @@ export interface LayoutChoice {
   red: number;
   amber: number;
   cost: number;
+  clashes: number;
+  /** The one fact that makes this layout worse or better than the router's pick. */
+  fact: string;
   project: Project;
   problems: PlannerProblem[];
 }
@@ -24,12 +27,12 @@ function cloneJob(job: JobInput): JobInput {
   };
 }
 
-/** Each entry is a different plumbing idea. Cleanout style and vent-riser x are not generators. */
+/** Each entry is a different plumbing idea. Cleanout style and vent-riser x are not generators. Joist relief is not part of the idea. */
 const GENERATORS: { id: string; prepare: (job: JobInput) => JobInput }[] = [
   { id: "best", prepare: cloneJob },
-  { id: "wc-dry", prepare: (job) => ({ ...cloneJob(job), routeOptions: { wcVent: "dry" } }) },
-  { id: "tub-own-bay", prepare: (job) => ({ ...cloneJob(job), routeOptions: { tubJoin: "own-bay" } }) },
-  { id: "tub-downstream", prepare: (job) => ({ ...cloneJob(job), routeOptions: { tubJoin: "other-side", wcVent: "dry" } }) },
+  { id: "wc-dry", prepare: (job) => ({ ...cloneJob(job), routeOptions: { wcVent: "dry", joistRelief: true } }) },
+  { id: "tub-own-bay", prepare: (job) => ({ ...cloneJob(job), routeOptions: { tubJoin: "own-bay", joistRelief: true } }) },
+  { id: "tub-downstream", prepare: (job) => ({ ...cloneJob(job), routeOptions: { tubJoin: "other-side", wcVent: "dry", joistRelief: true } }) },
   {
     id: "bath-group",
     prepare: (job) => {
@@ -37,7 +40,7 @@ const GENERATORS: { id: string; prepare: (job: JobInput) => JobInput }[] = [
       next.fixtures = next.fixtures.map((fixture) =>
         fixture.kind === "clothes-washer" || fixture.kind === "lavatory" ? { ...fixture, shareRiser: "none" } : fixture,
       );
-      next.routeOptions = { group: "bath" };
+      next.routeOptions = { group: "bath", joistRelief: true };
       return next;
     },
   },
@@ -46,11 +49,12 @@ const GENERATORS: { id: string; prepare: (job: JobInput) => JobInput }[] = [
     prepare: (job) => {
       const next = cloneJob(job);
       next.fixtures = next.fixtures.map((fixture) => (fixture.kind === "lavatory" ? { ...fixture, outlet: "floor" } : fixture));
+      next.routeOptions = { joistRelief: true };
       return next;
     },
   },
-  { id: "one-stack", prepare: (job) => ({ ...cloneJob(job), routeOptions: { group: "one-stack" } }) },
-  { id: "separate", prepare: (job) => ({ ...cloneJob(job), routeOptions: { shareDrains: false } }) },
+  { id: "one-stack", prepare: (job) => ({ ...cloneJob(job), routeOptions: { group: "one-stack", joistRelief: true } }) },
+  { id: "separate", prepare: (job) => ({ ...cloneJob(job), routeOptions: { shareDrains: false, joistRelief: true } }) },
 ];
 
 /** The router's pick, then the best layout of each other structural signature. */
@@ -60,12 +64,18 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
     const next = generator.prepare(job);
     const result = buildJobProject(next);
     if (!result.ok) continue;
+    if (generator.id !== "best") {
+      const signature = layoutFacts(result.project).signature;
+      const fresh = result.problems.filter((problem) => !/cannot reach the main|can't reach the stack/i.test(problem.message));
+      result.problems = searchMoves(result.project, fresh, true, (project) => layoutFacts(project).signature === signature);
+    }
     const analysis = analyze(result.project);
     const problems = collectProblems(result.project, analysis, result.problems);
     const facts = layoutFacts(result.project);
     result.project.layout = facts;
     const red = problems.filter((problem) => problem.severity === "fail").length;
     const amber = problems.filter((problem) => problem.severity === "deviation").length;
+    const clashes = analysis.crossings.filter((crossing) => crossing.status === "fail").length;
     let cost = scoreProject(result.project, problems);
     if (cost >= 1e11) {
       let length = 0;
@@ -76,7 +86,8 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
           length += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
         }
       }
-      cost = red * 1000 + amber * 18 + length * 0.01;
+      const joists = analysis.holes.filter((hole) => hole.memberKind === "joist").length;
+      cost = red * 1000 + amber * 18 + clashes * 4000 + joists * 24 + length * 0.01;
     }
     const reason = problems.find((problem) => problem.severity === "fail")?.message ?? "";
     const short = reason.replace(/^[^:]+:\s*/, "");
@@ -87,9 +98,15 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
       red,
       amber,
       cost,
+      clashes,
+      fact: "",
       project: result.project,
       problems,
     });
+  }
+  const pick = built.find((choice) => choice.id === "best") ?? built[0];
+  if (pick) {
+    for (const choice of built) choice.fact = decidingFact(choice, pick);
   }
   const rank = (choice: LayoutChoice) => choice.red * 1e9 + choice.cost;
   const primary = built.find((choice) => choice.id === "best") ?? built[0];
@@ -118,6 +135,25 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
     rest.push(choice);
   }
   return [primary, ...rest];
+}
+
+function decidingFact(choice: LayoutChoice, pick: LayoutChoice): string {
+  if (choice.id === pick.id) return "The router's pick.";
+  const delta = Math.round(choice.cost - pick.cost);
+  const cost = delta >= 0 ? `Cost is ${delta} higher than the pick` : `Cost is ${-delta} lower than the pick`;
+  const lead = choice.problems.find((problem) => problem.severity === "fail");
+  const because = lead ? lead.message : choice.summary;
+  const holes = analyze(choice.project).holes.filter((hole) => hole.memberKind === "joist");
+  const bores = holes.length
+    ? ` Joist bores: ${holes
+        .map((hole) => {
+          const tone = hole.status === "fail" ? "red" : hole.status === "pass" ? "within the bore limit" : "amber";
+          return `${hole.memberLabel} ${hole.diameterIn.toFixed(2)}" ${tone}`;
+        })
+        .join("; ")}.`
+    : "";
+  const clashes = choice.clashes ? ` ${choice.clashes} pipe clash${choice.clashes === 1 ? "" : "es"}.` : " No pipe clashes.";
+  return `${because} ${cost}, ${choice.red} red, ${choice.amber} amber.${clashes}${bores}`;
 }
 
 function drainOf(project: Project, fixture: FixtureSpec | undefined): RunSpec | undefined {

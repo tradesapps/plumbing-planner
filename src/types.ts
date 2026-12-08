@@ -260,6 +260,8 @@ export interface RouteOptions {
   tubJoin?: "auto" | "own-bay" | "upstream" | "other-side";
   /** bath: washer alone, lav on the tub's wet vent. one-stack: every fixture enters one wall stack. */
   group?: "auto" | "bath" | "one-stack";
+  /** An alternative may bore joists when that is what makes its own idea reach. The pick keeps the plan's per-fixture flags. */
+  joistRelief?: boolean;
 }
 
 /** Where a below-floor trap sits relative to the joist, and how the bore sits in the depth. */

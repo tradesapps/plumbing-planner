@@ -14,6 +14,7 @@ export function defaultOutlet(kind: FixtureKind): DrainOutlet {
 }
 
 export function effectiveJoist(project: Project, choice: JoistChoice | undefined): boolean {
+  if (project.routeOptions?.joistRelief) return true;
   if (choice === "allow") return true;
   if (choice === "deny") return false;
   return project.constraints?.allowJoistPenetrations === true;

@@ -88,5 +88,24 @@ describe("Thomas real job", () => {
     expect(layouts.every((layout) => !/vent risers at x/i.test(layout.signature))).toBe(true);
     const ideas = new Set(layouts.map((layout) => layout.summary.split("—")[0].trim()));
     expect(ideas.size).toBe(layouts.length);
+    expect(layouts.every((layout) => layout.project.fixtures.some((fixture) => fixture.kind === "water-closet" && fixture.ventRunId))).toBe(true);
+    expect(new Set(layouts.map((layout) => Math.round(layout.cost))).size).toBe(layouts.length);
+    const gaps = loadedCrossings(realJob());
+    expect(Math.min(...gaps)).toBeGreaterThan(0.25);
   });
 });
+
+function loadedCrossings(job: JobInput): number[] {
+  const built = buildJobProject(job);
+  if (!built.ok) return [];
+  const analysis = analyze(built.project);
+  const lav = "fixture-1-drain";
+  const vent = built.project.runs.find((run) => run.id.endsWith("-vent-riser"))?.id;
+  const drop = built.project.runs.find((run) => run.name === "Shared drain")?.id;
+  return analysis.crossings
+    .filter((hit) => {
+      const ids = [hit.aRunId, hit.bRunId];
+      return (ids.includes(lav) && ids.includes(vent ?? "")) || (ids.includes(drop ?? "") && ids.includes(vent ?? ""));
+    })
+    .map((hit) => hit.surfaceClearanceIn);
+}

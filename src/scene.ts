@@ -66,7 +66,8 @@ export class Viewer {
   private floorOpacity = 0.28;
   private labelZ: number | undefined;
   private labelX: number | undefined;
-  private focusMode: "below" | "section" | "iso" | "joists" | null = null;
+  private focusMode: "below" | "section" | "iso" | "joists" | "clash" | null = null;
+  private hideLabels = false;
 
   constructor(private readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -97,6 +98,7 @@ export class Viewer {
   focusFixture(fixtureId: string, mode: "below" | "section" | "iso"): void {
     this.focusId = fixtureId;
     this.focusMode = mode;
+    this.hideLabels = false;
     this.showJoists = true;
     this.floorOpacity = mode === "iso" ? 0.12 : mode === "below" ? 0.16 : 0.28;
     const anchor = this.anchor();
@@ -148,6 +150,7 @@ export class Viewer {
   focusSpot(): void {
     this.focusId = null;
     this.focusMode = null;
+    this.hideLabels = false;
     this.showJoists = true;
     this.floorOpacity = 0.2;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -163,6 +166,7 @@ export class Viewer {
   focusJoists(): void {
     this.focusId = "joists";
     this.focusMode = "joists";
+    this.hideLabels = false;
     this.showJoists = true;
     this.floorOpacity = 0.1;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -179,9 +183,35 @@ export class Viewer {
     this.controls.update();
   }
 
+  /**
+   * Close-up of the lavatory bay with the numeric tags and axis labels off,
+   * and framing outside that bay faded. front looks in from the room; side looks along the wall.
+   */
+  focusClash(angle: "front" | "side" = "front"): void {
+    this.focusId = null;
+    this.focusMode = "clash";
+    this.hideLabels = true;
+    this.showJoists = true;
+    this.floorOpacity = 0.08;
+    const lav = this.analysis?.project.fixtures.find((fixture) => fixture.kind === "lavatory");
+    const drain = this.analysis?.project.runs.find((run) => run.id === lav?.drainRunId);
+    const x = drain?.points[0]?.x ?? 42;
+    this.labelX = x;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    this.camera.up.set(0, 0, 1);
+    const target = { x, y: 12, z: 2.4 };
+    const eye = angle === "side" ? { x: x - 38, y: 11, z: 16 } : { x: x + 16, y: 15, z: 36 };
+    this.camera.position.copy(disp(eye));
+    this.controls.target.copy(disp(target));
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
   setPreset(preset: "room" | "under" | "side"): void {
     this.focusId = null;
     this.focusMode = null;
+    this.hideLabels = false;
     this.labelZ = undefined;
     this.labelX = undefined;
     this.showJoists = preset === "under";
@@ -252,10 +282,12 @@ export class Viewer {
     this.analysis = analysis;
     this.root.clear();
     this.bounds = frameOf(analysis);
-    if (!this.focusId) {
+    if (!this.focusId && !this.hideLabels) {
       addPlanGrid(this.root, this.bounds);
       addTriad(this.root, this.bounds.floorZ);
       addFramingGrids(this.root, analysis);
+    } else if (!this.focusId && this.hideLabels) {
+      addPlanGrid(this.root, this.bounds, false);
     }
 
     const focused = analysis.project.fixtures.find((fixture) => fixture.id === this.focusId);
@@ -272,7 +304,9 @@ export class Viewer {
         (hole) => hole.memberId === member.id && (pathRuns.size === 0 || pathRuns.has(hole.runId)),
       );
       const bored = this.focusMode === "joists" && member.kind === "joist" && onPath;
+      const clashWindow = this.focusMode === "clash" && this.labelX !== undefined && (member.box.max.x < this.labelX - 22 || member.box.min.x > this.labelX + 28);
       const fade =
+        clashWindow ||
         (this.focusMode === "iso" && (member.kind === "stud" || member.kind === "plate" || (member.kind === "joist" && !onPath))) ||
         (this.focusMode === "joists" && !bored && member.kind !== "blocking");
       const mesh = new THREE.Mesh(
@@ -289,7 +323,7 @@ export class Viewer {
       const center = disp({ x: min.x + dx / 2, y: min.y + dy / 2, z: min.z + dz / 2 });
       mesh.position.copy(center);
       this.root.add(mesh);
-      if (member.label.startsWith("Header") || member.label.startsWith("Cripple")) {
+      if (!this.hideLabels && (member.label.startsWith("Header") || member.label.startsWith("Cripple"))) {
         const tag = sprite(member.label, "#fde68a", 8);
         tag.position.copy(center);
         tag.position.z += 6;
@@ -310,7 +344,7 @@ export class Viewer {
       this.root.add(sub);
     }
 
-    if (!this.focusId) addJobMarks(this.root, analysis);
+    if (!this.focusId && !this.hideLabels) addJobMarks(this.root, analysis);
 
     for (const ghost of analysis.ghosts) {
       const points = ghost.points.map((point) => disp(point));
@@ -323,7 +357,7 @@ export class Viewer {
     }
 
     const keep = this.focusRuns(analysis);
-    if (this.showJoists) addJoistNumbers(this.root, analysis, this.labelZ, this.labelX);
+    if (this.showJoists && !this.hideLabels) addJoistNumbers(this.root, analysis, this.labelZ, this.labelX);
     for (const run of analysis.built) {
       try {
         const radius = PIPE_OD[run.spec.size] / 2;
@@ -374,14 +408,25 @@ export class Viewer {
       this.root.add(mesh);
     }
 
+    if (!this.hideLabels) {
+      for (const hole of analysis.holes) {
+        if (hole.memberKind !== "joist") continue;
+        const tone = hole.status === "fail" ? "#fecaca" : hole.status === "pass" ? "#bbf7d0" : "#fde68a";
+        const word = hole.status === "fail" ? "red" : hole.status === "pass" ? "ok" : "amber";
+        const tag = sprite(`${hole.diameterIn.toFixed(2)}" ${word}`, tone, 6);
+        tag.position.copy(disp({ x: hole.center.x + 5, y: hole.center.y - 2, z: hole.center.z }));
+        this.root.add(tag);
+      }
+    }
+
     const tight = analysis.budgets.find((budget) => budget.runId === "washer-drain");
-    if (tight) {
+    if (!this.hideLabels && tight) {
       const label = sprite(`${tight.marginIn.toFixed(2)} in to spare`, "#f4b942");
       label.position.set(60, 8, -2);
       this.root.add(label);
     }
     const cross = analysis.crossings.find((item) => item.status !== "pass");
-    if (cross) {
+    if (!this.hideLabels && cross) {
       const mark = new THREE.Mesh(
         new THREE.SphereGeometry(1.6, 16, 12),
         new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x6b1158, roughness: 0.4 }),
@@ -547,7 +592,7 @@ function frameOf(analysis: Analysis): Frame {
   };
 }
 
-function addPlanGrid(parent: THREE.Group, frame: Frame): void {
+function addPlanGrid(parent: THREE.Group, frame: Frame, labels = true): void {
   const z = frame.floorZ;
   const minX = Math.floor(frame.minX / 12) * 12;
   const maxX = Math.ceil(frame.maxX / 12) * 12;
@@ -561,6 +606,7 @@ function addPlanGrid(parent: THREE.Group, frame: Frame): void {
     points.push(new THREE.Vector3(minX, y, z), new THREE.Vector3(maxX, y, z));
   }
   parent.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x7f9098 })));
+  if (!labels) return;
   for (let x = minX; x <= maxX + 1e-6; x += 12) {
     const label = footLabel(`${x / 12}`);
     label.position.set(x, minY - 16, z + 2);

@@ -75,6 +75,11 @@ body.shot .layout {
   grid-template-columns: 1fr;
 }
 
+body.shot .view-toolbar,
+body.shot .legend {
+  display: none;
+}
+
 .controls, .results {
   overflow: auto;
   background: var(--paper);
