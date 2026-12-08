@@ -1,7 +1,7 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
 import { applyTopology, designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
-import { searchMoves } from "./moves";
+import { clearPipeClashes, searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
 import { buildMembers, joistDepth, perpAxis, wallTopIn } from "./framing";
@@ -92,6 +92,13 @@ export interface JobInput {
   joistOffset: string;
   /** How far the floor reaches in +Y, in feet. */
   joistExtent: string;
+  /**
+   * Subfloor layers over the joists. Omitted means one layer.
+   * Fixture outlets, flanges, and trap heights are measured from the top of the finished subfloor.
+   */
+  subfloorLayers?: number;
+  /** Thickness of one subfloor layer, inches. Omitted means 0.75. */
+  subfloorLayerIn?: number;
   drainSize: Nominal;
   drainOrientation: "horizontal" | "vertical";
   drainX: string;
@@ -154,8 +161,17 @@ export function fixtureFlex(fixture: FixtureInput): number {
   return 0;
 }
 
-const SUBFLOOR_IN = 0.75;
+const DEFAULT_LAYER_IN = 0.75;
 const PLATES_IN = 4.5;
+
+/** Finished subfloor thickness. One 3/4" layer unless the job says otherwise. */
+export function subfloorThickness(job: Pick<JobInput, "subfloorLayers" | "subfloorLayerIn">): number {
+  const layers = Number(job.subfloorLayers);
+  const layer = Number(job.subfloorLayerIn);
+  const count = Number.isFinite(layers) && layers >= 1 ? Math.round(layers) : 1;
+  const each = Number.isFinite(layer) && layer > 0 ? layer : DEFAULT_LAYER_IN;
+  return count * each;
+}
 
 export function defaultJob(): JobInput {
   return {
@@ -171,6 +187,8 @@ export function defaultJob(): JobInput {
     joistSpacingIn: 16,
     joistOffset: "0",
     joistExtent: "12",
+    subfloorLayers: 1,
+    subfloorLayerIn: 0.75,
     drainSize: 3,
     drainOrientation: "vertical",
     drainX: "8",
@@ -272,7 +290,7 @@ export function buildJobProject(job: JobInput): JobBuild {
     slopeInPerFt: job.slopeInPerFt,
     holeClearanceIn: 0.125,
     pipeClearanceIn: 0.25,
-    subfloorIn: SUBFLOOR_IN,
+    subfloorIn: subfloorThickness(job),
     floor: {
       joistKind: job.joistKind,
       iJoistDepthIn: 11.875,
@@ -283,8 +301,9 @@ export function buildJobProject(job: JobInput): JobBuild {
       count: spaced.count,
       runStartIn: 0,
       runEndIn: parallel ? wallLengthIn : extentIn,
-      // Subfloor top stays at internal Y = 0, which is CAD Z = 0.
-      topIn: -SUBFLOOR_IN,
+      // Finished subfloor top stays at internal Y = 0 (CAD Z = 0).
+      // A thicker subfloor drops the joists, so outlets and traps sit higher above them.
+      topIn: -subfloorThickness(job),
     },
     wall: {
       studKind: job.studKind,
@@ -320,7 +339,7 @@ export function buildJobProject(job: JobInput): JobBuild {
   const ventPlan = cadToInternal({ xFt: ventX, yFt: ventY, zFt: 0 });
   const ventRadius = PIPE_OD[job.ventSize] / 2;
   const ventBand = joistClearBand(project, job.ventSize);
-  const ventBottom = ventBand ? ventBand.low : -SUBFLOOR_IN;
+  const ventBottom = ventBand ? ventBand.low : project.floor.topIn;
   const ventTop = wallTopIn(project) - ventRadius;
 
   let drainStart: Vec3;
@@ -688,6 +707,9 @@ export function buildJobProject(job: JobInput): JobBuild {
   const lockTopology = options?.wcVent === "dry" || (!!options?.tubJoin && options.tubJoin !== "auto") || (!!options?.group && options.group !== "auto");
   const searched = searchMoves(project, routeProblems, lockTopology);
   refreshCleanout(project);
+  clearPipeClashes(project);
+  refreshCleanout(project);
+  clearPipeClashes(project);
   project.trapMargins = measureTrapMargins(project);
   for (const margin of project.trapMargins) {
     if (margin.status !== "fail") continue;

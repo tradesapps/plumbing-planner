@@ -1,4 +1,4 @@
-import { holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
+import { holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow, socketDepth } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
 import { framingIssues, joistClearBand } from "./envelope";
 import { buildMembers, joistCenters, joistDepth, joistThickness, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
@@ -636,14 +636,15 @@ function metrics(
   };
 }
 
-export function findHoles(project: Project, members: Member[], segments: Segment[]): Hole[] {
+export function findHoles(project: Project, members: Member[], segments: Segment[], built: BuiltRun[] = []): Hole[] {
   const holes: Hole[] = [];
+  const byRun = new Map(built.map((run) => [run.spec.id, run]));
   for (const segment of segments) {
     for (const member of members) {
       const hit = segmentBox(segment.a, segment.b, member.box);
       if (!hit) continue;
-      const diameter = holeDiameter(segment.size, project.holeClearanceIn);
       const at = holeCenter(hit, member.box);
+      const diameter = openingDiameter(project, byRun.get(segment.runId), at, segment.size);
       const judgedMember = furredMember(project, member, at);
       const horizontal = Math.abs(segment.b.y - segment.a.y) <= Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z) + 0.2;
       const judged = assessHole(project, judgedMember, at, diameter, horizontal);
@@ -828,16 +829,67 @@ function inTrapBody(run: BuiltRun, point: Vec3): boolean {
   return plan <= spread + 0.5 && rise >= -0.5 && rise <= height + 0.5;
 }
 
-/** Hub outside diameter when the closest point is on a fitting's socket. The barrel otherwise. */
-function bodyRadius(run: BuiltRun, at: Vec3): number {
-  const barrel = PIPE_OD[run.spec.size] / 2;
-  // The socket is the hub. A bend's barrel, a socket-length further along, stays the pipe OD.
-  const onHub = run.fittings.some((fitting) => {
-    if (fitting.kind === "existing-hole" || fitting.catalogId === "existing-hole") return false;
-    if (fitting.kind === "p-trap" || fitting.catalogId === "p-trap") return false;
-    return dist(fitting.at, at) <= 0.85;
+/**
+ * How far from the fitting center the body is the hub, not the pipe barrel.
+ * That reach is the catalog leg (center to hub face). A point inside it is on the fitting.
+ */
+export function fittingReach(material: Material, size: Nominal, fitting: FittingUse): number {
+  if (fitting.kind === "existing-hole" || fitting.catalogId === "existing-hole") return 0;
+  if (fitting.kind === "p-trap" || fitting.catalogId === "p-trap") {
+    const row = sizeRow("p-trap", String(size), material);
+    const spread = row?.letters?.spread ?? 4;
+    const height = row?.letters?.height ?? 5;
+    return Math.max(spread, height) * 0.5;
+  }
+  const keys = [fitting.sizeLabel, String(size)];
+  let reach = 0;
+  for (const key of keys) {
+    const row = sizeRow(fitting.catalogId, key, material);
+    if (!row) continue;
+    reach = Math.max(reach, row.centerToEnd ?? 0, row.spigotToEnd ?? 0, row.branch ?? 0, row.run ?? 0, row.runUp ?? 0, row.runDown ?? 0);
+  }
+  if (reach > 0.4) return reach;
+  try {
+    return Math.max(0.85, socketDepth(size, material));
+  } catch {
+    return 0.85;
+  }
+}
+
+/**
+ * True when `at` sits on the hub, measured along the pipe.
+ * The catalog leg is the socket length on the centerline. A point a few inches
+ * off to the side of a fitting is the neighboring pipe, not this hub.
+ */
+export function pointOnHub(material: Material, run: BuiltRun, at: Vec3): boolean {
+  const points = run.spec.points;
+  if (points.length < 2) return false;
+  let onPipe = false;
+  for (let i = 1; i < points.length; i++) {
+    if (segmentProximity(points[i - 1], points[i], at, at).gap <= 0.6) {
+      onPipe = true;
+      break;
+    }
+  }
+  if (!onPipe) return false;
+  const atStation = alongChain(points, at);
+  return run.fittings.some((fitting) => {
+    const reach = fittingReach(material, run.spec.size, fitting);
+    if (reach <= 0) return false;
+    return Math.abs(atStation - alongChain(points, fitting.at)) <= reach + 0.15;
   });
-  return onHub ? hubOutsideDiameter(run.spec.size) / 2 : barrel;
+}
+
+/** Hub outside radius on a fitting, pipe outside radius on the barrel. */
+function bodyRadius(project: Project, run: BuiltRun, at: Vec3): number {
+  const barrel = PIPE_OD[run.spec.size] / 2;
+  return pointOnHub(project.material, run, at) ? hubOutsideDiameter(run.spec.size) / 2 : barrel;
+}
+
+/** Bored diameter. A hole at a fitting has to pass the hub, not the barrel. */
+export function openingDiameter(project: Project, run: BuiltRun | undefined, at: Vec3, size: Nominal): number {
+  if (run && pointOnHub(project.material, run, at)) return hubOutsideDiameter(size) + project.holeClearanceIn;
+  return holeDiameter(size, project.holeClearanceIn);
 }
 
 export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
@@ -864,8 +916,8 @@ export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
       ) {
         continue;
       }
-      const ra = bodyRadius(runA, prox.pointA);
-      const rb = bodyRadius(runB, prox.pointB);
+      const ra = bodyRadius(project, runA, prox.pointA);
+      const rb = bodyRadius(project, runB, prox.pointB);
       const surface = prox.gap - ra - rb;
       if (surface > 2.5) continue;
       const upper = prox.pointA.y >= prox.pointB.y ? a : b;
@@ -946,7 +998,7 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
   let low = joistBottom + radius + project.pipeClearanceIn;
   let limitedBy = "joist bay, from the underside of the subfloor to the bottom of the joist";
   if (runHoles.length > 0) {
-    const holeR = runHoles[0].diameterIn / 2;
+    const holeR = Math.max(...runHoles.map((hole) => hole.diameterIn)) / 2;
     const windowHigh = joistTop - 2 - holeR;
     const windowLow = joistBottom + 2 + holeR;
     high = Math.min(high, windowHigh);
@@ -1039,7 +1091,7 @@ function countJoistAndStudHoles(holes: Hole[]): number {
 
 export function evaluatePolyline(project: Project, spec: RunSpec, members: Member[]): RouteScore {
   const built = buildOne(project, spec);
-  const holes = findHoles(project, members, built.segments);
+  const holes = findHoles(project, members, built.segments, [built]);
   const framing = framingIssues(project, spec.points, spec.size, routeAnchors(project, spec)).length * 25;
   const fails = hardFailCount(holes, built.fittings, spec.service) + framing;
   return scoreRoute(countJoistAndStudHoles(holes), built.fittings.length, built.lengthIn, fails);

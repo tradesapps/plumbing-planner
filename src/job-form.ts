@@ -82,7 +82,10 @@ export function jobFormHtml(job: JobInput): string {
       </label>
       <label><span>Joist offset</span><input data-field="joistOffset" type="text" /><small data-hint="joistOffset"></small></label>
       <p class="note">First joist center from the origin, along X when the joists are perpendicular to the wall and along Y when they run parallel. 0 lines the joists up with the studs when the spacing matches. 4" is the sample's gap between the two grids.</p>
-      <label><span>Extent in +Y</span><input data-field="joistExtent" type="text" /><small data-hint="joistExtent"></small></label>`,
+      <label><span>Extent in +Y</span><input data-field="joistExtent" type="text" /><small data-hint="joistExtent"></small></label>
+      <label><span>Subfloor layers</span><input data-field="subfloorLayers" type="number" min="1" step="1" /></label>
+      <label><span>Layer thickness</span><input data-field="subfloorLayerIn" type="number" min="0.25" step="0.25" /> <small>inches, 0.75 is one sheet</small></label>
+      <p class="note">Outlets, flanges, and trap heights are measured from the top of the finished subfloor. Two 3/4" layers put that top 1-1/2" above the joists.</p>`,
     )}
     ${section(
       "drain",
@@ -267,6 +270,8 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "joistRun", job.joistRun);
   setText(root, "joistKind", job.joistKind);
   setText(root, "joistSpacingIn", String(job.joistSpacingIn));
+  setText(root, "subfloorLayers", String(job.subfloorLayers ?? 1));
+  setText(root, "subfloorLayerIn", String(job.subfloorLayerIn ?? 0.75));
   setText(root, "drainSize", String(job.drainSize));
   setText(root, "drainOrientation", job.drainOrientation);
   setText(root, "drainDir", job.drainDir);
@@ -342,6 +347,8 @@ export function readJobForm(root: HTMLElement): JobInput {
     joistSpacingIn: Number(text("joistSpacingIn")),
     joistOffset: text("joistOffset"),
     joistExtent: text("joistExtent"),
+    subfloorLayers: clampLayers(text("subfloorLayers")),
+    subfloorLayerIn: clampLayer(text("subfloorLayerIn")),
     drainSize: Number(text("drainSize")) as Nominal,
     drainOrientation: text("drainOrientation") as JobInput["drainOrientation"],
     drainX: text("drainX"),
@@ -461,6 +468,18 @@ function clampEdge(raw: string): number {
   const value = Number(raw);
   if (!Number.isFinite(value)) return 2;
   return Math.max(0.5, value);
+}
+
+function clampLayers(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 1) return 1;
+  return Math.round(value);
+}
+
+function clampLayer(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return 0.75;
+  return value;
 }
 
 export function readFixtures(root: HTMLElement): FixtureInput[] {

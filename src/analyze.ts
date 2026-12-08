@@ -6,7 +6,7 @@ import type { Analysis, Project } from "./types";
 export function analyze(project: Project): Analysis {
   const members = buildMembers(project);
   const built = activeRuns(project);
-  const holes = findHoles(project, members, built.flatMap((run) => run.segments));
+  const holes = findHoles(project, members, built.flatMap((run) => run.segments), built);
   for (const run of built) {
     const mine = holes.filter((hole) => hole.runId === run.spec.id && hole.memberKind !== "subfloor");
     const fails = mine.filter((hole) => hole.status === "fail").length;

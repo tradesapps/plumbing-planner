@@ -11,6 +11,8 @@
   "joistSpacingIn": 16,
   "joistOffset": "-5\"",
   "joistExtent": "12",
+  "subfloorLayers": 2,
+  "subfloorLayerIn": 0.75,
   "drainSize": 3,
   "drainOrientation": "horizontal",
   "drainX": "5.5",

@@ -14,11 +14,13 @@ import type { Project } from "./types";
  * of the stud bay between 112 and 128. The joist bay around x=120 is centered
  * at 124. Those grids are 4" apart on purpose.
  *
- * Washer bore window in a 2x10 for a 2.50" hole:
- *   high center = -0.75 - 2 - 1.25 = -4.00
- *   low center  = -10.00 + 2 + 1.25 = -6.75
- *   window = 2.75"
- * Run length 117.6" at 1/4 in/ft needs 2.45" of fall, so 0.30" remains.
+ * The first joist is 1.6" past the elbow, inside the hub. That hole is 3.00"
+ * (2" hub OD 2.875" plus 0.125" clearance), not the 2.50" barrel hole.
+ * Washer bore window in a 2x10 for that 3.00" hole:
+ *   high center = -0.75 - 2 - 1.50 = -4.25
+ *   low center  = -10.00 + 2 + 1.50 = -6.50
+ *   window = 2.25"
+ * Run length 117.6" at 1/4 in/ft needs 2.45" of fall, so the hub window is 0.20" short.
  */
 export const SAMPLE_PLAN_IN = 117.6;
 export const SAMPLE_FALL_IN = (SAMPLE_PLAN_IN / 12) * 0.25;

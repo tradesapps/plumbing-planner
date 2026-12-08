@@ -354,6 +354,11 @@ if (fixtureName === "real" || fixtureName === "real-30") {
   const response = await fetch(file);
   job = (await response.json()) as JobInput;
   if (params.get("drainZ")) job.drainZ = params.get("drainZ") ?? job.drainZ;
+  const subfloor = Number(params.get("subfloor"));
+  if (Number.isFinite(subfloor) && subfloor > 0) {
+    job.subfloorLayers = 1;
+    job.subfloorLayerIn = subfloor;
+  }
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
   show(mustProject(job));

@@ -1254,9 +1254,9 @@ function routeTub(
       ventTie = { ...onWall };
       vent = buildVent(input, ventTie, wallZ, problems);
     } else {
-      const buried = built.drain.find((point) => point.y < input.project.floor.topIn - 0.5) ?? built.armFrom;
-      vent = buildBayVent(input, built.drain, buried, wallZ, problems);
-      ventTie = vent[0] ?? buried;
+      const takeoff = armTakeoff(input, built.drain, built.armFrom);
+      vent = buildBayVent(input, built.drain, takeoff, wallZ, problems);
+      ventTie = vent[0] ?? takeoff;
     }
     return finish(input, built.drain, vent, ventTie, built.armFrom, problems, false);
   }
@@ -1503,6 +1503,20 @@ function buildBayVent(input: FixtureRouteInput, _drain: Vec3[], from: Vec3, wall
   return vent;
 }
 
+/** Take the dry vent off the trap arm, downstream of the U, so its hub is not inside the trap. */
+function armTakeoff(input: FixtureRouteInput, drain: Vec3[], armFrom: Vec3): Vec3 {
+  const start = drain.findIndex((point) => dist(point, armFrom) < 0.45);
+  const from = start >= 0 ? start : 0;
+  const belly = drain.reduce((low, point) => (point.y < low.y ? point : low), drain[0]);
+  const need = hubOutsideDiameter(input.drainSize) / 2 + PIPE_OD[input.ventSize] / 2 + input.project.pipeClearanceIn + 0.1;
+  for (let i = from; i < drain.length; i++) {
+    const point = drain[i];
+    if (point.y > input.project.floor.topIn - 0.3) continue;
+    if (Math.hypot(point.x - belly.x, point.y - belly.y, point.z - belly.z) >= need) return { ...point };
+  }
+  return { ...armFrom };
+}
+
 function closetBend(drain: Vec3[]): Vec3 {
   for (let i = 1; i < drain.length; i++) {
     const drop =
@@ -1549,6 +1563,7 @@ function riseInBay(
   const bay = joistDepth(project.floor);
   const note =
     `${name}: the takeoff is ${depth.toFixed(1)}" below the underside of the subfloor and ${run.toFixed(1)}" from the wall cavity. ` +
+    `The finished subfloor is ${project.subfloorIn.toFixed(2)}" and that underside is the joist top, so the extra layer is above the bay, not inside it. ` +
     `The joist bay is ${bay.toFixed(2)}" deep, and a ${size}" vent has ${room.toFixed(1)}" of rise before the pipe meets that underside. ` +
     `A 45° climb covers ${reach.toFixed(1)}" and stops ${short.toFixed(1)}" short of the wall. ` +
     `A steeper rise meets the floor sooner, and the vent is not laid flat in the joists.`;
@@ -1816,13 +1831,30 @@ export function refreshCleanout(project: Project): void {
       (other) => other && Math.abs(other.x - at.x) < 0.4 && Math.abs(other.z - at.z) < 0.4 && other.y > at.y + 1,
     );
   };
+  const hitsPipe = (at: Vec3, size: Nominal, hostId: string) => {
+    const top = v(at.x, access, at.z);
+    for (const run of project.runs) {
+      if (run.id === hostId || run.id.includes("cleanout")) continue;
+      for (let i = 1; i < run.points.length; i++) {
+        const prox = segmentProximity(at, top, run.points[i - 1], run.points[i]);
+        if (dist(prox.pointA, at) < 1 && dist(prox.pointB, at) < 1.2) continue;
+        const need = hubOutsideDiameter(size) / 2 + hubOutsideDiameter(run.size) / 2 + project.pipeClearanceIn;
+        if (prox.gap < need) return true;
+      }
+    }
+    return false;
+  };
+  let hostScore = Infinity;
   for (const run of project.runs) {
     if (run.service !== "drain" || run.id === "main-drain") continue;
     for (let i = 1; i < run.points.length - 1; i++) {
       const point = run.points[i];
       if (!inWall(point) || point.y > access - 12) continue;
       if (trapBottom(run.points, i) || stackAbove(run.points, i)) continue;
-      if (!host || point.y < host.points[atIndex].y) {
+      const blocked = hitsPipe(point, run.size, run.id);
+      const score = (blocked ? 1000 : 0) + point.y;
+      if (score < hostScore) {
+        hostScore = score;
         host = run;
         atIndex = i;
       }

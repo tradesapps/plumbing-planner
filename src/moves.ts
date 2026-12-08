@@ -2,7 +2,7 @@ import { analyze } from "./analyze";
 import { refreshCleanout } from "./fixture-route";
 import { PIPE_OD, hubOutsideDiameter, sizeRow } from "./data/fittings";
 import { classifySegment, crossesJoist, framingIssues } from "./envelope";
-import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
+import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
 import { angleDeg, dist, dot, len, lerp, norm, polylineLength, segmentProximity, sub, v } from "./geom";
 import { furringExtra, minHoleCenterY, planBumpOuts } from "./openings";
 import { collectProblems } from "./problems";
@@ -2083,6 +2083,165 @@ const reframeStud: Move = {
   },
 };
 
+function clashCount(project: Project): number {
+  return analyze(project).crossings.filter((crossing) => crossing.status === "fail").length;
+}
+
+function runIsVertical(run: RunSpec): boolean {
+  return run.points.every((point, index) => index === 0 || planLen(run.points[index - 1], point) < 0.45);
+}
+
+/** A 45° jog, then the rest on one axis. A square corner is wider than the fittings allow. */
+function bridgeAxis(from: Vec3, to: Vec3, slope: number): Vec3 | null {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const step = Math.min(Math.abs(dx), Math.abs(dz));
+  if (step < 0.8) return null;
+  const mid = v(from.x + Math.sign(dx) * step, from.y, from.z + Math.sign(dz) * step);
+  mid.y = from.y - (Math.hypot(step, step) / 12) * slope;
+  if (classifySegment(from, mid) === "diagonal" || classifySegment(mid, to) === "diagonal") return null;
+  return mid;
+}
+
+/**
+ * Slide the below-floor run off a parallel pipe, staying in the same joist bay.
+ * Entry and exit use an axis jog so the new line does not land on the pipe it is leaving.
+ */
+function offsetAside(project: Project, points: Vec3[], at: Vec3, dx: number): Vec3[] | null {
+  const floor = project.floor.topIn;
+  const centers = joistCenters(project.floor);
+  const half = joistThickness(project.floor) / 2 + 0.35;
+  const x1 = at.x + dx;
+  let inBay = false;
+  for (let i = 0; i < centers.length - 1; i++) {
+    const low = centers[i] + half;
+    const high = centers[i + 1] - half;
+    if (at.x >= low - 0.2 && at.x <= high + 0.2 && x1 >= low && x1 <= high) inBay = true;
+  }
+  if (!inBay) return null;
+  const onLine = points.map(
+    (point, index) =>
+      index > 0 && index < points.length - 1 && point.y < floor + 0.3 && Math.abs(point.x - at.x) < 1.6,
+  );
+  if (!onLine.some(Boolean)) return null;
+  const out: Vec3[] = [];
+  const slope = project.slopeInPerFt;
+  for (let i = 0; i < points.length; i++) {
+    const target = onLine[i] ? v(points[i].x + dx, points[i].y, points[i].z) : { ...points[i] };
+    const prev = out[out.length - 1];
+    if (prev && classifySegment(prev, target) === "diagonal") {
+      const mid = bridgeAxis(prev, target, slope);
+      if (!mid || dist(prev, mid) < 0.4) return null;
+      out.push(mid);
+      if (classifySegment(mid, target) === "diagonal") return null;
+    }
+    if (!out.length || dist(last(out), target) > 0.3) out.push(target);
+  }
+  if (badSegments(out) || climbs(out) || sharpTurns(out)) return null;
+  return dedupePoints(out);
+}
+
+/** Drop a below-floor run at the crossing. A vertical pop into a stack is not a climb. */
+function lowerNear(project: Project, runId: string, at: Vec3, drop: number): boolean {
+  const run = project.runs.find((item) => item.id === runId);
+  if (!run || drop < 0.05) return false;
+  const limit = project.floor.topIn - joistDepth(project.floor) + hubOutsideDiameter(run.size) / 2 + 0.2;
+  const chosen: number[] = [];
+  for (let i = 1; i < run.points.length; i++) {
+    const point = run.points[i];
+    if (point.y >= project.floor.topIn) continue;
+    if (Math.hypot(point.x - at.x, point.z - at.z) > 42) continue;
+    if (point.y - drop < limit) return false;
+    const next = run.points[i + 1];
+    if (next && Math.hypot(next.x - at.x, next.z - at.z) > 42 && planLen(point, next) > 1 && next.y + 0.25 > point.y - drop) continue;
+    chosen.push(i);
+  }
+  if (!chosen.length) return false;
+  for (const index of chosen) run.points[index].y -= drop;
+  return !badSegments(run.points) && !climbs(run.points);
+}
+
+/** Pull failing pipes apart. A branch that merely ends on its host is left alone. */
+/** A repair may not give a joist-forbidden run a bore it did not already have. */
+function addedJoistBore(before: Project, after: Project): boolean {
+  return after.runs.some((run) => {
+    if (!joistBlocked(after, run)) return false;
+    const prior = before.runs.find((item) => item.id === run.id);
+    return !prior || !joistBlocked(before, prior);
+  });
+}
+
+export function clearPipeClashes(project: Project): void {
+  for (let pass = 0; pass < 8; pass++) {
+    const hits = analyze(project).crossings.filter((crossing) => crossing.status === "fail");
+    if (!hits.length) return;
+    const hit = hits.reduce((best, item) => (item.surfaceClearanceIn < best.surfaceClearanceIn ? item : best));
+    const runA = project.runs.find((run) => run.id === hit.aRunId);
+    const runB = project.runs.find((run) => run.id === hit.bRunId);
+    if (!runA || !runB) return;
+    const need = project.pipeClearanceIn - hit.surfaceClearanceIn + 0.1;
+    if (need <= 0.05) return;
+    const before = hits.length;
+    const keep = (next: Project) => {
+      if (rejected(next) || clashCount(next) >= before || addedJoistBore(project, next)) return false;
+      project.runs = next.runs;
+      project.fixtures = next.fixtures;
+      project.deviations = next.deviations;
+      return true;
+    };
+    const vertical = [runA, runB].find((run) => runIsVertical(run));
+    const horizontal = vertical ? (vertical.id === runA.id ? runB : runA) : undefined;
+    if (vertical && horizontal) {
+      const spot = shiftVertical(project, vertical);
+      if (spot) {
+        const next = clone(project);
+        const moved = next.runs.find((run) => run.id === vertical.id);
+        if (moved) {
+          const from = { ...moved.points[0] };
+          for (const point of moved.points) point.x = spot.x;
+          for (const run of next.runs) {
+            if (run.id === moved.id) continue;
+            for (const point of run.points) {
+              if (dist(point, from) < 0.8) point.x = spot.x;
+            }
+          }
+          if (keep(next)) continue;
+        }
+      }
+      const dropped = clone(project);
+      if (lowerNear(dropped, horizontal.id, hit.point, need) && keep(dropped)) continue;
+    }
+    const drains = [runA, runB].filter((run) => run.service === "drain" && run.id !== "main-drain" && !runIsVertical(run));
+    if (drains.length) {
+      const floor = project.floor.topIn;
+      const onClash = (run: RunSpec) =>
+        run.points.some((point, index) => index > 0 && point.y < floor + 0.3 && Math.abs(point.x - hit.point.x) < 1.6);
+      const smaller = drains.reduce((a, b) => (a.size <= b.size ? a : b));
+      const lined = drains.filter(onClash);
+      const toShift = lined.includes(smaller) ? smaller : lined[0];
+      let shifted = false;
+      if (toShift) {
+        for (const dx of [need + 0.6, -(need + 0.6), need + 1.4, -(need + 1.4)]) {
+          const next = clone(project);
+          const run = next.runs.find((item) => item.id === toShift.id);
+          if (!run) continue;
+          const points = offsetAside(project, run.points, hit.point, dx);
+          if (!points) continue;
+          run.points = points;
+          if (keep(next)) {
+            shifted = true;
+            break;
+          }
+        }
+      }
+      if (shifted) continue;
+      const dropped = clone(project);
+      if (lowerNear(dropped, smaller.id, hit.point, need) && keep(dropped)) continue;
+    }
+    return;
+  }
+}
+
 const clearClash: Move = {
   id: "clear-clash",
   label: "Separate crossing pipes",
@@ -2091,8 +2250,9 @@ const clearClash: Move = {
     if (!before) return [];
     const next = clone(project);
     seatPassingVents(next);
+    clearPipeClashes(next);
     const after = analyze(next).crossings.filter((crossing) => crossing.status === "fail").length;
-    if (after >= before || rejected(next)) return [];
+    if (after >= before || rejected(next) || addedJoistBore(project, next)) return [];
     return [
       {
         project: next,
@@ -2158,6 +2318,42 @@ export function searchMoves(
   project.reframes = best.reframes;
   project.routeMoves = chosen;
   project.bumpOuts = planBumpOuts(project);
-  const kept = bestExtras.filter((problem) => !/can't reach the stack without a joist penetration/i.test(problem.message));
+  refitReframes(project);
+  const open = new Set((project.reframes ?? []).map((item) => `reframe:${Math.round(item.at)}`));
+  const kept = bestExtras.filter(
+    (problem) => !/can't reach the stack without a joist penetration/i.test(problem.message) && (!problem.id.startsWith("reframe:") || open.has(problem.id)),
+  );
   return [...kept, ...bayBlockNotes(project)];
+}
+
+/** Drop a reframe the later moves made unnecessary, and size the rest to the holes that remain. */
+function refitReframes(project: Project): void {
+  const saved = project.reframes ?? [];
+  if (!saved.length) return;
+  project.reframes = [];
+  let holes: { memberKind: string; status: string; notes: string[]; memberLabel: string; center: Vec3; diameterIn: number }[] = [];
+  try {
+    holes = analyze(project).holes;
+  } catch {
+    project.reframes = saved;
+    return;
+  }
+  const next = [];
+  for (const reframe of saved) {
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const hole of holes) {
+      if (hole.memberKind !== "stud") continue;
+      const marked = /@\s*(-?\d+(?:\.\d+)?)/.exec(hole.memberLabel);
+      const studAt = marked ? Number(marked[1]) : hole.center.x;
+      if (Math.abs(studAt - reframe.at) > 0.8) continue;
+      const over = hole.status === "fail" || hole.notes.some((note) => /60%|does not fit|5\/8|inside the/i.test(note));
+      if (!over) continue;
+      const radius = hole.diameterIn / 2;
+      y0 = Math.min(y0, hole.center.y - radius - 0.35);
+      y1 = Math.max(y1, hole.center.y + radius + 0.35);
+    }
+    if (y1 > y0) next.push({ ...reframe, y0, y1 });
+  }
+  project.reframes = next;
 }

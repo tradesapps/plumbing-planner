@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { exploreLayouts } from "../src/alternatives";
 import { analyze } from "../src/analyze";
-import { buildJobProject, type JobInput } from "../src/job";
+import { buildJobProject, defaultJob, subfloorThickness, type JobInput } from "../src/job";
 import { collectProblems } from "../src/problems";
 
 function realJob(name = "thomas-job-real.json"): JobInput {
@@ -51,7 +51,10 @@ describe("Thomas real job", () => {
     expect(pairFails(lav!.id, plateVent!.id)).toBe(false);
     expect(pairFails(lav!.id, drop!.id)).toBe(false);
     expect(pairFails(lav!.id, lav!.id)).toBe(false);
-    expect(built.project.reframes ?? []).toHaveLength(0);
+    // The quarter bend's hub is in the stud at x=64 and does not clear the plate. The stud is cut there.
+    const reframes = built.project.reframes ?? [];
+    expect(reframes.map((item) => Math.round(item.at))).toEqual([64]);
+    expect(reframes[0].y1 - reframes[0].y0).toBeLessThan(8);
     expect(built.project.routeChoices?.trapAim ?? "").toMatch(/Trap outlet/);
     const shifts = built.project.routeChoices?.shifts ?? [];
     expect(shifts.some((shift) => /lavatory/i.test(shift.name) && Math.abs(shift.inches) <= shift.flexIn && Math.abs(shift.inches) > 0.15)).toBe(true);
@@ -75,6 +78,22 @@ describe("Thomas real job", () => {
     if (!loaded) return;
     expect(loaded.holes.every((hole) => hole.runId === "fixture-4-drain")).toBe(true);
     expect(loaded.built.project.trapMargins?.every((margin) => margin.bottomMarginIn > 0)).toBe(true);
+  });
+
+  it("stays at 0 red with the 1.5 inch double subfloor", () => {
+    const job = realJob();
+    expect(subfloorThickness(job)).toBeCloseTo(1.5, 5);
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.project.subfloorIn).toBeCloseTo(1.5, 5);
+    expect(built.project.floor.topIn).toBeCloseTo(-1.5, 5);
+    const problems = collectProblems(built.project, analyze(built.project), built.problems);
+    expect(problems.filter((problem) => problem.severity === "fail")).toHaveLength(0);
+    const omitted = defaultJob();
+    delete omitted.subfloorLayers;
+    delete omitted.subfloorLayerIn;
+    expect(subfloorThickness(omitted)).toBeCloseTo(0.75, 5);
   });
 
   it("returns structurally different alternatives", () => {

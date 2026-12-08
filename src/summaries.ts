@@ -43,7 +43,16 @@ export function wallSummary(job: JobInput): string {
 
 export function joistSummary(job: JobInput): string {
   const dir = job.joistRun === "parallel" ? "parallel to the wall" : "perpendicular to the wall";
-  return `Floor joists: ${dir}, ${job.joistKind} @ ${job.joistSpacingIn}", offset ${offsetText(job.joistOffset)}, extent ${wholeOrFt(job.joistExtent)}`;
+  const layers = job.subfloorLayers ?? 1;
+  const layer = job.subfloorLayerIn ?? 0.75;
+  const total = layers * layer;
+  const subfloor = layers === 1 ? `${trimInches(layer)}" subfloor` : `${layers} × ${trimInches(layer)}" subfloor (${trimInches(total)}")`;
+  return `Floor joists: ${dir}, ${job.joistKind} @ ${job.joistSpacingIn}", offset ${offsetText(job.joistOffset)}, extent ${wholeOrFt(job.joistExtent)}, ${subfloor}`;
+}
+
+function trimInches(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000;
+  return String(rounded);
 }
 
 export function drainSummary(job: JobInput): string {

@@ -214,15 +214,17 @@ describe("pipe clashes", () => {
 describe("sample project", () => {
   const analysis = analyze(createSampleProject());
 
-  it("drops the washer 2.45 inches over 117.6 inches, with 0.30 inch of bore window left", () => {
+  it("drops the washer 2.45 inches over 117.6 inches, and the elbow hub leaves the bore window 0.20 inch short", () => {
     expect(SAMPLE_PLAN_IN).toBeCloseTo(117.6, 5);
     expect(SAMPLE_FALL_IN).toBeCloseTo(2.45, 5);
     const budget = analysis.budgets.find((item) => item.runId === "washer-drain");
     expect(budget).toBeTruthy();
     expect(budget!.actualFallIn).toBeCloseTo(2.45, 2);
     expect(budget!.requiredFallIn).toBeCloseTo(2.45, 2);
-    expect(budget!.marginIn).toBeCloseTo(0.3, 2);
-    expect(budget!.status).toBe("warn");
+    expect(budget!.marginIn).toBeCloseTo(-0.2, 2);
+    expect(budget!.status).toBe("fail");
+    const first = analysis.holes.find((hole) => hole.runId === "washer-drain" && hole.memberKind === "joist");
+    expect(first?.diameterIn).toBeCloseTo(3, 2);
   });
 
   it("shows the washer vent crossing the drain with a tight outside clearance", () => {
