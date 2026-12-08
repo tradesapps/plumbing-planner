@@ -751,6 +751,11 @@ export function designSharedGroup(members: FixtureRouteInput[]): SharedDesign {
     if (next) ventX = clamp((next.low + next.high) / 2, next.low, next.high);
   }
   const arms: SharedArm[] = sorted.map((member) => armToRiser(member, drainX, wallZ, face, problems));
+  // Slide the vent off the arms. A slide that crosses a joist is only taken when the
+  // drain is not allowed to bore and the main's bay can take the drop, so the run
+  // can be lifted above the plate instead of cutting across the floor.
+  const clearVent = ventClearOfArms(project, ventX, drainX, wallZ, radius, arms);
+  if (clearVent !== ventX && !joistBetween(project, ventX, clearVent)) ventX = clearVent;
   const tees = arms.map((arm) => last(arm.drain)).sort((a, b) => b.y - a.y);
   const stack: Vec3[] = [{ ...tees[0] }];
   for (const tee of tees.slice(1)) pushVert(stack, tee.y);
@@ -783,6 +788,43 @@ export function designSharedGroup(members: FixtureRouteInput[]): SharedDesign {
     if (!arms[0].problems.some((have) => have.message === item.message)) arms[0].problems.push(item);
   }
   return { id: `riser-${ids}`, stack: clean(stack), stackSize, vent: clean(vent), plateVent: clean(plateVent), ventSize, cleanout, arms, problems };
+}
+
+/** A riser at this x would pass through a wall arm. True when the arm's in-wall run covers x. */
+function armCoversX(arm: SharedArm, x: number, wallZ: number): boolean {
+  for (let i = 1; i < arm.drain.length; i++) {
+    const a = arm.drain[i - 1];
+    const b = arm.drain[i];
+    if (Math.abs(a.z - wallZ) > 1.4 && Math.abs(b.z - wallZ) > 1.4) continue;
+    const lo = Math.min(a.x, b.x);
+    const hi = Math.max(a.x, b.x);
+    if (x > lo + 0.8 && x < hi - 0.8 && Math.abs(b.y - a.y) < 8) return true;
+  }
+  return false;
+}
+
+/** True when a horizontal run from one x to the other would cut a joist. */
+function joistBetween(project: Project, fromX: number, toX: number): boolean {
+  const y = project.floor.topIn - 2;
+  const z = project.wall.faceIn + 1.75;
+  return crossesJoist(project, v(fromX, y, z), v(toX, y, z), 2);
+}
+
+/** Slide the plate-vent riser into a stud bay the fixture arms do not cross. */
+function ventClearOfArms(project: Project, ventX: number, drainX: number, wallZ: number, radius: number, arms: SharedArm[]): number {
+  const blocked = (x: number) => arms.some((arm) => armCoversX(arm, x, wallZ));
+  if (!blocked(ventX)) return ventX;
+  const spacing = project.wall.spacingIn;
+  for (const dir of [1, -1]) {
+    for (let step = 1; step <= 4; step++) {
+      const bay = studBayAt(project, drainX + dir * spacing * step, radius);
+      if (!bay) continue;
+      const candidate = clamp((bay.low + bay.high) / 2, bay.low, bay.high);
+      if (Math.abs(candidate - drainX) < 3) continue;
+      if (!blocked(candidate)) return candidate;
+    }
+  }
+  return ventX;
 }
 
 function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, face: number, problems: PlannerProblem[]): SharedArm {
@@ -1635,7 +1677,7 @@ function attachTubToStack(project: Project): void {
   tubRun.points = kept;
 }
 
-/** Put the cleanout on the finished horizontal. A low wall drain gets a wye and an eighth bend up to the access height. */
+/** Put the cleanout on the finished horizontal and rise straight up to the access height. A 45 along the arm climbs back through that arm. */
 export function refreshCleanout(project: Project): void {
   const access = project.constraints?.cleanoutAccessIn ?? 36;
   const asked = project.routeOptions?.cleanout ?? "auto";
@@ -1645,11 +1687,20 @@ export function refreshCleanout(project: Project): void {
   const inWall = (point: Vec3) => point.z >= face - 0.5 && point.z <= face + thick + 0.8 && point.y > project.floor.topIn + 1;
   let host: (typeof project.runs)[number] | undefined;
   let atIndex = -1;
+  const trapBottom = (points: Vec3[], index: number) =>
+    points[index].y < points[index - 1].y - 0.4 && points[index].y < points[index + 1].y - 0.4;
+  const stackAbove = (points: Vec3[], index: number) => {
+    const at = points[index];
+    return [points[index - 1], points[index + 1]].some(
+      (other) => other && Math.abs(other.x - at.x) < 0.4 && Math.abs(other.z - at.z) < 0.4 && other.y > at.y + 1,
+    );
+  };
   for (const run of project.runs) {
     if (run.service !== "drain" || run.id === "main-drain") continue;
     for (let i = 1; i < run.points.length - 1; i++) {
       const point = run.points[i];
       if (!inWall(point) || point.y > access - 12) continue;
+      if (trapBottom(run.points, i) || stackAbove(run.points, i)) continue;
       if (!host || point.y < host.points[atIndex].y) {
         host = run;
         atIndex = i;
@@ -1661,18 +1712,15 @@ export function refreshCleanout(project: Project): void {
     return;
   }
   const at = host.points[atIndex];
-  const prev = host.points[atIndex - 1];
-  const span = Math.max(Math.hypot(at.x - prev.x, at.z - prev.z), 0.2);
-  const leg = 3.5;
-  const bend = v(at.x + ((at.x - prev.x) / span) * leg, at.y + leg, at.z + ((at.z - prev.z) / span) * leg);
-  const top = v(bend.x, access, bend.z);
+  // Straight up from the arm. A 45 along the run climbs back through the trap arm.
+  const top = v(at.x, access, at.z);
   host.cleanoutAt = [top];
   project.runs.push({
     id: "cleanout-riser",
     name: "Cleanout",
     service: "drain",
     size: host.size,
-    points: [{ ...at }, bend, top],
+    points: [{ ...at }, top],
     omitTrap: true,
     search: { mode: "drain-to-stack", from: { ...at }, joinY: at.y, target: { ...top }, locked: true },
   });

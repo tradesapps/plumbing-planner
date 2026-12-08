@@ -1,4 +1,4 @@
-import { holeDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
+import { holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
 import { framingIssues, joistClearBand } from "./envelope";
 import { buildMembers, joistCenters, joistDepth, joistThickness, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
@@ -723,32 +723,160 @@ function flagCloseHoles(holes: Hole[]): void {
   }
 }
 
+interface Chain {
+  id: string;
+  runId: string;
+  service: Segment["service"];
+  size: Segment["size"];
+  a: Vec3;
+  b: Vec3;
+}
+
+/**
+ * Collinear pieces are one pipe. A vertex dropped where two pipes cross must not
+ * turn that pass-through into a joint.
+ */
+function mergedChains(built: BuiltRun[]): Chain[] {
+  const chains: Chain[] = [];
+  for (const run of built) {
+    const segs = run.segments;
+    let i = 0;
+    while (i < segs.length) {
+      let a = segs[i].a;
+      let b = segs[i].b;
+      let j = i + 1;
+      while (j < segs.length && dist(b, segs[j].a) <= 0.45) {
+        if (angleDeg(sub(b, a), sub(segs[j].b, segs[j].a)) >= 11) break;
+        b = segs[j].b;
+        j += 1;
+      }
+      if (dist(a, b) >= 0.2) {
+        chains.push({
+          id: `${run.spec.id}-c${i}`,
+          runId: run.spec.id,
+          service: run.spec.service,
+          size: run.spec.size,
+          a,
+          b,
+        });
+      }
+      i = Math.max(j, i + 1);
+    }
+  }
+  return chains;
+}
+
+/** Developed length to `at` along the piece of the polyline that is this chain, not the first place the point appears. */
+function stationOn(points: Vec3[], chain: Chain, at: Vec3): number {
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const step = dist(a, b);
+    const on =
+      segmentProximity(chain.a, chain.b, a, a).gap <= 0.5 && segmentProximity(chain.a, chain.b, b, b).gap <= 0.5;
+    if (on) {
+      const prox = segmentProximity(a, b, at, at);
+      if (prox.gap <= 0.5) return walked + Math.min(step, dist(a, prox.pointA));
+    }
+    walked += step;
+  }
+  return alongChain(points, at);
+}
+
+function alongChain(points: Vec3[], point: Vec3): number {
+  let walked = 0;
+  let best = 0;
+  let gap = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const step = dist(points[i - 1], points[i]);
+    const prox = segmentProximity(points[i - 1], points[i], point, point);
+    if (prox.gap < gap) {
+      gap = prox.gap;
+      best = walked + Math.min(step, dist(points[i - 1], prox.pointA));
+    }
+    walked += step;
+  }
+  return best;
+}
+
+function shareEnd(a: Chain, b: Chain): boolean {
+  return dist(a.a, b.a) < 0.45 || dist(a.a, b.b) < 0.45 || dist(a.b, b.a) < 0.45 || dist(a.b, b.b) < 0.45;
+}
+
+/** A branch that ends on its host, including one that stops at the barrel. Both centerlines continuing past is a pass-through. */
+function meetsAtJoint(a: Chain, b: Chain, pointA: Vec3, pointB: Vec3): boolean {
+  const endOn = (chain: Chain, other: Chain, at: Vec3) => {
+    const nearA = dist(at, chain.a) <= 0.55;
+    const nearB = dist(at, chain.b) <= 0.55;
+    if (!nearA && !nearB) return false;
+    const end = nearA && (!nearB || dist(at, chain.a) <= dist(at, chain.b)) ? chain.a : chain.b;
+    const host = PIPE_OD[other.size] / 2 + 0.45;
+    return segmentProximity(other.a, other.b, end, end).gap <= host;
+  };
+  return endOn(a, b, pointA) || endOn(b, a, pointB);
+}
+
+/** The two legs of one P-trap are the fitting, not two pipes occupying the same space. */
+function inTrapBody(run: BuiltRun, point: Vec3): boolean {
+  const trap = run.fittings.find((fitting) => fitting.kind === "p-trap" || fitting.catalogId === "p-trap");
+  if (!trap) return false;
+  const spread = run.spec.size >= 2 ? 4.75 : run.spec.size >= 1.5 ? 3 + 55 / 64 : 3.25;
+  const height = run.spec.size >= 2 ? 6 + 19 / 32 : 4 + 5 / 8;
+  const plan = Math.hypot(point.x - trap.at.x, point.z - trap.at.z);
+  const rise = point.y - trap.at.y;
+  return plan <= spread + 0.5 && rise >= -0.5 && rise <= height + 0.5;
+}
+
+/** Hub outside diameter when the closest point is on a fitting's socket. The barrel otherwise. */
+function bodyRadius(run: BuiltRun, at: Vec3): number {
+  const barrel = PIPE_OD[run.spec.size] / 2;
+  // The socket is the hub. A bend's barrel, a socket-length further along, stays the pipe OD.
+  const onHub = run.fittings.some((fitting) => {
+    if (fitting.kind === "existing-hole" || fitting.catalogId === "existing-hole") return false;
+    if (fitting.kind === "p-trap" || fitting.catalogId === "p-trap") return false;
+    return dist(fitting.at, at) <= 0.85;
+  });
+  return onHub ? hubOutsideDiameter(run.spec.size) / 2 : barrel;
+}
+
 export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
   const crossings: Crossing[] = [];
-  const segments = built.flatMap((run) => run.segments);
-  for (let i = 0; i < segments.length; i++) {
-    for (let j = i + 1; j < segments.length; j++) {
-      const a = segments[i];
-      const b = segments[j];
-      if (a.runId === b.runId) continue;
-      if (sharesEnd(a, b) || endpointLiesOn(a, b) || endpointLiesOn(b, a)) continue;
+  const chains = mergedChains(built);
+  const byId = new Map(built.map((run) => [run.spec.id, run]));
+  for (let i = 0; i < chains.length; i++) {
+    for (let j = i + 1; j < chains.length; j++) {
+      const a = chains[i];
+      const b = chains[j];
+      const same = a.runId === b.runId;
+      if (same && shareEnd(a, b)) continue;
       const prox = segmentProximity(a.a, a.b, b.a, b.b);
-      const ra = PIPE_OD[a.size] / 2;
-      const rb = PIPE_OD[b.size] / 2;
+      if (meetsAtJoint(a, b, prox.pointA, prox.pointB)) continue;
+      const runA = byId.get(a.runId);
+      const runB = byId.get(b.runId);
+      if (!runA || !runB) continue;
+      if (same && inTrapBody(runA, prox.pointA) && inTrapBody(runA, prox.pointB)) continue;
+      // The P-trap's own U is one fitting. Its developed length is the seal plus the spread, not a second pipe.
+      if (
+        same &&
+        Math.abs(stationOn(runA.spec.points, a, prox.pointA) - stationOn(runA.spec.points, b, prox.pointB)) <
+          (a.size >= 2 ? 8 : 6)
+      ) {
+        continue;
+      }
+      const ra = bodyRadius(runA, prox.pointA);
+      const rb = bodyRadius(runB, prox.pointB);
       const surface = prox.gap - ra - rb;
-      if (surface > 2.5 && !prox.parallel) continue;
-      if (prox.parallel && surface > 2.5) continue;
-      // Ignore pairs that merely pass far apart along a parallel run.
-      if (surface > project.pipeClearanceIn + 1 && prox.gap > ra + rb + 2) continue;
+      if (surface > 2.5) continue;
       const upper = prox.pointA.y >= prox.pointB.y ? a : b;
       let status: Crossing["status"] = "pass";
       let note = `Outsides clear by ${surface.toFixed(2)}".`;
-      if (surface < -0.05) {
+      if (surface < project.pipeClearanceIn - 1e-6) {
         status = "fail";
-        note = `Pipes overlap by ${(-surface).toFixed(2)}".`;
-      } else if (surface < project.pipeClearanceIn - 1e-6) {
-        status = "warn";
-        note = `${surface.toFixed(2)}" between the outsides. The layout allowance is ${project.pipeClearanceIn}".`;
+        note =
+          surface < -0.05
+            ? `Pipes overlap by ${(-surface).toFixed(2)}".`
+            : `${surface.toFixed(2)}" between the outsides. The pipes need ${project.pipeClearanceIn}" past the outside radii.`;
       } else if (surface < 0.5) {
         status = "warn";
         note = `${surface.toFixed(2)}" between the outsides. It clears the ${project.pipeClearanceIn}" allowance with little left.`;
@@ -769,16 +897,6 @@ export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
     }
   }
   return dedupeCrossings(crossings);
-}
-
-function sharesEnd(a: Segment, b: Segment): boolean {
-  return dist(a.a, b.a) < 0.4 || dist(a.a, b.b) < 0.4 || dist(a.b, b.a) < 0.4 || dist(a.b, b.b) < 0.4;
-}
-
-/** A branch that starts or ends inside another pipe is a joint, not a crossing. */
-function endpointLiesOn(segment: Segment, other: Segment): boolean {
-  const allowance = PIPE_OD[other.size] / 2 + 0.4;
-  return [segment.a, segment.b].some((end) => segmentProximity(other.a, other.b, end, end).gap < allowance);
 }
 
 function dedupeCrossings(items: Crossing[]): Crossing[] {

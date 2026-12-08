@@ -1,8 +1,9 @@
 import { analyze } from "./analyze";
-import { PIPE_OD, sizeRow } from "./data/fittings";
+import { refreshCleanout } from "./fixture-route";
+import { PIPE_OD, hubOutsideDiameter, sizeRow } from "./data/fittings";
 import { classifySegment, crossesJoist, framingIssues } from "./envelope";
 import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
-import { angleDeg, dist, dot, len, lerp, norm, segmentProximity, sub, v } from "./geom";
+import { angleDeg, dist, dot, len, lerp, norm, polylineLength, segmentProximity, sub, v } from "./geom";
 import { furringExtra, minHoleCenterY, planBumpOuts } from "./openings";
 import { collectProblems } from "./problems";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "./rules";
@@ -30,6 +31,8 @@ const RED = 1000;
 const AMBER = 18;
 const BUMP = 450;
 const JOIST = 24;
+/** On top of the red a clash already costs. A pass-through has to lose to a clear route. */
+const CLASH = 4000;
 /** Above a nail-plated stud bore (one amber) and below a wall fur-out. */
 const REFRAME = 72;
 
@@ -204,6 +207,8 @@ function rejected(project: Project): boolean {
 }
 
 export function scoreProject(project: Project, extras: PlannerProblem[]): number {
+  // The cleanout is rebuilt from the finished drains. A stale riser must not count as a clash.
+  refreshCleanout(project);
   if (rejected(project)) return 1e12;
   project.bumpOuts = planBumpOuts(project);
   const analysis = analyze(project);
@@ -213,6 +218,7 @@ export function scoreProject(project: Project, extras: PlannerProblem[]): number
     if (problem.severity === "fail") cost += RED;
     else if (problem.severity === "deviation") cost += AMBER;
   }
+  cost += analysis.crossings.filter((crossing) => crossing.status === "fail").length * CLASH;
   cost += (project.bumpOuts?.length ?? 0) * BUMP;
   cost += (project.reframes?.length ?? 0) * REFRAME;
   let blocked = 0;
@@ -651,6 +657,8 @@ const wetVent: Move = {
             const nextPartner = next.runs.find((run) => run.id === partner.id)!;
             nextPartner.points = nextPartner.points.slice(0, joined.endIndex + 1);
             const tie = insertTie(nextWc, joined.tie);
+            if (reachesDrain(project, partner) && !reachesDrain(next, nextPartner) && !reachesDrain(next, nextWc)) continue;
+            seatPassingVents(next);
             const wcFixture = next.fixtures.find((item) => item.id === fixture.id);
             if (wcFixture) {
               wcFixture.ventRunId = vent.id;
@@ -733,6 +741,8 @@ const wetVent: Move = {
           const arm = partnerFixture ? developed(nextPartner, partnerFixture.ventTie) : 0;
           const cap = UPC_TRAP_ARM.maxIn[nextPartner.size];
           if (partnerFixture && partnerFixture.kind !== "water-closet" && arm > cap + 0.5) continue;
+          if (reachesDrain(project, partner) && !reachesDrain(next, nextPartner) && !reachesDrain(next, nextWc)) continue;
+          seatPassingVents(next);
           next.markers = (next.markers ?? []).filter((marker) => marker.fixtureId !== fixture.id);
           const cleaned = extras.filter((problem) => !(problem.fixtureId === fixture.id && /no legal vent/i.test(problem.message)));
           const who = group.map((item) => item.name).join(", ") || partner.name;
@@ -1571,6 +1581,163 @@ function gatherInBay(project: Project, run: RunSpec): Vec3[] | null {
   return runToMain(project, points, run.size);
 }
 
+function openBay(project: Project, x: number, size: Nominal): boolean {
+  const radius = PIPE_OD[size] / 2;
+  const centers = studCenters(project.wall);
+  for (let i = 0; i < centers.length - 1; i++) {
+    const low = centers[i] + 0.75 + radius;
+    const high = centers[i + 1] - 0.75 - radius;
+    if (high <= low) continue;
+    if (x >= low - 0.05 && x <= high + 0.05) return true;
+  }
+  return false;
+}
+
+function dedupePoints(points: Vec3[]): Vec3[] {
+  const out: Vec3[] = [];
+  for (const point of points) {
+    if (!out.length || dist(last(out), point) > 0.3) out.push({ ...point });
+  }
+  return out;
+}
+
+/**
+ * A vent that rises off its own drain, then stands inside the next segment of that drain.
+ * Slide the rise, and the point it leaves from, away from that segment until the outsides clear.
+ */
+function spreadStackedTakeoff(project: Project): void {
+  const before = analyze(project).crossings.filter((crossing) => crossing.status === "fail").length;
+  if (!before) return;
+  for (const vent of project.runs) {
+    if (vent.service !== "vent" || vent.id === "air-stack" || vent.points.length < 2) continue;
+    const base = vent.points[0];
+    const up = vent.points[1];
+    if (Math.hypot(up.x - base.x, up.z - base.z) > 0.4 || up.y < base.y + 1) continue;
+    const drain = project.runs.find((run) => run.service === "drain" && run.points.some((point) => dist(point, base) < 0.4));
+    if (!drain) continue;
+    // The takeoff is a fitting, so the check uses the hub, not the barrel.
+    const need = hubOutsideDiameter(vent.size) / 2 + hubOutsideDiameter(drain.size) / 2 + project.pipeClearanceIn + 0.08;
+    let crowded: { gap: number; at: Vec3 } | null = null;
+    for (let j = 1; j < drain.points.length; j++) {
+      const a = drain.points[j - 1];
+      const b = drain.points[j];
+      if (dist(a, base) < 0.4 || dist(b, base) < 0.4) continue;
+      const prox = segmentProximity(base, up, a, b);
+      if (prox.gap >= need - 0.02) continue;
+      if (!crowded || prox.gap < crowded.gap) crowded = { gap: prox.gap, at: prox.pointB };
+    }
+    if (!crowded) continue;
+    const awayX = base.x - crowded.at.x;
+    const awayZ = base.z - crowded.at.z;
+    const awayLen = Math.hypot(awayX, awayZ);
+    if (awayLen < 0.2) continue;
+    const shift = need - crowded.gap + 0.05;
+    if (shift < 0.05 || shift > 2.5) continue;
+    const dx = (awayX / awayLen) * shift;
+    const dz = (awayZ / awayLen) * shift;
+    const plateX = base.x + dx;
+    if (!openBay(project, plateX, vent.size) || !clearOfJoists(project, plateX, vent.size)) continue;
+    const trial = clone(project);
+    const trialVent = trial.runs.find((run) => run.id === vent.id);
+    const trialDrain = trial.runs.find((run) => run.id === drain.id);
+    if (!trialVent || !trialDrain) continue;
+    const old = { ...base };
+    for (const point of trialVent.points) {
+      if (Math.hypot(point.x - old.x, point.z - old.z) <= 1.4) {
+        point.x += dx;
+        point.z += dz;
+      }
+    }
+    for (const point of trialDrain.points) {
+      if (dist(point, old) < 0.4) {
+        point.x += dx;
+        point.z += dz;
+      }
+    }
+    trialVent.points = dedupePoints(trialVent.points);
+    for (const fixture of trial.fixtures) {
+      if (dist(fixture.ventTie, old) < 0.4) fixture.ventTie = { ...fixture.ventTie, x: fixture.ventTie.x + dx, z: fixture.ventTie.z + dz };
+    }
+    if (trialVent.points.length < 2 || badSegments(trialVent.points) || badSegments(trialDrain.points) || ventMisplaced(trial, trialVent)) continue;
+    const after = analyze(trial).crossings.filter((crossing) => crossing.status === "fail").length;
+    if (after >= before || rejected(trial)) continue;
+    vent.points = trialVent.points.map((point) => ({ ...point }));
+    drain.points = trialDrain.points.map((point) => ({ ...point }));
+    for (const fixture of project.fixtures) {
+      const moved = trial.fixtures.find((item) => item.id === fixture.id);
+      if (moved) fixture.ventTie = { ...moved.ventTie };
+    }
+    return;
+  }
+}
+
+/**
+ * A vent that runs through a drain is a pass-through, not a takeoff.
+ * Keep the rise on the drain and swing the below-plate leg into the next clear inches of bay
+ * so the plate hole stays, and the two centerlines meet only at the takeoff.
+ */
+function seatPassingVents(project: Project): void {
+  spreadStackedTakeoff(project);
+  const before = analyze(project).crossings.filter((crossing) => crossing.status === "fail").length;
+  if (!before) return;
+  for (const vent of project.runs) {
+    if (vent.service !== "vent" || vent.id === "air-stack" || vent.points.length < 2) continue;
+    let host: RunSpec | undefined;
+    let at: Vec3 | undefined;
+    for (const drain of project.runs) {
+      if (drain.service !== "drain" || drain.points.length < 2) continue;
+      for (let i = 1; i < vent.points.length && !host; i++) {
+        for (let j = 1; j < drain.points.length; j++) {
+          const prox = segmentProximity(vent.points[i - 1], vent.points[i], drain.points[j - 1], drain.points[j]);
+          const need = PIPE_OD[vent.size] / 2 + PIPE_OD[drain.size] / 2 + project.pipeClearanceIn;
+          if (prox.gap > need) continue;
+          const ventPos = along(vent.points, prox.pointA);
+          const drainPos = along(drain.points, prox.pointB);
+          if (ventPos < 1 || polylineLength(vent.points) - ventPos < 1) continue;
+          if (drainPos < 1 || polylineLength(drain.points) - drainPos < 1) continue;
+          host = drain;
+          at = prox.pointB;
+          break;
+        }
+      }
+    }
+    if (!host || !at) continue;
+    const takeoff = closestOn(host.points, at);
+    const riseX = vent.points.find((point) => point.y > takeoff.y + 0.4)?.x ?? vent.points[0].x;
+    const startY = Math.min(...vent.points.map((point) => point.y));
+    const upper = vent.points.filter((point) => point.y > takeoff.y + 0.4).map((point) => ({ ...point }));
+    const plateTopY = project.floor.topIn + project.subfloorIn + 1.5;
+    // Stay above the plate, and keep the vertical's top a full hub-plus-clearance under the drain.
+    const kneeY = plateTopY + 0.2;
+    const dxMag = takeoff.y - kneeY;
+    if (dxMag < 2 || kneeY <= startY + 0.5) continue;
+    for (const dx of [dxMag, -dxMag]) {
+      const plateX = riseX + dx;
+      if (!openBay(project, plateX, vent.size) || !clearOfJoists(project, plateX, vent.size)) continue;
+      const points = dedupePoints([
+        v(plateX, startY, takeoff.z),
+        v(plateX, kneeY, takeoff.z),
+        { ...takeoff },
+        ...upper,
+      ]);
+      if (points.length < 3 || badSegments(points)) continue;
+      const trialVent = { ...vent, points };
+      if (ventMisplaced(project, trialVent)) continue;
+      const trial = clone(project);
+      const moved = trial.runs.find((run) => run.id === vent.id);
+      const trialHost = trial.runs.find((run) => run.id === host!.id);
+      if (!moved || !trialHost) continue;
+      moved.points = points.map((point) => ({ ...point }));
+      insertTie(trialHost, { ...takeoff });
+      const after = analyze(trial).crossings.filter((crossing) => crossing.status === "fail").length;
+      if (after >= before || rejected(trial)) continue;
+      vent.points = moved.points;
+      insertTie(host, { ...takeoff });
+      break;
+    }
+  }
+}
+
 const gatherAbovePlate: Move = {
   id: "gather-above-plate",
   label: "Gather above the plate",
@@ -1614,6 +1781,7 @@ const gatherAbovePlate: Move = {
         const main = next.runs.find((item) => item.id === "main-drain");
         if (main && (gathered || extended)) insertTie(main, last(candidate.points));
         if (gathered || extended) pinJoints(next, drain);
+        if (gathered || extended) seatPassingVents(next);
         const fixed = Boolean(gathered || extended) && reachesDrain(next, drain) && joistsCrossed(next, drain).length === 0;
         const cleaned = fixed ? clearReached(extras, project, run) : extras;
         out.push({ project: next, extras: cleaned, why: candidate.why });
@@ -1915,7 +2083,27 @@ const reframeStud: Move = {
   },
 };
 
-export const MOVES: Move[] = [wetVent, joinRiser, rollWithinBay, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove, reframeStud];
+const clearClash: Move = {
+  id: "clear-clash",
+  label: "Separate crossing pipes",
+  variants(project, extras) {
+    const before = analyze(project).crossings.filter((crossing) => crossing.status === "fail").length;
+    if (!before) return [];
+    const next = clone(project);
+    seatPassingVents(next);
+    const after = analyze(next).crossings.filter((crossing) => crossing.status === "fail").length;
+    if (after >= before || rejected(next)) return [];
+    return [
+      {
+        project: next,
+        extras,
+        why: "A pipe that ran through another pipe is taken off it instead. The outsides meet only at the fitting, with the pipe diameters and the layout gap between them everywhere else.",
+      },
+    ];
+  },
+};
+
+export const MOVES: Move[] = [wetVent, joinRiser, rollWithinBay, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove, reframeStud, clearClash];
 
 /** Try every move, keep a variant only when it costs less, and stop when nothing improves. */
 export function searchMoves(project: Project, extras: PlannerProblem[], lockTopology = false): PlannerProblem[] {
@@ -1959,7 +2147,7 @@ export function searchMoves(project: Project, extras: PlannerProblem[], lockTopo
   project.runs = best.runs;
   project.fixtures = best.fixtures;
   project.markers = best.markers;
-  project.deviations = best.deviations;
+  project.deviations = best.deviations ?? [];
   project.reframes = best.reframes;
   project.routeMoves = chosen;
   project.bumpOuts = planBumpOuts(project);

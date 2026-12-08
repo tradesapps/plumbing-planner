@@ -101,9 +101,9 @@ export function createSampleProject(): Project {
         size: 1.5,
         points: [
           v(tieX, tieY, zWall),
-          v(tieX, tieY + 2.4375, zWall),
-          v(tieX, tieY + 2.4375, 12),
-          v(tieX, tieY + 2.4375, zWall),
+          v(tieX, tieY + 2.7, zWall),
+          v(tieX, tieY + 2.7, 12),
+          v(tieX, tieY + 2.7, zWall),
           v(tieX, 48, zWall),
           v(stackX, 48, zWall),
           v(stackX, 48.5, zWall),

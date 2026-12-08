@@ -361,6 +361,7 @@ if (fixtureName === "real" || fixtureName === "real-30") {
   const applyView = () => {
     if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
     else if (view === "joists") viewer.focusJoists();
+    else if (view === "spot") viewer.focusSpot();
     else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
     if (tab) panel.setTab(tab);
   };

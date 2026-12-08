@@ -37,6 +37,20 @@ describe("Thomas real job", () => {
     expect(Math.max(...horizontal.map((point) => point.y))).toBeLessThan(60);
     const problems = collectProblems(built.project, loaded.analysis, built.problems);
     expect(problems.filter((problem) => problem.severity === "fail")).toHaveLength(0);
+    const clashes = loaded.analysis.crossings.filter((crossing) => crossing.status === "fail");
+    expect(clashes).toEqual([]);
+    const lav = built.project.runs.find((run) => run.id === "fixture-1-drain");
+    const plateVent = built.project.runs.find((run) => run.id.endsWith("-vent-riser"));
+    const drop = built.project.runs.find((run) => run.name === "Shared drain");
+    expect(lav && plateVent && drop).toBeTruthy();
+    const pairFails = (a: string, b: string) =>
+      clashes.some(
+        (crossing) =>
+          (crossing.aRunId === a && crossing.bRunId === b) || (crossing.aRunId === b && crossing.bRunId === a),
+      );
+    expect(pairFails(lav!.id, plateVent!.id)).toBe(false);
+    expect(pairFails(lav!.id, drop!.id)).toBe(false);
+    expect(pairFails(lav!.id, lav!.id)).toBe(false);
     expect(built.project.reframes ?? []).toHaveLength(0);
     expect(built.project.routeChoices?.trapAim ?? "").toMatch(/Trap outlet/);
     const shifts = built.project.routeChoices?.shifts ?? [];

@@ -141,6 +141,24 @@ export class Viewer {
     this.controls.update();
   }
 
+  /**
+   * Room-side close-up of the wall just above the plate, where a lavatory arm,
+   * the shared drain, and a vent riser share one bay.
+   */
+  focusSpot(): void {
+    this.focusId = null;
+    this.focusMode = null;
+    this.showJoists = true;
+    this.floorOpacity = 0.2;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.copy(disp({ x: 78, y: 16, z: 36 }));
+    this.controls.target.copy(disp({ x: 44, y: 12, z: 1.75 }));
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
   /** Close-up from below of every joist the pipes actually bore. */
   focusJoists(): void {
     this.focusId = "joists";

@@ -6,7 +6,7 @@ import { assessHole, dirClass, fittingVerdictShape, scoreValue } from "../src/ro
 import { dfuFor, evaluateRules, UPC_703_2, UPC_TRAP_ARM } from "../src/rules";
 import { createSampleProject, SAMPLE_FALL_IN, SAMPLE_PLAN_IN } from "../src/sample";
 import { v } from "../src/geom";
-import type { Member, Project } from "../src/types";
+import type { Member, Project, RunSpec } from "../src/types";
 
 describe("catalog geometry", () => {
   it("derives socket depth from the Charlotte coupling", () => {
@@ -145,6 +145,69 @@ describe("UPC tables used by the rules", () => {
     expect(slope?.status).toBe("fail");
     expect(slope?.section).toBe("UPC 708.1");
     expect(slope?.explainRequest.kind).toBe("dwv-rule");
+  });
+});
+
+function pipes(runs: RunSpec[]): Project {
+  const project = createSampleProject();
+  project.runs = runs;
+  project.fixtures = [];
+  return project;
+}
+
+function run(id: string, points: RunSpec["points"]): RunSpec {
+  return { id, name: id, service: "drain", size: 2, points };
+}
+
+describe("pipe clashes", () => {
+  it("fails two pipes that pass through each other, including a vertex dropped on the crossing", () => {
+    const straight = pipes([
+      run("arm", [v(0, 10, 1.75), v(40, 10, 1.75)]),
+      run("drop", [v(20, 0, 1.75), v(20, 40, 1.75)]),
+    ]);
+    const hit = analyze(straight).crossings.find((crossing) => crossing.status === "fail");
+    expect(hit).toBeTruthy();
+    expect(hit!.centerGapIn).toBeLessThan(0.05);
+    expect(hit!.point.x).toBeCloseTo(20, 1);
+    expect(hit!.point.y).toBeCloseTo(10, 1);
+
+    const spliced = pipes([
+      run("arm", [v(0, 10, 1.75), v(20, 10, 1.75), v(40, 10, 1.75)]),
+      run("drop", [v(20, 0, 1.75), v(20, 10, 1.75), v(20, 40, 1.75)]),
+    ]);
+    const through = analyze(spliced).crossings.filter((crossing) => crossing.status === "fail");
+    expect(through.length).toBeGreaterThan(0);
+    expect(through.some((crossing) => crossing.centerGapIn < 0.05)).toBe(true);
+  });
+
+  it("does not call a branch that ends on its host a clash", () => {
+    const joined = pipes([
+      run("host", [v(0, 10, 1.75), v(40, 10, 1.75)]),
+      run("branch", [v(20, 10, 1.75), v(20, 30, 1.75)]),
+    ]);
+    expect(analyze(joined).crossings.filter((crossing) => crossing.status === "fail")).toEqual([]);
+
+    const barrel = 2.375 / 2;
+    const onBarrel = pipes([
+      run("host", [v(0, 10, 1.75), v(40, 10, 1.75)]),
+      run("branch", [v(20, 10 + barrel, 1.75), v(20, 30, 1.75)]),
+    ]);
+    expect(analyze(onBarrel).crossings.filter((crossing) => crossing.status === "fail")).toEqual([]);
+  });
+
+  it("fails a trap arm that keeps going and crosses its own drop", () => {
+    const loop = pipes([
+      run("lav", [
+        v(10, 18, 1.75),
+        v(40, 18, 1.75),
+        v(40, 6, 1.75),
+        v(20, 6, 1.75),
+        v(20, 24, 1.75),
+      ]),
+    ]);
+    const hits = analyze(loop).crossings.filter((crossing) => crossing.status === "fail");
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((crossing) => crossing.aRunId === "lav" && crossing.bRunId === "lav")).toBe(true);
   });
 });
 
