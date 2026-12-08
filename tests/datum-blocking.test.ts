@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
 import { buildJobProject, type JobInput } from "../src/job";
 import { scoreProject, searchMoves } from "../src/moves";
+import { subfloorCrossings } from "../src/openings";
+import { collectProblems } from "../src/problems";
 import {
   activeObstacles,
   barrelRadius,
@@ -192,5 +194,16 @@ describe("joist datum and mid-span blocking", () => {
     const lower = built(atThickness("thomas-job-real-main-lower.json", 1.5));
     expect(lower.project.obstacles?.some((item) => item.removed)).toBe(false);
     expect(tie(lower.project).margin).toBeCloseTo(0, 1);
+  });
+
+  it("counts the catalog hub face inside the subfloor as one closet hole", () => {
+    const lower = built(atThickness("thomas-job-real-main-lower.json", 1.5));
+    const problems = collectProblems(lower.project, lower.analysis, lower.problems);
+    const red = problems.filter((problem) => problem.severity === "fail");
+    expect(red.map((problem) => problem.message)).toEqual([]);
+    const crossings = subfloorCrossings(lower.project).filter((crossing) => crossing.runId === "fixture-2-drain");
+    expect(crossings).toHaveLength(1);
+    const sheet = lower.analysis.holes.filter((hole) => hole.memberKind === "subfloor" && hole.runId === "fixture-2-drain");
+    expect(sheet).toHaveLength(1);
   });
 });

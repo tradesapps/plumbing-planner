@@ -17,6 +17,7 @@ import {
   segmentProximity,
   sub,
 } from "./geom";
+import { mergeBores } from "./openings";
 import { subfloorTopIn } from "./units";
 import type {
   Box,
@@ -697,8 +698,20 @@ export function findHoles(project: Project, members: Member[], segments: Segment
       });
     }
   }
-  flagCloseHoles(holes);
-  return holes;
+  const merged = mergeBores(
+    project,
+    holes.map((hole) => ({ ...hole, member: hole.memberId, at: hole.center })),
+    preferHole,
+  );
+  flagCloseHoles(merged);
+  return merged;
+}
+
+/** One physical bore keeps the stricter status and the larger opening. */
+function preferHole<T extends { status: HoleStatus; diameterIn: number }>(kept: T, next: T): T {
+  const rank = (status: HoleStatus) => (status === "fail" ? 3 : status === "deviation" ? 2 : status === "warn" ? 1 : 0);
+  if (rank(next.status) !== rank(kept.status)) return rank(next.status) > rank(kept.status) ? next : kept;
+  return next.diameterIn > kept.diameterIn + 1e-6 ? next : kept;
 }
 
 function furredMember(project: Project, member: Member, center: Vec3): Member {

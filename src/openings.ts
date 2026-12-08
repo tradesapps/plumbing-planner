@@ -1,7 +1,7 @@
-import { holeDiameter, PIPE_OD } from "./data/fittings";
+import { catalogHubOutsideDiameter, holeDiameter, hubOutsideDiameter, PIPE_OD } from "./data/fittings";
 import { crossesJoist, joistClearBand } from "./envelope";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness } from "./framing";
-import { dist, v } from "./geom";
+import { dist, segmentProximity, v } from "./geom";
 import type { BumpOut, DrainOutlet, ExistingHole, FixtureKind, JoistChoice, Nominal, PlannerProblem, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
 
@@ -141,11 +141,11 @@ export interface FloorCrossing {
   service: "drain" | "vent" | "supply";
 }
 
-/** Where a run's centerline passes through the subfloor. */
+/** Where a run's centerline passes through the subfloor. A hub face inside the sheet is still one hole. */
 export function subfloorCrossings(project: Project): FloorCrossing[] {
   const top = subfloorTopIn(project);
   const bottom = project.floor.topIn;
-  const out: FloorCrossing[] = [];
+  const out: Array<FloorCrossing & BoreHit> = [];
   for (const run of project.runs) {
     if (run.id === "main-drain" || run.id === "air-stack") continue;
     for (let i = 1; i < run.points.length; i++) {
@@ -157,15 +157,20 @@ export function subfloorCrossings(project: Project): FloorCrossing[] {
       if (Math.abs(b.y - a.y) < 0.2) continue;
       const t = (top - a.y) / (b.y - a.y);
       const clamped = Math.max(0, Math.min(1, t));
+      const x = a.x + (b.x - a.x) * clamped;
+      const z = a.z + (b.z - a.z) * clamped;
       out.push({
-        x: a.x + (b.x - a.x) * clamped,
-        z: a.z + (b.z - a.z) * clamped,
+        x,
+        z,
         runId: run.id,
         service: run.service,
+        member: "subfloor",
+        at: { x, y: top, z },
+        size: run.size,
       });
     }
   }
-  return out;
+  return mergeBores(project, out).map(({ x, z, runId, service }) => ({ x, z, runId, service }));
 }
 
 export interface PlateHole {
@@ -175,12 +180,12 @@ export interface PlateHole {
   service: "drain" | "vent" | "supply";
 }
 
-/** Centerline crossings of the bottom plate, under the wall. */
+/** Centerline crossings of the bottom plate, under the wall. A hub face inside the plate is still one hole. */
 export function platePenetrations(project: Project): PlateHole[] {
   const low = subfloorTopIn(project);
   const high = plateTopIn(project);
   const mid = (low + high) / 2;
-  const out: PlateHole[] = [];
+  const out: Array<PlateHole & BoreHit> = [];
   for (const run of project.runs) {
     if (run.id === "air-stack") continue;
     for (let i = 1; i < run.points.length; i++) {
@@ -194,10 +199,148 @@ export function platePenetrations(project: Project): PlateHole[] {
       if (t < -0.02 || t > 1.02) continue;
       const point = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
       if (!underWall(project, point)) continue;
-      out.push({ x: point.x, z: point.z, runId: run.id, service: run.service });
+      out.push({
+        x: point.x,
+        z: point.z,
+        runId: run.id,
+        service: run.service,
+        member: "bottom-plate",
+        at: { x: point.x, y: mid, z: point.z },
+        size: run.size,
+      });
     }
   }
-  return out;
+  return mergeBores(project, out).map(({ x, z, runId, service }) => ({ x, z, runId, service }));
+}
+
+/** A catalog hub face, or any other split, of one connected path through one member. */
+interface BoreHit {
+  member: string;
+  runId: string;
+  at: Vec3;
+  size: Nominal;
+}
+
+/** Hub outside diameter. Catalog sizes when that toggle is on, otherwise the generic hub. */
+function hubSpan(project: Project, size: Nominal): number {
+  if (project.catalogFittings === true) return catalogHubOutsideDiameter(size, project.material) ?? hubOutsideDiameter(size);
+  return hubOutsideDiameter(size);
+}
+
+/**
+ * Hits of one connected centerline through the same member, no farther apart than the hub
+ * outside diameter, are one hole. Distance is measured in space and along the pipe, so two
+ * branches that only meet farther downstream stay two holes.
+ */
+export function mergeBores<T extends BoreHit>(project: Project, items: T[], prefer?: (kept: T, next: T) => T): T[] {
+  const along = pathGap(project);
+  const kept: T[] = [];
+  for (const item of items) {
+    const index = kept.findIndex((other) => {
+      if (other.member !== item.member) return false;
+      const span = Math.max(hubSpan(project, other.size), hubSpan(project, item.size));
+      if (dist(other.at, item.at) > span + 1e-6) return false;
+      const gap = along(other.runId, other.at, item.runId, item.at);
+      return gap !== null && gap <= span + 1e-6;
+    });
+    if (index < 0) {
+      kept.push(item);
+      continue;
+    }
+    if (prefer) kept[index] = prefer(kept[index], item);
+  }
+  return kept;
+}
+
+/** Shortest travel along centerlines that share an endpoint, from one point to another. */
+function pathGap(project: Project): (runA: string, atA: Vec3, runB: string, atB: Vec3) => number | null {
+  const runs = project.runs.filter((run) => run.points.length >= 2);
+  const byId = new Map(runs.map((run) => [run.id, run]));
+  const length = new Map(runs.map((run) => [run.id, runLength(run.points)]));
+  const startOf = (id: string) => `${id}:0`;
+  const endOf = (id: string) => `${id}:1`;
+  const edges = new Map<string, { to: string; w: number }[]>();
+  const link = (from: string, to: string, w: number) => {
+    const list = edges.get(from) ?? [];
+    list.push({ to, w });
+    edges.set(from, list);
+  };
+  for (const run of runs) {
+    const span = length.get(run.id) ?? 0;
+    link(startOf(run.id), endOf(run.id), span);
+    link(endOf(run.id), startOf(run.id), span);
+  }
+  for (let i = 0; i < runs.length; i++) {
+    for (let j = i + 1; j < runs.length; j++) {
+      const left = runs[i];
+      const right = runs[j];
+      const endsL = [left.points[0], left.points[left.points.length - 1]];
+      const endsR = [right.points[0], right.points[right.points.length - 1]];
+      for (let p = 0; p < 2; p++) {
+        for (let q = 0; q < 2; q++) {
+          const hop = dist(endsL[p], endsR[q]);
+          if (hop > 0.75) continue;
+          const from = p === 0 ? startOf(left.id) : endOf(left.id);
+          const to = q === 0 ? startOf(right.id) : endOf(right.id);
+          link(from, to, hop);
+          link(to, from, hop);
+        }
+      }
+    }
+  }
+  return (runA, atA, runB, atB) => {
+    const a = byId.get(runA);
+    const b = byId.get(runB);
+    if (!a || !b) return null;
+    const stationA = stationOf(a.points, atA);
+    const stationB = stationOf(b.points, atB);
+    if (runA === runB) return Math.abs(stationA - stationB);
+    const lenA = length.get(runA) ?? 0;
+    const lenB = length.get(runB) ?? 0;
+    const best = new Map<string, number>();
+    const queue: { key: string; d: number }[] = [
+      { key: startOf(runA), d: stationA },
+      { key: endOf(runA), d: Math.max(0, lenA - stationA) },
+    ];
+    for (const seed of queue) best.set(seed.key, seed.d);
+    while (queue.length) {
+      queue.sort((p, q) => p.d - q.d);
+      const current = queue.shift();
+      if (!current || current.d > (best.get(current.key) ?? Infinity) + 1e-9) continue;
+      for (const edge of edges.get(current.key) ?? []) {
+        const next = current.d + edge.w;
+        if (next + 1e-6 >= (best.get(edge.to) ?? Infinity)) continue;
+        best.set(edge.to, next);
+        queue.push({ key: edge.to, d: next });
+      }
+    }
+    const viaStart = (best.get(startOf(runB)) ?? Infinity) + stationB;
+    const viaEnd = (best.get(endOf(runB)) ?? Infinity) + Math.max(0, lenB - stationB);
+    const answer = Math.min(viaStart, viaEnd);
+    return Number.isFinite(answer) ? answer : null;
+  };
+}
+
+function runLength(points: Vec3[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += dist(points[i - 1], points[i]);
+  return total;
+}
+
+function stationOf(points: Vec3[], at: Vec3): number {
+  let walked = 0;
+  let best = 0;
+  let gap = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const step = dist(points[i - 1], points[i]);
+    const prox = segmentProximity(points[i - 1], points[i], at, at);
+    if (prox.gap < gap) {
+      gap = prox.gap;
+      best = walked + Math.min(step, dist(points[i - 1], prox.pointA));
+    }
+    walked += step;
+  }
+  return best;
 }
 
 export function underWall(project: Project, point: { x: number; z: number }): boolean {
