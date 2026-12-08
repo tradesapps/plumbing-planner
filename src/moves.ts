@@ -593,6 +593,9 @@ const wetVent: Move = {
               wcFixture.ventTie = tie;
             }
             const group = loadsOn(next, partner.id);
+            const carried = group.reduce((sum, item) => sum + dfuFor(item.kind, item.occupancy).dfu, 0);
+            const needed = wetSize(carried);
+            if (nextPartner.size < needed) nextPartner.size = needed;
             const outside = group.filter((item) => OUTSIDE_GROUP.has(item.kind));
             next.deviations = [...(next.deviations ?? [])];
             if (outside.length) {
@@ -610,7 +613,7 @@ const wetVent: Move = {
             out.push({
               project: next,
               extras: cleaned,
-              why: `${who} already reaches the ${wc.size}" water-closet drain downstream of the closet bend at 45° or less, so that connection is the wet vent under UPC 908.`,
+              why: `${who} already reaches the ${wc.size}" water-closet drain downstream of the closet bend at 45° or less, so that connection is the wet vent under UPC 908. The wet-vent barrel is ${nextPartner.size}", the minimum for ${carried} DFU.`,
             });
             continue;
           }
