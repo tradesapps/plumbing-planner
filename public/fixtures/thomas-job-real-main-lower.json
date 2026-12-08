@@ -1,0 +1,105 @@
+{
+  "name": "Thomas real (main 0.75 in lower)",
+  "wallLength": "12",
+  "studKind": "2x4",
+  "studSpacingIn": 16,
+  "studOffset": "0",
+  "bearing": false,
+  "wallHeight": "8",
+  "joistRun": "perpendicular",
+  "joistKind": "2x10",
+  "joistSpacingIn": 16,
+  "joistOffset": "-5\"",
+  "joistExtent": "12",
+  "subfloorLayers": 2,
+  "subfloorLayerIn": 0.75,
+  "drainSize": 3,
+  "drainOrientation": "horizontal",
+  "drainX": "5.5",
+  "drainY": "6",
+  "drainTopZ": "8",
+  "drainBottomZ": "-1.5",
+  "drainZ": "-6\"",
+  "drainFromJoist": "-5.25\"",
+  "drainDir": "+Y",
+  "drainLength": "12",
+  "ventX": "5.75",
+  "ventY": "1.75\"",
+  "ventSize": 2,
+  "fixtures": [
+    {
+      "id": "fixture-1",
+      "kind": "lavatory",
+      "outlet": "wall",
+      "joistPenetrations": "deny",
+      "x": "4",
+      "y": "4\"",
+      "z": "24\"",
+      "open": true
+    },
+    {
+      "id": "fixture-2",
+      "kind": "water-closet",
+      "outlet": "floor",
+      "joistPenetrations": "deny",
+      "x": "5.5",
+      "y": "16\"",
+      "z": "0",
+      "open": true
+    },
+    {
+      "id": "fixture-3",
+      "kind": "clothes-washer",
+      "outlet": "wall",
+      "joistPenetrations": "deny",
+      "x": "2",
+      "y": "2",
+      "z": "24\"",
+      "open": true
+    },
+    {
+      "id": "fixture-4",
+      "kind": "bathtub",
+      "outlet": "floor",
+      "joistPenetrations": "allow",
+      "x": "8",
+      "y": "2",
+      "z": "0",
+      "open": true
+    }
+  ],
+  "sections": {
+    "job": true,
+    "wall": true,
+    "joists": true,
+    "drain": true,
+    "vent": true,
+    "constraints": true,
+    "openings": true,
+    "fixtures": true,
+    "code": true,
+    "autosave": true
+  },
+  "material": "ABS",
+  "profile": "upc-wa",
+  "slopeInPerFt": 0.25,
+  "autosaveSeconds": 30,
+  "constraints": {
+    "allowJoistPenetrations": false,
+    "allowStudPenetrations": true,
+    "allowSixteenthBends": false,
+    "allowBumpOut": false,
+    "minHoleClearanceAbovePlateIn": 2
+  },
+  "holes": [],
+  "obstacles": [
+    {
+      "id": "midspan-blocking",
+      "kind": "blocking",
+      "along": "72\"",
+      "heightFromBottomIn": 1.5,
+      "thicknessIn": 3.5,
+      "removable": true
+    }
+  ]
+}

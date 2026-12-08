@@ -662,6 +662,7 @@ export function findHoles(project: Project, members: Member[], segments: Segment
   const byRun = new Map(built.map((run) => [run.spec.id, run]));
   for (const segment of segments) {
     for (const member of members) {
+      if (member.id.startsWith("obstacle-")) continue;
       const hit = segmentBox(segment.a, segment.b, member.box);
       if (!hit) continue;
       const at = holeCenter(hit, member.box);
@@ -940,6 +941,10 @@ function catalogHubDiameter(project: Project, run: BuiltRun, at: Vec3): number |
 }
 
 /** Hub outside radius on a fitting, pipe outside radius on the barrel. */
+export function pipeBodyRadius(project: Project, run: BuiltRun, at: Vec3): number {
+  return bodyRadius(project, run, at);
+}
+
 function bodyRadius(project: Project, run: BuiltRun, at: Vec3): number {
   const barrel = PIPE_OD[run.spec.size] / 2;
   if (!pointOnHub(project.material, run, at)) return barrel;

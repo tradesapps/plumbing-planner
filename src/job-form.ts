@@ -1,5 +1,6 @@
 import { formatFtIn } from "./geom";
-import { blankFixture, defaultConstraints, FLOOD_RIM_IN, type ExistingHoleInput, type FixtureInput, type JobInput, type SectionId } from "./job";
+import { blankFixture, defaultConstraints, FLOOD_RIM_IN, subfloorThickness, type ExistingHoleInput, type FixtureInput, type JobInput, type SectionId } from "./job";
+import { fromJoistIn, inchesField, type ObstacleInput } from "./obstacles";
 import { fixtureSummary, fixtureTitle, headingText, holeSummary, sectionSummary, sectionTitle } from "./summaries";
 import type { BuiltRun, FixtureKind, Nominal, PlannerProblem } from "./types";
 import { defaultOutlet } from "./openings";
@@ -85,7 +86,9 @@ export function jobFormHtml(job: JobInput): string {
       <label><span>Extent in +Y</span><input data-field="joistExtent" type="text" /><small data-hint="joistExtent"></small></label>
       <label><span>Subfloor layers</span><input data-field="subfloorLayers" type="number" min="1" step="1" /></label>
       <label><span>Layer thickness</span><input data-field="subfloorLayerIn" type="number" min="0.25" step="0.25" /> <small>inches, 0.75 is one sheet</small></label>
-      <p class="note">Outlets, flanges, and trap heights are measured from the top of the finished subfloor. Two 3/4" layers put that top 1-1/2" above the joists.</p>`,
+      <p class="note">Outlets, flanges, and trap heights are measured from the finished floor. Adding a layer raises that floor. Joists stay put.</p>
+      ${obstacleNote()}
+      ${(job.obstacles ?? []).map((item) => obstacleCard(item)).join("")}`,
     )}
     ${section(
       "drain",
@@ -102,11 +105,11 @@ export function jobFormHtml(job: JobInput): string {
       <div class="trio">
         <label><span>X</span><input data-field="drainX" type="text" /><small data-hint="drainX"></small></label>
         <label><span>Y</span><input data-field="drainY" type="text" /><small data-hint="drainY"></small></label>
-        <label data-drain="horizontal"><span>Z</span><input data-field="drainZ" type="text" /><small data-hint="drainZ"></small></label>
+        <label data-drain="horizontal"><span>From joist top</span><input data-field="drainFromJoist" type="text" /><small data-hint="drainFromJoist"></small></label>
       </div>
       <div data-drain="vertical" class="trio">
-        <label><span>Bottom Z</span><input data-field="drainBottomZ" type="text" /><small data-hint="drainBottomZ"></small></label>
-        <label><span>Top Z</span><input data-field="drainTopZ" type="text" /><small data-hint="drainTopZ"></small></label>
+        <label><span>Bottom from joist top</span><input data-field="drainBottomFromJoist" type="text" /><small data-hint="drainBottomFromJoist"></small></label>
+        <label><span>Top from joist top</span><input data-field="drainTopFromJoist" type="text" /><small data-hint="drainTopFromJoist"></small></label>
       </div>
       <div data-drain="horizontal">
         <label><span>Flow direction</span>
@@ -115,7 +118,7 @@ export function jobFormHtml(job: JobInput): string {
         <p class="note">Flow runs away from the start point. That start is the high end, and the drain falls along this direction at the job slope.</p>
         <label><span>Length</span><input data-field="drainLength" type="text" /><small data-hint="drainLength"></small></label>
       </div>
-      <p class="note">A horizontal main sits in the joist depth. Y = 0 is the face of the wall. A 2x4 centerline is 1.75".</p>`,
+      <p class="note">The existing main and stack are measured from the joist top. An older file that still has a finished-floor Z is read at this job's subfloor thickness. Y = 0 is the face of the wall.</p>`,
     )}
     ${section(
       "vent",
@@ -274,6 +277,10 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "joistSpacingIn", String(job.joistSpacingIn));
   setText(root, "subfloorLayers", String(job.subfloorLayers ?? 1));
   setText(root, "subfloorLayerIn", String(job.subfloorLayerIn ?? 0.75));
+  const thickness = subfloorThickness(job);
+  setText(root, "drainFromJoist", job.drainFromJoist?.trim() ? job.drainFromJoist : inchesField(fromJoistIn(undefined, job.drainZ, thickness)));
+  setText(root, "drainBottomFromJoist", job.drainBottomFromJoist?.trim() ? job.drainBottomFromJoist : inchesField(fromJoistIn(undefined, job.drainBottomZ, thickness)));
+  setText(root, "drainTopFromJoist", job.drainTopFromJoist?.trim() ? job.drainTopFromJoist : inchesField(fromJoistIn(undefined, job.drainTopZ, thickness)));
   setText(root, "drainSize", String(job.drainSize));
   setText(root, "drainOrientation", job.drainOrientation);
   setText(root, "drainDir", job.drainDir);
@@ -359,7 +366,11 @@ export function readJobForm(root: HTMLElement): JobInput {
     drainY: text("drainY"),
     drainTopZ: text("drainTopZ"),
     drainBottomZ: text("drainBottomZ"),
+    drainFromJoist: text("drainFromJoist"),
+    drainBottomFromJoist: text("drainBottomFromJoist"),
+    drainTopFromJoist: text("drainTopFromJoist"),
     drainZ: text("drainZ"),
+    obstacles: readObstacles(root),
     drainDir: text("drainDir") as JobInput["drainDir"],
     drainLength: text("drainLength"),
     ventX: text("ventX"),
@@ -385,6 +396,46 @@ export function readJobForm(root: HTMLElement): JobInput {
     },
     holes: readHoles(root),
   };
+}
+
+function obstacleNote(): string {
+  return `<p class="note">Blocking and strongbacks sit on the joist bottom. Height is how tall the piece is, and thickness is how much of the joist length it covers. Leave bays blank to span every bay. List bay numbers, starting at 1, when you want to narrow it. Removable means the router may take the piece out, and that removal is a structural change.</p>`;
+}
+
+function obstacleCard(item: ObstacleInput): string {
+  const bays = item.bays?.length ? item.bays.join(", ") : "";
+  return `<div class="trio" data-obstacle="${item.id}">
+    <label><span>Kind</span>
+      <select data-field="kind"><option value="blocking" ${item.kind === "strongback" ? "" : "selected"}>Blocking</option><option value="strongback" ${item.kind === "strongback" ? "selected" : ""}>Strongback</option></select>
+    </label>
+    <label><span>Along the joist</span><input data-field="along" type="text" value="${item.along}" /></label>
+    <label><span>Bays</span><input data-field="bays" type="text" value="${bays}" placeholder="blank = every bay" /></label>
+    <label><span>Height from joist bottom</span><input data-field="heightFromBottomIn" type="number" min="0.5" step="0.125" value="${item.heightFromBottomIn}" /></label>
+    <label><span>Thickness along the joist</span><input data-field="thicknessIn" type="number" min="0.5" step="0.125" value="${item.thicknessIn}" /></label>
+    <label class="check"><span><input data-field="removable" type="checkbox" ${item.removable ? "checked" : ""} /> Removable</span></label>
+  </div>`;
+}
+
+export function readObstacles(root: HTMLElement): ObstacleInput[] {
+  const obstacles: ObstacleInput[] = [];
+  root.querySelectorAll<HTMLElement>("[data-obstacle]").forEach((card) => {
+    const text = (field: string) => card.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`)?.value ?? "";
+    const bays = text("bays")
+      .split(/[^0-9]+/)
+      .map((part) => Number(part))
+      .filter((part) => Number.isFinite(part) && part >= 1);
+    const kind = text("kind") === "strongback" ? "strongback" : "blocking";
+    obstacles.push({
+      id: card.dataset.obstacle ?? "obstacle",
+      kind,
+      along: text("along"),
+      bays: bays.length ? bays : undefined,
+      heightFromBottomIn: Number(text("heightFromBottomIn")) || 1.5,
+      thicknessIn: Number(text("thicknessIn")) || 1.5,
+      removable: card.querySelector<HTMLInputElement>('[data-field="removable"]')?.checked === true,
+    });
+  });
+  return obstacles;
 }
 
 function holeCard(hole: ExistingHoleInput): string {

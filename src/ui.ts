@@ -1,5 +1,7 @@
 import { FITTINGS, PIPE_OD_SOURCE } from "./data/fittings";
 import { formatFtIn, formatIn, formatSlope } from "./geom";
+import { activeObstacles, lowestOutsideY, obstaclePassages } from "./obstacles";
+import { pipeBodyRadius } from "./route";
 import type { Analysis, Project } from "./types";
 
 export interface Panel {
@@ -115,6 +117,37 @@ function overview(analysis: Analysis): HTMLElement {
     body.append(wood);
     table.append(body);
     card.append(table);
+    wrap.append(card);
+  }
+
+  const obstacles = activeObstacles(analysis.project);
+  const removedBlocking = (analysis.project.obstacles ?? []).filter((item) => item.removed);
+  if (obstacles.length || removedBlocking.length) {
+    const card = el("div", "card");
+    card.append(heading("Joist blocking"));
+    if (obstacles.length) {
+      const sample = obstacles[0];
+      const outside = lowestOutsideY(analysis.project, sample);
+      card.append(
+        note(
+          `Outside bottom stays at or above ${outside.toFixed(2)}" (the piece is ${sample.heightFromBottomIn.toFixed(2)}" off the joist bottom, plus ${analysis.project.pipeClearanceIn}" clearance). A blank bay list spans every bay.`,
+        ),
+      );
+      const passages = obstaclePassages(analysis.project, analysis.built, (run, at) => pipeBodyRadius(analysis.project, run, at));
+      for (const passage of passages) {
+        const line = el("div", "stat");
+        const tone = passage.marginIn < -0.05 ? "fail" : passage.marginIn < 0.5 ? "deviation" : "pass";
+        line.innerHTML = `<span>${passage.runId}</span><b class="${tone}">${passage.marginIn.toFixed(2)}" at the piece</b>`;
+        card.append(line);
+      }
+    }
+    if (removedBlocking.length) {
+      card.append(
+        note(
+          "Structural change: blocking removed or relocated. The pipe is not held above that piece. The run downstream still has to make its slope to the main.",
+        ),
+      );
+    }
     wrap.append(card);
   }
 

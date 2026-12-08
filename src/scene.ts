@@ -133,9 +133,13 @@ export class Viewer {
       if (stack && fixture?.kind === "water-closet") {
         // Profile: elevation vertical, the run across the frame, so the flange, the radius, and the 2% line read as a section.
         const at = stack.inletAt;
-        const midY = stack.outletCenterY / 2;
-        this.camera.position.copy(disp({ x: at.x + 32, y: midY, z: at.z + 6 }));
-        this.controls.target.copy(disp({ x: at.x, y: midY, z: at.z + 4 }));
+        const obstacles = this.analysis?.project.obstacles ?? [];
+        const blocking = obstacles.find((item) => item.removed !== true) ?? obstacles[0];
+        const midZ = blocking ? (at.z + blocking.alongIn) / 2 : at.z + 4;
+        const midY = blocking ? (stack.outletCenterY + blocking.box.max.y) / 2 : stack.outletCenterY / 2;
+        const eyeX = blocking ? at.x + 86 : at.x + 32;
+        this.camera.position.copy(disp({ x: eyeX, y: midY, z: midZ }));
+        this.controls.target.copy(disp({ x: at.x, y: midY, z: midZ }));
       } else {
         // Past the joist ends, in line with the bay, looking back toward the wall. The slope and the vent rise sit in one section.
         const spanZ = Math.max(box.maxZ - box.minZ, 36);
@@ -305,6 +309,15 @@ export class Viewer {
     for (const member of analysis.members) {
       if (member.kind === "subfloor") continue;
       if (this.focusId && !memberNearFocus(member.kind, member.box, this.labelX)) continue;
+      // The section looks along the joists. Drop the joists and blocking between the camera and the pipe so the run and the piece read in profile.
+      if (
+        this.focusMode === "section" &&
+        this.labelX !== undefined &&
+        (member.kind === "joist" || member.kind === "blocking") &&
+        member.box.min.x > this.labelX + 1
+      ) {
+        continue;
+      }
       const min = member.box.min;
       const max = member.box.max;
       const dx = max.x - min.x;
@@ -429,7 +442,9 @@ export class Viewer {
       }
     }
 
+    if (this.focusMode === "section") addRemovedBlocking(this.root, analysis, this.labelX);
     if (!this.hideLabels && this.focusMode === "section" && analysis.wcStack) addWcSectionLabels(this.root, analysis.wcStack);
+    if (!this.hideLabels && this.focusMode === "section") addBlockingLabels(this.root, analysis, this.labelX);
 
     const tight = analysis.budgets.find((budget) => budget.runId === "washer-drain");
     if (!this.hideLabels && tight && this.focusMode !== "section") {
@@ -544,6 +559,58 @@ function addWcSectionLabels(root: THREE.Group, stack: NonNullable<Analysis["wcSt
   const tone = stack.marginIn < -0.05 ? "#fecaca" : "#bbf7d0";
   const word = stack.shortfallIn > 0.05 ? `${stack.shortfallIn.toFixed(2)}" below the main` : `${stack.marginIn.toFixed(2)}" above the main`;
   place(`2% tie ${word}`, stack.outletCenterY - 1.6, tone, 16);
+}
+
+function bayHolds(box: { min: Vec3; max: Vec3 }, x: number | undefined): boolean {
+  if (x === undefined) return true;
+  return box.min.x - 1 <= x && x <= box.max.x + 1;
+}
+
+/** The router took the piece out. Draw the bay at the camera so the section still shows where the pipe was held. */
+function addRemovedBlocking(root: THREE.Group, analysis: Analysis, focusX: number | undefined): void {
+  for (const obstacle of analysis.project.obstacles ?? []) {
+    if (!obstacle.removed || !bayHolds(obstacle.box, focusX)) continue;
+    const dx = obstacle.box.max.x - obstacle.box.min.x;
+    const dy = obstacle.box.max.y - obstacle.box.min.y;
+    const dz = obstacle.box.max.z - obstacle.box.min.z;
+    const geometry = new THREE.BoxGeometry(dx, dz, dy);
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.85,
+        roughness: 0.35,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+      }),
+    );
+    const at = disp({
+      x: obstacle.box.min.x + dx / 2,
+      y: obstacle.box.min.y + dy / 2,
+      z: obstacle.box.min.z + dz / 2,
+    });
+    mesh.position.copy(at);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xfde68a }));
+    edges.position.copy(at);
+    root.add(mesh, edges);
+  }
+}
+
+function addBlockingLabels(root: THREE.Group, analysis: Analysis, focusX?: number): void {
+  const seen = new Set<string>();
+  for (const obstacle of analysis.project.obstacles ?? []) {
+    if (seen.has(obstacle.sourceId) || !bayHolds(obstacle.box, focusX)) continue;
+    seen.add(obstacle.sourceId);
+    const text = obstacle.removed
+      ? "blocking removed"
+      : `blocking ${obstacle.heightFromBottomIn.toFixed(2)}" off the joist bottom`;
+    const tag = sprite(text, "#fdba74", 8);
+    const tagY = obstacle.removed ? obstacle.box.min.y - 2.4 : obstacle.box.max.y + 1.2;
+    tag.position.copy(disp({ x: (obstacle.box.min.x + obstacle.box.max.x) / 2, y: tagY, z: obstacle.alongIn }));
+    root.add(tag);
+  }
 }
 
 function memberNearFocus(kind: string, box: { min: Vec3; max: Vec3 }, anchorX?: number): boolean {

@@ -349,11 +349,17 @@ requestAnimationFrame(() => viewer.resize());
 
 const params = new URLSearchParams(location.search);
 const fixtureName = params.get("fixture");
-if (fixtureName === "real" || fixtureName === "real-30") {
-  const file = fixtureName === "real-30" ? "/fixtures/thomas-job-real-30.json" : "/fixtures/thomas-job-real.json";
+if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real-lower") {
+  const file =
+    fixtureName === "real-30"
+      ? "/fixtures/thomas-job-real-30.json"
+      : fixtureName === "real-lower"
+        ? "/fixtures/thomas-job-real-main-lower.json"
+        : "/fixtures/thomas-job-real.json";
   const response = await fetch(file);
   job = (await response.json()) as JobInput;
   if (params.get("drainZ")) job.drainZ = params.get("drainZ") ?? job.drainZ;
+  if (params.get("fromJoist")) job.drainFromJoist = params.get("fromJoist") ?? job.drainFromJoist;
   const subfloor = Number(params.get("subfloor"));
   if (Number.isFinite(subfloor) && subfloor > 0) {
     job.subfloorLayers = 1;

@@ -90,5 +90,15 @@
     "allowBumpOut": false,
     "minHoleClearanceAbovePlateIn": 2
   },
-  "holes": []
+  "holes": [],
+  "obstacles": [
+    {
+      "id": "midspan-blocking",
+      "kind": "blocking",
+      "along": "72\"",
+      "heightFromBottomIn": 1.5,
+      "thicknessIn": 3.5,
+      "removable": true
+    }
+  ]
 }

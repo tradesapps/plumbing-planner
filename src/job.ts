@@ -1,4 +1,5 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
+import { fromJoistIn, resolveObstacles, type ObstacleInput } from "./obstacles";
 import { PIPE_OD } from "./data/fittings";
 import { applyTopology, designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
 import { clearPipeClashes, searchMoves } from "./moves";
@@ -95,6 +96,7 @@ export interface JobInput {
   /**
    * Subfloor layers over the joists. Omitted means one layer.
    * Fixture outlets, flanges, and trap heights are measured from the top of the finished subfloor.
+   * Adding a layer raises that floor. Joists, the existing main, and an existing stack stay where they are.
    */
   subfloorLayers?: number;
   /** Thickness of one subfloor layer, inches. Omitted means 0.75. */
@@ -110,8 +112,19 @@ export interface JobInput {
   drainY: string;
   drainTopZ: string;
   drainBottomZ: string;
-  /** Elevation of a horizontal drain. */
+  /**
+   * Horizontal main centerline, measured from the joist top. Negative is below the joists.
+   * Omitted on older jobs: `drainZ` is the finished-floor elevation, read at this job's subfloor thickness.
+   */
+  drainFromJoist?: string;
+  /** Existing stack bottom, from the joist top. Omitted: `drainBottomZ` is finished-floor, read at this subfloor. */
+  drainBottomFromJoist?: string;
+  /** Existing stack top, from the joist top. Omitted: `drainTopZ` is finished-floor, read at this subfloor. */
+  drainTopFromJoist?: string;
+  /** Elevation of a horizontal drain above the finished floor. Kept so older jobs still import. */
   drainZ: string;
+  /** Blocking or strongbacks on the joist bottom. Omitted means none. */
+  obstacles?: ObstacleInput[];
   drainDir: JobDirection;
   drainLength: string;
   ventX: string;
@@ -258,9 +271,12 @@ export function buildJobProject(job: JobInput): JobBuild {
   const drainX = feet("drainX", job.drainX, "Drain X");
   const drainY = feet("drainY", job.drainY, "Drain Y");
   const vertical = job.drainOrientation === "vertical";
-  const drainTop = vertical ? feet("drainTopZ", job.drainTopZ, "Drain top Z") : 0;
-  const drainBottom = vertical ? feet("drainBottomZ", job.drainBottomZ, "Drain bottom Z") : 0;
-  const drainZ = vertical ? 0 : feet("drainZ", job.drainZ, "Drain Z");
+  const drainTop = vertical && !job.drainTopFromJoist?.trim() ? feet("drainTopZ", job.drainTopZ, "Drain top Z") : 0;
+  const drainBottom = vertical && !job.drainBottomFromJoist?.trim() ? feet("drainBottomZ", job.drainBottomZ, "Drain bottom Z") : 0;
+  if (!vertical && !job.drainFromJoist?.trim()) feet("drainZ", job.drainZ, "Drain Z");
+  if (job.drainFromJoist?.trim()) feet("drainFromJoist", job.drainFromJoist, "Main from joist top");
+  if (vertical && job.drainBottomFromJoist?.trim()) feet("drainBottomFromJoist", job.drainBottomFromJoist, "Stack bottom from joist top");
+  if (vertical && job.drainTopFromJoist?.trim()) feet("drainTopFromJoist", job.drainTopFromJoist, "Stack top from joist top");
   const drainLengthFt = vertical ? 0 : positive("drainLength", job.drainLength, "Drain length");
   const ventX = feet("ventX", job.ventX, "Air stack X");
   const ventY = feet("ventY", job.ventY, "Air stack Y");
@@ -272,8 +288,13 @@ export function buildJobProject(job: JobInput): JobBuild {
     y: feet(`fixture:${fixture.id}:y`, fixture.y, "Fixture Y"),
     z: feet(`fixture:${fixture.id}:z`, fixture.z, "Fixture Z"),
   }));
-  if (vertical && !errors.some((error) => error.field === "drainTopZ" || error.field === "drainBottomZ") && drainTop <= drainBottom) {
+  if (vertical && !job.drainTopFromJoist?.trim() && !errors.some((error) => error.field === "drainTopZ" || error.field === "drainBottomZ") && drainTop <= drainBottom) {
     errors.push({ field: "drainTopZ", message: "Drain top Z has to be above bottom Z." });
+  }
+  if (vertical && job.drainTopFromJoist?.trim() && job.drainBottomFromJoist?.trim()) {
+    const top = fromJoistIn(job.drainTopFromJoist, job.drainTopZ, subfloorThickness(job));
+    const bottom = fromJoistIn(job.drainBottomFromJoist, job.drainBottomZ, subfloorThickness(job));
+    if (top <= bottom) errors.push({ field: "drainTopFromJoist", message: "Stack top has to be above the stack bottom." });
   }
   const structural = errors.filter((error) => !error.field.startsWith("fixture:"));
   const fixtureErrors = errors.filter((error) => error.field.startsWith("fixture:"));
@@ -307,8 +328,9 @@ export function buildJobProject(job: JobInput): JobBuild {
       count: spaced.count,
       runStartIn: 0,
       runEndIn: parallel ? wallLengthIn : extentIn,
-      // Finished subfloor top stays at internal Y = 0 (CAD Z = 0).
-      // A thicker subfloor drops the joists, so outlets and traps sit higher above them.
+      // Finished floor stays at internal Y = 0, which is where flanges and traps are measured.
+      // Joists are the fixed structure, so a thicker subfloor puts them lower in these coordinates.
+      // That is the finished floor rising. The existing main uses the same joist datum.
       topIn: -subfloorThickness(job),
     },
     wall: {
@@ -339,7 +361,9 @@ export function buildJobProject(job: JobInput): JobBuild {
     existingHoles: [],
     markers: [],
     routeOptions: job.routeOptions,
+    obstacles: [],
   };
+  project.obstacles = resolveObstacles(project, job.obstacles ?? []);
   project.existingHoles = parseHoles(project, job);
 
   const ventPlan = cadToInternal({ xFt: ventX, yFt: ventY, zFt: 0 });
@@ -351,8 +375,12 @@ export function buildJobProject(job: JobInput): JobBuild {
   let drainStart: Vec3;
   let drainEnd: Vec3;
   if (job.drainOrientation === "vertical") {
-    drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainBottom });
-    drainEnd = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainTop });
+    const bottomFromJoist = fromJoistIn(job.drainBottomFromJoist, job.drainBottomZ, project.subfloorIn);
+    const topFromJoist = fromJoistIn(job.drainTopFromJoist, job.drainTopZ, project.subfloorIn);
+    drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: 0 });
+    drainEnd = cadToInternal({ xFt: drainX, yFt: drainY, zFt: 0 });
+    drainStart.y = project.floor.topIn + bottomFromJoist;
+    drainEnd.y = project.floor.topIn + topFromJoist;
     const band = joistClearBand(project, job.drainSize);
     const radius = PIPE_OD[job.drainSize] / 2;
     if (band) drainStart.y = Math.max(drainStart.y, band.low);
@@ -371,7 +399,9 @@ export function buildJobProject(job: JobInput): JobBuild {
       topIn: drainEnd.y,
     };
   } else {
-    drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainZ });
+    const mainFromJoist = fromJoistIn(job.drainFromJoist, job.drainZ, project.subfloorIn);
+    drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: 0 });
+    drainStart.y = project.floor.topIn + mainFromJoist;
     const fallIn = drainLengthFt * job.slopeInPerFt;
     drainEnd = addDir(drainStart, job.drainDir, drainLengthFt * 12, fallIn);
     // Keep the stated elevation when the outside diameter fits the joists

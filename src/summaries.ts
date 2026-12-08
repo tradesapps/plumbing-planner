@@ -59,7 +59,8 @@ export function drainSummary(job: JobInput): string {
   if (job.drainOrientation === "vertical") {
     return `Main drain: ${job.drainSize}" vertical at (${feetMark(job.drainX)}, ${feetMark(job.drainY)}), ${feetMark(job.drainBottomZ)} to ${feetMark(job.drainTopZ)}`;
   }
-  return `Main drain: ${job.drainSize}" ${formatSlope(job.slopeInPerFt)} toward ${job.drainDir} from (${feetMark(job.drainX)}, ${feetMark(job.drainY)}, ${feetMark(job.drainZ)}), ${wholeOrFt(job.drainLength)}`;
+  const elevation = job.drainFromJoist?.trim() ? `${job.drainFromJoist} from the joist top` : feetMark(job.drainZ);
+  return `Main drain: ${job.drainSize}" ${formatSlope(job.slopeInPerFt)} toward ${job.drainDir} from (${feetMark(job.drainX)}, ${feetMark(job.drainY)}, ${elevation}), ${wholeOrFt(job.drainLength)}`;
 }
 
 export function ventSummary(job: JobInput): string {

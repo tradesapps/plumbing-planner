@@ -2,7 +2,8 @@ import { framingIssues } from "./envelope";
 import { wallThickness } from "./framing";
 import { PIPE_OD } from "./data/fittings";
 import { formatSlope, v } from "./geom";
-import { fittingVerdictShape, gradeDrainSlope, pointAlong } from "./route";
+import { obstaclePassages } from "./obstacles";
+import { fittingVerdictShape, gradeDrainSlope, pipeBodyRadius, pointAlong } from "./route";
 import { wcStackReport } from "./wc-stack";
 import type {
   Analysis,
@@ -116,6 +117,7 @@ export function evaluateRules(project: Project, analysis: Pick<Analysis, "built"
   hits.push(...slopeRules(project, analysis));
   const tie = wcTieRule(project);
   if (tie) hits.push(tie);
+  hits.push(...obstacleRules(project, analysis.built));
   hits.push(...dfuRules(project, analysis));
   hits.push(...trapRules(project, analysis));
   hits.push(...fittingRules(project, analysis));
@@ -211,6 +213,31 @@ function wcTieRule(project: Project): RuleHit | null {
     },
     unverified: false,
   });
+}
+
+function obstacleRules(project: Project, built: Analysis["built"]): RuleHit[] {
+  return obstaclePassages(project, built, (run, at) => pipeBodyRadius(project, run, at))
+    .filter((passage) => passage.marginIn < -0.05)
+    .map((passage) =>
+      hit({
+        ruleId: "dwv.obstacle",
+        category: "dwv",
+        profiles: profiles(project),
+        section: "IRC R502.8",
+        title: "Framing obstacle",
+        status: "fail",
+        subjectId: passage.runId,
+        explanation:
+          `${passage.label} is in the way. The centerline is ${passage.centerY.toFixed(2)}" and has to be at or above ${passage.limitY.toFixed(2)}" ` +
+          `to clear the piece and the ${project.pipeClearanceIn}" pipe gap. It is ${(-passage.marginIn).toFixed(2)}" low.`,
+        inputs: {
+          centerY: Number(passage.centerY.toFixed(3)),
+          limitY: Number(passage.limitY.toFixed(3)),
+          marginIn: Number(passage.marginIn.toFixed(3)),
+        },
+        unverified: false,
+      }),
+    );
 }
 
 function mainIsVertical(main: Project["runs"][number] | undefined): boolean {

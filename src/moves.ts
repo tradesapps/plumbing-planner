@@ -5,6 +5,7 @@ import { classifySegment, crossesJoist, framingIssues } from "./envelope";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
 import { angleDeg, dist, dot, len, lerp, norm, polylineLength, segmentProximity, sub, v } from "./geom";
 import { furringExtra, minHoleCenterY, planBumpOuts } from "./openings";
+import { activeObstacles, liftOverObstacles, obstaclePassages, barrelRadius } from "./obstacles";
 import { collectProblems } from "./problems";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "./rules";
 import type { FixtureKind, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "./types";
@@ -2242,6 +2243,75 @@ export function clearPipeClashes(project: Project): void {
   }
 }
 
+const raiseOverBlocking: Move = {
+  id: "raise-over-blocking",
+  label: "Raise the run over blocking",
+  variants(project, extras) {
+    if (!activeObstacles(project).length) return [];
+    let built: ReturnType<typeof analyze>["built"] = [];
+    try {
+      built = analyze(project).built;
+    } catch {
+      return [];
+    }
+    const clashes = obstaclePassages(project, built, (run) => barrelRadius(run.spec.size)).filter(
+      (passage) => passage.marginIn < -0.05 && passage.runId !== "main-drain",
+    );
+    if (!clashes.length) return [];
+    const next = clone(project);
+    if (!liftOverObstacles(next) || rejected(next)) return [];
+    const after = analyze(next);
+    const left = obstaclePassages(next, after.built, (run) => barrelRadius(run.spec.size)).filter(
+      (passage) => passage.marginIn < -0.05 && passage.runId !== "main-drain",
+    );
+    if (left.length) return [];
+    return [
+      {
+        project: next,
+        extras,
+        why: "The drain stays above the blocking, and the run downstream of it is lifted with that crossing so it does not fall back through the piece.",
+      },
+    ];
+  },
+};
+
+const removeBlocking: Move = {
+  id: "remove-blocking",
+  label: "Remove blocking",
+  variants(project, extras) {
+    const removable = activeObstacles(project).filter((item) => item.removable);
+    if (!removable.length) return [];
+    let built: ReturnType<typeof analyze>["built"] = [];
+    try {
+      built = analyze(project).built;
+    } catch {
+      return [];
+    }
+    const clashes = obstaclePassages(project, built, (run) => barrelRadius(run.spec.size)).filter(
+      (passage) => passage.marginIn < -0.05 && removable.some((item) => item.sourceId === passage.sourceId),
+    );
+    if (!clashes.length) return [];
+    const next = clone(project);
+    const ids = new Set(removable.map((item) => item.sourceId));
+    next.obstacles = (next.obstacles ?? []).map((item) => (ids.has(item.sourceId) ? { ...item, removed: true } : item));
+    const note: PlannerProblem = {
+      id: "deviation:obstacle:removed",
+      severity: "deviation",
+      message: "Structural change: blocking removed or relocated.",
+      sectionId: "joists",
+    };
+    next.deviations = [...(next.deviations ?? []).filter((problem) => problem.id !== note.id), note];
+    if (rejected(next)) return [];
+    return [
+      {
+        project: next,
+        extras,
+        why: "Structural change: blocking removed or relocated. The pipe may sit lower, and the downstream run still has to hold its slope to the main.",
+      },
+    ];
+  },
+};
+
 const clearClash: Move = {
   id: "clear-clash",
   label: "Separate crossing pipes",
@@ -2263,7 +2333,20 @@ const clearClash: Move = {
   },
 };
 
-export const MOVES: Move[] = [wetVent, joinRiser, rollWithinBay, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove, reframeStud, clearClash];
+export const MOVES: Move[] = [
+  wetVent,
+  joinRiser,
+  rollWithinBay,
+  crossOver,
+  useLongSweep,
+  gatherAbovePlate,
+  easeTurn,
+  dryVentAbove,
+  reframeStud,
+  raiseOverBlocking,
+  removeBlocking,
+  clearClash,
+];
 
 /** Try every move, keep a variant only when it costs less, and stop when nothing improves. */
 export function searchMoves(
@@ -2316,6 +2399,7 @@ export function searchMoves(
   project.markers = best.markers;
   project.deviations = (best.deviations ?? []).filter((problem) => cabinetNoteStillApplies(best, problem));
   project.reframes = best.reframes;
+  project.obstacles = best.obstacles;
   project.routeMoves = chosen;
   project.bumpOuts = planBumpOuts(project);
   refitReframes(project);

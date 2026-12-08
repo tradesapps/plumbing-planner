@@ -168,14 +168,14 @@ export function wcStackReport(project: Project): WcStackReport | undefined {
       {
         label: "Outlet centerline",
         y: stack.outletCenterY,
-        detail: `3" horizontal starts here, ${stack.spigotReachIn.toFixed(3)}" (letter B) out from the inlet centerline. This elevation does not move when the subfloor gets thicker.`,
+        detail: `3" horizontal starts here, ${stack.spigotReachIn.toFixed(3)}" (letter B) out from the inlet centerline. The outlet is measured from the finished floor, so it rises with an added subfloor sheet.`,
       },
       {
         label: "Outlet invert",
         y: stack.outletInvertY,
         detail: `Inside bottom of the 3". Charlotte ABS 3300 foam core, page 7, OD 3.500" and wall 0.216". The tie comparison uses centerlines, so the wall cancels against the 3" main.`,
       },
-      { label: "Joist top", y: joistTopY, detail: "Underside of the subfloor. Extra subfloor lowers this. The closet bend does not." },
+      { label: "Joist top", y: joistTopY, detail: "The joists stay put. In these coordinates the finished floor is 0, so a thicker subfloor puts the joist top lower." },
       { label: "Joist bottom", y: joistBottomY, detail: `2x10 joist, ${joistDepth(project.floor).toFixed(2)}" deep, hung from the joist top.` },
     ],
     inletAt: { ...drain.points[0] },

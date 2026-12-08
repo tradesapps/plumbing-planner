@@ -235,6 +235,18 @@ export function buildMembers(project: Project): Member[] {
     );
   }
 
+  for (const obstacle of project.obstacles ?? []) {
+    if (obstacle.removed) continue;
+    members.push(
+      member(`obstacle-${obstacle.id}`, "blocking", obstacle.label, obstacle.box, {
+        engineered: false,
+        bearing: false,
+        depthIn: obstacle.heightFromBottomIn,
+        thicknessIn: obstacle.thicknessIn,
+      }),
+    );
+  }
+
   for (const block of project.blocking) {
     const sizeY = block.box.max.y - block.box.min.y;
     const sizePerp = block.box.max[perp] - block.box.min[perp];

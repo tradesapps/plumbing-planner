@@ -87,6 +87,25 @@ export interface BlockSpec {
   box: Box;
 }
 
+/** One bay of blocking or a strongback. Elevations are fixed to the joist bottom. */
+export interface FramingObstacle {
+  id: string;
+  sourceId: string;
+  kind: "blocking" | "strongback";
+  label: string;
+  /** Center, inches along the joist run. */
+  alongIn: number;
+  /** Along the joist, inches. */
+  thicknessIn: number;
+  /** How far the piece rises above the joist bottom, inches. */
+  heightFromBottomIn: number;
+  /** 0-based bay, between joist `bay` and `bay + 1`. */
+  bay: number;
+  removable: boolean;
+  removed?: boolean;
+  box: Box;
+}
+
 /**
  * One stud cut out for a pipe. The stud is gone between y0 and y1, a flat header
  * sits on y1, and two short cripples stand under the opening.
@@ -331,6 +350,11 @@ export interface Project {
   wall: WallSpec;
   stack: StackSpec;
   blocking: BlockSpec[];
+  /**
+   * Joist-referenced solids: blocking or a strongback on the joist bottom.
+   * A removed piece stays in the list so the amber structural change is visible.
+   */
+  obstacles?: FramingObstacle[];
   runs: RunSpec[];
   fixtures: FixtureSpec[];
   constraints?: PlannerConstraints;
