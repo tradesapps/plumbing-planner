@@ -1,4 +1,4 @@
-import { holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow, socketDepth } from "./data/fittings";
+import { catalogHubOutsideDiameter, holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow, socketDepth } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
 import { framingIssues, joistClearBand } from "./envelope";
 import { buildMembers, joistCenters, joistDepth, joistThickness, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
@@ -391,7 +391,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       catalogId: "p-trap",
       runId: spec.id,
       sizeLabel: String(spec.size),
-      at: trapBottom(spec.points) ?? spec.points[0],
+      at: trapBottom(spec.points) ?? catalogTrapAt(project, spec) ?? spec.points[0],
       dirClass: "V-V",
       angleDeg: 0,
       role: "trap",
@@ -492,6 +492,23 @@ function barrelDirection(points: Vec3[], at: Vec3): Vec3 {
     }
   }
   return best;
+}
+
+/** Center of a catalog P-trap's U. The generic dip test misses it, because the rise back to the outlet is under 1.2". */
+function catalogTrapAt(project: Project, spec: RunSpec): Vec3 | null {
+  if (project.catalogFittings !== true) return null;
+  const fixture = project.fixtures.find((item) => item.drainRunId === spec.id);
+  if (fixture?.kind !== "bathtub" && fixture?.kind !== "shower") return null;
+  const trap = sizeRow("p-trap", String(spec.size), project.material);
+  const reach = (trap?.letters?.inletToOutletFace ?? 6) + 0.75;
+  const origin = spec.points[0];
+  const near = spec.points.filter((point) => Math.hypot(point.x - origin.x, point.z - origin.z) <= reach);
+  if (!near.length) return null;
+  const low = Math.min(...near.map((point) => point.y));
+  const bottoms = near.filter((point) => point.y <= low + 0.05);
+  const first = bottoms[0];
+  const last = bottoms[bottoms.length - 1];
+  return { x: (first.x + last.x) / 2, y: low, z: (first.z + last.z) / 2 };
 }
 
 function trapBottom(points: Vec3[]): Vec3 | null {
@@ -819,11 +836,18 @@ function meetsAtJoint(a: Chain, b: Chain, pointA: Vec3, pointB: Vec3): boolean {
 }
 
 /** The two legs of one P-trap are the fitting, not two pipes occupying the same space. */
-function inTrapBody(run: BuiltRun, point: Vec3): boolean {
+function inTrapBody(project: Project, run: BuiltRun, point: Vec3): boolean {
   const trap = run.fittings.find((fitting) => fitting.kind === "p-trap" || fitting.catalogId === "p-trap");
   if (!trap) return false;
-  const spread = run.spec.size >= 2 ? 4.75 : run.spec.size >= 1.5 ? 3 + 55 / 64 : 3.25;
-  const height = run.spec.size >= 2 ? 6 + 19 / 32 : 4 + 5 / 8;
+  const fixture = project.fixtures.find((item) => item.drainRunId === run.spec.id);
+  const catalog =
+    project.catalogFittings === true && (fixture?.kind === "bathtub" || fixture?.kind === "shower")
+      ? sizeRow("p-trap", String(run.spec.size), project.material)
+      : null;
+  // Off: the same plan and rise box the generic route already used.
+  // On: A is the horizontal reach and B is the drop, both measured from the figure.
+  const spread = catalog?.letters?.inletToOutletFace ?? (run.spec.size >= 2 ? 4.75 : run.spec.size >= 1.5 ? 3 + 55 / 64 : 3.25);
+  const height = catalog?.letters?.inletToBottom ?? (run.spec.size >= 2 ? 6 + 19 / 32 : 4 + 5 / 8);
   const plan = Math.hypot(point.x - trap.at.x, point.z - trap.at.z);
   const rise = point.y - trap.at.y;
   return plan <= spread + 0.5 && rise >= -0.5 && rise <= height + 0.5;
@@ -837,9 +861,9 @@ export function fittingReach(material: Material, size: Nominal, fitting: Fitting
   if (fitting.kind === "existing-hole" || fitting.catalogId === "existing-hole") return 0;
   if (fitting.kind === "p-trap" || fitting.catalogId === "p-trap") {
     const row = sizeRow("p-trap", String(size), material);
-    const spread = row?.letters?.spread ?? 4;
-    const height = row?.letters?.height ?? 5;
-    return Math.max(spread, height) * 0.5;
+    const face = row?.letters?.inletToOutletFace ?? 5;
+    const drop = row?.letters?.inletToBottom ?? 4;
+    return Math.max(face, drop) * 0.5;
   }
   const keys = [fitting.sizeLabel, String(size)];
   let reach = 0;
@@ -880,15 +904,49 @@ export function pointOnHub(material: Material, run: BuiltRun, at: Vec3): boolean
   });
 }
 
+/**
+ * Catalog hub outside, and only for a tub or shower trap, a closet bend, or a quarter bend.
+ * Other fittings, and every fitting when the toggle is off, stay on the generic hub.
+ * The closet bend's hub is the 4" end (part 330, hub × spigot, 3×4).
+ */
+function catalogHubDiameter(project: Project, run: BuiltRun, at: Vec3): number | null {
+  if (project.catalogFittings !== true) return null;
+  const points = run.spec.points;
+  if (points.length < 2) return null;
+  const atStation = alongChain(points, at);
+  const fixture = project.fixtures.find((item) => item.drainRunId === run.spec.id);
+  const tubTrap = fixture?.kind === "bathtub" || fixture?.kind === "shower";
+  let best: number | null = null;
+  let bestGap = Infinity;
+  for (const fitting of run.fittings) {
+    const kind = fitting.kind ?? fitting.catalogId;
+    const listed = kind === "quarter-bend" || kind === "closet-bend" || (kind === "p-trap" && tubTrap);
+    if (!listed) continue;
+    const reach = fittingReach(project.material, run.spec.size, fitting);
+    if (reach <= 0) continue;
+    const gap = Math.abs(atStation - alongChain(points, fitting.at));
+    if (gap > reach + 0.15 || gap >= bestGap) continue;
+    const nominal: Nominal = kind === "closet-bend" ? 4 : run.spec.size;
+    const outside = catalogHubOutsideDiameter(nominal, project.material);
+    if (outside === null) continue;
+    best = outside;
+    bestGap = gap;
+  }
+  return best;
+}
+
 /** Hub outside radius on a fitting, pipe outside radius on the barrel. */
 function bodyRadius(project: Project, run: BuiltRun, at: Vec3): number {
   const barrel = PIPE_OD[run.spec.size] / 2;
-  return pointOnHub(project.material, run, at) ? hubOutsideDiameter(run.spec.size) / 2 : barrel;
+  if (!pointOnHub(project.material, run, at)) return barrel;
+  return (catalogHubDiameter(project, run, at) ?? hubOutsideDiameter(run.spec.size)) / 2;
 }
 
 /** Bored diameter. A hole at a fitting has to pass the hub, not the barrel. */
 export function openingDiameter(project: Project, run: BuiltRun | undefined, at: Vec3, size: Nominal): number {
-  if (run && pointOnHub(project.material, run, at)) return hubOutsideDiameter(size) + project.holeClearanceIn;
+  if (run && pointOnHub(project.material, run, at)) {
+    return (catalogHubDiameter(project, run, at) ?? hubOutsideDiameter(size)) + project.holeClearanceIn;
+  }
   return holeDiameter(size, project.holeClearanceIn);
 }
 
@@ -907,7 +965,7 @@ export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
       const runA = byId.get(a.runId);
       const runB = byId.get(b.runId);
       if (!runA || !runB) continue;
-      if (same && inTrapBody(runA, prox.pointA) && inTrapBody(runA, prox.pointB)) continue;
+      if (same && inTrapBody(project, runA, prox.pointA) && inTrapBody(project, runA, prox.pointB)) continue;
       // The P-trap's own U is one fitting. Its developed length is the seal plus the spread, not a second pipe.
       if (
         same &&

@@ -12,6 +12,12 @@ import type { Material, Nominal } from "../types";
  * - Wye (part 600) and combo (part 501): A is the long run leg, B the short run leg, C the branch.
  * - Coupling (part 100): A is the stop-to-stop gap, B is overall length.
  *   Socket depth used for cut lengths is (B − A) / 2.
+ * - P-trap (part 706 X, page 57): A is the inlet centerline to the outlet hub face,
+ *   B is the inlet centerline down to the outside bottom of the U, C is the outlet
+ *   centerline down to that same outside bottom.
+ * - Hub (page 10): A is the socket entrance diameter, B the diameter at the socket
+ *   bottom, C the socket depth, D the minimum wall. That page does not list a hub
+ *   outside diameter. The smallest outside the wall allows is B + 2D.
  *
  * NIBCO and Mueller/Streamline sheets were not retrieved for this prototype.
  * Where ABS is not given its own row, Charlotte says the PVC figure applies to both.
@@ -408,17 +414,17 @@ export const FITTINGS: FittingFamily[] = [
     rows: {
       "1.5": [
         row(both, "706 X", 57, {
-          letters: { height: 4 + 5 / 8, spread: 3 + 55 / 64, outletRise: 1 + 31 / 64 },
+          letters: { inletToOutletFace: 4 + 5 / 8, inletToBottom: 3 + 55 / 64, outletToBottom: 1 + 31 / 64 },
         }),
       ],
       "2": [
         row(both, "706 X", 57, {
-          letters: { height: 6 + 19 / 32, spread: 4.75, outletRise: 2.25 },
+          letters: { inletToOutletFace: 6 + 19 / 32, inletToBottom: 4.75, outletToBottom: 2.25 },
         }),
       ],
       "3": [
         row(both, "706 X", 57, {
-          letters: { height: 8 + 15 / 16, spread: 6 + 27 / 32, outletRise: 3 + 1 / 16 },
+          letters: { inletToOutletFace: 8 + 15 / 16, inletToBottom: 6 + 27 / 32, outletToBottom: 3 + 1 / 16 },
         }),
       ],
     },
@@ -486,11 +492,57 @@ export const PIPE_OD: Record<Nominal, number> = {
 };
 
 /**
- * Outside of a DWV hub. The catalog pages list the pipe barrel, not the hub.
- * A quarter inch of hub wall on each side keeps the trap's U from being sized to the barrel alone.
+ * Generic hub outside. Charlotte's hub table lists the socket, not the outside.
+ * A quarter inch of wall on each side of the pipe barrel is the stand-in used
+ * unless catalog fittings are turned on.
  */
 export function hubOutsideDiameter(size: Nominal): number {
   return PIPE_OD[size] + 0.5;
+}
+
+/** Charlotte DC-DWV page 10. Diameters are the socket, in inches. Wall is the minimum. */
+const HUB_SOCKET: Record<Material, Partial<Record<Nominal, { bottom: number; wall: number }>>> = {
+  ABS: {
+    1.5: { bottom: 1.895, wall: 0.156 },
+    2: { bottom: 2.37, wall: 0.156 },
+    3: { bottom: 3.495, wall: 0.218 },
+    4: { bottom: 4.495, wall: 0.25 },
+  },
+  PVC: {
+    1.5: { bottom: 1.895, wall: 0.156 },
+    2: { bottom: 2.37, wall: 0.156 },
+    3: { bottom: 3.495, wall: 0.218 },
+    4: { bottom: 4.495, wall: 0.25 },
+  },
+};
+
+/**
+ * Smallest hub outside the page 10 figure allows: socket-bottom diameter plus two minimum walls.
+ * Charlotte does not publish a measured hub OD. Null when that size is not in the table.
+ */
+export function catalogHubOutsideDiameter(size: Nominal, material: Material): number | null {
+  const socket = HUB_SOCKET[material][size];
+  if (!socket) return null;
+  return socket.bottom + 2 * socket.wall;
+}
+
+/** Part 706 X. A, B, and C are the figure letters on page 57. */
+export interface CatalogTrap {
+  /** Inlet centerline to the outlet hub face. */
+  inletToOutletFace: number;
+  /** Inlet centerline to the outside bottom of the U. */
+  inletToBottom: number;
+  /** Outlet centerline to that same outside bottom. */
+  outletToBottom: number;
+}
+
+export function catalogTrap(size: Nominal, material: Material): CatalogTrap | null {
+  const row = sizeRow("p-trap", String(size), material);
+  const face = row?.letters?.inletToOutletFace;
+  const inlet = row?.letters?.inletToBottom;
+  const outlet = row?.letters?.outletToBottom;
+  if (face === undefined || inlet === undefined || outlet === undefined) return null;
+  return { inletToOutletFace: face, inletToBottom: inlet, outletToBottom: outlet };
 }
 
 export const PIPE_OD_SOURCE = {

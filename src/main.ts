@@ -359,6 +359,7 @@ if (fixtureName === "real" || fixtureName === "real-30") {
     job.subfloorLayers = 1;
     job.subfloorLayerIn = subfloor;
   }
+  if (params.get("catalog") === "1") job.catalogFittings = true;
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
   show(mustProject(job));

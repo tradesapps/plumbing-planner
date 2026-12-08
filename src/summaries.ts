@@ -68,7 +68,8 @@ export function ventSummary(job: JobInput): string {
 
 export function codeSummary(job: JobInput): string {
   const profile = job.profile === "upc-wa" ? "Washington UPC 2021" : "IRC / IPC";
-  return `Code profile: ${profile}, ${formatSlope(job.slopeInPerFt)}, ${job.material}`;
+  const catalog = job.catalogFittings === true ? ", Charlotte catalog fittings" : "";
+  return `Code profile: ${profile}, ${formatSlope(job.slopeInPerFt)}, ${job.material}${catalog}`;
 }
 
 export function autosaveSummary(job: JobInput): string {

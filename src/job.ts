@@ -99,6 +99,11 @@ export interface JobInput {
   subfloorLayers?: number;
   /** Thickness of one subfloor layer, inches. Omitted means 0.75. */
   subfloorLayerIn?: number;
+  /**
+   * Charlotte Pipe DC-DWV dimensions for the tub or shower trap, the closet bend, and quarter bends.
+   * Omitted or false keeps the generic trap and hub.
+   */
+  catalogFittings?: boolean;
   drainSize: Nominal;
   drainOrientation: "horizontal" | "vertical";
   drainX: string;
@@ -290,6 +295,7 @@ export function buildJobProject(job: JobInput): JobBuild {
     slopeInPerFt: job.slopeInPerFt,
     holeClearanceIn: 0.125,
     pipeClearanceIn: 0.25,
+    catalogFittings: job.catalogFittings === true,
     subfloorIn: subfloorThickness(job),
     floor: {
       joistKind: job.joistKind,

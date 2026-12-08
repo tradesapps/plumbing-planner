@@ -1,5 +1,5 @@
 import { crossesJoist, joistClearBand } from "./envelope";
-import { hubOutsideDiameter, PIPE_OD } from "./data/fittings";
+import { catalogHubOutsideDiameter, catalogTrap, hubOutsideDiameter, PIPE_OD } from "./data/fittings";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
 import { angleDeg, dist, dot, len, norm, segmentProximity, sub, v } from "./geom";
 import {
@@ -1220,15 +1220,50 @@ interface TrapSeat {
   bottom: number;
   hubR: number;
   clearance: number;
+  /** Centerline of the U below the outlet arm. */
+  seal: number;
+  /** Inlet centerline above the outlet arm. Zero on the generic trap. */
+  inletAbove: number;
+  /** Plan distance from the inlet centerline to the outlet hub face. */
+  spread: number;
 }
 
-/** The arm can sit at mid-depth only while the trap's hub stays above the joist bottom. */
+/** The arm can sit at mid-depth only while the trap's outside stays above the joist bottom. */
 function trapSeat(input: FixtureRouteInput): TrapSeat {
   const top = input.project.floor.topIn;
   const bottom = top - joistDepth(input.project.floor);
   const clearance = input.project.constraints?.trapBottomClearanceIn ?? 0;
+  const mid = (top + bottom) / 2;
+  const catalog =
+    input.project.catalogFittings === true && (input.kind === "bathtub" || input.kind === "shower")
+      ? catalogTrap(input.drainSize, input.project.material)
+      : null;
+  const hubOd = catalog ? catalogHubOutsideDiameter(input.drainSize, input.project.material) : null;
+  if (catalog && hubOd) {
+    const hubR = hubOd / 2;
+    // C is the outlet centerline to the outside bottom, so the centerline sits one hub radius above that.
+    return {
+      minArm: bottom + clearance + catalog.outletToBottom,
+      mid,
+      bottom,
+      hubR,
+      clearance,
+      seal: catalog.outletToBottom - hubR,
+      inletAbove: catalog.inletToBottom - catalog.outletToBottom,
+      spread: catalog.inletToOutletFace,
+    };
+  }
   const hubR = hubOutsideDiameter(input.drainSize) / 2;
-  return { minArm: bottom + clearance + hubR + TRAP_SEAL_IN, mid: (top + bottom) / 2, bottom, hubR, clearance };
+  return {
+    minArm: bottom + clearance + hubR + TRAP_SEAL_IN,
+    mid,
+    bottom,
+    hubR,
+    clearance,
+    seal: TRAP_SEAL_IN,
+    inletAbove: 0,
+    spread: 3,
+  };
 }
 
 function routeTub(
@@ -1387,21 +1422,28 @@ function elevateTub(
   let armY = Math.max(seat.minArm, join + (plan.length / 12) * slope);
   if (armY < seat.mid) armY = seat.mid;
   const drain: Vec3[] = [v(drop.x, 0, drop.z)];
-  pushVert(drain, armY);
-  pushVert(drain, armY - TRAP_SEAL_IN);
+  // Down the inlet, across the bottom of the U, then straight up to the outlet.
+  // The rise is vertical. A diagonal back up reads as a drain that climbs.
+  // A vertex inside the subfloor thickness would count as a second floor hole.
+  const inletY = armY + seat.inletAbove;
+  if (inletY < input.project.floor.topIn - 0.05) pushVert(drain, inletY);
+  pushVert(drain, armY - seat.seal);
   const next = plan.plan[1] ?? plan.plan[0];
   const dx = next.x - drop.x;
   const dz = next.z - drop.z;
   const span = Math.hypot(dx, dz);
-  const belly = v(drop.x, armY - TRAP_SEAL_IN, drop.z);
-  if (span > 0.5) {
-    belly.x += (dx / span) * 3;
-    belly.z += (dz / span) * 3;
-  } else {
-    belly[input.project.floor.runAxis] += 3;
-  }
-  push(drain, belly);
-  pushVert(drain, armY);
+  const place = (distance: number, y: number) => {
+    const point = v(drop.x, y, drop.z);
+    if (span > 0.5) {
+      point.x += (dx / span) * distance;
+      point.z += (dz / span) * distance;
+    } else {
+      point[input.project.floor.runAxis] += distance;
+    }
+    return point;
+  };
+  push(drain, place(seat.spread, armY - seat.seal));
+  push(drain, place(seat.spread, armY));
   const armFrom = { ...last(drain) };
   let cursor = { x: armFrom.x, z: armFrom.z };
   let walked = 0;
@@ -1508,7 +1550,11 @@ function armTakeoff(input: FixtureRouteInput, drain: Vec3[], armFrom: Vec3): Vec
   const start = drain.findIndex((point) => dist(point, armFrom) < 0.45);
   const from = start >= 0 ? start : 0;
   const belly = drain.reduce((low, point) => (point.y < low.y ? point : low), drain[0]);
-  const need = hubOutsideDiameter(input.drainSize) / 2 + PIPE_OD[input.ventSize] / 2 + input.project.pipeClearanceIn + 0.1;
+  const trapHub =
+    input.project.catalogFittings === true && (input.kind === "bathtub" || input.kind === "shower")
+      ? catalogHubOutsideDiameter(input.drainSize, input.project.material)
+      : null;
+  const need = (trapHub ?? hubOutsideDiameter(input.drainSize)) / 2 + PIPE_OD[input.ventSize] / 2 + input.project.pipeClearanceIn + 0.1;
   for (let i = from; i < drain.length; i++) {
     const point = drain[i];
     if (point.y > input.project.floor.topIn - 0.3) continue;
@@ -1892,10 +1938,18 @@ export function measureTrapMargins(project: Project): TrapMargin[] {
     if (fixture.kind === "water-closet") continue;
     const run = project.runs.find((item) => item.id === fixture.drainRunId);
     if (!run || run.omitTrap || run.points.length < 3) continue;
-    const head = run.points.slice(0, 8);
-    const minY = head.reduce((low, point) => Math.min(low, point.y), Infinity);
+    const catalog =
+      project.catalogFittings === true && (fixture.kind === "bathtub" || fixture.kind === "shower")
+        ? catalogTrap(run.size, project.material)
+        : null;
+    const origin = run.points[0];
+    const head = catalog
+      ? run.points.filter((point) => Math.hypot(point.x - origin.x, point.z - origin.z) <= catalog.inletToOutletFace + 0.75)
+      : run.points.slice(0, 8);
+    const minY = (head.length ? head : run.points.slice(0, 8)).reduce((low, point) => Math.min(low, point.y), Infinity);
     if (minY >= top - 0.2) continue;
-    const hubR = hubOutsideDiameter(run.size) / 2;
+    const hubOd = catalog ? catalogHubOutsideDiameter(run.size, project.material) : null;
+    const hubR = (hubOd ?? hubOutsideDiameter(run.size)) / 2;
     const margin = minY - hubR - limit;
     const bore = nearestBore(project, run.points, run.size, top, bottom, mid);
     margins.push({

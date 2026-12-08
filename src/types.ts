@@ -321,6 +321,11 @@ export interface Project {
   holeClearanceIn: number;
   /** Clear gap asked for between the outsides of two pipes. Layout allowance. */
   pipeClearanceIn: number;
+  /**
+   * Charlotte DC-DWV sizes for the tub or shower trap, the closet bend, and quarter bends.
+   * Off keeps the generic 2" trap seal and the pipe-OD-plus-1/2" hub.
+   */
+  catalogFittings?: boolean;
   subfloorIn: number;
   floor: FloorSpec;
   wall: WallSpec;

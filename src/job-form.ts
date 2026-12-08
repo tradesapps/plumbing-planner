@@ -180,7 +180,9 @@ export function jobFormHtml(job: JobInput): string {
       <p class="note">1/4 in/ft is about 2.08%. 1/8 in/ft is about 1.04%.</p>
       <label><span>Material</span>
         <select data-field="material"><option>ABS</option><option>PVC</option></select>
-      </label>`,
+      </label>
+      <label class="check"><span><input data-field="catalogFittings" type="checkbox" /> Catalog fittings</span></label>
+      <p class="note">Off by default. On: the tub and shower P-trap, the closet bend, and quarter bends use Charlotte Pipe ABS &amp; PVC DWV catalog DC-DWV (April 7, 2026). That is the P-trap drop from the inlet to the outside bottom, the center-to-hub length, and the minimum hub outside (socket-bottom diameter plus two minimum walls; the catalog does not list a hub OD). Other fittings stay on the generic sizes.</p>`,
     )}
     ${section(
       "autosave",
@@ -279,6 +281,8 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "profile", job.profile);
   setText(root, "slopeInPerFt", String(job.slopeInPerFt));
   setText(root, "material", job.material);
+  const catalog = root.querySelector<HTMLInputElement>('[data-field="catalogFittings"]');
+  if (catalog) catalog.checked = job.catalogFittings === true;
   setText(root, "autosaveSeconds", job.autosaveSeconds === null ? "off" : String(job.autosaveSeconds));
   const bearing = root.querySelector<HTMLInputElement>('[data-field="bearing"]');
   if (bearing) bearing.checked = job.bearing;
@@ -364,6 +368,7 @@ export function readJobForm(root: HTMLElement): JobInput {
     fixtures: readFixtures(root),
     sections,
     material: text("material") as JobInput["material"],
+    catalogFittings: root.querySelector<HTMLInputElement>('[data-field="catalogFittings"]')?.checked === true,
     profile: text("profile") as JobInput["profile"],
     slopeInPerFt: Number(text("slopeInPerFt")),
     autosaveSeconds: autosave === "off" ? null : Number(autosave),
