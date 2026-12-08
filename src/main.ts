@@ -1,3 +1,4 @@
+import { exploreLayouts, type LayoutChoice } from "./alternatives";
 import { analyze } from "./analyze";
 import {
   fillJobForm,
@@ -51,6 +52,10 @@ app.innerHTML = `
         <button type="button" data-view="side">Side</button>
         <button type="button" data-view="room">Room</button>
         <button type="button" data-view="under">Under joists</button>
+        <button type="button" data-focus="fixture-2" data-mode="below">WC below</button>
+        <button type="button" data-focus="fixture-2" data-mode="section">WC section</button>
+        <button type="button" data-focus="fixture-2" data-mode="iso">WC iso</button>
+        <label class="layouts">Alternatives <select id="layouts"><option value="">Router pick</option></select></label>
       </div>
       <div class="legend">
         <span><i class="swatch pass"></i> Bore passes</span>
@@ -76,6 +81,7 @@ let mode: PlannerSave["mode"] = "job";
 let project: Project = mustProject(job);
 let panel = renderPanel(results, analyze(project));
 let autosaveTimer = 0;
+let layouts: LayoutChoice[] = [];
 
 controls.innerHTML = jobFormHtml(job);
 fillJobForm(controls, job);
@@ -112,13 +118,49 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
   panel = renderPanel(results, analysis);
   panel.setTab(tab);
+  const marginHost = controls.querySelector<HTMLElement>('[data-role="problems"]');
+  const margins = project.trapMargins ?? [];
+  if (marginHost && margins.length) {
+    const note = document.createElement("p");
+    note.className = "moves";
+    note.textContent = margins
+      .map((margin) => {
+        const bore =
+          margin.boreEdgeIn === undefined
+            ? "no joist bore"
+            : `bore ${margin.boreEdgeIn.toFixed(2)}" from the ${margin.boreSide} (${margin.boreOffsetIn?.toFixed(2)}" from mid-depth)`;
+        return `${margin.name}: trap bottom ${margin.bottomMarginIn.toFixed(2)}" above the joist bottom, ${bore}.`;
+      })
+      .join(" ");
+    marginHost.append(note);
+  }
   controls.classList.toggle("watching", mode !== "job");
   if (mode === "job") setBanner(controls, null);
+}
+
+function fillLayouts(): void {
+  layouts = exploreLayouts(job);
+  if (!layoutSelect) return;
+  layoutSelect.replaceChildren();
+  layouts.forEach((layout, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = `${index === 0 ? "Router pick" : `Alt ${index}`}: ${layout.red} red, ${layout.amber} amber. ${layout.summary}`;
+    layoutSelect.append(option);
+  });
 }
 
 function applyForm(): void {
   const next = readJobForm(controls);
   job = next;
+  layouts = [];
+  if (layoutSelect) {
+    layoutSelect.replaceChildren();
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Router pick";
+    layoutSelect.append(option);
+  }
   scheduleAutosave();
   syncDrainFields(controls);
   refreshRimNote(controls);
@@ -276,12 +318,64 @@ viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => 
   });
 });
 
+viewport.querySelectorAll<HTMLButtonElement>("[data-focus]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.mode;
+    const fixture = button.dataset.focus;
+    if (fixture && (mode === "below" || mode === "section" || mode === "iso")) viewer.focusFixture(fixture, mode);
+  });
+});
+
+const layoutSelect = document.querySelector<HTMLSelectElement>("#layouts");
+layoutSelect?.addEventListener("focus", () => {
+  if (!layouts.length) fillLayouts();
+});
+layoutSelect?.addEventListener("change", () => {
+  const choice = layouts[Number(layoutSelect.value)];
+  if (!choice) {
+    show(mustProject(job));
+    return;
+  }
+  show(choice.project, choice.problems);
+});
+
 window.addEventListener("resize", () => viewer.resize());
 requestAnimationFrame(() => viewer.resize());
 
-const stored = loadLocal();
-if (stored) adopt(stored);
-else scheduleAutosave();
+const params = new URLSearchParams(location.search);
+const fixtureName = params.get("fixture");
+if (fixtureName === "real" || fixtureName === "real-30") {
+  const file = fixtureName === "real-30" ? "/fixtures/thomas-job-real-30.json" : "/fixtures/thomas-job-real.json";
+  const response = await fetch(file);
+  job = (await response.json()) as JobInput;
+  if (params.get("drainZ")) job.drainZ = params.get("drainZ") ?? job.drainZ;
+  controls.innerHTML = jobFormHtml(job);
+  fillJobForm(controls, job);
+  show(mustProject(job));
+  const view = params.get("view");
+  const focus = params.get("focus") ?? "fixture-2";
+  const tab = params.get("tab");
+  if (params.get("shot") === "1") document.body.classList.add("shot");
+  const applyView = () => {
+    if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
+    else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
+    if (tab) panel.setTab(tab);
+  };
+  applyView();
+  if (params.get("alt")) {
+    fillLayouts();
+    const index = Number(params.get("alt"));
+    if (layoutSelect && layouts[index]) {
+      layoutSelect.value = String(index);
+      show(layouts[index].project, layouts[index].problems);
+      applyView();
+    }
+  }
+} else {
+  const stored = loadLocal();
+  if (stored) adopt(stored);
+  else scheduleAutosave();
+}
 
 function syncKindChange(target: EventTarget | null): void {
   if (!(target instanceof HTMLSelectElement) || target.dataset.field !== "kind") return;

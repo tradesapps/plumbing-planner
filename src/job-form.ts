@@ -141,6 +141,8 @@ export function jobFormHtml(job: JobInput): string {
       <p class="note">Off: a small code miss, such as a nail-plate stud hole or a joist hole a little inside 2", is a UPC deviation and the router may keep it. On: those are problems.</p>
       <label><span>Min hole clearance above bottom plate</span><input data-field="minHoleClearanceAbovePlateIn" type="number" min="1" step="0.25" /> <small>inches, not below 1</small></label>
       <label><span>Floor outlet, wall to pipe edge</span><input data-field="floorOutletEdgeIn" type="number" min="0.5" step="0.25" /> <small>inches, for a wall fixture set to drain through the floor</small></label>
+      <label><span>Trap bottom above joist bottom</span><input data-field="trapBottomClearanceIn" type="number" min="0" step="0.25" /> <small>inches. 0 is the ceiling-drywall plane</small></label>
+      <label><span>Cleanout access height</span><input data-field="cleanoutAccessIn" type="number" min="12" step="1" /> <small>inches above the subfloor, about 36 when the wall is clear</small></label>
       <div data-role="bump-outs"></div>`,
     )}
     ${section(
@@ -279,6 +281,8 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   const strict = root.querySelector<HTMLInputElement>('[data-field="strictUpc"]');
   if (strict) strict.checked = constraints.strictUpc === true;
   setText(root, "minHoleClearanceAbovePlateIn", String(constraints.minHoleClearanceAbovePlateIn ?? 2));
+  setText(root, "trapBottomClearanceIn", String(constraints.trapBottomClearanceIn ?? 0));
+  setText(root, "cleanoutAccessIn", String(constraints.cleanoutAccessIn ?? 36));
   setText(root, "floorOutletEdgeIn", String(constraints.floorOutletEdgeIn ?? 2));
   renderFixtures(root, job.fixtures);
   renderHoles(root, job.holes ?? []);
@@ -354,6 +358,8 @@ export function readJobForm(root: HTMLElement): JobInput {
       strictUpc: root.querySelector<HTMLInputElement>('[data-field="strictUpc"]')?.checked ?? false,
       minHoleClearanceAbovePlateIn: clampClearance(text("minHoleClearanceAbovePlateIn")),
       floorOutletEdgeIn: clampEdge(text("floorOutletEdgeIn")),
+      trapBottomClearanceIn: Math.max(0, Number(text("trapBottomClearanceIn")) || 0),
+      cleanoutAccessIn: Math.max(12, Number(text("cleanoutAccessIn")) || 36),
     },
     holes: readHoles(root),
   };

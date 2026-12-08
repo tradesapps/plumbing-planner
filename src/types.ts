@@ -217,6 +217,51 @@ export interface PlannerConstraints {
    * cost the router may accept.
    */
   strictUpc?: boolean;
+  /**
+   * How far the outside of a below-floor trap must stay above the joist bottom.
+   * 0 means the ceiling-drywall plane, the bottom edge of the joist.
+   */
+  trapBottomClearanceIn?: number;
+  /** Height of an extended cleanout plug above the subfloor. About 3 feet when nothing is in the way. */
+  cleanoutAccessIn?: number;
+}
+
+/** Knobs the alternatives use. The form leaves them unset and the router picks. */
+export interface RouteOptions {
+  /** False keeps each fixture on its own drain. */
+  shareDrains?: boolean;
+  /** Tub or shower trap outlet. 0 is +X, 90 is +Z, off the wall. */
+  tubHeading?: "auto" | "wall" | "main" | "away" | number;
+  cleanout?: "auto" | "stub" | "riser";
+  /** Dry vent turns at the ceiling instead of 6" above the governing flood rim. */
+  ventRise?: "low" | "ceiling";
+}
+
+/** Where a below-floor trap sits relative to the joist, and how the bore sits in the depth. */
+export interface TrapMargin {
+  runId: string;
+  name: string;
+  /** Outside of the trap U (hub) above the joist bottom plus the clearance. Negative sticks into the ceiling. */
+  bottomMarginIn: number;
+  /** Wood from the bore edge to the nearer joist face, when the arm bores a joist. */
+  boreEdgeIn?: number;
+  boreSide?: "top" | "bottom";
+  /** Pipe center minus the joist mid-depth. Positive is above the middle. */
+  boreOffsetIn?: number;
+  limitIn: number;
+  status: "pass" | "fail";
+}
+
+/** What makes two layouts different: grouping, drop, wet vent, risers, trap heading, cleanout. */
+export interface LayoutFacts {
+  signature: string;
+  summary: string;
+  shared: string;
+  drop: string;
+  wetVent: string;
+  risers: string;
+  tubHeading: string;
+  cleanout: string;
 }
 
 export interface PlannerProblem {
@@ -268,6 +313,11 @@ export interface Project {
   deviations?: PlannerProblem[];
   /** Moves the search kept, in the order it applied them. */
   routeMoves?: RouteMove[];
+  routeOptions?: RouteOptions;
+  /** Choices the router made while laying out this project. */
+  routeChoices?: { tubHeadingDeg?: number; tubHeading?: string; cleanout?: "stub" | "riser" };
+  trapMargins?: TrapMargin[];
+  layout?: LayoutFacts;
 }
 
 export type DirClass = "H-V" | "V-H" | "H-H" | "V-V";

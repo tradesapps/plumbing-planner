@@ -90,7 +90,9 @@ describe("Thomas's wall", () => {
         const b = run.points[i];
         const horizontal = Math.abs(b.y - a.y) < Math.hypot(b.x - a.x, b.z - a.z);
         const low = Math.min(a.y, b.y);
-        if (horizontal && low < 60 && low > 36) {
+        // A dry vent may turn horizontal once it is 6" above the governing flood rim
+        // (the washer at 42", so 48") and run to the stack. Below that it stays a rise.
+        if (horizontal && low < 47 && low > 36) {
           expect(Math.hypot(b.x - a.x, b.z - a.z), run.id).toBeLessThan(8);
         }
       }

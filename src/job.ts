@@ -1,12 +1,12 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
-import { designFixtureRoute, designSharedGroup, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
+import { designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
 import { searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
 import { buildMembers, joistDepth, perpAxis, wallTopIn } from "./framing";
 import { buildCandidates } from "./route";
-import type { DrainOutlet, ExistingHole, FixtureKind, JoistChoice, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, StudKind, Vec3 } from "./types";
+import type { DrainOutlet, ExistingHole, FixtureKind, JoistChoice, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, RouteOptions, StudKind, Vec3 } from "./types";
 import { cadToInternal, parseFeet } from "./units";
 import { dist, formatFtIn, v } from "./geom";
 
@@ -98,6 +98,8 @@ export interface JobInput {
   fixtures: FixtureInput[];
   holes: ExistingHoleInput[];
   constraints: PlannerConstraints;
+  /** Set by the alternatives search. The form leaves this empty. */
+  routeOptions?: RouteOptions;
   /** Missing keys stay open. */
   sections?: Partial<Record<SectionId, boolean>>;
   material: Project["material"];
@@ -290,6 +292,7 @@ export function buildJobProject(job: JobInput): JobBuild {
     },
     existingHoles: [],
     markers: [],
+    routeOptions: job.routeOptions,
   };
   project.existingHoles = parseHoles(project, job);
 
@@ -653,6 +656,16 @@ export function buildJobProject(job: JobInput): JobBuild {
   routeProblems.push(...holeLimitProblems(project));
   routeProblems.push(...floorHoleProblems(project));
   const searched = searchMoves(project, routeProblems);
+  refreshCleanout(project);
+  project.trapMargins = measureTrapMargins(project);
+  for (const margin of project.trapMargins) {
+    if (margin.status !== "fail") continue;
+    searched.push({
+      id: `trap-bottom:${margin.runId}`,
+      severity: "fail",
+      message: `${margin.name}: the trap bottom is ${(-margin.bottomMarginIn).toFixed(2)}" past the joist bottom. The U would stick into the ceiling below.`,
+    });
+  }
   return { ok: true, project, problems: searched };
 }
 

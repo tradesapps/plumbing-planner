@@ -65,6 +65,16 @@ header p {
   min-height: 0;
 }
 
+body.shot header,
+body.shot .controls,
+body.shot .results {
+  display: none;
+}
+
+body.shot .layout {
+  grid-template-columns: 1fr;
+}
+
 .controls, .results {
   overflow: auto;
   background: var(--paper);
@@ -91,9 +101,27 @@ header p {
 .view-toolbar {
   position: absolute;
   left: 12px;
+  right: 12px;
   bottom: 12px;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+  align-items: center;
+}
+
+.view-toolbar .layouts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #2a2118;
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.view-toolbar select {
+  max-width: 420px;
 }
 
 .legend {

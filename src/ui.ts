@@ -127,6 +127,20 @@ function holesSection(analysis: Analysis): HTMLElement {
   }
   table.append(body);
   wrap.append(table);
+  const margins = analysis.project.trapMargins ?? [];
+  if (margins.length) {
+    wrap.append(heading("Below-floor traps"));
+    wrap.append(note("The trap bottom is the outside of the fitting hub. Clearance is measured up from the joist bottom, the ceiling-drywall plane when the setting is 0. The bore edge is the wood left at the nearer face."));
+    for (const margin of margins) {
+      const bore =
+        margin.boreEdgeIn === undefined
+          ? "The arm does not bore a joist."
+          : `Nearest bore is ${margin.boreEdgeIn.toFixed(2)}" from the ${margin.boreSide}, ${margin.boreOffsetIn?.toFixed(2)}" from mid-depth.`;
+      const line = el("div", "stat");
+      line.innerHTML = `<span>${margin.name}</span><b class="${margin.status}">${margin.bottomMarginIn.toFixed(2)}" above the joist bottom</b>`;
+      wrap.append(line, note(bore));
+    }
+  }
   return wrap;
 }
 

@@ -61,6 +61,11 @@ export class Viewer {
   private frame = 0;
   private analysis: Analysis | null = null;
   private bounds: Frame = { cx: 72, cy: 12, cz: 20, span: 160, minX: 0, maxX: 144, minY: -24, maxY: 80, floorZ: 0 };
+  private focusId: string | null = null;
+  private showJoists = false;
+  private floorOpacity = 0.28;
+  private labelZ: number | undefined;
+  private labelX: number | undefined;
 
   constructor(private readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -87,7 +92,66 @@ export class Viewer {
     this.frame = requestAnimationFrame(() => this.tick());
   }
 
+  /** Frame one fixture's drain-to-vent path. below looks up through the joists, section looks along the bay, iso ghosts the floor. */
+  focusFixture(fixtureId: string, mode: "below" | "section" | "iso"): void {
+    this.focusId = fixtureId;
+    this.showJoists = true;
+    this.floorOpacity = mode === "iso" ? 0.12 : mode === "below" ? 0.16 : 0.28;
+    const anchor = this.anchor();
+    this.labelZ = anchor?.z;
+    this.labelX = anchor?.x;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    const path = this.focusFrame(mode);
+    if (!path.length) {
+      this.setPreset(mode === "section" ? "side" : mode === "below" ? "under" : "room");
+      return;
+    }
+    const subject = path;
+    const box = boxOf(subject);
+    const mid = {
+      x: (box.minX + box.maxX) / 2,
+      y: (box.minY + box.maxY) / 2,
+      z: (box.minZ + box.maxZ) / 2,
+    };
+    const aspect = this.camera.aspect || 1.2;
+    const vFov = (this.camera.fov * Math.PI) / 180;
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    this.camera.up.set(0, 0, 1);
+    if (mode === "below") {
+      // Stay under the joist bottoms and look across one bay. A steeper look would line up with the camera's up axis.
+      const span = Math.max(box.maxZ - box.minZ, 48);
+      const dist = span * 1.2;
+      const dir = { x: 0.62, y: -0.58, z: 0.38 };
+      const len = Math.hypot(dir.x, dir.y, dir.z);
+      this.camera.position.copy(disp({ x: mid.x + (dir.x / len) * dist, y: mid.y + (dir.y / len) * dist, z: mid.z + (dir.z / len) * dist }));
+      this.controls.target.copy(disp({ x: mid.x, y: -5, z: mid.z }));
+    } else if (mode === "section") {
+      // Past the joist ends, in line with the bay, looking back toward the wall. The slope and the vent rise sit in one section.
+      const spanZ = Math.max(box.maxZ - box.minZ, 36);
+      const spanY = Math.max(box.maxY - box.minY, 36);
+      this.camera.position.copy(disp({ x: mid.x + 8, y: box.minY + 6, z: box.maxZ + Math.max(spanZ * 0.9, 72) }));
+      this.controls.target.copy(disp({ x: mid.x, y: box.minY + spanY * 0.38, z: (box.minZ + mid.z) / 2 }));
+    } else {
+      const spanX = Math.max(box.maxX - box.minX, 36);
+      const spanY = Math.max(box.maxY - box.minY, 36);
+      const spanZ = Math.max(box.maxZ - box.minZ, 36);
+      const dist = Math.max(spanX, spanZ) / (2 * Math.tan(hFov / 2));
+      const rise = Math.max(spanY / (2 * Math.tan(vFov / 2)), dist) * 1.2;
+      this.camera.position.copy(disp({ x: box.minX - rise * 0.72, y: mid.y + rise * 0.15, z: box.minZ - rise * 0.48 }));
+      this.controls.target.copy(disp(mid));
+    }
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
   setPreset(preset: "room" | "under" | "side"): void {
+    this.focusId = null;
+    this.labelZ = undefined;
+    this.labelX = undefined;
+    this.showJoists = preset === "under";
+    this.floorOpacity = 0.28;
+    if (this.analysis) this.setAnalysis(this.analysis);
     const { cx, cy, span, minY } = this.bounds;
     if (preset === "room") {
       // Stand outside the origin corner so +X, +Y, and +Z are all in frame.
@@ -153,12 +217,15 @@ export class Viewer {
     this.analysis = analysis;
     this.root.clear();
     this.bounds = frameOf(analysis);
-    addPlanGrid(this.root, this.bounds);
-    addTriad(this.root, this.bounds.floorZ);
-    addFramingGrids(this.root, analysis);
+    if (!this.focusId) {
+      addPlanGrid(this.root, this.bounds);
+      addTriad(this.root, this.bounds.floorZ);
+      addFramingGrids(this.root, analysis);
+    }
 
     for (const member of analysis.members) {
       if (member.kind === "subfloor") continue;
+      if (this.focusId && !memberNearFocus(member.kind, member.box, this.labelX)) continue;
       const min = member.box.min;
       const max = member.box.max;
       const dx = max.x - min.x;
@@ -180,13 +247,13 @@ export class Viewer {
       const dz = slab.box.max.z - slab.box.min.z;
       const sub = new THREE.Mesh(
         new THREE.BoxGeometry(Math.max(dx, 1), Math.max(dz, 1), Math.max(dy, 0.25)),
-        new THREE.MeshStandardMaterial({ color: WOOD.subfloor, transparent: true, opacity: 0.28, roughness: 1 }),
+        new THREE.MeshStandardMaterial({ color: WOOD.subfloor, transparent: true, opacity: this.floorOpacity, roughness: 1 }),
       );
       sub.position.copy(disp({ x: slab.box.min.x + dx / 2, y: slab.box.min.y + dy / 2, z: slab.box.min.z + dz / 2 }));
       this.root.add(sub);
     }
 
-    addJobMarks(this.root, analysis);
+    if (!this.focusId) addJobMarks(this.root, analysis);
 
     for (const ghost of analysis.ghosts) {
       const points = ghost.points.map((point) => disp(point));
@@ -198,20 +265,23 @@ export class Viewer {
       this.root.add(line);
     }
 
+    const keep = this.focusRuns(analysis);
+    if (this.showJoists) addJoistNumbers(this.root, analysis, this.labelZ, this.labelX);
     for (const run of analysis.built) {
       try {
         const radius = PIPE_OD[run.spec.size] / 2;
         const vent = run.spec.service === "vent" || run.spec.id === "air-stack";
         const color = vent ? 0x3d6f8f : 0x2a2a2a;
-        for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, 1));
-        for (const fitting of run.fittings) this.root.add(drawFitting(fitting, radius));
+        const ghost = keep.size > 0 && !keep.has(run.spec.id);
+        for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, ghost ? 0.06 : 1));
+        for (const fitting of run.fittings) this.root.add(drawFitting(fitting, radius, ghost ? 0.06 : 1));
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown drawing error";
         renderErrors.push(`${run.spec.name} did not draw: ${message}`);
       }
     }
 
-    for (const marker of analysis.project.markers ?? []) {
+    for (const marker of this.focusId ? [] : (analysis.project.markers ?? [])) {
       const flag = new THREE.Mesh(
         new THREE.OctahedronGeometry(2.2, 0),
         new THREE.MeshStandardMaterial({ color: 0xd3453a, emissive: 0x7f1d1d, roughness: 0.4 }),
@@ -260,6 +330,54 @@ export class Viewer {
     return renderErrors;
   }
 
+  private focusRuns(analysis: Analysis): Set<string> {
+    const keep = new Set<string>();
+    if (!this.focusId) return keep;
+    const fixture = analysis.project.fixtures.find((item) => item.id === this.focusId || item.kind === this.focusId);
+    if (!fixture) return keep;
+    keep.add(fixture.drainRunId);
+    if (fixture.ventRunId) keep.add(fixture.ventRunId);
+    keep.add("main-drain");
+    const drain = analysis.project.runs.find((run) => run.id === fixture.drainRunId);
+    if (!drain) return keep;
+    for (const run of analysis.project.runs) {
+      const touches = run.points.some((point) => drain.points.some((other) => Math.hypot(point.x - other.x, point.y - other.y, point.z - other.z) < 2));
+      if (touches) keep.add(run.id);
+    }
+    return keep;
+  }
+
+  /** Camera subject. Below frames the drain in the bay. Section and iso include the vent rise, not the rest of the main. */
+  private focusFrame(mode: "below" | "section" | "iso"): { x: number; y: number; z: number }[] {
+    if (!this.analysis) return [];
+    const fixture = this.analysis.project.fixtures.find((item) => item.id === this.focusId || item.kind === this.focusId);
+    const drain = this.analysis.project.runs.find((run) => run.id === fixture?.drainRunId);
+    const own = drain?.points ?? [];
+    if (mode === "below") {
+      const low = own.filter((point) => point.y < 8);
+      return low.length >= 2 ? low : own;
+    }
+    const fixtureVent = this.analysis.project.runs.find((run) => run.id === fixture?.ventRunId);
+    const ventPoints = fixtureVent?.points.filter((point) => point.y < 70) ?? [];
+    if (mode === "section") return [...own, ...ventPoints];
+    const keep = this.focusRuns(this.analysis);
+    const near = (point: { x: number; y: number; z: number }) =>
+      own.some((other) => Math.hypot(point.x - other.x, point.z - other.z) < 40 && point.y < 70);
+    return this.analysis.project.runs
+      .filter((run) => keep.has(run.id) && run.id !== "air-stack")
+      .flatMap((run) => (run.id === "main-drain" ? run.points.filter(near) : run.points.filter(near)));
+  }
+
+  /** Joist numbers sit beside the focused drain, not at mid-span where the camera is. */
+  private anchor(): { x: number; z: number } | undefined {
+    if (!this.analysis || !this.focusId) return undefined;
+    const fixture = this.analysis.project.fixtures.find((item) => item.id === this.focusId || item.kind === this.focusId);
+    const drain = this.analysis.project.runs.find((run) => run.id === fixture?.drainRunId);
+    const low = drain?.points.filter((point) => point.y < 8) ?? [];
+    const point = low[Math.floor(low.length / 2)] ?? drain?.points[0];
+    return point ? { x: point.x, z: point.z } : undefined;
+  }
+
   resize(): void {
     const rect = this.host.getBoundingClientRect();
     const width = Math.max(1, rect.width);
@@ -280,6 +398,45 @@ export class Viewer {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
+}
+
+function memberNearFocus(kind: string, box: { min: Vec3; max: Vec3 }, anchorX?: number): boolean {
+  if (anchorX === undefined) return true;
+  if (kind !== "joist" && kind !== "stud") return true;
+  const x = (box.min.x + box.max.x) / 2;
+  return Math.abs(x - anchorX) < (kind === "joist" ? 30 : 46);
+}
+
+function addJoistNumbers(root: THREE.Group, analysis: Analysis, anchorZ?: number, anchorX?: number): void {
+  const joists = analysis.members.filter((member) => member.kind === "joist" && memberNearFocus("joist", member.box, anchorX));
+  joists.forEach((member) => {
+    const index = analysis.members.filter((item) => item.kind === "joist").indexOf(member);
+    const tag = sprite(String(index + 1), "#f8fafc", 10);
+    const x = (member.box.min.x + member.box.max.x) / 2;
+    const span = member.box.max.z - member.box.min.z;
+    const z =
+      anchorZ === undefined ? member.box.min.z + Math.min(18, span * 0.2) : Math.min(Math.max(anchorZ, member.box.min.z + 4), member.box.max.z - 4);
+    tag.position.copy(disp({ x, y: member.box.min.y - 1.4, z }));
+    root.add(tag);
+  });
+}
+
+function boxOf(points: { x: number; y: number; z: number }[]): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    maxX = Math.max(maxX, point.x);
+    minY = Math.min(minY, point.y);
+    maxY = Math.max(maxY, point.y);
+    minZ = Math.min(minZ, point.z);
+    maxZ = Math.max(maxZ, point.z);
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
 function frameOf(analysis: Analysis): Frame {
@@ -466,10 +623,10 @@ function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
-function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean }, radius: number): THREE.Object3D {
+function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean }, radius: number, opacity = 1): THREE.Object3D {
   const kind = fitting.kind ?? fitting.catalogId;
   const color = fitting.illegal ? 0xd3453a : 0xd7a441;
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15 });
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, transparent: opacity < 1, opacity });
   let mesh: THREE.Object3D;
   if (kind === "p-trap") {
     mesh = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.7, radius * 0.45, 10, 16, Math.PI), material);

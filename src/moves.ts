@@ -193,14 +193,15 @@ function anchorsFor(project: Project, run: RunSpec): Vec3[] {
 function rejected(project: Project): boolean {
   for (const run of project.runs) {
     if (run.points.length < 2) return true;
-    if (badSegments(run.points) || (run.service === "drain" && climbs(run.points)) || ventMisplaced(project, run)) return true;
+    const cleanout = run.id.includes("cleanout");
+    if (badSegments(run.points) || (run.service === "drain" && !cleanout && climbs(run.points)) || ventMisplaced(project, run)) return true;
     const issues = framingIssues(project, run.points, run.size, anchorsFor(project, run), run.id === "main-drain");
     if (issues.some((issue) => issue.kind === "diagonal" || issue.kind === "outside")) return true;
   }
   return false;
 }
 
-function scoreProject(project: Project, extras: PlannerProblem[]): number {
+export function scoreProject(project: Project, extras: PlannerProblem[]): number {
   if (rejected(project)) return 1e12;
   project.bumpOuts = planBumpOuts(project);
   const analysis = analyze(project);

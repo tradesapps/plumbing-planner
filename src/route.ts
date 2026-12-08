@@ -801,7 +801,7 @@ function dedupeCrossings(items: Crossing[]): Crossing[] {
 
 export function slopeBudgets(project: Project, built: BuiltRun[], holes: Hole[], crossings: Crossing[]): SlopeBudget[] {
   return built
-    .filter((run) => run.spec.service === "drain" && run.spec.id !== "stack")
+    .filter((run) => run.spec.service === "drain" && run.spec.id !== "stack" && !run.spec.id.includes("cleanout"))
     .map((run) => budgetFor(project, run, holes, crossings))
     .filter((budget) => budget.lengthIn >= 1);
 }

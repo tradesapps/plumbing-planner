@@ -485,6 +485,14 @@ export const PIPE_OD: Record<Nominal, number> = {
   4: 4.5,
 };
 
+/**
+ * Outside of a DWV hub. The catalog pages list the pipe barrel, not the hub.
+ * A quarter inch of hub wall on each side keeps the trap's U from being sized to the barrel alone.
+ */
+export function hubOutsideDiameter(size: Nominal): number {
+  return PIPE_OD[size] + 0.5;
+}
+
 export const PIPE_OD_SOURCE = {
   ...CATALOG,
   page: 7,
