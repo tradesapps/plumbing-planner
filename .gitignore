@@ -3,3 +3,6 @@ dist
 .DS_Store
 server/data
 *.local
+
+# Photos of a private house. Keep them local; do not commit them.
+shots/

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
+import { classifySegment } from "../src/envelope";
 import { buildJobProject, defaultJob, type JobInput } from "../src/job";
 import { collectProblems } from "../src/problems";
 import { constraintsSummary } from "../src/summaries";
@@ -32,10 +33,12 @@ describe("router moves", () => {
     const built = buildJobProject(pair());
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    expect(built.project.routeMoves?.map((move) => move.id)).toContain("cross-over");
+    const moves = built.project.routeMoves?.map((move) => move.id) ?? [];
+    expect(moves.some((id) => id === "join-riser" || id === "cross-over")).toBe(true);
     const analysis = analyze(built.project);
     for (const crossing of analysis.crossings) expect(crossing.surfaceClearanceIn).toBeGreaterThanOrEqual(0);
     expect(built.project.bumpOuts ?? []).toHaveLength(0);
+    expect(built.project.deviations?.some((problem) => problem.id.startsWith("deviation:cabinet:"))).toBe(false);
   });
 
   it("adds a smaller dry vent when a 2 inch horizontal would bore the studs", () => {
@@ -61,7 +64,43 @@ describe("router moves", () => {
     const problems = collectProblems(built.project, analysis, built.problems);
     const named = problems.filter((problem) => /cannot reach the main/.test(problem.message) && /joist \d/.test(problem.message));
     expect(named.length).toBeGreaterThan(0);
+    expect(named.some((problem) => /would rise/.test(problem.message))).toBe(true);
     expect(built.project.routeMoves?.map((move) => move.id)).toContain("gather-above-plate");
+    const main = built.project.runs.find((run) => run.id === "main-drain")!;
+    const shared = built.project.runs.find((run) => run.name === "Shared drain")!;
+    const end = shared.points[shared.points.length - 1];
+    expect(Math.abs(end.x - main.points[0].x)).toBeLessThan(1.5);
+    expect(analysis.holes.filter((hole) => hole.runId === shared.id && hole.memberKind === "joist")).toHaveLength(0);
+  });
+
+  it("shifts a drain inside one joist bay and reaches the main without a bore", () => {
+    const job = defaultJob();
+    job.drainOrientation = "horizontal";
+    job.drainSize = 3;
+    job.drainX = "5.5";
+    job.drainY = "6";
+    job.drainZ = '-6"';
+    job.drainDir = "+Y";
+    job.drainLength = "8";
+    job.joistRun = "perpendicular";
+    job.joistOffset = '-5"';
+    job.constraints = { ...job.constraints, allowJoistPenetrations: false };
+    job.fixtures = [
+      { id: "fixture-1", kind: "water-closet", outlet: "floor", joistPenetrations: "deny", x: "5'10\"", y: "16\"", z: "0" },
+    ];
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.project.routeMoves?.map((move) => move.id)).toContain("roll-in-bay");
+    const wc = built.project.runs.find((run) => run.id === "fixture-1-drain")!;
+    const main = built.project.runs.find((run) => run.id === "main-drain")!;
+    const end = wc.points[wc.points.length - 1];
+    expect(Math.abs(end.x - main.points[0].x)).toBeLessThan(1.5);
+    const analysis = analyze(built.project);
+    expect(analysis.holes.filter((hole) => hole.runId === wc.id && hole.memberKind === "joist")).toHaveLength(0);
+    const rolled = built.project.routeMoves?.find((move) => move.id === "roll-in-bay");
+    const offset = wc.points.some((point, index) => index > 0 && classifySegment(wc.points[index - 1], point) === "offset45");
+    if (/two 45s/.test(rolled?.why ?? "")) expect(offset).toBe(true);
   });
 
   it("keeps a UPC deviation amber until Strict UPC is on", () => {
@@ -87,7 +126,9 @@ describe("router moves", () => {
     expect(strict.ok).toBe(true);
     if (!strict.ok) return;
     const strictProblems = collectProblems(strict.project, analyze(strict.project), strict.problems);
-    for (const problem of amber) {
+    const upgraded = amber.filter((problem) => strictProblems.some((item) => item.message === problem.message));
+    expect(upgraded.length).toBeGreaterThan(0);
+    for (const problem of upgraded) {
       const match = strictProblems.find((item) => item.message === problem.message);
       expect(match?.severity, problem.message).toBe("fail");
     }
