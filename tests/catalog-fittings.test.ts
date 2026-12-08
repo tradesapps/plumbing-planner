@@ -32,6 +32,7 @@ function load(inches: number, drainZ: string, catalog: boolean) {
     closest,
     clashes: analysis.crossings.filter((crossing) => crossing.status === "fail"),
     slope: tub?.slopeInPerFt ?? 0,
+    slopeRule: analysis.rules.find((rule) => rule.ruleId === "dwv.slope" && rule.subjectId === "fixture-4-drain"),
     size: built.project.runs.find((run) => run.id === "fixture-4-drain")?.size,
   };
 }
@@ -65,21 +66,25 @@ describe("catalog fittings", () => {
     expect(thick.margin?.status).toBe("pass");
     expect(thick.margin?.bottomMarginIn).toBeCloseTo(5.31, 1);
     expect(thin.margin!.bottomMarginIn).toBeGreaterThan(generic.margin!.bottomMarginIn);
-    // The longer catalog trap pulls the run's average just under the slope tripwire. The trap bottom still clears.
-    expect(thin.red.map((problem) => problem.message).join(" ")).toMatch(/minimum slope/);
-    expect(thick.red.map((problem) => problem.message).join(" ")).toMatch(/minimum slope/);
-    expect(thin.red).toHaveLength(1);
-    expect(thick.red).toHaveLength(1);
+    // The tub's drainage pieces are at 1/4 in/ft. The level trap bottom is not graded.
+    expect(thin.red.filter((problem) => /minimum slope|0\.24 in\/ft/.test(problem.message))).toHaveLength(0);
+    expect(thick.red.filter((problem) => /minimum slope|0\.24 in\/ft/.test(problem.message))).toHaveLength(0);
+    expect(thin.slopeRule?.status).not.toBe("fail");
     expect(thin.joist5?.diameterIn).toBeCloseTo(2.5, 2);
     expect(thin.joist5?.status).toBe("warn");
     expect(thin.joist6?.diameterIn).toBeCloseTo(3, 2);
     expect(thin.joist6?.status).toBe("deviation");
     expect(thick.joist5?.status).toBe("deviation");
     expect(thick.joist6?.status).toBe("deviation");
-    expect(thin.closest).toBeGreaterThan(0.5);
-    expect(thick.closest).toBeGreaterThan(0.5);
-    expect(thin.clashes).toHaveLength(0);
-    expect(thick.clashes).toHaveLength(0);
+    expect(generic.closest).toBeGreaterThan(0.5);
+    const wcTub = (row: ReturnType<typeof load>) =>
+      row.clashes.find(
+        (crossing) =>
+          (crossing.aRunId === "fixture-2-drain" && crossing.bRunId === "fixture-4-drain") ||
+          (crossing.bRunId === "fixture-2-drain" && crossing.aRunId === "fixture-4-drain"),
+      );
+    expect(wcTub(thin)?.surfaceClearanceIn).toBeLessThan(0);
+    expect(wcTub(thick)?.surfaceClearanceIn).toBeLessThan(0);
   });
 
   it("shows which check a half inch of drain elevation flips", () => {
@@ -91,12 +96,18 @@ describe("catalog fittings", () => {
     for (const row of [thinLow, thinHigh, thickLow, thickHigh]) expect(row.margin?.status).toBe("pass");
     // A quarter inch higher puts joist 5 inside the 2 inch line at one sheet.
     expect(thinHigh.joist5?.status).toBe("deviation");
-    // A half inch lower at one sheet drops the clash repair: the closet drain overlaps the tub.
-    expect(thinLow.clashes.some((crossing) => crossing.surfaceClearanceIn < 0)).toBe(true);
-    // At the double subfloor the same half inch does not add a clash. The slope miss stays.
+    // The catalog closet sits at the bend outlet, below the tub arm, so the half inch does not overlap them.
+    expect(thinLow.clashes).toHaveLength(0);
+    // At the double subfloor, half an inch lower stays clear. Half an inch higher lifts the tub arm into the closet outlet.
     expect(thickLow.clashes).toHaveLength(0);
-    expect(thickHigh.clashes).toHaveLength(0);
-    expect(thickLow.red.some((problem) => /minimum slope/.test(problem.message))).toBe(true);
-    expect(thickHigh.red.some((problem) => /minimum slope/.test(problem.message))).toBe(true);
+    expect(
+      thickHigh.clashes.some(
+        (crossing) =>
+          (crossing.aRunId === "fixture-2-drain" && crossing.bRunId === "fixture-4-drain") ||
+          (crossing.bRunId === "fixture-2-drain" && crossing.aRunId === "fixture-4-drain"),
+      ),
+    ).toBe(true);
+    expect(thickLow.red.some((problem) => /0\.24 in\/ft/.test(problem.message))).toBe(false);
+    expect(thickHigh.red.some((problem) => /0\.24 in\/ft/.test(problem.message))).toBe(false);
   });
 });

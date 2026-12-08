@@ -2,8 +2,8 @@ import { framingIssues } from "./envelope";
 import { wallThickness } from "./framing";
 import { PIPE_OD } from "./data/fittings";
 import { formatSlope, v } from "./geom";
-import { pointAlong } from "./route";
-import { fittingVerdictShape } from "./route";
+import { fittingVerdictShape, gradeDrainSlope, pointAlong } from "./route";
+import { wcStackReport } from "./wc-stack";
 import type {
   Analysis,
   ExplainRequest,
@@ -114,6 +114,8 @@ function profiles(project: Project): ProfileId[] {
 export function evaluateRules(project: Project, analysis: Pick<Analysis, "built" | "holes" | "budgets" | "crossings">): RuleHit[] {
   const hits: RuleHit[] = [];
   hits.push(...slopeRules(project, analysis));
+  const tie = wcTieRule(project);
+  if (tie) hits.push(tie);
   hits.push(...dfuRules(project, analysis));
   hits.push(...trapRules(project, analysis));
   hits.push(...fittingRules(project, analysis));
@@ -124,42 +126,46 @@ export function evaluateRules(project: Project, analysis: Pick<Analysis, "built"
   return hits;
 }
 
+function worstSegmentText(budget: Analysis["budgets"][number]): string {
+  const segment = budget.worstSegment;
+  if (!segment) return "";
+  const at = segment.at;
+  return ` The worst segment is ${formatSlope(segment.slopeInPerFt)} over ${segment.planIn.toFixed(1)}", starting at (${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}).`;
+}
+
 function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): RuleHit[] {
   const upc = project.profile === "upc-wa";
   return analysis.budgets.map((budget) => {
     const run = project.runs.find((item) => item.id === budget.runId);
     const size = run?.size ?? 2;
-    const slope = budget.slopeInPerFt;
-    let status: RuleStatus = "pass";
-    let explanation = `This horizontal drain falls ${formatSlope(slope)}.`;
+    const slope = budget.drainageSlopeInPerFt ?? budget.slopeInPerFt;
+    const segmentSlope = budget.worstSegment?.slopeInPerFt;
+    const averageGrade = gradeDrainSlope(size, slope, upc);
+    const segmentGrade = segmentSlope === undefined ? "pass" : gradeDrainSlope(size, segmentSlope, upc);
+    const rank = { pass: 0, warn: 1, deviation: 2, fail: 3 };
+    const status: RuleStatus = rank[averageGrade] >= rank[segmentGrade] ? averageGrade : segmentGrade;
+    const where = worstSegmentText(budget);
+    let explanation = `This horizontal drain averages ${formatSlope(slope)}.${where}`;
     let unverified = false;
-    if (upc) {
-      if (size >= 4 && slope + 1e-6 >= 0.125 && slope + 1e-6 < 0.25) {
-        status = "warn";
-        explanation =
-          "Pipe 4 inches and larger may drop to 1/8 in/ft when a quarter-inch slope is impractical and the authority having jurisdiction agrees. This run is in that band.";
-      } else if (slope + 0.01 < 0.25) {
-        status = "fail";
-        explanation =
-          size >= 4
-            ? "Even the relaxed slope for 4 inch and larger pipe is 1/8 in/ft, and this run is flatter than that."
-            : "Under the UPC the minimum slope is 1/4 in/ft. The 1/8 in/ft relief is written for pipe 4 inches and larger, not for this size.";
-      } else {
-        explanation = `The run meets the ${formatSlope(0.25)} minimum slope.`;
-      }
-    } else {
+    if (status === "fail") {
+      explanation = upc
+        ? size >= 4
+          ? `The worst of the run average and its segments is below 1/8 in/ft.${where} Even the relaxed slope for 4 inch and larger pipe is 1/8 in/ft.`
+          : `The worst of the drainage slope and its segments is below 0.24 in/ft.${where} Under the UPC the minimum slope is 1/4 in/ft. From 0.24 in/ft up to 1/4 in/ft is a deviation. Below 0.24 in/ft it fails. The 1/8 in/ft relief is written for pipe 4 inches and larger, not for this size.`
+        : `The worst of the run average and its segments is flatter than the IPC minimum.${where} The IRC profile uses 1/4 in/ft up through 2-1/2 inch pipe, and 1/8 in/ft from 3 inch through 6 inch. That table was not re-opened for this build, so the threshold is marked unverified.`;
+      if (!upc) unverified = true;
+    } else if (status === "deviation") {
+      explanation = `This drain's drainage slope is ${formatSlope(slope)}.${where} From 0.24 in/ft up to 1/4 in/ft is a UPC deviation. Below 0.24 in/ft it fails.`;
+    } else if (status === "warn" && upc && size >= 4) {
+      explanation = `Pipe 4 inches and larger may drop to 1/8 in/ft when a quarter-inch slope is impractical and the authority having jurisdiction agrees. This run is in that band.${where}`;
+    } else if (!upc) {
       unverified = true;
-      const min = size >= 3 ? 0.125 : 0.25;
-      if (slope + 0.01 < min) {
-        status = "fail";
-        explanation = `The IRC profile uses the IPC slope table: 1/4 in/ft up through 2-1/2 inch pipe, and 1/8 in/ft from 3 inch through 6 inch. This run is flatter. The IPC table was not re-opened for this build, so the threshold is marked unverified.`;
-      } else if (size >= 3 && slope + 1e-6 < 0.25) {
-        status = "pass";
-        explanation =
-          "3 inch and larger pipe is being checked against an 1/8 in/ft minimum from the IPC slope table. That table was not re-opened here, so treat the pass as unverified.";
-      } else {
-        explanation = "The run is at least 1/4 in/ft. The IRC/IPC slope table was not re-opened for this build.";
-      }
+      explanation =
+        size >= 3 && slope + 1e-6 < 0.25
+          ? `3 inch and larger pipe is being checked against an 1/8 in/ft minimum from the IPC slope table.${where} That table was not re-opened here, so treat the pass as unverified.`
+          : `The run is at least 1/4 in/ft.${where} The IRC/IPC slope table was not re-opened for this build.`;
+    } else {
+      explanation = `The run meets the ${formatSlope(0.25)} minimum slope.${where}`;
     }
     return hit({
       ruleId: "dwv.slope",
@@ -170,9 +176,40 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
       status,
       subjectId: budget.runId,
       explanation,
-      inputs: { size, slopeInPerFt: Number(slope.toFixed(4)), required: upc && size < 4 ? 0.25 : upc ? 0.125 : size >= 3 ? 0.125 : 0.25 },
+      inputs: {
+        size,
+        slopeInPerFt: Number(slope.toFixed(4)),
+        worstSegmentInPerFt: segmentSlope === undefined ? null : Number(segmentSlope.toFixed(4)),
+        required: upc && size < 4 ? 0.25 : upc ? 0.125 : size >= 3 ? 0.125 : 0.25,
+      },
       unverified,
     });
+  });
+}
+
+function wcTieRule(project: Project): RuleHit | null {
+  const stack = wcStackReport(project);
+  if (!stack) return null;
+  const fixture = project.fixtures.find((item) => item.kind === "water-closet");
+  const status: RuleStatus = stack.marginIn < -0.05 ? "fail" : stack.marginIn < 0.5 ? "deviation" : "pass";
+  return hit({
+    ruleId: "dwv.wc-tie",
+    category: "dwv",
+    profiles: profiles(project),
+    section: "UPC 708.1",
+    title: "Water closet tie-in",
+    status,
+    subjectId: fixture?.drainRunId ?? "water-closet",
+    explanation: stack.note,
+    inputs: {
+      outletCenterY: Number(stack.outletCenterY.toFixed(3)),
+      planIn: Number(stack.planIn.toFixed(2)),
+      requiredCenterY: Number(stack.requiredCenterY.toFixed(3)),
+      mainCenterY: Number(stack.mainCenterY.toFixed(3)),
+      marginIn: Number(stack.marginIn.toFixed(3)),
+      shortfallIn: Number(stack.shortfallIn.toFixed(3)),
+    },
+    unverified: false,
   });
 }
 

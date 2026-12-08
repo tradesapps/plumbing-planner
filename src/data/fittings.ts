@@ -363,6 +363,8 @@ export const FITTINGS: FittingFamily[] = [
     pattern: "closet-bend",
     drainRoles: ["V-H"],
     rows: {
+      // A is the inlet hub face down to the outlet centerline. B is the inlet centerline out to the spigot end.
+      // The inlet hub is 4", the outlet spigot is 3".
       "3x4": [row(both, "330", 35, { centerToEnd: 5, spigotToEnd: 3 + 11 / 32 })],
     },
   },
@@ -378,6 +380,13 @@ export const FITTINGS: FittingFamily[] = [
       "4x3": [
         row(both, "800", 60, {
           letters: { ringOd: 7, height: 1.25, flange: 7 / 16 },
+        }),
+      ],
+      // Part 812 is the ABS spigot flange whose 4" tail enters the 4" hub of part 330.
+      // B is the top of the plastic body (the floor) down to the spigot end. C is the metal ring above that.
+      "4x4-spigot": [
+        row("ABS", "812", 62, {
+          letters: { ringOd: 7, spigotBelowFloor: 2 + 13 / 32, ring: 1 / 4 },
         }),
       ],
     },

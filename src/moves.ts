@@ -2314,7 +2314,7 @@ export function searchMoves(
   project.runs = best.runs;
   project.fixtures = best.fixtures;
   project.markers = best.markers;
-  project.deviations = best.deviations ?? [];
+  project.deviations = (best.deviations ?? []).filter((problem) => cabinetNoteStillApplies(best, problem));
   project.reframes = best.reframes;
   project.routeMoves = chosen;
   project.bumpOuts = planBumpOuts(project);
@@ -2324,6 +2324,15 @@ export function searchMoves(
     (problem) => !/can't reach the stack without a joist penetration/i.test(problem.message) && (!problem.id.startsWith("reframe:") || open.has(problem.id)),
   );
   return [...kept, ...bayBlockNotes(project)];
+}
+
+/** A cabinet note belongs to the room detour. A later move can straighten that arm and leave the note behind. */
+function cabinetNoteStillApplies(project: Project, problem: PlannerProblem): boolean {
+  if (!problem.id.startsWith("deviation:cabinet:")) return true;
+  const run = project.runs.find((item) => item.id === problem.id.slice("deviation:cabinet:".length));
+  if (!run || run.points.length < 2) return false;
+  const startZ = run.points[0].z;
+  return run.points.some((point, index) => index > 0 && point.z > startZ + 0.6);
 }
 
 /** Drop a reframe the later moves made unnecessary, and size the rest to the holes that remain. */

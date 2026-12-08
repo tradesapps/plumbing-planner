@@ -83,12 +83,40 @@ function overview(analysis: Analysis): HTMLElement {
   const slopeBody = document.createElement("tbody");
   for (const budget of analysis.budgets) {
     const row = document.createElement("tr");
-    row.innerHTML = `<td>${budget.name}</td><td>${formatSlope(budget.slopeInPerFt)}</td><td>${formatIn(budget.actualFallIn)}</td><td>${formatIn(budget.requiredFallIn)}</td><td class="${budget.status}">${budget.marginIn.toFixed(2)} in</td>`;
+    const shown = budget.drainageSlopeInPerFt ?? budget.slopeInPerFt;
+    const worst = budget.worstSegment
+      ? ` <small>worst ${formatSlope(budget.worstSegment.slopeInPerFt)} over ${budget.worstSegment.planIn.toFixed(1)}"</small>`
+      : "";
+    row.innerHTML = `<td>${budget.name}</td><td>${formatSlope(shown)}${worst}</td><td>${formatIn(budget.actualFallIn)}</td><td>${formatIn(budget.requiredFallIn)}</td><td class="${budget.status}">${budget.marginIn.toFixed(2)} in</td>`;
     slopeBody.append(row);
   }
   slopeTable.append(slopeBody);
   slope.append(slopeTable);
   wrap.append(slope);
+  const stack = analysis.wcStack;
+  if (stack) {
+    const card = el("div", "card");
+    card.append(heading("Water closet stack"));
+    card.append(note(stack.note));
+    const table = document.createElement("table");
+    table.innerHTML = "<thead><tr><th>Line</th><th>Elevation</th><th></th></tr></thead>";
+    const body = document.createElement("tbody");
+    for (const line of stack.lines) {
+      const row = document.createElement("tr");
+      row.innerHTML = `<td>${line.label}</td><td>${line.y.toFixed(3)}"</td><td>${line.detail}</td>`;
+      body.append(row);
+    }
+    const tie = document.createElement("tr");
+    const tone = stack.marginIn < -0.05 ? "fail" : stack.marginIn < 0.5 ? "deviation" : "pass";
+    tie.innerHTML = `<td>Tie-in at 2%</td><td class="${tone}">${stack.marginIn.toFixed(2)}" margin</td><td>Required centerline ${stack.requiredCenterY.toFixed(3)}" over ${stack.planIn.toFixed(1)}". Main centerline ${stack.mainCenterY.toFixed(3)}". Shortfall ${stack.shortfallIn.toFixed(2)}".</td>`;
+    body.append(tie);
+    const wood = document.createElement("tr");
+    wood.innerHTML = `<td>Outlet vs joists</td><td>${stack.outletClearanceIn.toFixed(2)}"</td><td>Outside bottom of the 3" above the joist bottom. Joist top ${stack.joistTopY.toFixed(3)}", joist bottom ${stack.joistBottomY.toFixed(3)}".</td>`;
+    body.append(wood);
+    table.append(body);
+    card.append(table);
+    wrap.append(card);
+  }
 
   const cross = el("div", "card");
   cross.append(heading("Pipe crossings"));

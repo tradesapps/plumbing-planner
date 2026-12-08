@@ -38,6 +38,7 @@ import type {
   RunSpec,
   Segment,
   SlopeBudget,
+  SlopeSegment,
   Vec3,
 } from "./types";
 
@@ -377,13 +378,16 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       id: `${spec.id}-flange`,
       catalogId: "closet-flange",
       runId: spec.id,
-      sizeLabel: "4x3",
+      sizeLabel: project.catalogFittings === true ? "4x4" : "4x3",
       at: spec.points[0],
       dirClass: "V-V",
       angleDeg: 0,
       role: "flange",
       kind: "closet-flange",
-      note: "Closet flange at the floor.",
+      note:
+        project.catalogFittings === true
+          ? "Charlotte ABS 812 4×4 spigot flange, bottomed in the 4\" hub of closet bend 330."
+          : "Closet flange at the floor.",
     });
   } else if (spec.service === "drain" && spec.id !== "stack" && spec.id !== "main-drain" && !spec.omitTrap) {
     fittings.push({
@@ -1027,6 +1031,59 @@ function dedupeCrossings(items: Crossing[]): Crossing[] {
   return kept;
 }
 
+/**
+ * 1/4 in/ft is the pass line. From 0.24 in/ft up to that line is a small UPC deviation (amber).
+ * Below 0.24 in/ft the slope fails. The tie-in shortfall, in inches, is the separate check.
+ */
+export const SLOPE_PASS_IN_PER_FT = 0.25;
+export const SLOPE_DEVIATION_MIN_IN_PER_FT = 0.24;
+
+export function gradeQuarterSlope(slopeInPerFt: number): "pass" | "deviation" | "fail" {
+  if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
+  if (slopeInPerFt + 1e-4 >= SLOPE_DEVIATION_MIN_IN_PER_FT) return "deviation";
+  return "fail";
+}
+
+/** Code grade for one slope figure. Pipe that owes 1/4 in/ft uses the 0.24 amber band. */
+export function gradeDrainSlope(size: number, slopeInPerFt: number, upc: boolean): "pass" | "deviation" | "warn" | "fail" {
+  if (upc && size >= 4) {
+    if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
+    if (slopeInPerFt + 1e-4 >= 0.125) return "warn";
+    return "fail";
+  }
+  if (!upc && size >= 3) {
+    if (slopeInPerFt + 1e-4 < 0.125) return "fail";
+    return "pass";
+  }
+  return gradeQuarterSlope(slopeInPerFt);
+}
+
+/** The level bottom of a P-trap. It is the seal, not a drainage slope. */
+function isTrapSeal(points: Vec3[], index: number): boolean {
+  const prev = points[index - 2];
+  const start = points[index - 1];
+  const end = points[index];
+  const next = points[index + 1];
+  if (!prev || !next) return false;
+  if (Math.abs(start.y - end.y) > 0.15) return false;
+  const dropped = prev.y > start.y + 0.3 && Math.hypot(prev.x - start.x, prev.z - start.z) < 0.5;
+  const rises = next.y > end.y + 0.3 && Math.hypot(next.x - end.x, next.z - end.z) < 0.5;
+  return dropped && rises;
+}
+
+/** The closet bend's own horizontal leg. It is the fitting, not a drainage slope. */
+function isClosetBendLeg(points: Vec3[], index: number): boolean {
+  const prev = points[index - 2];
+  const start = points[index - 1];
+  const end = points[index];
+  if (!prev || !start || !end) return false;
+  if (Math.abs(start.y - end.y) > 0.15) return false;
+  const planIn = Math.hypot(end.x - start.x, end.z - start.z);
+  if (planIn < 2 || planIn > 6) return false;
+  const vertical = Math.hypot(prev.x - start.x, prev.z - start.z) < 0.5;
+  return vertical && prev.y - start.y > 3;
+}
+
 export function slopeBudgets(project: Project, built: BuiltRun[], holes: Hole[], crossings: Crossing[]): SlopeBudget[] {
   return built
     .filter((run) => run.spec.service === "drain" && run.spec.id !== "stack" && !run.spec.id.includes("cleanout"))
@@ -1036,16 +1093,27 @@ export function slopeBudgets(project: Project, built: BuiltRun[], holes: Hole[],
 
 function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Crossing[]): SlopeBudget {
   const horiz: { a: Vec3; b: Vec3 }[] = [];
+  const counted: SlopeSegment[] = [];
   let plan = 0;
   let drop = 0;
-  for (let i = 1; i < run.spec.points.length; i++) {
-    const a = run.spec.points[i - 1];
-    const b = run.spec.points[i];
+  const points = run.spec.points;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
     if (isVertical(sub(b, a))) continue;
     horiz.push({ a, b });
-    plan += Math.hypot(b.x - a.x, b.z - a.z);
-    drop += a.y - b.y;
+    const planIn = Math.hypot(b.x - a.x, b.z - a.z);
+    const fallIn = a.y - b.y;
+    plan += planIn;
+    drop += fallIn;
+    // Under a foot is a fitting leg or a jog. The trap seal and the closet bend's own leg are not drainage.
+    if (planIn < 12 || isTrapSeal(points, i) || isClosetBendLeg(points, i)) continue;
+    counted.push({ planIn, fallIn, slopeInPerFt: fallIn / (planIn / 12), at: { ...a } });
   }
+  const worstSegment = counted.reduce<SlopeSegment | undefined>(
+    (worst, segment) => (!worst || segment.slopeInPerFt < worst.slopeInPerFt ? segment : worst),
+    undefined,
+  );
   const required = (plan / 12) * project.slopeInPerFt;
   const radius = PIPE_OD[run.spec.size] / 2;
   const depth = joistDepth(project.floor);
@@ -1092,15 +1160,24 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
   const roomBelow = (horiz[horiz.length - 1]?.b.y ?? low) - low;
   let status: SlopeBudget["status"] = "pass";
   const pinched = runHoles.length > 0 && margin < 0.5;
+  const drainagePlan = counted.reduce((sum, segment) => sum + segment.planIn, 0);
+  const drainageFall = counted.reduce((sum, segment) => sum + segment.fallIn, 0);
+  const drainageSlope = drainagePlan > 0 ? drainageFall / (drainagePlan / 12) : SLOPE_PASS_IN_PER_FT;
+  const upc = project.profile === "upc-wa";
+  const slopeGrade = worseSlopeGrade(
+    gradeDrainSlope(run.spec.size, drainageSlope, upc),
+    worstSegment ? gradeDrainSlope(run.spec.size, worstSegment.slopeInPerFt, upc) : "pass",
+  );
   if (plan < 1) status = "pass";
-  else if (drop + 0.05 < required || (runHoles.length > 0 && margin < -0.05)) status = "fail";
-  else if (pinched || (tightCrossing && tightCrossing.surfaceClearanceIn < 0.5)) status = "warn";
+  else if (slopeGrade === "fail" || (runHoles.length > 0 && margin < -0.05)) status = "fail";
+  else if (slopeGrade !== "pass" || pinched || (tightCrossing && tightCrossing.surfaceClearanceIn < 0.5)) status = "warn";
   return {
     runId: run.spec.id,
     name: run.spec.name,
     service: run.spec.service,
     lengthIn: plan,
     slopeInPerFt: plan > 0 ? drop / (plan / 12) : 0,
+    drainageSlopeInPerFt: drainageSlope,
     requiredFallIn: required,
     actualFallIn: drop,
     slopeSurplusIn: drop - required,
@@ -1111,7 +1188,16 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
     roomBelowIn: roomBelow,
     limitedBy,
     status,
+    worstSegment,
   };
+}
+
+function worseSlopeGrade(
+  a: "pass" | "warn" | "deviation" | "fail",
+  b: "pass" | "warn" | "deviation" | "fail",
+): "pass" | "warn" | "deviation" | "fail" {
+  const rank = { pass: 0, warn: 1, deviation: 2, fail: 3 };
+  return rank[a] >= rank[b] ? a : b;
 }
 
 export function hardFailCount(holes: Hole[], fittings: FittingUse[], service: RunSpec["service"]): number {

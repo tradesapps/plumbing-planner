@@ -485,6 +485,11 @@ export interface SlopeBudget {
   service: Service;
   lengthIn: number;
   slopeInPerFt: number;
+  /**
+   * Average of the pieces that are actually drainage.
+   * The trap seal and the closet bend's own level leg are left out of this.
+   */
+  drainageSlopeInPerFt?: number;
   requiredFallIn: number;
   actualFallIn: number;
   /** Extra fall beyond the chosen slope. Negative means the run is flatter than asked. */
@@ -497,6 +502,21 @@ export interface SlopeBudget {
   roomBelowIn: number;
   limitedBy: string;
   status: "pass" | "warn" | "fail";
+  /**
+   * Flattest horizontal piece that is not the trap seal.
+   * The run average can look flatter than this when the level bottom of the U is included.
+   */
+  worstSegment?: SlopeSegment;
+}
+
+/** One horizontal piece of a drain, for the slope check. */
+export interface SlopeSegment {
+  planIn: number;
+  /** Drop along the piece. Negative means the pipe rises. */
+  fallIn: number;
+  slopeInPerFt: number;
+  /** Start of the piece. */
+  at: Vec3;
 }
 
 export interface PartLine {
@@ -548,6 +568,41 @@ export interface RuleHit {
   explainRequest: ExplainRequest;
 }
 
+export interface WcStackLine {
+  label: string;
+  /** Internal Y. The finished subfloor top is 0, and down is negative. */
+  y: number;
+  detail: string;
+}
+
+export interface WcStackReport {
+  lines: WcStackLine[];
+  /** Flange center, on the finished floor. The vertical stack is here. */
+  inletAt: Vec3;
+  /** Where the 3" centerline leaves the closet bend. */
+  outletAt: Vec3;
+  /** Main centerline at the tie the 2% line is measured against. */
+  tieAt: Vec3;
+  outletCenterY: number;
+  outletInvertY: number;
+  /** Catalog A minus the 4" socket. The figure does not letter the radius on its own. */
+  radiusIn: number;
+  joistTopY: number;
+  joistBottomY: number;
+  /** Positive when the 3" outside bottom is above the joist bottom. */
+  outletClearanceIn: number;
+  /** Positive when a true 2% arrival is still above the main centerline. */
+  marginIn: number;
+  /** How far below the main the 2% line arrives. Zero when marginIn is positive. */
+  shortfallIn: number;
+  planIn: number;
+  requiredCenterY: number;
+  mainCenterY: number;
+  /** Plan gap from the run's end to the main. Zero when the run reaches the tie. */
+  tieGapIn: number;
+  note: string;
+}
+
 export interface Analysis {
   project: Project;
   members: Member[];
@@ -560,6 +615,8 @@ export interface Analysis {
   ghosts: { runId: string; label: string; points: Vec3[] }[];
   parts: PartsList;
   rules: RuleHit[];
+  /** Present when catalog fittings are on and the job has a water closet. */
+  wcStack?: WcStackReport;
   misalignment: {
     stackAlongIn: number;
     studBayCenterIn: number;

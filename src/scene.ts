@@ -128,11 +128,21 @@ export class Viewer {
       this.camera.position.copy(disp({ x: mid.x + (dir.x / len) * dist, y: mid.y + (dir.y / len) * dist, z: mid.z + (dir.z / len) * dist }));
       this.controls.target.copy(disp({ x: mid.x, y: -5, z: mid.z }));
     } else if (mode === "section") {
-      // Past the joist ends, in line with the bay, looking back toward the wall. The slope and the vent rise sit in one section.
-      const spanZ = Math.max(box.maxZ - box.minZ, 36);
-      const spanY = Math.max(box.maxY - box.minY, 36);
-      this.camera.position.copy(disp({ x: mid.x + 8, y: box.minY + 6, z: box.maxZ + Math.max(spanZ * 0.9, 72) }));
-      this.controls.target.copy(disp({ x: mid.x, y: box.minY + spanY * 0.38, z: (box.minZ + mid.z) / 2 }));
+      const stack = this.analysis?.wcStack;
+      const fixture = this.analysis?.project.fixtures.find((item) => item.id === this.focusId);
+      if (stack && fixture?.kind === "water-closet") {
+        // Profile: elevation vertical, the run across the frame, so the flange, the radius, and the 2% line read as a section.
+        const at = stack.inletAt;
+        const midY = stack.outletCenterY / 2;
+        this.camera.position.copy(disp({ x: at.x + 32, y: midY, z: at.z + 6 }));
+        this.controls.target.copy(disp({ x: at.x, y: midY, z: at.z + 4 }));
+      } else {
+        // Past the joist ends, in line with the bay, looking back toward the wall. The slope and the vent rise sit in one section.
+        const spanZ = Math.max(box.maxZ - box.minZ, 36);
+        const spanY = Math.max(box.maxY - box.minY, 36);
+        this.camera.position.copy(disp({ x: mid.x + 8, y: box.minY + 6, z: box.maxZ + Math.max(spanZ * 0.9, 72) }));
+        this.controls.target.copy(disp({ x: mid.x, y: box.minY + spanY * 0.38, z: (box.minZ + mid.z) / 2 }));
+      }
     } else {
       // Room side and a little below, off to one side, so the closet bend, the bay, and the vent riser sit in one frame. Studs are behind the pipe.
       const spanZ = Math.max(box.maxZ - box.minZ, 48);
@@ -408,7 +418,7 @@ export class Viewer {
       this.root.add(mesh);
     }
 
-    if (!this.hideLabels) {
+    if (!this.hideLabels && this.focusMode !== "section") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
         const tone = hole.status === "fail" ? "#fecaca" : hole.status === "pass" ? "#bbf7d0" : "#fde68a";
@@ -419,14 +429,16 @@ export class Viewer {
       }
     }
 
+    if (!this.hideLabels && this.focusMode === "section" && analysis.wcStack) addWcSectionLabels(this.root, analysis.wcStack);
+
     const tight = analysis.budgets.find((budget) => budget.runId === "washer-drain");
-    if (!this.hideLabels && tight) {
+    if (!this.hideLabels && tight && this.focusMode !== "section") {
       const label = sprite(`${tight.marginIn.toFixed(2)} in to spare`, "#f4b942");
       label.position.set(60, 8, -2);
       this.root.add(label);
     }
     const cross = analysis.crossings.find((item) => item.status !== "pass");
-    if (!this.hideLabels && cross) {
+    if (!this.hideLabels && this.focusMode !== "section" && cross) {
       const mark = new THREE.Mesh(
         new THREE.SphereGeometry(1.6, 16, 12),
         new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x6b1158, roughness: 0.4 }),
@@ -509,6 +521,29 @@ export class Viewer {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
+}
+
+function addWcSectionLabels(root: THREE.Group, stack: NonNullable<Analysis["wcStack"]>): void {
+  const at = stack.inletAt;
+  const place = (text: string, y: number, color: string, zShift: number) => {
+    const tag = sprite(text, color, 4.2);
+    tag.position.copy(disp({ x: at.x, y, z: at.z + zShift }));
+    root.add(tag);
+  };
+  const line = (label: string) => stack.lines.find((item) => item.label === label);
+  place("floor 0", 1.1, "#e2e8f0", -10);
+  const hub = line("Bend hub face");
+  if (hub) place(`hub face ${hub.y.toFixed(2)}"`, hub.y, "#fde68a", -10);
+  const spigot = line("Flange spigot end");
+  if (spigot) place(`spigot ${spigot.y.toFixed(2)}"`, spigot.y, "#fde68a", 8);
+  place(`radius ${stack.radiusIn.toFixed(2)}"`, stack.outletCenterY + stack.radiusIn * 0.55, "#93c5fd", -10);
+  place(`outlet CL ${stack.outletCenterY.toFixed(2)}"`, stack.outletCenterY, "#bbf7d0", 8);
+  place(`invert ${stack.outletInvertY.toFixed(2)}"`, stack.outletInvertY, "#bbf7d0", -10);
+  place(`joist top ${stack.joistTopY.toFixed(2)}"`, stack.joistTopY, "#fdba74", 14);
+  place(`joist bottom ${stack.joistBottomY.toFixed(2)}"`, stack.joistBottomY, "#fdba74", 8);
+  const tone = stack.marginIn < -0.05 ? "#fecaca" : "#bbf7d0";
+  const word = stack.shortfallIn > 0.05 ? `${stack.shortfallIn.toFixed(2)}" below the main` : `${stack.marginIn.toFixed(2)}" above the main`;
+  place(`2% tie ${word}`, stack.outletCenterY - 1.6, tone, 16);
 }
 
 function memberNearFocus(kind: string, box: { min: Vec3; max: Vec3 }, anchorX?: number): boolean {

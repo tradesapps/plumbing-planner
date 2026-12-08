@@ -146,6 +146,44 @@ describe("UPC tables used by the rules", () => {
     expect(slope?.section).toBe("UPC 708.1");
     expect(slope?.explainRequest.kind).toBe("dwv-rule");
   });
+
+  it("grades 0.24 in/ft up to 1/4 in/ft as a deviation and a flatter segment as a failure", () => {
+    const grade = (points: RunSpec["points"], size: RunSpec["size"] = 2) => {
+      const project = createSampleProject();
+      project.profile = "upc-wa";
+      project.runs = [{ id: "piece", name: "Piece", service: "drain", size, points }];
+      project.fixtures = [];
+      const analysis = analyze(project);
+      return {
+        rule: analysis.rules.find((rule) => rule.ruleId === "dwv.slope" && rule.subjectId === "piece"),
+        budget: analysis.budgets.find((item) => item.runId === "piece"),
+      };
+    };
+
+    const atBand = grade([v(0, 0, 0), v(120, -2.45, 0)]);
+    expect(atBand.rule?.status).toBe("deviation");
+    expect(atBand.rule?.explanation).toMatch(/0\.24 in\/ft/);
+    expect(atBand.rule?.explanation).toMatch(/worst segment/);
+    expect(atBand.budget?.worstSegment?.slopeInPerFt).toBeCloseTo(0.245, 3);
+    expect(atBand.budget?.worstSegment?.planIn).toBeCloseTo(120, 1);
+
+    expect(grade([v(0, 0, 0), v(120, -2.4, 0)]).rule?.status).toBe("deviation");
+    expect(grade([v(0, 0, 0), v(120, -2.5, 0)]).rule?.status).toBe("pass");
+    expect(grade([v(0, 0, 0), v(120, -2.39, 0)]).rule?.status).toBe("fail");
+    expect(grade([v(0, 0, 0), v(120, -1.9, 0)]).rule?.status).toBe("fail");
+
+    const hidden = grade([v(0, 0, 0), v(96, -2, 0), v(120, -2, 0)]);
+    expect(hidden.rule?.status).toBe("fail");
+    expect(hidden.budget?.worstSegment?.planIn).toBeCloseTo(24, 1);
+    expect(hidden.budget?.worstSegment?.slopeInPerFt).toBeCloseTo(0, 2);
+    expect(hidden.rule?.explanation).toMatch(/starting at \(96\.0, -2\.0, 0\.0\)/);
+
+    const trap = grade([v(0, 0, 0), v(0, -6, 0), v(8, -6, 0), v(8, -4, 0), v(80, -5.5, 0)]);
+    expect(trap.budget?.worstSegment?.planIn).toBeCloseTo(72, 1);
+    expect(trap.budget?.worstSegment?.slopeInPerFt).toBeCloseTo(0.25, 2);
+    expect(trap.rule?.status).toBe("pass");
+    expect(trap.rule?.explanation).toMatch(/worst segment/);
+  });
 });
 
 function pipes(runs: RunSpec[]): Project {

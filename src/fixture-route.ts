@@ -1,5 +1,6 @@
 import { crossesJoist, joistClearBand } from "./envelope";
 import { catalogHubOutsideDiameter, catalogTrap, hubOutsideDiameter, PIPE_OD } from "./data/fittings";
+import { appendClosetStack } from "./wc-stack";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
 import { angleDeg, dist, dot, len, norm, segmentProximity, sub, v } from "./geom";
 import {
@@ -159,8 +160,12 @@ function routeFloor(input: FixtureRouteInput, problems: PlannerProblem[]): Fixtu
   const wallZ = cavityCenterZ(input.project, input.ventSize);
   if (input.kind === "bathtub" || input.kind === "shower") return routeTub(input, drop, band, wallZ, problems);
   const drain: Vec3[] = [v(drop.x, 0, drop.z)];
-  pushVert(drain, band.high);
   const armFrom = { ...drain[0] };
+  if (input.kind === "water-closet" && input.project.catalogFittings === true) {
+    appendClosetStack(drain, stackTarget(input), input.project.material);
+  } else {
+    pushVert(drain, band.high);
+  }
   if (input.kind !== "water-closet") {
     if (band.high - 2 < band.low - 0.05) {
       problems.push(problem(input, `${input.name}: the P-trap doesn't fit in the joist depth.`));
@@ -1564,14 +1569,13 @@ function armTakeoff(input: FixtureRouteInput, drain: Vec3[], armFrom: Vec3): Vec
 }
 
 function closetBend(drain: Vec3[]): Vec3 {
+  let bottom = drain[Math.min(1, drain.length - 1)] ?? drain[0];
   for (let i = 1; i < drain.length; i++) {
-    const drop =
-      Math.abs(drain[i].x - drain[i - 1].x) < 0.4 &&
-      Math.abs(drain[i].z - drain[i - 1].z) < 0.4 &&
-      drain[i].y < drain[i - 1].y - 0.5;
-    if (drop) return { ...drain[i] };
+    const vertical = Math.abs(drain[i].x - drain[i - 1].x) < 0.4 && Math.abs(drain[i].z - drain[i - 1].z) < 0.4;
+    if (!vertical) break;
+    if (drain[i].y < bottom.y) bottom = drain[i];
   }
-  return { ...drain[Math.min(1, drain.length - 1)] };
+  return { ...bottom };
 }
 
 /**

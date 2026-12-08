@@ -2,6 +2,7 @@ import { buildMembers, misalignment } from "./framing";
 import { activeRuns, buildParts, comparisonsFor, findCrossings, findHoles, slopeBudgets } from "./route";
 import { evaluateRules } from "./rules";
 import type { Analysis, Project } from "./types";
+import { wcStackReport } from "./wc-stack";
 
 export function analyze(project: Project): Analysis {
   const members = buildMembers(project);
@@ -24,6 +25,7 @@ export function analyze(project: Project): Analysis {
   });
   const parts = buildParts(project, built);
   const rules = evaluateRules(project, { built, holes, budgets, crossings });
+  const wcStack = wcStackReport(project);
   return {
     project,
     members,
@@ -35,6 +37,7 @@ export function analyze(project: Project): Analysis {
     ghosts,
     parts,
     rules,
+    wcStack,
     misalignment: misalignment(project),
   };
 }
