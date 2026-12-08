@@ -143,12 +143,18 @@ function fits(project: Project, point: Vec3, radius: number, travel: "x" | "y" |
   return inWall(project, point, radius, travel) || inJoists(project, point, radius, travel);
 }
 
-function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number): boolean {
+function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number, allowPastFloor: boolean): boolean {
   const travel = travelAxis(a, b);
   const steps = Math.max(2, Math.ceil(dist(a, b)));
+  const axis = project.floor.runAxis;
+  const bottom = project.floor.topIn - joistDepth(project.floor);
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const point = v(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    if (allowPastFloor && point[axis] > project.floor.runEndIn - 0.5) {
+      if (point.y < bottom - 1) return true;
+      continue;
+    }
     if (!fits(project, point, radius, travel)) return true;
   }
   return false;
@@ -165,7 +171,13 @@ function nearFixture(point: Vec3, fixtures: Vec3[]): boolean {
  * The trap, standpipe, and the arm that reaches the framing may cross the room.
  * After the pipe enters the framing, it stays there. A 45° or 22.5° offset is not a wild diagonal.
  */
-export function framingIssues(project: Project, points: Vec3[], size: Nominal, fixtures: Vec3[]): FramingIssue[] {
+export function framingIssues(
+  project: Project,
+  points: Vec3[],
+  size: Nominal,
+  fixtures: Vec3[],
+  allowPastFloor = false,
+): FramingIssue[] {
   const radius = PIPE_OD[size] / 2;
   const issues: FramingIssue[] = [];
   let diagonal = false;
@@ -187,14 +199,14 @@ export function framingIssues(project: Project, points: Vec3[], size: Nominal, f
         if (kind === "diagonal" || dist(a, b) > 144 || !nearFixture(a, fixtures)) outside = true;
       } else if (aIn && bIn) {
         entered = true;
-        if (segmentOutside(project, a, b, radius)) outside = true;
+        if (segmentOutside(project, a, b, radius, allowPastFloor)) outside = true;
       } else if (aIn && !bIn) {
-        outside = true;
+        if (!(allowPastFloor && b[project.floor.runAxis] > project.floor.runEndIn - 0.5)) outside = true;
         entered = true;
       } else if (kind === "diagonal" || dist(a, b) > 144 || (!nearFixture(a, fixtures) && !nearFixture(b, fixtures))) {
         outside = true;
       }
-    } else if (segmentOutside(project, a, b, radius)) {
+    } else if (segmentOutside(project, a, b, radius, allowPastFloor)) {
       outside = true;
     }
   }

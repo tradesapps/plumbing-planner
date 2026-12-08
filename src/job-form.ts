@@ -137,6 +137,8 @@ export function jobFormHtml(job: JobInput): string {
       <p class="note">Off: direction changes use a 90° (1/4 bend, or a long sweep where the code asks for it) or a 45° (1/8 bend).</p>
       <label class="check"><span><input data-field="allowBumpOut" type="checkbox" /> Allow bump-out (furred wall)</span></label>
       <p class="note">Off: a pipe that does not fit the stud cavity stays a problem. On: add the thinnest furring that lets it fit, only as long and as tall as the pipe.</p>
+      <label class="check"><span><input data-field="strictUpc" type="checkbox" /> Strict UPC</span></label>
+      <p class="note">Off: a small code miss, such as a nail-plate stud hole or a joist hole a little inside 2", is a UPC deviation and the router may keep it. On: those are problems.</p>
       <label><span>Min hole clearance above bottom plate</span><input data-field="minHoleClearanceAbovePlateIn" type="number" min="1" step="0.25" /> <small>inches, not below 1</small></label>
       <label><span>Floor outlet, wall to pipe edge</span><input data-field="floorOutletEdgeIn" type="number" min="0.5" step="0.25" /> <small>inches, for a wall fixture set to drain through the floor</small></label>
       <div data-role="bump-outs"></div>`,
@@ -274,6 +276,8 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   if (stud) stud.checked = constraints.allowStudPenetrations;
   if (bend) bend.checked = constraints.allowSixteenthBends;
   if (bump) bump.checked = constraints.allowBumpOut === true;
+  const strict = root.querySelector<HTMLInputElement>('[data-field="strictUpc"]');
+  if (strict) strict.checked = constraints.strictUpc === true;
   setText(root, "minHoleClearanceAbovePlateIn", String(constraints.minHoleClearanceAbovePlateIn ?? 2));
   setText(root, "floorOutletEdgeIn", String(constraints.floorOutletEdgeIn ?? 2));
   renderFixtures(root, job.fixtures);
@@ -347,6 +351,7 @@ export function readJobForm(root: HTMLElement): JobInput {
       allowStudPenetrations: root.querySelector<HTMLInputElement>('[data-field="allowStudPenetrations"]')?.checked ?? true,
       allowSixteenthBends: root.querySelector<HTMLInputElement>('[data-field="allowSixteenthBends"]')?.checked ?? false,
       allowBumpOut: root.querySelector<HTMLInputElement>('[data-field="allowBumpOut"]')?.checked ?? false,
+      strictUpc: root.querySelector<HTMLInputElement>('[data-field="strictUpc"]')?.checked ?? false,
       minHoleClearanceAbovePlateIn: clampClearance(text("minHoleClearanceAbovePlateIn")),
       floorOutletEdgeIn: clampEdge(text("floorOutletEdgeIn")),
     },
@@ -514,27 +519,35 @@ const FITTING_LABEL: Record<string, string> = {
   bushing: "reducer",
 };
 
-export function renderProblems(root: HTMLElement, problems: PlannerProblem[]): void {
+export function renderProblems(root: HTMLElement, problems: PlannerProblem[], moves: { label: string; why: string }[] = []): void {
   const panel = root.querySelector<HTMLElement>('[data-role="problems"]');
   if (!panel) return;
   const fails = problems.filter((problem) => problem.severity === "fail").length;
-  const warns = problems.length - fails;
+  const deviations = problems.filter((problem) => problem.severity === "deviation").length;
   panel.classList.remove("ok", "bad", "warn");
-  if (!problems.length) {
+  const moveLine = moves.length
+    ? `<p class="moves">${moves.map((move) => `<b>${escapeHtml(move.label)}.</b> ${escapeHtml(move.why)}`).join(" ")}</p>`
+    : "";
+  if (!problems.length && !moves.length) {
     panel.classList.add("ok");
     panel.textContent = "All routed, no problems";
     return;
   }
+  if (!problems.length) {
+    panel.classList.add("ok");
+    panel.innerHTML = `<strong>All routed, no problems</strong>${moveLine}`;
+    return;
+  }
   panel.classList.add(fails ? "bad" : "warn");
-  const count = problems.length === 1 ? "1 problem" : `${problems.length} problems`;
-  const tone = fails ? `${fails} need a fix` : `${warns} to look at`;
+  const parts = [fails ? `${fails} ${fails === 1 ? "problem" : "problems"}` : "", deviations ? `${deviations} UPC ${deviations === 1 ? "deviation" : "deviations"}` : ""].filter(Boolean);
   const items = problems
     .map((problem) => {
       const target = problem.fixtureId ? `data-jump="${problem.fixtureId}" data-jump-kind="fixture"` : `data-jump="${problem.sectionId ?? "job"}" data-jump-kind="section"`;
-      return `<li><button type="button" class="jump" ${target}>${escapeHtml(problem.message)}</button></li>`;
+      const tone = problem.severity === "deviation" ? "deviation" : "fail";
+      return `<li class="${tone}"><button type="button" class="jump" ${target}>${escapeHtml(problem.message)}</button></li>`;
     })
     .join("");
-  panel.innerHTML = `<strong>${count}</strong> <span>${tone}</span><ul>${items}</ul>`;
+  panel.innerHTML = `<strong>${parts.join(" · ")}</strong><ul>${items}</ul>${moveLine}`;
 }
 
 export function showFixtureNotes(root: HTMLElement, problems: PlannerProblem[], built: BuiltRun[]): void {

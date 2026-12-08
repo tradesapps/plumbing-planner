@@ -1,17 +1,21 @@
 import type { Analysis, PlannerProblem, Project } from "./types";
 
-/** Turn route failures, rule failures, and crossings into the list the screen shows. */
+/** Turn route failures, rule failures, deviations, and crossings into the list the screen shows. */
 export function collectProblems(project: Project, analysis: Analysis, extras: PlannerProblem[] = []): PlannerProblem[] {
-  const problems: PlannerProblem[] = [...extras];
+  const strict = project.constraints?.strictUpc === true;
+  const problems: PlannerProblem[] = [...extras, ...(project.deviations ?? [])].map((problem) =>
+    problem.severity === "deviation" && strict ? { ...problem, severity: "fail" as const } : problem,
+  );
   for (const rule of analysis.rules) {
-    if (rule.status !== "fail") continue;
+    if (rule.status !== "fail" && rule.status !== "deviation") continue;
     const hole = analysis.holes.find((item) => item.id === rule.subjectId);
     const subject = hole?.runId ?? rule.subjectId;
     const located = locate(project, subject);
     const detail = hole ? `${located.name}: ${hole.memberLabel}. ${hole.notes[0] ?? rule.explanation}` : rule.explanation;
+    const deviation = rule.status === "deviation" && !strict;
     problems.push({
       id: `rule:${rule.ruleId}:${rule.subjectId}`,
-      severity: "fail",
+      severity: deviation ? "deviation" : "fail",
       message: detail,
       fixtureId: located.fixtureId,
       sectionId: located.sectionId,

@@ -186,6 +186,8 @@ export interface FixtureSpec {
   /** Developed-length target: where the vent hits this drain. */
   ventTie: Vec3;
   floodRimIn: number;
+  /** False when this fixture must not bore a joist. Omitted follows the job switch. */
+  allowJoist?: boolean;
   /** Set by the job form. Sample fixtures omit it and use the type's default. */
   outlet?: DrainOutlet;
 }
@@ -210,14 +212,26 @@ export interface PlannerConstraints {
    * finished face to the pipe edge. Omitted means 2 inches.
    */
   floorOutletEdgeIn?: number;
+  /**
+   * When on, a UPC deviation is reported as a problem. Off, it stays a weighted
+   * cost the router may accept.
+   */
+  strictUpc?: boolean;
 }
 
 export interface PlannerProblem {
   id: string;
-  severity: "fail" | "warn";
+  severity: "fail" | "warn" | "deviation";
   message: string;
   fixtureId?: string;
   sectionId?: string;
+}
+
+/** One move the router kept while searching. The list is how a layout was reached. */
+export interface RouteMove {
+  id: string;
+  label: string;
+  why: string;
 }
 
 export interface FixtureMarker {
@@ -250,6 +264,10 @@ export interface Project {
   /** Finish-only outlines. The router, the fittings list, and the rules ignore them. */
   guides?: FinishGuide[];
   washerBoxes?: WasherBox[];
+  /** UPC deviations the router accepted. Shown in amber unless Strict UPC is on. */
+  deviations?: PlannerProblem[];
+  /** Moves the search kept, in the order it applied them. */
+  routeMoves?: RouteMove[];
 }
 
 export type DirClass = "H-V" | "V-H" | "H-H" | "V-V";
@@ -327,7 +345,7 @@ export interface RouteComparison {
   options: RouteOption[];
 }
 
-export type HoleStatus = "pass" | "warn" | "fail";
+export type HoleStatus = "pass" | "warn" | "fail" | "deviation";
 
 export interface Hole {
   id: string;
@@ -411,7 +429,7 @@ export interface PartsList {
   note: string;
 }
 
-export type RuleStatus = "pass" | "fail" | "warn";
+export type RuleStatus = "pass" | "fail" | "warn" | "deviation";
 
 /** Payload a later explainer can read. This build does not call a model. */
 export interface ExplainRequest {

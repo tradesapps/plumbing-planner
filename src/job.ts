@@ -1,6 +1,7 @@
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { PIPE_OD } from "./data/fittings";
 import { designFixtureRoute, designSharedGroup, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
+import { searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
 import { buildMembers, perpAxis, wallTopIn } from "./framing";
@@ -497,6 +498,7 @@ export function buildJobProject(job: JobInput): JobBuild {
           ventTie: arm.ventTie,
           floodRimIn: source.floodRimIn,
           outlet: source.outlet,
+          allowJoist: source.allowJoist,
         });
         if (arm.problems.some((item) => item.severity === "fail") || designed.problems.some((item) => item.severity === "fail" && item.fixtureId === arm.fixtureId)) {
           project.markers?.push({ fixtureId: arm.fixtureId, at: source.at });
@@ -614,6 +616,7 @@ export function buildJobProject(job: JobInput): JobBuild {
         ventTie: routed.ventTie,
         floodRimIn,
         outlet: parsed.fixture.outlet ?? defaultOutlet(parsed.fixture.kind),
+        allowJoist: prepared?.allowJoist ?? effectiveJoist(project, parsed.fixture.joistPenetrations),
       });
       if (routed.problems.some((problem) => problem.severity === "fail")) {
         project.markers?.push({ fixtureId: parsed.fixture.id, at: fixture });
@@ -637,7 +640,8 @@ export function buildJobProject(job: JobInput): JobBuild {
   project.bumpOuts = planBumpOuts(project);
   routeProblems.push(...holeLimitProblems(project));
   routeProblems.push(...floorHoleProblems(project));
-  return { ok: true, project, problems: routeProblems };
+  const searched = searchMoves(project, routeProblems);
+  return { ok: true, project, problems: searched };
 }
 
 function parseHoles(project: Project, job: JobInput): ExistingHole[] {

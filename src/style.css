@@ -158,6 +158,22 @@ header p {
   padding-left: 18px;
 }
 
+.problems li.deviation,
+.problems li.deviation .jump,
+b.deviation {
+  color: #8a5a00;
+}
+
+.problems li.fail,
+.problems li.fail .jump {
+  color: #8f1d14;
+}
+
+.problems .moves {
+  margin: 8px 0 0;
+  color: #243044;
+}
+
 .problems .jump {
   display: inline;
   width: auto;

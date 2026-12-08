@@ -473,8 +473,12 @@ export function assessHole(
     status = "fail";
     notes.push(text);
   };
+  const deviate = (text: string) => {
+    if (status !== "fail") status = "deviation";
+    notes.push(text);
+  };
   const warn = (text: string) => {
-    if (status !== "fail") status = "warn";
+    if (status !== "fail" && status !== "deviation") status = "warn";
     notes.push(text);
   };
 
@@ -491,25 +495,36 @@ export function assessHole(
   const m = metrics(member, center, r, project, status, notes);
   if (member.kind === "joist") {
     const maxDia = member.depthIn / 3;
+    const edge = Math.min(m.edgeTopIn, m.edgeBottomIn);
+    const side = m.edgeTopIn < m.edgeBottomIn ? "top" : "bottom";
     if (diameter > maxDia + 1e-6) {
       fail(`Hole ${diameter.toFixed(2)}" is larger than one-third of the ${member.depthIn}" depth (${maxDia.toFixed(2)}").`);
-    }
-    if (m.edgeTopIn < 2 - 1e-6 || m.edgeBottomIn < 2 - 1e-6) {
-      fail(`Hole edge is ${Math.min(m.edgeTopIn, m.edgeBottomIn).toFixed(2)}" from the ${m.edgeTopIn < m.edgeBottomIn ? "top" : "bottom"}. Solid-sawn joists keep bored holes at least 2" off those edges.`);
-    } else if (m.edgeTopIn < 2.5 || m.edgeBottomIn < 2.5) {
-      warn(`Only ${Math.min(m.edgeTopIn, m.edgeBottomIn).toFixed(2)}" of wood left to the nearer edge. The 2" limit is close.`);
+    } else if (edge < 2 - 1e-6) {
+      deviate(
+        `Hole edge is ${edge.toFixed(2)}" from the ${side}, ${(2 - edge).toFixed(2)}" inside the 2" limit (IRC R502.8.1). The hole is still within one-third of the depth.`,
+      );
+    } else if (edge < 2.5) {
+      warn(`Only ${edge.toFixed(2)}" of wood left to the nearer edge. The 2" limit is close.`);
     }
     if (status === "pass" && notes.length === 0) notes.push("Within the solid-sawn bore window.");
   } else if (member.kind === "stud" || member.kind === "blocking") {
     const width = member.depthIn;
     const ratio = diameter / width;
     const edge = Math.min(m.edgeNearIn, m.edgeFarIn);
-    if (edge < 0.625 - 1e-6) {
-      fail(`Hole edge is ${edge.toFixed(2)}" from the face of the ${member.kind}. Bored holes stay at least 5/8" off the edge.`);
+    if (diameter > width + 0.05 || edge < -0.05) {
+      fail(`Hole ${diameter.toFixed(2)}" does not fit in the ${width}" ${member.kind}.`);
+    } else if (ratio > 0.6 + 1e-6) {
+      deviate(
+        `Hole is ${(ratio * 100).toFixed(0)}% of the ${width}" stud, ${((ratio - 0.6) * 100).toFixed(0)} points past the 60% bore limit (IRC R602.6). A nail plate covers the face.`,
+      );
+    } else if (edge < 0.625 - 1e-6) {
+      deviate(
+        `Hole edge is ${edge.toFixed(2)}" from the face, ${(0.625 - edge).toFixed(2)}" inside the 5/8" limit (IRC R602.6). A nail plate covers it (UPC 312).`,
+      );
+    } else if (edge < 1.25 - 1e-6) {
+      notes.push(`Nail plate: the hole is ${edge.toFixed(2)}" from the face, inside 1-1/4" (UPC 312).`);
     }
-    if (ratio > 0.6 + 1e-6) {
-      fail(`Hole is ${(ratio * 100).toFixed(0)}% of the ${width}" stud depth. The bore limit is 60%.`);
-    } else if (member.bearing && ratio > 0.4 + 1e-6) {
+    if (status === "pass" && member.bearing && ratio > 0.4 + 1e-6) {
       warn(`Hole is ${(ratio * 100).toFixed(0)}% of a bearing stud. Over 40% means the stud is doubled, and no more than two doubled studs in a row.`);
     } else if (notes.length === 0) {
       notes.push(`Bore is ${(ratio * 100).toFixed(0)}% of the ${width}" depth.`);

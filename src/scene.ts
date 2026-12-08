@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PIPE_OD } from "./data/fittings";
-import { joistCenters, studCenters } from "./framing";
+import { joistCenters, studCenters, wallThickness } from "./framing";
 import { v } from "./geom";
 import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
 import type { Analysis, Project, Vec3 } from "./types";
@@ -30,6 +30,26 @@ interface Frame {
 /** Internal Y-up inches to on-screen Z-up inches. CAD Y is the plan depth. */
 function disp(point: Vec3): THREE.Vector3 {
   return new THREE.Vector3(point.x, point.z, point.y);
+}
+
+/** A thin plate on the room face when the bore is inside 1-1/4" or past the 60% stud limit. */
+function drawNailPlates(root: THREE.Group, analysis: Analysis): void {
+  for (const hole of analysis.holes) {
+    if (hole.memberKind !== "stud" && hole.memberKind !== "plate") continue;
+    const edge = Math.min(hole.edgeNearIn, hole.edgeFarIn);
+    if (edge >= 1.25 && hole.status !== "deviation") continue;
+    if (edge < -0.2) continue;
+    const member = analysis.members.find((item) => item.id === hole.memberId);
+    if (!member) continue;
+    const width = Math.max(hole.diameterIn + 1.5, 2.5);
+    const height = Math.max(hole.diameterIn + 1.5, 3);
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.07, height),
+      new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.75, roughness: 0.3 }),
+    );
+    plate.position.copy(disp({ x: hole.center.x, y: hole.center.y, z: member.box.max.z + 0.04 }));
+    root.add(plate);
+  }
 }
 
 export class Viewer {
@@ -158,11 +178,13 @@ export class Viewer {
       this.root.add(tag);
     }
 
+    drawNailPlates(this.root, analysis);
+
     for (const hole of analysis.holes) {
       if (hole.memberKind === "subfloor") continue;
       const segment = analysis.built.flatMap((run) => run.segments).find((item) => item.id === hole.segmentId);
       if (!segment) continue;
-      const color = hole.status === "fail" ? 0xd3453a : hole.status === "warn" ? 0xd89a14 : 0x1f9d6a;
+      const color = hole.status === "fail" ? 0xd3453a : hole.status === "warn" || hole.status === "deviation" ? 0xd89a14 : 0x1f9d6a;
       const mesh = cylinder(segment.a, segment.b, hole.diameterIn / 2, color, 0.45);
       mesh.scale.set(1, Math.min(1, 3.2 / Math.max(distance(segment.a, segment.b), 0.1)), 1);
       mesh.position.copy(disp(hole.center));
@@ -291,8 +313,12 @@ function addFramingGrids(parent: THREE.Group, analysis: Analysis): void {
   const studs = studCenters(project.wall);
   if (joists.length === 0 && studs.length === 0) return;
   const span = gridSpan(project, joists);
-  for (const x of studs) {
+  for (let index = 0; index < studs.length; index++) {
+    const x = studs[index];
     parent.add(cylinder(v(x, yTop + 0.85, span.z0), v(x, yTop + 0.85, span.z1), 0.22, 0xc2410c, 1));
+    const tag = sprite(String(index + 1), "#fdba74", 8);
+    tag.position.copy(disp(v(x, yTop + 8, project.wall.faceIn + wallThickness(project.wall) + 6)));
+    parent.add(tag);
   }
   if (floor.runAxis === "z") {
     for (const x of joists) {

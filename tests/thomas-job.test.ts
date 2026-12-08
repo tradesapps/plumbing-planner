@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
+import { collectProblems } from "../src/problems";
 import { disconnectedSegments } from "../src/fixture-route";
 import { angleDeg, dot, norm, sub } from "../src/geom";
 import { buildJobProject, type JobInput } from "../src/job";
@@ -100,5 +101,44 @@ describe("Thomas's wall", () => {
     const washerBox = project.washerBoxes?.[0];
     expect(washerBox).toBeTruthy();
     expect(washer.points[0].y).toBeGreaterThanOrEqual(42);
+
+    const wc = project.fixtures.find((fixture) => fixture.id === "fixture-2")!;
+    const wcDrain = project.runs.find((run) => run.id === wc.drainRunId)!;
+    expect(wc.ventRunId).toBeTruthy();
+    expect(developedTo(wcDrain.points, wc.ventTie)).toBeLessThanOrEqual(72);
+    expect(built.problems.some((problem) => /trap arm|no legal vent/i.test(problem.message))).toBe(false);
+    const joiner = project.runs.find(
+      (run) => run.service === "drain" && run.id !== wcDrain.id && Math.hypot(run.points.at(-1)!.x - wc.ventTie.x, run.points.at(-1)!.z - wc.ventTie.z) < 2,
+    );
+    expect(joiner, "a drain reaches the water closet downstream of the flange").toBeTruthy();
+    const bend = wcDrain.points[1];
+    expect(wc.ventTie.z - bend.z).toBeGreaterThan(4);
+    expect(project.bumpOuts ?? []).toHaveLength(0);
+    expect(project.routeMoves?.length ?? 0).toBeGreaterThan(0);
+    for (const move of project.routeMoves ?? []) {
+      expect(move.why).not.toMatch(/fixture-\d/);
+      expect(move.why).not.toMatch(/\d{2}\.\d/);
+    }
+    const reported = collectProblems(project, analyze(project), built.problems);
+    const reds = reported.filter((problem) => problem.severity === "fail");
+    expect(reds.length).toBeLessThanOrEqual(1);
+    expect(reds.every((problem) => /single 90|horizontal-to-horizontal/i.test(problem.message))).toBe(true);
   });
 });
+
+function developedTo(points: Vec3[], target: Vec3): number {
+  let best = 0;
+  let gap = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const here = Math.hypot(points[i].x - target.x, points[i].y - target.y, points[i].z - target.z);
+    if (here < gap) {
+      gap = here;
+      best = i;
+    }
+  }
+  let walked = 0;
+  for (let i = 1; i <= best; i++) {
+    walked += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y, points[i].z - points[i - 1].z);
+  }
+  return walked;
+}

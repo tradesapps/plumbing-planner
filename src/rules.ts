@@ -176,6 +176,36 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
   });
 }
 
+function mainIsVertical(main: Project["runs"][number] | undefined): boolean {
+  if (!main || main.points.length < 2) return false;
+  const a = main.points[0];
+  const b = main.points[main.points.length - 1];
+  return Math.abs(b.y - a.y) > Math.hypot(b.x - a.x, b.z - a.z);
+}
+
+/** Table 703.2 sizes a horizontal drain that picks up more than one fixture. A solo trap arm uses Table 702.1. */
+function drainServesOneFixture(project: Project, fixture: Project["fixtures"][number]): boolean {
+  if (project.fixtures.some((other) => other.id !== fixture.id && other.drainRunId === fixture.drainRunId)) return false;
+  const drain = project.runs.find((run) => run.id === fixture.drainRunId);
+  if (!drain) return true;
+  for (const run of project.runs) {
+    if (run.service !== "drain" || run.id === drain.id || run.points.length < 1) continue;
+    const end = run.points[run.points.length - 1];
+    for (let i = 1; i < drain.points.length; i++) {
+      const a = drain.points[i - 1];
+      const b = drain.points[i];
+      const abx = b.x - a.x;
+      const aby = b.y - a.y;
+      const abz = b.z - a.z;
+      const ab2 = abx * abx + aby * aby + abz * abz;
+      const t = ab2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((end.x - a.x) * abx + (end.y - a.y) * aby + (end.z - a.z) * abz) / ab2));
+      const gap = Math.hypot(a.x + abx * t - end.x, a.y + aby * t - end.y, a.z + abz * t - end.z);
+      if (gap < 1.5) return false;
+    }
+  }
+  return true;
+}
+
 function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
   const hits: RuleHit[] = [];
   let total = 0;
@@ -188,13 +218,16 @@ function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[
     const size = drain?.size ?? entry.minDrain;
     const cap = UPC_703_2.horizontalDfu[size];
     const wcCap = UPC_703_2.maxWaterClosets[size];
+    const solo = drainServesOneFixture(project, fixture);
     let status: RuleStatus = "pass";
-    let explanation = `${fixture.name} is ${entry.dfu} DFU on a ${size}" horizontal drain. The table allows ${cap} DFU on that size.`;
-    if (entry.dfu > cap) {
+    let explanation = solo
+      ? `${fixture.name} is ${entry.dfu} DFU on its own ${size}" trap arm. Table 702.1 sizes that arm. Table 703.2 applies when the horizontal drain picks up more than one fixture.`
+      : `${fixture.name} is ${entry.dfu} DFU on a ${size}" horizontal drain. The table allows ${cap} DFU on that size.`;
+    if (!solo && entry.dfu > cap) {
       status = "fail";
       explanation = `${fixture.name} is ${entry.dfu} DFU and a ${size}" horizontal drain is tabulated for ${cap}.`;
     }
-    if (fixture.kind === "water-closet" && closets > wcCap) {
+    if (!solo && fixture.kind === "water-closet" && closets > wcCap) {
       status = "fail";
       explanation = `A ${size}" drain is not tabulated for this many water closets.`;
     }
@@ -217,13 +250,18 @@ function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[
       }),
     );
   }
-  const stackCap = UPC_703_2.verticalDfu[project.stack.size];
-  const stackWc = UPC_703_2.maxWaterClosets[project.stack.size];
+  const main = project.runs.find((run) => run.id === "main-drain");
+  const mainVertical = mainIsVertical(main);
+  const stackSize = mainVertical && main ? main.size : project.stack.size;
+  const stackCap = UPC_703_2.verticalDfu[stackSize];
+  const stackWc = UPC_703_2.maxWaterClosets[stackSize];
   let stackStatus: RuleStatus = "pass";
-  let stackText = `The stack carries ${total} DFU and ${closets} water closet(s). A ${project.stack.size}" vertical pipe is tabulated for ${stackCap} DFU.`;
-  if (total > stackCap || closets > stackWc) {
+  let stackText = mainVertical
+    ? `The stack carries ${total} DFU and ${closets} water closet(s). A ${stackSize}" vertical pipe is tabulated for ${stackCap} DFU.`
+    : `The main is a ${main?.size ?? project.stack.size}" horizontal drain. The ${project.stack.size}" air stack is a vent, so the vertical drainage-stack table is not applied to it.`;
+  if (mainVertical && (total > stackCap || closets > stackWc)) {
     stackStatus = "fail";
-    stackText = `The stack is over the tabulated load for ${project.stack.size}" vertical pipe (${stackCap} DFU, and a limit on water closets).`;
+    stackText = `The stack is over the tabulated load for ${stackSize}" vertical pipe (${stackCap} DFU, and a limit on water closets).`;
   }
   hits.push(
     hit({
@@ -235,7 +273,7 @@ function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[
       status: stackStatus,
       subjectId: "stack",
       explanation: stackText,
-      inputs: { totalDfu: total, waterClosets: closets, stack: project.stack.size, verticalCap: stackCap },
+      inputs: { totalDfu: total, waterClosets: closets, stack: stackSize, verticalCap: stackCap },
       unverified: project.profile === "irc",
     }),
   );
@@ -345,7 +383,7 @@ function framingRules(project: Project): RuleHit[] {
       if (fixture.drainRunId === run.id && run.points[0]) anchors.push(run.points[0]);
       if (fixture.ventRunId === run.id) anchors.push(fixture.ventTie);
     }
-    const issues = framingIssues(project, run.points, run.size, anchors);
+    const issues = framingIssues(project, run.points, run.size, anchors, run.id === "main-drain");
     if (!issues.length) continue;
     hits.push(
       hit({
@@ -373,15 +411,18 @@ function ventCavityRules(project: Project, analysis: Pick<Analysis, "built">): R
   for (const run of analysis.built) {
     if (run.spec.service !== "vent" || run.spec.id === "air-stack") continue;
     const rims = project.fixtures.filter((item) => item.ventRunId === run.spec.id).map((item) => item.floodRimIn);
-    const rim = (rims.length ? Math.max(...rims) : 0) + 6;
+    const rim = (rims.length ? Math.max(...rims) : (run.spec.search?.floodRimIn ?? 0)) + 6;
     const radius = PIPE_OD[run.spec.size] / 2;
     let bad: string | null = null;
     for (let i = 1; i < run.spec.points.length; i++) {
       const a = run.spec.points[i - 1];
       const b = run.spec.points[i];
-      const vertical = Math.abs(b.x - a.x) < 0.45 && Math.abs(b.z - a.z) < 0.45;
-      if (!vertical && Math.min(a.y, b.y) < rim - 0.15) {
-        bad = "This dry vent turns horizontal before it is 6 inches above the flood rim. Below that height the only vent is the vertical rise in the wall.";
+      const plan = Math.hypot(b.x - a.x, b.z - a.z);
+      const rise = Math.abs(b.y - a.y);
+      const vertical = plan < 0.45;
+      const steep = rise > 0.4 && rise + 0.15 >= plan;
+      if (!vertical && !steep && Math.min(a.y, b.y) < rim - 0.15) {
+        bad = "This dry vent turns horizontal before it is 6 inches above the flood rim. Below that height it has to rise at 45° or steeper until it is in the wall.";
       }
       for (const point of [a, b]) {
         if (point.y > floor + 0.6 && (point.z < face + radius - 0.35 || point.z > face + thick - radius + 0.45)) {
@@ -389,7 +430,7 @@ function ventCavityRules(project: Project, analysis: Pick<Analysis, "built">): R
         }
       }
       const midY = (a.y + b.y) / 2;
-      if (!vertical && midY < floor - 0.2 && midY > floor - 12) {
+      if (!vertical && !steep && midY < floor - 0.2 && midY > floor - 12) {
         bad = "This dry vent runs horizontally in the joists. It has to rise in the wall before it can turn.";
       }
     }
@@ -504,13 +545,14 @@ function structuralRules(project: Project, analysis: Pick<Analysis, "holes">): R
           : hole.memberKind === "plate"
             ? "IRC R602.6.1"
             : "IRC R602.6";
+      const status: RuleStatus = hole.status === "deviation" && project.constraints?.strictUpc ? "fail" : hole.status;
       return hit({
         ruleId: `structural.${hole.memberKind}-bore`,
         category: "structural",
         profiles: ["upc-wa", "irc"],
         section,
         title: `${hole.memberLabel} bore`,
-        status: hole.status,
+        status,
         subjectId: hole.id,
         explanation: `${hole.notes.join(" ")} This is framing guidance from the residential code, not a plumbing section and not an engineered design.`,
         inputs: {

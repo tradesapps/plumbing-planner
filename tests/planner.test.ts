@@ -53,10 +53,11 @@ describe("joist and stud bore checks", () => {
     expect(tooBig.status).toBe("fail");
   });
 
-  it("rejects a hole closer than 2 inches to the joist edge", () => {
+  it("marks a hole inside 2 inches of the joist edge as a deviation while it stays within one-third", () => {
     const high = assessHole(project, joist, v(0.75, -2.2, 20), 2.5);
-    expect(high.status).toBe("fail");
+    expect(high.status).toBe("deviation");
     expect(high.edgeTopIn).toBeLessThan(2);
+    expect(high.notes[0]).toMatch(/IRC R502\.8\.1/);
   });
 
   it("flags a 2 inch bore in a 2x4 and allows 1-1/2 inch in a nonbearing stud", () => {
@@ -73,7 +74,10 @@ describe("joist and stud bore checks", () => {
     const small = assessHole(project, stud, v(16, 40, 1.75), 2.025);
     expect(small.status).toBe("pass");
     const big = assessHole(project, stud, v(16, 40, 1.75), 2.5);
-    expect(big.status).toBe("fail");
+    expect(big.status).toBe("deviation");
+    expect(big.notes[0]).toMatch(/nail plate/i);
+    const tooWide = assessHole(project, stud, v(16, 40, 1.75), 4);
+    expect(tooWide.status).toBe("fail");
     const bearing = { ...stud, bearing: true };
     const doubled = assessHole(project, bearing, v(16, 40, 1.75), 2.025);
     expect(doubled.status).toBe("warn");

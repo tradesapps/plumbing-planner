@@ -106,7 +106,7 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
     renderErrors.push({ id: "render", severity: "fail", message: `The 3D view failed: ${message}`, sectionId: "fixtures" });
   }
   const problems = collectProblems(project, analysis, [...extras, ...renderErrors]);
-  renderProblems(controls, problems);
+  renderProblems(controls, problems, project.routeMoves ?? []);
   showBumpOuts(controls, project.bumpOuts);
   showFixtureNotes(controls, problems, analysis.built);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
