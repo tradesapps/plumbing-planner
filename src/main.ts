@@ -145,7 +145,7 @@ function fillLayouts(): void {
   layouts.forEach((layout, index) => {
     const option = document.createElement("option");
     option.value = String(index);
-    option.textContent = `${index === 0 ? "Router pick" : `Alt ${index}`}: ${layout.red} red, ${layout.amber} amber. ${layout.summary}`;
+    option.textContent = `${index === 0 ? "Router pick" : `Alt ${index}`}: ${layout.red} red, ${layout.amber} amber, cost ${Math.round(layout.cost)}. ${layout.summary}`;
     layoutSelect.append(option);
   });
 }
