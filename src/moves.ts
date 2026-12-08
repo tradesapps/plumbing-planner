@@ -1,7 +1,7 @@
 import { analyze } from "./analyze";
-import { PIPE_OD } from "./data/fittings";
+import { PIPE_OD, sizeRow } from "./data/fittings";
 import { classifySegment, crossesJoist, framingIssues } from "./envelope";
-import { studCenters, wallThickness, wallTopIn } from "./framing";
+import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
 import { angleDeg, dist, dot, len, lerp, norm, segmentProximity, sub, v } from "./geom";
 import { furringExtra, planBumpOuts } from "./openings";
 import { collectProblems } from "./problems";
@@ -107,6 +107,18 @@ function sharpTurns(points: Vec3[]): boolean {
   return false;
 }
 
+/** A long-sweep is a real 90. Wider than that is still not a fitting we can place. */
+function wideHorizontalTurn(points: Vec3[]): boolean {
+  for (let i = 1; i < points.length - 1; i++) {
+    const incoming = sub(points[i], points[i - 1]);
+    const outgoing = sub(points[i + 1], points[i]);
+    if (len(incoming) < 0.3 || len(outgoing) < 0.3) continue;
+    if (!horizontal(points[i - 1], points[i]) || !horizontal(points[i], points[i + 1])) continue;
+    if (angleDeg(incoming, outgoing) > 112) return true;
+  }
+  return false;
+}
+
 function badSegments(points: Vec3[]): boolean {
   for (let i = 1; i < points.length; i++) {
     if (dist(points[i - 1], points[i]) < 0.2) continue;
@@ -150,12 +162,17 @@ function ventMisplaced(project: Project, run: RunSpec): boolean {
   return false;
 }
 
-function joistBlocked(project: Project, run: RunSpec): boolean {
+function joistCrossingForbidden(project: Project, run: RunSpec): boolean {
   if (run.service !== "drain" || run.id === "main-drain") return false;
   const fixtures = project.fixtures.filter((fixture) => fixture.drainRunId === run.id || fixture.ventRunId === run.id);
   const allowed = project.constraints?.allowJoistPenetrations === true && fixtures.every((fixture) => fixture.allowJoist !== false);
   if (allowed) return false;
   if (!fixtures.length && project.constraints?.allowJoistPenetrations) return false;
+  return true;
+}
+
+function joistBlocked(project: Project, run: RunSpec): boolean {
+  if (!joistCrossingForbidden(project, run)) return false;
   for (let i = 1; i < run.points.length; i++) {
     if (crossesJoist(project, run.points[i - 1], run.points[i], run.size)) return true;
   }
@@ -175,7 +192,7 @@ function anchorsFor(project: Project, run: RunSpec): Vec3[] {
 function rejected(project: Project): boolean {
   for (const run of project.runs) {
     if (run.points.length < 2) return true;
-    if (badSegments(run.points) || (run.service === "drain" && climbs(run.points)) || ventMisplaced(project, run) || joistBlocked(project, run)) return true;
+    if (badSegments(run.points) || (run.service === "drain" && climbs(run.points)) || ventMisplaced(project, run)) return true;
     const issues = framingIssues(project, run.points, run.size, anchorsFor(project, run), run.id === "main-drain");
     if (issues.some((issue) => issue.kind === "diagonal" || issue.kind === "outside")) return true;
   }
@@ -193,6 +210,9 @@ function scoreProject(project: Project, extras: PlannerProblem[]): number {
     else if (problem.severity === "deviation") cost += AMBER;
   }
   cost += (project.bumpOuts?.length ?? 0) * BUMP;
+  let blocked = 0;
+  for (const run of project.runs) if (joistBlocked(project, run)) blocked += 1;
+  cost += blocked * RED;
   cost += analysis.holes.filter((hole) => hole.memberKind === "joist").length * JOIST;
   let length = 0;
   for (const run of project.runs) length += pathLen(run.points);
@@ -422,9 +442,14 @@ function swingOptions(prev: Vec3, corner: Vec3, target: Vec3, flow: Vec3): Vec3[
   return options;
 }
 
+let layBlock = "";
+
 function layTo(project: Project, keptIn: Vec3[], target: Vec3, flow: Vec3, size: Nominal, slope: number): Vec3[] | null {
   const kept = keptIn.map((point) => ({ ...point }));
-  if (kept.length < 2) return null;
+  if (kept.length < 2) {
+    layBlock = "the branch has no approach into that point";
+    return null;
+  }
   const corner = last(kept);
   const prev = kept[kept.length - 2];
   const incoming = planUnit(sub(corner, prev));
@@ -438,6 +463,7 @@ function layTo(project: Project, keptIn: Vec3[], target: Vec3, flow: Vec3, size:
     append45(only, pre.x, pre.z);
     if (dist(last(only), target) > 0.4) only.push(v(target.x, corner.y, target.z));
   }
+  let reason = "no approach kept the slope, stayed in the framing, and entered downstream at 45° or less";
   for (const body of bodies) {
     const end = last(body);
     end.x = target.x;
@@ -452,12 +478,36 @@ function layTo(project: Project, keptIn: Vec3[], target: Vec3, flow: Vec3, size:
         pre.z = back.z;
       }
     }
-    if (!gradeHead(body, slope) || badSegments(body) || sharpTurns(body) || climbs(body)) continue;
+    if (!gradeHead(body, slope)) {
+      reason = "the run would be flatter than the minimum slope";
+      continue;
+    }
+    if (badSegments(body)) {
+      reason = "a segment would not be a straight run or a 45";
+      continue;
+    }
+    if (sharpTurns(body)) {
+      reason = "a turn would be sharper than a 90";
+      continue;
+    }
+    if (climbs(body)) {
+      reason = "the drain would climb";
+      continue;
+    }
     const approach = sub(last(body), body[body.length - 2]);
-    if (len(approach) < 0.3 || angleDeg(approach, flow) > 45.5 || dot(norm(approach), flow) <= 0) continue;
-    if (framingIssues(project, body, size, [body[0]]).length) continue;
+    if (len(approach) < 0.3 || angleDeg(approach, flow) > 45.5 || dot(norm(approach), flow) <= 0) {
+      reason = "the entry would be steeper than 45° to the drain flow, or would meet it backwards";
+      continue;
+    }
+    const issues = framingIssues(project, body, size, [body[0]]);
+    if (issues.length) {
+      reason = issues[0].message;
+      continue;
+    }
+    layBlock = "";
     return body;
   }
+  layBlock = reason;
   return null;
 }
 
@@ -610,12 +660,12 @@ const wetVent: Move = {
             next.markers = (next.markers ?? []).filter((marker) => marker.fixtureId !== fixture.id);
             const cleaned = extras.filter((problem) => !(problem.fixtureId === fixture.id && /no legal vent/i.test(problem.message)));
             const who = group.map((item) => item.name).join(", ") || partner.name;
+            const near = nearFlangeSentence(project, next, wc, partner, fixture, vent);
             out.push({
               project: next,
               extras: cleaned,
-              why: `${who} already reaches the ${wc.size}" water-closet drain downstream of the closet bend at 45° or less, so that connection is the wet vent under UPC 908. The wet-vent barrel is ${nextPartner.size}", the minimum for ${carried} DFU.`,
+              why: `${who} already reaches the ${wc.size}" water-closet drain downstream of the closet bend at 45° or less, so that connection is the wet vent under UPC 908. The wet-vent barrel is ${nextPartner.size}", the minimum for ${carried} DFU. ${near}`,
             });
-            continue;
           }
           const keep = partnerKeep(project, partner);
           const kept = partner.points.slice(0, keep + 1);
@@ -747,6 +797,12 @@ function roomBypass(project: Project, drain: RunSpec, riser: RunSpec): Vec3[] | 
   points.push({ ...dest });
   for (const point of drain.points.slice(destIndex + 1)) points.push({ ...point });
   if (sharpTurns(points) || badSegments(points) || climbs(points)) return null;
+  const finished = project.wall.faceIn + wallThickness(project.wall);
+  const counter = 36;
+  for (const point of points) {
+    if (point.z > finished + 21) return null;
+    if (point.z > finished + 0.2 && point.y > counter) return null;
+  }
   const need = PIPE_OD[drain.size] / 2 + PIPE_OD[riser.size] / 2 + 0.05;
   for (let i = 1; i < points.length; i++) {
     const prox = segmentProximity(points[i - 1], points[i], riser.points[0], last(riser.points));
@@ -771,14 +827,35 @@ const crossOver: Move = {
       const other = vent.id === a.id ? b : a;
       const ventVertical = vent.points.every((point, index) => index === 0 || vertical(vent.points[index - 1], point) || dist(vent.points[index - 1], point) < 0.3);
       if (ventVertical && other.service === "drain") {
+        const cavity = separateInCavity(project, other, vent);
+        if (cavity) {
+          out.push({
+            project: cavity.project,
+            extras,
+            why: cavity.why,
+          });
+        }
         const bypass = roomBypass(project, other, vent);
         if (bypass) {
           const next = clone(project);
           next.runs.find((run) => run.id === other.id)!.points = bypass;
+          const thick = wallThickness(project.wall);
+          const drainR = PIPE_OD[other.size] / 2;
+          const ventR = PIPE_OD[vent.size] / 2;
+          const gap = thick - drainR - ventR;
+          next.deviations = [
+            ...(next.deviations ?? []),
+            {
+              id: `deviation:cabinet:${other.id}`,
+              severity: "deviation",
+              sectionId: "layout",
+              message: `${other.name} detours into the room to clear the ${vent.size}" riser. The ${thick}" stud depth leaves ${gap.toFixed(1)}" between centers, and the outsides need ${(drainR + ventR + project.pipeClearanceIn).toFixed(1)}" to clear. The detour stays within 21" of the finished wall and below the counter.`,
+            },
+          ];
           out.push({
             project: next,
             extras,
-            why: `${other.name} stays on the room side of the wall until it is clear of the ${vent.size}" riser, then enters on a 45°. The pipes cross with outside-diameter clearance instead of occupying the same stud.`,
+            why: `${other.name} takes a cabinet detour, below the counter and within 21" of the finished wall, because both outside diameters do not fit in the stud depth. This is not an in-cavity crossing.`,
           });
         }
         const spot = shiftVertical(project, vent);
@@ -827,7 +904,7 @@ const crossOver: Move = {
       out.push({
         project: next,
         extras,
-        why: `${vent.name} is raised ${lift.toFixed(2)}" so it crosses above ${other.name}. The outsides clear by the pipe diameters plus the layout gap.`,
+        why: `${vent.name} is raised ${Math.round(lift)}" so it crosses above ${other.name}. Both pipes stay inside the stud depth, and the outsides clear by the pipe diameters plus the layout gap.`,
       });
     }
     return out;
@@ -1059,7 +1136,423 @@ const dryVentAbove: Move = {
   },
 };
 
-export const MOVES: Move[] = [wetVent, crossOver, easeTurn, dryVentAbove];
+function nearFlangeSentence(
+  project: Project,
+  keptProject: Project,
+  wc: RunSpec,
+  partner: RunSpec,
+  fixture: FixtureSpec,
+  vent: RunSpec,
+): string {
+  const distance = 8;
+  const keptCost = Math.round(scoreProject(clone(keptProject), []));
+  const placed = insertAt(wc.points, bendIndex(wc.points), distance);
+  if (!placed) {
+    return `A connection ${distance}" past the closet bend was not built: the water-closet drain does not reach that far. The kept connection scores ${keptCost}.`;
+  }
+  const wye = { ...placed.points[placed.at] };
+  if (along(placed.points, wye) > UPC_TRAP_ARM.waterClosetMaxIn) {
+    return `A connection ${distance}" past the closet bend would pass the water-closet trap-arm limit. The kept connection scores ${keptCost}.`;
+  }
+  const flow = flowAt(placed.points, wye);
+  const keep = partnerKeep(project, partner);
+  const keptPts = partner.points.slice(0, keep + 1);
+  const carried = loadsOn(project, partner.id).reduce((sum, item) => sum + dfuFor(item.kind, item.occupancy).dfu, 0);
+  const sized = wetSize(carried);
+  layBlock = "";
+  const route = layTo(project, keptPts, wye, flow, Math.max(partner.size, sized) as Nominal, project.slopeInPerFt);
+  if (!route) {
+    return `A connection ${distance}" past the closet bend was not used: ${layBlock}. The kept connection scores ${keptCost}.`;
+  }
+  const trial = clone(project);
+  const trialWc = trial.runs.find((run) => run.id === wc.id)!;
+  const trialPartner = trial.runs.find((run) => run.id === partner.id)!;
+  const dropped = insertAt(trialWc.points, bendIndex(trialWc.points), distance);
+  if (!dropped) {
+    return `A connection ${distance}" past the closet bend could not be marked on the water-closet drain. The kept connection scores ${keptCost}.`;
+  }
+  trialWc.points = dropped.points;
+  trialPartner.points = route;
+  trialPartner.size = Math.max(partner.size, sized) as Nominal;
+  const wcFixture = trial.fixtures.find((item) => item.id === fixture.id);
+  if (wcFixture) {
+    wcFixture.ventRunId = vent.id;
+    wcFixture.ventTie = { ...dropped.points[dropped.at] };
+  }
+  const trialCost = Math.round(scoreProject(trial, []));
+  const verdict = trialCost > keptCost ? "so the farther connection was kept" : "so that nearer connection is the one the search can keep";
+  return `A connection ${distance}" past the closet bend scores ${trialCost}; the kept connection scores ${keptCost}, ${verdict}.`;
+}
+
+/** Slide one pipe to each face of the stud cavity. Returns nothing when the outside diameters do not fit. */
+function separateInCavity(project: Project, drain: RunSpec, riser: RunSpec): { project: Project; why: string } | null {
+  const face = project.wall.faceIn;
+  const thick = wallThickness(project.wall);
+  const drainR = PIPE_OD[drain.size] / 2;
+  const ventR = PIPE_OD[riser.size] / 2;
+  const need = drainR + ventR + project.pipeClearanceIn;
+  const drainZ = face + thick - drainR;
+  const ventZ = face + ventR;
+  if (drainZ - ventZ + 0.05 < need) return null;
+  const next = clone(project);
+  const moved = next.runs.find((run) => run.id === drain.id)!;
+  const upright = next.runs.find((run) => run.id === riser.id)!;
+  const riserX = upright.points[0].x;
+  let shifted = false;
+  for (const point of moved.points) {
+    if (point.y <= project.floor.topIn) continue;
+    if (point.z < face - 0.2 || point.z > face + thick + 0.4) continue;
+    if (Math.abs(point.x - riserX) > drainR + ventR + 4) continue;
+    point.z = drainZ;
+    shifted = true;
+  }
+  if (!shifted) return null;
+  for (const point of upright.points) point.z = ventZ;
+  return {
+    project: next,
+    why: `${drain.name} and the ${riser.size}" riser sit on opposite faces of the stud cavity, one above the other in the wall depth. Both outside diameters stay inside the ${thick}" stud.`,
+  };
+}
+
+function rotate45(heading: { x: number; z: number }, toward: { x: number; z: number }): { x: number; z: number } {
+  const s = Math.SQRT1_2;
+  const left = { x: heading.x * s - heading.z * s, z: heading.x * s + heading.z * s };
+  const right = { x: heading.x * s + heading.z * s, z: -heading.x * s + heading.z * s };
+  const leftDot = left.x * toward.x + left.z * toward.z;
+  const rightDot = right.x * toward.x + right.z * toward.z;
+  return leftDot >= rightDot ? left : right;
+}
+
+/** Replace a horizontal turn wider than a 90 with a long-sweep along the wall and an eighth bend toward the target. */
+function reshapeLongSweep(project: Project, run: RunSpec, index: number): { points: Vec3[] } | { block: string } | null {
+  const prev = run.points[index - 1];
+  const corner = run.points[index];
+  const next = run.points[index + 1];
+  if (!next || !horizontal(prev, corner) || !horizontal(corner, next)) return null;
+  const turn = angleDeg(sub(corner, prev), sub(next, corner));
+  if (turn < 112 || turn > 170) return null;
+  const sweep = sizeRow("long-sweep", String(run.size), project.material)?.centerToEnd;
+  const eighth = sizeRow("eighth-bend", String(run.size), project.material)?.centerToEnd;
+  if (!sweep || !eighth) return { block: `The catalog has no center-to-end for a ${run.size}" long-sweep or eighth bend.` };
+  const incoming = sub(corner, prev);
+  const inPlan = Math.hypot(incoming.x, incoming.z);
+  if (inPlan + 0.05 < sweep) {
+    return { block: `The incoming leg is ${inPlan.toFixed(1)}" and the ${run.size}" long-sweep center-to-end is ${sweep}".` };
+  }
+  const inc = { x: incoming.x / inPlan, z: incoming.z / inPlan };
+  const toward = { x: next.x - corner.x, z: next.z - corner.z };
+  const left = { x: -inc.z, z: inc.x };
+  const right = { x: inc.z, z: -inc.x };
+  const side = left.x * toward.x + left.z * toward.z >= right.x * toward.x + right.z * toward.z ? left : right;
+  const face = project.wall.faceIn;
+  const thick = wallThickness(project.wall);
+  const inCavity = corner.z >= face - 0.3 && corner.z <= face + thick + 0.3;
+  const bendZ = corner.z + side.z * (sweep + eighth);
+  if (inCavity && (bendZ < face - 0.05 || bendZ > face + thick + 0.05)) {
+    return { block: `The long-sweep leg would leave the ${thick}" stud cavity, so the vent could not stay in the wall.` };
+  }
+  const dir = rotate45(side, toward);
+  if (Math.abs(dir.x) < 0.15 && Math.abs(dir.z) < 0.15) return null;
+  const slope = project.slopeInPerFt;
+  const bend = v(corner.x + side.x * (sweep + eighth), corner.y, corner.z + side.z * (sweep + eighth));
+  bend.y = corner.y - (planLen(corner, bend) / 12) * slope;
+  const exit = v(bend.x + dir.x * eighth, bend.y, bend.z + dir.z * eighth);
+  exit.y = bend.y - (eighth / 12) * slope;
+  const axis: "x" | "z" = Math.abs(dir.x) >= Math.abs(dir.z) ? "x" : "z";
+  const remain = (next[axis] - exit[axis]) / (dir[axis] || 1e-6);
+  if (remain < 0.4) {
+    return { block: `After the ${eighth}" eighth bend, ${Math.abs(remain).toFixed(1)}" is left before the downstream pipe.` };
+  }
+  const land = v(exit.x + dir.x * remain, exit.y, exit.z + dir.z * remain);
+  land[axis] = next[axis];
+  land.y = exit.y - (planLen(exit, land) / 12) * slope;
+  const host = project.runs.find((item) => item.service === "drain" && item.id !== run.id && gapTo(item.points, next) < 2.2);
+  if (host) {
+    const snapped = closestOn(host.points, land);
+    const plan = Math.hypot(snapped.x - land.x, snapped.z - land.z);
+    if (plan < 3 && snapped.y <= land.y + 0.15) {
+      land.x = snapped.x;
+      land.z = snapped.z;
+      land.y = snapped.y;
+    }
+  }
+  if (land.y > exit.y + 0.05) return { block: "Matching the downstream drain would make this branch climb." };
+  const points = run.points.slice(0, index + 1).map((point) => ({ ...point }));
+  points.push(bend, exit, land);
+  if (badSegments(points) || climbs(points) || wideHorizontalTurn(points)) {
+    return { block: "The long-sweep plus eighth bend does not land on a straight or a 45 without a climb." };
+  }
+  const issues = framingIssues(project, points, run.size, [points[0]]);
+  if (issues.length) return { block: issues[0].message };
+  return { points };
+}
+
+const useLongSweep: Move = {
+  id: "use-long-sweep",
+  label: "Long-sweep quarter bend",
+  variants(project, extras) {
+    const out: MoveVariant[] = [];
+    for (const run of project.runs) {
+      if (run.service !== "drain" || run.id === "main-drain" || run.points.length < 3) continue;
+      for (let i = 1; i < run.points.length - 1; i++) {
+        const reshaped = reshapeLongSweep(project, run, i);
+        if (!reshaped || !("points" in reshaped)) continue;
+        const next = clone(project);
+        const drain = next.runs.find((item) => item.id === run.id)!;
+        const oldEnd = last(run.points);
+        drain.points = reshaped.points;
+        const landing = last(drain.points);
+        const host = next.runs.find((item) => item.service === "drain" && item.id !== drain.id && gapTo(item.points, oldEnd) < 2.2);
+        if (host) insertTie(host, landing);
+        const sweep = sizeRow("long-sweep", String(run.size), project.material)?.centerToEnd;
+        const eighth = sizeRow("eighth-bend", String(run.size), project.material)?.centerToEnd;
+        out.push({
+          project: next,
+          extras,
+          why: `${run.name} turns with a long-sweep quarter bend along the wall, then an eighth bend toward the downstream drain. UPC 706.4 allows that sweep. The catalog center-to-end is ${sweep}" for the long-sweep and ${eighth}" for the eighth bend, and the vent stays in the stud cavity.`,
+        });
+        break;
+      }
+    }
+    return out;
+  },
+};
+
+function plateTop(project: Project): number {
+  return project.floor.topIn + project.subfloorIn + 1.5;
+}
+
+function joistLabel(project: Project, index: number): string {
+  return `${project.floor.joistKind} joist ${index + 1}`;
+}
+
+function joistsCrossed(project: Project, run: RunSpec): string[] {
+  const names: string[] = [];
+  const centers = joistCenters(project.floor);
+  const half = joistThickness(project.floor) / 2;
+  const radius = PIPE_OD[run.size] / 2;
+  const axis = perpAxis(project.floor.runAxis);
+  for (let i = 1; i < run.points.length; i++) {
+    const a = run.points[i - 1];
+    const b = run.points[i];
+    if (!crossesJoist(project, a, b, run.size)) continue;
+    centers.forEach((center, index) => {
+      const lo = Math.min(a[axis], b[axis]) - radius;
+      const hi = Math.max(a[axis], b[axis]) + radius;
+      if (hi > center - half && lo < center + half) {
+        const label = joistLabel(project, index);
+        if (!names.includes(label)) names.push(label);
+      }
+    });
+  }
+  return names;
+}
+
+function clearOfJoists(project: Project, at: number, size: Nominal): boolean {
+  const radius = PIPE_OD[size] / 2;
+  const half = joistThickness(project.floor) / 2;
+  return joistCenters(project.floor).every((center) => Math.abs(at - center) >= half + radius - 0.05);
+}
+
+/** Drop a short level stub the router left when it stopped at a joist. */
+function trimFlatStub(project: Project, run: RunSpec): Vec3[] | null {
+  if (!joistCrossingForbidden(project, run) || run.points.length < 3) return null;
+  const end = last(run.points);
+  if (end.y > project.floor.topIn) return null;
+  const prev = run.points[run.points.length - 2];
+  const plan = planLen(prev, end);
+  if (plan < 1 || plan > 8) return null;
+  const drop = prev.y - end.y;
+  if (drop >= (plan / 12) * project.slopeInPerFt - 0.02) return null;
+  return run.points.slice(0, -1).map((point) => ({ ...point }));
+}
+
+function reachesDrain(project: Project, run: RunSpec): boolean {
+  const end = last(run.points);
+  return project.runs.some((other) => other.service === "drain" && other.id !== run.id && gapTo(other.points, end) < 2.2);
+}
+
+function mainStation(main: RunSpec, at: number, axis: "x" | "z"): Vec3 {
+  const span = main.points[1][axis] - main.points[0][axis];
+  const t = Math.abs(span) < 1e-6 ? 0 : (at - main.points[0][axis]) / span;
+  return {
+    x: main.points[0].x + (main.points[1].x - main.points[0].x) * t,
+    y: main.points[0].y + (main.points[1].y - main.points[0].y) * t,
+    z: main.points[0].z + (main.points[1].z - main.points[0].z) * t,
+  };
+}
+
+/** From a point already in the main's bay, drop if needed and run only along the joists. */
+function runToMain(project: Project, points: Vec3[], size: Nominal): Vec3[] | null {
+  const main = project.runs.find((item) => item.id === "main-drain");
+  if (!main || main.points.length < 2) return null;
+  const spacing = perpAxis(project.floor.runAxis);
+  const free = project.floor.runAxis;
+  const here = last(points);
+  if (!clearOfJoists(project, here[spacing], size)) return null;
+  const flow = flowAt(main.points, main.points[0]);
+  const dir = Math.sign(flow[free] || 1) || 1;
+  const meetAt = dir > 0 ? Math.max(here[free] + 8, main.points[0][free] + 6) : Math.min(here[free] - 8, main.points[0][free] - 6);
+  const meet = mainStation(main, meetAt, free);
+  meet[spacing] = main.points[0][spacing];
+  const plan = Math.abs(meet[free] - here[free]);
+  if (plan < 4) return null;
+  const need = (plan / 12) * project.slopeInPerFt;
+  const startY = meet.y + need;
+  if (startY > here.y + 0.05) return null;
+  const next = points.map((point) => ({ ...point }));
+  if (here.y - startY > 0.45) next.push({ ...here, y: startY });
+  next.push({ ...meet });
+  if (climbs(next) || badSegments(next) || wideHorizontalTurn(next)) return null;
+  for (let i = 1; i < next.length; i++) {
+    if (crossesJoist(project, next[i - 1], next[i], size)) return null;
+  }
+  const issues = framingIssues(project, next, size, [next[0]]);
+  if (issues.some((issue) => issue.kind === "diagonal" || issue.kind === "outside")) return null;
+  return next;
+}
+
+/** Stay on the joist run axis when the branch is already in the main's bay. */
+function extendAlongJoists(project: Project, run: RunSpec): Vec3[] | null {
+  if (!joistCrossingForbidden(project, run) || reachesDrain(project, run)) return null;
+  const main = project.runs.find((item) => item.id === "main-drain");
+  if (!main) return null;
+  const spacing = perpAxis(project.floor.runAxis);
+  const here = last(run.points);
+  if (Math.abs(here[spacing] - main.points[0][spacing]) > 1.25) return null;
+  return runToMain(project, run.points, run.size);
+}
+
+/** Run in the wall, above the plate, to the main's bay, then only along the joists. */
+function gatherInBay(project: Project, run: RunSpec): Vec3[] | null {
+  if (!joistCrossingForbidden(project, run) || reachesDrain(project, run)) return null;
+  const main = project.runs.find((item) => item.id === "main-drain");
+  if (!main || main.points.length < 2) return null;
+  const spacing = perpAxis(project.floor.runAxis);
+  const top = plateTop(project);
+  let split = -1;
+  for (let i = 0; i < run.points.length; i++) {
+    const point = run.points[i];
+    const inWall = point.z >= project.wall.faceIn - 0.2 && point.z <= project.wall.faceIn + wallThickness(project.wall) + 0.3;
+    if (inWall && point.y >= top) split = i;
+    else if (split >= 0 && point.y < project.floor.topIn) break;
+  }
+  if (split < 0) return null;
+  const mainAt = main.points[0][spacing];
+  if (!clearOfJoists(project, mainAt, run.size)) return null;
+  const start = run.points[split];
+  const span = Math.abs(mainAt - start[spacing]);
+  if (span < 1) return extendAlongJoists(project, run);
+  const wallEnd = { ...start };
+  wallEnd[spacing] = mainAt;
+  wallEnd.y = start.y - (span / 12) * project.slopeInPerFt;
+  if (wallEnd.y < top - 0.05) return null;
+  const points = run.points.slice(0, split + 1).map((point) => ({ ...point }));
+  if (dist(last(points), wallEnd) > 0.4) points.push(wallEnd);
+  if (climbs(points) || badSegments(points)) return null;
+  return runToMain(project, points, run.size);
+}
+
+const gatherAbovePlate: Move = {
+  id: "gather-above-plate",
+  label: "Gather above the plate",
+  variants(project, extras) {
+    const out: MoveVariant[] = [];
+    for (const run of project.runs) {
+      if (run.service !== "drain" || run.id === "main-drain") continue;
+      const gathered = gatherInBay(project, run);
+      const extended = gathered ? null : extendAlongJoists(project, run);
+      const trimmed = trimFlatStub(project, run);
+      const names = project.fixtures.filter((fixture) => fixture.drainRunId === run.id).map((fixture) => fixture.name);
+      const who = names.join(" and ") || run.name;
+      const candidates: { points: Vec3[]; why: string }[] = [];
+      if (gathered) {
+        candidates.push({
+          points: gathered,
+          why: `${who} runs across the wall above the plate, drops in the main's joist bay, and reaches the main without boring a joist.`,
+        });
+      } else if (extended) {
+        candidates.push({
+          points: extended,
+          why: `${who} stays in the main's joist bay and runs with the joists to the drain. It does not cross a joist.`,
+        });
+      }
+      if (trimmed) {
+        candidates.push({
+          points: trimmed,
+          why: `${who} drops the level stub at the end of the stack. That piece had no fall, and the branch still cannot cross a joist to the main.`,
+        });
+      }
+      for (const candidate of candidates) {
+        const next = clone(project);
+        const drain = next.runs.find((item) => item.id === run.id)!;
+        const vent = ventFor(project, drain);
+        const old = vent ? { ...vent.points[0] } : null;
+        drain.points = candidate.points;
+        if (vent && old) {
+          const still = drain.points.some((point) => dist(point, old) < 1.2);
+          if (!still) retieVent(vent, old, last(drain.points));
+        }
+        const main = next.runs.find((item) => item.id === "main-drain");
+        if (main && (gathered || extended)) insertTie(main, last(candidate.points));
+        const fixed = Boolean(gathered || extended);
+        const cleaned = fixed
+          ? extras.filter((problem) => !(problem.message.includes(who) && /joist penetration|stays in its bay|stays in its joist bay/i.test(problem.message)))
+          : extras;
+        out.push({ project: next, extras: cleaned, why: candidate.why });
+      }
+    }
+    return out;
+  },
+};
+
+function joistsBetween(project: Project, from: number, to: number): string[] {
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  const names: string[] = [];
+  joistCenters(project.floor).forEach((center, index) => {
+    if (center > lo + 0.8 && center < hi - 0.8) names.push(joistLabel(project, index));
+  });
+  return names;
+}
+
+function bayBlockNotes(project: Project): PlannerProblem[] {
+  const notes: PlannerProblem[] = [];
+  const main = project.runs.find((run) => run.id === "main-drain");
+  if (!main) return notes;
+  const spacing = perpAxis(project.floor.runAxis);
+  for (const run of project.runs) {
+    if (!joistCrossingForbidden(project, run) || reachesDrain(project, run)) continue;
+    const fixtures = project.fixtures.filter((fixture) => fixture.drainRunId === run.id);
+    const who = fixtures.map((fixture) => fixture.name).join(" and ") || run.name;
+    const from = last(run.points)[spacing];
+    const between = joistsBetween(project, from, main.points[0][spacing]);
+    const crossed = joistsCrossed(project, run);
+    const which = (between.length ? between : crossed).join(" and ");
+    const above = run.points.some(
+      (point) =>
+        point.y >= plateTop(project) &&
+        point.z >= project.wall.faceIn - 0.2 &&
+        point.z <= project.wall.faceIn + wallThickness(project.wall) + 0.3,
+    );
+    const thick = wallThickness(project.wall);
+    const because = which
+      ? above
+        ? `A run above the plate would have to pass the vent in the same stud cavity, and both outside diameters do not fit in the ${thick}" wall. The trap is already below the joists, so it cannot climb back up to get around the vent.`
+        : `The trap is already in the joist depth, so the branch cannot climb back into the wall, and a sideways run bores those joists.`
+      : "The pipe is already in the main's bay, but it does not have the fall to meet the drain at 1/4 in/ft.";
+    notes.push({
+      id: `bay:${run.id}`,
+      severity: "fail",
+      fixtureId: fixtures[0]?.id,
+      sectionId: "floor",
+      message: which ? `${who} cannot reach the main without crossing ${which}. ${because}` : `${who} cannot reach the main. ${because}`,
+    });
+  }
+  return notes;
+}
+
+export const MOVES: Move[] = [wetVent, crossOver, useLongSweep, gatherAbovePlate, easeTurn, dryVentAbove];
 
 /** Try every move, keep a variant only when it costs less, and stop when nothing improves. */
 export function searchMoves(project: Project, extras: PlannerProblem[]): PlannerProblem[] {
@@ -1099,5 +1592,6 @@ export function searchMoves(project: Project, extras: PlannerProblem[]): Planner
   project.deviations = best.deviations;
   project.routeMoves = chosen;
   project.bumpOuts = planBumpOuts(project);
-  return bestExtras;
+  const kept = bestExtras.filter((problem) => !/can't reach the stack without a joist penetration/i.test(problem.message));
+  return [...kept, ...bayBlockNotes(project)];
 }

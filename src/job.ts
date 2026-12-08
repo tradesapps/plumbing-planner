@@ -4,7 +4,7 @@ import { designFixtureRoute, designSharedGroup, sharedGroups, type FixtureRouteI
 import { searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
-import { buildMembers, perpAxis, wallTopIn } from "./framing";
+import { buildMembers, joistDepth, perpAxis, wallTopIn } from "./framing";
 import { buildCandidates } from "./route";
 import type { DrainOutlet, ExistingHole, FixtureKind, JoistChoice, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, StudKind, Vec3 } from "./types";
 import { cadToInternal, parseFeet } from "./units";
@@ -325,11 +325,23 @@ export function buildJobProject(job: JobInput): JobBuild {
     drainStart = cadToInternal({ xFt: drainX, yFt: drainY, zFt: drainZ });
     const fallIn = drainLengthFt * job.slopeInPerFt;
     drainEnd = addDir(drainStart, job.drainDir, drainLengthFt * 12, fallIn);
-    const band = joistClearBand(project, job.drainSize);
-    if (band) {
-      const placed = placeSlopedDrain(drainStart.y, fallIn, band);
-      drainStart.y = placed.startY;
-      drainEnd.y = placed.endY;
+    // Keep the stated elevation when the outside diameter fits the joists
+    // inside the floor. The run may leave the joist depth after it passes the floor.
+    const radius = PIPE_OD[job.drainSize] / 2;
+    const wood = {
+      low: project.floor.topIn - joistDepth(project.floor) + radius,
+      high: project.floor.topIn - radius,
+    };
+    if (wood.high >= wood.low) {
+      const axis = project.floor.runAxis;
+      const span = drainEnd[axis] - drainStart[axis];
+      const edge = span >= 0 ? Math.min(drainEnd[axis], project.floor.runEndIn) : Math.max(drainEnd[axis], project.floor.runStartIn);
+      const t = Math.abs(span) < 1e-6 ? 1 : Math.max(0, Math.min(1, (edge - drainStart[axis]) / span));
+      const fallInside = (drainStart.y - drainEnd.y) * t;
+      const placed = placeSlopedDrain(drainStart.y, fallInside, wood);
+      const shift = placed.startY - drainStart.y;
+      drainStart.y += shift;
+      drainEnd.y += shift;
     }
     project.stack = {
       size: job.ventSize,

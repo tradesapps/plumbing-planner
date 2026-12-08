@@ -339,8 +339,15 @@ function fittingRules(project: Project, analysis: Pick<Analysis, "built">): Rule
         explanation =
           "A sanitary tee is for a horizontal branch into a vertical barrel. It is the wrong pattern when both pipes are horizontal, or when a vertical pipe turns onto a horizontal drain.";
       } else if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "H-H") {
+        explanation = fitting.note
+          ? fitting.note
+          : "A single 90 on a horizontal drain is not the pattern the UPC names for horizontal-to-horizontal flow. Use a wye, a combo, a long-sweep quarter bend, or two smaller bends.";
+        status = "fail";
+      } else if (fitting.catalogId === "long-sweep" && fitting.dirClass === "H-H") {
         explanation =
-          "A single 90 on a horizontal drain is not the pattern the UPC names for horizontal-to-horizontal flow. Use a wye, a combo, or two smaller bends.";
+          fitting.note ||
+          "UPC 706.4 allows another fitting of equivalent sweep. A long-sweep quarter bend is that fitting for a horizontal 90.";
+        status = fitting.illegal ? "fail" : "pass";
       } else if (fitting.catalogId === "long-sweep" && fitting.dirClass === "V-H" && project.profile === "upc-wa") {
         explanation =
           "Vertical into horizontal is written as a wye or a combo, or another fitting of equivalent sweep that the authority accepts. A long-sweep quarter bend is the usual stack base, but it is not named in that sentence, so this stays a warning.";

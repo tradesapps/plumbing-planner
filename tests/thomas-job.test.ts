@@ -122,7 +122,7 @@ describe("Thomas's wall", () => {
     const reported = collectProblems(project, analyze(project), built.problems);
     const reds = reported.filter((problem) => problem.severity === "fail");
     expect(reds.length).toBeLessThanOrEqual(1);
-    expect(reds.every((problem) => /single 90|horizontal-to-horizontal/i.test(problem.message))).toBe(true);
+    expect(reds.every((problem) => /single 90|horizontal-to-horizontal|long-sweep/i.test(problem.message))).toBe(true);
   });
 });
 

@@ -59,6 +59,7 @@ export class Viewer {
   readonly controls: OrbitControls;
   private readonly root = new THREE.Group();
   private frame = 0;
+  private analysis: Analysis | null = null;
   private bounds: Frame = { cx: 72, cy: 12, cz: 20, span: 160, minX: 0, maxX: 144, minY: -24, maxY: 80, floorZ: 0 };
 
   constructor(private readonly host: HTMLElement) {
@@ -93,8 +94,14 @@ export class Viewer {
       this.camera.position.set(-span * 0.72, -span * 0.95, span * 0.62);
       this.controls.target.set(span * 0.28, span * 0.22, 14);
     } else if (preset === "under") {
-      this.camera.position.set(cx, cy - span * 0.15, -span * 0.62);
-      this.controls.target.set(cx, cy, -8);
+      const framed = this.frameClosetBend();
+      if (framed) {
+        this.camera.position.copy(framed.eye);
+        this.controls.target.copy(framed.at);
+      } else {
+        this.camera.position.set(cx, cy - span * 0.15, -span * 0.62);
+        this.controls.target.set(cx, cy, -8);
+      }
     } else {
       this.camera.position.set(-span * 0.15, minY - span * 0.9, span * 0.42);
       this.controls.target.set(cx, cy * 0.45, 16);
@@ -102,8 +109,48 @@ export class Viewer {
     this.controls.update();
   }
 
+  /** Stand off the pipe centerline, below the joists, looking at the closet bend and the downstream wye. */
+  private frameClosetBend(): { eye: THREE.Vector3; at: THREE.Vector3 } | null {
+    const analysis = this.analysis;
+    if (!analysis) return null;
+    const segments = analysis.built.flatMap((run) => run.segments);
+    const closet = segments.filter(
+      (segment) => segment.service === "drain" && segment.size === 3 && segment.runId !== "main-drain",
+    );
+    if (!closet.length) return null;
+    let bend = closet[0].a;
+    for (const segment of closet) {
+      const plan = Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z);
+      const drop = Math.abs(segment.b.y - segment.a.y);
+      if (drop > plan && drop > 1) bend = segment.b;
+    }
+    let wye = bend;
+    for (const segment of segments) {
+      if (segment.service !== "drain" || segment.runId === closet[0].runId || segment.runId === "main-drain") continue;
+      const near = closet.some(
+        (part) => Math.hypot(segment.b.x - part.a.x, segment.b.z - part.a.z) < 4 || Math.hypot(segment.b.x - part.b.x, segment.b.z - part.b.z) < 4,
+      );
+      if (near) {
+        wye = segment.b;
+        break;
+      }
+    }
+    const at = disp({
+      x: (bend.x + wye.x) / 2,
+      y: Math.min(bend.y, wye.y),
+      z: (bend.z + wye.z) / 2,
+    });
+    const eye = disp({
+      x: bend.x + 32,
+      y: Math.min(bend.y, wye.y) - 18,
+      z: (bend.z + wye.z) / 2 + 26,
+    });
+    return { eye, at };
+  }
+
   setAnalysis(analysis: Analysis): string[] {
     const renderErrors: string[] = [];
+    this.analysis = analysis;
     this.root.clear();
     this.bounds = frameOf(analysis);
     addPlanGrid(this.root, this.bounds);

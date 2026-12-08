@@ -49,6 +49,21 @@ describe("router moves", () => {
     expect(built.project.bumpOuts ?? []).toHaveLength(0);
   });
 
+  it("names the joist when a branch cannot reach the main without a bore", () => {
+    const job = JSON.parse(readFileSync(new URL("./fixtures/thomas-job.json", import.meta.url), "utf8")) as JobInput;
+    job.constraints = { ...job.constraints, allowJoistPenetrations: false };
+    for (const fixture of job.fixtures) fixture.joistPenetrations = "deny";
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const analysis = analyze(built.project);
+    expect(analysis.holes.filter((hole) => hole.memberKind === "joist" && hole.status === "fail")).toHaveLength(0);
+    const problems = collectProblems(built.project, analysis, built.problems);
+    const named = problems.filter((problem) => /cannot reach the main/.test(problem.message) && /joist \d/.test(problem.message));
+    expect(named.length).toBeGreaterThan(0);
+    expect(built.project.routeMoves?.map((move) => move.id)).toContain("gather-above-plate");
+  });
+
   it("keeps a UPC deviation amber until Strict UPC is on", () => {
     const job = defaultJob();
     expect(constraintsSummary(job)).toBe(

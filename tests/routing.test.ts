@@ -217,7 +217,8 @@ describe("failure reporting", () => {
     expect(on.illegal).toBeUndefined();
     expect(on.kind).toBe("sixteenth-bend");
     const flat = chooseFitting(built.project, built.project.runs[0], "H-H", 90, false);
-    expect(flat.illegal).toBe(true);
+    expect(flat.kind).toBe("long-sweep");
+    expect(flat.illegal).toBeUndefined();
     const tee = chooseFitting(built.project, built.project.runs[1], "H-V", 0, true);
     expect(tee.kind).toBe("sanitary-tee");
   });

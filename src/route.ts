@@ -1,7 +1,7 @@
 import { holeDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
 import { framingIssues, joistClearBand } from "./envelope";
-import { buildMembers, joistDepth, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
+import { buildMembers, joistCenters, joistDepth, joistThickness, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
 import {
   add,
   angleDeg,
@@ -158,13 +158,26 @@ export function chooseFitting(
     };
   }
   if (dir === "H-H") {
+    // A turn near 90° can be a long-sweep quarter bend (UPC 706.4). A wider turn is still not that fitting.
+    if (angle <= 112) {
+      const sweep = sizeRow("long-sweep", String(size), project.material);
+      if (sweep?.centerToEnd) {
+        return {
+          catalogId: "long-sweep",
+          sizeKey: String(size),
+          role: "elbow",
+          kind: "long-sweep",
+          note: `UPC 706.4 allows a long-sweep quarter bend for this horizontal turn. The ${size}" ${project.material.toUpperCase()} catalog center-to-end is ${sweep.centerToEnd}".`,
+        };
+      }
+    }
     return {
       catalogId: "quarter-bend",
       sizeKey: String(size),
       role: "elbow",
       kind: "quarter-bend",
       illegal: true,
-      note: "No legal fitting: a single 90° on a horizontal drain is not allowed. Use a wye, a combo, or two 45° bends.",
+      note: "No legal fitting: a single 90° on a horizontal drain is not allowed. Use a wye, a combo, a long-sweep quarter bend, or two 45° bends.",
     };
   }
   return {
@@ -179,6 +192,23 @@ export function chooseFitting(
 function isWaterClosetRun(project: Project, run: RunSpec): boolean {
   if (run.id.startsWith("wc")) return true;
   return project.fixtures.some((fixture) => fixture.kind === "water-closet" && fixture.drainRunId === run.id);
+}
+
+/** Inches of clear bay from a pipe center to the next joist face, in the direction of travel. */
+function clearBayAhead(project: Project, at: Vec3, direction: Vec3, size: Nominal): number {
+  const axis = perpAxis(project.floor.runAxis);
+  const travel = direction[axis];
+  if (Math.abs(travel) < 0.2) return 99;
+  const sign = Math.sign(travel);
+  const radius = PIPE_OD[size] / 2;
+  const half = joistThickness(project.floor) / 2;
+  let room = 99;
+  for (const center of joistCenters(project.floor)) {
+    const face = center - sign * half;
+    const reach = sign * (face - at[axis]) - radius;
+    if (reach > 0.2 && reach < room) room = reach;
+  }
+  return room;
 }
 
 export function buildOne(project: Project, spec: RunSpec): BuiltRun {
@@ -217,7 +247,30 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       if (dist(run.points[0], spec.points[i]) > 0.6) return false;
       return Math.abs(run.points[1].x - run.points[0].x) < 0.45 && Math.abs(run.points[1].z - run.points[0].z) < 0.45 && run.points[1].y > run.points[0].y + 0.4;
     });
-    const chosen = chooseFitting(project, spec, dir, angle, ventTakeoff && dir === "H-V");
+    let chosen = chooseFitting(project, spec, dir, angle, ventTakeoff && dir === "H-V");
+    if (chosen.catalogId === "long-sweep" && dir === "H-H") {
+      const need = sizeRow("long-sweep", String(spec.size), project.material)?.centerToEnd ?? 0;
+      const incomingLeg = len(incoming);
+      const outgoingLeg = len(outgoing);
+      if (need > 0 && (incomingLeg + 0.05 < need || outgoingLeg + 0.05 < need)) {
+        chosen = {
+          ...chosen,
+          illegal: true,
+          note: `The ${spec.size}" long-sweep needs ${need}" of centerline on each leg. This turn has ${incomingLeg.toFixed(1)}" incoming and ${outgoingLeg.toFixed(1)}" outgoing.`,
+        };
+      }
+    }
+    if (chosen.illegal && chosen.catalogId === "quarter-bend" && dir === "H-H" && angle > 112) {
+      const sweep = sizeRow("long-sweep", String(spec.size), project.material)?.centerToEnd;
+      const eighth = sizeRow("eighth-bend", String(spec.size), project.material)?.centerToEnd;
+      const room = clearBayAhead(project, spec.points[i], outgoing, spec.size);
+      if (sweep && eighth && room < sweep + 0.05) {
+        chosen = {
+          ...chosen,
+          note: `This horizontal turn is ${Math.round(angle)}°. A ${spec.size}" long-sweep needs ${sweep}" of centerline on the outgoing leg and the eighth bend needs ${eighth}". The clear joist bay that way is ${room.toFixed(1)}". The leg would enter the next joist, and the 45° that follows would bore that same joist again, closer than the 2" IRC R502.8.1 spacing.`,
+        };
+      }
+    }
     fittings.push({
       id: `${spec.id}-f${i}`,
       catalogId: chosen.catalogId,
