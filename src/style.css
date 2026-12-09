@@ -80,6 +80,17 @@ body.shot .legend {
   display: none;
 }
 
+body.frame header,
+body.frame .controls,
+body.frame .results,
+body.frame .view-toolbar {
+  display: none;
+}
+
+body.frame .layout {
+  grid-template-columns: 1fr;
+}
+
 .controls, .results {
   overflow: auto;
   background: var(--paper);
@@ -204,6 +215,12 @@ b.deviation {
 .problems li.fail,
 .problems li.fail .jump {
   color: #8f1d14;
+}
+
+.problems li.info,
+.problems li.info .jump,
+.problems ul.notes {
+  color: #5c6570;
 }
 
 .problems .moves {

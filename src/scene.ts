@@ -177,10 +177,10 @@ export class Viewer {
   }
 
   /** Frame a handful of points. Used for the stack tie and the vanity arms. */
-  focusAround(points: Vec3[], eye: Vec3): void {
+  focusAround(points: Vec3[], eye: Vec3, options?: { hideLabels?: boolean }): void {
     this.focusId = null;
     this.focusMode = null;
-    this.hideLabels = false;
+    this.hideLabels = options?.hideLabels === true;
     this.showJoists = true;
     this.floorOpacity = 0.16;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -194,11 +194,44 @@ export class Viewer {
     this.controls.update();
   }
 
+  /**
+   * True isometric of the whole wall and the floor. Labels stay off so the runs read as a set.
+   * Existing pipe is already drawn gray.
+   */
+  focusJob(): void {
+    this.focusId = null;
+    this.focusMode = null;
+    this.hideLabels = true;
+    this.showJoists = true;
+    this.floorOpacity = 0.42;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    const points = (this.analysis?.project.runs ?? []).flatMap((run) => run.points);
+    const box = points.length ? boxOf(points) : { minX: 0, maxX: 144, minY: -12, maxY: 96, minZ: 0, maxZ: 160 };
+    const mid = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, z: (box.minZ + box.maxZ) / 2 };
+    const span = Math.max(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ, 96);
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.copy(disp({ x: mid.x - span * 0.95, y: mid.y + span * 0.72, z: mid.z + span * 0.95 }));
+    this.controls.target.copy(disp(mid));
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
+  /** A single tag in the 3D view, in internal inches. Used for the stack tie height. */
+  mark(at: Vec3, text: string, shift?: { x?: number; y?: number }): void {
+    const tag = sprite(text, "#f4f0e6", 16);
+    const pos = disp(at);
+    pos.x += shift?.x ?? 0;
+    pos.z += shift?.y ?? 8;
+    tag.position.copy(pos);
+    this.root.add(tag);
+  }
+
   /** Close-up from below of every joist the pipes actually bore. */
   focusJoists(): void {
     this.focusId = "joists";
     this.focusMode = "joists";
-    this.hideLabels = false;
+    this.hideLabels = true;
     this.showJoists = true;
     this.floorOpacity = 0.1;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -433,7 +466,9 @@ export class Viewer {
     if (this.focusMode === "joists") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
-        const tag = sprite(`${hole.diameterIn.toFixed(2)}" hole  ${hole.edgeTopIn.toFixed(2)}" top  ${hole.edgeBottomIn.toFixed(2)}" bottom`, "#f8fafc", 6);
+        const existing = hole.notes.some((note) => note.startsWith("Existing"));
+        const which = hole.memberLabel.replace(/^\S+\s/, "");
+        const tag = sprite(existing ? `existing ${which}` : `new ${which}`, existing ? "#e5e7eb" : "#fde68a", 8);
         tag.position.copy(disp({ x: hole.center.x + 6, y: hole.center.y - 2.2, z: hole.center.z }));
         this.root.add(tag);
       }

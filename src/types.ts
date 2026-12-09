@@ -322,7 +322,7 @@ export interface LayoutFacts {
 
 export interface PlannerProblem {
   id: string;
-  severity: "fail" | "warn" | "deviation";
+  severity: "fail" | "warn" | "deviation" | "info";
   message: string;
   fixtureId?: string;
   sectionId?: string;

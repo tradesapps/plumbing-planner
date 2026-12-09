@@ -592,7 +592,12 @@ function layTo(project: Project, keptIn: Vec3[], target: Vec3, flow: Vec3, size:
 }
 
 function ventFor(project: Project, drain: RunSpec): RunSpec | undefined {
-  return project.runs.find((run) => run.service === "vent" && run.id !== "air-stack" && run.points.length > 1 && gapTo(drain.points, run.points[0]) < 1.2);
+  const touching = project.runs.find((run) => run.service === "vent" && run.id !== "air-stack" && run.points.length > 1 && gapTo(drain.points, run.points[0]) < 1.2);
+  if (touching || !drain.existing) return touching;
+  // A frozen drain keeps the vent it was planned with. The dry vent can sit on the wall while the drain
+  // runs out through the joists, so the geometric touch no longer holds, but the branch is still that vent's.
+  const named = project.fixtures.find((item) => item.drainRunId === drain.id)?.ventRunId;
+  return named ? project.runs.find((run) => run.id === named && run.service === "vent" && run.points.length > 1) : undefined;
 }
 
 function retieVent(vent: RunSpec, from: Vec3, to: Vec3): void {
@@ -1525,15 +1530,34 @@ function extendAlongJoists(project: Project, run: RunSpec): Vec3[] | null {
       if (Math.abs(point[spacing] - here[spacing]) < 0.4) point[spacing] = clearAt;
     }
   }
+  const free = project.floor.runAxis;
   const at = last(points);
-  if (Math.abs(mainAt - at[spacing]) > 0.45) {
-    if (joistsBetween(project, at[spacing], mainAt).length) return null;
-    const step = Math.abs(mainAt - at[spacing]);
-    const over = { ...at, y: at.y - (step / 12) * project.slopeInPerFt };
+  const meetFree = main.points[0][free];
+  const along = Math.abs(meetFree - at[free]);
+  if (along > 0.45) {
+    const stepped = { ...at, y: at.y - (along / 12) * project.slopeInPerFt };
+    stepped[free] = meetFree;
+    points.push(stepped);
+  }
+  const across = last(points);
+  if (Math.abs(mainAt - across[spacing]) > 0.45) {
+    if (joistsBetween(project, across[spacing], mainAt).length) return null;
+    const over = { ...across };
     over[spacing] = mainAt;
     points.push(over);
   }
-  return runToMain(project, points, run.size);
+  const landed = mainStation(main, last(points)[free], free);
+  landed[spacing] = mainAt;
+  const tail = last(points);
+  if (tail.y > landed.y + 0.35) points.push({ ...tail, y: landed.y });
+  if (dist(last(points), landed) > 0.45) points.push(landed);
+  if (climbs(points) || badSegments(points) || wideHorizontalTurn(points)) return null;
+  for (let i = 1; i < points.length; i++) {
+    if (crossesJoist(project, points[i - 1], points[i], run.size)) return null;
+  }
+  const issues = framingIssues(project, points, run.size, [points[0]]);
+  if (issues.some((issue) => issue.kind === "diagonal" || issue.kind === "outside")) return null;
+  return points;
 }
 
 /** A station in this bay the pipe can occupy, stepping toward `toward` when `at` is inside a joist. */

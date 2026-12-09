@@ -639,35 +639,39 @@ const FITTING_LABEL: Record<string, string> = {
   bushing: "reducer",
 };
 
+/** Header text for the scored problems. Info notes are not problems and are not counted. */
+export function problemHeader(problems: PlannerProblem[]): string {
+  const fails = problems.filter((problem) => problem.severity === "fail").length;
+  const deviations = problems.filter((problem) => problem.severity === "deviation").length;
+  const parts = [fails ? `${fails} ${fails === 1 ? "problem" : "problems"}` : "", deviations ? `${deviations} UPC ${deviations === 1 ? "deviation" : "deviations"}` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "All routed, no problems";
+}
+
 export function renderProblems(root: HTMLElement, problems: PlannerProblem[], moves: { label: string; why: string }[] = []): void {
   const panel = root.querySelector<HTMLElement>('[data-role="problems"]');
   if (!panel) return;
   const fails = problems.filter((problem) => problem.severity === "fail").length;
-  const deviations = problems.filter((problem) => problem.severity === "deviation").length;
+  const header = problemHeader(problems);
   panel.classList.remove("ok", "bad", "warn");
   const moveLine = moves.length
     ? `<p class="moves">${moves.map((move) => `<b>${escapeHtml(move.label)}.</b> ${escapeHtml(move.why)}`).join(" ")}</p>`
     : "";
-  if (!problems.length && !moves.length) {
+  const scored = problems.filter((problem) => problem.severity === "fail" || problem.severity === "deviation");
+  const notes = problems.filter((problem) => problem.severity === "info" || problem.severity === "warn");
+  if (!scored.length && !notes.length && !moves.length) {
     panel.classList.add("ok");
-    panel.textContent = "All routed, no problems";
+    panel.textContent = header;
     return;
   }
-  if (!problems.length) {
-    panel.classList.add("ok");
-    panel.innerHTML = `<strong>All routed, no problems</strong>${moveLine}`;
-    return;
-  }
-  panel.classList.add(fails ? "bad" : "warn");
-  const parts = [fails ? `${fails} ${fails === 1 ? "problem" : "problems"}` : "", deviations ? `${deviations} UPC ${deviations === 1 ? "deviation" : "deviations"}` : ""].filter(Boolean);
-  const items = problems
-    .map((problem) => {
-      const target = problem.fixtureId ? `data-jump="${problem.fixtureId}" data-jump-kind="fixture"` : `data-jump="${problem.sectionId ?? "job"}" data-jump-kind="section"`;
-      const tone = problem.severity === "deviation" ? "deviation" : "fail";
-      return `<li class="${tone}"><button type="button" class="jump" ${target}>${escapeHtml(problem.message)}</button></li>`;
-    })
-    .join("");
-  panel.innerHTML = `<strong>${parts.join(" · ")}</strong><ul>${items}</ul>${moveLine}`;
+  panel.classList.add(fails ? "bad" : scored.length ? "warn" : "ok");
+  const item = (problem: PlannerProblem) => {
+    const target = problem.fixtureId ? `data-jump="${problem.fixtureId}" data-jump-kind="fixture"` : `data-jump="${problem.sectionId ?? "job"}" data-jump-kind="section"`;
+    const tone = problem.severity === "deviation" ? "deviation" : problem.severity === "fail" ? "fail" : "info";
+    return `<li class="${tone}"><button type="button" class="jump" ${target}>${escapeHtml(problem.message)}</button></li>`;
+  };
+  const scoredList = scored.length ? `<ul>${scored.map(item).join("")}</ul>` : "";
+  const noteList = notes.length ? `<ul class="notes">${notes.map(item).join("")}</ul>` : "";
+  panel.innerHTML = `<strong>${header}</strong>${scoredList}${noteList}${moveLine}`;
 }
 
 export function showFixtureNotes(root: HTMLElement, problems: PlannerProblem[], built: BuiltRun[]): void {

@@ -371,7 +371,13 @@ export function segmentUsesExistingHole(project: Project, a: Vec3, b: Vec3, size
       if (item.member !== "joist") return false;
       if (Math.abs(item.center[axis] - center) > half + 0.5) return false;
       if (item.diameterIn + 1e-6 < need) return false;
-      return distToSegment(item.center, a, b) <= item.diameterIn / 2 + 0.35;
+      const span = b[axis] - a[axis];
+      const t = Math.abs(span) < 0.35 ? 0 : (center - a[axis]) / span;
+      const clamped = Math.max(0, Math.min(1, t));
+      const yAt = a.y + (b.y - a.y) * clamped;
+      const along = project.floor.runAxis;
+      const alongAt = a[along] + (b[along] - a[along]) * clamped;
+      return Math.abs(yAt - item.center.y) <= 0.5 && Math.abs(alongAt - item.center[along]) <= 0.5;
     });
     if (!hole) return false;
   }
@@ -442,31 +448,32 @@ export function holeLimitProblems(project: Project): PlannerProblem[] {
     if (hole.member === "joist") {
       const maxDia = depth / 3;
       if (hole.diameterIn > maxDia + 1e-6) {
-        problems.push(holeProblem(hole, `${where} is ${hole.diameterIn.toFixed(2)}" across. A bored hole in this joist stays within one-third of the ${depth}" depth (${maxDia.toFixed(2)}").`));
+        problems.push(holeProblem(hole, `${where} is existing, ${hole.diameterIn.toFixed(2)}" across, outside new-work rules.`));
       }
       const edgeTop = top - (hole.center.y + radius);
       const edgeBottom = hole.center.y - radius - bottom;
       const edge = Math.min(edgeTop, edgeBottom);
       if (edge < 2 - 1e-6) {
-        problems.push(holeProblem(hole, `${where} leaves ${edge.toFixed(2)}" to the ${edgeTop < edgeBottom ? "top" : "bottom"} of the joist. Bored holes stay 2" off those edges.`));
+        const side = edgeTop < edgeBottom ? "top" : "bottom";
+        problems.push(holeProblem(hole, `${where} is existing, ${edge.toFixed(2)}" from the ${side}, outside new-work rules.`));
       }
     } else if (hole.member === "stud") {
       const ratio = hole.diameterIn / studDepth;
       if (ratio > 0.6 + 1e-6) {
-        problems.push(holeProblem(hole, `${where} is ${(ratio * 100).toFixed(0)}% of the ${studDepth}" stud. The bore limit is 60%.`));
+        problems.push(holeProblem(hole, `${where} is existing, ${(ratio * 100).toFixed(0)}% of the stud, outside new-work rules.`));
       }
       const edge = studDepth / 2 - radius;
       if (edge < 0.625 - 1e-6) {
-        problems.push(holeProblem(hole, `${where} leaves ${Math.max(0, edge).toFixed(2)}" to the face of the stud. Bored holes stay 5/8" off the edge.`));
+        problems.push(holeProblem(hole, `${where} is existing, ${Math.max(0, edge).toFixed(2)}" from the face, outside new-work rules.`));
       }
       const above = hole.center.y - radius - plate;
       if (above < clearance - 1e-6) {
-        problems.push(holeProblem(hole, `${where} is ${above.toFixed(2)}" above the bottom plate. The minimum clearance is ${clearance.toFixed(0)}".`));
+        problems.push(holeProblem(hole, `${where} is existing, ${above.toFixed(2)}" above the plate, outside new-work rules.`));
       }
     } else if (hole.member === "bottom-plate") {
       const above = hole.center.y - radius - plate;
       if (above < clearance - 1e-6) {
-        problems.push(holeProblem(hole, `${where} is ${above.toFixed(2)}" above the bottom plate. The minimum clearance is ${clearance.toFixed(0)}".`));
+        problems.push(holeProblem(hole, `${where} is existing, ${above.toFixed(2)}" above the plate, outside new-work rules.`));
       }
     }
   }
@@ -480,7 +487,7 @@ export function memberCenters(project: Project, member: ExistingHole["member"]):
 }
 
 function holeProblem(hole: ExistingHole, message: string): PlannerProblem {
-  return { id: `existing:${hole.id}:${message.slice(0, 24)}`, severity: "fail", message, sectionId: "openings" };
+  return { id: `existing:${hole.id}:${message.slice(0, 24)}`, severity: "info", message, sectionId: "openings" };
 }
 
 function holeLabel(hole: ExistingHole): string {
@@ -518,6 +525,139 @@ export function pipeThroughSmallHole(project: Project): PlannerProblem[] {
   return problems;
 }
 
+/** Center-to-end of a long-sweep. The hub, not the barrel, occupies this much of the centerline. */
+function hubReach(size: Nominal): number {
+  if (size >= 4) return 4.94;
+  if (size >= 3) return 4.06;
+  if (size >= 2) return 3.25;
+  return 2.75;
+}
+
+/**
+ * The trap outlet is often closer to the joist than a long-sweep is long.
+ * Swing the outlet into the open bay, then come back through the drilled holes
+ * on a 45 so the hub stays in the bay and the barrel is what crosses the wood.
+ * Returns null when that geometry is not available; the caller keeps the other route.
+ */
+function threadMeasuredHoles(
+  project: Project,
+  run: { points: Vec3[]; size: Nominal; armFrom?: Vec3 },
+  cut: number,
+  ahead: ExistingHole[],
+  dir: number,
+  perp: "x" | "z",
+  axis: "x" | "z",
+  line: number,
+  land: Vec3,
+): Vec3[] | null {
+  const inlet = run.points[0];
+  const arm = run.points[cut];
+  if (!inlet || !arm) return null;
+  const spread = Math.hypot(arm.x - inlet.x, arm.z - inlet.z);
+  if (spread < 1) return null;
+  const wood = joistThickness(project.floor) / 2;
+  const reach = hubReach(run.size) + 0.45;
+  const first = ahead[0];
+  const face = first.center[perp] - dir * wood;
+  const room = (arm[perp] - face) * -dir;
+  if (room >= reach && Math.abs(arm[axis] - line) <= 0.5) return null;
+  if (Math.abs(inlet[axis] - line) > 0.5) return null;
+  const outletPerp = inlet[perp] - dir * spread;
+  const centers = joistCenters(project.floor);
+  if (centers.some((center) => Math.abs(center - outletPerp) <= wood + PIPE_OD[run.size] / 2)) return null;
+  const points = run.points.slice(0, cut + 1).map((point) => ({ ...point }));
+  for (const point of points) {
+    if (Math.hypot(point.x - arm.x, point.z - arm.z) > 0.45) continue;
+    point[perp] = outletPerp;
+    point[axis] = line;
+  }
+  const outlet = points[points.length - 1];
+  const span = Math.abs(outlet[perp] - first.center[perp]);
+  if (span + 0.05 < reach * 2) return null;
+  const side = line >= project.wall.faceIn ? 1 : -1;
+  const eighth = 1.7;
+  // Step off the hole line, run back past the trap inlet, then a 45 through the first hole.
+  // Each of those legs is at least a long-sweep, so the turn is a legal 90 rather than a 135.
+  const corner: Vec3 = { ...outlet };
+  corner[axis] = outlet[axis] + side * (span - reach);
+  const knee: Vec3 = { ...corner };
+  knee[perp] = outlet[perp] + dir * reach;
+  const farFace = first.center[perp] + dir * wood;
+  const turnPerp = farFace + dir * (reach / Math.SQRT2);
+  const turn: Vec3 = { ...knee };
+  turn[perp] = turnPerp;
+  turn[axis] = knee[axis] + Math.sign(line - knee[axis]) * Math.abs(turnPerp - knee[perp]);
+  const holeHit: Vec3 = { ...turn };
+  holeHit[perp] = first.center[perp];
+  holeHit[axis] = first.center[axis];
+  const back: Vec3 = { ...turn };
+  back[axis] = line;
+  back[perp] = turn[perp] + dir * Math.abs(line - turn[axis]);
+  const plan: Vec3[] = [outlet, corner, knee, holeHit, turn, back];
+  let cursor = back;
+  for (const hole of ahead.slice(1)) {
+    const at: Vec3 = { ...cursor };
+    at[perp] = hole.center[perp];
+    at[axis] = line;
+    plan.push(at);
+    cursor = at;
+  }
+  const exit: Vec3 = { ...plan[plan.length - 1] };
+  exit[perp] = ahead[ahead.length - 1].center[perp] + dir * (wood + eighth);
+  plan.push(exit);
+  const dx = land[perp] - exit[perp];
+  const dz = land[axis] - exit[axis];
+  const leg = Math.min(Math.abs(dx), Math.abs(dz));
+  if (leg > 0.5) {
+    const mid: Vec3 = { ...exit };
+    mid[perp] = exit[perp] + Math.sign(dx) * leg;
+    mid[axis] = exit[axis] + Math.sign(dz) * leg;
+    plan.push(mid);
+  }
+  plan.push({ ...land });
+  const slack = 0.5;
+  const holeAt = (at: Vec3) =>
+    ahead.find((hole) => Math.abs(at[perp] - hole.center[perp]) < 0.4 && Math.abs(at[axis] - hole.center[axis]) < 0.4);
+  let lead = 0;
+  for (let i = 1; i < plan.length; i++) {
+    lead += Math.hypot(plan[i][perp] - plan[i - 1][perp], plan[i][axis] - plan[i - 1][axis]);
+    if (holeAt(plan[i])) break;
+  }
+  let tail = 0;
+  let seenHole = false;
+  for (let i = 1; i < plan.length; i++) {
+    const step = Math.hypot(plan[i][perp] - plan[i - 1][perp], plan[i][axis] - plan[i - 1][axis]);
+    if (holeAt(plan[i - 1])) seenHole = true;
+    if (seenHole) tail += step;
+  }
+  const top = first.center.y + slack;
+  const holeY = Math.min(top, Math.max(first.center.y - slack, land.y + (tail / 12) * project.slopeInPerFt));
+  const grade = tail > 1 ? (holeY - land.y) / (tail / 12) : project.slopeInPerFt;
+  if (grade + 1e-4 < 0.2) return null;
+  const used = holeY + (lead / 12) * grade;
+  if (used > outlet.y + 0.05) return null;
+  const out: Vec3[] = points.slice(0, -1).map((point) => ({ ...point }));
+  out.push({ ...outlet });
+  if (outlet.y > used + 0.08) out.push({ ...outlet, y: used });
+  let walked = 0;
+  for (let i = 1; i < plan.length; i++) {
+    walked += Math.hypot(plan[i][perp] - plan[i - 1][perp], plan[i][axis] - plan[i - 1][axis]);
+    const y = used - (walked / 12) * grade;
+    const at = holeAt(plan[i]);
+    if (at && (y < at.center.y - slack - 0.02 || y > at.center.y + slack + 0.02)) return null;
+    const next: Vec3 = { ...plan[i], y };
+    const prev = out[out.length - 1];
+    if (Math.hypot(prev.x - next.x, prev.y - next.y, prev.z - next.z) < 0.35) continue;
+    out.push(next);
+  }
+  for (let i = cut + 1; i < out.length; i++) {
+    const planIn = Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z);
+    if (planIn > 0.4 && out[i].y > out[i - 1].y + 0.08) return null;
+  }
+  run.armFrom = { ...out[cut] };
+  return out;
+}
+
 /**
  * Shift a drain onto a line of existing joist holes when that line is already next to the trap.
  * The centerline goes through each hole that is large enough. A hole that is too small is left alone
@@ -548,6 +688,12 @@ export function steerOntoExistingHoles(project: Project): boolean {
       .filter((hole) => hole.diameterIn + 1e-6 >= need)
       .sort((a, b) => (a.center[perp] - b.center[perp]) * dir);
     if (!ahead.length) continue;
+    const threaded = threadMeasuredHoles(project, run, cut, ahead, dir, perp, axis, line, land);
+    if (threaded) {
+      run.points = threaded;
+      changed = true;
+      continue;
+    }
     const points = run.points.slice(0, cut + 1).map((point) => ({ ...point }));
     const pushPt = (point: Vec3) => {
       const prev = points[points.length - 1];

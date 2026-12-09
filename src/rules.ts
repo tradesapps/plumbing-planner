@@ -1,5 +1,6 @@
 import { framingIssues } from "./envelope";
 import { wallThickness } from "./framing";
+import { segmentUsesExistingHole } from "./openings";
 import { PIPE_OD } from "./data/fittings";
 import { formatSlope, v } from "./geom";
 import { obstaclePassages } from "./obstacles";
@@ -147,8 +148,34 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
     const rank = { pass: 0, warn: 1, deviation: 2, fail: 3 };
     const status: RuleStatus = rank[averageGrade] >= rank[segmentGrade] ? averageGrade : segmentGrade;
     const where = worstSegmentText(budget);
+    const followsHoles =
+      run !== undefined &&
+      run.points.some((point, index) => index > 0 && segmentUsesExistingHole(project, run.points[index - 1], point, run.size));
+    const figures = [slope, ...(segmentSlope === undefined ? [] : [segmentSlope])];
     let explanation = `This horizontal drain averages ${formatSlope(slope)}.${where}`;
     let unverified = false;
+    if (status === "fail" && upc && size < 4 && followsHoles && figures.every((value) => value + 1e-4 >= 0.2)) {
+      const statusOverride: RuleStatus = "deviation";
+      const short = Math.max(0, 0.25 - Math.min(slope, segmentSlope ?? slope));
+      explanation = `This drain follows existing holes at ${formatSlope(Math.min(slope, segmentSlope ?? slope))}, ${formatSlope(short)} under 1/4 in/ft.${where} The holes were already drilled, so a miss this small is a deviation rather than a failure.`;
+      return hit({
+        ruleId: "dwv.slope",
+        category: "dwv",
+        profiles: profiles(project),
+        section: "UPC 708.1",
+        title: "Minimum slope",
+        status: statusOverride,
+        subjectId: budget.runId,
+        explanation,
+        inputs: {
+          size,
+          slopeInPerFt: Number(slope.toFixed(4)),
+          worstSegmentInPerFt: segmentSlope === undefined ? null : Number(segmentSlope.toFixed(4)),
+          required: 0.25,
+        },
+        unverified: false,
+      });
+    }
     if (status === "fail") {
       explanation = upc
         ? size >= 4

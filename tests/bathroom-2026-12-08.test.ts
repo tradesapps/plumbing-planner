@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
 import { buildJobProject, type JobInput } from "../src/job";
-import { segmentUsesExistingHole } from "../src/openings";
+import { problemHeader } from "../src/job-form";
+import { holeLimitProblems, segmentUsesExistingHole } from "../src/openings";
 import { collectProblems } from "../src/problems";
 import { coerceSave } from "../src/storage";
 import type { Vec3 } from "../src/types";
@@ -148,9 +149,37 @@ describe("Thomas bathroom 2026-12-08", () => {
     expect(frozen?.existing).toBe(true);
     expect(frozen?.points.map((point) => [point.x, point.y, point.z])).toEqual(shower.points.map((point) => [point.x, point.y, point.z]));
     expect(second.project.runs.some((run) => run.id === "fixture-1-drain" && run.existing !== true)).toBe(true);
+    const frozenProblems = collectProblems(second.project, analyze(second.project), second.problems);
+    expect(frozenProblems.filter((problem) => problem.severity === "fail").map((problem) => problem.message)).toEqual([]);
+    expect(problemHeader(frozenProblems)).toBe(problemHeader(frozenProblems.filter((problem) => problem.severity === "deviation")));
 
     const save = coerceSave(JSON.parse(readFileSync(new URL("./fixtures/thomas-bathroom-2026-12-08.json", import.meta.url), "utf8")));
     expect(save.version).toBe(3);
     expect(save.job.frozenRuns).toEqual([]);
+  });
+
+  it("uses the drilled joist holes and scores the panel from that same list", () => {
+    const result = built();
+    const problems = collectProblems(result.project, analyze(result.project), result.problems);
+    const fails = problems.filter((problem) => problem.severity === "fail");
+    const deviations = problems.filter((problem) => problem.severity === "deviation");
+    expect(fails).toEqual([]);
+    expect(problemHeader(problems)).toBe(problemHeader(deviations));
+    expect(problemHeader([...problems, { id: "note", severity: "info", message: "existing, 1.97\" from the top, outside new-work rules" }])).toBe(
+      problemHeader(problems),
+    );
+    const used = analyze(result.project).holes.filter(
+      (hole) => hole.runId === "fixture-4-drain" && hole.notes.some((note) => note.startsWith("Existing")),
+    );
+    expect(used.map((hole) => hole.memberLabel).sort()).toEqual(["2x10 joist 5", "2x10 joist 6"]);
+
+    const edged = structuredClone(result.project);
+    edged.existingHoles = [
+      ...(edged.existingHoles ?? []),
+      { id: "near-top", member: "joist", index: 4, diameterIn: 2.5, center: { x: 59, y: result.project.floor.topIn - 1.2, z: 30 } },
+    ];
+    const notes = holeLimitProblems(edged);
+    expect(notes.some((note) => note.severity === "fail")).toBe(false);
+    expect(notes.some((note) => note.severity === "info" && /existing, .* from the top, outside new-work rules/.test(note.message))).toBe(true);
   });
 });

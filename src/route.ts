@@ -688,10 +688,8 @@ export function findHoles(project: Project, members: Member[], segments: Segment
       const judgedMember = furredMember(project, member, at);
       const horizontal = Math.abs(segment.b.y - segment.a.y) <= Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z) + 0.2;
       const judged = assessHole(project, judgedMember, at, diameter, horizontal);
-      const nearHole = (project.existingHoles ?? []).find((hole) => holeMatches(hole, member, at, diameter));
-      const room = nearHole ? (nearHole.diameterIn - diameter) / 2 : 0;
-      const centered = nearHole !== undefined && dist(nearHole.center, at) <= Math.max(0, room) + 0.08;
-      if (nearHole && room >= -0.02 && centered) {
+      const nearHole = (project.existingHoles ?? []).find((hole) => holeMatches(project, hole, member, at));
+      if (nearHole && nearHole.diameterIn + 1e-6 >= diameter) {
         judged.status = "pass";
         judged.notes = [`Existing ${nearHole.diameterIn.toFixed(2)}" hole. Not a new penetration.`];
       } else if (nearHole) {
@@ -751,10 +749,17 @@ function furredMember(project: Project, member: Member, center: Vec3): Member {
   };
 }
 
-function holeMatches(hole: { member: string; center: Vec3; diameterIn: number }, member: Member, at: Vec3, _opening: number): boolean {
+function holeMatches(project: Project, hole: { member: string; center: Vec3; diameterIn: number }, member: Member, at: Vec3): boolean {
   const kind =
     member.id === "plate-bottom" ? "bottom-plate" : member.id.startsWith("plate-top") ? "top-plate" : member.kind === "subfloor" ? "subfloor" : member.kind;
   if (hole.member !== kind) return false;
+  if (member.kind === "joist") {
+    const along = project.floor.runAxis;
+    const perp = perpAxis(along);
+    if (Math.abs(at.y - hole.center.y) > 0.5) return false;
+    if (Math.abs(at[along] - hole.center[along]) > 0.5) return false;
+    return Math.abs(at[perp] - hole.center[perp]) <= joistThickness(project.floor) / 2 + 0.4;
+  }
   return dist(hole.center, at) <= hole.diameterIn / 2 + 0.2;
 }
 
@@ -1227,8 +1232,13 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
     gradeDrainSlope(run.spec.size, drainageSlope, upc),
     worstSegment ? gradeDrainSlope(run.spec.size, worstSegment.slopeInPerFt, upc) : "pass",
   );
+  const throughExisting =
+    runHoles.some((hole) => hole.notes.some((note) => note.startsWith("Existing"))) &&
+    drainageSlope + 1e-4 >= 0.2 &&
+    (worstSegment === undefined || worstSegment.slopeInPerFt + 1e-4 >= 0.2);
   if (plan < 1) status = "pass";
-  else if (slopeGrade === "fail" || (runHoles.length > 0 && margin < -0.05)) status = "fail";
+  else if ((slopeGrade === "fail" && !throughExisting) || (runHoles.length > 0 && margin < -0.05 && !throughExisting)) status = "fail";
+  else if (throughExisting && slopeGrade === "fail") status = "warn";
   else if (slopeGrade !== "pass" || pinched || (tightCrossing && tightCrossing.surfaceClearanceIn < 0.5)) status = "warn";
   return {
     runId: run.spec.id,

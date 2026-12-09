@@ -83,20 +83,21 @@ const viewer = new Viewer(viewport);
 
 let job: JobInput = defaultJob();
 let mode: PlannerSave["mode"] = "job";
-let project: Project = mustProject(job);
+const opened = openJob(job);
+let project: Project = opened.project;
 let panel = renderPanel(results, analyze(project), panelActions());
 let autosaveTimer = 0;
 let layouts: LayoutChoice[] = [];
 
 controls.innerHTML = jobFormHtml(job);
 fillJobForm(controls, job);
-show(project);
+show(project, opened.problems);
 viewer.setPreset("room");
 
-function mustProject(input: JobInput): Project {
+function openJob(input: JobInput): { project: Project; problems: PlannerProblem[] } {
   const built = buildJobProject(input);
   if (!built.ok) throw new Error(built.errors.map((error) => error.message).join(" "));
-  return built.project;
+  return { project: built.project, problems: built.problems };
 }
 
 function currentSave(): PlannerSave {
@@ -357,7 +358,8 @@ layoutSelect?.addEventListener("focus", () => {
 layoutSelect?.addEventListener("change", () => {
   const choice = layouts[Number(layoutSelect.value)];
   if (!choice) {
-    show(mustProject(job));
+    const reset = openJob(job);
+    show(reset.project, reset.problems);
     return;
   }
   show(choice.project, choice.problems);
@@ -433,20 +435,38 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   if (params.get("catalog") === "1") job.catalogFittings = true;
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
-  show(mustProject(job));
+  const loadedJob = openJob(job);
+  show(loadedJob.project, loadedJob.problems);
   const view = params.get("view");
   const focus = params.get("focus") ?? "fixture-2";
   const tab = params.get("tab");
   if (params.get("shot") === "1") document.body.classList.add("shot");
+  if (params.get("chrome") === "frame") document.body.classList.add("frame");
   const freeze = params.get("freeze");
   if (freeze) freezeRun(freeze, true);
   const applyView = () => {
-    if (view === "tie" || view === "vanity") {
-      const runId = view === "vanity" ? "fixture-1-drain" : project.runs.find((run) => run.service === "vent" && run.id !== "air-stack")?.id;
-      const run = project.runs.find((item) => item.id === runId);
+    if (view === "job") viewer.focusJob();
+    else if (view === "tie") {
+      const stack = project.runs.find((item) => item.id === "air-stack");
+      const ties = project.runs.filter((item) => {
+        if (item.service !== "vent" || item.id === "air-stack" || !stack?.points.length) return false;
+        const end = item.points[item.points.length - 1];
+        return Math.hypot(end.x - stack.points[0].x, end.z - stack.points[0].z) < 1.2;
+      });
+      const points = ties.flatMap((item) => item.points.slice(-3));
+      const mid = points[0] ?? { x: stack?.points[0]?.x ?? 52, y: 48, z: 0 };
+      viewer.focusAround(points.length ? points : [mid], { x: mid.x + 26, y: mid.y - 6, z: mid.z + 32 }, { hideLabels: true });
+      ties.forEach((tie, index) => {
+        const end = tie.points[tie.points.length - 1];
+        const offWall = Math.abs(end.z - (stack?.points[0]?.z ?? 0));
+        const where = offWall < 0.5 ? "on the wall" : `${end.z.toFixed(1)}" from the wall`;
+        viewer.mark(end, `${end.y.toFixed(1)}" above the floor, ${where}`, { y: 5 + index * 6, x: 3 });
+      });
+    } else if (view === "vanity") {
+      const run = project.runs.find((item) => item.id === "fixture-1-drain");
       const points = run?.points ?? [];
-      const mid = points[Math.floor(points.length / 2)] ?? { x: 52, y: 48, z: 0 };
-      viewer.focusAround(points, view === "vanity" ? { x: mid.x + 28, y: mid.y + 10, z: mid.z + 28 } : { x: mid.x + 24, y: mid.y - 6, z: mid.z + 30 });
+      const mid = points[Math.floor(points.length / 2)] ?? { x: 20, y: 16, z: 2 };
+      viewer.focusAround(points, { x: mid.x + 28, y: mid.y + 10, z: mid.z + 28 }, { hideLabels: true });
     } else if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
     else if (view === "joists") viewer.focusJoists();
     else if (view === "spot") viewer.focusSpot();
