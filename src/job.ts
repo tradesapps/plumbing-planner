@@ -190,6 +190,7 @@ export function defaultConstraints(): PlannerConstraints {
     allowSixteenthBends: false,
     allowBumpOut: false,
     minHoleClearanceAbovePlateIn: 2,
+    minPipeToStudClearanceIn: 1,
   };
 }
 

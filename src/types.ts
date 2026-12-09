@@ -246,6 +246,11 @@ export interface PlannerConstraints {
   /** Fur the wall just enough for a pipe that does not fit the stud cavity. */
   allowBumpOut: boolean;
   /**
+   * Clear gap from the outside of a vertical pipe (barrel, or the hub where one is on the run)
+   * to the face of the stud beside it. A smaller gap is a deviation. An overlap is a failure.
+   */
+  minPipeToStudClearanceIn?: number;
+  /**
    * Bottom of a horizontal hole through a stud or the bottom plate, measured
    * above the top of the bottom plate. Never below 1".
    */

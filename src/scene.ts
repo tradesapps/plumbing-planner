@@ -273,7 +273,7 @@ export class Viewer {
     this.controls.update();
   }
 
-  setPreset(preset: "room" | "under" | "side"): void {
+  setPreset(preset: "room" | "under" | "side" | "front"): void {
     this.focusId = null;
     this.focusMode = null;
     this.hideLabels = false;
@@ -296,11 +296,28 @@ export class Viewer {
         this.camera.position.set(cx, cy - span * 0.15, -span * 0.62);
         this.controls.target.set(cx, cy, -8);
       }
+    } else if (preset === "front") {
+      // Stand in the room, looking back at the wall. Three.js Y is plan depth, Z is height.
+      this.camera.position.set(cx, Math.max(cy, 48) + span * 0.35, span * 0.42);
+      this.controls.target.set(cx, 4, span * 0.18);
     } else {
       this.camera.position.set(-span * 0.15, minY - span * 0.9, span * 0.42);
       this.controls.target.set(cx, cy * 0.45, 16);
     }
     this.controls.update();
+  }
+
+  /** Close view of the stack's stud bay and the vents that tie into it. */
+  focusStackBay(): void {
+    const project = this.analysis?.project;
+    const stack = project?.runs.find((run) => run.id === "air-stack");
+    const x = stack?.points[0]?.x ?? 52;
+    const points = (project?.runs ?? [])
+      .filter((run) => run.id === "air-stack" || run.service === "vent")
+      .flatMap((run) => run.points)
+      .filter((point) => Math.abs(point.x - x) < 24);
+    const mid = points[Math.floor(points.length / 2)] ?? { x, y: 48, z: 1 };
+    this.focusAround(points.length ? points : [mid], { x: x + 28, y: mid.y - 8, z: mid.z + 36 }, { hideLabels: false });
   }
 
   /** Stand off the pipe centerline, below the joists, looking at the closet bend and the downstream wye. */

@@ -97,6 +97,7 @@ export function normalizeJob(value: object): JobInput {
       allowBumpOut: legacy.constraints?.allowBumpOut ?? false,
       strictUpc: legacy.constraints?.strictUpc === true,
       minHoleClearanceAbovePlateIn: Math.max(1, legacy.constraints?.minHoleClearanceAbovePlateIn ?? 2),
+      minPipeToStudClearanceIn: Math.max(0, legacy.constraints?.minPipeToStudClearanceIn ?? 1),
       floorOutletEdgeIn: Math.max(0.5, legacy.constraints?.floorOutletEdgeIn ?? 2),
     },
     sections: legacy.sections ?? {},

@@ -693,10 +693,18 @@ export function findHoles(project: Project, members: Member[], segments: Segment
         judged.status = "pass";
         judged.notes = [`Existing ${nearHole.diameterIn.toFixed(2)}" hole. Not a new penetration.`];
       } else if (nearHole) {
-        judged.status = "fail";
-        judged.notes = [
-          `Existing hole ${nearHole.id} is ${nearHole.diameterIn.toFixed(2)}" and this ${segment.size}" pipe needs ${diameter.toFixed(2)}" here.`,
-        ];
+        const barrel = holeDiameter(segment.size, project.holeClearanceIn);
+        if (nearHole.diameterIn + 1e-6 >= barrel) {
+          judged.status = "deviation";
+          judged.notes = [
+            `Existing hole ${nearHole.id} is ${nearHole.diameterIn.toFixed(2)}" and the hub here needs ${diameter.toFixed(2)}". The barrel fits the hole, so the hub has to sit in the bay. Not a new bore.`,
+          ];
+        } else {
+          judged.status = "fail";
+          judged.notes = [
+            `Existing hole ${nearHole.id} is ${nearHole.diameterIn.toFixed(2)}" and this ${segment.size}" pipe needs ${diameter.toFixed(2)}" here.`,
+          ];
+        }
       }
       holes.push({
         id: `${segment.id}:${member.id}`,

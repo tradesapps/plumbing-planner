@@ -50,8 +50,10 @@ app.innerHTML = `
     <aside class="controls" id="controls"></aside>
     <div class="viewport" id="viewport">
       <div class="view-toolbar">
+        <button type="button" data-view="front">Front</button>
         <button type="button" data-view="side">Side</button>
         <button type="button" data-view="room">Room</button>
+        <button type="button" data-view="stack">Stack bay</button>
         <button type="button" data-view="under">Under joists</button>
         <button type="button" data-focus="fixture-2" data-mode="below">WC below</button>
         <button type="button" data-focus="fixture-2" data-mode="section">WC section</button>
@@ -107,6 +109,12 @@ function currentSave(): PlannerSave {
 function show(next: Project, extras: PlannerProblem[] = []): void {
   project = next;
   const analysis = analyze(project);
+  const failing = new Set(
+    collectProblems(project, analysis, extras)
+      .filter((problem) => problem.severity === "fail" && problem.fixtureId)
+      .map((problem) => problem.fixtureId as string),
+  );
+  project.markers = (project.markers ?? []).filter((marker) => failing.has(marker.fixtureId));
   const renderErrors: PlannerProblem[] = [];
   try {
     const drawn = viewer.setAnalysis(analysis);
@@ -339,7 +347,8 @@ viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => 
     const view = button.dataset.view;
     if (view === "joists") viewer.focusJoists();
     else if (view === "clash") viewer.focusClash(button.dataset.angle === "side" ? "side" : "front");
-    else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
+    else if (view === "stack") viewer.focusStackBay();
+    else if (view === "room" || view === "under" || view === "side" || view === "front") viewer.setPreset(view);
   });
 });
 
@@ -471,7 +480,8 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
     else if (view === "joists") viewer.focusJoists();
     else if (view === "spot") viewer.focusSpot();
     else if (view === "clash") viewer.focusClash(params.get("angle") === "side" ? "side" : "front");
-    else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
+    else if (view === "stack") viewer.focusStackBay();
+    else if (view === "room" || view === "under" || view === "side" || view === "front") viewer.setPreset(view);
     if (tab) panel.setTab(tab);
   };
   applyView();

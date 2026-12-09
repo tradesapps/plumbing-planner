@@ -127,7 +127,7 @@ function routeStub(input: FixtureRouteInput, problems: PlannerProblem[]): Fixtur
     dropThroughPlate(input, drain, problems);
   }
   const guide = {
-    label: "under sink (later)",
+    label: "stub-out (trap later)",
     points: [
       v(input.at.x, stubY, face + 1.25),
       v(input.at.x, stubY, face + 4.2),
@@ -950,7 +950,7 @@ function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, fa
   const end = last(drain);
   drain[drain.length - 1] = v(drainX, end.y, wallZ);
   const guide = {
-    label: "under sink (later)",
+    label: "stub-out (trap later)",
     points: [v(x, stubY, face + 1.25), v(x, stubY, face + 4.2), v(x, stubY - 2.6, face + 4.2), v(x + 2.8, stubY - 2.6, face + 4.2), v(x + 2.8, stubY, face + 4.2)],
   };
   return { fixtureId: member.fixtureId, drain: clean(drain), vent: [], ventTie: last(drain), armFrom, omitTrap: true, guide, problems: local };

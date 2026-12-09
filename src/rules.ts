@@ -1,10 +1,11 @@
 import { framingIssues } from "./envelope";
-import { wallThickness } from "./framing";
+import { buildMembers, studCenters, wallThickness } from "./framing";
 import { segmentUsesExistingHole } from "./openings";
 import { PIPE_OD } from "./data/fittings";
-import { formatSlope, v } from "./geom";
+import { formatSlope, segmentBox, v } from "./geom";
 import { obstaclePassages } from "./obstacles";
 import { fittingVerdictShape, gradeDrainSlope, pipeBodyRadius, pointAlong } from "./route";
+import { openVentEnds } from "./vent-ends";
 import { wcStackReport } from "./wc-stack";
 import type {
   Analysis,
@@ -124,6 +125,9 @@ export function evaluateRules(project: Project, analysis: Pick<Analysis, "built"
   hits.push(...fittingRules(project, analysis));
   hits.push(...ventRules(project, analysis));
   hits.push(...ventCavityRules(project, analysis));
+  hits.push(...ventPathRules(project));
+  hits.push(...undeclaredPenetrationRules(project, analysis));
+  hits.push(...studClearanceRules(project, analysis));
   hits.push(...framingRules(project));
   hits.push(...structuralRules(project, analysis));
   return hits;
@@ -374,6 +378,21 @@ function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[
 
 function trapRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
   return project.fixtures.map((fixture) => {
+    const ventRun = project.runs.find((run) => run.id === fixture.ventRunId);
+    if (!ventRun || ventRun.service !== "vent") {
+      return hit({
+        ruleId: "dwv.trap-arm",
+        category: "dwv",
+        profiles: profiles(project),
+        section: project.profile === "upc-wa" ? "UPC 1002.2" : "IPC Table 909.1",
+        title: "Trap arm length",
+        status: "fail",
+        subjectId: fixture.id,
+        explanation: `${fixture.name} has no vent. The trap has to reach a vent that starts on this drain and ends at the stack, another vent, or open air.`,
+        inputs: { developedIn: 0, minIn: 0, maxIn: 0 },
+        unverified: project.profile !== "upc-wa",
+      });
+    }
     const drain = analysis.built.find((run) => run.spec.id === fixture.drainRunId);
     const full = drain ? pointAlong(drain.spec.points, fixture.ventTie) : 0;
     const fromWeir = drain?.spec.armFrom && fixture.kind !== "water-closet" ? pointAlong(drain.spec.points, drain.spec.armFrom) : 0;
@@ -465,6 +484,141 @@ function fittingRules(project: Project, analysis: Pick<Analysis, "built">): Rule
             angleDeg: Number(fitting.angleDeg.toFixed(1)),
             size: fitting.sizeLabel,
           },
+          unverified: false,
+        }),
+      );
+    }
+  }
+  return hits;
+}
+
+function ventPathRules(project: Project): RuleHit[] {
+  return openVentEnds(project).map((open) => {
+    const start = open.start ? `starts on a ${open.start}` : "does not start on a trap or drain";
+    const end = open.end ? `ends on a ${open.end}` : "does not end on the stack, another vent, or open air above the roof";
+    return hit({
+      ruleId: "dwv.vent-path",
+      category: "dwv",
+      profiles: profiles(project),
+      section: "UPC 905.1",
+      title: "Vent runs from the trap to the stack",
+      status: "fail",
+      subjectId: open.id,
+      explanation: `${open.name} ${start}, and it ${end}. A vent has to start at the fixture trap or drain and end at the stack, another vent, or open air above the roof.`,
+      inputs: { runId: open.id, start: open.start, end: open.end },
+      unverified: false,
+    });
+  });
+}
+
+function pointToBox(point: { x: number; y: number; z: number }, box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }): number {
+  const dx = Math.max(box.min.x - point.x, 0, point.x - box.max.x);
+  const dy = Math.max(box.min.y - point.y, 0, point.y - box.max.y);
+  const dz = Math.max(box.min.z - point.z, 0, point.z - box.max.z);
+  return Math.hypot(dx, dy, dz);
+}
+
+/** A pipe body that cuts a joist, stud, plate, or block without a centerline bore is a collision, for vents and drains alike. */
+function undeclaredPenetrationRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  const members = buildMembers(project).filter(
+    (member) => member.kind === "joist" || member.kind === "stud" || member.kind === "plate" || member.kind === "blocking",
+  );
+  const hits: RuleHit[] = [];
+  const seen = new Set<string>();
+  for (const run of analysis.built) {
+    if (run.spec.existing || run.spec.id === "air-stack") continue;
+    for (const segment of run.segments) {
+      const samples = 8;
+      for (const member of members) {
+        if (segmentBox(segment.a, segment.b, member.box, 0.05)) continue;
+        let closest = Infinity;
+        let at = segment.a;
+        for (let i = 0; i <= samples; i++) {
+          const t = i / samples;
+          const point = v(
+            segment.a.x + (segment.b.x - segment.a.x) * t,
+            segment.a.y + (segment.b.y - segment.a.y) * t,
+            segment.a.z + (segment.b.z - segment.a.z) * t,
+          );
+          const gap = pointToBox(point, member.box);
+          if (gap < closest) {
+            closest = gap;
+            at = point;
+          }
+        }
+        const radius = pipeBodyRadius(project, run, at);
+        if (closest >= radius - 0.05) continue;
+        const key = `${run.spec.id}:${member.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        hits.push(
+          hit({
+            ruleId: "dwv.undeclared-penetration",
+            category: "dwv",
+            profiles: profiles(project),
+            section: "Layout",
+            title: "Pipe through framing without a bore",
+            status: "fail",
+            subjectId: run.spec.id,
+            explanation: `${run.spec.name} passes through ${member.label} with no bore. The pipe's outside hits the member and no hole was declared.`,
+            inputs: { member: member.label, gapIn: Number(closest.toFixed(2)), radiusIn: Number(radius.toFixed(2)) },
+            unverified: false,
+          }),
+        );
+      }
+    }
+  }
+  return hits;
+}
+
+/** Vertical pipe in a stud bay, measured from the hub or barrel outside to the stud face. */
+function studClearanceRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
+  const minimum = project.constraints?.minPipeToStudClearanceIn ?? 1;
+  const centers = studCenters(project.wall);
+  const half = 0.75;
+  const hits: RuleHit[] = [];
+  const seen = new Set<string>();
+  for (const run of analysis.built) {
+    if (run.spec.existing || run.spec.id === "air-stack") continue;
+    for (let i = 1; i < run.spec.points.length; i++) {
+      const a = run.spec.points[i - 1];
+      const b = run.spec.points[i];
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 0.6) continue;
+      if (Math.max(a.y, b.y) < project.floor.topIn + 1.5) continue;
+      const x = (a.x + b.x) / 2;
+      const y = (a.y + b.y) / 2;
+      let nearest = Infinity;
+      let which = 0;
+      let center = 0;
+      centers.forEach((stud, index) => {
+        const gap = Math.abs(x - stud);
+        if (gap < nearest) {
+          nearest = gap;
+          which = index + 1;
+          center = stud;
+        }
+      });
+      if (nearest <= half + 0.05) continue;
+      const radius = pipeBodyRadius(project, run, v(x, y, (a.z + b.z) / 2));
+      const faceGap = nearest - half - radius;
+      if (faceGap >= minimum - 1e-6) continue;
+      const key = `${run.spec.id}:${which}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const overlap = faceGap < -0.05;
+      hits.push(
+        hit({
+          ruleId: "dwv.stud-clearance",
+          category: "dwv",
+          profiles: profiles(project),
+          section: "Layout",
+          title: "Pipe clearance to the stud",
+          status: overlap ? "fail" : "deviation",
+          subjectId: run.spec.id,
+          explanation: overlap
+            ? `${run.spec.name} overlaps stud ${which} @ ${center}". The outside of the pipe crosses the stud face.`
+            : `${run.spec.name} is ${faceGap.toFixed(2)}" from stud ${which} @ ${center}", under the ${minimum.toFixed(2)}" clearance from the pipe outside to the stud face.`,
+          inputs: { gapIn: Number(faceGap.toFixed(2)), minimumIn: minimum, stud: which },
           unverified: false,
         }),
       );
