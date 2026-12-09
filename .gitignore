@@ -2,6 +2,9 @@ node_modules
 dist
 .DS_Store
 server/data
+server/db.sqlite3
+__pycache__/
+*.pyc
 *.local
 
 # Photos of a private house. Keep them local; do not commit them.

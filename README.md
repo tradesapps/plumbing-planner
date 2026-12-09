@@ -21,10 +21,11 @@ Open the URL Vite prints. The sample project loads on its own.
 - The optional save server is separate. The app works with it turned off.
 
 ```bash
+python3 -m pip install -r server/requirements.txt
 npm run server
 ```
 
-That listens on `127.0.0.1:8787`. Start Vite with `VITE_SAVE_API=http://127.0.0.1:8787` and **Save to server** will POST the project. Saved files land in `server/data/`, which is gitignored.
+That is a small Django app (`server/`, Python 3.12, Django 5, SQLite). It listens on `127.0.0.1:8787`. Start Vite with `VITE_SAVE_API=http://127.0.0.1:8787` and **Save to server** will POST the project to `/api/projects`. GET `/api/projects` lists them. GET `/api/projects/<id>` returns the stored document. The database file is `server/db.sqlite3`, which is gitignored. `python3 server/manage.py test projects` runs the API tests.
 
 `npm run build` typechecks and writes `dist/`.
 
