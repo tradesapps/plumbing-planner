@@ -1,10 +1,9 @@
 import { analyze } from "./analyze";
-import { refreshCleanout } from "./fixture-route";
 import { PIPE_OD, hubOutsideDiameter, sizeRow } from "./data/fittings";
 import { classifySegment, crossesJoist, framingIssues } from "./envelope";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
 import { angleDeg, dist, dot, len, lerp, norm, polylineLength, segmentProximity, sub, v } from "./geom";
-import { furringExtra, minHoleCenterY, planBumpOuts } from "./openings";
+import { furringExtra, minHoleCenterY, planBumpOuts, segmentUsesExistingHole, steerOntoExistingHoles } from "./openings";
 import { activeObstacles, liftOverObstacles, obstaclePassages, barrelRadius } from "./obstacles";
 import { collectProblems } from "./problems";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "./rules";
@@ -126,10 +125,15 @@ function wideHorizontalTurn(points: Vec3[]): boolean {
   return false;
 }
 
-function badSegments(points: Vec3[]): boolean {
+function badSegments(points: Vec3[], project?: Project): boolean {
   for (let i = 1; i < points.length; i++) {
     if (dist(points[i - 1], points[i]) < 0.2) continue;
-    if (classifySegment(points[i - 1], points[i]) === "diagonal") return true;
+    if (classifySegment(points[i - 1], points[i]) !== "diagonal") continue;
+    const tie =
+      project !== undefined &&
+      dist(points[i - 1], points[i]) <= 8 &&
+      (onStack(project, points[i]) || onStack(project, points[i - 1]));
+    if (!tie) return true;
   }
   return false;
 }
@@ -143,6 +147,17 @@ function steepRise(a: Vec3, b: Vec3): boolean {
 function climbs(points: Vec3[]): boolean {
   for (let i = 1; i < points.length; i++) {
     if (planLen(points[i - 1], points[i]) > 1 && points[i].y > points[i - 1].y + 0.25) return true;
+  }
+  return false;
+}
+
+function onStack(project: Project, point: Vec3): boolean {
+  const air = project.runs.find((run) => run.id === "air-stack");
+  if (!air) return false;
+  const limit = PIPE_OD[air.size] / 2 + 0.75;
+  for (let i = 1; i < air.points.length; i++) {
+    const prox = segmentProximity(air.points[i - 1], air.points[i], point, point);
+    if (prox.gap <= limit) return true;
   }
   return false;
 }
@@ -163,6 +178,7 @@ function ventMisplaced(project: Project, run: RunSpec): boolean {
     const midY = (a.y + b.y) / 2;
     if (!upright && midY < floor - 0.2 && midY > floor - 12) return true;
     for (const point of [a, b]) {
+      if (onStack(project, point)) continue;
       if (point.y > floor + 0.6 && (point.z < face + radius - 0.5 || point.z > face + thick - radius + 0.55)) return true;
     }
   }
@@ -179,9 +195,12 @@ function joistCrossingForbidden(project: Project, run: RunSpec): boolean {
 }
 
 function joistBlocked(project: Project, run: RunSpec): boolean {
+  if (run.existing) return false;
   if (!joistCrossingForbidden(project, run)) return false;
   for (let i = 1; i < run.points.length; i++) {
-    if (crossesJoist(project, run.points[i - 1], run.points[i], run.size)) return true;
+    const a = run.points[i - 1];
+    const b = run.points[i];
+    if (crossesJoist(project, a, b, run.size) && !segmentUsesExistingHole(project, a, b, run.size)) return true;
   }
   return false;
 }
@@ -198,18 +217,58 @@ function anchorsFor(project: Project, run: RunSpec): Vec3[] {
 
 function rejected(project: Project): boolean {
   for (const run of project.runs) {
+    if (run.existing) continue;
     if (run.points.length < 2) return true;
     const cleanout = run.id.includes("cleanout");
-    if (badSegments(run.points) || (run.service === "drain" && !cleanout && climbs(run.points)) || ventMisplaced(project, run)) return true;
+    if (badSegments(run.points, project) || (run.service === "drain" && !cleanout && climbs(run.points)) || ventMisplaced(project, run)) return true;
     const issues = framingIssues(project, run.points, run.size, anchorsFor(project, run), run.id === "main-drain");
     if (issues.some((issue) => issue.kind === "diagonal" || issue.kind === "outside")) return true;
   }
   return false;
 }
 
+export function pinExisting(project: Project): void {
+  project.fixedRuns = project.runs
+    .filter((run) => run.existing && run.id !== "main-drain" && run.id !== "air-stack")
+    .map((run) => ({
+      id: run.id,
+      name: run.name,
+      service: run.service,
+      size: run.size,
+      points: run.points.map((point) => ({ ...point })),
+    }));
+}
+
+export function holdFixed(project: Project): void {
+  for (const item of project.fixedRuns ?? []) {
+    const points = item.points.map((point) => ({ ...point }));
+    const run = project.runs.find((candidate) => candidate.id === item.id);
+    if (!run) {
+      project.runs.push({
+        id: item.id,
+        name: item.name,
+        service: item.service,
+        size: item.size,
+        points,
+        existing: true,
+        search: {
+          mode: item.service === "vent" ? "vent-to-stack" : "drain-to-stack",
+          from: points[0],
+          joinY: points[points.length - 1]?.y ?? 0,
+          target: points[points.length - 1] ?? points[0],
+          locked: true,
+        },
+      });
+      continue;
+    }
+    run.points = points;
+    run.existing = true;
+    if (run.search) run.search.locked = true;
+  }
+}
+
 export function scoreProject(project: Project, extras: PlannerProblem[]): number {
-  // The cleanout is rebuilt from the finished drains. A stale riser must not count as a clash.
-  refreshCleanout(project);
+  holdFixed(project);
   if (rejected(project)) return 1e12;
   project.bumpOuts = planBumpOuts(project);
   const analysis = analyze(project);
@@ -231,7 +290,10 @@ export function scoreProject(project: Project, extras: PlannerProblem[]): number
   }
   cost += blocked * RED;
   cost += stranded * RED;
-  cost += analysis.holes.filter((hole) => hole.memberKind === "joist").length * JOIST;
+  const joistHoles = analysis.holes.filter((hole) => hole.memberKind === "joist");
+  const reused = joistHoles.filter((hole) => hole.notes.some((note) => note.startsWith("Existing"))).length;
+  cost += (joistHoles.length - reused) * JOIST;
+  cost -= reused * 80;
   let length = 0;
   for (const run of project.runs) length += pathLen(run.points);
   cost += length * 0.01;
@@ -924,8 +986,13 @@ const crossOver: Move = {
       const next = clone(project);
       const raised = next.runs.find((run) => run.id === vent.id)!;
       const ceiling = wallTopIn(project) - 1;
-      if (raised.points.some((point) => point.y + lift > ceiling)) continue;
-      for (const point of raised.points) if (point.y > project.floor.topIn) point.y += lift;
+      const anchors = next.runs.filter((run) => run.id !== raised.id).flatMap((run) => run.points);
+      const held = (point: Vec3) => anchors.some((other) => dist(other, point) < 1);
+      if (raised.points.some((point) => !held(point) && point.y > project.floor.topIn && point.y + lift > ceiling)) continue;
+      for (const point of raised.points) {
+        if (held(point)) continue;
+        if (point.y > project.floor.topIn) point.y += lift;
+      }
       out.push({
         project: next,
         extras,
@@ -1437,15 +1504,54 @@ function runToMain(project: Project, points: Vec3[], size: Nominal): Vec3[] | nu
   return next;
 }
 
-/** Stay on the joist run axis when the branch is already in the main's bay. */
+/**
+ * Stay on the joist run axis when the branch is already in the main's bay.
+ * The end may sit against a joist. Step into the open part of the bay, then
+ * across to the main's line, before running with the joists.
+ */
 function extendAlongJoists(project: Project, run: RunSpec): Vec3[] | null {
   if (!joistCrossingForbidden(project, run) || reachesDrain(project, run)) return null;
   const main = project.runs.find((item) => item.id === "main-drain");
-  if (!main) return null;
+  if (!main || main.points.length < 2) return null;
   const spacing = perpAxis(project.floor.runAxis);
   const here = last(run.points);
-  if (Math.abs(here[spacing] - main.points[0][spacing]) > 1.25) return null;
-  return runToMain(project, run.points, run.size);
+  const mainAt = main.points[0][spacing];
+  if (joistsBetween(project, here[spacing], mainAt).length) return null;
+  const points = run.points.map((point) => ({ ...point }));
+  const clearAt = clearStation(project, here[spacing], mainAt, run.size);
+  if (clearAt === null) return null;
+  if (Math.abs(clearAt - here[spacing]) > 0.3) {
+    for (const point of points) {
+      if (Math.abs(point[spacing] - here[spacing]) < 0.4) point[spacing] = clearAt;
+    }
+  }
+  const at = last(points);
+  if (Math.abs(mainAt - at[spacing]) > 0.45) {
+    if (joistsBetween(project, at[spacing], mainAt).length) return null;
+    const step = Math.abs(mainAt - at[spacing]);
+    const over = { ...at, y: at.y - (step / 12) * project.slopeInPerFt };
+    over[spacing] = mainAt;
+    points.push(over);
+  }
+  return runToMain(project, points, run.size);
+}
+
+/** A station in this bay the pipe can occupy, stepping toward `toward` when `at` is inside a joist. */
+function clearStation(project: Project, at: number, toward: number, size: Nominal): number | null {
+  if (clearOfJoists(project, at, size)) return at;
+  const dir = Math.sign(toward - at) || 1;
+  const need = joistThickness(project.floor) / 2 + PIPE_OD[size] / 2 + 0.08;
+  let best: number | null = null;
+  for (const center of joistCenters(project.floor)) {
+    for (const side of [center - need, center + need]) {
+      if ((side - at) * dir < 0.3) continue;
+      if ((toward - side) * dir < -0.3) continue;
+      if (!clearOfJoists(project, side, size)) continue;
+      if (joistsBetween(project, at, side).length) continue;
+      if (best === null || Math.abs(side - at) < Math.abs(best - at)) best = side;
+    }
+  }
+  return best;
 }
 
 function inStudWall(project: Project, point: Vec3): boolean {
@@ -1747,7 +1853,7 @@ const gatherAbovePlate: Move = {
     for (const run of project.runs) {
       if (run.service !== "drain" || run.id === "main-drain") continue;
       const gathered = gatherInBay(project, run);
-      const extended = gathered ? null : extendAlongJoists(project, run);
+      const extended = extendAlongJoists(project, run);
       const trimmed = trimFlatStub(project, run);
       const names = project.fixtures.filter((fixture) => fixture.drainRunId === run.id).map((fixture) => fixture.name);
       const who = names.join(" and ") || run.name;
@@ -1757,7 +1863,8 @@ const gatherAbovePlate: Move = {
           points: gathered,
           why: `${who} runs low in the wall, a few inches above the plate, tees the risers it meets, drops in the main's joist bay, and reaches the main without boring a joist.`,
         });
-      } else if (extended) {
+      }
+      if (extended) {
         candidates.push({
           points: extended,
           why: `${who} stays in the main's joist bay and runs with the joists to the drain. It does not cross a joist.`,
@@ -2333,6 +2440,22 @@ const clearClash: Move = {
   },
 };
 
+const useExistingHoles: Move = {
+  id: "use-existing-holes",
+  label: "Use an existing hole",
+  variants: (project, extras) => {
+    const next = clone(project);
+    if (!steerOntoExistingHoles(next)) return [];
+    return [
+      {
+        project: next,
+        extras,
+        why: "The drain crosses the joists through holes that are already drilled. Those bores cost nothing, and a new hole is not cut where an old one fits.",
+      },
+    ];
+  },
+};
+
 export const MOVES: Move[] = [
   wetVent,
   joinRiser,
@@ -2346,6 +2469,7 @@ export const MOVES: Move[] = [
   raiseOverBlocking,
   removeBlocking,
   clearClash,
+  useExistingHoles,
 ];
 
 /** Try every move, keep a variant only when it costs less, and stop when nothing improves. */
@@ -2395,6 +2519,8 @@ export function searchMoves(
     chosen.push({ id: winnerMove.id, label: winnerMove.label, why: winner.why });
   }
   project.runs = best.runs;
+  project.fixedRuns = best.fixedRuns;
+  holdFixed(project);
   project.fixtures = best.fixtures;
   project.markers = best.markers;
   project.deviations = (best.deviations ?? []).filter((problem) => cabinetNoteStillApplies(best, problem));

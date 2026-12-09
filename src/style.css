@@ -159,6 +159,10 @@ body.shot .legend {
 .swatch.cross { background: #c026d3; }
 .swatch.stud-grid { background: #c2410c; }
 .swatch.joist-grid { background: #0e7490; }
+.swatch.existing { background: #5c6570; }
+.run-tree details { margin: 0.15rem 0 0.15rem 0.4rem; }
+.run-row { display: flex; gap: 0.35rem; align-items: center; margin: 0.15rem 0; font-size: 0.82rem; }
+.run-row select { max-width: 6.5rem; }
 
 .problems {
   border-radius: 10px;

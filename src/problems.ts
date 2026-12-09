@@ -1,3 +1,4 @@
+import { pipeThroughSmallHole } from "./openings";
 import type { Analysis, PlannerProblem, Project } from "./types";
 
 /** Turn route failures, rule failures, deviations, and crossings into the list the screen shows. */
@@ -25,6 +26,7 @@ export function collectProblems(project: Project, analysis: Analysis, extras: Pl
       sectionId: located.sectionId,
     });
   }
+  problems.push(...pipeThroughSmallHole(project));
   for (const crossing of analysis.crossings) {
     if (crossing.status === "pass") continue;
     const a = locate(project, crossing.aRunId);

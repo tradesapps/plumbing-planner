@@ -489,6 +489,186 @@ function holeLabel(hole: ExistingHole): string {
   return `Existing ${name.toLowerCase()} (${hole.diameterIn.toFixed(2)}")`;
 }
 
+/** A new pipe whose centerline passes through an existing hole that cannot take the pipe or the hub. */
+export function pipeThroughSmallHole(project: Project): PlannerProblem[] {
+  const problems: PlannerProblem[] = [];
+  const seen = new Set<string>();
+  for (const run of project.runs) {
+    if (run.existing || run.points.length < 2) continue;
+    const need = holeDiameter(run.size, project.holeClearanceIn);
+    for (let i = 1; i < run.points.length; i++) {
+      const a = run.points[i - 1];
+      const b = run.points[i];
+      for (const hole of project.existingHoles ?? []) {
+        if (hole.diameterIn + 1e-6 >= need) continue;
+        const key = `${hole.id}:${run.id}`;
+        if (seen.has(key)) continue;
+        if (distToSegment(hole.center, a, b) > hole.diameterIn / 2 + 0.35) continue;
+        seen.add(key);
+        const where = hole.index ? `joist ${hole.index}` : hole.member;
+        problems.push({
+          id: `existing-small:${hole.id}:${run.id}`,
+          severity: "fail",
+          message: `Existing hole ${hole.id} on ${where} is ${hole.diameterIn.toFixed(2)}" and the ${run.size}" ${run.name} needs ${need.toFixed(2)}".`,
+          sectionId: "openings",
+        });
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * Shift a drain onto a line of existing joist holes when that line is already next to the trap.
+ * The centerline goes through each hole that is large enough. A hole that is too small is left alone
+ * so the run does not bore it on purpose.
+ */
+export function steerOntoExistingHoles(project: Project): boolean {
+  const holes = (project.existingHoles ?? []).filter((hole) => hole.member === "joist");
+  const main = project.runs.find((run) => run.id === "main-drain");
+  if (!holes.length || !main || main.points.length < 2) return false;
+  const axis = project.floor.runAxis;
+  const perp = perpAxis(axis);
+  const slope = project.slopeInPerFt;
+  let changed = false;
+  for (const run of project.runs) {
+    if (run.existing || run.service !== "drain" || run.id === "main-drain" || run.id.includes("cleanout")) continue;
+    if (run.points.length < 3) continue;
+    const cut = armCut(run);
+    const arm = run.points[cut];
+    const near = holes.filter((hole) => Math.abs(hole.center[axis] - arm[axis]) <= 8);
+    if (!near.length) continue;
+    const line = near.reduce((sum, hole) => sum + hole.center[axis], 0) / near.length;
+    const land = projectOnto(main.points[0], main.points[main.points.length - 1], arm);
+    const dir = Math.sign(land[perp] - arm[perp]) || -1;
+    const need = holeDiameter(run.size, project.holeClearanceIn);
+    const ahead = near
+      .filter((hole) => Math.abs(hole.center[axis] - line) <= 2.5)
+      .filter((hole) => (hole.center[perp] - arm[perp]) * dir > 1)
+      .filter((hole) => hole.diameterIn + 1e-6 >= need)
+      .sort((a, b) => (a.center[perp] - b.center[perp]) * dir);
+    if (!ahead.length) continue;
+    const points = run.points.slice(0, cut + 1).map((point) => ({ ...point }));
+    const pushPt = (point: Vec3) => {
+      const prev = points[points.length - 1];
+      if (Math.hypot(prev.x - point.x, prev.y - point.y, prev.z - point.z) < 0.35) return;
+      points.push(point);
+    };
+    const first = ahead[0];
+    const lastHole = ahead[ahead.length - 1];
+    const half = joistThickness(project.floor) / 2 + PIPE_OD[run.size] / 2 + 0.4;
+    let prev = points[points.length - 1];
+    if (Math.abs(prev[axis] - line) > 0.45) {
+      const step = Math.abs(line - prev[axis]);
+      const corner: Vec3 = { ...prev, y: prev.y - (step / 12) * slope };
+      corner[axis] = line;
+      pushPt(corner);
+      prev = points[points.length - 1];
+    }
+    const centers = joistCenters(project.floor);
+    const nextJoist = centers.filter((center) => (center - lastHole.center[perp]) * dir > 0.8).sort((a, b) => (a - b) * dir)[0];
+    const bayAt = nextJoist === undefined ? lastHole.center[perp] + dir * 8 : (lastHole.center[perp] + nextJoist) / 2;
+    const idealEntry = first.center[perp] - dir * (half + 2.5);
+    const entryPerp = (idealEntry - prev[perp]) * dir > 0.4 ? idealEntry : prev[perp];
+    const exitPerp = lastHole.center[perp] + dir * half;
+    const runLen =
+      Math.abs(exitPerp - entryPerp) + Math.abs(bayAt - exitPerp) + Math.abs(land[axis] - line) + Math.abs(land[perp] - bayAt);
+    const startY = land.y + (runLen / 12) * slope;
+    if (startY > prev.y + 0.05) continue;
+    const roomFor = (hole: { diameterIn: number }) => Math.max(0, (hole.diameterIn - need) / 2);
+    const onSlope = (hole: { center: Vec3 }) => startY - (Math.abs(hole.center[perp] - entryPerp) / 12) * slope;
+    const slopeFits = ahead.every((hole) => Math.abs(onSlope(hole) - hole.center.y) <= roomFor(hole) + 0.05);
+    const entry: Vec3 = { ...prev };
+    entry[perp] = entryPerp;
+    entry[axis] = line;
+    entry.y = prev.y - (Math.abs(entryPerp - prev[perp]) / 12) * slope;
+    const holeY = ahead[0].center.y + (Math.abs(ahead[0].center[perp] - entryPerp) / 12) * slope;
+    const crossY = slopeFits ? startY : holeY;
+    if (crossY > prev.y + 0.05 || entry.y < crossY - 0.05) continue;
+    const usable = slopeFits
+      ? ahead
+      : ahead.filter((hole) => Math.abs(hole.center.y - (crossY - (Math.abs(hole.center[perp] - entryPerp) / 12) * slope)) <= roomFor(hole) + 0.05);
+    if (!usable.length) continue;
+    pushPt(entry);
+    if (points[points.length - 1].y > crossY + 0.08) pushPt({ ...entry, y: crossY });
+    let crossed: Vec3 = points[points.length - 1];
+    for (const hole of usable) {
+      const at: Vec3 = { ...crossed };
+      at[perp] = hole.center[perp];
+      at[axis] = line;
+      at.y = slopeFits ? onSlope(hole) : hole.center.y;
+      pushPt(at);
+      crossed = points[points.length - 1];
+    }
+    const exit: Vec3 = { ...crossed };
+    exit[perp] = exitPerp;
+    exit[axis] = line;
+    exit.y = crossed.y - (Math.abs(exitPerp - crossed[perp]) / 12) * slope;
+    pushPt(exit);
+    if (!slopeFits && points[points.length - 1].y > startY + 0.08) {
+      pushPt({ ...points[points.length - 1], y: Math.max(startY, land.y) });
+    }
+    prev = points[points.length - 1];
+    if ((bayAt - prev[perp]) * dir > 0.4) {
+      const step = Math.abs(bayAt - prev[perp]);
+      const bay: Vec3 = { ...prev, y: prev.y - (step / 12) * slope };
+      bay[perp] = bayAt;
+      pushPt(bay);
+      prev = points[points.length - 1];
+    }
+    if (Math.abs(land[axis] - prev[axis]) > 0.45) {
+      const step = Math.abs(land[axis] - prev[axis]);
+      const at: Vec3 = { ...prev, y: prev.y - (step / 12) * slope };
+      at[axis] = land[axis];
+      pushPt(at);
+      prev = points[points.length - 1];
+    }
+    if (Math.abs(land[perp] - prev[perp]) > 0.45) {
+      const step = Math.abs(land[perp] - prev[perp]);
+      const at: Vec3 = { ...prev, y: prev.y - (step / 12) * slope };
+      at[perp] = land[perp];
+      pushPt(at);
+      prev = points[points.length - 1];
+    }
+    if (prev.y > land.y + 0.35) pushPt({ ...land });
+    else if (Math.abs(prev.y - land.y) <= 1.25 && prev.y + 0.05 >= land.y) points[points.length - 1] = { ...land };
+    let climb = false;
+    for (let i = cut + 1; i < points.length; i++) {
+      const plan = Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+      if (plan > 0.4 && points[i].y > points[i - 1].y + 0.08) climb = true;
+    }
+    if (climb || points.length < 2) continue;
+    run.points = points;
+    changed = true;
+  }
+  return changed;
+}
+
+function armCut(run: { points: Vec3[]; armFrom?: Vec3 }): number {
+  if (run.armFrom) {
+    let best = 0;
+    let gap = Infinity;
+    run.points.forEach((point, index) => {
+      const d = Math.hypot(point.x - run.armFrom!.x, point.y - run.armFrom!.y, point.z - run.armFrom!.z);
+      if (d < gap) {
+        gap = d;
+        best = index;
+      }
+    });
+    if (gap < 1.2) return best;
+  }
+  return Math.min(run.points.length - 2, 4);
+}
+
+function projectOnto(start: Vec3, end: Vec3, near: Vec3): Vec3 {
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const plan2 = dx * dx + dz * dz;
+  if (plan2 < 1e-8) return { ...start };
+  const t = Math.max(0, Math.min(1, ((near.x - start.x) * dx + (near.z - start.z) * dz) / plan2));
+  return v(start.x + dx * t, start.y + (end.y - start.y) * t, start.z + dz * t);
+}
+
 function distToSegment(point: Vec3, a: Vec3, b: Vec3): number {
   const ab = v(b.x - a.x, b.y - a.y, b.z - a.z);
   const len2 = ab.x * ab.x + ab.y * ab.y + ab.z * ab.z;

@@ -29,8 +29,10 @@ describe("Thomas real job", () => {
     expect(margin?.status).toBe("pass");
     expect(margin?.bottomMarginIn).toBeGreaterThan(0);
     expect(built.project.routeChoices?.tubHeading).toBeTruthy();
-    const cleanout = built.project.runs.find((run) => run.id === "cleanout-riser");
-    expect(cleanout?.points.at(-1)?.y).toBeGreaterThan(30);
+    const cleanouts = loaded.analysis.built.flatMap((run) => run.fittings.filter((fitting) => fitting.kind === "cleanout"));
+    expect(cleanouts.length).toBeGreaterThan(0);
+    expect(cleanouts.every((fitting) => /UPC 707/.test(fitting.note ?? ""))).toBe(true);
+    expect(built.project.runs.some((run) => run.id === "cleanout-riser")).toBe(false);
     const vent = built.project.runs.find((run) => run.id === "fixture-4-vent");
     const horizontal = vent?.points.filter((point) => point.y > 36) ?? [];
     expect(horizontal.length).toBeGreaterThan(0);

@@ -2,7 +2,7 @@ import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { fromJoistIn, resolveObstacles, type ObstacleInput } from "./obstacles";
 import { PIPE_OD } from "./data/fittings";
 import { applyTopology, designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
-import { clearPipeClashes, searchMoves } from "./moves";
+import { clearPipeClashes, pinExisting, searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
 import { buildMembers, joistDepth, perpAxis, wallTopIn } from "./framing";
@@ -130,11 +130,32 @@ export interface JobInput {
   ventX: string;
   ventY: string;
   ventSize: Nominal;
+  /**
+   * Existing stack base, from the joist top, the same datum as the main.
+   * Omitted: the stack starts in the joist band.
+   */
+  ventBaseFromJoist?: string;
+  /**
+   * Existing stack top, from the joist top. Omitted when the stack goes through the roof,
+   * and the top is the wall height.
+   */
+  ventTopFromJoist?: string;
+  /** False stops the stack at ventTopFromJoist. Omitted or true runs it up through the roof line. */
+  ventThroughRoof?: boolean;
+  /** Omitted is a vertical stack. Horizontal is a run at the base elevation. */
+  ventOrientation?: "vertical" | "horizontal";
+  /** Length of a horizontal existing stack, in feet. */
+  ventLength?: string;
+  ventDir?: JobDirection;
   fixtures: FixtureInput[];
   holes: ExistingHoleInput[];
   constraints: PlannerConstraints;
   /** Set by the alternatives search. The form leaves this empty. */
   routeOptions?: RouteOptions;
+  /** Runs the router must keep. Checking "done" writes one. Unchecking removes it. */
+  frozenRuns?: FrozenRun[];
+  /** Per-run cleanout choice. Omitted runs stay on auto. */
+  cleanoutByRun?: Record<string, "auto" | "none" | "user">;
   /** Missing keys stay open. */
   sections?: Partial<Record<SectionId, boolean>>;
   material: Project["material"];
@@ -142,6 +163,15 @@ export interface JobInput {
   slopeInPerFt: number;
   /** Null turns autosave off. */
   autosaveSeconds: number | null;
+}
+
+/** A routed run saved back into the job. The points stay, and the router plans around them. */
+export interface FrozenRun {
+  id: string;
+  name: string;
+  service: "drain" | "vent";
+  size: Nominal;
+  points: Vec3[];
 }
 
 export interface FieldError {
@@ -422,35 +452,42 @@ export function buildJobProject(job: JobInput): JobBuild {
       drainStart.y += shift;
       drainEnd.y += shift;
     }
-    project.stack = {
-      size: job.ventSize,
-      alongIn: ventPlan.x,
-      perpIn: ventPlan.z,
-      bottomIn: ventBottom,
-      topIn: ventTop,
-    };
+    const stackRun = existingStack(job, project, ventPlan, ventBottom, ventTop, ventRadius, wallHeightIn);
+    project.stack = stackRun.stack;
+    project.runs = [
+      {
+        id: "main-drain",
+        name: `${job.drainSize}" horizontal drain`,
+        service: "drain",
+        size: job.drainSize,
+        points: [drainStart, drainEnd],
+      },
+      stackRun.run,
+    ];
   }
 
-  const airZ = project.constraints?.allowBumpOut ? cavityCenterZ(project, job.ventSize) : ventPlan.z;
-  const airBottom = v(ventPlan.x, job.drainOrientation === "vertical" ? drainStart.y : ventBottom, airZ);
-  const airTop = v(ventPlan.x, Math.min(wallHeightIn, ventTop), airZ);
-
-  project.runs = [
-    {
-      id: "main-drain",
-      name: job.drainOrientation === "vertical" ? `${job.drainSize}" main drain` : `${job.drainSize}" horizontal drain`,
-      service: "drain",
-      size: job.drainSize,
-      points: [drainStart, drainEnd],
-    },
-    {
-      id: "air-stack",
-      name: `${job.ventSize}" air stack`,
-      service: "vent",
-      size: job.ventSize,
-      points: [airBottom, airTop],
-    },
-  ];
+  if (job.drainOrientation === "vertical") {
+    const airBottom = v(drainStart.x, drainStart.y, drainStart.z);
+    const airTop = v(drainEnd.x, drainEnd.y, drainEnd.z);
+    project.runs = [
+      {
+        id: "main-drain",
+        name: `${job.drainSize}" main drain`,
+        service: "drain",
+        size: job.drainSize,
+        points: [drainStart, drainEnd],
+        existing: true,
+      },
+      {
+        id: "air-stack",
+        name: `${job.drainSize}" air stack`,
+        service: "vent",
+        size: job.drainSize,
+        points: [airBottom, airTop],
+        existing: true,
+      },
+    ];
+  }
   project.fixtures = [];
   const routeProblems: PlannerProblem[] = fixtureErrors.map((error, index) => fieldProblem(error, index));
   const lanes: Lane[] = [];
@@ -736,6 +773,12 @@ export function buildJobProject(job: JobInput): JobBuild {
   applyRecommended(project);
   seatVentTies(project);
   applyRecommended(project);
+  for (const run of project.runs) {
+    const choice = job.cleanoutByRun?.[run.id];
+    if (choice) run.cleanout = choice;
+  }
+  applyFrozen(project, job.frozenRuns ?? []);
+  pinExisting(project);
   project.bumpOuts = planBumpOuts(project);
   routeProblems.push(...holeLimitProblems(project));
   routeProblems.push(...floorHoleProblems(project));
@@ -767,6 +810,9 @@ function parseHoles(project: Project, job: JobInput): ExistingHole[] {
     const diameter = Number(hole.diameter);
     if (x === null || y === null || z === null || !Number.isFinite(diameter) || diameter <= 0) continue;
     const center = cadToInternal({ xFt: x, yFt: y, zFt: z });
+    // A joist hole is drilled in the joist, so Z is from the joist top, the same datum as the main.
+    // The hole moves with the joists when the subfloor thickness changes. Stud and plate holes stay on the finished floor.
+    if (hole.member === "joist") center.y = project.floor.topIn + z * 12;
     const which = hole.which.trim();
     const asNumber = Number(which);
     const index = Number.isFinite(asNumber) && asNumber >= 1 && !which.includes("'") && !which.includes("ft") ? Math.round(asNumber) : 0;
@@ -780,6 +826,88 @@ function parseHoles(project: Project, job: JobInput): ExistingHole[] {
     holes.push({ id: hole.id, member: hole.member, index, center, diameterIn: diameter });
   }
   return holes;
+}
+
+function existingStack(
+  job: JobInput,
+  project: Project,
+  ventPlan: Vec3,
+  ventBottom: number,
+  ventTop: number,
+  ventRadius: number,
+  wallHeightIn: number,
+): { stack: Project["stack"]; run: Project["runs"][number] } {
+  const baseIn = job.ventBaseFromJoist?.trim()
+    ? fromJoistIn(job.ventBaseFromJoist, "", project.subfloorIn)
+    : ventBottom - project.floor.topIn;
+  const through = job.ventThroughRoof !== false && !job.ventTopFromJoist?.trim();
+  const topInches = job.ventTopFromJoist?.trim()
+    ? fromJoistIn(job.ventTopFromJoist, "", project.subfloorIn)
+    : ventTop - project.floor.topIn;
+  const bottomY = project.floor.topIn + baseIn;
+  let topY = through ? Math.min(wallHeightIn, wallTopIn(project) - ventRadius) : project.floor.topIn + topInches;
+  if (topY < bottomY + 1) topY = bottomY + 12;
+  const horizontal = job.ventOrientation === "horizontal";
+  if (horizontal) {
+    const lengthFt = parseFeet(job.ventLength ?? "") ?? 4;
+    const start = v(ventPlan.x, bottomY, ventPlan.z);
+    const end = addDir(start, job.ventDir ?? "+X", Math.max(lengthFt, 0.5) * 12, 0);
+    return {
+      stack: { size: job.ventSize, alongIn: start.x, perpIn: start.z, bottomIn: bottomY, topIn: bottomY },
+      run: {
+        id: "air-stack",
+        name: `${job.ventSize}" air stack`,
+        service: "vent",
+        size: job.ventSize,
+        points: [start, end],
+        existing: true,
+      },
+    };
+  }
+  const start = v(ventPlan.x, bottomY, ventPlan.z);
+  const end = v(ventPlan.x, topY, ventPlan.z);
+  return {
+    stack: { size: job.ventSize, alongIn: start.x, perpIn: start.z, bottomIn: bottomY, topIn: topY },
+    run: {
+      id: "air-stack",
+      name: `${job.ventSize}" air stack`,
+      service: "vent",
+      size: job.ventSize,
+      points: [start, end],
+      existing: true,
+    },
+  };
+}
+
+function applyFrozen(project: Project, frozen: FrozenRun[]): void {
+  for (const item of frozen) {
+    if (!item.points || item.points.length < 2) continue;
+    const points = item.points.map((point) => ({ ...point }));
+    const run = project.runs.find((candidate) => candidate.id === item.id);
+    if (run) {
+      run.points = points;
+      run.existing = true;
+      run.name = item.name || run.name;
+      if (run.search) run.search = { ...run.search, locked: true };
+      continue;
+    }
+    project.runs.push({
+      id: item.id,
+      name: item.name || item.id,
+      service: item.service,
+      size: item.size,
+      points,
+      existing: true,
+      omitTrap: true,
+      search: {
+        mode: item.service === "vent" ? "vent-to-stack" : "drain-to-stack",
+        from: points[0],
+        joinY: points[points.length - 1].y,
+        target: points[points.length - 1],
+        locked: true,
+      },
+    });
+  }
 }
 
 function floorHoleProblems(project: Project): PlannerProblem[] {

@@ -143,6 +143,27 @@ function fits(project: Project, point: Vec3, radius: number, travel: "x" | "y" |
   return inWall(project, point, radius, travel) || inJoists(project, point, radius, travel);
 }
 
+function nearExisting(project: Project, point: Vec3): boolean {
+  for (const run of project.runs) {
+    if (!run.existing) continue;
+    const radius = PIPE_OD[run.size] / 2 + 0.75;
+    for (let i = 1; i < run.points.length; i++) {
+      if (dist(point, closest(run.points[i - 1], run.points[i], point)) <= radius) return true;
+    }
+  }
+  return false;
+}
+
+function closest(a: Vec3, b: Vec3, point: Vec3): Vec3 {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const abz = b.z - a.z;
+  const len2 = abx * abx + aby * aby + abz * abz;
+  if (len2 < 1e-8) return a;
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * abx + (point.y - a.y) * aby + (point.z - a.z) * abz) / len2));
+  return v(a.x + abx * t, a.y + aby * t, a.z + abz * t);
+}
+
 function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number, allowPastFloor: boolean): boolean {
   const travel = travelAxis(a, b);
   const steps = Math.max(2, Math.ceil(dist(a, b)));
@@ -155,7 +176,12 @@ function segmentOutside(project: Project, a: Vec3, b: Vec3, radius: number, allo
       if (point.y < bottom - 1) return true;
       continue;
     }
-    if (!fits(project, point, radius, travel)) return true;
+    if (!fits(project, point, radius, travel)) {
+      // The last few inches may land on an existing stack that sits on the wall line.
+      if (nearExisting(project, b) && dist(point, b) <= 4) continue;
+      if (nearExisting(project, a) && dist(point, a) <= 4) continue;
+      return true;
+    }
   }
   return false;
 }
@@ -189,7 +215,8 @@ export function framingIssues(
     const b = points[i];
     if (dist(a, b) < 0.2) continue;
     const kind = classifySegment(a, b);
-    if (kind === "diagonal") diagonal = true;
+    const intoExisting = dist(a, b) <= 8 && (nearExisting(project, a) || nearExisting(project, b));
+    if (kind === "diagonal" && !intoExisting) diagonal = true;
     const travel = travelAxis(a, b);
     const aIn = fits(project, a, radius, travel);
     const bIn = fits(project, b, radius, travel);

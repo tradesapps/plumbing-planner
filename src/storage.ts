@@ -4,7 +4,7 @@ import type { FixtureKind, Project } from "./types";
 const KEY = "dwv-framing-planner.project";
 
 export interface PlannerSave {
-  version: 2;
+  version: 2 | 3;
   mode: "job" | "sample" | "imported";
   autosaveSeconds: number | null;
   job: JobInput;
@@ -36,7 +36,7 @@ export function importJson(raw: string): PlannerSave {
 export function coerceSave(parsed: unknown): PlannerSave {
   if (isProject(parsed)) {
     return {
-      version: 2,
+      version: 3,
       mode: "imported",
       autosaveSeconds: 30,
       job: defaultJob(),
@@ -45,6 +45,7 @@ export function coerceSave(parsed: unknown): PlannerSave {
   }
   if (isSave(parsed)) {
     parsed.job = normalizeJob(parsed.job);
+    parsed.version = 3;
     return parsed;
   }
   throw new Error("That file is not a DWV planner project.");
@@ -87,6 +88,8 @@ export function normalizeJob(value: object): JobInput {
     joistOffset: legacy.joistOffset ?? "0",
     fixtures: fixtures.length ? fixtures : base.fixtures,
     holes: Array.isArray(legacy.holes) ? legacy.holes : [],
+    frozenRuns: Array.isArray(legacy.frozenRuns) ? legacy.frozenRuns : [],
+    cleanoutByRun: legacy.cleanoutByRun ?? {},
     constraints: {
       allowJoistPenetrations: legacy.constraints?.allowJoistPenetrations ?? false,
       allowStudPenetrations: legacy.constraints?.allowStudPenetrations ?? true,
@@ -109,7 +112,7 @@ function isProject(value: unknown): value is Project {
 function isSave(value: unknown): value is PlannerSave {
   if (!value || typeof value !== "object") return false;
   const save = value as Partial<PlannerSave>;
-  return save.version === 2 && isProject(save.project) && Boolean(save.job);
+  return (save.version === 2 || save.version === 3) && isProject(save.project) && Boolean(save.job);
 }
 
 /**

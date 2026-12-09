@@ -449,6 +449,7 @@ function fittingRules(project: Project, analysis: Pick<Analysis, "built">): Rule
 function framingRules(project: Project): RuleHit[] {
   const hits: RuleHit[] = [];
   for (const run of project.runs) {
+    if (run.existing) continue;
     const anchors: ReturnType<typeof v>[] = [];
     for (const fixture of project.fixtures) {
       if (fixture.drainRunId === run.id && run.points[0]) anchors.push(run.points[0]);
@@ -474,6 +475,24 @@ function framingRules(project: Project): RuleHit[] {
   return hits;
 }
 
+function onMeasuredStack(project: Project, point: { x: number; y: number; z: number }): boolean {
+  const air = project.runs.find((run) => run.id === "air-stack");
+  if (!air) return false;
+  const limit = PIPE_OD[air.size] / 2 + 0.75;
+  for (let i = 1; i < air.points.length; i++) {
+    const a = air.points[i - 1];
+    const b = air.points[i];
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const abz = b.z - a.z;
+    const len2 = abx * abx + aby * aby + abz * abz;
+    const t = len2 < 1e-8 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * abx + (point.y - a.y) * aby + (point.z - a.z) * abz) / len2));
+    const gap = Math.hypot(point.x - (a.x + abx * t), point.y - (a.y + aby * t), point.z - (a.z + abz * t));
+    if (gap <= limit) return true;
+  }
+  return false;
+}
+
 function ventCavityRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
   const hits: RuleHit[] = [];
   const face = project.wall.faceIn;
@@ -496,6 +515,7 @@ function ventCavityRules(project: Project, analysis: Pick<Analysis, "built">): R
         bad = "This dry vent turns horizontal before it is 6 inches above the flood rim. Below that height it has to rise at 45° or steeper until it is in the wall.";
       }
       for (const point of [a, b]) {
+        if (onMeasuredStack(project, point)) continue;
         if (point.y > floor + 0.6 && (point.z < face + radius - 0.35 || point.z > face + thick - radius + 0.45)) {
           bad = "This vent runs outside the stud cavity above the floor. Vent piping stays in the wall.";
         }

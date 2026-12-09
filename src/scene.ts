@@ -176,6 +176,24 @@ export class Viewer {
     this.controls.update();
   }
 
+  /** Frame a handful of points. Used for the stack tie and the vanity arms. */
+  focusAround(points: Vec3[], eye: Vec3): void {
+    this.focusId = null;
+    this.focusMode = null;
+    this.hideLabels = false;
+    this.showJoists = true;
+    this.floorOpacity = 0.16;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    const box = points.length ? boxOf(points) : { minX: 0, maxX: 48, minY: 0, maxY: 48, minZ: 0, maxZ: 12 };
+    const mid = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, z: (box.minZ + box.maxZ) / 2 };
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.copy(disp(eye));
+    this.controls.target.copy(disp(mid));
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
   /** Close-up from below of every joist the pipes actually bore. */
   focusJoists(): void {
     this.focusId = "joists";
@@ -385,10 +403,11 @@ export class Viewer {
       try {
         const radius = PIPE_OD[run.spec.size] / 2;
         const vent = run.spec.service === "vent" || run.spec.id === "air-stack";
-        const color = vent ? 0x3d6f8f : 0x2a2a2a;
+        const existing = run.spec.existing === true || run.spec.id === "main-drain" || run.spec.id === "air-stack";
+        const color = existing ? 0x5c6570 : vent ? 0x3d6f8f : 0x2a2a2a;
         const ghost = keep.size > 0 && !keep.has(run.spec.id);
         for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, ghost ? 0.06 : 1));
-        for (const fitting of run.fittings) this.root.add(drawFitting(fitting, radius, ghost ? 0.06 : 1));
+        for (const fitting of run.fittings) this.root.add(drawFitting(fitting, radius, ghost ? 0.06 : 1, existing));
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown drawing error";
         renderErrors.push(`${run.spec.name} did not draw: ${message}`);
@@ -820,7 +839,7 @@ function addJobMarks(parent: THREE.Group, analysis: Analysis): void {
     parent.add(mesh);
   }
   for (const hole of project.existingHoles ?? []) {
-    parent.add(ring(hole.center, Math.max(hole.diameterIn / 2, 0.4), 0x6d28d9, hole.member === "joist" || hole.member === "subfloor"));
+    parent.add(ring(hole.center, Math.max(hole.diameterIn / 2, 0.4), 0x4b5563, hole.member === "joist" || hole.member === "subfloor"));
   }
   for (const crossing of subfloorCrossings(project)) {
     const fixture = project.fixtures.find((item) => item.drainRunId === crossing.runId || item.ventRunId === crossing.runId);
@@ -846,9 +865,9 @@ function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
-function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean }, radius: number, opacity = 1): THREE.Object3D {
+function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean }, radius: number, opacity = 1, existing = false): THREE.Object3D {
   const kind = fitting.kind ?? fitting.catalogId;
-  const color = fitting.illegal ? 0xd3453a : 0xd7a441;
+  const color = fitting.illegal ? 0xd3453a : existing ? 0x6b7280 : 0xd7a441;
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, transparent: opacity < 1, opacity });
   let mesh: THREE.Object3D;
   if (kind === "p-trap") {

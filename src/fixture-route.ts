@@ -1,4 +1,5 @@
 import { crossesJoist, joistClearBand } from "./envelope";
+import { activeRuns } from "./route";
 import { catalogHubOutsideDiameter, catalogTrap, hubOutsideDiameter, PIPE_OD } from "./data/fittings";
 import { appendClosetStack } from "./wc-stack";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
@@ -239,12 +240,88 @@ function buildVent(input: FixtureRouteInput, tie: Vec3, wallZ: number, problems:
     problems.push(problem(input, `${input.name} has no legal vent. A dry vent has to rise 6" above the flood rim before it can turn.`));
     return [];
   }
-  if (Math.abs(air.x - last(vent).x) > 0.35) pushLevel(vent, air.x, z);
-  if (Math.abs(air.z - z) > 0.35) {
-    if (inside(air.z)) pushLevel(vent, air.x, air.z);
-    else problems.push(problem(input, `${input.name}: the air stack is outside the stud cavity, so the vent stops at the wall.`));
+  if (!inside(air.z) && Math.abs(air.z - z) > 0.35) {
+    connectVentToStack(input, vent, problems);
+  } else {
+    if (Math.abs(air.x - last(vent).x) > 0.35) pushLevel(vent, air.x, z);
+    if (Math.abs(air.z - z) > 0.35 && inside(air.z)) pushLevel(vent, air.x, air.z);
   }
   return vent;
+}
+
+/** Land the dry vent on the existing stack. The last leg may leave the cavity to reach a stack that sits on the wall line. */
+function connectVentToStack(input: FixtureRouteInput, vent: Vec3[], problems: PlannerProblem[]): void {
+  const air = input.project.runs.find((run) => run.id === "air-stack");
+  if (!air || air.points.length < 2 || vent.length < 1) return;
+  const here = last(vent);
+  const start = air.points[0];
+  const end = air.points[air.points.length - 1];
+  const vertical = Math.abs(start.x - end.x) < 0.4 && Math.abs(start.z - end.z) < 0.4;
+  if (vertical) {
+    const low = Math.min(start.y, end.y);
+    const high = Math.max(start.y, end.y);
+    let y = here.y;
+    if (y > high + 0.2) {
+      y = high;
+      problems.push(
+        problem(
+          input,
+          `${input.name}: the existing stack ends at ${high.toFixed(1)}" and the vent ties there. That is below 6" over the flood rim.`,
+        ),
+      );
+    } else if (y < low) {
+      y = low;
+    }
+    const taken = PIPE_OD[air.size] / 2 + PIPE_OD[input.ventSize] / 2 + input.project.pipeClearanceIn + 0.1;
+    for (const run of input.project.runs) {
+      if (run.service !== "vent" || run.id === "air-stack") continue;
+      for (const point of run.points) {
+        if (Math.hypot(point.x - start.x, point.z - start.z) > 6) continue;
+        if (Math.abs(point.y - y) < taken) y = Math.max(y, point.y + taken);
+      }
+    }
+    if (y > high) y = Math.min(here.y, high);
+    if (Math.abs(y - last(vent).y) > 0.3 && y > last(vent).y + 0.05) pushVert(vent, y);
+    const at = v(start.x, y, start.z);
+    const from = last(vent);
+    const clear = PIPE_OD[air.size] / 2 + PIPE_OD[input.ventSize] / 2 + input.project.pipeClearanceIn;
+    const dir = Math.sign(at.x - from.x) || 1;
+    const holdX = at.x - dir * Math.max(clear, Math.abs(at.z - from.z));
+    if ((holdX - from.x) * dir > 0.4) pushLevel(vent, holdX, from.z);
+    const approach = last(vent);
+    if (dist(approach, at) > 0.35) vent.push({ ...at });
+    return;
+  }
+  let best = start;
+  let bestGap = Infinity;
+  for (let i = 1; i < air.points.length; i++) {
+    const prox = segmentProximity(air.points[i - 1], air.points[i], here, here);
+    if (prox.gap < bestGap) {
+      bestGap = prox.gap;
+      best = prox.pointA;
+    }
+  }
+  if (best.y + 0.4 < here.y) {
+    problems.push(
+      problem(
+        input,
+        `${input.name}: the existing stack is below the vent, so the tie stays at the legal height over the stack.`,
+      ),
+    );
+  }
+  if (Math.abs(best.x - last(vent).x) > 0.35) pushLevel(vent, best.x, last(vent).z);
+  if (Math.abs(best.z - last(vent).z) > 0.35) pushLevel(vent, best.x, best.z);
+  if (best.y > last(vent).y + 0.4) pushVert(vent, best.y);
+}
+
+function onExistingStack(project: Project, point: Vec3): boolean {
+  const air = project.runs.find((run) => run.id === "air-stack");
+  if (!air) return false;
+  for (let i = 1; i < air.points.length; i++) {
+    const prox = segmentProximity(air.points[i - 1], air.points[i], point, point);
+    if (prox.gap <= PIPE_OD[air.size] / 2 + 0.75) return true;
+  }
+  return false;
 }
 
 function illegalVent(input: FixtureRouteInput, vent: Vec3[]): PlannerProblem | null {
@@ -273,6 +350,7 @@ function illegalVent(input: FixtureRouteInput, vent: Vec3[]): PlannerProblem | n
       return problem(input, `${input.name}: the dry vent turns horizontal ${ (rim - low).toFixed(1) }" below 6" over the flood rim. Below that height the vent has to rise in the wall.`);
     }
     for (const point of [a, b]) {
+      if (onExistingStack(input.project, point)) continue;
       if (point.y > floor + 0.6 && (point.z < face + radius - 0.3 || point.z > face + thick - radius + 0.3)) {
         return problem(input, `${input.name}: the vent leaves the stud cavity above the floor. Vent pipe stays in the wall.`);
       }
@@ -878,7 +956,7 @@ function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, fa
   return { fixtureId: member.fixtureId, drain: clean(drain), vent: [], ventTie: last(drain), armFrom, omitTrap: true, guide, problems: local };
 }
 
-function cleanoutRun(project: Project, arm: SharedArm, face: number): Vec3[] {
+function cleanoutRun(_project: Project, arm: SharedArm, _face: number): Vec3[] {
   if (arm.drain.length < 2) return [];
   const end = last(arm.drain);
   const prev = arm.drain[arm.drain.length - 2];
@@ -888,25 +966,8 @@ function cleanoutRun(project: Project, arm: SharedArm, face: number): Vec3[] {
   const t = (span - back) / span;
   const at = v(prev.x + (end.x - prev.x) * t, prev.y + (end.y - prev.y) * t, prev.z + (end.z - prev.z) * t);
   arm.drain.splice(arm.drain.length - 1, 0, at);
-  const access = project.constraints?.cleanoutAccessIn ?? 36;
-  const style = project.routeOptions?.cleanout ?? "auto";
-  const low = at.y < access - 12;
-  const riser = style === "riser" || (style === "auto" && low);
-  project.routeChoices = { ...project.routeChoices, cleanout: riser ? "riser" : "stub" };
-  if (!riser) {
-    arm.cleanoutAt = at;
-    const plugZ = Math.min(face - 0.35, at.z + 1.7);
-    const plug = v(at.x, at.y - (Math.abs(plugZ - at.z) / 12) * 0.25, plugZ);
-    return [at, plug];
-  }
-  const run = Math.max(span, 0.2);
-  const dirX = (end.x - prev.x) / run;
-  const dirZ = (end.z - prev.z) / run;
-  const leg = 3.5;
-  const bend = v(at.x + dirX * leg, at.y + leg, at.z + dirZ * leg);
-  const top = v(bend.x, access, bend.z);
-  arm.cleanoutAt = top;
-  return [at, bend, top];
+  arm.cleanoutAt = at;
+  return [];
 }
 
 /**
@@ -1863,71 +1924,116 @@ function attachTubToStack(project: Project): void {
   tubRun.points = kept;
 }
 
-/** Put the cleanout on the finished horizontal and rise straight up to the access height. A 45 along the arm climbs back through that arm. */
+/**
+ * Cleanouts follow the drainage pipe, not a fixed riser.
+ * A horizontal drain gets one at its upstream end once the run is long enough to need it,
+ * and another where the direction changes add up to more than 135°.
+ * A further one would fall every 100 feet; these rooms are shorter than that.
+ * The plug stays on the pipe when it can be reached. A riser up to the access height is added
+ * only when the plug would sit below the floor, or the run's choice asks for one.
+ */
 export function refreshCleanout(project: Project): void {
   const access = project.constraints?.cleanoutAccessIn ?? 36;
   const asked = project.routeOptions?.cleanout ?? "auto";
   project.runs = project.runs.filter((run) => !run.id.includes("cleanout"));
-  const face = project.wall.faceIn;
-  const thick = wallThickness(project.wall);
-  const inWall = (point: Vec3) => point.z >= face - 0.5 && point.z <= face + thick + 0.8 && point.y > project.floor.topIn + 1;
-  let host: (typeof project.runs)[number] | undefined;
-  let atIndex = -1;
-  const trapBottom = (points: Vec3[], index: number) =>
-    points[index].y < points[index - 1].y - 0.4 && points[index].y < points[index + 1].y - 0.4;
-  const stackAbove = (points: Vec3[], index: number) => {
-    const at = points[index];
-    return [points[index - 1], points[index + 1]].some(
-      (other) => other && Math.abs(other.x - at.x) < 0.4 && Math.abs(other.z - at.z) < 0.4 && other.y > at.y + 1,
-    );
-  };
-  const hitsPipe = (at: Vec3, size: Nominal, hostId: string) => {
-    const top = v(at.x, access, at.z);
-    for (const run of project.runs) {
-      if (run.id === hostId || run.id.includes("cleanout")) continue;
-      for (let i = 1; i < run.points.length; i++) {
-        const prox = segmentProximity(at, top, run.points[i - 1], run.points[i]);
-        if (dist(prox.pointA, at) < 1 && dist(prox.pointB, at) < 1.2) continue;
-        const need = hubOutsideDiameter(size) / 2 + hubOutsideDiameter(run.size) / 2 + project.pipeClearanceIn;
-        if (prox.gap < need) return true;
-      }
+  const reasons: { runId: string; why: string; riser: boolean }[] = [];
+  let anyRiser = false;
+  const hosts = project.runs.filter((run) => run.service === "drain" && run.id !== "main-drain");
+  for (const run of hosts) {
+    if (run.existing && run.cleanout !== "user") continue;
+    const mode = run.cleanout ?? "auto";
+    if (mode === "none") {
+      run.cleanoutAt = undefined;
+      continue;
     }
-    return false;
-  };
-  let hostScore = Infinity;
-  for (const run of project.runs) {
-    if (run.service !== "drain" || run.id === "main-drain") continue;
-    for (let i = 1; i < run.points.length - 1; i++) {
-      const point = run.points[i];
-      if (!inWall(point) || point.y > access - 12) continue;
-      if (trapBottom(run.points, i) || stackAbove(run.points, i)) continue;
-      const blocked = hitsPipe(point, run.size, run.id);
-      const score = (blocked ? 1000 : 0) + point.y;
-      if (score < hostScore) {
-        hostScore = score;
-        host = run;
-        atIndex = i;
+    const spots = mode === "user" ? userCleanouts(run) : codeCleanouts(run);
+    if (mode !== "user") run.cleanoutAt = [];
+    const face = project.wall.faceIn;
+    const thick = wallThickness(project.wall);
+    const inWall = (at: Vec3) => at.z >= face - 0.4 && at.z <= face + thick + 0.8;
+    for (const spot of spots) {
+      const buried = spot.at.y < project.floor.topIn + 1;
+      const outOfReach = spot.at.y < access - 12;
+      const reachable = inWall(spot.at);
+      const rise = asked === "stub" ? false : reachable && (buried || ((asked === "riser" || mode === "user") && outOfReach));
+      if (!rise && buried && !reachable) spot.why += " The plug stays on the pipe. It is under the floor and not in the wall, so it is not brought up through the room.";
+      reasons.push({ runId: run.id, why: spot.why, riser: rise });
+      if (!rise) {
+        run.cleanoutAt = [...(run.cleanoutAt ?? []), { ...spot.at }];
+        continue;
+      }
+      const top = v(spot.at.x, Math.max(access, spot.at.y), spot.at.z);
+      run.cleanoutAt = [...(run.cleanoutAt ?? []), { ...top }];
+      anyRiser = true;
+      project.runs.push({
+        id: `cleanout-${run.id}-${reasons.length}`,
+        name: "Cleanout",
+        service: "drain",
+        size: run.size,
+        points: [{ ...spot.at }, top],
+        omitTrap: true,
+        note: spot.why,
+        search: { mode: "drain-to-stack", from: { ...spot.at }, joinY: spot.at.y, target: { ...top }, locked: true },
+      });
+    }
+  }
+  if (!reasons.length) {
+    for (const run of activeRuns(project)) {
+      for (const fitting of run.fittings) {
+        if (fitting.kind !== "cleanout" || !fitting.note) continue;
+        reasons.push({ runId: run.spec.id, why: fitting.note, riser: false });
       }
     }
   }
-  if (!host || atIndex < 0 || asked === "stub") {
-    project.routeChoices = { ...project.routeChoices, cleanout: "stub" };
-    return;
+  project.routeChoices = { ...project.routeChoices, cleanout: anyRiser ? "riser" : "stub", cleanouts: reasons };
+}
+
+function userCleanouts(run: { name: string; cleanoutAt?: Vec3[] }): { at: Vec3; why: string }[] {
+  return (run.cleanoutAt ?? []).map((at) => ({ at: { ...at }, why: `Placed on ${run.name} where you asked.` }));
+}
+
+function codeCleanouts(run: { id: string; name: string; points: Vec3[]; armFrom?: Vec3; omitTrap?: boolean }): { at: Vec3; why: string }[] {
+  const origin = run.points[0];
+  const horiz: { a: Vec3; len: number; dir: number }[] = [];
+  for (let i = 1; i < run.points.length; i++) {
+    const a = run.points[i - 1];
+    const b = run.points[i];
+    const plan = Math.hypot(b.x - a.x, b.z - a.z);
+    const rise = Math.abs(b.y - a.y);
+    if (plan < 1 || rise > plan) continue;
+    if (origin && Math.hypot(a.x - origin.x, a.z - origin.z) < 8 && run.armFrom && a.y < run.armFrom.y - 0.2) continue;
+    horiz.push({ a, len: plan, dir: Math.atan2(b.z - a.z, b.x - a.x) });
   }
-  const at = host.points[atIndex];
-  // Straight up from the arm. A 45 along the run climbs back through the trap arm.
-  const top = v(at.x, access, at.z);
-  host.cleanoutAt = [top];
-  project.runs.push({
-    id: "cleanout-riser",
-    name: "Cleanout",
-    service: "drain",
-    size: host.size,
-    points: [{ ...at }, top],
-    omitTrap: true,
-    search: { mode: "drain-to-stack", from: { ...at }, joinY: at.y, target: { ...top }, locked: true },
-  });
-  project.routeChoices = { ...project.routeChoices, cleanout: "riser" };
+  if (!horiz.length) return [];
+  const spots: { at: Vec3; why: string }[] = [];
+  const total = horiz.reduce((sum, leg) => sum + leg.len, 0);
+  const trapServes = Boolean(run.armFrom) && run.omitTrap !== true;
+  if (total >= 60 && !trapServes && run.omitTrap !== true) {
+    spots.push({
+      at: { ...horiz[0].a },
+      why: `Upstream end of ${run.name}. A horizontal drain 5 feet or longer gets a cleanout at its upper end.`,
+    });
+  }
+  let turned = 0;
+  let since = 0;
+  for (let i = 1; i < horiz.length; i++) {
+    let delta = Math.abs(((horiz[i].dir - horiz[i - 1].dir) * 180) / Math.PI);
+    if (delta > 180) delta = 360 - delta;
+    turned += delta;
+    since += horiz[i].len;
+    if (turned > 135) {
+      spots.push({
+        at: { ...horiz[i].a },
+        why: `Direction changes on ${run.name} add up to ${turned.toFixed(0)}°, past 135°.`,
+      });
+      turned = 0;
+      since = 0;
+    } else if (since >= 1200) {
+      spots.push({ at: { ...horiz[i].a }, why: `Another 100 feet of ${run.name} with no cleanout between.` });
+      since = 0;
+    }
+  }
+  return spots;
 }
 
 /** Trap-bottom clearance for every below-floor trap, plus the nearest joist-bore edge on that arm. */

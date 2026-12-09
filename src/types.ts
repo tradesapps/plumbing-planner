@@ -138,6 +138,16 @@ export interface RunSpec {
   omitTrap?: boolean;
   /** Cleanout tees on this run. The plug faces the room. */
   cleanoutAt?: Vec3[];
+  /**
+   * auto: only where the code asks. none: leave this run alone.
+   * user: keep cleanoutAt, and do not invent another.
+   * Omitted means auto.
+   */
+  cleanout?: "auto" | "none" | "user";
+  /** Already in the building. Drawn apart from new work, and the router does not move it. */
+  existing?: boolean;
+  /** Why a cleanout or a frozen run is here. Shown in the runs list. */
+  note?: string;
 }
 
 export interface RouteSearch {
@@ -361,6 +371,11 @@ export interface Project {
   /** Fixtures that failed or broke a constraint. Drawn as markers, not as a made-up pipe. */
   markers?: FixtureMarker[];
   existingHoles?: ExistingHole[];
+  /**
+   * Runs marked existing, with the points the router must put back.
+   * A search move may copy the project and edit a run. This puts the existing ones back before the score.
+   */
+  fixedRuns?: { id: string; name: string; service: Service; size: Nominal; points: Vec3[] }[];
   bumpOuts?: BumpOut[];
   /** Finish-only outlines. The router, the fittings list, and the rules ignore them. */
   guides?: FinishGuide[];
@@ -377,6 +392,8 @@ export interface Project {
     tubHeadingDeg?: number;
     tubHeading?: string;
     cleanout?: "stub" | "riser";
+    /** One line per cleanout the router kept, and why it is there. */
+    cleanouts?: { runId: string; why: string; riser: boolean }[];
     /** Trap outlet versus the first trap-arm direction. */
     trapAim?: string;
     /** How far a fixture was slid along the wall, within its flexibility. */

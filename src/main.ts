@@ -18,6 +18,7 @@ import {
   syncDrainFields,
 } from "./job-form";
 import { collectProblems } from "./problems";
+import { joistCenters } from "./framing";
 import { blankFixture, buildJobProject, defaultJob, type ExistingHoleInput, type JobInput } from "./job";
 import { defaultOutlet } from "./openings";
 import { createSampleProject } from "./sample";
@@ -67,6 +68,7 @@ app.innerHTML = `
         <span><i class="swatch cross"></i> Crossing</span>
         <span><i class="swatch stud-grid"></i> Stud centers on the subfloor</span>
         <span><i class="swatch joist-grid"></i> Joist centers</span>
+        <span><i class="swatch existing"></i> Existing</span>
         <span>Grid is 1 ft. Arrows are +X +Y +Z.</span>
       </div>
     </div>
@@ -82,7 +84,7 @@ const viewer = new Viewer(viewport);
 let job: JobInput = defaultJob();
 let mode: PlannerSave["mode"] = "job";
 let project: Project = mustProject(job);
-let panel = renderPanel(results, analyze(project));
+let panel = renderPanel(results, analyze(project), panelActions());
 let autosaveTimer = 0;
 let layouts: LayoutChoice[] = [];
 
@@ -98,7 +100,7 @@ function mustProject(input: JobInput): Project {
 }
 
 function currentSave(): PlannerSave {
-  return { version: 2, mode, autosaveSeconds: job.autosaveSeconds, job, project };
+  return { version: 3, mode, autosaveSeconds: job.autosaveSeconds, job, project };
 }
 
 function show(next: Project, extras: PlannerProblem[] = []): void {
@@ -119,7 +121,7 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   showBumpOuts(controls, project.bumpOuts);
   showFixtureNotes(controls, problems, analysis.built);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
-  panel = renderPanel(results, analysis);
+  panel = renderPanel(results, analysis, panelActions());
   panel.setTab(tab);
   const marginHost = controls.querySelector<HTMLElement>('[data-role="problems"]');
   const margins = project.trapMargins ?? [];
@@ -153,8 +155,25 @@ function fillLayouts(): void {
   });
 }
 
+function absorb(next: JobInput): JobInput {
+  next.frozenRuns = job.frozenRuns;
+  next.cleanoutByRun = job.cleanoutByRun;
+  return next;
+}
+
+function panelActions() {
+  return {
+    onFreeze: (runId: string, done: boolean) => freezeRun(runId, done),
+    onCleanout: (runId: string, mode: "auto" | "none" | "user") => {
+      job.cleanoutByRun = { ...job.cleanoutByRun, [runId]: mode };
+      const built = buildJobProject(job);
+      if (built.ok) show(built.project, built.problems);
+    },
+  };
+}
+
 function applyForm(): void {
-  const next = readJobForm(controls);
+  const next = absorb(readJobForm(controls));
   job = next;
   layouts = [];
   if (layoutSelect) {
@@ -220,12 +239,12 @@ controls.addEventListener("click", (event) => {
     const open = card.dataset.open === "false";
     card.dataset.open = String(open);
     toggle.setAttribute("aria-expanded", String(open));
-    job = readJobForm(controls);
+    job = absorb(readJobForm(controls));
     refreshSummaries(controls, job);
     return;
   }
   if (target.closest("#add-hole")) {
-    const current = readJobForm(controls);
+    const current = absorb(readJobForm(controls));
     current.holes = [...(current.holes ?? []), blankHole(current.holes ?? [])];
     renderHoles(controls, current.holes);
     job = current;
@@ -235,7 +254,7 @@ controls.addEventListener("click", (event) => {
   }
   const removeHole = target.closest<HTMLElement>("[data-remove-hole]");
   if (removeHole) {
-    const current = readJobForm(controls);
+    const current = absorb(readJobForm(controls));
     current.holes = (current.holes ?? []).filter((hole) => hole.id !== removeHole.dataset.removeHole);
     renderHoles(controls, current.holes);
     job = current;
@@ -244,7 +263,7 @@ controls.addEventListener("click", (event) => {
     return;
   }
   if (target.closest("#add-fixture")) {
-    const current = readJobForm(controls);
+    const current = absorb(readJobForm(controls));
     current.fixtures = [...current.fixtures, blankFixture(current.fixtures)];
     renderFixtures(controls, current.fixtures);
     refreshFeetHints(controls);
@@ -256,7 +275,7 @@ controls.addEventListener("click", (event) => {
   }
   const remove = target.closest<HTMLElement>("[data-remove]");
   if (!remove) return;
-  const current = readJobForm(controls);
+  const current = absorb(readJobForm(controls));
   current.fixtures = current.fixtures.filter((fixture) => fixture.id !== remove.dataset.remove);
   renderFixtures(controls, current.fixtures);
   refreshFeetHints(controls);
@@ -347,17 +366,61 @@ layoutSelect?.addEventListener("change", () => {
 window.addEventListener("resize", () => viewer.resize());
 requestAnimationFrame(() => viewer.resize());
 
+function freezeRun(runId: string, done: boolean): void {
+  const run = project.runs.find((item) => item.id === runId);
+  job.frozenRuns = job.frozenRuns ?? [];
+  if (!done) {
+    job.frozenRuns = job.frozenRuns.filter((item) => item.id !== runId);
+    job.holes = (job.holes ?? []).filter((hole) => !hole.id.startsWith(`frozen-${runId}-`));
+  } else if (run && !job.frozenRuns.some((item) => item.id === runId)) {
+    job.frozenRuns.push({
+      id: run.id,
+      name: run.name,
+      service: run.service === "vent" ? "vent" : "drain",
+      size: run.size,
+      points: run.points.map((point) => ({ ...point })),
+    });
+    const analysis = analyze(project);
+    const centers = joistCenters(project.floor);
+    analysis.holes
+      .filter((hole) => hole.runId === runId && hole.memberKind === "joist")
+      .forEach((hole, index) => {
+        const which = centers.findIndex((center) => Math.abs(center - hole.center.x) < 1.2);
+        const fromTop = hole.center.y - project.floor.topIn;
+        job.holes = job.holes ?? [];
+        job.holes.push({
+          id: `frozen-${runId}-${index + 1}`,
+          member: "joist",
+          which: which >= 0 ? String(which + 1) : "1",
+          x: String(hole.center.x / 12),
+          y: `${Math.round(hole.center.z * 1000) / 1000}"`,
+          z: `${Math.round(fromTop * 1000) / 1000}"`,
+          diameter: String(Math.round(hole.diameterIn * 1000) / 1000),
+          open: true,
+        });
+      });
+  }
+  controls.innerHTML = jobFormHtml(job);
+  fillJobForm(controls, job);
+  const built = buildJobProject(job);
+  if (built.ok) show(built.project, built.problems);
+  panel.setTab("Runs");
+}
+
 const params = new URLSearchParams(location.search);
 const fixtureName = params.get("fixture");
-if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real-lower") {
+if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real-lower" || fixtureName === "bath") {
   const file =
     fixtureName === "real-30"
       ? "/fixtures/thomas-job-real-30.json"
       : fixtureName === "real-lower"
         ? "/fixtures/thomas-job-real-main-lower.json"
-        : "/fixtures/thomas-job-real.json";
+        : fixtureName === "bath"
+          ? "/fixtures/thomas-bathroom-2026-12-08.json"
+          : "/fixtures/thomas-job-real.json";
   const response = await fetch(file);
-  job = (await response.json()) as JobInput;
+  const loaded = (await response.json()) as JobInput & { job?: JobInput };
+  job = loaded.job ?? loaded;
   if (params.get("drainZ")) job.drainZ = params.get("drainZ") ?? job.drainZ;
   if (params.get("fromJoist")) job.drainFromJoist = params.get("fromJoist") ?? job.drainFromJoist;
   const subfloor = Number(params.get("subfloor"));
@@ -365,6 +428,8 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
     job.subfloorLayers = 1;
     job.subfloorLayerIn = subfloor;
   }
+  const layers = Number(params.get("layers"));
+  if (Number.isFinite(layers) && layers >= 1) job.subfloorLayers = Math.round(layers);
   if (params.get("catalog") === "1") job.catalogFittings = true;
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
@@ -373,8 +438,16 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   const focus = params.get("focus") ?? "fixture-2";
   const tab = params.get("tab");
   if (params.get("shot") === "1") document.body.classList.add("shot");
+  const freeze = params.get("freeze");
+  if (freeze) freezeRun(freeze, true);
   const applyView = () => {
-    if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
+    if (view === "tie" || view === "vanity") {
+      const runId = view === "vanity" ? "fixture-1-drain" : project.runs.find((run) => run.service === "vent" && run.id !== "air-stack")?.id;
+      const run = project.runs.find((item) => item.id === runId);
+      const points = run?.points ?? [];
+      const mid = points[Math.floor(points.length / 2)] ?? { x: 52, y: 48, z: 0 };
+      viewer.focusAround(points, view === "vanity" ? { x: mid.x + 28, y: mid.y + 10, z: mid.z + 28 } : { x: mid.x + 24, y: mid.y - 6, z: mid.z + 30 });
+    } else if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
     else if (view === "joists") viewer.focusJoists();
     else if (view === "spot") viewer.focusSpot();
     else if (view === "clash") viewer.focusClash(params.get("angle") === "side" ? "side" : "front");

@@ -2,16 +2,21 @@ import { FITTINGS, PIPE_OD_SOURCE } from "./data/fittings";
 import { formatFtIn, formatIn, formatSlope } from "./geom";
 import { activeObstacles, lowestOutsideY, obstaclePassages } from "./obstacles";
 import { pipeBodyRadius } from "./route";
-import type { Analysis, Project } from "./types";
+import type { Analysis, Project, RunSpec } from "./types";
+
+export interface PanelActions {
+  onFreeze?: (runId: string, done: boolean) => void;
+  onCleanout?: (runId: string, mode: "auto" | "none" | "user") => void;
+}
 
 export interface Panel {
   element: HTMLElement;
   setTab: (name: string) => void;
 }
 
-export function renderPanel(host: HTMLElement, analysis: Analysis): Panel {
+export function renderPanel(host: HTMLElement, analysis: Analysis, actions: PanelActions = {}): Panel {
   host.replaceChildren();
-  const tabs = ["Overview", "Holes", "Rules", "Parts", "Fittings"];
+  const tabs = ["Overview", "Runs", "Holes", "Rules", "Parts", "Fittings"];
   const tabRow = el("div", "tabs");
   const body = el("div");
   let current = "Overview";
@@ -28,18 +33,112 @@ export function renderPanel(host: HTMLElement, analysis: Analysis): Panel {
   function show(name: string): void {
     current = name;
     buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.textContent === name)));
-    body.replaceChildren(section(name, analysis));
+    body.replaceChildren(section(name, analysis, actions));
   }
   show(current);
   return { element: host, setTab: show };
 }
 
-function section(name: string, analysis: Analysis): HTMLElement {
+function section(name: string, analysis: Analysis, actions: PanelActions): HTMLElement {
+  if (name === "Runs") return runsSection(analysis, actions);
   if (name === "Holes") return holesSection(analysis);
   if (name === "Rules") return rulesSection(analysis);
   if (name === "Parts") return partsSection(analysis);
   if (name === "Fittings") return fittingsSection();
   return overview(analysis);
+}
+
+function runsSection(analysis: Analysis, actions: PanelActions): HTMLElement {
+  const wrap = el("div", "run-tree");
+  const project = analysis.project;
+  const note = el("p", "note");
+  note.textContent = "Done freezes that run. It is saved with the job, drawn as existing, and the router leaves it while it plans the rest. Uncheck it to route it again.";
+  wrap.append(note);
+  const main = project.runs.find((run) => run.id === "main-drain");
+  const stack = project.runs.find((run) => run.id === "air-stack");
+  const drains = project.runs.filter((run) => run.service === "drain" && run.id !== "main-drain" && !run.id.includes("cleanout"));
+  const vents = project.runs.filter((run) => run.service === "vent" && run.id !== "air-stack");
+  wrap.append(branch("From the drain", main, drains.filter((run) => endsNear(run, main)), actions, project));
+  wrap.append(branch("From the stack", stack, vents.filter((run) => endsNear(run, stack)), actions, project));
+  const used = new Set<string>();
+  for (const fixture of project.fixtures) {
+    const mine = project.runs.filter((run) => run.id === fixture.drainRunId || run.id === fixture.ventRunId || run.id.startsWith(`${fixture.id}-`));
+    for (const run of mine) used.add(run.id);
+    wrap.append(branch(fixture.name, undefined, mine, actions, project));
+  }
+  const rest = project.runs.filter((run) => run.id !== "main-drain" && run.id !== "air-stack" && !used.has(run.id) && !run.id.includes("cleanout"));
+  if (rest.length) wrap.append(branch("Other runs", undefined, rest, actions, project));
+  const cleanouts = project.routeChoices?.cleanouts ?? [];
+  if (cleanouts.length) {
+    const card = el("div", "card");
+    card.append(heading("Cleanouts"));
+    for (const item of cleanouts) {
+      const line = el("p", "note");
+      line.textContent = `${item.riser ? "Riser" : "Plug"} on ${item.runId}: ${item.why}`;
+      card.append(line);
+    }
+    wrap.append(card);
+  }
+  return wrap;
+}
+
+function branch(title: string, root: RunSpec | undefined, runs: RunSpec[], actions: PanelActions, project: Project): HTMLElement {
+  const details = document.createElement("details");
+  details.open = true;
+  const summary = document.createElement("summary");
+  summary.textContent = root ? `${title}: ${root.name}` : title;
+  details.append(summary);
+  if (root) details.append(runRow(root, actions, project, true));
+  for (const run of runs) details.append(runRow(run, actions, project, false));
+  if (!root && !runs.length) {
+    const empty = el("p", "note");
+    empty.textContent = "Nothing ties in here.";
+    details.append(empty);
+  }
+  return details;
+}
+
+function runRow(run: RunSpec, actions: PanelActions, project: Project, locked: boolean): HTMLElement {
+  const row = el("div", "run-row");
+  const label = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = run.existing === true;
+  box.disabled = locked || !actions.onFreeze;
+  box.addEventListener("change", () => actions.onFreeze?.(run.id, box.checked));
+  label.append(box, document.createTextNode(locked ? " Existing" : " Done"));
+  const name = document.createElement("span");
+  name.textContent = run.name;
+  row.append(label, name);
+  if (!locked && run.service === "drain" && actions.onCleanout) {
+    const select = document.createElement("select");
+    select.ariaLabel = `Cleanout for ${run.name}`;
+    for (const [value, text] of [
+      ["auto", "Auto"],
+      ["none", "None"],
+      ["user", "Placed"],
+    ] as const) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      select.append(option);
+    }
+    select.value = run.cleanout ?? project.routeChoices?.cleanout ?? "auto";
+    if (select.value !== "auto" && select.value !== "none" && select.value !== "user") select.value = "auto";
+    select.addEventListener("change", () => {
+      const mode = select.value === "none" || select.value === "user" ? select.value : "auto";
+      actions.onCleanout?.(run.id, mode);
+    });
+    row.append(select);
+  }
+  return row;
+}
+
+function endsNear(run: RunSpec, root: RunSpec | undefined): boolean {
+  if (!root || run.id === root.id) return false;
+  const end = run.points[run.points.length - 1];
+  if (!end) return false;
+  return root.points.some((point) => Math.hypot(point.x - end.x, point.y - end.y, point.z - end.z) < 3);
 }
 
 function overview(analysis: Analysis): HTMLElement {

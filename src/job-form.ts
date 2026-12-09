@@ -123,13 +123,27 @@ export function jobFormHtml(job: JobInput): string {
     ${section(
       "vent",
       job,
-      `<p class="note">The stack stays inside the stud cavity and the joist depth. Enter the plan location.</p>
+      `<p class="note">An existing stack. X and Y are the plan location. The base and the top are measured from the joist top, the same way as the main. Leave the top blank when the stack goes through the roof. A horizontal stack runs at the base elevation.</p>
       <label><span>Size</span>
         <select data-field="ventSize"><option>1.5</option><option value="2" selected>2</option><option>3</option><option>4</option></select>
       </label>
       <div class="trio">
         <label><span>X</span><input data-field="ventX" type="text" /><small data-hint="ventX"></small></label>
         <label><span>Y</span><input data-field="ventY" type="text" /><small data-hint="ventY"></small></label>
+      </div>
+      <div class="trio">
+        <label><span>Base from joist top</span><input data-field="ventBaseFromJoist" type="text" /><small data-hint="ventBaseFromJoist"></small></label>
+        <label><span>Top from joist top</span><input data-field="ventTopFromJoist" type="text" /><small data-hint="ventTopFromJoist"></small></label>
+      </div>
+      <label class="check"><span><input data-field="ventThroughRoof" type="checkbox" /> Through the roof</span></label>
+      <label><span>Stack</span>
+        <select data-field="ventOrientation"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select>
+      </label>
+      <div class="trio">
+        <label><span>Horizontal length</span><input data-field="ventLength" type="text" /><small data-hint="ventLength"></small></label>
+        <label><span>Direction</span>
+          <select data-field="ventDir"><option>+X</option><option>-X</option><option>+Y</option><option>-Y</option></select>
+        </label>
       </div>`,
     )}
     ${section(
@@ -154,7 +168,7 @@ export function jobFormHtml(job: JobInput): string {
     ${section(
       "openings",
       job,
-      `<p class="note">Holes already drilled. A route may use one when the diameter fits the pipe plus the layout clearance, even if new penetrations of that member are off.</p>
+      `<p class="note">Holes already drilled. A route may use one when the diameter fits the pipe plus the layout clearance, even if new penetrations of that member are off. On a joist, Z is the center measured from the joist top, the same datum as the main. Y is the plan depth. A route through a hole that is too small is a problem, and it names the hole.</p>
       <div data-role="holes"></div>
       <button type="button" id="add-hole">Add +</button>`,
     )}
@@ -285,6 +299,13 @@ export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "drainOrientation", job.drainOrientation);
   setText(root, "drainDir", job.drainDir);
   setText(root, "ventSize", String(job.ventSize));
+  setText(root, "ventBaseFromJoist", job.ventBaseFromJoist ?? "");
+  setText(root, "ventTopFromJoist", job.ventTopFromJoist ?? "");
+  setText(root, "ventOrientation", job.ventOrientation ?? "vertical");
+  setText(root, "ventLength", job.ventLength ?? "");
+  setText(root, "ventDir", job.ventDir ?? "+X");
+  const through = root.querySelector<HTMLInputElement>('[data-field="ventThroughRoof"]');
+  if (through) through.checked = job.ventThroughRoof !== false;
   setText(root, "profile", job.profile);
   setText(root, "slopeInPerFt", String(job.slopeInPerFt));
   setText(root, "material", job.material);
@@ -376,6 +397,12 @@ export function readJobForm(root: HTMLElement): JobInput {
     ventX: text("ventX"),
     ventY: text("ventY"),
     ventSize: Number(text("ventSize")) as Nominal,
+    ventBaseFromJoist: text("ventBaseFromJoist"),
+    ventTopFromJoist: text("ventTopFromJoist"),
+    ventThroughRoof: root.querySelector<HTMLInputElement>('[data-field="ventThroughRoof"]')?.checked !== false,
+    ventOrientation: text("ventOrientation") === "horizontal" ? "horizontal" : "vertical",
+    ventLength: text("ventLength"),
+    ventDir: (text("ventDir") || "+X") as JobInput["ventDir"],
     fixtures: readFixtures(root),
     sections,
     material: text("material") as JobInput["material"],

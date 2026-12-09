@@ -434,7 +434,24 @@ function noteExistingHoles(project: Project, spec: RunSpec, segments: Segment[],
 
 /** UPC 707.4: upper end of a horizontal drain, and each aggregate turn past 135°. */
 function placeCleanouts(project: Project, spec: RunSpec, fittings: FittingUse[]): void {
-  if (spec.service !== "drain" || spec.points.length < 2) return;
+  if (spec.service !== "drain" || spec.points.length < 2 || spec.cleanout === "none") return;
+  if (spec.cleanout === "user") {
+    for (const at of spec.cleanoutAt ?? []) {
+      fittings.push({
+        id: `${spec.id}-cleanout-user-${fittings.length}`,
+        catalogId: "cleanout",
+        runId: spec.id,
+        sizeLabel: String(spec.size),
+        at,
+        dirClass: "H-H",
+        angleDeg: 0,
+        role: "cleanout",
+        kind: "cleanout",
+        note: `Placed on ${spec.name} where you asked.`,
+      });
+    }
+    return;
+  }
   const placed: Vec3[] = [];
   const add = (at: Vec3, note: string) => {
     if (placed.some((point) => dist(point, at) < 8)) return;
@@ -671,10 +688,17 @@ export function findHoles(project: Project, members: Member[], segments: Segment
       const judgedMember = furredMember(project, member, at);
       const horizontal = Math.abs(segment.b.y - segment.a.y) <= Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z) + 0.2;
       const judged = assessHole(project, judgedMember, at, diameter, horizontal);
-      const existing = (project.existingHoles ?? []).find((hole) => holeMatches(hole, member, at) && hole.diameterIn + 1e-6 >= diameter);
-      if (existing) {
+      const nearHole = (project.existingHoles ?? []).find((hole) => holeMatches(hole, member, at, diameter));
+      const room = nearHole ? (nearHole.diameterIn - diameter) / 2 : 0;
+      const centered = nearHole !== undefined && dist(nearHole.center, at) <= Math.max(0, room) + 0.08;
+      if (nearHole && room >= -0.02 && centered) {
         judged.status = "pass";
-        judged.notes = [`Existing ${existing.diameterIn.toFixed(2)}" hole. Not a new penetration.`];
+        judged.notes = [`Existing ${nearHole.diameterIn.toFixed(2)}" hole. Not a new penetration.`];
+      } else if (nearHole) {
+        judged.status = "fail";
+        judged.notes = [
+          `Existing hole ${nearHole.id} is ${nearHole.diameterIn.toFixed(2)}" and this ${segment.size}" pipe needs ${diameter.toFixed(2)}" here.`,
+        ];
       }
       holes.push({
         id: `${segment.id}:${member.id}`,
@@ -727,11 +751,11 @@ function furredMember(project: Project, member: Member, center: Vec3): Member {
   };
 }
 
-function holeMatches(hole: { member: string; center: Vec3 }, member: Member, at: Vec3): boolean {
+function holeMatches(hole: { member: string; center: Vec3; diameterIn: number }, member: Member, at: Vec3, _opening: number): boolean {
   const kind =
     member.id === "plate-bottom" ? "bottom-plate" : member.id.startsWith("plate-top") ? "top-plate" : member.kind === "subfloor" ? "subfloor" : member.kind;
   if (hole.member !== kind) return false;
-  return dist(hole.center, at) <= 4;
+  return dist(hole.center, at) <= hole.diameterIn / 2 + 0.2;
 }
 
 /** IRC R502.8.1: holes in a joist stay at least 2" apart, edge to edge. */
@@ -802,24 +826,6 @@ function mergedChains(built: BuiltRun[]): Chain[] {
   return chains;
 }
 
-/** Developed length to `at` along the piece of the polyline that is this chain, not the first place the point appears. */
-function stationOn(points: Vec3[], chain: Chain, at: Vec3): number {
-  let walked = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    const step = dist(a, b);
-    const on =
-      segmentProximity(chain.a, chain.b, a, a).gap <= 0.5 && segmentProximity(chain.a, chain.b, b, b).gap <= 0.5;
-    if (on) {
-      const prox = segmentProximity(a, b, at, at);
-      if (prox.gap <= 0.5) return walked + Math.min(step, dist(a, prox.pointA));
-    }
-    walked += step;
-  }
-  return alongChain(points, at);
-}
-
 function alongChain(points: Vec3[], point: Vec3): number {
   let walked = 0;
   let best = 0;
@@ -840,7 +846,6 @@ function shareEnd(a: Chain, b: Chain): boolean {
   return dist(a.a, b.a) < 0.45 || dist(a.a, b.b) < 0.45 || dist(a.b, b.a) < 0.45 || dist(a.b, b.b) < 0.45;
 }
 
-/** A branch that ends on its host, including one that stops at the barrel. Both centerlines continuing past is a pass-through. */
 function meetsAtJoint(a: Chain, b: Chain, pointA: Vec3, pointB: Vec3): boolean {
   const endOn = (chain: Chain, other: Chain, at: Vec3) => {
     const nearA = dist(at, chain.a) <= 0.55;
@@ -972,6 +977,40 @@ export function openingDiameter(project: Project, run: BuiltRun | undefined, at:
   return holeDiameter(size, project.holeClearanceIn);
 }
 
+/** Developed length to `at` along this chain, not the first place that coordinate appears. */
+function stationOn(points: Vec3[], chain: Chain, at: Vec3): number {
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const step = dist(a, b);
+    const on = segmentProximity(chain.a, chain.b, a, a).gap <= 0.5 && segmentProximity(chain.a, chain.b, b, b).gap <= 0.5;
+    if (on) {
+      const prox = segmentProximity(a, b, at, at);
+      if (prox.gap <= 0.5) return walked + Math.min(step, dist(a, prox.pointA));
+    }
+    walked += step;
+  }
+  return alongChain(points, at);
+}
+
+function sameFittingLeg(project: Project, run: BuiltRun, chainA: Chain, chainB: Chain, a: Vec3, b: Vec3): boolean {
+  const reachAt = (chain: Chain, at: Vec3) => {
+    const here = stationOn(run.spec.points, chain, at);
+    let best = 0;
+    let gap = Infinity;
+    for (const fitting of run.fittings) {
+      const along = Math.abs(here - alongChain(run.spec.points, fitting.at));
+      if (along >= gap) continue;
+      gap = along;
+      best = fittingReach(project.material, run.spec.size, fitting);
+    }
+    return gap <= best + 0.35 ? best : 0;
+  };
+  const station = Math.abs(stationOn(run.spec.points, chainA, a) - stationOn(run.spec.points, chainB, b));
+  return station < reachAt(chainA, a) + reachAt(chainB, b) + 0.5;
+}
+
 export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
   const crossings: Crossing[] = [];
   const chains = mergedChains(built);
@@ -988,11 +1027,13 @@ export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
       const runB = byId.get(b.runId);
       if (!runA || !runB) continue;
       if (same && inTrapBody(project, runA, prox.pointA) && inTrapBody(project, runA, prox.pointB)) continue;
-      // The P-trap's own U is one fitting. Its developed length is the seal plus the spread, not a second pipe.
+      // Two hubs on one short fitting leg are the same turn, not a second pipe.
+      // A run that leaves and comes back is farther along the pipe than those hubs reach.
+      if (same && sameFittingLeg(project, runA, a, b, prox.pointA, prox.pointB)) continue;
+      // The trap's own U is one fitting. A run that leaves and comes back is longer than this along the pipe.
       if (
         same &&
-        Math.abs(stationOn(runA.spec.points, a, prox.pointA) - stationOn(runA.spec.points, b, prox.pointB)) <
-          (a.size >= 2 ? 8 : 6)
+        Math.abs(stationOn(runA.spec.points, a, prox.pointA) - stationOn(runA.spec.points, b, prox.pointB)) < (a.size >= 2 ? 8 : 6)
       ) {
         continue;
       }
