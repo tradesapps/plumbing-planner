@@ -46,7 +46,14 @@ export function jobFormHtml(job: JobInput): string {
     ${section(
       "job",
       job,
-      `<label><span>Name</span><input data-field="name" type="text" /></label>`,
+      `<label><span>Name</span><input data-field="name" type="text" /></label>
+      <label><span>Router</span>
+        <select data-field="router">
+          <option value="classic">Classic</option>
+          <option value="lane">Lane</option>
+        </select>
+      </label>
+      <p class="note">Classic is the router this planner shipped with. Lane searches stud bays, the drop through the plate, and joist bays. It stays off until you pick it.</p>`,
     )}
     ${section(
       "wall",
@@ -283,6 +290,7 @@ function fixtureCard(fixture: FixtureInput, fixtures: FixtureInput[]): string {
 
 export function fillJobForm(root: HTMLElement, job: JobInput): void {
   setText(root, "name", job.name);
+  setText(root, "router", job.router === "lane" ? "lane" : "classic");
   for (const field of FEET_FIELDS) setText(root, field, job[field]);
   setText(root, "studKind", job.studKind);
   setText(root, "studSpacingIn", String(job.studSpacingIn));
@@ -368,6 +376,7 @@ export function readJobForm(root: HTMLElement): JobInput {
   }
   return {
     name: text("name"),
+    router: text("router") === "lane" ? "lane" : "classic",
     wallLength: text("wallLength"),
     studKind: text("studKind") as JobInput["studKind"],
     studSpacingIn: Number(text("studSpacingIn")),

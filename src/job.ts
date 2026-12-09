@@ -2,6 +2,7 @@ import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { fromJoistIn, resolveObstacles, type ObstacleInput } from "./obstacles";
 import { PIPE_OD } from "./data/fittings";
 import { applyTopology, designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
+import { routeLane } from "./lane/router";
 import { clearPipeClashes, pinExisting, searchMoves } from "./moves";
 import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
@@ -163,6 +164,11 @@ export interface JobInput {
   slopeInPerFt: number;
   /** Null turns autosave off. */
   autosaveSeconds: number | null;
+  /**
+   * classic keeps today's router. lane runs the lane graph beside it.
+   * Omitted means classic, which stays the default until the lane router wins.
+   */
+  router?: "classic" | "lane";
 }
 
 /** A routed run saved back into the job. The points stay, and the router plans around them. */
@@ -513,6 +519,33 @@ export function buildJobProject(job: JobInput): JobBuild {
       shareWith: parsed.fixture.shareRiser ?? "auto",
       flexIn: fixtureFlex(parsed.fixture),
     });
+  }
+  if (job.router === "lane") {
+    applyFrozen(project, job.frozenRuns ?? []);
+    const lane = routeLane(
+      project,
+      [...inputs.values()].map((input) => ({
+        fixtureId: input.fixtureId,
+        name: input.name,
+        kind: input.kind,
+        outlet: input.outlet,
+        at: input.at,
+        floodRimIn: input.floodRimIn,
+        drainSize: input.drainSize,
+        ventSize: input.ventSize,
+        allowJoist: input.allowJoist,
+      })),
+    );
+    const keep = new Set(["main-drain", "air-stack", ...(job.frozenRuns ?? []).map((item) => item.id)]);
+    project.runs = project.runs.filter((run) => keep.has(run.id));
+    project.runs.push(...lane.runs);
+    project.fixtures = lane.fixtures;
+    project.guides = lane.guides;
+    project.routeMoves = lane.moves;
+    project.lane = lane.report;
+    project.markers = lane.markers;
+    routeProblems.push(...lane.problems, ...holeLimitProblems(project));
+    return { ok: true, project, problems: routeProblems };
   }
   const grouped = new Set<string>();
   for (const group of sharedGroups([...inputs.values()])) {

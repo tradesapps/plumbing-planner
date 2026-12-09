@@ -1,0 +1,149 @@
+import { holeDiameter } from "../data/fittings";
+import type { Nominal } from "../types";
+import type { LaneEdge, LaneGraph, LaneNode } from "./graph";
+
+export interface SearchOpts {
+  service: "drain" | "vent";
+  size: Nominal;
+  holeClearance: number;
+  allowJoist: boolean;
+  allowStud: boolean;
+  /** Floor drains stay in the joist bays. Wall drains may run across the studs. */
+  allowWall: boolean;
+  penalties: Map<string, number>;
+  /** Edges a pipe already owns. A later run may end on that pipe, but it may not travel along it. */
+  occupied: Set<string>;
+  /** A dry vent may not travel horizontally below this elevation. */
+  minHorizontalY?: number;
+  extra: LaneEdge[];
+  goals: Set<string>;
+}
+
+interface Prev {
+  node: string;
+  edge: LaneEdge;
+  axis: string;
+}
+
+const LENGTH = 0.03;
+const FITTING = 6;
+const STUD = 16;
+const JOIST = 96;
+const PLATE = 3;
+
+/**
+ * Dijkstra over (node, incoming axis). A heading change is a fitting.
+ * Joist bores cost more than stud bores. An existing hole is free.
+ */
+export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): { nodes: LaneNode[]; edges: LaneEdge[]; cost: number } | null {
+  const extraOut = new Map<string, LaneEdge[]>();
+  for (const edge of opts.extra) {
+    extraOut.set(edge.a, [...(extraOut.get(edge.a) ?? []), edge]);
+    extraOut.set(edge.b, [...(extraOut.get(edge.b) ?? []), edge]);
+  }
+  const neighbors = (id: string): LaneEdge[] => [...(graph.out.get(id) ?? []), ...(extraOut.get(id) ?? [])];
+  const other = (edge: LaneEdge, id: string) => (edge.a === id ? edge.b : edge.a);
+
+  const best = new Map<string, number>();
+  const prev = new Map<string, Prev>();
+  const heap: { cost: number; key: string; node: string; axis: string }[] = [];
+  const push = (cost: number, node: string, axis: string, from?: Prev) => {
+    const key = `${node}|${axis}`;
+    const known = best.get(key);
+    if (known !== undefined && known <= cost + 1e-6) return;
+    best.set(key, cost);
+    if (from) prev.set(key, from);
+    heap.push({ cost, key, node, axis });
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heap[parent].cost <= heap[i].cost) break;
+      const swap = heap[parent];
+      heap[parent] = heap[i];
+      heap[i] = swap;
+      i = parent;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (!last || !top) return undefined;
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const left = i * 2 + 1;
+        const right = left + 1;
+        let small = i;
+        if (left < heap.length && heap[left].cost < heap[small].cost) small = left;
+        if (right < heap.length && heap[right].cost < heap[small].cost) small = right;
+        if (small === i) break;
+        const swap = heap[small];
+        heap[small] = heap[i];
+        heap[i] = swap;
+        i = small;
+      }
+    }
+    return top;
+  };
+
+  push(0, start, "-");
+  let found: { node: string; axis: string; cost: number } | undefined;
+  let guard = 0;
+  while (heap.length && guard < 20000) {
+    guard += 1;
+    const item = pop();
+    if (!item) break;
+    if (item.cost > (best.get(item.key) ?? Infinity) + 1e-6) continue;
+    if (opts.goals.has(item.node) && item.node !== start) {
+      found = item;
+      break;
+    }
+    for (const edge of neighbors(item.node)) {
+      if (edge.service !== "both" && edge.service !== opts.service) continue;
+      if (opts.occupied.has(edge.id)) continue;
+      if (!opts.allowWall) {
+        const aw = graph.nodes.get(edge.a)?.level === "wall";
+        const bw = graph.nodes.get(edge.b)?.level === "wall";
+        if (aw || bw) continue;
+      }
+      if (opts.service === "vent" && edge.axis !== "y" && opts.minHorizontalY !== undefined) {
+        const ay = graph.nodes.get(edge.a)?.y ?? 0;
+        const by = graph.nodes.get(edge.b)?.y ?? 0;
+        if (ay < opts.minHorizontalY - 0.2 || by < opts.minHorizontalY - 0.2) continue;
+      }
+      const need = holeDiameter(opts.size, opts.holeClearance);
+      const usable = edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).length;
+      const newBores = edge.joists - Math.min(edge.joists, usable);
+      if (newBores > 0 && !opts.allowJoist) continue;
+      if (edge.studs > 0 && !opts.allowStud) continue;
+      const next = other(edge, item.node);
+      if (!graph.nodes.has(next) && next !== start) {
+        if (!opts.extra.some((extra) => extra.a === next || extra.b === next)) continue;
+      }
+      let cost = item.cost + edge.length * LENGTH + (opts.penalties.get(edge.id) ?? 0);
+      if (item.axis !== "-" && item.axis !== edge.axis) cost += FITTING;
+      cost += edge.studs * STUD;
+      cost += Math.max(0, newBores) * JOIST;
+      if (edge.kind === "drop") cost += PLATE;
+      push(cost, next, edge.axis, { node: item.node, edge, axis: item.axis });
+    }
+  }
+  if (!found) return null;
+
+  const nodes: LaneNode[] = [];
+  const used: LaneEdge[] = [];
+  let key = `${found.node}|${found.axis}`;
+  const seen = new Set<string>();
+  while (key && !seen.has(key)) {
+    seen.add(key);
+    const nodeId = key.slice(0, key.lastIndexOf("|"));
+    const node = graph.nodes.get(nodeId);
+    if (node) nodes.push(node);
+    const step = prev.get(key);
+    if (!step) break;
+    used.push(step.edge);
+    key = `${step.node}|${step.axis}`;
+  }
+  return { nodes: nodes.reverse(), edges: used.reverse(), cost: found.cost };
+}

@@ -50,6 +50,8 @@ app.innerHTML = `
     <aside class="controls" id="controls"></aside>
     <div class="viewport" id="viewport">
       <div class="view-toolbar">
+        <button type="button" data-view="job">Iso</button>
+        <button type="button" data-view="front">Front</button>
         <button type="button" data-view="side">Side</button>
         <button type="button" data-view="room">Room</button>
         <button type="button" data-view="under">Under joists</button>
@@ -338,8 +340,9 @@ viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => 
   button.addEventListener("click", () => {
     const view = button.dataset.view;
     if (view === "joists") viewer.focusJoists();
+    else if (view === "job") viewer.focusJob();
     else if (view === "clash") viewer.focusClash(button.dataset.angle === "side" ? "side" : "front");
-    else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
+    else if (view === "room" || view === "under" || view === "side" || view === "front") viewer.setPreset(view);
   });
 });
 
@@ -433,6 +436,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   const layers = Number(params.get("layers"));
   if (Number.isFinite(layers) && layers >= 1) job.subfloorLayers = Math.round(layers);
   if (params.get("catalog") === "1") job.catalogFittings = true;
+  applyRouterQuery(job);
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
   const loadedJob = openJob(job);
@@ -471,7 +475,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
     else if (view === "joists") viewer.focusJoists();
     else if (view === "spot") viewer.focusSpot();
     else if (view === "clash") viewer.focusClash(params.get("angle") === "side" ? "side" : "front");
-    else if (view === "room" || view === "under" || view === "side") viewer.setPreset(view);
+    else if (view === "room" || view === "under" || view === "side" || view === "front") viewer.setPreset(view);
     if (tab) panel.setTab(tab);
   };
   applyView();
@@ -507,8 +511,14 @@ function blankHole(existing: ExistingHoleInput[]): ExistingHoleInput {
   return { id, member: "joist", which: "1", x: "4", y: "1", z: "-0.5", diameter: "2.5", open: true };
 }
 
+function applyRouterQuery(input: JobInput): void {
+  const router = new URLSearchParams(location.search).get("router");
+  if (router === "lane" || router === "classic") input.router = router;
+}
+
 function adopt(save: PlannerSave): void {
   job = save.job;
+  applyRouterQuery(job);
   mode = save.mode;
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);

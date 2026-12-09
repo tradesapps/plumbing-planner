@@ -246,6 +246,11 @@ export interface PlannerConstraints {
   /** Fur the wall just enough for a pipe that does not fit the stud cavity. */
   allowBumpOut: boolean;
   /**
+   * Clear gap from the outside of a vertical pipe to the stud face beside it.
+   * The lane router places bay stations at least this far off the stud. Omitted means 1".
+   */
+  minPipeToStudClearanceIn?: number;
+  /**
    * Bottom of a horizontal hole through a stud or the bottom plate, measured
    * above the top of the bottom plate. Never below 1".
    */
@@ -401,6 +406,20 @@ export interface Project {
   };
   trapMargins?: TrapMargin[];
   layout?: LayoutFacts;
+  /** What the lane router did on this project. Absent when the classic router ran. */
+  lane?: LaneReport;
+}
+
+/** How the lane router reached this layout. The classic router leaves this off the project. */
+export interface LaneReport {
+  iterations: number;
+  ripups: string[];
+  /** Existing hole ids the drains actually passed through. */
+  holes: string[];
+  ties: { name: string; heightIn: number; bay: string }[];
+  wyes: { host: string; branch: string; x: number; y: number; z: number }[];
+  /** Constraints the height solver could not meet, used as the rip-up signal. */
+  broken: string[];
 }
 
 export type DirClass = "H-V" | "V-H" | "H-H" | "V-V";

@@ -273,7 +273,7 @@ export class Viewer {
     this.controls.update();
   }
 
-  setPreset(preset: "room" | "under" | "side"): void {
+  setPreset(preset: "room" | "under" | "side" | "front"): void {
     this.focusId = null;
     this.focusMode = null;
     this.hideLabels = false;
@@ -296,6 +296,10 @@ export class Viewer {
         this.camera.position.set(cx, cy - span * 0.15, -span * 0.62);
         this.controls.target.set(cx, cy, -8);
       }
+    } else if (preset === "front") {
+      // Stand in the room and look back at the wall. Three.js Y is plan depth and Z is height.
+      this.camera.position.set(cx, Math.max(cy, 48) + span * 0.35, span * 0.42);
+      this.controls.target.set(cx, 4, span * 0.18);
     } else {
       this.camera.position.set(-span * 0.15, minY - span * 0.9, span * 0.42);
       this.controls.target.set(cx, cy * 0.45, 16);
