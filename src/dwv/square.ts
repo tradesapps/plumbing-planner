@@ -1,9 +1,27 @@
-import { buildMembers, perpAxis } from "../framing";
+import { PIPE_OD } from "../data/fittings";
+import { buildMembers, joistThickness, perpAxis } from "../framing";
 import { dist, segmentBox, type SegmentHit } from "../geom";
-import type { Box, Member, Project, RunSpec, Vec3 } from "../types";
+import type { Box, ExistingHole, Member, Nominal, Project, RunSpec, Vec3 } from "../types";
 
 /** A drilled hole may lean this far off the member and still count as square. 1/4 in/ft is about 1.2°. */
 export const SQUARE_TOLERANCE_DEG = 2;
+
+/**
+ * Search cost of one off-axis bore. It is not a weight: a perturbed set must not
+ * make an angled hole cheaper than a square route that already exists.
+ * The floor beats a new joist bore plus several fittings. The rest scales with the angle.
+ */
+export function skewCost(skewDeg: number): number {
+  if (skewDeg <= SQUARE_TOLERANCE_DEG) return 0;
+  const excess = skewDeg - SQUARE_TOLERANCE_DEG;
+  return 240 + excess * excess * 0.5;
+}
+
+/** Opening along the member: the round OD stretched by the skew, plus the hole tolerance. */
+export function elongatedHoleIn(od: number, skewDeg: number, clearanceIn: number): number {
+  const rad = (Math.min(Math.abs(skewDeg), 89) * Math.PI) / 180;
+  return od / Math.max(Math.cos(rad), 0.05) + clearanceIn;
+}
 
 /** Centerline a 45° elbow needs, and a long-sweep 90°. Matches the router's bend legs. */
 const BEND_45_IN = 1.55;
@@ -19,6 +37,8 @@ export interface SquareCrossing {
   reason: "angle" | "bend";
   /** Index of the segment's end point in the polyline. */
   segmentIndex: number;
+  /** Point on the chord used to match an existing hole. */
+  at: Vec3;
 }
 
 export interface SquareNote {
@@ -104,11 +124,11 @@ export function crossings(project: Project, points: Vec3[], members = buildMembe
       if (through) {
         const skewDeg = skewFromAxis(dir, through);
         if (skewDeg > SQUARE_TOLERANCE_DEG) {
-          found.push({ member, axis: through, skewDeg, reason: "angle", segmentIndex: index });
+          found.push({ member, axis: through, skewDeg, reason: "angle", segmentIndex: index, at: hit.mid });
           continue;
         }
         if (bendInBore(points, index, member, through, clearance)) {
-          found.push({ member, axis: through, skewDeg, reason: "bend", segmentIndex: index });
+          found.push({ member, axis: through, skewDeg, reason: "bend", segmentIndex: index, at: hit.mid });
         }
         continue;
       }
@@ -117,8 +137,10 @@ export function crossings(project: Project, points: Vec3[], members = buildMembe
       if (!enter || !exit || enter === exit) continue;
       if (!axes.includes(enter) && !axes.includes(exit)) continue;
       const axis = axes.slice().sort((p, q) => skewFromAxis(dir, p) - skewFromAxis(dir, q))[0];
+      const travel = Math.abs(hit.exit[axis] - hit.enter[axis]);
+      if (travel < 0.35) continue;
       const skewDeg = skewFromAxis(dir, axis);
-      if (skewDeg > SQUARE_TOLERANCE_DEG) found.push({ member, axis, skewDeg, reason: "angle", segmentIndex: index });
+      if (skewDeg > SQUARE_TOLERANCE_DEG) found.push({ member, axis, skewDeg, reason: "angle", segmentIndex: index, at: hit.mid });
     }
   }
   return found;
@@ -148,12 +170,16 @@ function bendInBore(points: Vec3[], index: number, member: Member, axis: Axis, c
 }
 
 /**
+ * Worst plan (or 3D) skew of a thickness crossing, in degrees.
  * Search edges carry the graph's coarse elevations, so the joist check is the plan angle.
  * The finished pipe is judged in three dimensions, where 1/4 in/ft is about 1.2°.
+ * Returns 0 when every crossing is inside the tolerance.
  */
-export function segmentIsSquare(project: Project, a: Vec3, b: Vec3, members: Member[], plan = false): boolean {
-  const dir = { x: b.x - a.x, y: plan ? 0 : b.y - a.y, z: b.z - a.z };
-  if (Math.hypot(dir.x, dir.y, dir.z) < 0.2) return true;
+export function segmentSkew(project: Project, a: Vec3, b: Vec3, members: Member[], plan = false): number {
+  const full = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+  const dir = { x: full.x, y: plan ? 0 : full.y, z: full.z };
+  if (Math.hypot(dir.x, dir.y, dir.z) < 0.2) return 0;
+  let worst = 0;
   for (const member of members) {
     const axes = drillAxes(project, member);
     if (!axes.length) continue;
@@ -161,14 +187,68 @@ export function segmentIsSquare(project: Project, a: Vec3, b: Vec3, members: Mem
     if (!hit) continue;
     const through = axes.find((axis) => crossesThickness(hit, member.box, axis));
     if (!through) continue;
-    const sample = through === "y" || !plan ? dir : { x: b.x - a.x, y: 0, z: b.z - a.z };
-    if (skewFromAxis(sample, through) > SQUARE_TOLERANCE_DEG) return false;
+    const sample = through === "y" || !plan ? full : dir;
+    worst = Math.max(worst, skewFromAxis(sample, through));
   }
-  return true;
+  return worst > SQUARE_TOLERANCE_DEG ? worst : 0;
+}
+
+export function segmentIsSquare(project: Project, a: Vec3, b: Vec3, members: Member[], plan = false): boolean {
+  return segmentSkew(project, a, b, members, plan) === 0;
+}
+
+/** IRC bore limit the elongated opening is checked against. Engineered joists follow the manufacturer, not the 1/3 rule. */
+export function boreLimitIn(member: Member): number {
+  if (member.kind === "joist") return member.engineered ? Number.POSITIVE_INFINITY : member.depthIn / 3;
+  if (member.kind === "stud" || member.kind === "blocking") return member.depthIn * 0.6;
+  if (member.kind === "plate") return member.depthIn;
+  return Number.POSITIVE_INFINITY;
+}
+
+export interface OpeningFit {
+  effectiveIn: number;
+  fits: boolean;
+  detail: string;
+}
+
+function holeOnMember(project: Project, hole: ExistingHole, member: Member, at: Vec3): boolean {
+  const kind = member.id === "plate-bottom" ? "bottom-plate" : member.id.startsWith("plate-top") ? "top-plate" : member.kind === "subfloor" ? "subfloor" : member.kind;
+  if (hole.member !== kind) return false;
+  if (member.kind === "joist") {
+    const along = project.floor.runAxis;
+    const perp = perpAxis(along);
+    if (Math.abs(at.y - hole.center.y) > 0.5) return false;
+    if (Math.abs(at[along] - hole.center[along]) > 0.5) return false;
+    return Math.abs(at[perp] - hole.center[perp]) <= joistThickness(project.floor) / 2 + 0.4;
+  }
+  return dist(hole.center, at) <= hole.diameterIn / 2 + 0.2;
+}
+
+/** The elongated opening against the existing hole, when one is there, and against the bore limit. */
+export function openingFit(project: Project, member: Member, skewDeg: number, size: Nominal, at: Vec3): OpeningFit {
+  const effective = elongatedHoleIn(PIPE_OD[size], skewDeg, project.holeClearanceIn);
+  const existing = (project.existingHoles ?? []).find((hole) => holeOnMember(project, hole, member, at));
+  const limit = boreLimitIn(member);
+  const bits: string[] = [];
+  let fits = true;
+  if (existing && effective > existing.diameterIn + 1e-6) {
+    fits = false;
+    bits.push(`needs ${effective.toFixed(2)}" along the member and ${existing.id} is ${existing.diameterIn.toFixed(2)}"`);
+  } else if (existing) {
+    bits.push(`${effective.toFixed(2)}" fits ${existing.id} (${existing.diameterIn.toFixed(2)}")`);
+  }
+  if (Number.isFinite(limit) && effective > limit + 1e-6) {
+    fits = false;
+    bits.push(`${effective.toFixed(2)}" exceeds the ${limit.toFixed(2)}" bore limit`);
+  } else if (!existing && Number.isFinite(limit)) {
+    bits.push(`${effective.toFixed(2)}" is inside the ${limit.toFixed(2)}" bore limit`);
+  }
+  return { effectiveIn: effective, fits, detail: bits.join("; ") || `${effective.toFixed(2)}" opening` };
 }
 
 export function offAxisPenetrations(project: Project): string[] {
   const members = buildMembers(project);
+  const notes = project.routeChoices?.square ?? [];
   const lines: string[] = [];
   for (const run of project.runs) {
     if (run.existing) continue;
@@ -178,7 +258,11 @@ export function offAxisPenetrations(project: Project): string[] {
       const key = `${run.id}:${hit.member.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      lines.push(`${run.name} crosses ${hit.member.label} ${hit.skewDeg.toFixed(0)}° off square`);
+      const fit = openingFit(project, hit.member, hit.skewDeg, run.size, hit.at);
+      const why = notes.find((note) => note.includes(run.name) && note.includes(hit.member.label) && note.includes("keeps an angled bore"));
+      const alternative = why ?? `${run.name} keeps an angled bore at ${hit.member.label}: no square route was left in the graph.`;
+      const verdict = fit.fits ? "fits" : "does not fit";
+      lines.push(`${run.name} @ ${hit.member.label} ${hit.skewDeg.toFixed(0)}° off square. The opening ${verdict}: ${fit.detail}. Square alternative: ${alternative}`);
     }
   }
   return lines;
@@ -275,18 +359,27 @@ function gradeBetween(points: Vec3[], y0: number, y1: number): void {
   }
 }
 
+type JogMiss = "short" | "roll" | "miss";
+
+function tightDetail(run: RunSpec, hit: SquareCrossing, why: JogMiss): string {
+  const where = `${run.name} keeps an angled bore at ${hit.member.label}`;
+  if (why === "roll") return `${where}: a square jog would flatten the rolled branch.`;
+  if (why === "miss") return `${where}: the square jog still meets the member.`;
+  return `${where}: the bay is shorter than the elbow, so the square jog does not fit.`;
+}
+
 /**
  * Replace one angled crossing with a square bore.
- * The elbows land in the bays. Returns false when the bay is shorter than the elbow.
+ * The elbows land in the bays. A miss leaves the angled pipe in place.
  */
-function tryJog(project: Project, run: RunSpec, hit: SquareCrossing, points: Vec3[]): boolean {
+function tryJog(project: Project, run: RunSpec, hit: SquareCrossing, points: Vec3[]): true | JogMiss {
   const index = hit.segmentIndex;
   const a = points[index - 1];
   const b = points[index];
-  if (!a || !b) return false;
+  if (!a || !b) return "miss";
   const axis = hit.axis;
   const span = b[axis] - a[axis];
-  if (Math.abs(span) < 0.3) return false;
+  if (Math.abs(span) < 0.3) return "short";
   const dir = Math.sign(span) || 1;
   const clearance = Math.max(project.pipeClearanceIn, 0.25);
   const near = dir > 0 ? hit.member.box.min[axis] : hit.member.box.max[axis];
@@ -294,9 +387,9 @@ function tryJog(project: Project, run: RunSpec, hit: SquareCrossing, points: Vec
   const p0at = near - dir * clearance;
   const p1at = far + dir * clearance;
   const between = (at: number) => (at - a[axis]) * (b[axis] - at) >= -0.05;
-  if (!between(p0at) || !between(p1at)) return false;
+  if (!between(p0at) || !between(p1at)) return "short";
   const chord = segmentBox(a, b, hit.member.box);
-  if (!chord) return false;
+  if (!chord) return "miss";
   const anchor = holeAnchor(project, hit.member, chord.mid) ?? chord.mid;
   const yAt = (at: number) => a.y + ((b.y - a.y) * (at - a[axis])) / span;
   const p0: Vec3 = { x: anchor.x, y: axis === "y" ? p0at : yAt(p0at), z: anchor.z };
@@ -305,7 +398,8 @@ function tryJog(project: Project, run: RunSpec, hit: SquareCrossing, points: Vec
   p1[axis] = p1at;
   if (axis !== "y") {
     const boreLen = Math.abs(p1at - p0at);
-    const maxDy = Math.tan((SQUARE_TOLERANCE_DEG * Math.PI) / 180) * boreLen;
+    // Stay inside the tolerance. Clamping to the limit itself rounds back over 2°.
+    const maxDy = Math.tan(((SQUARE_TOLERANCE_DEG - 0.05) * Math.PI) / 180) * boreLen;
     const dy = p1.y - p0.y;
     if (Math.abs(dy) > maxDy) {
       const sign = Math.sign(dy) || -1;
@@ -317,26 +411,28 @@ function tryJog(project: Project, run: RunSpec, hit: SquareCrossing, points: Vec
   const incoming = leadIn(a, p0, axis);
   const outgoing = leadOut(p1, b, axis);
   const body = dedupe([a, ...incoming, p1, ...outgoing]);
-  if (body.length < 2 || dist(body[0], a) > 0.05 || dist(body[body.length - 1], b) > 0.05) return false;
+  if (body.length < 2 || dist(body[0], a) > 0.05 || dist(body[body.length - 1], b) > 0.05) return "short";
   if (axis !== "y") {
     const at0 = body.findIndex((point) => dist(point, p0) < 0.15);
     const at1 = body.findIndex((point) => dist(point, p1) < 0.15);
-    if (at0 < 0 || at1 < at0) return false;
+    if (at0 < 0 || at1 < at0) return "short";
     gradeBetween(body.slice(0, at0 + 1), a.y, p0.y);
     body[at0].y = p0.y;
     body[at1].y = p1.y;
     gradeBetween(body.slice(at1), p1.y, b.y);
   }
-  if (run.service === "drain" && index === points.length - 1 && elevation(a, b) >= 22 && Math.abs(elevation(body[body.length - 2], body[body.length - 1]) - elevation(a, b)) > 6) {
-    return false;
+  const shaped = dedupe(body);
+  if (shaped.length < 2 || dist(shaped[0], a) > 0.05 || dist(shaped[shaped.length - 1], b) > 0.05) return "short";
+  if (run.service === "drain" && index === points.length - 1 && elevation(a, b) >= 22 && Math.abs(elevation(shaped[shaped.length - 2], shaped[shaped.length - 1]) - elevation(a, b)) > 6) {
+    return "roll";
   }
   const prev = index > 1 ? points[index - 2] : undefined;
   const next = index + 1 < points.length ? points[index + 1] : undefined;
-  const check = dedupe([...(prev ? [prev] : []), ...body, ...(next ? [next] : [])]);
-  if (!fitsElbows(check)) return false;
-  const still = crossings(project, body, [hit.member]).some((item) => item.reason === "angle");
-  if (still) return false;
-  points.splice(index - 1, 2, ...body);
+  const check = dedupe([...(prev ? [prev] : []), ...shaped, ...(next ? [next] : [])]);
+  if (!fitsElbows(check)) return "short";
+  const still = crossings(project, shaped, [hit.member]).some((item) => item.reason === "angle");
+  if (still) return "miss";
+  points.splice(index - 1, 2, ...shaped);
   return true;
 }
 
@@ -422,14 +518,15 @@ export function squareRuns(project: Project): SquareNote[] {
       const hit = crossings(project, run.points, members).find((item) => item.reason === "angle" && !stuck.has(`${item.segmentIndex}:${item.member.id}`));
       if (!hit) break;
       const key = `${hit.segmentIndex}:${hit.member.id}`;
-      if (!tryJog(project, run, hit, run.points)) {
+      const jog = tryJog(project, run, hit, run.points);
+      if (jog !== true) {
         stuck.add(key);
         notes.push({
           kind: "tight",
           runId: run.id,
           runName: run.name,
           member: hit.member.label,
-          detail: `${run.name} would cross ${hit.member.label} ${hit.skewDeg.toFixed(0)}° off square, and the bay is too short for the elbow to sit outside the bore.`,
+          detail: tightDetail(run, hit, jog),
         });
         continue;
       }

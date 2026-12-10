@@ -22,14 +22,23 @@ if (process.argv.includes("--weights")) {
   console.log(formatWeightTable(weighed.rows, weighed.flips));
   const lane = weighed.rows.find((row) => row.variant === "thomas" && row.router === "lane" && row.set === "base");
   const lowRolls = weighed.rows.some((row) => row.lowRolls.length > 0);
-  const skews = weighed.rows.some((row) => row.skews.length > 0);
-  if ((lane && lane.red > 0) || weighed.flips.length > 0 || lowRolls || skews) process.exitCode = 1;
+  const skewId = (line: string) => line.replace(/\s+\d+°[\s\S]*$/, "");
+  const baseSkew = new Map<string, Set<string>>();
+  for (const row of weighed.rows) {
+    if (row.set !== "base") continue;
+    baseSkew.set(`${row.variant}:${row.router}`, new Set(row.skews.map(skewId)));
+  }
+  const gained = weighed.rows.some((row) => {
+    if (row.set === "base") return false;
+    const base = baseSkew.get(`${row.variant}:${row.router}`) ?? new Set<string>();
+    return row.skews.some((line) => !base.has(skewId(line)));
+  });
+  if ((lane && lane.red > 0) || weighed.flips.length > 0 || lowRolls || gained) process.exitCode = 1;
 } else {
   const rows: CheckRow[] = checkCases(cases);
   console.log(formatTable(rows));
   const squared = rows.filter((row) => row.square.length);
   console.log(squared.length ? `\nsquare bores:\n${squared.map((row) => `  ${row.variant} ${row.router}: ${row.square.join(" | ")}`).join("\n")}` : "\nsquare bores: no extra fittings");
-  if (rows.some((row) => row.failures.includes("structural.square-penetration"))) process.exitCode = 1;
   if (process.argv.includes("--dump")) {
     const lane = structuredClone(job);
     lane.router = "lane";

@@ -1,5 +1,5 @@
 import { wallTopIn } from "../framing";
-import { crossings, SQUARE_TOLERANCE_DEG } from "./square";
+import { crossings, openingFit, SQUARE_TOLERANCE_DEG } from "./square";
 import { dist, segmentProximity } from "../geom";
 import { pointAlong } from "../route";
 import { dfuFor, evaluateRules, UPC_703_2, UPC_TRAP_ARM } from "../rules";
@@ -619,15 +619,16 @@ function squarePenetration(project: Project): GraphHit[] {
       const key = `${run.id}:${crossing.member.id}:${crossing.reason}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      const fit = crossing.reason === "angle" ? openingFit(project, crossing.member, crossing.skewDeg, run.size, crossing.at) : undefined;
       const where =
         crossing.reason === "bend"
           ? `the bend is inside the bore at ${crossing.member.label}. The straight run has to be the member thickness plus clearance, so the fitting sits in the bay`
-          : `it crosses ${crossing.member.label} ${crossing.skewDeg.toFixed(0)}° off square. A hole is drilled at 90° to the member, within ${SQUARE_TOLERANCE_DEG}°`;
+          : `it crosses ${crossing.member.label} ${crossing.skewDeg.toFixed(0)}° off square. The opening along the member is ${fit?.effectiveIn.toFixed(2)}" (OD/cos plus ${project.holeClearanceIn.toFixed(3)}" tolerance). ${fit?.detail}`;
       hits.push(
         hit({
           ruleId: "structural.square-penetration",
           title: "Square penetration",
-          status: "red",
+          status: fit && !fit.fits ? "red" : "amber",
           classic: false,
           section: "IRC R502.8 / R602.6",
           explanation: `${run.name}: ${where}.`,

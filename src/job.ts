@@ -551,7 +551,7 @@ export function buildJobProject(job: JobInput): JobBuild {
     project.lane = lane.report;
     project.markers = lane.markers;
     routeProblems.push(...lane.problems, ...holeLimitProblems(project));
-    enforceSquare(project, routeProblems);
+    enforceSquare(project);
     return { ok: true, project, problems: routeProblems };
   }
   const grouped = new Set<string>();
@@ -841,38 +841,20 @@ export function buildJobProject(job: JobInput): JobBuild {
     });
   }
   enforceDrainRolls(project, searched);
-  enforceSquare(project, searched);
+  enforceSquare(project);
   refreshCleanout(project);
   return { ok: true, project, problems: searched };
 }
 
 /**
- * A hole through a joist, stud, or plate is square to that member.
- * When the bay can hold the elbows, the bend moves out of the bore. When it cannot, the run is dropped.
+ * When the bay can hold the elbows, the crossing is rebuilt square.
+ * An angled bore the bay cannot square stays, and the rule prices it.
  */
-function enforceSquare(project: Project, problems: PlannerProblem[]): void {
+function enforceSquare(project: Project): void {
   const notes = squareRuns(project);
-  const members = buildMembers(project);
-  const dropped = new Set<string>();
-  for (const run of [...project.runs]) {
-    if (run.existing || run.id === "main-drain" || run.id === "air-stack") continue;
-    const bad = crossings(project, run.points, members).filter((item) => item.reason === "angle");
-    if (!bad.length) continue;
-    const hit = bad[0];
-    project.runs = project.runs.filter((item) => item.id !== run.id);
-    dropped.add(run.id);
-    const fixture = project.fixtures.find((item) => item.drainRunId === run.id || item.ventRunId === run.id);
-    const name = fixture?.name ?? run.name;
-    const message = `${name} has no valid route. The pipe would cross ${hit.member.label} ${hit.skewDeg.toFixed(0)}° off square, and the bay is too short for the bend to sit outside the bore.`;
-    problems.push({ id: `${run.id}:square`, severity: "fail", fixtureId: fixture?.id, sectionId: "fixtures", message });
-    if (fixture && run.service === "drain" && project.lane) {
-      project.lane.broken = [...project.lane.broken, message];
-      project.markers = [...(project.markers ?? []), { fixtureId: fixture.id, at: run.points[0] ?? { x: 0, y: 0, z: 0 } }];
-    }
-  }
   project.routeChoices = {
     ...project.routeChoices,
-    square: notes.filter((note) => note.kind === "tight" || !dropped.has(note.runId)).map(formatSquareNote),
+    square: notes.map(formatSquareNote),
   };
 }
 

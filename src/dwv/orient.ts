@@ -100,17 +100,38 @@ export function commitEntryRoll(points: Vec3[], ceilingY: number, holes: Vec3[] 
     points.length = 0;
     points.push(...held.map((point) => ({ ...point })));
   };
-  const fits = (pitched: Pitch | undefined) => Boolean(pitched) && pitched!.rollDeg >= MIN_DRAIN_ROLL && (!accept || accept(points));
+  const legal = (pitched: Pitch | undefined) => Boolean(pitched) && pitched!.rollDeg >= MIN_DRAIN_ROLL;
+  const snapshot = () => points.map((point) => ({ ...point }));
+  const apply = (saved: Vec3[]) => {
+    points.length = 0;
+    points.push(...saved.map((point) => ({ ...point })));
+  };
   let pitched = pitchEntry(points, ceilingY, holes, 45);
-  if (!fits(pitched)) {
-    restore();
-    pitched = pitchEntry(points, ceilingY, holes, 22.5);
+  const steepPoints = snapshot();
+  const steepOk = legal(pitched);
+  const steepSquare = steepOk && (!accept || accept(points));
+  if (steepSquare && pitched) return pitched;
+  restore();
+  const shallow = pitchEntry(points, ceilingY, holes, 22.5);
+  const shallowPoints = snapshot();
+  const shallowOk = legal(shallow);
+  const shallowSquare = shallowOk && (!accept || accept(points));
+  if (shallowSquare && shallow) {
+    if (steepOk && !steepSquare) {
+      return { ...shallow, why: shallow.why ?? "A 45° roll would cross framing off square, so the branch is rolled 22.5° in the bay." };
+    }
+    return shallow;
   }
-  if (!fits(pitched)) {
-    restore();
-    return undefined;
+  if (steepOk && pitched) {
+    apply(steepPoints);
+    return pitched;
   }
-  return pitched;
+  if (shallowOk && shallow) {
+    apply(shallowPoints);
+    return shallow;
+  }
+  restore();
+  return undefined;
 }
 
 export function pitchEntry(points: Vec3[], ceilingY: number, holes: Vec3[] = [], prefer: 45 | 22.5 = 45): Pitch | undefined {

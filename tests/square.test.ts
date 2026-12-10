@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
 import { evaluateDwv } from "../src/dwv/rules";
-import { crossings, skewFromAxis, SQUARE_TOLERANCE_DEG, squareRuns } from "../src/dwv/square";
+import { boreLimitIn, crossings, elongatedHoleIn, openingFit, skewCost, skewFromAxis, SQUARE_TOLERANCE_DEG, squareRuns } from "../src/dwv/square";
+import { PIPE_OD } from "../src/data/fittings";
 import { buildMembers } from "../src/framing";
 import { v } from "../src/geom";
 import { buildJobProject, type JobInput } from "../src/job";
@@ -17,6 +18,16 @@ function project() {
 }
 
 describe("square penetrations", () => {
+  it("prices an angle and stretches the hole by 1/cos", () => {
+    expect(skewCost(SQUARE_TOLERANCE_DEG)).toBe(0);
+    expect(skewCost(45)).toBeGreaterThan(skewCost(8));
+    expect(skewCost(8)).toBeGreaterThan(200);
+    const od = PIPE_OD[2];
+    const clearance = 0.125;
+    expect(elongatedHoleIn(od, 0, clearance)).toBeCloseTo(od + clearance, 5);
+    expect(elongatedHoleIn(od, 60, clearance)).toBeCloseTo(od / 0.5 + clearance, 2);
+  });
+
   it("flags a diagonal through joist 4 and accepts the 1/4 in/ft grade", () => {
     const routed = project();
     const joist = buildMembers(routed).find((member) => member.id === "joist-4");
@@ -39,7 +50,7 @@ describe("square penetrations", () => {
     expect(bend?.reason).toBe("bend");
   });
 
-  it("is red on a synthetic diagonal and pass on the routed bathroom", () => {
+  it("is red when the elongated hole does not fit, amber when it does, and pass on a square bathroom", () => {
     const routed = project();
     const pass = evaluateDwv(routed, analyze(routed)).hits.find((hit) => hit.ruleId === "structural.square-penetration");
     expect(pass?.status).toBe("pass");
@@ -60,6 +71,25 @@ describe("square penetrations", () => {
     const red = evaluateDwv(copy, analyze(copy)).hits.find((hit) => hit.ruleId === "structural.square-penetration" && hit.status === "red");
     expect(red?.explanation).toMatch(/joist 4/);
     expect(red?.explanation).toMatch(/off square/);
+    expect(red?.explanation).toMatch(/does not fit|exceeds|needs/);
+
+    const mild = structuredClone(routed);
+    const lean = 24 * Math.tan((4 * Math.PI) / 180);
+    mild.runs.push({
+      id: "mild",
+      name: "tub drain",
+      service: "drain",
+      size: 2,
+      points: [v(mid - 12, -5.25, 18), v(mid + 12, -5.4, 18 + lean)],
+    });
+    const crossing = crossings(mild, mild.runs.find((run) => run.id === "mild")?.points ?? []).find((hit) => hit.member.id === "joist-4");
+    expect(crossing?.reason).toBe("angle");
+    const fit = openingFit(mild, joist, crossing?.skewDeg ?? 0, 2, crossing?.at ?? v(mid, -5.25, 18));
+    expect(fit.effectiveIn).toBeLessThan(boreLimitIn(joist));
+    expect(fit.fits).toBe(true);
+    const amber = evaluateDwv(mild, analyze(mild)).hits.find((hit) => hit.ruleId === "structural.square-penetration" && hit.nodeIds.includes("mild"));
+    expect(amber?.status).toBe("amber");
+    expect(amber?.explanation).toMatch(/off square/);
   });
 
   it("moves the bend into the bay when the bay can hold the elbow", () => {
