@@ -475,6 +475,34 @@ function routeDrain(
   };
 }
 
+/**
+ * The vent leaves the trap arm, at the top of the drop, and rises from there.
+ * Joining the low drain at its own level is a flat takeoff.
+ */
+function raiseTakeoff(fixture: LaneFixture, drain: Placed, points: Vec3[]): Vec3[] {
+  if (fixture.outlet !== "wall" || points.length < 2) return points;
+  const outletY = fixture.kind === "clothes-washer" ? fixture.floodRimIn : fixture.at.y;
+  let tee = drain.points[0];
+  for (const point of drain.points) {
+    if (point.y < outletY - 1.2) break;
+    tee = point;
+  }
+  if (tee.y + 1 < outletY) return points;
+  const minY = Math.max(fixture.floodRimIn + 6, tee.y);
+  let cut = points.length - 1;
+  for (let i = 0; i < points.length; i++) {
+    if (points[i].y + 0.3 >= minY) {
+      cut = i;
+      break;
+    }
+  }
+  const rest = points.slice(cut);
+  const head: Vec3[] = [v(tee.x, tee.y, tee.z), v(tee.x, minY, tee.z)];
+  const next = rest[0];
+  if (next && Math.hypot(next.x - tee.x, next.z - tee.z) > 0.6) head.push(v(next.x, Math.max(next.y, minY), next.z));
+  return fillet(clean([...head, ...rest]), true);
+}
+
 function routeVent(
   project: Project,
   graph: LaneGraph,
@@ -576,7 +604,7 @@ function routeVent(
       }
     }
   }
-  const points = fillet(clean(ventDrafts.map((point) => v(point.x, point.y, point.z))), true);
+  const points = raiseTakeoff(fixture, drain, fillet(clean(ventDrafts.map((point) => v(point.x, point.y, point.z))), true));
   if (points.length < 2) return null;
   const armBodies = arm ? pipeBodies([arm]) : [];
   const conflict =
@@ -747,7 +775,9 @@ function stub(project: Project, fixture: LaneFixture, drafts: Draft[]): Draft[] 
     return [drop, ...drafts];
   }
   const face = project.wall.faceIn + wallThickness(project.wall);
-  const roomZ = face + PIPE_OD[fixture.drainSize] / 2 + 0.25;
+  // The into-wall leg is the first trap-arm segment and the incoming leg of the turn. It has to clear both minimums.
+  let roomZ = face + PIPE_OD[fixture.drainSize] / 2 + 0.25;
+  if (Math.abs(roomZ - first.z) < 4.5) roomZ = first.z + Math.sign(roomZ - first.z || 1) * 4.5;
   const y0 = fixture.kind === "clothes-washer" ? fixture.floodRimIn : fixture.at.y;
   const lead: Draft[] = [{ x: fixture.at.x, y: y0, z: roomZ, level: "room", hole: false }];
   let x = fixture.at.x;
@@ -755,6 +785,16 @@ function stub(project: Project, fixture: LaneFixture, drafts: Draft[]): Draft[] 
   let z = roomZ;
   if (Math.abs(z - first.z) > 0.4) {
     z = first.z;
+    lead.push({ x, y, z, level: "wall", hole: false });
+  }
+  // The trap arm stays at the outlet. The drop, and the vent that leaves it, are at the end of that arm.
+  // A standpipe drops at the fixture. A lavatory runs across the bay first so the tee is off the stud.
+  const standpipe = fixture.kind === "clothes-washer";
+  if (!standpipe && Math.abs(x - first.x) > 0.4) {
+    const dir = Math.sign(first.x - x) || 1;
+    const reach = Math.max(Math.abs(first.x - x), 6);
+    x += dir * reach;
+    y -= (0.25 * reach) / 12;
     lead.push({ x, y, z, level: "wall", hole: false });
   }
   if (Math.abs(y - first.y) > 0.4) {

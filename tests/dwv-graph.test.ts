@@ -64,12 +64,16 @@ describe("DWV graph", () => {
     }
   });
 
-  it("flags the lavatory vent takeoff on the lane route and the classic parallel drain", () => {
+  it("connects the lavatory vent at the trap arm and keeps the classic parallel drain visible", () => {
     const lane = routed("lane");
     const takeoff = lane.report.hits.filter((hit) => hit.ruleId === "dwv.vent-takeoff" && hit.status === "red");
-    expect(takeoff.some((hit) => /lavatory/i.test(hit.explanation))).toBe(true);
+    expect(takeoff.some((hit) => /lavatory/i.test(hit.explanation))).toBe(false);
+    const lav = lane.project.runs.find((run) => run.id === "fixture-1-vent");
+    expect(lav?.points[0]?.y).toBeGreaterThan(20);
+    const path = lane.report.hits.find((hit) => hit.ruleId === "dwv.fixture-path" && /lavatory/i.test(hit.explanation));
+    expect(path?.status).toBe("pass");
     const classic = routed("classic");
     const floor = classic.report.hits.filter((hit) => hit.ruleId === "dwv.floor-only-main" && hit.status === "red");
-    expect(floor.length).toBeGreaterThan(0);
+    expect(floor.some((hit) => /Shared drain/.test(hit.explanation))).toBe(true);
   });
 });

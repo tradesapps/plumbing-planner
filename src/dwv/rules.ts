@@ -176,47 +176,49 @@ function oneStack(project: Project, graph: DwvGraph): GraphHit[] {
 
 function ventTakeoff(project: Project, graph: DwvGraph): GraphHit[] {
   const hits: GraphHit[] = [];
+  const seen = new Set<string>();
   for (const fixture of project.fixtures) {
     if (wetHost(project, fixture)) continue;
     const vent = project.runs.find((run) => run.id === fixture.ventRunId && run.service === "vent");
-    if (!vent || vent.points.length < 2) {
-      if (!fixture.ventRunId) continue;
-      hits.push(
-        hit({
-          ruleId: "dwv.vent-takeoff",
-          title: "Dry vent takeoff",
-          status: "red",
-          classic: false,
-          section: "UPC 905.2",
-          explanation: `${fixture.name} has no dry vent to rise from the drain.`,
-          nodeIds: [`fix:${fixture.id}`],
-        }),
-      );
-      continue;
-    }
+    if (!vent || vent.points.length < 2 || seen.has(vent.id)) continue;
+    const drain = drainUnderVent(project, vent.points[0]);
+    if (drain && drain.id !== fixture.drainRunId) continue;
+    seen.add(vent.id);
     const a = vent.points[0];
     const b = vent.points[1];
     const plan = Math.hypot(b.x - a.x, b.z - a.z);
     const rise = b.y - a.y;
     const upward = rise > 0.4 && rise + 0.15 >= plan;
-    const drain = project.runs.find((run) => run.id === fixture.drainRunId);
-    const high = highestWallPoint(drain?.points ?? [], project);
-    const belowDrain = high !== undefined && a.y + 6 < high;
+    const rim = fixture.floodRimIn + 6;
+    if (a.y + 0.3 >= rim) continue;
+    const arm = trapArmHeight(drain?.points ?? [], a);
+    const belowArm = arm !== undefined && a.y + 6 < arm;
     const flat = !upward;
     const node = graph.nodes.find((item) => item.runId === vent.id && item.kind === "pipe");
+    if (!flat && !belowArm) {
+      hits.push(
+        hit({
+          ruleId: "dwv.vent-takeoff",
+          title: "Dry vent takeoff",
+          status: "pass",
+          classic: false,
+          section: "UPC 905.2 / 905.3",
+          explanation: `${fixture.name} vent rises from the drain connection at ${a.y.toFixed(1)}" before it turns.`,
+          nodeIds: [node?.id ?? `fix:${fixture.id}`],
+        }),
+      );
+      continue;
+    }
     hits.push(
       hit({
         ruleId: "dwv.vent-takeoff",
         title: "Dry vent takeoff",
-        status: flat || belowDrain ? "red" : "pass",
+        status: "red",
         classic: false,
         section: "UPC 905.2 / 905.3",
-        explanation:
-          flat
-            ? `${fixture.name} vent leaves the drain flat, at the drain's own level. The takeoff has to be vertical or at least 45° above the drain centerline.`
-            : belowDrain
-              ? `${fixture.name} vent starts at ${a.y.toFixed(1)}", more than 6" below the drain at the wall (${high?.toFixed(1)}"). It has to connect at the trap arm and rise from there, then go 6" above the flood rim before it turns horizontal.`
-              : `${fixture.name} vent rises from the drain connection at ${a.y.toFixed(1)}" before it turns.`,
+        explanation: flat
+          ? `${fixture.name} vent leaves the drain flat, at the drain's own level. The takeoff has to be vertical or at least 45° above the drain centerline, then rise 6" above the flood rim before it turns horizontal.`
+          : `${fixture.name} vent starts at ${a.y.toFixed(1)}", more than 6" below the trap arm at ${arm?.toFixed(1)}". It has to connect there and rise, not join the drain down at the drain's own level.`,
         nodeIds: [node?.id ?? `fix:${fixture.id}`],
       }),
     );
@@ -224,16 +226,41 @@ function ventTakeoff(project: Project, graph: DwvGraph): GraphHit[] {
   return hits;
 }
 
-function highestWallPoint(points: { x: number; y: number; z: number }[], project: Project): number | undefined {
-  const face = project.wall.faceIn;
-  const thick = project.wall.studKind === "2x6" ? 5.5 : 3.5;
+/** The drain the vent actually leaves, when the takeoff sits on that pipe. */
+function drainUnderVent(project: Project, at: { x: number; y: number; z: number }) {
+  let best: Project["runs"][number] | undefined;
+  let gap = 3;
+  for (const run of project.runs) {
+    if (run.service !== "drain") continue;
+    for (let i = 1; i < run.points.length; i++) {
+      const here = pointSegmentDistance(at, run.points[i - 1], run.points[i]);
+      if (here < gap) {
+        gap = here;
+        best = run;
+      }
+    }
+  }
+  return best;
+}
+
+/** Highest drain point in the wall within 10" plan of the takeoff. That is the trap arm above this drop. */
+function trapArmHeight(points: { x: number; y: number; z: number }[], at: { x: number; y: number; z: number }): number | undefined {
   let best: number | undefined;
   for (const point of points) {
-    if (point.z < face - 0.2 || point.z > face + thick + 0.6) continue;
-    if (point.y < 2) continue;
+    if (Math.hypot(point.x - at.x, point.z - at.z) > 10) continue;
+    if (point.y < at.y + 6) continue;
     if (best === undefined || point.y > best) best = point.y;
   }
   return best;
+}
+
+function pointSegmentDistance(p: { x: number; y: number; z: number }, a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const abz = b.z - a.z;
+  const len2 = abx * abx + aby * aby + abz * abz;
+  const t = len2 < 1e-8 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / len2));
+  return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t), p.z - (a.z + abz * t));
 }
 
 function wetVent(project: Project, graph: DwvGraph): GraphHit[] {
