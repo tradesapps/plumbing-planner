@@ -558,7 +558,7 @@ export class Viewer {
       label.position.set(60, 8, -2);
       this.root.add(label);
     }
-    const cross = analysis.crossings.find((item) => item.status !== "pass");
+    const cross = analysis.crossings.find((item) => item.status === "fail");
     if (this.showAnnotations && this.focusMode !== "section" && cross) {
       const mark = new THREE.Mesh(
         new THREE.SphereGeometry(1.6, 16, 12),

@@ -120,6 +120,48 @@ function repairFraming(job: JobInput): void {
     fixture.x = formatInches(nudged);
     if (closet && fixture.id === closet.id) job.drainX = fixture.x;
   }
+  separateWallFixtures(job, studs, joists);
+}
+
+/**
+ * Two wall outlets in one stud bay, or an outlet inside the stack hub, cannot be piped.
+ * Slide the later fixture into the nearest open bay. A wall that already clears is left alone.
+ */
+function separateWallFixtures(job: JobInput, studs: number[], joists: number[]): void {
+  const wallLen = inchesOf(job.wallLength);
+  const spacing = job.studSpacingIn > 0 ? job.studSpacingIn : 16;
+  const stackX = inchesOf(job.ventX || job.drainX);
+  const memberClear = 0.75 + 1.2 + 0.25;
+  const neighbor = Math.max(spacing - 1.5, 12);
+  const stackKeep = 9;
+  const taken: number[] = [];
+  for (const fixture of job.fixtures) {
+    if (fixture.outlet !== "wall" || fixture.kind === "water-closet") continue;
+    const home = inchesOf(fixture.x);
+    const blocked = (at: number) =>
+      at < 8 ||
+      at > wallLen - 8 ||
+      Math.abs(at - stackX) < stackKeep ||
+      taken.some((other) => Math.abs(other - at) < neighbor) ||
+      studs.some((center) => Math.abs(center - at) < memberClear) ||
+      joists.some((center) => Math.abs(center - at) < memberClear);
+    if (!blocked(home)) {
+      taken.push(home);
+      continue;
+    }
+    let best = home;
+    let bestDist = Infinity;
+    for (let at = 8; at <= wallLen - 8; at += 0.5) {
+      if (blocked(at)) continue;
+      const gap = Math.abs(at - home);
+      if (gap < bestDist) {
+        bestDist = gap;
+        best = at;
+      }
+    }
+    fixture.x = formatInches(best);
+    taken.push(best);
+  }
 }
 
 function inchesOf(value: string): number {

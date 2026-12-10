@@ -1,4 +1,4 @@
-import { catalogTrap, holeDiameter, PIPE_OD, sizeRow } from "../data/fittings";
+import { catalogTrap, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment } from "../envelope";
 import { joistCenters, joistThickness, studCenters, wallThickness, wallTopIn } from "../framing";
 import { dist, segmentProximity, v } from "../geom";
@@ -96,7 +96,18 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     const bodies = pipeBodies(project.runs.filter((run) => run.existing || run.id === "main-drain" || run.id === "air-stack"));
     for (const fixture of order) {
       const placed =
-        routeDrain(project, graph, fixture, drains, penalties, occupied, banned.get(fixture.fixtureId) ?? new Set(), allowStud, yAt, []) ??
+        routeDrain(
+          project,
+          graph,
+          fixture,
+          drains,
+          penalties,
+          occupied,
+          banned.get(fixture.fixtureId) ?? new Set(),
+          allowStud,
+          yAt,
+          [],
+        ) ??
         fallbackDrain(project, fixture, drains);
       if (!placed) {
         lastProblems.push({
@@ -136,6 +147,10 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
           if (ids.length) banned.set(fixture.fixtureId, mine);
         }
       }
+      if ("conflict" in placed && placed.conflict) {
+        roundBroken.push(`${fixture.name} crosses a pipe already placed`);
+        for (const edge of placed.edges) penalties.set(edge.id, (penalties.get(edge.id) ?? 0) + 160);
+      }
       for (const edge of placed.edges) {
         usage.set(edge.id, (usage.get(edge.id) ?? 0) + 1);
         occupied.add(edge.id);
@@ -155,6 +170,21 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     }
     const stackX = project.runs.find((run) => run.id === "air-stack")?.points[0]?.x ?? project.stack.alongIn;
     const ceilingY = wallTopIn(project) - 12;
+    // A wet-vented tub whose own drain is longer than its trap arm needs a dry vent.
+    // The arm is measured to the end of that drain, so a far fixture cannot stay on the lavatory.
+    if (wet) {
+      for (const id of [...wet.served]) {
+        const fixture = fixtures.find((item) => item.fixtureId === id);
+        const drain = drains.find((item) => item.id === `${id}-drain`);
+        if (!fixture || !drain || fixture.kind === "water-closet") continue;
+        const max = UPC_TRAP_ARM.maxIn[drain.size] ?? 60;
+        let length = 0;
+        for (let i = 1; i < drain.points.length; i++) length += dist(drain.points[i - 1], drain.points[i]);
+        const weir = drain.points.length ? stationOf(drain.points, { id: "weir", level: "wall", bay: "", x: trapWeir(drain.points).x, y: trapWeir(drain.points).y, z: trapWeir(drain.points).z }) : 0;
+        const arm = length - (Number.isFinite(weir) ? weir : 0);
+        if (arm > max) wet.served.delete(id);
+      }
+    }
     // A wet-vented closet or shower has no dry riser. The vents that remain start nearest the stack.
     const merge = false;
     const ventOrder = order
@@ -182,6 +212,10 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
         });
         ripups.push(`${fixture.name} had no vent path`);
         continue;
+      }
+      if ("conflict" in placed && placed.conflict) {
+        roundBroken.push(`${fixture.name} vent crosses a pipe already placed`);
+        for (const edge of placed.edges) penalties.set(edge.id, (penalties.get(edge.id) ?? 0) + 160);
       }
       for (const edge of placed.edges) {
         usage.set(edge.id, (usage.get(edge.id) ?? 0) + 1);
@@ -336,13 +370,58 @@ function ventBodies(drains: Placed[], arms: Placed[], vents: Placed[], own: Plac
   return pipeBodies([...drains.filter((run) => run.id !== own.id), ...arms, ...vents]);
 }
 
-function pipeBodies(runs: { points: Vec3[]; size: Nominal }[]): PipeBody[] {
+function barrelBodies(runs: { points: Vec3[]; size: Nominal }[]): PipeBody[] {
   const out: PipeBody[] = [];
   for (const run of runs) {
     const radius = PIPE_OD[run.size] / 2;
     for (let i = 1; i < run.points.length; i++) out.push({ a: run.points[i - 1], b: run.points[i], radius });
   }
   return out;
+}
+
+function pipeBodies(runs: { points: Vec3[]; size: Nominal }[]): PipeBody[] {
+  const out = barrelBodies(runs);
+  for (const run of runs) out.push(...hubBodies(run.points, run.size));
+  return out;
+}
+
+/** Hub-sized stubs at fittings. The barrel check alone lets a later pipe clip the hub. */
+function hubBodies(points: Vec3[], size: Nominal): PipeBody[] {
+  if (points.length < 2) return [];
+  const hub = hubOutsideDiameter(size) / 2;
+  const reach = 2.75;
+  const out: PipeBody[] = [];
+  const add = (from: Vec3, toward: Vec3) => {
+    const len = dist(from, toward);
+    const step = Math.min(reach, len);
+    if (step < 0.4) return;
+    out.push({
+      a: from,
+      b: v(from.x + ((toward.x - from.x) / len) * step, from.y + ((toward.y - from.y) / len) * step, from.z + ((toward.z - from.z) / len) * step),
+      radius: hub,
+    });
+  };
+  add(points[0], points[1]);
+  add(points[points.length - 1], points[points.length - 2]);
+  for (let i = 1; i < points.length - 1; i++) {
+    if (!fittingTurn(points[i - 1], points[i], points[i + 1])) continue;
+    add(points[i], points[i - 1]);
+    add(points[i], points[i + 1]);
+  }
+  return out;
+}
+
+function fittingTurn(a: Vec3, b: Vec3, c: Vec3): boolean {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const abz = b.z - a.z;
+  const bcx = c.x - b.x;
+  const bcy = c.y - b.y;
+  const bcz = c.z - b.z;
+  const lab = Math.hypot(abx, aby, abz);
+  const lbc = Math.hypot(bcx, bcy, bcz);
+  if (lab < 0.3 || lbc < 0.3) return false;
+  return (abx * bcx + aby * bcy + abz * bcz) / (lab * lbc) < 0.92;
 }
 
 function polylineClears(points: Vec3[], radius: number, bodies: PipeBody[], clearance: number): boolean {
@@ -496,6 +575,8 @@ function routeDrain(
   points.push(...shaped);
   enforceWallSlope(points);
   pullHubsOffStuds(project, points, fixture.drainSize);
+  avoidStack(project, points, fixture.drainSize, false);
+  steepenFlat(project, points);
   const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
   const id = `${fixture.fixtureId}-drain`;
   const nodePoint = new Map<string, number>();
@@ -521,6 +602,42 @@ function routeDrain(
     conflict,
     nodePoint,
   };
+}
+
+/**
+ * The vent leaves a drain vertex and rises in the cavity before it changes z.
+ * A takeoff that only passes near the drain is two pipes crossing at the tee.
+ */
+function anchorVent(fixture: LaneFixture, drain: Vec3[], points: Vec3[]): void {
+  if (points.length < 2) return;
+  const tee = fixture.kind === "clothes-washer" ? trapTakeoff(drain) : highTee(drain, fixture.at.y);
+  const rise = Math.max(fixture.floodRimIn + 6, tee.y);
+  const x0 = points[0].x;
+  const z0 = points[0].z;
+  let end = 0;
+  while (end < points.length && Math.abs(points[end].x - x0) < 0.45 && Math.abs(points[end].z - z0) < 0.45) end++;
+  if (end < 2 && Math.hypot(x0 - tee.x, z0 - tee.z) > 1) {
+    const rebuilt = [v(tee.x, tee.y, tee.z), v(tee.x, rise, tee.z)];
+    for (const point of points) {
+      if (point.y + 0.2 < rise && point !== points[points.length - 1]) continue;
+      const y = Math.max(point.y, rise);
+      const last = rebuilt[rebuilt.length - 1];
+      if (Math.abs(point.x - last.x) > 0.4 && Math.abs(point.z - last.z) > 0.4) rebuilt.push(v(point.x, y, last.z));
+      rebuilt.push(v(point.x, y, point.z));
+    }
+    points.length = 0;
+    points.push(...clean(rebuilt));
+    return;
+  }
+  for (let i = 0; i < end; i++) points[i] = v(tee.x, i === 0 ? tee.y : points[i].y, tee.z);
+  if (points[end - 1] && points[end - 1].y < rise - 0.4) {
+    points.splice(end, 0, v(tee.x, rise, tee.z));
+    end += 1;
+  }
+  const next = points[end];
+  if (next && Math.abs(next.z - tee.z) > 0.4 && Math.abs(next.x - tee.x) > 0.4) {
+    points.splice(end, 0, v(next.x, Math.max(next.y, rise), tee.z));
+  }
 }
 
 /**
@@ -673,6 +790,8 @@ function routeVent(
   const raised = raiseTakeoff(fixture, drain, fillet(clean(ventDrafts.map((point) => v(point.x, point.y, point.z))), true), ceilingY);
   const points = legalizePath(raised);
   pullHubsOffStuds(project, points, fixture.ventSize);
+  if (fixture.outlet === "wall") anchorVent(fixture, drain.points, points);
+  finishVent(project, points, fixture.ventSize);
   if (points.length < 2) return null;
   const armBodies = arm ? pipeBodies([arm]) : [];
   const conflict =
@@ -761,7 +880,11 @@ function expand(
       const prev = drafts[drafts.length - 1];
       const prevY = prev?.y ?? node.y ?? 0;
       const y = service === "vent" ? Math.max(node.y ?? prevY, prevY) : (node.y ?? prevY);
-      if (prev && Math.abs(node.x - prev.x) > 0.4) {
+      // Rise in the cavity first. A single segment from the trap arm to the stack is a diagonal
+      // that leaves the studs and cuts through the pipes already tied there.
+      if (prev && y > prev.y + 0.4) push({ x: prev.x, y, z: prev.z, level: "wall", hole: false });
+      const risen = drafts[drafts.length - 1];
+      if (risen && Math.abs(node.x - risen.x) > 0.4) {
         const dir = Math.sign(node.x - prev.x);
         let past: number | undefined;
         if (stack) {
@@ -902,30 +1025,48 @@ function washerStub(project: Project, fixture: LaneFixture, drafts: Draft[]): Dr
   if (Math.abs(roomZ - cavity) < 4.5) roomZ = cavity + Math.sign(roomZ - cavity || 1) * 4.5;
   const minArm = Math.max(UPC_TRAP_ARM.minIn[size] ?? 4, 4);
   const under = drafts.find((point) => point.level === "joist" || point.y < project.floor.topIn + 0.4);
-  const sign = Math.sign((under?.x ?? drafts[0].x) - fixture.at.x) || 1;
+  const zone = stackZone(project, size);
+  const inStack = (x: number, z = cavity) => Math.hypot(x - zone.x, z - zone.z) < zone.keep - 0.05;
+  const crossesStack = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+    const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (inStack(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return true;
+    }
+    return false;
+  };
+  let sign = Math.sign((under?.x ?? drafts[0].x) - fixture.at.x) || 1;
   const studs = studCenters(project.wall);
   // The standpipe, the trap outlet, and the drop are vertical. Each needs 1" to the stud face.
   // A 2" trap plus that clearance is wider than one 16" bay, so the drop may sit in the next bay.
+  // The drop is also the vent takeoff, so it stays outside the stack hub plus one fitting.
   const clear = 0.75 + radius + 1;
   const clearOf = (at: number) => at > 4 && at < 150 && studs.every((center) => Math.abs(center - at) >= clear);
   let standX = fixture.at.x;
   let arm = minArm;
   let placed = false;
-  for (let delta = 0; delta <= 20 && !placed; delta += 0.5) {
-    for (const dir of [0, -1, 1]) {
-      if (delta === 0 && dir !== 0) continue;
-      const tryX = fixture.at.x + dir * delta;
-      const outlet = tryX + sign * span;
-      if (!clearOf(tryX) || !clearOf(outlet)) continue;
-      for (let extra = minArm; extra <= 36; extra += 0.5) {
-        const armX = outlet + sign * extra;
-        if (!clearOf(armX)) continue;
-        standX = tryX;
-        arm = extra;
-        placed = true;
-        break;
+  for (const dirSign of [sign, -sign]) {
+    if (placed) break;
+    for (let delta = 0; delta <= 20 && !placed; delta += 0.5) {
+      for (const dir of [0, -1, 1]) {
+        if (delta === 0 && dir !== 0) continue;
+        const tryX = fixture.at.x + dir * delta;
+        const outlet = tryX + dirSign * span;
+        if (!clearOf(tryX) || !clearOf(outlet) || inStack(tryX) || inStack(outlet)) continue;
+        for (let extra = minArm; extra <= 36; extra += 0.5) {
+          const armX = outlet + dirSign * extra;
+          if (!clearOf(armX) || inStack(armX)) continue;
+          // A longer arm must not jump across the stack. The endpoint can sit just past the hub
+          // while the pipe itself runs through the stack.
+          if (crossesStack({ x: outlet, z: cavity }, { x: armX, z: cavity })) continue;
+          standX = tryX;
+          arm = extra;
+          sign = dirSign;
+          placed = true;
+          break;
+        }
+        if (placed) break;
       }
-      if (placed) break;
     }
   }
   const armY = outletY - (0.25 * arm) / 12;
@@ -939,13 +1080,196 @@ function washerStub(project: Project, fixture: LaneFixture, drafts: Draft[]): Dr
     { x: standX + sign * (span + arm), y: armY, z: cavity, level: "wall", hole: false },
   ];
   const tee = head[head.length - 1];
-  const joist = drafts.filter((point) => point.level === "joist" || point.y < project.floor.topIn + 0.4);
-  const join = joist[0];
+  const buried = drafts.filter((point) => point.level === "joist" || point.y < project.floor.topIn + 0.4);
+  const open = buried.filter((point) => !inStack(point.x, point.z));
+  const joist = open.length ? open : buried;
+  const join = joist.find((point) => !crossesStack({ x: tee.x, z: cavity }, point)) ?? joist[0];
   if (!join) return [...head, ...drafts];
-  const plan = Math.hypot(join.x - tee.x, join.z - cavity);
+  const around: { x: number; z: number }[] = [];
+  if (crossesStack({ x: tee.x, z: cavity }, join)) {
+    const away = Math.sign(cavity - zone.z) || 1;
+    let laneZ = cavity + away * zone.keep;
+    for (let extra = zone.keep; extra <= zone.keep + 16; extra += 0.5) {
+      const z = cavity + away * extra;
+      if (!inStack(tee.x, z) && !crossesStack({ x: tee.x, z }, { x: join.x, z })) {
+        laneZ = z;
+        break;
+      }
+    }
+    around.push({ x: tee.x, z: laneZ }, { x: join.x, z: laneZ });
+  }
+  const legs = [...around, { x: join.x, z: join.z }];
+  let plan = 0;
+  let prev = { x: tee.x, z: cavity };
+  for (const leg of legs) {
+    plan += Math.hypot(leg.x - prev.x, leg.z - prev.z);
+    prev = leg;
+  }
   const dropY = Math.min(tee.y - 4, join.y + (0.25 * plan) / 12);
   head.push({ x: tee.x, y: dropY, z: cavity, level: "wall", hole: false });
+  let left = plan;
+  prev = { x: tee.x, z: cavity };
+  for (const leg of around) {
+    left -= Math.hypot(leg.x - prev.x, leg.z - prev.z);
+    head.push({ x: leg.x, y: join.y + (0.25 * Math.max(left, 0)) / 12, z: leg.z, level: "joist", hole: false });
+    prev = leg;
+  }
   return [...head, ...joist];
+}
+
+/** Barrel radius plus the required gap. A fitting leg is not added: Thomas's tie already sits inside that. */
+function pipeKeep(project: Project, size: Nominal): { x: number; z: number; keep: number; stackR: number } {
+  const stack = project.runs.find((run) => run.id === "air-stack");
+  const stackSize = (stack?.size as Nominal) ?? 2;
+  const stackR = PIPE_OD[stackSize] / 2;
+  return {
+    x: stack?.points[0]?.x ?? project.stack.alongIn,
+    z: stack?.points[0]?.z ?? 0,
+    stackR,
+    keep: stackR + PIPE_OD[size] / 2 + Math.max(project.pipeClearanceIn, 0.25),
+  };
+}
+
+function planGap(a: Vec3, b: Vec3, x: number, z: number): number {
+  const abx = b.x - a.x;
+  const abz = b.z - a.z;
+  const len2 = abx * abx + abz * abz;
+  const t = len2 < 1e-8 ? 0 : Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / len2));
+  return Math.hypot(a.x + abx * t - x, a.z + abz * t - z);
+}
+
+/**
+ * A wall or joist run that passes through the stack is slid out to the near side and around.
+ * The vent's last segment is allowed to land on the stack; a drain is not.
+ */
+function avoidStack(project: Project, points: Vec3[], size: Nominal, tie: boolean): void {
+  if (points.length < 2) return;
+  const zone = pipeKeep(project, size);
+  const inside = (point: Vec3) => Math.hypot(point.x - zone.x, point.z - zone.z) < zone.keep - 0.05;
+  const hits = (a: Vec3, b: Vec3) => planGap(a, b, zone.x, zone.z) < zone.keep - 0.05;
+  const last = points.length - 1;
+  let crowded = false;
+  for (let i = 1; i < points.length; i++) {
+    if (tie && i >= last - 1) continue;
+    if (inside(points[i - 1]) || inside(points[i]) || hits(points[i - 1], points[i])) {
+      crowded = true;
+      break;
+    }
+  }
+  if (!crowded || tie) return;
+  const hit = points.findIndex((point, index) => index > 0 && (inside(point) || hits(points[index - 1], point)));
+  if (hit < 1) return;
+  const cavity =
+    points
+      .slice(0, hit)
+      .map((point) => point.z)
+      .find((z) => Math.abs(z - zone.z) > 0.5 && Math.abs(z - zone.z) < 4) ?? points[hit - 1].z;
+  const side = Math.sign(points[hit - 1].x - zone.x) || Math.sign(points[0].x - zone.x) || 1;
+  const zGap = Math.abs(cavity - zone.z);
+  const needX = zGap >= zone.keep ? 0 : Math.sqrt(Math.max(0, zone.keep * zone.keep - zGap * zGap));
+  const pastX = zone.x + side * (needX + 0.5);
+  const head: Vec3[] = [];
+  for (let i = 0; i < hit; i++) {
+    const point = points[i];
+    if (point.y > 1 && (point.x - pastX) * side < -0.2) break;
+    head.push(v(point.x, point.y, point.z));
+  }
+  if (!head.length) head.push(v(points[0].x, points[0].y, points[0].z));
+  const prev = head[head.length - 1];
+  if (Math.abs(prev.x - pastX) > 0.4 && Math.abs(prev.z - cavity) < 1) {
+    head.push(v(pastX, prev.y - (0.25 * Math.abs(pastX - prev.x)) / 12, prev.z));
+  }
+  let rejoin = points[points.length - 1];
+  for (let i = hit; i < points.length; i++) {
+    const point = points[i];
+    if (point.y < project.floor.topIn && Math.hypot(point.x - zone.x, point.z - zone.z) >= zone.keep + 1) {
+      rejoin = point;
+      break;
+    }
+  }
+  const dropped = head[head.length - 1];
+  const outZ = Math.abs(rejoin.z - dropped.z) > 1 ? rejoin.z : dropped.z + Math.sign(dropped.z - zone.z || 1) * (zone.keep + 2);
+  const plan = Math.abs(outZ - dropped.z) + Math.abs(rejoin.x - pastX);
+  const dropY = Math.min(dropped.y - 4, rejoin.y + (0.26 * Math.max(plan, 1)) / 12);
+  head.push(v(pastX, dropY, dropped.z));
+  if (Math.abs(outZ - dropped.z) > 0.4) {
+    const yOut = rejoin.y + (0.26 * Math.abs(rejoin.x - pastX)) / 12;
+    head.push(v(pastX, yOut, outZ));
+  }
+  head.push(v(rejoin.x, rejoin.y, rejoin.z));
+  const rest = points.slice(points.indexOf(rejoin) + 1).map((point) => v(point.x, point.y, point.z));
+  points.length = 0;
+  points.push(...clean([...head, ...rest]));
+}
+
+/** A dry vent that stops short, or runs across the stack, finishes on the near side and ties in. */
+function finishVent(project: Project, points: Vec3[], size: Nominal): void {
+  const stack = project.runs.find((run) => run.id === "air-stack");
+  if (!stack || points.length < 2) return;
+  const zone = pipeKeep(project, size);
+  const end = points[points.length - 1];
+  const onStack = Math.hypot(end.x - zone.x, end.z - zone.z) <= 0.4;
+  let crosses = false;
+  const stop = onStack ? points.length - 2 : points.length;
+  for (let i = 1; i < stop; i++) {
+    if (planGap(points[i - 1], points[i], zone.x, zone.z) < zone.keep - 0.05) {
+      crosses = true;
+      break;
+    }
+  }
+  if (onStack && !crosses) return;
+  const side = Math.sign(points[0].x - zone.x) || 1;
+  const cavity = points.find((point) => Math.abs(point.z - zone.z) > 0.6 && Math.abs(point.z - zone.z) < 4)?.z ?? end.z;
+  const zGap = Math.abs(cavity - zone.z);
+  const needX = zGap >= zone.keep ? 0 : Math.sqrt(Math.max(0, zone.keep * zone.keep - zGap * zGap));
+  const pastX = zone.x + side * (needX + 0.45);
+  const kept: Vec3[] = [];
+  for (const point of points) {
+    if ((point.x - pastX) * side < -0.2) continue;
+    if (Math.hypot(point.x - zone.x, point.z - zone.z) < zone.keep - 0.05) continue;
+    kept.push(v(point.x, point.y, point.z));
+  }
+  if (!kept.length) kept.push(v(points[0].x, points[0].y, points[0].z));
+  const riseY = Math.max(...points.map((point) => point.y), kept[kept.length - 1].y);
+  const top = kept[kept.length - 1];
+  if (top.y + 0.4 < riseY) kept.push(v(top.x, riseY, top.z));
+  const at = kept[kept.length - 1];
+  if (Math.abs(at.z - cavity) > 0.4) kept.push(v(at.x, riseY, cavity));
+  if (Math.abs(at.x - pastX) > 0.4 || Math.abs(kept[kept.length - 1].z - cavity) > 0.4) kept.push(v(pastX, riseY, cavity));
+  kept.push(v(zone.x, riseY, zone.z));
+  points.length = 0;
+  points.push(...clean(kept));
+}
+
+/** A counted underfloor segment just under 1/4 in/ft is lifted at its upstream end. Hole grades stay. */
+function steepenFlat(project: Project, points: Vec3[]): void {
+  const holes = project.existingHoles ?? [];
+  const nearHole = (point: Vec3) => holes.some((hole) => Math.hypot(point.x - hole.center.x, point.z - hole.center.z) < 8 && Math.abs(point.y - hole.center.y) < 1.5);
+  for (let i = points.length - 2; i >= 0; i--) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (Math.max(a.y, b.y) > project.floor.topIn - 0.4) continue;
+    const plan = Math.hypot(b.x - a.x, b.z - a.z);
+    if (plan < 12) continue;
+    const slope = ((a.y - b.y) * 12) / plan;
+    if (slope >= 0.25 - 1e-4) continue;
+    if (nearHole(a) || nearHole(b)) continue;
+    const need = b.y + (0.26 * plan) / 12;
+    if (need - a.y > 2) continue;
+    if (a.y + 1e-4 < need) a.y = need;
+  }
+}
+
+/** Plan clearance around the stack: both hubs, the pipe gap, and one quarter-bend leg. */
+function stackZone(project: Project, size: Nominal): { x: number; z: number; keep: number } {
+  const stack = project.runs.find((run) => run.id === "air-stack");
+  const stackSize = (stack?.size as Nominal) ?? 2;
+  const fit = sizeRow("quarter-bend", String(size), project.material)?.centerToEnd ?? 2.5;
+  return {
+    x: stack?.points[0]?.x ?? project.stack.alongIn,
+    z: stack?.points[0]?.z ?? 0,
+    keep: hubOutsideDiameter(stackSize) / 2 + hubOutsideDiameter(size) / 2 + Math.max(project.pipeClearanceIn, 0.25) + fit,
+  };
 }
 
 /**
@@ -1119,11 +1443,14 @@ function holePins(project: Project, chain: Draft[], size: Nominal, fromEnd: numb
 function legalTakeoffs(graph: LaneGraph, fixture: LaneFixture, drain: Placed): LaneNode[] {
   const max = fixture.kind === "water-closet" ? UPC_TRAP_ARM.waterClosetMaxIn : UPC_TRAP_ARM.maxIn[drain.size];
   const min = fixture.kind === "water-closet" ? 0 : UPC_TRAP_ARM.minIn[drain.size];
+  // The standpipe is upstream of the weir. Measuring from the fixture makes that inlet look like a legal arm.
+  const weir = fixture.kind === "clothes-washer" ? trapWeir(drain.points) : undefined;
+  const origin = weir ? stationOf(drain.points, { id: "weir", level: "wall", bay: "", x: weir.x, y: weir.y, z: weir.z }) : 0;
   const out: LaneNode[] = [];
   for (const id of drain.nodes) {
     const node = graph.nodes.get(id);
     if (!node || node.level === "stack") continue;
-    const along = stationOf(drain.points, node);
+    const along = stationOf(drain.points, node) - (Number.isFinite(origin) ? origin : 0);
     if (along + 0.4 < min || along > max + 0.4) continue;
     out.push(node);
   }
@@ -1666,7 +1993,9 @@ function fallbackVent(
   if (!stack || stack.points.length < 2) return null;
   const outletY = fixture.kind === "clothes-washer" ? fixture.floodRimIn : fixture.outlet === "wall" ? fixture.at.y : drain.points[0]?.y ?? fixture.at.y;
   let tee = drain.points[0] ?? fixture.at;
-  if (fixture.outlet === "wall") {
+  if (fixture.kind === "clothes-washer") {
+    tee = trapTakeoff(drain.points);
+  } else if (fixture.outlet === "wall") {
     for (const point of drain.points) {
       if (point.y < outletY - 1.2) break;
       tee = point;
@@ -1688,6 +2017,7 @@ function fallbackVent(
   const tieY = hostPoint ? Math.max(minY, hostPoint.y) : minY;
   const raw = [v(tee.x, tee.y, tee.z), v(tee.x, tieY, cavity), v(tieX, tieY, cavity), v(tieX, tieY, tieZ)];
   const points = legalizePath(fillet(clean(raw), true));
+  finishVent(project, points, fixture.ventSize);
   if (points.length < 2) return null;
   return {
     placed: {

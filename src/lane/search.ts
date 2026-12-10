@@ -1,4 +1,4 @@
-import { holeDiameter, PIPE_OD } from "../data/fittings";
+import { holeDiameter, hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import { segmentProximity } from "../geom";
 import type { Nominal, Vec3 } from "../types";
 import type { LaneEdge, LaneGraph, LaneNode } from "./graph";
@@ -174,16 +174,37 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
         const by = bNode?.y ?? 0;
         if (ay < opts.minHorizontalY - 0.2 || by < opts.minHorizontalY - 0.2) continue;
       }
+      const nextId = other(edge, item.node);
       if (opts.bodies?.length && aNode?.y !== undefined && bNode?.y !== undefined) {
-        const radius = PIPE_OD[opts.size] / 2;
-        if (!clearsBodies(nodePoint(graph, aNode), nodePoint(graph, bNode), radius, opts.bodies, opts.clearance ?? 0.25)) continue;
+        const here = graph.nodes.get(item.node);
+        const there = graph.nodes.get(nextId);
+        if (here?.y !== undefined && there?.y !== undefined) {
+          const a = nodePoint(graph, here);
+          const b = nodePoint(graph, there);
+          const radius = PIPE_OD[opts.size] / 2;
+          const clearance = opts.clearance ?? 0.25;
+          if (!clearsBodies(a, b, radius, opts.bodies, clearance)) continue;
+          // A heading change is a fitting. The hub is wider than the barrel the edge just cleared.
+          if (item.axis !== "-" && item.axis !== edge.axis) {
+            const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+            const step = Math.min(2.75, len);
+            if (step > 0.4) {
+              const hub = {
+                x: a.x + ((b.x - a.x) / len) * step,
+                y: a.y + ((b.y - a.y) / len) * step,
+                z: a.z + ((b.z - a.z) / len) * step,
+              };
+              if (!clearsBodies(a, hub, hubOutsideDiameter(opts.size) / 2, opts.bodies, clearance)) continue;
+            }
+          }
+        }
       }
       const need = holeDiameter(opts.size, opts.holeClearance);
       const usable = edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).length;
       const newBores = edge.joists - Math.min(edge.joists, usable);
       if (newBores > 0 && !opts.allowJoist) continue;
       if (edge.studs > 0 && !opts.allowStud) continue;
-      const next = other(edge, item.node);
+      const next = nextId;
       if (onMainLine(graph.nodes.get(next))) zRun = 0;
       if (!graph.nodes.has(next) && next !== start) {
         if (!opts.extra.some((extra) => extra.a === next || extra.b === next)) continue;
