@@ -39,6 +39,16 @@ if (process.argv.includes("--weights")) {
   console.log(formatTable(rows));
   const squared = rows.filter((row) => row.square.length);
   console.log(squared.length ? `\nsquare bores:\n${squared.map((row) => `  ${row.variant} ${row.router}: ${row.square.join(" | ")}`).join("\n")}` : "\nsquare bores: no extra fittings");
+  const open = rows.filter((row) => {
+    const [connected, total] = row.connected.split("/").map(Number);
+    return connected < total;
+  });
+  console.log(
+    open.length
+      ? `\ndisconnected (${open.length}):\n${open.map((row) => `  ${row.variant} ${row.router} ${row.connected}: ${row.reasons.join(" | ") || row.failures}`).join("\n")}`
+      : "\ndisconnected: none",
+  );
+  if (open.length) process.exitCode = 1;
   if (process.argv.includes("--dump")) {
     const lane = structuredClone(job);
     lane.router = "lane";

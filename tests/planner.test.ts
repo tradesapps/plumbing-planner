@@ -128,7 +128,7 @@ describe("UPC tables used by the rules", () => {
     expect(UPC_TRAP_ARM.waterClosetMaxIn).toBe(72);
   });
 
-  it("fails a 3 inch drain laid at 1/8 inch per foot under the UPC profile", () => {
+  it("grades a 3 inch drain laid at 1/8 inch per foot as a deviation under the UPC profile", () => {
     const project = createSampleProject();
     project.runs = [
       {
@@ -142,7 +142,7 @@ describe("UPC tables used by the rules", () => {
     project.fixtures = [];
     const analysis = analyze(project);
     const slope = analysis.rules.find((rule) => rule.ruleId === "dwv.slope" && rule.subjectId === "flat");
-    expect(slope?.status).toBe("fail");
+    expect(slope?.status).toBe("deviation");
     expect(slope?.section).toBe("UPC 708.1");
     expect(slope?.explainRequest.kind).toBe("dwv-rule");
   });

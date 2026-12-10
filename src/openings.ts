@@ -90,8 +90,9 @@ export function freshJoistBores(project: Project, points: Vec3[], size: Nominal)
 
 /**
  * Put the centerline through every existing hole the run already crosses in plan.
- * Returns null when a crossed joist has no hole, or when the hole elevations cannot
- * fall toward the tie at 1/5 in/ft or steeper. A long level run between holes is not a route.
+ * Returns null when a crossed joist has no hole, or when the holes sit below the tie
+ * and the run would have to climb. Holes drilled at one height stay level; the slope
+ * rule marks that amber instead of throwing the route away.
  */
 export function gradeOntoExistingHoles(project: Project, points: Vec3[], size: Nominal): Vec3[] | null {
   if (points.length < 2) return points.map((point) => ({ ...point }));
@@ -170,7 +171,6 @@ export function gradeOntoExistingHoles(project: Project, points: Vec3[], size: N
     if (planIn < 0.5) continue;
     const fall = a.y - b.y;
     if (fall < -0.05) return null;
-    if (planIn >= 12 && fall / (planIn / 12) < 0.2 - 1e-4) return null;
   }
   return out;
 }

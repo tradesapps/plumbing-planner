@@ -1211,16 +1211,21 @@ export function gradeQuarterSlope(slopeInPerFt: number): "pass" | "deviation" | 
   return "fail";
 }
 
-/** Code grade for one slope figure. Pipe that owes 1/4 in/ft uses the 0.24 amber band. */
+/**
+ * Code grade for one slope figure.
+ * 3 inch and larger may run at 1/8 in/ft. Below the 1/4 in/ft preference, and at or
+ * above that 1/8, is a deviation. Smaller pipe owes 1/4, with the 0.24 amber band.
+ */
 export function gradeDrainSlope(size: number, slopeInPerFt: number, upc: boolean): "pass" | "deviation" | "warn" | "fail" {
+  if (size >= 3) {
+    if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
+    if (slopeInPerFt + 1e-4 >= 0.125) return upc && size >= 4 ? "warn" : "deviation";
+    return "fail";
+  }
   if (upc && size >= 4) {
     if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
     if (slopeInPerFt + 1e-4 >= 0.125) return "warn";
     return "fail";
-  }
-  if (!upc && size >= 3) {
-    if (slopeInPerFt + 1e-4 < 0.125) return "fail";
-    return "pass";
   }
   return gradeQuarterSlope(slopeInPerFt);
 }
@@ -1274,7 +1279,16 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
     plan += planIn;
     drop += fallIn;
     // Under a foot is a fitting leg or a jog. The trap seal and the closet bend's own leg are not drainage.
-    if (planIn < 12 || isTrapSeal(points, i) || isClosetBendLeg(points, i)) continue;
+    // A rolled entry's fall belongs to the approach that feeds it, or the approach looks flat.
+    if (planIn < 12 || isTrapSeal(points, i) || isClosetBendLeg(points, i)) {
+      const rise = planIn > 0.2 ? (Math.atan2(fallIn, planIn) * 180) / Math.PI : 0;
+      const prev = counted[counted.length - 1];
+      if (prev && rise >= 20 && planIn < 12) {
+        prev.fallIn += fallIn;
+        prev.slopeInPerFt = prev.fallIn / (prev.planIn / 12);
+      }
+      continue;
+    }
     counted.push({ planIn, fallIn, slopeInPerFt: fallIn / (planIn / 12), at: { ...a } });
   }
   const worstSegment = counted.reduce<SlopeSegment | undefined>(

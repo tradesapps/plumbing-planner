@@ -235,9 +235,12 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
   }
   joists.sort((a, b) => a.x - b.x);
   if (mainA) {
+    // A second pipe has to stand off the main by the two outside radii plus clearance.
+    // Wiping every lane within 4" left only the main's own x, so every branch stacked on it.
+    const keep = PIPE_OD[(main?.size as Nominal) ?? 3] / 2 + PIPE_OD[joistSize] / 2 + Math.max(project.pipeClearanceIn, 0.25);
     for (let i = joists.length - 1; i >= 0; i--) {
       const gap = Math.abs(joists[i].x - mainA.x);
-      if (gap > 0.3 && gap < 4) joists.splice(i, 1);
+      if (gap > 0.3 && gap < keep) joists.splice(i, 1);
     }
   }
 

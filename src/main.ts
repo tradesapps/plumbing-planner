@@ -18,6 +18,7 @@ import {
   syncDrainFields,
 } from "./job-form";
 import { evaluateDwv } from "./dwv/rules";
+import { wallVariants } from "./dwv/variants";
 import { collectProblems } from "./problems";
 import { joistCenters } from "./framing";
 import { blankFixture, buildJobProject, defaultJob, type ExistingHoleInput, type JobInput } from "./job";
@@ -478,6 +479,11 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   const layers = Number(params.get("layers"));
   if (Number.isFinite(layers) && layers >= 1) job.subfloorLayers = Math.round(layers);
   if (params.get("catalog") === "1") job.catalogFittings = true;
+  const variantId = params.get("variant");
+  if (variantId) {
+    const found = wallVariants(job).find((item) => item.name === variantId || item.name.startsWith(`${variantId} `));
+    if (found) job = found.job;
+  }
   applyRouterQuery(job);
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);

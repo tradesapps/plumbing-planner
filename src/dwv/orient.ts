@@ -1,9 +1,22 @@
 import { sizeRow } from "../data/fittings";
 import { len, mul, norm, segmentProximity } from "../geom";
-import type { BranchRoll, Material, Vec3 } from "../types";
+import type { BranchRoll, Material, Nominal, Vec3 } from "../types";
 
 /** A drain branch into a horizontal host has to clear this, or the route is refused. */
 export const MIN_DRAIN_ROLL = 22.5;
+
+/** Charlotte center-to-end for the bend that makes this roll. 90° is the long-sweep. */
+export function rollLegIn(material: Material, size: Nominal, roll: number): number {
+  const id = roll >= 67 ? "long-sweep" : roll >= 40 ? "eighth-bend" : "sixteenth-bend";
+  const listed = sizeRow(id, String(size), material)?.centerToEnd;
+  if (listed && listed > 0) return listed;
+  return roll >= 67 ? 3.25 : roll >= 40 ? 1.55 : 0.8;
+}
+
+export interface RollFit {
+  material: Material;
+  size: Nominal;
+}
 /** The roll the router builds first. */
 export const PREFERRED_DRAIN_ROLL = 45;
 
@@ -93,7 +106,13 @@ export interface Pitch {
  * Try 45°, then 22.5°. Restores the polyline when neither roll fits.
  * `accept` rejects a roll that would drill a member off square. The bend has to sit in the bay.
  */
-export function commitEntryRoll(points: Vec3[], ceilingY: number, holes: Vec3[] = [], accept?: (points: Vec3[]) => boolean): Pitch | undefined {
+export function commitEntryRoll(
+  points: Vec3[],
+  ceilingY: number,
+  holes: Vec3[] = [],
+  accept?: (points: Vec3[]) => boolean,
+  fit?: RollFit,
+): Pitch | undefined {
   if (points.length < 2) return undefined;
   const held = points.map((point) => ({ ...point }));
   const restore = () => {
@@ -106,13 +125,13 @@ export function commitEntryRoll(points: Vec3[], ceilingY: number, holes: Vec3[] 
     points.length = 0;
     points.push(...saved.map((point) => ({ ...point })));
   };
-  let pitched = pitchEntry(points, ceilingY, holes, 45);
+  let pitched = pitchEntry(points, ceilingY, holes, 45, fit);
   const steepPoints = snapshot();
   const steepOk = legal(pitched);
   const steepSquare = steepOk && (!accept || accept(points));
   if (steepSquare && pitched) return pitched;
   restore();
-  const shallow = pitchEntry(points, ceilingY, holes, 22.5);
+  const shallow = pitchEntry(points, ceilingY, holes, 22.5, fit);
   const shallowPoints = snapshot();
   const shallowOk = legal(shallow);
   const shallowSquare = shallowOk && (!accept || accept(points));
@@ -134,7 +153,7 @@ export function commitEntryRoll(points: Vec3[], ceilingY: number, holes: Vec3[] 
   return undefined;
 }
 
-export function pitchEntry(points: Vec3[], ceilingY: number, holes: Vec3[] = [], prefer: 45 | 22.5 = 45): Pitch | undefined {
+export function pitchEntry(points: Vec3[], ceilingY: number, holes: Vec3[] = [], prefer: 45 | 22.5 = 45, fit?: RollFit): Pitch | undefined {
   if (points.length < 2) return undefined;
   const end = points[points.length - 1];
   const prev = points[points.length - 2];
@@ -144,17 +163,25 @@ export function pitchEntry(points: Vec3[], ceilingY: number, holes: Vec3[] = [],
   if (plan < 0.2) return rise >= MIN_DRAIN_ROLL ? { rollDeg: snapRoll(rise) } : undefined;
 
   const room = legRoom(points, end, prev, plan, ceilingY, holes);
+  const minSlope = (fit?.size ?? 2) >= 3 ? 0.125 : SLOPE_FLOOR;
+  const legFor = (roll: number) => (fit ? rollLegIn(fit.material, fit.size, roll) : MIN_LEG_IN);
   if (prefer === 45) {
-    const built = buildLeg(points, end, prev, plan, room, PREFERRED_DRAIN_ROLL);
+    const built = buildLeg(points, end, prev, plan, room, PREFERRED_DRAIN_ROLL, legFor(45), minSlope, !fit);
     if (built) return { rollDeg: PREFERRED_DRAIN_ROLL };
   }
   if (rise >= MIN_DRAIN_ROLL - 1 && prefer === 45) return { rollDeg: snapRoll(rise), why: room.why };
-  const shallow = buildLeg(points, end, prev, plan, room, MIN_DRAIN_ROLL);
-  if (!shallow) return rise >= MIN_DRAIN_ROLL ? { rollDeg: snapRoll(rise), why: room.why } : undefined;
-  return {
-    rollDeg: MIN_DRAIN_ROLL,
-    why: room.why || `The fall above the host is ${room.fall.toFixed(2)}", short of the ${MIN_LEG_IN.toFixed(2)}" a 45° leg needs, so the branch is rolled 22.5°.`,
-  };
+  const shallow = buildLeg(points, end, prev, plan, room, MIN_DRAIN_ROLL, legFor(MIN_DRAIN_ROLL), minSlope, !fit);
+  if (shallow) {
+    return {
+      rollDeg: MIN_DRAIN_ROLL,
+      why: room.why || `The fall above the host is ${room.fall.toFixed(2)}", short of a 45° leg, so the branch is rolled 22.5°.`,
+    };
+  }
+  if (prefer === 22.5 && fit) {
+    const dropped = buildDrop(points, end, prev, room, fit);
+    if (dropped) return { rollDeg: 90, why: "The bay cannot hold a 22.5° leg, so the branch drops through a long-sweep into the top of the drain." };
+  }
+  return rise >= MIN_DRAIN_ROLL ? { rollDeg: snapRoll(rise), why: room.why } : undefined;
 }
 
 function legRoom(points: Vec3[], end: Vec3, prev: Vec3, plan: number, ceilingY: number, holes: Vec3[]): { fall: number; along: number; raise: number; why: string } {
@@ -193,16 +220,45 @@ function holeAlong(prev: Vec3, end: Vec3, holes: Vec3[]): number {
   return limit;
 }
 
-function buildLeg(points: Vec3[], end: Vec3, prev: Vec3, plan: number, room: { fall: number; along: number; raise: number }, roll: number): boolean {
+function buildDrop(points: Vec3[], end: Vec3, prev: Vec3, room: { fall: number; raise: number }, fit?: RollFit): boolean {
+  const drop = rollLegIn(fit?.material ?? "ABS", fit?.size ?? 2, 90);
+  if (prev.y + room.raise + 0.02 < end.y + drop) return false;
+  const corner = { x: end.x, y: end.y + drop, z: end.z };
+  if (Math.hypot(prev.x - corner.x, prev.z - corner.z) < 0.4) {
+    prev.y = Math.max(prev.y, corner.y);
+    return true;
+  }
+  points.splice(points.length - 1, 0, corner);
+  return true;
+}
+
+function buildLeg(
+  points: Vec3[],
+  end: Vec3,
+  prev: Vec3,
+  plan: number,
+  room: { fall: number; along: number; raise: number },
+  roll: number,
+  leg: number,
+  minSlope: number,
+  holdSlope: boolean,
+): boolean {
   const tan = Math.tan((roll * Math.PI) / 180);
-  // The shortest leg that reads as this roll. A longer one spends fall the approach still needs.
-  const along = MIN_LEG_IN;
-  if (Math.min(room.along, room.fall / tan) + 1e-3 < along) return false;
+  if (room.along + 1e-3 < leg) return false;
+  const along = leg;
+  if (room.fall + 1e-3 < along * tan) return false;
   const sy = end.y + along * tan;
   const remain = plan - along;
-  const need = remain >= 12 ? (SLOPE_FLOOR * remain) / 12 : 0;
+  const need = remain >= 12 ? (minSlope * remain) / 12 : 0;
   const minPrev = sy + need;
-  if (minPrev > prev.y + room.raise + 0.02) return false;
+  if (holdSlope) {
+    // The counted approach keeps its minimum slope. A roll that would flatten it is refused.
+    if (minPrev > prev.y + room.raise + 0.02) return false;
+    if (prev.y < minPrev) prev.y = minPrev;
+  } else if (sy > prev.y + room.raise + 0.02) {
+    // A hole-pinned run has no spare height. The fitting still counts when it sits under the pipe.
+    return false;
+  } else if (prev.y < sy) prev.y = sy;
   const ux = (end.x - prev.x) / plan;
   const uz = (end.z - prev.z) / plan;
   const start = { x: end.x - ux * along, y: sy, z: end.z - uz * along };
@@ -213,7 +269,6 @@ function buildLeg(points: Vec3[], end: Vec3, prev: Vec3, plan: number, room: { f
     prev.z = start.z;
     return true;
   }
-  if (prev.y < minPrev) prev.y = minPrev;
   points.splice(points.length - 1, 0, start);
   return true;
 }

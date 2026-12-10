@@ -12,6 +12,8 @@ export interface CheckRow {
   collisions: number;
   /** Elbows added for a square bore, and bays too short to hold them. */
   square: string[];
+  /** Why a fixture has no drain. Empty when every fixture is connected. */
+  reasons: string[];
 }
 
 /** Both routers on each case. Variants are added beside Thomas's fixture. */
@@ -39,21 +41,31 @@ export function checkOne(variant: string, router: string, job: JobInput): CheckR
       failures: built.errors.map((error) => error.message).join("; ") || "did not build",
       collisions: 0,
       square: [],
+      reasons: built.errors.map((error) => error.message),
     };
   }
   const analysis = analyze(built.project);
   const report = evaluateDwv(built.project, analysis);
   const counts = tally(report.hits);
   const fixtures = connectedCount(built.project, report.hits);
+  const short = fixtures.connected < fixtures.total;
+  const failures = short && !counts.failures.includes("dwv.connected") ? [...counts.failures, "dwv.connected"] : counts.failures;
+  const reasons = [
+    ...new Set([
+      ...(built.project.lane?.broken ?? []),
+      ...built.problems.filter((problem) => problem.severity === "fail").map((problem) => problem.message),
+    ]),
+  ];
   return {
     variant,
     router,
-    red: counts.red,
+    red: counts.red + (short && !counts.failures.includes("dwv.fixture-path") ? 1 : 0),
     amber: counts.amber,
     connected: `${fixtures.connected}/${fixtures.total}`,
-    failures: counts.failures.join(", ") || "—",
+    failures: failures.join(", ") || "—",
     collisions: counts.collisions,
     square: built.project.routeChoices?.square ?? [],
+    reasons: short ? reasons : [],
   };
 }
 

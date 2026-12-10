@@ -153,6 +153,12 @@ export interface JobInput {
   ventDir?: JobDirection;
   fixtures: FixtureInput[];
   holes: ExistingHoleInput[];
+  /**
+   * What the joist-hole elevation measures, from the joist top.
+   * "center" is the hole centerline. "top" is the top of the hole, and the center is one radius lower.
+   * Omitted means center.
+   */
+  holeElevation?: "center" | "top";
   constraints: PlannerConstraints;
   /** Set by the alternatives search. The form leaves this empty. */
   routeOptions?: RouteOptions;
@@ -929,7 +935,10 @@ function parseHoles(project: Project, job: JobInput): ExistingHole[] {
     const center = cadToInternal({ xFt: x, yFt: y, zFt: z });
     // A joist hole is drilled in the joist, so Z is from the joist top, the same datum as the main.
     // The hole moves with the joists when the subfloor thickness changes. Stud and plate holes stay on the finished floor.
-    if (hole.member === "joist") center.y = project.floor.topIn + z * 12;
+    if (hole.member === "joist") {
+      center.y = project.floor.topIn + z * 12;
+      if (job.holeElevation === "top") center.y -= diameter / 2;
+    }
     const which = hole.which.trim();
     const asNumber = Number(which);
     const index = Number.isFinite(asNumber) && asNumber >= 1 && !which.includes("'") && !which.includes("ft") ? Math.round(asNumber) : 0;
