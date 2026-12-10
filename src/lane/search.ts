@@ -27,6 +27,13 @@ export interface SearchOpts {
   stackTiePenalty?: number;
   /** A vent may walk the joist bay toward the wall before it rises. The rise itself is only at the plate. */
   approachWall?: boolean;
+  /**
+   * The input's drain, in plan. A drain may run along the joists only on this line,
+   * plus at most alongJoistIn inches while it is still off that line.
+   */
+  mainLineX?: number;
+  /** Wall drops get one bay to reach the closet. A floor drain gets none: it crosses to the main. */
+  alongJoistIn?: number;
   /** Placed pipe. An edge that would come inside radius + clearance is not a lane, unless it ends on that pipe. */
   bodies?: PipeBody[];
   clearance?: number;
@@ -54,7 +61,11 @@ interface Prev {
   node: string;
   edge: LaneEdge;
   axis: string;
+  /** Inches already run along the joists while off the main. */
+  zRun: number;
+  key: string;
 }
+
 
 function nodePoint(graph: LaneGraph, node: LaneNode): Vec3 {
   const y = node.y ?? (node.level === "joist" ? graph.floorTop - 4 : 0);
@@ -86,14 +97,14 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
 
   const best = new Map<string, number>();
   const prev = new Map<string, Prev>();
-  const heap: { cost: number; key: string; node: string; axis: string }[] = [];
-  const push = (cost: number, node: string, axis: string, from?: Prev) => {
-    const key = `${node}|${axis}`;
+  const heap: { cost: number; key: string; node: string; axis: string; zRun: number }[] = [];
+  const push = (cost: number, node: string, axis: string, zRun: number, from?: Prev) => {
+    const key = `${node}|${axis}|${Math.round(zRun)}`;
     const known = best.get(key);
     if (known !== undefined && known <= cost + 1e-6) return;
     best.set(key, cost);
     if (from) prev.set(key, from);
-    heap.push({ cost, key, node, axis });
+    heap.push({ cost, key, node, axis, zRun });
     let i = heap.length - 1;
     while (i > 0) {
       const parent = (i - 1) >> 1;
@@ -127,8 +138,8 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
     return top;
   };
 
-  push(0, start, "-");
-  let found: { node: string; axis: string; cost: number } | undefined;
+  push(0, start, "-", 0);
+  let found: { node: string; axis: string; cost: number; key: string } | undefined;
   let guard = 0;
   while (heap.length && guard < 20000) {
     guard += 1;
@@ -149,6 +160,14 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
       }
       const aNode = graph.nodes.get(edge.a);
       const bNode = graph.nodes.get(edge.b);
+      // Along the joists, off the 3" main, a drain may take one short tie and then has to turn into that main.
+      // The old search spent this budget on a second 2" line parallel to the main.
+      const onMainLine = (node: LaneNode | undefined) => opts.mainLineX !== undefined && node !== undefined && Math.abs(node.x - opts.mainLineX) <= 2.5;
+      let zRun = item.zRun;
+      if (opts.service === "drain" && opts.mainLineX !== undefined && edge.axis === "z" && !onMainLine(aNode) && !onMainLine(bNode)) {
+        zRun += edge.length;
+        if (zRun > (opts.alongJoistIn ?? 0) + 1e-6) continue;
+      }
       const joistApproach = opts.approachWall && aNode?.level === "joist" && bNode?.level === "joist";
       if (opts.service === "vent" && edge.axis !== "y" && opts.minHorizontalY !== undefined && !joistApproach) {
         const ay = aNode?.y ?? 0;
@@ -156,7 +175,8 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
         if (ay < opts.minHorizontalY - 0.2 || by < opts.minHorizontalY - 0.2) continue;
       }
       if (opts.bodies?.length && aNode?.y !== undefined && bNode?.y !== undefined) {
-        if (!clearsBodies(nodePoint(graph, aNode), nodePoint(graph, bNode), PIPE_OD[opts.size] / 2, opts.bodies, opts.clearance ?? 0.25)) continue;
+        const radius = PIPE_OD[opts.size] / 2;
+        if (!clearsBodies(nodePoint(graph, aNode), nodePoint(graph, bNode), radius, opts.bodies, opts.clearance ?? 0.25)) continue;
       }
       const need = holeDiameter(opts.size, opts.holeClearance);
       const usable = edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).length;
@@ -164,6 +184,7 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
       if (newBores > 0 && !opts.allowJoist) continue;
       if (edge.studs > 0 && !opts.allowStud) continue;
       const next = other(edge, item.node);
+      if (onMainLine(graph.nodes.get(next))) zRun = 0;
       if (!graph.nodes.has(next) && next !== start) {
         if (!opts.extra.some((extra) => extra.a === next || extra.b === next)) continue;
       }
@@ -181,24 +202,24 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
           cost += Math.max(0, high - Math.max(low, opts.minHorizontalY)) * VENT_CLIMB;
         }
       }
-      push(cost, next, edge.axis, { node: item.node, edge, axis: item.axis });
+      push(cost, next, edge.axis, zRun, { node: item.node, edge, axis: item.axis, zRun: item.zRun, key: item.key });
     }
   }
   if (!found) return null;
 
   const nodes: LaneNode[] = [];
   const used: LaneEdge[] = [];
-  let key = `${found.node}|${found.axis}`;
+  let key: string | undefined = found.key;
   const seen = new Set<string>();
   while (key && !seen.has(key)) {
     seen.add(key);
-    const nodeId = key.slice(0, key.lastIndexOf("|"));
+    const nodeId = key.split("|").slice(0, -2).join("|");
     const node = graph.nodes.get(nodeId);
     if (node) nodes.push(node);
     const step = prev.get(key);
     if (!step) break;
     used.push(step.edge);
-    key = `${step.node}|${step.axis}`;
+    key = step.key;
   }
   return { nodes: nodes.reverse(), edges: used.reverse(), cost: found.cost };
 }

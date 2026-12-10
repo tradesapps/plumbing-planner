@@ -1,7 +1,7 @@
 import { holeDiameter, PIPE_OD } from "../data/fittings";
 import { joistCenters, joistThickness, studCenters, wallThickness } from "../framing";
 import { dist, segmentProximity, v } from "../geom";
-import { UPC_TRAP_ARM } from "../rules";
+import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "../rules";
 import type { FixtureKind, FixtureMarker, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "../types";
 import { buildLaneGraph, insertVentHeight, studBayName, type LaneEdge, type LaneGraph, type LaneNode } from "./graph";
 import { clearsBodies, searchLane, type PipeBody } from "./search";
@@ -51,9 +51,13 @@ export interface LaneResult {
 const MAX_ROUNDS = 6;
 
 /** Route every fixture on the lane graph. The classic router is not called. */
-export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult {
+export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult {
   drainHost.clear();
   drainHoles.clear();
+  const fixtures = incoming.map((fixture) => ({ ...fixture }));
+  // The lavatory drain is the wet vent for the closet and the shower. Its barrel is at least 2".
+  const wet = wetVentPlan(fixtures);
+  if (wet && wet.lav.drainSize < wetBarrel(wet.dfu)) wet.lav.drainSize = wetBarrel(wet.dfu);
   const graph = buildLaneGraph(
     project,
     fixtures.map((fixture) => ({ at: fixture.at, outlet: fixture.outlet, size: fixture.drainSize, floodRimIn: fixture.floodRimIn })),
@@ -109,7 +113,9 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
           if (a?.level !== "wall" && b?.level !== "wall" && edge.studs === 0) continue;
           penalties.set(edge.id, (penalties.get(edge.id) ?? 0) + 80);
         }
-        if (!placed.tooLong && end) {
+        // The hole-slope break is kept so negotiation still runs. Banning the tie is not:
+        // the along-joist lanes are closed, so that tie is the only way onto the 3" main.
+        if (!placed.tooLong && !keepsHole && end) {
           const mine = banned.get(fixture.fixtureId) ?? new Set<string>();
           const host = drains.find((run) => run.nodes.includes(end));
           const cutoff = host ? host.nodes.indexOf(end) : -1;
@@ -138,7 +144,10 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
       }
     }
     const stackX = project.runs.find((run) => run.id === "air-stack")?.points[0]?.x ?? project.stack.alongIn;
-    const ventOrder = order.slice().sort((a, b) => Math.abs(a.at.x - stackX) - Math.abs(b.at.x - stackX) || b.floodRimIn - a.floodRimIn);
+    // A wet-vented closet or shower has no dry riser. The vents that remain start nearest the stack.
+    const ventOrder = order
+      .filter((fixture) => !wet?.served.has(fixture.fixtureId))
+      .sort((a, b) => Math.abs(a.at.x - stackX) - Math.abs(b.at.x - stackX) || b.floodRimIn - a.floodRimIn);
     for (const fixture of ventOrder) {
       const drain = drains.find((item) => item.id === `${fixture.fixtureId}-drain`);
       if (!drain) continue;
@@ -166,7 +175,14 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
       vents.push(placed.placed);
     }
     const crowded = [...usage.entries()].filter(([, count]) => count > 1);
-    const missing = order.length - drains.length + order.filter((fixture) => drains.some((item) => item.id === `${fixture.fixtureId}-drain`)).length - vents.length;
+    const lavVent = wet ? vents.some((vent) => vent.id === `${wet.lav.fixtureId}-vent`) : false;
+    const covered = lavVent && wet ? wet.served : new Set<string>();
+    const needsDry = order.filter((fixture) => !covered.has(fixture.fixtureId));
+    const missing =
+      order.length -
+      drains.length +
+      needsDry.filter((fixture) => drains.some((item) => item.id === `${fixture.fixtureId}-drain`)).length -
+      vents.length;
     broken.splice(0, broken.length, ...roundBroken);
     if (!crowded.length && missing <= 0 && !roundBroken.length) break;
     if (round === MAX_ROUNDS - 1) break;
@@ -180,7 +196,9 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
   }
 
   const runs = [...drains, ...arms, ...vents].map(toRun);
-  const specs = order.map((fixture) => specFor(fixture, drains, vents));
+  const lavVentId = wet && vents.some((vent) => vent.id === `${wet.lav.fixtureId}-vent`) ? `${wet.lav.fixtureId}-vent` : undefined;
+  const specs = order.map((fixture) => specFor(fixture, drains, vents, wet && lavVentId && wet.served.has(fixture.fixtureId) ? lavVentId : undefined));
+  const deviations = wet && lavVentId ? wetVentNotes(wet, drains) : [];
   const usedHoles = [...new Set(drains.flatMap((drain) => drainHoles.get(drain.id) ?? []))];
   const ties = vents.map((vent) => {
     const end = vent.points[vent.points.length - 1];
@@ -211,7 +229,7 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
       },
     ],
     report: { iterations, ripups, holes: usedHoles, ties, wyes, broken: [...new Set(broken)] },
-    problems: lastProblems,
+    problems: [...lastProblems, ...deviations],
     markers: lastProblems.filter((problem) => problem.fixtureId).map((problem) => ({
       fixtureId: problem.fixtureId as string,
       at: order.find((fixture) => fixture.fixtureId === problem.fixtureId)?.at ?? v(0, 0, 0),
@@ -221,6 +239,53 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
 
 const drainHost = new Map<string, string>();
 const drainHoles = new Map<string, string[]>();
+
+/** UPC 908. A 2" wet vent holds up to 4 DFU in this model; past that the barrel is 3". */
+function wetBarrel(dfu: number): Nominal {
+  return (dfu > 4 ? 3 : 2) as Nominal;
+}
+
+/**
+ * The lavatory drain wet-vents the closet and the shower. The load on the barrel is the
+ * lavatory plus the tub or shower. The closet's own drain stays 3" and is not part of that load.
+ */
+function wetVentPlan(fixtures: LaneFixture[]): { lav: LaneFixture; served: Set<string>; dfu: number; names: string[] } | null {
+  const lav = fixtures.find((fixture) => fixture.kind === "lavatory");
+  const closet = fixtures.find((fixture) => fixture.kind === "water-closet");
+  if (!lav || !closet) return null;
+  const partners = fixtures.filter((fixture) => fixture.kind === "shower" || fixture.kind === "bathtub");
+  const served = new Set([closet.fixtureId, ...partners.map((fixture) => fixture.fixtureId)]);
+  const dfu = dfuFor(lav.kind, "private").dfu + partners.reduce((sum, fixture) => sum + dfuFor(fixture.kind, "private").dfu, 0);
+  return { lav, served, dfu, names: [closet.name, ...partners.map((fixture) => fixture.name)] };
+}
+
+function wetVentNotes(
+  wet: { lav: LaneFixture; dfu: number; names: string[] },
+  drains: Placed[],
+): PlannerProblem[] {
+  const notes: PlannerProblem[] = [];
+  const cap = UPC_703_2.horizontalDfu[wetBarrel(wet.dfu)];
+  const step = 4;
+  notes.push({
+    id: "wet-vent:908",
+    severity: "deviation",
+    fixtureId: wet.lav.fixtureId,
+    sectionId: "fixtures",
+    message: `${wet.lav.name} wet-vents ${wet.names.join(" and ")} under UPC 908. The barrel is ${wetBarrel(wet.dfu)}". Those fixtures put ${wet.dfu} DFU on it, ${step - wet.dfu} DFU under the ${step} DFU step where the barrel goes to 3", and ${cap - wet.dfu} DFU under the ${cap} DFU a ${wetBarrel(wet.dfu)}" horizontal drain can carry.`,
+  });
+  // A washer on the lavatory's own pipe would be the 908.2.5 deviation. Tying the closet's 3" drain is ordinary drainage; the washer keeps its dry vent.
+  for (const drain of drains) {
+    const host = drainHost.get(drain.id) ?? "";
+    if (!/washer/i.test(drain.name) || !/lavatory/i.test(host)) continue;
+    notes.push({
+      id: `deviation:908.2.5:${drain.id}`,
+      severity: "deviation",
+      sectionId: "fixtures",
+      message: `${drain.name} discharges on the lavatory wet vent. UPC 908.2.5 allows only bathroom-group fixtures on that horizontal branch. The washer keeps its own dry vent.`,
+    });
+  }
+  return notes;
+}
 
 function rank(kind: FixtureKind): number {
   if (kind === "water-closet") return 0;
@@ -362,6 +427,9 @@ function routeDrain(
     goals,
     bodies,
     clearance: project.pipeClearanceIn,
+    mainLineX: graph.mainX,
+    // A wall fixture cannot cross a joist, so it may run one bay out to the pipe that can. A floor drain crosses instead.
+    alongJoistIn: fixture.outlet === "wall" ? 32 : 0,
   });
   if (!path) return null;
   const drafts = expand(path.nodes, path.edges, "drain", graph.floorTop, studCenters(project.wall), PIPE_OD[fixture.drainSize] / 2);
@@ -601,18 +669,18 @@ function expand(
         const dir = Math.sign(node.x - prev.x);
         const crossed = studs.filter((center) => (center - prev.x) * dir > 0.2 && (node.x - center) * dir > 0.2);
         const nearest = crossed.reduce<number | undefined>((best, center) => (best === undefined || Math.abs(center - node.x) < Math.abs(best - node.x) ? center : best), undefined);
-        if (nearest !== undefined) {
-          let past = nearest + dir * (0.75 + pipeRadius + 0.3);
-          if (stack) {
-            // The corner is a fitting. Its hub, a quarter inch outside the barrel, is what has to clear the stack.
-            const zGap = Math.abs(prev.z - stack.z);
-            // 0.5" is the clearance that draws a crossing warning. The hub has to clear that, not merely the 0.25" minimum.
-            const need = pipeRadius + 0.25 + stack.radius + Math.max(stack.clearance, 0.5);
-            const needX = zGap >= need ? 0 : Math.sqrt(Math.max(0, need * need - zGap * zGap));
-            const limit = node.x - dir * (needX + 0.15);
-            if ((past - limit) * dir > 0) past = limit;
-          }
-          if ((node.x - past) * dir > 0.3) push({ x: past, y, z: prev.z, level: "wall", hole: false });
+        let past = nearest === undefined ? undefined : nearest + dir * (0.75 + pipeRadius + 0.3);
+        if (stack) {
+          // The corner is a fitting. Its hub, a quarter inch outside the barrel, is what has to clear the stack.
+          const zGap = Math.abs(prev.z - stack.z);
+          // 0.5" is the clearance that draws a crossing warning. The hub has to clear that, not merely the 0.25" minimum.
+          const need = pipeRadius + 0.25 + stack.radius + Math.max(stack.clearance, 0.5);
+          const needX = zGap >= need ? 0 : Math.sqrt(Math.max(0, need * need - zGap * zGap));
+          const limit = node.x - dir * (needX + 0.15);
+          if (past === undefined || (past - limit) * dir > 0) past = limit;
+        }
+        if (past !== undefined && (node.x - past) * dir > 0.3 && (past - prev.x) * dir > 0.2) {
+          push({ x: past, y, z: prev.z, level: "wall", hole: false });
         }
       }
       push({ x: node.x, y, z: node.z, level: "stack", hole: false, nodeId: node.id });
@@ -987,9 +1055,9 @@ function toRun(placed: Placed): RunSpec {
   };
 }
 
-function specFor(fixture: LaneFixture, drains: Placed[], vents: Placed[]): FixtureSpec | undefined {
+function specFor(fixture: LaneFixture, drains: Placed[], vents: Placed[], wetVentId?: string): FixtureSpec | undefined {
   const drain = drains.find((item) => item.id === `${fixture.fixtureId}-drain`);
-  const vent = vents.find((item) => item.id === `${fixture.fixtureId}-vent`);
+  const vent = vents.find((item) => item.id === `${fixture.fixtureId}-vent`) ?? (wetVentId ? vents.find((item) => item.id === wetVentId) : undefined);
   if (!drain) return undefined;
   return {
     id: fixture.fixtureId,
@@ -998,7 +1066,7 @@ function specFor(fixture: LaneFixture, drains: Placed[], vents: Placed[]): Fixtu
     occupancy: "private",
     drainRunId: drain.id,
     ventRunId: vent?.id,
-    ventTie: vent?.ventTie ?? vent?.points[0] ?? drain.points[0],
+    ventTie: wetVentId ? (drain.points[drain.points.length - 1] ?? drain.points[0]) : (vent?.ventTie ?? vent?.points[0] ?? drain.points[0]),
     floodRimIn: fixture.floodRimIn,
     outlet: fixture.outlet,
     allowJoist: fixture.allowJoist,

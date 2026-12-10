@@ -237,7 +237,7 @@ export class Viewer {
     this.root.add(tag);
   }
 
-  /** Close-up from below on one existing joist hole, so the pipe through it can be checked. */
+  /** Close-up from under the floor, looking along the joist so the bore and the pipe read together. */
   focusHole(center: Vec3): void {
     this.focusId = null;
     this.focusMode = "joists";
@@ -246,7 +246,8 @@ export class Viewer {
     if (this.analysis) this.setAnalysis(this.analysis);
     this.resize();
     this.camera.up.set(0, 0, 1);
-    this.camera.position.copy(disp({ x: center.x + 20, y: center.y - 18, z: center.z + 26 }));
+    // Joists run in plan Z. Sit below the hole and look along that joist, not across it.
+    this.camera.position.copy(disp({ x: center.x, y: center.y - 16, z: center.z - 42 }));
     this.controls.target.copy(disp(center));
     this.camera.lookAt(this.controls.target);
     this.controls.update();
@@ -487,7 +488,7 @@ export class Viewer {
 
     drawNailPlates(this.root, analysis);
 
-    if (this.showAnnotations && this.focusMode === "joists") {
+    if (this.showAnnotations && this.focusMode === "joists" && this.focusId === "joists") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
         const existing = hole.notes.some((note) => note.startsWith("Existing"));

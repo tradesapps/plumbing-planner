@@ -61,6 +61,15 @@ export interface GraphDemand {
   floodRimIn: number;
 }
 
+/** Plan distance from a point to a segment. */
+function pointSegmentGap(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = dx * dx + dz * dz;
+  const t = len < 1e-9 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len));
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
 function q(n: number): number {
   return Math.round(n * 20) / 20;
 }
@@ -190,7 +199,8 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
   const cavityZ = q(cavityCenterZ(project, wallSize));
   const plateTop = subfloorTopIn(project) + 1.5;
   const clearAbove = Math.max(1, project.constraints?.minHoleClearanceAbovePlateIn ?? 2);
-  const drainHeight = q(plateTop + clearAbove + PIPE_OD[wallSize] / 2 + 0.25);
+  // The bore is the hub plus the layout clearance. Size the lane for that, or the hole bottom misses the 2" above the plate.
+  const drainHeight = q(plateTop + clearAbove + PIPE_OD[wallSize] / 2 + 0.25 + project.holeClearanceIn);
   const ventHeights = [...new Set(demands.map((demand) => q(demand.floodRimIn + 6)))].sort((a, b) => a - b);
   const stack = project.runs.find((run) => run.id === "air-stack");
   const main = project.runs.find((run) => run.id === "main-drain");
@@ -336,6 +346,13 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
   for (const z of zList) {
     const row = joistNodes.filter((node) => node.z === z).sort((a, b) => a.x - b.x);
     for (let i = 1; i < row.length; i++) {
+      // The stack drops through the joists. A lane that passes it at cavity depth is the pipe inside the stack.
+      if (stack && Math.abs(z - cavityZ) < 0.4) {
+        const stackR = PIPE_OD[(stack.size as Nominal) ?? 2] / 2;
+        const need = PIPE_OD[joistSize] / 2 + stackR + 0.75;
+        const gap = pointSegmentGap(stackX, stackZ, row[i - 1].x, row[i - 1].z, row[i].x, row[i].z);
+        if (gap < need) continue;
+      }
       const crossed = joistsBetween(project, row[i - 1].x, row[i].x);
       const portals = holesOnJoists(project, crossed, z);
       link(row[i - 1], row[i], {

@@ -133,12 +133,13 @@ describe("lane router on Thomas's bathroom", () => {
       expect(outside).toEqual([]);
     });
 
-    it(`uses hole-2, hole-3, and hole-4 at ${inches}" subfloor`, () => {
+    it(`uses the holes on the straight tie to the main at ${inches}" subfloor`, () => {
       const holes = built().lane?.holes ?? [];
       expect(holes).toContain("hole-2");
       expect(holes).toContain("hole-3");
-      expect(holes).toContain("hole-4");
       expect(holes).not.toContain("hole-1");
+      // hole-4 sits on the old along-joist approach. The straight tie does not go there.
+      expect(holes).not.toContain("hole-4");
     });
 
     it(`ends every vent on the stack or another vent at ${inches}" subfloor`, () => {
@@ -182,28 +183,55 @@ describe("lane router on Thomas's bathroom", () => {
       expect(tight).toEqual([]);
     });
 
-    it(`runs a drain through the hole-4 portal at ${inches}" subfloor`, () => {
+    it(`keeps underfloor drains to the main and short ties at ${inches}" subfloor`, () => {
       const job = built();
-      const hole = job.existingHoles?.find((item) => item.id === "hole-4");
-      expect(hole, "hole-4").toBeTruthy();
-      const through = job.runs.some((run) => {
-        if (run.service !== "drain") return false;
+      const main = job.runs.find((run) => run.id === "main-drain");
+      expect(main).toBeTruthy();
+      const mainX = main!.points[0].x;
+      const floor = job.floor.topIn;
+      const long: string[] = [];
+      for (const run of job.runs) {
+        if (run.service !== "drain" || run.id === "main-drain") continue;
         for (let i = 1; i < run.points.length; i++) {
           const a = run.points[i - 1];
           const b = run.points[i];
-          const abx = b.x - a.x;
-          const aby = b.y - a.y;
-          const abz = b.z - a.z;
-          const len2 = abx * abx + aby * aby + abz * abz;
-          if (len2 < 1e-6) continue;
-          const t = ((hole!.center.x - a.x) * abx + (hole!.center.y - a.y) * aby + (hole!.center.z - a.z) * abz) / len2;
-          if (t <= 0.02 || t >= 0.98) continue;
-          const gap = Math.hypot(hole!.center.x - (a.x + abx * t), hole!.center.y - (a.y + aby * t), hole!.center.z - (a.z + abz * t));
-          if (gap <= 0.5) return true;
+          if (Math.max(a.y, b.y) > floor - 0.3) continue;
+          const dx = Math.abs(b.x - a.x);
+          const dz = Math.abs(b.z - a.z);
+          if (dz + 0.5 < dx) continue;
+          const offMain = Math.abs((a.x + b.x) / 2 - mainX) > 3;
+          if (!offMain) continue;
+          // A wall fixture may step one bay along the joists to the pipe that crosses. A second bay is the invented line.
+          if (dz > 18) long.push(`${run.name} runs ${dz.toFixed(1)}" along the joists at x ${a.x.toFixed(1)}`);
         }
-        return false;
+      }
+      expect(long).toEqual([]);
+      const shower = job.runs.find((run) => run.name === "shower drain");
+      expect(shower).toBeTruthy();
+      const end = shower!.points[shower!.points.length - 1];
+      expect(Math.abs(end.x - mainX)).toBeLessThan(1.5);
+      expect(Math.abs(end.z - 30)).toBeLessThan(1.5);
+    });
+
+    it(`wet-vents the closet and the shower on the lavatory at ${inches}" subfloor`, () => {
+      const job = built();
+      const lav = job.fixtures.find((fixture) => fixture.kind === "lavatory");
+      const closet = job.fixtures.find((fixture) => fixture.kind === "water-closet");
+      const shower = job.fixtures.find((fixture) => fixture.kind === "shower");
+      expect(lav?.ventRunId).toBeTruthy();
+      expect(closet?.ventRunId).toBe(lav?.ventRunId);
+      expect(shower?.ventRunId).toBe(lav?.ventRunId);
+      expect(job.runs.some((run) => run.id === "fixture-2-vent")).toBe(false);
+      expect(job.runs.some((run) => run.id === "fixture-4-vent")).toBe(false);
+      const stack = job.runs.find((run) => run.id === "air-stack")!;
+      const ties = job.runs.filter((run) => {
+        if (run.service !== "vent" || run.id === "air-stack") return false;
+        const end = run.points[run.points.length - 1];
+        return Math.hypot(end.x - stack.points[0].x, end.z - stack.points[0].z) < 1.5;
       });
-      expect(through).toBe(true);
+      expect(ties.length).toBeLessThanOrEqual(2);
+      const lavDrain = job.runs.find((run) => run.id === lav?.drainRunId);
+      expect(lavDrain?.size).toBeGreaterThanOrEqual(2);
     });
 
     it(`has one vent riser through the top plate and no duplicate vent runs at ${inches}" subfloor`, () => {

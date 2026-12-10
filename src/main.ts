@@ -162,7 +162,24 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   if (mode === "job") setBanner(controls, null);
   const holeId = new URLSearchParams(location.search).get("hole");
   const hole = holeId ? project.existingHoles?.find((item) => item.id === holeId) : undefined;
-  if (hole) viewer.focusHole(hole.center);
+  if (hole) viewer.focusHole(pipeThroughJoist(project, hole.center.x) ?? hole.center);
+}
+
+/** Where a drain actually crosses this joist, so the close-up shows the pipe in the bore. */
+function pipeThroughJoist(project: Project, x: number): { x: number; y: number; z: number } | undefined {
+  for (const run of project.runs) {
+    if (run.service !== "drain" || run.id === "main-drain") continue;
+    for (let i = 1; i < run.points.length; i++) {
+      const a = run.points[i - 1];
+      const b = run.points[i];
+      const dx = b.x - a.x;
+      if (Math.abs(dx) < 0.4) continue;
+      const t = (x - a.x) / dx;
+      if (t <= 0.02 || t >= 0.98) continue;
+      return { x, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+    }
+  }
+  return undefined;
 }
 
 function fillLayouts(): void {
