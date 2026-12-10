@@ -1,7 +1,8 @@
 import { wallTopIn } from "../framing";
+import { dist, segmentProximity } from "../geom";
 import { pointAlong } from "../route";
 import { dfuFor, evaluateRules, UPC_703_2, UPC_TRAP_ARM } from "../rules";
-import type { Analysis, FixtureSpec, Nominal, Project, RuleHit } from "../types";
+import type { Analysis, FixtureSpec, Nominal, Project, RuleHit, Vec3 } from "../types";
 import { collisionHits } from "./collide";
 import { buildDwvGraph, reaches, type DwvGraph, type GraphHit } from "./graph";
 
@@ -30,6 +31,7 @@ export const RULE_CATALOG: { id: string; title: string; classic: boolean; sectio
   { id: "dwv.one-stack", title: "One stack through the top plate", classic: false, section: "Layout" },
   { id: "dwv.vent-takeoff", title: "Dry vent takeoff", classic: false, section: "UPC 905.2 / 905.3" },
   { id: "dwv.vent-downstream", title: "Vent downstream of the trap", classic: false, section: "UPC 1002.2" },
+  { id: "dwv.vent-terminates", title: "Vent ties into the existing vent", classic: false, section: "UPC 905.2" },
   { id: "dwv.wet-vent", title: "Wet vent DFU and size", classic: false, section: "UPC 908" },
   { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
   { id: "dwv.collision", title: "Clearance", classic: false, section: "Clearance" },
@@ -51,6 +53,7 @@ export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
     ...oneStack(project, graph),
     ...ventTakeoff(project, graph),
     ...ventDownstream(project, graph),
+    ...ventTerminates(project, analysis),
     ...wetVent(project, graph),
     ...holesFirst(project, graph),
     ...collisionHits(project, analysis, graph),
@@ -396,6 +399,62 @@ function endsOn(points: { x: number; y: number; z: number }[], host: { x: number
   const end = points[points.length - 1];
   if (!end) return false;
   return host.some((point) => Math.hypot(point.x - end.x, point.y - end.y, point.z - end.z) < 2.5);
+}
+
+/** A vent that stops in open air is a direction arrow. It has to land on the existing vent with a tee or a wye. */
+function ventTerminates(project: Project, analysis: Analysis): GraphHit[] {
+  const stack = project.runs.find((run) => run.id === "air-stack");
+  const vents = project.runs.filter((run) => run.service === "vent" && run.id !== "air-stack" && run.points.length > 1);
+  if (!vents.length) {
+    return [
+      hit({
+        ruleId: "dwv.vent-terminates",
+        title: "Vent ties into the existing vent",
+        status: "pass",
+        classic: false,
+        section: "UPC 905.2",
+        explanation: "No fixture vent is routed.",
+        nodeIds: ["stack"],
+      }),
+    ];
+  }
+  const onRun = (points: Vec3[], at: Vec3, tol: number) => {
+    for (let i = 1; i < points.length; i++) if (segmentProximity(points[i - 1], points[i], at, at).gap <= tol) return true;
+    return false;
+  };
+  const fittingAt = (id: string, at: Vec3) => {
+    const built = analysis.built.find((run) => run.spec.id === id);
+    return built?.fittings.find(
+      (fitting) =>
+        dist(fitting.at, at) < 1.25 &&
+        (fitting.kind === "sanitary-tee" || fitting.kind === "wye" || fitting.kind === "combo" || fitting.catalogId.startsWith("san-tee") || fitting.catalogId === "wye" || fitting.catalogId === "combo"),
+    );
+  };
+  const lands = (run: (typeof vents)[number], trail: Set<string>): boolean => {
+    if (trail.has(run.id)) return false;
+    trail.add(run.id);
+    const end = run.points[run.points.length - 1];
+    if (!end || !fittingAt(run.id, end)) return false;
+    if (stack && onRun(stack.points, end, 0.75)) return true;
+    return vents.some((other) => other.id !== run.id && onRun(other.points, end, 0.75) && lands(other, trail));
+  };
+  return vents.map((vent) => {
+    const end = vent.points[vent.points.length - 1];
+    const fitting = end ? fittingAt(vent.id, end) : undefined;
+    const ok = lands(vent, new Set());
+    const kind = fitting?.kind === "sanitary-tee" ? "sanitary tee" : fitting?.kind === "combo" ? "combo" : "wye";
+    return hit({
+      ruleId: "dwv.vent-terminates",
+      title: "Vent ties into the existing vent",
+      status: ok ? "pass" : "red",
+      classic: false,
+      section: "UPC 905.2",
+      explanation: ok
+        ? `${vent.name} ties into the existing vent with a ${kind}.`
+        : `${vent.name} ends open, on a direction arrow, instead of a fitting on the existing vent.`,
+      nodeIds: [vent.id],
+    });
+  });
 }
 
 function holesFirst(project: Project, graph: DwvGraph): GraphHit[] {

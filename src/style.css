@@ -174,12 +174,26 @@ body.frame .layout {
 .swatch.warn { background: #d89a14; }
 .swatch.fail { background: #d3453a; }
 .swatch.cross { background: #c026d3; }
-.swatch.stud-grid { background: #c2410c; }
+.swatch.stud-grid { background: #d9cbb8; }
 .swatch.joist-grid { background: #0e7490; }
 .swatch.existing { background: #5c6570; }
 .run-tree details, .dwv-tree details { margin: 0.12rem 0 0.12rem 0.75rem; }
 .dwv-tree select { margin: 0.3rem 0 0.5rem; }
 .dwv-tree summary { cursor: pointer; display: flex; gap: 0.35rem; align-items: center; }
+.tree-node { margin: 0.08rem 0; }
+.tree-row { display: flex; gap: 0.2rem; align-items: center; }
+.tree-caret, .tree-label {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0.05rem 0.15rem;
+  cursor: pointer;
+  text-align: left;
+}
+.tree-caret { width: 1.1rem; color: #6b6258; }
+.tree-caret:disabled { visibility: hidden; }
+.tree-label:focus, .tree-caret:focus { outline: 2px solid #8a5a2b; outline-offset: 1px; }
 .dwv-tree .mark.red { color: #d3453a; }
 .dwv-tree .mark.amber { color: #d89a14; }
 .dwv-tree .mark.pass { color: #1f9d6a; }

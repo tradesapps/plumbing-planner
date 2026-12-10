@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PIPE_OD } from "./data/fittings";
 import { joistCenters, studCenters, wallThickness } from "./framing";
-import { v } from "./geom";
+import { segmentProximity, v } from "./geom";
 import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
 import type { Analysis, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
@@ -558,6 +558,8 @@ export class Viewer {
       label.position.set(60, 8, -2);
       this.root.add(label);
     }
+    if (this.showAnnotations && this.focusMode !== "section") addOpenVentArrows(this.root, analysis);
+
     const cross = analysis.crossings.find((item) => item.status === "fail");
     if (this.showAnnotations && this.focusMode !== "section" && cross) {
       const mark = new THREE.Mesh(
@@ -840,7 +842,7 @@ function addFramingGrids(parent: THREE.Group, analysis: Analysis): void {
   const span = gridSpan(project, joists);
   for (let index = 0; index < studs.length; index++) {
     const x = studs[index];
-    parent.add(cylinder(v(x, yTop + 0.85, span.z0), v(x, yTop + 0.85, span.z1), 0.22, 0xc2410c, 1));
+    parent.add(cylinder(v(x, yTop + 0.85, span.z0), v(x, yTop + 0.85, span.z1), 0.08, 0xd9cbb8, 0.45));
     const tag = sprite(String(index + 1), "#fdba74", 8);
     tag.position.copy(disp(v(x, yTop + 8, project.wall.faceIn + wallThickness(project.wall) + 6)));
     parent.add(tag);
@@ -877,6 +879,24 @@ function addTriad(parent: THREE.Group, floorZ: number): void {
     const tag = sprite(name, ink, 11);
     tag.position.copy(origin).addScaledVector(dir, length + 2).add(nudge);
     parent.add(tag);
+  }
+}
+
+/** An open vent end points off as an arrow. A tie on another pipe draws the fitting instead. */
+function addOpenVentArrows(parent: THREE.Group, analysis: Analysis): void {
+  const hosts = analysis.project.runs.filter((run) => run.points.length > 1);
+  const onPipe = (points: Vec3[], at: Vec3) => {
+    for (let i = 1; i < points.length; i++) if (segmentProximity(points[i - 1], points[i], at, at).gap <= 0.75) return true;
+    return false;
+  };
+  for (const run of analysis.project.runs) {
+    if (run.service !== "vent" || run.id === "air-stack" || run.points.length < 2) continue;
+    const end = run.points[run.points.length - 1];
+    const prev = run.points[run.points.length - 2];
+    if (hosts.some((host) => host.id !== run.id && onPipe(host.points, end))) continue;
+    const dir = new THREE.Vector3(end.x - prev.x, end.z - prev.z, end.y - prev.y);
+    if (dir.length() < 0.2) continue;
+    parent.add(new THREE.ArrowHelper(dir.normalize(), disp(end), 11, 0x3d6f8f, 4.2, 2.6));
   }
 }
 

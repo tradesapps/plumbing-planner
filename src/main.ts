@@ -508,6 +508,11 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
         const where = offWall < 0.5 ? "on the wall" : `${end.z.toFixed(1)}" from the wall`;
         viewer.mark(end, `${end.y.toFixed(1)}" above the floor, ${where}`, { y: 5 + index * 6, x: 3 });
       });
+    } else if (view === "wye") {
+      const run = project.runs.find((item) => item.id === "fixture-3-drain");
+      const points = run?.points.slice(-2) ?? [];
+      const end = points[points.length - 1] ?? { x: 54, y: -5, z: 16 };
+      viewer.focusAround(points.length ? points : [end], { x: end.x - 9, y: end.y + 4, z: end.z + 9 });
     } else if (view === "vanity") {
       const run = project.runs.find((item) => item.id === "fixture-1-drain");
       const points = run?.points ?? [];

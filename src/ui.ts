@@ -89,23 +89,66 @@ function treeSection(analysis: Analysis, actions: PanelActions, dwv?: DwvPanel):
 }
 
 function renderBranch(node: DwvTree, actions: PanelActions, graph: DwvGraph, depth: number): HTMLElement {
-  const details = document.createElement("details");
-  details.open = depth < 5;
-  const summary = document.createElement("summary");
+  const wrap = el("div", "tree-node");
+  const row = el("div", "tree-row");
+  row.style.paddingLeft = `${depth * 0.85}rem`;
+  const caret = document.createElement("button");
+  caret.type = "button";
+  caret.className = "tree-caret";
+  const kids = el("div", "tree-kids");
+  let open = depth < 5 && node.children.length > 0;
+  const paint = () => {
+    const expandable = node.children.length > 0;
+    caret.textContent = expandable ? (open ? "▾" : "▸") : "";
+    caret.disabled = !expandable;
+    caret.setAttribute("aria-expanded", String(open));
+    caret.setAttribute("aria-label", open ? `Collapse ${node.name}` : `Expand ${node.name}`);
+    kids.hidden = !open;
+  };
+  caret.addEventListener("click", () => {
+    if (!node.children.length) return;
+    open = !open;
+    paint();
+  });
   const mark = document.createElement("span");
   mark.className = `mark ${node.status}`;
   mark.textContent = node.status === "pass" ? "○" : "●";
-  const label = document.createElement("span");
-  label.textContent = node.kind === "group" ? node.name : node.name;
-  summary.append(mark, label);
-  summary.addEventListener("click", (event) => {
-    event.preventDefault();
-    details.open = !details.open;
-    actions.onHighlight?.(runIdsFor(node, graph));
-  });
-  details.append(summary);
-  for (const child of node.children) details.append(renderBranch(child, actions, graph, depth + 1));
-  return details;
+  const label = document.createElement("button");
+  label.type = "button";
+  label.className = "tree-label";
+  label.textContent = node.name;
+  label.addEventListener("click", () => actions.onHighlight?.(runIdsFor(node, graph)));
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "ArrowRight" && node.children.length && !open) {
+      open = true;
+      paint();
+      event.preventDefault();
+    } else if (event.key === "ArrowLeft" && open) {
+      open = false;
+      paint();
+      event.preventDefault();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      moveTreeFocus(label, event.key === "ArrowDown" ? 1 : -1);
+      event.preventDefault();
+    }
+  };
+  caret.addEventListener("keydown", onKey);
+  label.addEventListener("keydown", onKey);
+  row.append(caret, mark, label);
+  wrap.append(row);
+  for (const child of node.children) kids.append(renderBranch(child, actions, graph, depth + 1));
+  wrap.append(kids);
+  paint();
+  return wrap;
+}
+
+function moveTreeFocus(from: HTMLButtonElement, step: number): void {
+  const root = from.closest(".dwv-tree");
+  if (!root) return;
+  const labels = Array.from(root.querySelectorAll<HTMLButtonElement>(".tree-label")).filter((button) => button.offsetParent !== null);
+  const index = labels.indexOf(from);
+  const next = labels[index + step];
+  next?.focus();
 }
 
 function runIdsFor(node: DwvTree, graph: DwvGraph): string[] {

@@ -106,6 +106,15 @@ export function chooseFitting(
         note: "Horizontal branch into a vertical barrel. A sanitary tee is only for that turn.",
       };
     }
+    if (angle > 30 && angle < 60) {
+      return {
+        catalogId: reducing ? "wye-reducing" : "wye",
+        sizeKey: reducing ? `${stack}x${size}` : String(stack),
+        role: "branch",
+        kind: "wye",
+        note: "Branch enters at 45° from above. The takeoff is a wye.",
+      };
+    }
     if (dir === "V-H" || dir === "H-H") {
       return {
         catalogId: reducing ? "wye-reducing" : "combo",
@@ -885,6 +894,20 @@ function shareEnd(a: Chain, b: Chain): boolean {
   return dist(a.a, b.a) < 0.45 || dist(a.a, b.b) < 0.45 || dist(a.b, b.a) < 0.45 || dist(a.b, b.b) < 0.45;
 }
 
+/** The last few inches of a vent that lands on the stack are the sanitary-tee branch, not a second pipe. */
+function stackBranch(project: Project, runA: BuiltRun, runB: BuiltRun, pointA: Vec3, pointB: Vec3): boolean {
+  const branchOf = (vent: BuiltRun, stack: BuiltRun, at: Vec3) => {
+    if (vent.spec.service !== "vent" || vent.spec.id === "air-stack" || stack.spec.id !== "air-stack") return false;
+    const end = vent.spec.points[vent.spec.points.length - 1];
+    const host = stack.spec.points;
+    if (!end || host.length < 2) return false;
+    if (segmentProximity(host[0], host[host.length - 1], end, end).gap > 0.6) return false;
+    const sized = sizeRow("san-tee", String(stack.spec.size), project.material)?.branch ?? sizeRow("san-tee-reducing", `${stack.spec.size}x${vent.spec.size}`, project.material)?.branch ?? 2.5;
+    return dist(at, end) <= sized + 0.35;
+  };
+  return branchOf(runA, runB, pointA) || branchOf(runB, runA, pointB);
+}
+
 function meetsAtJoint(a: Chain, b: Chain, pointA: Vec3, pointB: Vec3): boolean {
   const endOn = (chain: Chain, other: Chain, at: Vec3) => {
     const nearA = dist(at, chain.a) <= 0.55;
@@ -1070,6 +1093,7 @@ export function findCrossings(project: Project, built: BuiltRun[]): Crossing[] {
       const runA = byId.get(a.runId);
       const runB = byId.get(b.runId);
       if (!runA || !runB) continue;
+      if (stackBranch(project, runA, runB, prox.pointA, prox.pointB)) continue;
       if (same && inTrapBody(project, runA, prox.pointA) && inTrapBody(project, runA, prox.pointB)) continue;
       // Two hubs on one short fitting leg are the same turn, not a second pipe.
       // A run that leaves and comes back is farther along the pipe than those hubs reach.
