@@ -144,7 +144,7 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
   push(0, start, "-", 0);
   let found: { node: string; axis: string; cost: number; key: string } | undefined;
   let guard = 0;
-  while (heap.length && guard < 20000) {
+  while (heap.length && guard < 80000) {
     guard += 1;
     const item = pop();
     if (!item) break;
@@ -178,17 +178,20 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
         if (ay < opts.minHorizontalY - 0.2 || by < opts.minHorizontalY - 0.2) continue;
       }
       const nextId = other(edge, item.node);
-      if (opts.bodies?.length && aNode?.y !== undefined && bNode?.y !== undefined) {
+      if (opts.bodies?.length && aNode && bNode) {
         const here = graph.nodes.get(item.node);
         const there = graph.nodes.get(nextId);
-        if (here?.y !== undefined && there?.y !== undefined) {
+        if (here && there) {
           const a = nodePoint(graph, here);
           const b = nodePoint(graph, there);
           const radius = PIPE_OD[opts.size] / 2;
           const clearance = opts.clearance ?? 0.25;
-          if (!clearsBodies(a, b, radius, opts.bodies, clearance)) continue;
+          // Joist nodes have no elevation until a drain is assigned. A plan check still
+          // keeps this edge off a pipe already in the bay. Landing on that pipe is a wye.
+          const clear = here.y !== undefined && there.y !== undefined ? clearsBodies(a, b, radius, opts.bodies, clearance) : true;
+          if (!clear) continue;
           // A heading change is a fitting. The hub is wider than the barrel the edge just cleared.
-          if (item.axis !== "-" && item.axis !== edge.axis) {
+          if (here.y !== undefined && there.y !== undefined && item.axis !== "-" && item.axis !== edge.axis) {
             const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
             const step = Math.min(2.75, len);
             if (step > 0.4) {
