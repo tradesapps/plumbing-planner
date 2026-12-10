@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
-import { buildDwvGraph } from "../src/dwv/graph";
+import { buildDwvGraph, buildTree, type DwvGraph } from "../src/dwv/graph";
+import { wallVariants } from "../src/dwv/variants";
 import { RULE_CATALOG, evaluateDwv } from "../src/dwv/rules";
 import { buildJobProject, type JobInput } from "../src/job";
 import { evaluateRules } from "../src/rules";
@@ -23,6 +24,34 @@ function routed(router: "lane" | "classic") {
 }
 
 describe("DWV graph", () => {
+  it("keeps the water closet in the main's bay on every variant", () => {
+    const variants = wallVariants(job("lane"));
+    expect(variants).toHaveLength(20);
+    for (const variant of variants) {
+      const closet = variant.job.fixtures.find((fixture) => fixture.kind === "water-closet");
+      expect(variant.job.drainX).toBe(closet?.x);
+    }
+  });
+
+  it("expands a root one node at a time and does not cycle", () => {
+    const graph: DwvGraph = {
+      nodes: [
+        { id: "stack", kind: "stack", role: "vent", name: "Stack" },
+        { id: "pipe-vent", kind: "pipe", role: "vent", name: "lavatory vent", runId: "fixture-1-vent" },
+        { id: "fix:lav", kind: "fixture", role: "drain", name: "lavatory", fixtureId: "lav", runId: "fixture-1-drain" },
+      ],
+      edges: [
+        { id: "e1", from: "pipe-vent", to: "stack", role: "vent" },
+        { id: "e2", from: "fix:lav", to: "pipe-vent", role: "vent" },
+      ],
+    };
+    const tree = buildTree(graph, () => "pass", "stack");
+    expect(tree?.id).toBe("stack");
+    expect(tree?.children.map((child) => child.id)).toEqual(["pipe-vent"]);
+    expect(tree?.children[0].children.map((child) => child.id)).toEqual(["fix:lav"]);
+    expect(tree?.children.some((child) => child.id === "stack")).toBe(false);
+  });
+
   it("builds fixture, pipe, main, stack, and terminal nodes from either router", () => {
     for (const router of ["lane", "classic"] as const) {
       const { project, analysis } = routed(router);

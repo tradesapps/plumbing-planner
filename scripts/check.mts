@@ -3,6 +3,7 @@ import { analyze } from "../src/analyze.ts";
 import { checkCases, formatTable, type CheckRow } from "../src/dwv/check.ts";
 import { formatGraph } from "../src/dwv/graph.ts";
 import { evaluateDwv } from "../src/dwv/rules.ts";
+import { wallVariants } from "../src/dwv/variants.ts";
 import { buildJobProject, type JobInput } from "../src/job.ts";
 
 function thomasJob(): JobInput {
@@ -13,7 +14,7 @@ function thomasJob(): JobInput {
 }
 
 const job = thomasJob();
-const rows: CheckRow[] = checkCases([{ name: "thomas", job }]);
+const rows: CheckRow[] = checkCases([{ name: "thomas", job }, ...wallVariants(job)]);
 console.log(formatTable(rows));
 
 if (process.argv.includes("--dump")) {
