@@ -114,9 +114,18 @@ describe("DWV graph", () => {
     const status = (id: string) => report.hits.find((hit) => hit.nodeIds.includes(id) && hit.status === "red")?.status ?? "pass";
     const main = buildTree(graph, status, "main");
     const mainIds = flatIds(main);
-    for (const fixture of project.fixtures) expect(mainIds).toContain(`fix:${fixture.id}`);
+    const refused = project.fixtures.filter((fixture) =>
+      project.lane?.broken.some((line) => line.startsWith(`${fixture.name} has no valid route`)),
+    );
+    expect(refused.map((fixture) => fixture.kind)).toEqual(["shower"]);
+    for (const fixture of project.fixtures) {
+      const id = `fix:${fixture.id}`;
+      if (refused.includes(fixture)) expect(mainIds).not.toContain(id);
+      else expect(mainIds).toContain(id);
+    }
     expect(depthOf(main)).toBeGreaterThanOrEqual(4);
     for (const fixture of project.fixtures) {
+      if (refused.includes(fixture)) continue;
       const tree = buildTree(graph, status, `fix:${fixture.id}`);
       const ids = flatIds(tree);
       expect(ids).toContain("main");
@@ -124,6 +133,49 @@ describe("DWV graph", () => {
       expect(tree?.children.map((child) => child.name)).toEqual(["Drain", "Vent"]);
       expect(depthOf(tree)).toBeGreaterThanOrEqual(4);
     }
+    const shower = report.hits.find((hit) => hit.ruleId === "dwv.fixture-path" && hit.nodeIds.includes(`fix:${refused[0].id}`));
+    expect(shower?.status).toBe("red");
+    expect(shower?.explanation).toMatch(/no valid route[\s\S]*hole-2/);
+    const vent = report.hits.find((hit) => hit.ruleId === "dwv.vent-downstream" && /shower/.test(hit.explanation));
+    expect(vent?.status).toBe("pass");
+    expect(report.hits.filter((hit) => hit.status === "red").map((hit) => hit.ruleId)).toEqual(["dwv.fixture-path"]);
+  });
+
+  it("turns structural.no-new-joist-bore red only for a joist the pipe does not already have a hole in", () => {
+    const lane = routed("lane");
+    const clean = lane.report.hits.filter((hit) => hit.ruleId === "structural.no-new-joist-bore");
+    expect(clean.length).toBeGreaterThan(0);
+    expect(clean.every((hit) => hit.status === "pass")).toBe(true);
+
+    const bored = structuredClone(lane.project);
+    bored.runs.push({
+      id: "probe-drain",
+      name: "probe drain",
+      service: "drain",
+      size: 2,
+      points: [
+        { x: 30, y: -5.25, z: 10 },
+        { x: 50, y: -5.25, z: 10 },
+      ],
+    });
+    const boredHits = evaluateDwv(bored, analyze(bored)).hits.filter((hit) => hit.ruleId === "structural.no-new-joist-bore" && hit.status === "red");
+    expect(boredHits.some((hit) => /joist 3/.test(hit.explanation) && /new .* bore/.test(hit.explanation))).toBe(true);
+
+    const through = structuredClone(lane.project);
+    through.runs.push({
+      id: "probe-hole",
+      name: "probe hole",
+      service: "drain",
+      size: 2,
+      points: [
+        { x: 67, y: -5.25, z: 30 },
+        { x: 83, y: -5.25, z: 30 },
+      ],
+    });
+    const throughReds = evaluateDwv(through, analyze(through)).hits.filter(
+      (hit) => hit.ruleId === "structural.no-new-joist-bore" && hit.status === "red" && /joist 5/.test(hit.explanation),
+    );
+    expect(throughReds).toEqual([]);
   });
 
   it("puts the washer vent downstream of a real P-trap and names the fittings", () => {

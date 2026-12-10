@@ -375,7 +375,21 @@ function dfuRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[
 function trapRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit[] {
   return project.fixtures.map((fixture) => {
     const drain = analysis.built.find((run) => run.spec.id === fixture.drainRunId);
-    const full = drain ? pointAlong(drain.spec.points, fixture.ventTie) : 0;
+    if (!drain) {
+      return hit({
+        ruleId: "dwv.trap-arm",
+        category: "dwv",
+        profiles: profiles(project),
+        section: project.profile === "upc-wa" ? "UPC 1002.2" : "IPC Table 909.1",
+        title: "Trap arm length",
+        status: "pass",
+        subjectId: fixture.id,
+        explanation: `${fixture.name} has no drain, so there is no trap arm to measure.`,
+        inputs: { developedIn: 0, minIn: 0, maxIn: 0, size: dfuFor(fixture.kind, fixture.occupancy).trap },
+        unverified: project.profile !== "upc-wa",
+      });
+    }
+    const full = pointAlong(drain.spec.points, fixture.ventTie);
     const fromWeir = drain?.spec.armFrom && fixture.kind !== "water-closet" ? pointAlong(drain.spec.points, drain.spec.armFrom) : 0;
     const developed = Math.max(0, full - fromWeir);
     const entry = dfuFor(fixture.kind, fixture.occupancy);

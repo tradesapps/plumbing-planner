@@ -1,8 +1,8 @@
 import { catalogTrap, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment } from "../envelope";
-import { joistCenters, joistThickness, studCenters, wallThickness, wallTopIn } from "../framing";
+import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "../framing";
 import { dist, segmentProximity, v } from "../geom";
-import { cavityCenterZ } from "../openings";
+import { cavityCenterZ, freshJoistBores, gradeOntoExistingHoles, newJoistBoresAllowed, type FreshJoistBore } from "../openings";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "../rules";
 import type { FixtureKind, FixtureMarker, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "../types";
 import { buildLaneGraph, insertVentHeight, studBayName, type LaneEdge, type LaneGraph, type LaneNode } from "./graph";
@@ -56,6 +56,7 @@ const MAX_ROUNDS = 6;
 export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult {
   drainHost.clear();
   drainHoles.clear();
+  routeRefusal.clear();
   const fixtures = incoming.map((fixture) => ({ ...fixture }));
   for (const fixture of fixtures) fixture.drainSize = sizeForHorizontalDfu(fixture.drainSize, dfuFor(fixture.kind, "private").dfu);
   // The lavatory drain is the wet vent for the closet and the shower. Its barrel is at least 2".
@@ -91,6 +92,7 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     arms = [];
     vents = [];
     lastProblems = [];
+    routeRefusal.clear();
     const yAt = new Map<string, number>();
     const occupied = new Set<string>();
     const bodies = pipeBodies(project.runs.filter((run) => run.existing || run.id === "main-drain" || run.id === "air-stack"));
@@ -108,17 +110,21 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
           yAt,
           [],
           fixtures.filter((item) => item.outlet === "wall" && item.fixtureId !== fixture.fixtureId).map((item) => item.at.x),
-        ) ??
-        fallbackDrain(project, fixture, drains);
+        ) ?? (routeRefusal.has(fixture.fixtureId) ? null : fallbackDrain(project, fixture, drains));
       if (!placed) {
+        const reason =
+          routeRefusal.get(fixture.fixtureId) ??
+          `${fixture.name} has no valid route. The joist bays, the wall lanes, and the drop below the wall were all blocked.`;
         lastProblems.push({
           id: `${fixture.fixtureId}:lane`,
           severity: "fail",
           fixtureId: fixture.fixtureId,
           sectionId: "fixtures",
-          message: `${fixture.name} has no drain path on the lane graph. The joist bays, the wall lanes, and the drop below the wall were all blocked or too costly.`,
+          message: reason,
         });
-        ripups.push(`${fixture.name} had no drain path`);
+        if (!ripups.includes(reason)) ripups.push(reason);
+        // A hard refusal does not get another pass. Penalizing lanes would only push a legal run onto a new bore.
+        if (!routeRefusal.has(fixture.fixtureId)) roundBroken.push(reason);
         continue;
       }
         if (placed.broken) {
@@ -241,8 +247,10 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     const lavVent = wet ? vents.some((vent) => vent.id === `${wet.lav.fixtureId}-vent`) : false;
     const covered = lavVent && wet ? wet.served : new Set<string>();
     const needsDry = order.filter((fixture) => !covered.has(fixture.fixtureId));
+    const refused = order.filter((fixture) => routeRefusal.has(fixture.fixtureId)).length;
     const missing =
       order.length -
+      refused -
       drains.length +
       needsDry.filter((fixture) => drains.some((item) => item.id === `${fixture.fixtureId}-drain`)).length -
       vents.length;
@@ -292,7 +300,7 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
         why: `${iterations} negotiation pass${iterations === 1 ? "" : "es"}. ${ripups.length ? ripups.slice(0, 6).join("; ") : "No lane was over capacity, and no run was ripped up."}`,
       },
     ],
-    report: { iterations, ripups, holes: usedHoles, ties, wyes, broken: [...new Set(broken)] },
+    report: { iterations, ripups, holes: usedHoles, ties, wyes, broken: [...new Set([...broken, ...routeRefusal.values()])] },
     problems: [...lastProblems, ...deviations],
     markers: lastProblems.filter((problem) => problem.fixtureId).map((problem) => ({
       fixtureId: problem.fixtureId as string,
@@ -303,6 +311,19 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
 
 const drainHost = new Map<string, string>();
 const drainHoles = new Map<string, string[]>();
+/** Fixture id to the reason its drain was refused. A new joist bore is not a fallback. */
+const routeRefusal = new Map<string, string>();
+
+function joistRefusal(name: string, bores: FreshJoistBore[]): string {
+  const detail = bores
+    .map((bore) => {
+      const where = `joist ${bore.index}`;
+      if (bore.holeId && bore.missIn !== undefined) return `${where}, where ${bore.holeId} is ${bore.missIn.toFixed(2)}" off this grade`;
+      return `${where}, which has no existing hole on this line`;
+    })
+    .join("; ");
+  return `${name} has no valid route. A new joist bore is not allowed, and the drain would cut ${detail}. A grade that stays in the existing hole cannot fall toward the tie.`;
+}
 
 /** UPC 908. A 2" wet vent holds up to 4 DFU in this model; past that the barrel is 3". */
 function wetBarrel(dfu: number): Nominal {
@@ -543,8 +564,9 @@ function routeDrain(
     service: "drain",
     size: fixture.drainSize,
     holeClearance: project.holeClearanceIn,
-    // Crossing a joist to reach the main is the tie. The along-joist budget is what stops a second drain beside the main.
-    allowJoist: true,
+    // A new joist bore is not a cost. searchLane drops any edge whose joists are not already drilled
+    // when this is false. The job switch wins over a fixture set to "allow". An existing hole stays a portal.
+    allowJoist: newJoistBoresAllowed(project, fixture.allowJoist),
     allowStud,
     allowWall: fixture.outlet === "wall",
     penalties,
@@ -578,8 +600,21 @@ function routeDrain(
   points.push(...shaped);
   enforceWallSlope(points);
   pullHubsOffStuds(project, points, fixture.drainSize);
+  pullHubsOffTightHoles(project, points, fixture.drainSize);
   avoidStack(project, points, fixture.drainSize, false);
   steepenFlat(project, points);
+  if (!newJoistBoresAllowed(project, fixture.allowJoist)) {
+    const graded = gradeOntoExistingHoles(project, points, fixture.drainSize);
+    const fresh = freshJoistBores(project, graded ?? points, fixture.drainSize);
+    if (graded && !fresh.length) {
+      points.length = 0;
+      points.push(...graded);
+    } else if (fresh.length || freshJoistBores(project, points, fixture.drainSize).length) {
+      const bores = fresh.length ? fresh : freshJoistBores(project, points, fixture.drainSize);
+      routeRefusal.set(fixture.fixtureId, joistRefusal(fixture.name, bores));
+      return null;
+    }
+  }
   const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
   const id = `${fixture.fixtureId}-drain`;
   const nodePoint = new Map<string, number>();
@@ -1124,7 +1159,8 @@ function washerStub(project: Project, fixture: LaneFixture, drafts: Draft[], oth
 
 /**
  * After the trap arm, stay in the wall for about two stud bays toward the main, drop through
- * the bottom plate, and enter the existing drain from above at 45°. A new joist bore is the fallback.
+ * the bottom plate, and enter the existing drain from above at 45°. The buried path is kept
+ * only when a new joist bore is allowed. Otherwise the caller reports that there is no valid route.
  */
 function wallWye(
   project: Project,
@@ -1820,6 +1856,85 @@ function enforceWallSlope(points: Vec3[]): void {
  * does not fit a 3.5" stud once the hole is off center. Slide the turn along the run
  * so the stud sees the barrel.
  */
+/**
+ * An elbow whose hub reaches into an existing hole sizes that hole as the hub.
+ * A 2" hub does not fit a 2.50" hole that the barrel fills exactly, so the elbow
+ * slides off the joist and the straight pipe uses the hole.
+ */
+function pullHubsOffTightHoles(project: Project, points: Vec3[], size: Nominal): void {
+  if (points.length < 3) return;
+  const sweep = sizeRow("long-sweep", String(size), project.material)?.centerToEnd ?? 3.25;
+  const reach = sweep + 0.2;
+  const barrel = holeDiameter(size, project.holeClearanceIn);
+  const hub = hubOutsideDiameter(size) + project.holeClearanceIn;
+  const axis = perpAxis(project.floor.runAxis);
+  const half = joistThickness(project.floor) / 2;
+  const radius = PIPE_OD[size] / 2;
+  const studs = studCenters(project.wall);
+  const hitsStud = (at: number) => studs.some((center) => Math.abs(at - center) < 0.75 + radius + 1);
+  for (let i = 1; i < points.length - 1; i++) {
+    if (holdsTrap(points, i) || points[i].y > 1) continue;
+    const turn = points[i];
+    const prev = points[i - 1];
+    const next = points[i + 1];
+    for (const center of joistCenters(project.floor)) {
+      const hole = (project.existingHoles ?? []).find(
+        (item) => item.member === "joist" && Math.abs(item.center[axis] - center) <= half + 0.4 && item.diameterIn + 1e-6 >= barrel && item.diameterIn + 1e-6 < hub,
+      );
+      if (!hole) continue;
+      const toward = Math.sign(center - turn[axis]);
+      if (toward === 0) continue;
+      const face = center - toward * half;
+      const gap = (turn[axis] - face) * -toward;
+      if (gap + 0.05 >= reach) continue;
+      const crossing = [prev, next].find((point) => Math.sign(point[axis] - turn[axis]) === toward && Math.abs(point[axis] - turn[axis]) > gap);
+      if (!crossing) continue;
+      const away = -toward;
+      let dest = turn[axis] + away * (reach - gap + 0.15);
+      if (hitsStud(dest)) {
+        let at = dest;
+        for (let step = 0; step < 40 && hitsStud(at); step++) at += away * 0.25;
+        if (hitsStud(at)) continue;
+        dest = at;
+      }
+      const saved = points.map((point) => v(point.x, point.y, point.z));
+      for (let k = 0; k < points.length; k++) {
+        if (Math.abs(points[k][axis] - turn[axis]) > 0.15) continue;
+        const moved = v(points[k].x, points[k].y, points[k].z);
+        moved[axis] = dest;
+        points[k] = moved;
+      }
+      let bad = false;
+      for (let k = 1; k < points.length; k++) {
+        const a = points[k - 1];
+        const b = points[k];
+        if (classifySegment(a, b) === "diagonal") bad = true;
+        if ((a[axis] - center) * (b[axis] - center) > 0) continue;
+        const plan = Math.hypot(b.x - a.x, b.z - a.z);
+        if (plan < 12) continue;
+        const up = Math.sign(a[axis] - center) === away ? a : b;
+        const down = up === a ? b : a;
+        const need = down.y + (0.26 * plan) / 12;
+        const delta = Math.max(0, need - up.y);
+        if (delta > 1e-4) {
+          up.y = need;
+          const index = points.indexOf(up);
+          for (let j = 0; j < index; j++) {
+            if (points[j].y < project.floor.topIn + 0.4) points[j].y += delta;
+          }
+        }
+        const span = Math.abs(down[axis] - up[axis]);
+        const yAt = up.y + (Math.abs(center - up[axis]) / Math.max(span, 0.01)) * (down.y - up.y);
+        if (Math.abs(yAt - hole.center.y) > 0.45) bad = true;
+      }
+      if (freshJoistBores(project, points, size).length > freshJoistBores(project, saved, size).length) bad = true;
+      if (bad) {
+        for (let k = 0; k < points.length; k++) points[k] = saved[k];
+      }
+    }
+  }
+}
+
 function pullHubsOffStuds(project: Project, points: Vec3[], size: Nominal): void {
   const studs = studCenters(project.wall);
   if (studs.length < 1 || points.length < 3) return;
@@ -2133,6 +2248,19 @@ function fallbackDrain(
   const shaped = legalizePath(clean(points));
   snapOnto(shaped, hostPoints);
   if (shaped.length < 2) return null;
+  if (!newJoistBoresAllowed(project, fixture.allowJoist)) {
+    const graded = gradeOntoExistingHoles(project, shaped, fixture.drainSize);
+    const use = graded ?? shaped;
+    const fresh = freshJoistBores(project, use, fixture.drainSize);
+    if (fresh.length) {
+      if (!routeRefusal.has(fixture.fixtureId)) routeRefusal.set(fixture.fixtureId, joistRefusal(fixture.name, fresh));
+      return null;
+    }
+    if (graded) {
+      shaped.length = 0;
+      shaped.push(...graded);
+    }
+  }
   const id = `${fixture.fixtureId}-drain`;
   if (host) drainHost.set(id, host.name);
   else drainHost.set(id, "main drain");

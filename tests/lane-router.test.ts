@@ -4,8 +4,8 @@ import { analyze } from "../src/analyze";
 import { PIPE_OD } from "../src/data/fittings";
 import { buildMembers, studCenters, wallThickness } from "../src/framing";
 import { buildJobProject, type JobInput } from "../src/job";
-import { buildLaneGraph } from "../src/lane/graph";
-import { searchLane } from "../src/lane/search";
+import { buildLaneGraph, type LaneEdge, type LaneGraph, type LaneNode } from "../src/lane/graph";
+import { searchLane, type SearchOpts } from "../src/lane/search";
 import { collectProblems } from "../src/problems";
 import type { Box, Nominal, Project, RunSpec, Vec3 } from "../src/types";
 
@@ -105,14 +105,17 @@ describe("lane router on Thomas's bathroom", () => {
       expect(clips).toEqual([]);
     });
 
-    it(`has no reds at ${inches}" subfloor`, () => {
+    it(`refuses the shower instead of boring a joist at ${inches}" subfloor`, () => {
       const result = buildJobProject(bath(layers));
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       const analysis = analyze(result.project);
       const fails = collectProblems(result.project, analysis, result.problems).filter((problem) => problem.severity === "fail");
-      expect(fails.map((problem) => problem.message)).toEqual([]);
-      expect(result.project.markers ?? []).toEqual([]);
+      expect(fails.map((problem) => problem.message)).toEqual([
+        expect.stringMatching(/shower has no valid route[\s\S]*joist 6[\s\S]*hole-2[\s\S]*cannot fall toward the tie/),
+      ]);
+      const shower = result.project.fixtures.find((fixture) => fixture.kind === "shower");
+      expect(result.project.markers?.map((marker) => marker.fixtureId)).toEqual([shower?.id]);
     });
 
     it(`rises vents only inside the wall at ${inches}" subfloor`, () => {
@@ -133,16 +136,18 @@ describe("lane router on Thomas's bathroom", () => {
       expect(outside).toEqual([]);
     });
 
-    it(`uses the holes on the straight tie to the main at ${inches}" subfloor`, () => {
+    it(`uses an existing hole and cuts no new joist bore at ${inches}" subfloor`, () => {
       const job = built();
-      const holes = job.lane?.holes ?? [];
-      expect(holes).toContain("hole-3");
-      expect(holes).toContain("hole-4");
-      expect(holes).not.toContain("hole-1");
-      const shower = analyze(job).holes.filter((hole) => hole.runId === "fixture-4-drain" && hole.memberKind === "joist");
-      const existing = shower.filter((hole) => hole.notes.some((note) => note.startsWith("Existing"))).map((hole) => hole.memberLabel);
-      expect(existing.sort()).toEqual(["2x10 joist 4", "2x10 joist 5"]);
-      expect(shower.find((hole) => hole.memberId === "joist-4")?.status).not.toBe("fail");
+      expect(job.lane?.holes ?? []).toContain("hole-4");
+      expect(job.lane?.holes ?? []).not.toContain("hole-1");
+      expect(job.lane?.broken.some((line) => /shower has no valid route/.test(line) && /hole-2/.test(line) && /joist 6/.test(line))).toBe(true);
+      const holes = analyze(job).holes.filter((hole) => hole.memberKind === "joist");
+      const fresh = holes.filter((hole) => !hole.notes.some((note) => note.startsWith("Existing")));
+      expect(fresh).toEqual([]);
+      const lav = holes.find((hole) => hole.runId === "fixture-1-drain");
+      expect(lav?.memberLabel).toBe("2x10 joist 4");
+      expect(lav?.status).not.toBe("fail");
+      expect(job.runs.some((run) => run.id === "fixture-4-drain")).toBe(false);
     });
 
     it(`ends every vent on the stack or another vent at ${inches}" subfloor`, () => {
@@ -209,21 +214,22 @@ describe("lane router on Thomas's bathroom", () => {
         }
       }
       expect(long).toEqual([]);
-      const shower = job.runs.find((run) => run.name === "shower drain");
-      expect(shower).toBeTruthy();
-      const end = shower!.points[shower!.points.length - 1];
+      expect(job.runs.find((run) => run.name === "shower drain")).toBeUndefined();
+      const washer = job.runs.find((run) => run.name === "domestic clothes washer drain");
+      expect(washer).toBeTruthy();
+      const end = washer!.points[washer!.points.length - 1];
       expect(Math.abs(end.x - mainX)).toBeLessThan(1.5);
-      expect(Math.abs(end.z - 30)).toBeLessThan(1.5);
+      expect(Math.abs(end.z - 16)).toBeLessThan(1.5);
     });
 
-    it(`wet-vents the closet and the shower on the lavatory at ${inches}" subfloor`, () => {
+    it(`wet-vents the closet on the lavatory at ${inches}" subfloor`, () => {
       const job = built();
       const lav = job.fixtures.find((fixture) => fixture.kind === "lavatory");
       const closet = job.fixtures.find((fixture) => fixture.kind === "water-closet");
       const shower = job.fixtures.find((fixture) => fixture.kind === "shower");
       expect(lav?.ventRunId).toBeTruthy();
       expect(closet?.ventRunId).toBe(lav?.ventRunId);
-      expect(shower?.ventRunId).toBe(lav?.ventRunId);
+      expect(shower?.ventRunId).toBeUndefined();
       expect(job.runs.some((run) => run.id === "fixture-2-vent")).toBe(false);
       expect(job.runs.some((run) => run.id === "fixture-4-vent")).toBe(false);
       const stack = job.runs.find((run) => run.id === "air-stack")!;
@@ -321,6 +327,61 @@ describe("plate drop lane", () => {
     expect(path).toBeTruthy();
     expect(path!.nodes.map((node) => node.id)).toEqual([wallId, joistId]);
     expect(path!.edges.map((edge) => edge.kind)).toEqual(["drop"]);
+  });
+
+  it("drops an edge that would bore a new joist hole when joist penetrations are off", () => {
+    const node = (id: string, x: number): LaneNode => ({ id, x, z: 30, y: -5, level: "joist", bay: id });
+    const edge = (portals: { id: string; diameter: number }[], joists: number): LaneEdge => ({
+      id: "cross",
+      a: "a",
+      b: "b",
+      axis: "x",
+      length: 16,
+      kind: "cross",
+      joists,
+      studs: 0,
+      portals,
+      service: "both",
+    });
+    const graph = (portals: { id: string; diameter: number }[], joists: number): LaneGraph => {
+      const cross = edge(portals, joists);
+      return {
+        nodes: new Map([
+          ["a", node("a", 75)],
+          ["b", node("b", 91)],
+        ]),
+        edges: [cross],
+        out: new Map([
+          ["a", [cross]],
+          ["b", [cross]],
+        ]),
+        cavityZ: 1.75,
+        floorTop: 0,
+        drainHeight: 15,
+        ventHeights: [],
+        stackX: 52,
+        stackZ: 0,
+        mainX: 54,
+        mainZ0: 0,
+        mainZ1: 72,
+      };
+    };
+    const opts = (allowJoist: boolean): SearchOpts => ({
+      service: "drain",
+      size: 2,
+      holeClearance: 0.125,
+      allowJoist,
+      allowStud: true,
+      allowWall: true,
+      penalties: new Map(),
+      occupied: new Set(),
+      extra: [],
+      goals: new Set(["b"]),
+    });
+    expect(searchLane(graph([], 1), "a", opts(false))).toBeNull();
+    expect(searchLane(graph([], 1), "a", opts(true))?.nodes.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(searchLane(graph([{ id: "hole-2", diameter: 2.5 }], 1), "a", opts(false))?.edges).toHaveLength(1);
+    expect(searchLane(graph([{ id: "hole-1", diameter: 2.25 }], 1), "a", opts(false))).toBeNull();
   });
 
   it("has no vertical edge from a joist bay out past the wall", () => {

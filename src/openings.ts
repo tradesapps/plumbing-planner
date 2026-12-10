@@ -20,6 +20,161 @@ export function effectiveJoist(project: Project, choice: JoistChoice | undefined
   return project.constraints?.allowJoistPenetrations === true;
 }
 
+/**
+ * A new joist bore is allowed only when this layout turned joist relief on, or the job
+ * switch is on and this fixture did not deny it. A fixture set to "allow" does not
+ * override a job switch that is off: that switch is the hard rule.
+ */
+export function newJoistBoresAllowed(project: Project, fixtureAllows: boolean): boolean {
+  if (project.routeOptions?.joistRelief) return true;
+  if (project.constraints?.allowJoistPenetrations !== true) return false;
+  return fixtureAllows;
+}
+
+export interface FreshJoistBore {
+  center: number;
+  /** 1-based joist number, matching the member label. */
+  index: number;
+  /** Existing hole on this joist nearest the crossing, when the joist has one. */
+  holeId?: string;
+  /** Inches from that hole's center to where the pipe actually crosses. */
+  missIn?: number;
+}
+
+/** Joists this polyline cuts where the centerline is not inside an existing hole big enough for the pipe. */
+export function freshJoistBores(project: Project, points: Vec3[], size: Nominal): FreshJoistBore[] {
+  const axis = perpAxis(project.floor.runAxis);
+  const along = project.floor.runAxis;
+  const half = joistThickness(project.floor) / 2;
+  const radius = PIPE_OD[size] / 2;
+  const need = holeDiameter(size, project.holeClearanceIn);
+  const bottom = project.floor.topIn - joistDepth(project.floor);
+  const top = project.floor.topIn;
+  const centers = joistCenters(project.floor);
+  const found: FreshJoistBore[] = [];
+  const seen = new Set<number>();
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const midY = (a.y + b.y) / 2;
+    if (midY > top - 0.15 || midY < bottom - 0.15) continue;
+    for (const center of centers) {
+      if (seen.has(center)) continue;
+      const travel = Math.abs(b[axis] - a[axis]);
+      const cuts =
+        travel < 0.35
+          ? Math.abs(a[axis] - center) < half + radius - 0.08
+          : Math.max(a[axis], b[axis]) + radius > center - half + 0.08 && Math.min(a[axis], b[axis]) - radius < center + half - 0.08;
+      if (!cuts) continue;
+      const span = b[axis] - a[axis];
+      const t = Math.abs(span) < 0.35 ? 0 : Math.max(0, Math.min(1, (center - a[axis]) / span));
+      const yAt = a.y + (b.y - a.y) * t;
+      const alongAt = a[along] + (b[along] - a[along]) * t;
+      const fits = (project.existingHoles ?? []).some((item) => {
+        if (item.member !== "joist") return false;
+        if (Math.abs(item.center[axis] - center) > half + 0.5) return false;
+        if (item.diameterIn + 1e-6 < need) return false;
+        return Math.abs(yAt - item.center.y) <= 0.5 && Math.abs(alongAt - item.center[along]) <= 0.5;
+      });
+      if (fits) continue;
+      seen.add(center);
+      const nearest = (project.existingHoles ?? [])
+        .filter((item) => item.member === "joist" && Math.abs(item.center[axis] - center) <= half + 0.5)
+        .map((item) => ({ item, miss: Math.hypot(yAt - item.center.y, alongAt - item.center[along]) }))
+        .sort((p, q) => p.miss - q.miss)[0];
+      found.push({ center, index: centers.indexOf(center) + 1, holeId: nearest?.item.id, missIn: nearest?.miss });
+    }
+  }
+  return found;
+}
+
+/**
+ * Put the centerline through every existing hole the run already crosses in plan.
+ * Returns null when a crossed joist has no hole, or when the hole elevations cannot
+ * fall toward the tie at 1/5 in/ft or steeper. A long level run between holes is not a route.
+ */
+export function gradeOntoExistingHoles(project: Project, points: Vec3[], size: Nominal): Vec3[] | null {
+  if (points.length < 2) return points.map((point) => ({ ...point }));
+  if (!freshJoistBores(project, points, size).length) return points.map((point) => ({ ...point }));
+  const axis = perpAxis(project.floor.runAxis);
+  const along = project.floor.runAxis;
+  const half = joistThickness(project.floor) / 2;
+  const radius = PIPE_OD[size] / 2;
+  const need = holeDiameter(size, project.holeClearanceIn);
+  const bottom = project.floor.topIn - joistDepth(project.floor);
+  const top = project.floor.topIn;
+  const pins: { station: number; y: number }[] = [];
+  const stations = [0];
+  let station = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const plan = Math.hypot(b.x - a.x, b.z - a.z);
+    const midY = (a.y + b.y) / 2;
+    if (midY <= top - 0.15 && midY >= bottom - 0.15) {
+      for (const center of joistCenters(project.floor)) {
+        const travel = Math.abs(b[axis] - a[axis]);
+        const cuts =
+          travel < 0.35
+            ? Math.abs(a[axis] - center) < half + radius - 0.08
+            : Math.max(a[axis], b[axis]) + radius > center - half + 0.08 && Math.min(a[axis], b[axis]) - radius < center + half - 0.08;
+        if (!cuts) continue;
+        const span = b[axis] - a[axis];
+        const t = Math.abs(span) < 0.35 ? 0 : Math.max(0, Math.min(1, (center - a[axis]) / span));
+        const alongAt = a[along] + (b[along] - a[along]) * t;
+        const hole = (project.existingHoles ?? []).find(
+          (item) =>
+            item.member === "joist" &&
+            Math.abs(item.center[axis] - center) <= half + 0.5 &&
+            item.diameterIn + 1e-6 >= need &&
+            Math.abs(alongAt - item.center[along]) <= 0.5,
+        );
+        if (!hole) return null;
+        pins.push({ station: station + plan * t, y: hole.center.y });
+      }
+    }
+    station += plan;
+    stations.push(station);
+  }
+  if (!pins.length) return null;
+  pins.push({ station, y: points[points.length - 1].y });
+  pins.sort((p, q) => p.station - q.station);
+  const merged: { station: number; y: number }[] = [];
+  for (const pin of pins) {
+    const last = merged[merged.length - 1];
+    if (last && Math.abs(last.station - pin.station) < 0.2) {
+      if (Math.abs(last.y - pin.y) > 0.05) return null;
+      continue;
+    }
+    merged.push(pin);
+  }
+  const yAt = (at: number) => {
+    let prev = merged[0];
+    if (at <= prev.station) return prev.y;
+    for (const pin of merged) {
+      if (at <= pin.station) {
+        const span = pin.station - prev.station;
+        const t = span < 1e-6 ? 0 : (at - prev.station) / span;
+        return prev.y + (pin.y - prev.y) * t;
+      }
+      prev = pin;
+    }
+    return merged[merged.length - 1].y;
+  };
+  const out = points.map((point, index) => (point.y > top + 0.4 ? { ...point } : { ...point, y: yAt(stations[index]) }));
+  for (let i = 1; i < out.length; i++) {
+    const a = out[i - 1];
+    const b = out[i];
+    if (a.y > top + 0.4 && b.y > top + 0.4) continue;
+    const planIn = Math.hypot(b.x - a.x, b.z - a.z);
+    if (planIn < 0.5) continue;
+    const fall = a.y - b.y;
+    if (fall < -0.05) return null;
+    if (planIn >= 12 && fall / (planIn / 12) < 0.2 - 1e-4) return null;
+  }
+  return out;
+}
+
 export function holeClearanceIn(project: Project): number {
   const asked = project.constraints?.minHoleClearanceAbovePlateIn ?? 2;
   return Math.max(1, asked);

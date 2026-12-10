@@ -34,6 +34,7 @@ export const RULE_CATALOG: { id: string; title: string; classic: boolean; sectio
   { id: "dwv.vent-terminates", title: "Vent ties into the existing vent", classic: false, section: "UPC 905.2" },
   { id: "dwv.wet-vent", title: "Wet vent DFU and size", classic: false, section: "UPC 908" },
   { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
+  { id: "structural.no-new-joist-bore", title: "No new joist bore", classic: false, section: "Layout" },
   { id: "dwv.collision", title: "Clearance", classic: false, section: "Clearance" },
 ];
 
@@ -56,6 +57,7 @@ export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
     ...ventTerminates(project, analysis),
     ...wetVent(project, graph),
     ...holesFirst(project, graph),
+    ...noNewJoistBore(project, analysis),
     ...collisionHits(project, analysis, graph),
     ...classicHits(project, analysis, graph),
   ];
@@ -98,15 +100,18 @@ function fixturePath(project: Project, graph: DwvGraph): GraphHit[] {
     if (!drain) missing.push("a drain path to the main");
     if (!vent && !wet) missing.push("a vent path to the stack");
     const wetNote = wet ? ` Wet-vented through ${wet.name}.` : "";
+    const refused = project.lane?.broken.find((line) => line.startsWith(`${fixture.name} has no valid route`));
     return hit({
       ruleId: "dwv.fixture-path",
       title: "Fixture trap, drain, and vent",
       status: missing.length ? "red" : "pass",
       classic: false,
       section: "UPC 1002.1 / 901.2",
-      explanation: missing.length
-        ? `${fixture.name} is missing ${missing.join(", ")}.`
-        : `${fixture.name} has a trap, a drain to the main, and ${wet ? "a wet vent" : "a vent to the stack"}.${wetNote}`,
+      explanation: refused
+        ? refused
+        : missing.length
+          ? `${fixture.name} is missing ${missing.join(", ")}.`
+          : `${fixture.name} has a trap, a drain to the main, and ${wet ? "a wet vent" : "a vent to the stack"}.${wetNote}`,
       nodeIds: [id],
     });
   });
@@ -299,13 +304,16 @@ function ventDownstream(project: Project, graph: DwvGraph): GraphHit[] {
     const min = fixture.kind === "water-closet" ? 0 : UPC_TRAP_ARM.minIn[size];
     const max = fixture.kind === "water-closet" ? UPC_TRAP_ARM.waterClosetMaxIn : UPC_TRAP_ARM.maxIn[size];
     if (!drain || drain.points.length < 2 || !fixture.ventTie) {
+      const refused = project.lane?.broken.find((line) => line.startsWith(`${fixture.name} has no valid route`));
       return hit({
         ruleId: "dwv.vent-downstream",
         title: "Vent downstream of the trap",
-        status: "red",
+        status: refused ? "pass" : "red",
         classic: false,
         section: "UPC 1002.2",
-        explanation: `${fixture.name} has no trap arm to take a vent from.`,
+        explanation: refused
+          ? `${fixture.name} was not routed, so there is no trap arm to take a vent from.`
+          : `${fixture.name} has no trap arm to take a vent from.`,
         nodeIds: [nodeId],
       });
     }
@@ -488,6 +496,36 @@ function holesFirst(project: Project, graph: DwvGraph): GraphHit[] {
       nodeIds: fresh.map((node) => node.id),
     }),
   ];
+}
+
+function noNewJoistBore(project: Project, analysis: Analysis): GraphHit[] {
+  const allowed = project.routeOptions?.joistRelief === true || project.constraints?.allowJoistPenetrations === true;
+  const fresh = analysis.holes.filter((hole) => hole.memberKind === "joist" && !hole.notes.some((note) => note.startsWith("Existing")));
+  if (allowed || !fresh.length) {
+    return [
+      hit({
+        ruleId: "structural.no-new-joist-bore",
+        title: "No new joist bore",
+        status: "pass",
+        classic: false,
+        section: "Layout",
+        explanation: allowed ? "Joist penetrations are allowed on this layout." : "No new joist bore. Crossings use the existing holes.",
+        nodeIds: [],
+      }),
+    ];
+  }
+  return fresh.map((hole) => {
+    const run = project.runs.find((item) => item.id === hole.runId);
+    return hit({
+      ruleId: "structural.no-new-joist-bore",
+      title: "No new joist bore",
+      status: "red",
+      classic: false,
+      section: "Layout",
+      explanation: `${run?.name ?? hole.runId} cuts a new ${hole.diameterIn.toFixed(2)}" bore in ${hole.memberLabel}. Only an existing hole may be used.`,
+      nodeIds: [`pen:${hole.id}`],
+    });
+  });
 }
 
 function classicHits(project: Project, analysis: Analysis, graph: DwvGraph): GraphHit[] {
