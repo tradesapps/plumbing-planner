@@ -177,7 +177,12 @@ body.frame .layout {
 .swatch.stud-grid { background: #c2410c; }
 .swatch.joist-grid { background: #0e7490; }
 .swatch.existing { background: #5c6570; }
-.run-tree details { margin: 0.15rem 0 0.15rem 0.4rem; }
+.run-tree details, .dwv-tree details { margin: 0.15rem 0 0.15rem 0.4rem; }
+.dwv-tree select { margin: 0.3rem 0 0.5rem; }
+.dwv-tree summary { cursor: pointer; display: flex; gap: 0.35rem; align-items: center; }
+.dwv-tree .mark.red { color: #d3453a; }
+.dwv-tree .mark.amber { color: #d89a14; }
+.dwv-tree .mark.pass { color: #1f9d6a; }
 .run-row { display: flex; gap: 0.35rem; align-items: center; margin: 0.15rem 0; font-size: 0.82rem; }
 .run-row select { max-width: 6.5rem; }
 

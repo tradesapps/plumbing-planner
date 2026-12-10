@@ -291,6 +291,34 @@ export function downstream(graph: DwvGraph, id: string): DwvNode[] {
 }
 
 /** Children for the tree. A root expands along its edges, and a pipe also shows runs that tie into it. */
+export interface DwvTree {
+  id: string;
+  name: string;
+  kind: DwvKind;
+  status: "pass" | "amber" | "red";
+  runId?: string;
+  children: DwvTree[];
+}
+
+/** Folder tree from a root. Cycles are cut. Depth stays small enough to draw. */
+export function buildTree(
+  graph: DwvGraph,
+  statusFor: (id: string) => "pass" | "amber" | "red",
+  rootId: string,
+  seen = new Set<string>(),
+  depth = 0,
+): DwvTree | undefined {
+  const node = nodeById(graph, rootId);
+  if (!node || seen.has(rootId) || depth > 14) return undefined;
+  seen.add(rootId);
+  const children: DwvTree[] = [];
+  for (const child of treeChildren(graph, rootId)) {
+    const branch = buildTree(graph, statusFor, child.id, seen, depth + 1);
+    if (branch) children.push(branch);
+  }
+  return { id: node.id, name: node.name, kind: node.kind, status: statusFor(node.id), runId: node.runId, children };
+}
+
 export function treeChildren(graph: DwvGraph, id: string): DwvNode[] {
   const seen = new Set<string>();
   const out: DwvNode[] = [];

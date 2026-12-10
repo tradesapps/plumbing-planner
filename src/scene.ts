@@ -75,6 +75,25 @@ export class Viewer {
   private labelX: number | undefined;
   private focusMode: "below" | "section" | "iso" | "joists" | "clash" | null = null;
   private showAnnotations = true;
+  private highlightIds = new Set<string>();
+
+  /** Light the runs that belong to the selected graph node. */
+  highlight(runIds: string[]): void {
+    this.highlightIds = new Set(runIds.filter(Boolean));
+    this.applyHighlight();
+  }
+
+  private applyHighlight(): void {
+    this.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || typeof mesh.userData.runId !== "string") return;
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      if (!material?.emissive) return;
+      const on = this.highlightIds.has(mesh.userData.runId);
+      material.emissive.set(on ? 0xf59e0b : 0x000000);
+      material.emissiveIntensity = on ? 0.7 : 0;
+    });
+  }
 
   /** Show or hide every helper overlay. Pipes, fittings, and framing stay up either way. */
   setAnnotations(shown: boolean): void {
@@ -464,8 +483,16 @@ export class Viewer {
         const existing = run.spec.existing === true || run.spec.id === "main-drain" || run.spec.id === "air-stack";
         const color = existing ? 0x5c6570 : vent ? 0x3d6f8f : 0x2a2a2a;
         const ghost = keep.size > 0 && !keep.has(run.spec.id);
-        for (const segment of run.segments) this.root.add(cylinder(segment.a, segment.b, radius, color, ghost ? 0.06 : 1));
-        for (const fitting of run.fittings) this.root.add(drawFitting(fitting, radius, ghost ? 0.06 : 1, existing));
+        for (const segment of run.segments) {
+          const mesh = cylinder(segment.a, segment.b, radius, color, ghost ? 0.06 : 1);
+          mesh.userData.runId = run.spec.id;
+          this.root.add(mesh);
+        }
+        for (const fitting of run.fittings) {
+          const mesh = drawFitting(fitting, radius, ghost ? 0.06 : 1, existing);
+          mesh.userData.runId = run.spec.id;
+          this.root.add(mesh);
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown drawing error";
         renderErrors.push(`${run.spec.name} did not draw: ${message}`);
@@ -544,6 +571,7 @@ export class Viewer {
       tag.position.z += 6;
       this.root.add(tag);
     }
+    this.applyHighlight();
     return renderErrors;
   }
 

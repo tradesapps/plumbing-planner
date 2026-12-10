@@ -1,4 +1,6 @@
 import { FITTINGS, PIPE_OD_SOURCE } from "./data/fittings";
+import { buildTree, type DwvGraph, type DwvTree, type GraphHit } from "./dwv/graph";
+import { worstStatus } from "./dwv/rules";
 import { formatFtIn, formatIn, formatSlope } from "./geom";
 import { activeObstacles, lowestOutsideY, obstaclePassages } from "./obstacles";
 import { pipeBodyRadius } from "./route";
@@ -7,6 +9,12 @@ import type { Analysis, Project, RunSpec } from "./types";
 export interface PanelActions {
   onFreeze?: (runId: string, done: boolean) => void;
   onCleanout?: (runId: string, mode: "auto" | "none" | "user") => void;
+  onHighlight?: (runIds: string[]) => void;
+}
+
+export interface DwvPanel {
+  graph: DwvGraph;
+  hits: GraphHit[];
 }
 
 export interface Panel {
@@ -14,9 +22,9 @@ export interface Panel {
   setTab: (name: string) => void;
 }
 
-export function renderPanel(host: HTMLElement, analysis: Analysis, actions: PanelActions = {}): Panel {
+export function renderPanel(host: HTMLElement, analysis: Analysis, actions: PanelActions = {}, dwv?: DwvPanel): Panel {
   host.replaceChildren();
-  const tabs = ["Overview", "Runs", "Holes", "Rules", "Parts", "Fittings"];
+  const tabs = ["Overview", "Tree", "Runs", "Holes", "Rules", "Parts", "Fittings"];
   const tabRow = el("div", "tabs");
   const body = el("div");
   let current = "Overview";
@@ -33,19 +41,87 @@ export function renderPanel(host: HTMLElement, analysis: Analysis, actions: Pane
   function show(name: string): void {
     current = name;
     buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.textContent === name)));
-    body.replaceChildren(section(name, analysis, actions));
+    body.replaceChildren(section(name, analysis, actions, dwv));
   }
   show(current);
   return { element: host, setTab: show };
 }
 
-function section(name: string, analysis: Analysis, actions: PanelActions): HTMLElement {
+function section(name: string, analysis: Analysis, actions: PanelActions, dwv?: DwvPanel): HTMLElement {
+  if (name === "Tree") return treeSection(analysis, actions, dwv);
   if (name === "Runs") return runsSection(analysis, actions);
   if (name === "Holes") return holesSection(analysis);
   if (name === "Rules") return rulesSection(analysis);
   if (name === "Parts") return partsSection(analysis);
   if (name === "Fittings") return fittingsSection();
   return overview(analysis);
+}
+
+function treeSection(analysis: Analysis, actions: PanelActions, dwv?: DwvPanel): HTMLElement {
+  const wrap = el("div", "dwv-tree");
+  if (!dwv) {
+    wrap.append(note("The graph is built after a route."));
+    return wrap;
+  }
+  const select = document.createElement("select");
+  select.ariaLabel = "Tree root";
+  const roots = [
+    { id: "stack", label: "Stack" },
+    { id: "main", label: "Main drain" },
+    ...analysis.project.fixtures.map((fixture) => ({ id: `fix:${fixture.id}`, label: fixture.name })),
+  ];
+  for (const root of roots) {
+    const option = document.createElement("option");
+    option.value = root.id;
+    option.textContent = root.label;
+    select.append(option);
+  }
+  const host = el("div");
+  const draw = () => {
+    host.replaceChildren();
+    const tree = buildTree(dwv.graph, (id) => worstStatus(dwv.hits, id), select.value);
+    host.append(tree ? renderBranch(tree, actions, dwv.graph, true) : note("That root is not in this route."));
+  };
+  select.addEventListener("change", draw);
+  wrap.append(select, host);
+  draw();
+  return wrap;
+}
+
+function renderBranch(node: DwvTree, actions: PanelActions, graph: DwvGraph, open: boolean): HTMLElement {
+  const details = document.createElement("details");
+  details.open = open;
+  const summary = document.createElement("summary");
+  const mark = document.createElement("span");
+  mark.className = `mark ${node.status}`;
+  mark.textContent = node.status === "pass" ? "○" : "●";
+  const label = document.createElement("span");
+  label.textContent = `${node.kind} · ${node.name}`;
+  summary.append(mark, label);
+  summary.addEventListener("click", (event) => {
+    event.preventDefault();
+    details.open = !details.open;
+    actions.onHighlight?.(runIdsFor(node, graph));
+  });
+  details.append(summary);
+  for (const child of node.children) details.append(renderBranch(child, actions, graph, false));
+  return details;
+}
+
+function runIdsFor(node: DwvTree, graph: DwvGraph): string[] {
+  if (node.kind === "main") return ["main-drain"];
+  if (node.kind === "stack" || node.kind === "terminal") return ["air-stack"];
+  if (node.kind === "fixture") {
+    const ids = new Set<string>();
+    if (node.runId) ids.add(node.runId);
+    for (const edge of graph.edges) {
+      if (edge.from !== node.id) continue;
+      const next = graph.nodes.find((item) => item.id === edge.to);
+      if (next?.runId) ids.add(next.runId);
+    }
+    return [...ids];
+  }
+  return node.runId ? [node.runId] : [];
 }
 
 function runsSection(analysis: Analysis, actions: PanelActions): HTMLElement {

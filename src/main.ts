@@ -17,6 +17,7 @@ import {
   showFixtureNotes,
   syncDrainFields,
 } from "./job-form";
+import { evaluateDwv } from "./dwv/rules";
 import { collectProblems } from "./problems";
 import { joistCenters } from "./framing";
 import { blankFixture, buildJobProject, defaultJob, type ExistingHoleInput, type JobInput } from "./job";
@@ -140,7 +141,8 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   showBumpOuts(controls, project.bumpOuts);
   showFixtureNotes(controls, problems, analysis.built);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
-  panel = renderPanel(results, analysis, panelActions());
+  const dwv = evaluateDwv(project, analysis);
+  panel = renderPanel(results, analysis, panelActions(), { graph: dwv.graph, hits: dwv.hits });
   panel.setTab(tab);
   const marginHost = controls.querySelector<HTMLElement>('[data-role="problems"]');
   const margins = project.trapMargins ?? [];
@@ -183,7 +185,10 @@ function pipeThroughJoist(project: Project, x: number): { x: number; y: number; 
 }
 
 function fillLayouts(): void {
-  layouts = exploreLayouts(job);
+  const all = exploreLayouts(job);
+  const pick = all[0];
+  const rest = all.filter((layout, index) => index > 0 && layout.red === 0).sort((a, b) => a.cost - b.cost);
+  layouts = pick ? [pick, ...rest] : rest;
   if (!layoutSelect) return;
   layoutSelect.replaceChildren();
   layouts.forEach((layout, index) => {
@@ -202,6 +207,7 @@ function absorb(next: JobInput): JobInput {
 
 function panelActions() {
   return {
+    onHighlight: (runIds: string[]) => viewer.highlight(runIds),
     onFreeze: (runId: string, done: boolean) => freezeRun(runId, done),
     onCleanout: (runId: string, mode: "auto" | "none" | "user") => {
       job.cleanoutByRun = { ...job.cleanoutByRun, [runId]: mode };
