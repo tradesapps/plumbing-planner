@@ -1,10 +1,10 @@
 import { holeDiameter, PIPE_OD } from "../data/fittings";
 import { joistCenters, studCenters, wallThickness } from "../framing";
-import { dist, v } from "../geom";
+import { dist, segmentProximity, v } from "../geom";
 import { UPC_TRAP_ARM } from "../rules";
 import type { FixtureKind, FixtureMarker, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "../types";
 import { buildLaneGraph, studBayName, type LaneEdge, type LaneGraph, type LaneNode } from "./graph";
-import { searchLane } from "./search";
+import { clearsBodies, searchLane, type PipeBody } from "./search";
 
 export interface LaneFixture {
   fixtureId: string;
@@ -34,6 +34,8 @@ interface Placed {
   service: "drain" | "vent";
   nodes: string[];
   points: Vec3[];
+  /** Where this vent leaves the drain. The trap arm is measured to here. */
+  ventTie?: Vec3;
 }
 
 export interface LaneResult {
@@ -65,6 +67,7 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
   let iterations = 0;
   let roundBroken: string[] = [];
   let drains: Placed[] = [];
+  let arms: Placed[] = [];
   let vents: Placed[] = [];
   let lastProblems: PlannerProblem[] = [];
 
@@ -73,12 +76,14 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
     roundBroken = [];
     const usage = new Map<string, number>();
     drains = [];
+    arms = [];
     vents = [];
     lastProblems = [];
     const yAt = new Map<string, number>();
     const occupied = new Set<string>();
+    const bodies = pipeBodies(project.runs.filter((run) => run.existing || run.id === "main-drain" || run.id === "air-stack"));
     for (const fixture of order) {
-      const placed = routeDrain(project, graph, fixture, drains, penalties, occupied, banned.get(fixture.fixtureId) ?? new Set(), allowStud, yAt);
+      const placed = routeDrain(project, graph, fixture, drains, penalties, occupied, banned.get(fixture.fixtureId) ?? new Set(), allowStud, yAt, []);
       if (!placed) {
         lastProblems.push({
           id: `${fixture.fixtureId}:lane`,
@@ -105,23 +110,24 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
           const host = drains.find((run) => run.nodes.includes(end));
           const cutoff = host ? host.nodes.indexOf(end) : -1;
           const upstream = host && cutoff >= 0 ? host.nodes.slice(0, cutoff + 1) : [end];
+          // The main is the drain's datum. Banning it sends the run to the far end of the building.
           const ids = upstream.filter((id) => !graph.nodes.get(id)?.onMain);
-          if (!ids.length) ids.push(end);
           for (const id of ids) mine.add(id);
-          banned.set(fixture.fixtureId, mine);
+          if (ids.length) banned.set(fixture.fixtureId, mine);
         }
       }
       for (const edge of placed.edges) {
         usage.set(edge.id, (usage.get(edge.id) ?? 0) + 1);
         occupied.add(edge.id);
       }
+      bodies.push(...pipeBodies([placed.placed]));
       drains.push(placed.placed);
     }
     const ventOrder = order.slice().sort((a, b) => b.floodRimIn - a.floodRimIn);
     for (const fixture of ventOrder) {
       const drain = drains.find((item) => item.id === `${fixture.fixtureId}-drain`);
       if (!drain) continue;
-      const placed = routeVent(project, graph, fixture, drain, vents, penalties, occupied, allowStud);
+      const placed = routeVent(project, graph, fixture, drain, vents, penalties, occupied, allowStud, bodies);
       if (!placed) {
         lastProblems.push({
           id: `${fixture.fixtureId}:vent`,
@@ -137,6 +143,11 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
         usage.set(edge.id, (usage.get(edge.id) ?? 0) + 1);
         occupied.add(edge.id);
       }
+      if (placed.arm) {
+        bodies.push(...pipeBodies([placed.arm]));
+        arms.push(placed.arm);
+      }
+      bodies.push(...pipeBodies([placed.placed]));
       vents.push(placed.placed);
     }
     const crowded = [...usage.entries()].filter(([, count]) => count > 1);
@@ -153,7 +164,7 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
     }
   }
 
-  const runs = [...drains, ...vents].map(toRun);
+  const runs = [...drains, ...arms, ...vents].map(toRun);
   const specs = order.map((fixture) => specFor(fixture, drains, vents));
   const usedHoles = [...new Set(drains.flatMap((drain) => drainHoles.get(drain.id) ?? []))];
   const ties = vents.map((vent) => {
@@ -202,6 +213,96 @@ function rank(kind: FixtureKind): number {
   return 2;
 }
 
+function pipeBodies(runs: { points: Vec3[]; size: Nominal }[]): PipeBody[] {
+  const out: PipeBody[] = [];
+  for (const run of runs) {
+    const radius = PIPE_OD[run.size] / 2;
+    for (let i = 1; i < run.points.length; i++) out.push({ a: run.points[i - 1], b: run.points[i], radius });
+  }
+  return out;
+}
+
+function polylineClears(points: Vec3[], radius: number, bodies: PipeBody[], clearance: number): boolean {
+  for (let i = 1; i < points.length; i++) {
+    if (!clearsBodies(points[i - 1], points[i], radius, bodies, clearance)) return false;
+  }
+  return true;
+}
+
+function snapOnto(points: Vec3[], host: Vec3[]): void {
+  if (!points.length || host.length < 2) return;
+  const end = points[points.length - 1];
+  let best = end;
+  let gap = Infinity;
+  for (let i = 1; i < host.length; i++) {
+    const prox = segmentProximity(host[i - 1], host[i], end, end);
+    if (prox.gap < gap) {
+      gap = prox.gap;
+      best = prox.pointA;
+    }
+  }
+  if (gap < 3) points[points.length - 1] = v(best.x, best.y, best.z);
+}
+
+/** The joist run from the plate back to the drain, falling toward the drain. */
+function gradeArm(joist: Draft[], drain: Placed): { points: Vec3[]; high: number } {
+  const takeoff = closestOn(drain.points, joist[0]);
+  let total = 0;
+  const walked = [0];
+  for (let i = 1; i < joist.length; i++) {
+    total += Math.hypot(joist[i].x - joist[i - 1].x, joist[i].z - joist[i - 1].z);
+    walked.push(total);
+  }
+  const high = takeoff.y + (0.25 * total) / 12;
+  const points: Vec3[] = [];
+  for (let i = joist.length - 1; i >= 0; i--) {
+    const y = high - (0.25 * (total - walked[i])) / 12;
+    points.push(v(joist[i].x, y, joist[i].z));
+  }
+  if (points.length) points[points.length - 1] = v(takeoff.x, takeoff.y, takeoff.z);
+  return { points, high };
+}
+
+/**
+ * The riser is offset from the drain so its hub clears the stack. A square jog there is a 2" leg,
+ * too short for the long-sweep that turns up into the wall. Run straight out of the drain, then a
+ * 45, then a horizontal long enough for that long-sweep, then the riser.
+ */
+function setBackArm(points: Vec3[], cavityZ: number, stackX: number): Vec3[] {
+  if (points.length < 2) return points;
+  const rise = points[0];
+  const drain = points[points.length - 1];
+  if (Math.abs(rise.z - cavityZ) > 0.4 || Math.abs(rise.x - drain.x) < 1.2) return points;
+  if (Math.abs(rise.x - stackX) < 2.2) return points;
+  const dir = Math.sign(drain.z - rise.z) || 1;
+  const dx = Math.abs(rise.x - drain.x);
+  const leg = 3.5;
+  const cornerZ = rise.z + dir * leg;
+  const bendZ = cornerZ + dir * dx;
+  if ((drain.z - bendZ) * dir < 1) return points;
+  const raw = [rise, v(rise.x, rise.y, cornerZ), v(drain.x, rise.y, bendZ), drain];
+  let total = 0;
+  const walked = [0];
+  for (let i = 1; i < raw.length; i++) {
+    total += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].z - raw[i - 1].z);
+    walked.push(total);
+  }
+  return raw.map((point, index) => v(point.x, drain.y + (0.25 * (total - walked[index])) / 12, point.z));
+}
+
+function closestOn(points: Vec3[], at: { x: number; y: number; z: number }): Vec3 {
+  let best = points[0] ?? v(at.x, at.y, at.z);
+  let gap = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const prox = segmentProximity(points[i - 1], points[i], v(at.x, at.y, at.z), v(at.x, at.y, at.z));
+    if (prox.gap < gap) {
+      gap = prox.gap;
+      best = prox.pointA;
+    }
+  }
+  return best;
+}
+
 function routeDrain(
   project: Project,
   graph: LaneGraph,
@@ -212,7 +313,8 @@ function routeDrain(
   banned: Set<string>,
   allowStud: boolean,
   yAt: Map<string, number>,
-): { placed: Placed; edges: LaneEdge[]; broken?: string; tooLong?: boolean; nodePoint: Map<string, number> } | null {
+  bodies: PipeBody[],
+): { placed: Placed; edges: LaneEdge[]; broken?: string; tooLong?: boolean; conflict?: boolean; nodePoint: Map<string, number> } | null {
   const start = fixture.outlet === "floor" ? joistStart(project, graph, fixture.at) : wallStart(graph, fixture.at);
   if (!start) return null;
   const goals = new Set<string>();
@@ -243,6 +345,8 @@ function routeDrain(
     occupied,
     extra: [],
     goals,
+    bodies,
+    clearance: project.pipeClearanceIn,
   });
   if (!path) return null;
   const drafts = expand(path.nodes, path.edges, "drain", graph.floorTop, studCenters(project.wall), PIPE_OD[fixture.drainSize] / 2);
@@ -257,6 +361,10 @@ function routeDrain(
   }
   const withStub = stub(project, fixture, drafts);
   const points = fillet(clean(withStub.map((point) => v(point.x, point.y, point.z))), false, joistCenters(project.floor));
+  const hostRun = placed.find((run) => run.name === owner.get(end.id));
+  const hostPoints = hostRun?.points ?? (end.onMain ? project.runs.find((run) => run.id === "main-drain")?.points : undefined);
+  if (hostPoints) snapOnto(points, hostPoints);
+  const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
   const id = `${fixture.fixtureId}-drain`;
   const nodePoint = new Map<string, number>();
   path.nodes.forEach((node, index) => nodePoint.set(node.id, index));
@@ -279,6 +387,7 @@ function routeDrain(
     edges: path.edges,
     broken: solved.broken,
     tooLong: solved.tooLong,
+    conflict,
     nodePoint,
   };
 }
@@ -292,7 +401,8 @@ function routeVent(
   penalties: Map<string, number>,
   occupied: Set<string>,
   allowStud: boolean,
-): { placed: Placed; edges: LaneEdge[] } | null {
+  bodies: PipeBody[],
+): { placed: Placed; edges: LaneEdge[]; arm?: Placed; conflict?: boolean } | null {
   const takeoffs = legalTakeoffs(graph, fixture, drain);
   if (!takeoffs.length) return null;
   const extra: LaneEdge[] = [];
@@ -309,23 +419,6 @@ function routeVent(
       portals: [],
       service: "vent",
     });
-    if (takeoff.level === "joist") {
-      const wall = wallNear(graph, takeoff.x, fixture.floodRimIn + 6);
-      if (wall) {
-        extra.push({
-          id: `rise:${takeoff.id}`,
-          a: takeoff.id,
-          b: wall.id,
-          axis: "y",
-          length: Math.max(6, Math.abs(wall.z - takeoff.z) + Math.abs(wall.x - takeoff.x)),
-          kind: "rise",
-          joists: 0,
-          studs: 0,
-          portals: [],
-          service: "vent",
-        });
-      }
-    }
   }
   const goals = new Set<string>();
   for (const node of graph.nodes.values()) {
@@ -344,25 +437,59 @@ function routeVent(
     extra,
     goals,
     minHorizontalY: fixture.floodRimIn + 6,
+    approachWall: true,
+    bodies,
+    clearance: project.pipeClearanceIn,
   });
   if (!path) return null;
   const nodes = path.nodes.filter((node) => node.id !== "vent-src");
   const edges = path.edges.filter((edge) => nodes.some((node) => node.id === edge.a) && nodes.some((node) => node.id === edge.b));
-  const drafts = expand(nodes, edges, "vent", graph.floorTop, studCenters(project.wall), PIPE_OD[fixture.ventSize] / 2);
-  const origin = drafts[0];
-  if (origin && origin.level === "wall") {
-    let top = origin.y;
-    for (const point of drain.points) {
-      if (Math.abs(point.x - origin.x) > 0.5 || Math.abs(point.z - origin.z) > 0.5) continue;
-      if (point.y > top) top = point.y;
+  const stack = project.runs.find((run) => run.id === "air-stack");
+  const drafts = expand(nodes, edges, "vent", graph.floorTop, studCenters(project.wall), PIPE_OD[fixture.ventSize] / 2, {
+    x: stack?.points[0]?.x ?? graph.stackX,
+    z: stack?.points[0]?.z ?? graph.stackZ,
+    radius: PIPE_OD[(stack?.size as Nominal) ?? 2] / 2,
+    clearance: project.pipeClearanceIn,
+  });
+  const split = drafts.findIndex((draft, index) => index > 0 && drafts[index - 1].level === "joist" && draft.level !== "joist");
+  let arm: Placed | undefined;
+  let ventDrafts = drafts;
+  if (split > 0) {
+    const joist = drafts.slice(0, split);
+    const graded = gradeArm(joist, drain);
+    const armPoints = fillet(setBackArm(graded.points, graph.cavityZ, graph.stackX), false);
+    if (armPoints.length >= 2) {
+      arm = {
+        id: `${fixture.fixtureId}-arm`,
+        name: `${fixture.name} vent arm`,
+        size: fixture.ventSize,
+        service: "drain",
+        nodes: joist.map((point) => point.nodeId).filter((id): id is string => Boolean(id)),
+        points: armPoints,
+      };
     }
-    for (const draft of drafts) {
-      if (Math.abs(draft.x - origin.x) > 0.5 || Math.abs(draft.z - origin.z) > 0.5) break;
-      if (draft.y < top - 0.2) draft.y = top;
+    ventDrafts = drafts.slice(split - 1);
+    if (ventDrafts[0] && armPoints.length) ventDrafts[0].y = armPoints[0].y;
+  } else {
+    const origin = drafts[0];
+    if (origin && origin.level === "wall") {
+      let top = origin.y;
+      for (const point of drain.points) {
+        if (Math.abs(point.x - origin.x) > 0.5 || Math.abs(point.z - origin.z) > 0.5) continue;
+        if (point.y > top) top = point.y;
+      }
+      for (const draft of drafts) {
+        if (Math.abs(draft.x - origin.x) > 0.5 || Math.abs(draft.z - origin.z) > 0.5) break;
+        if (draft.y < top - 0.2) draft.y = top;
+      }
     }
   }
-  const points = fillet(clean(drafts.map((point) => v(point.x, point.y, point.z))), true);
+  const points = fillet(clean(ventDrafts.map((point) => v(point.x, point.y, point.z))), true);
   if (points.length < 2) return null;
+  const armBodies = arm ? pipeBodies([arm]) : [];
+  const conflict =
+    !polylineClears(points, PIPE_OD[fixture.ventSize] / 2, [...bodies, ...armBodies], project.pipeClearanceIn) ||
+    (arm ? !polylineClears(arm.points, PIPE_OD[fixture.ventSize] / 2, bodies, project.pipeClearanceIn) : false);
   return {
     placed: {
       id: `${fixture.fixtureId}-vent`,
@@ -371,8 +498,11 @@ function routeVent(
       service: "vent",
       nodes: nodes.map((node) => node.id),
       points,
+      ventTie: arm ? arm.points[arm.points.length - 1] : points[0],
     },
     edges,
+    arm,
+    conflict,
   };
 }
 
@@ -398,20 +528,6 @@ function wallStart(graph: LaneGraph, at: Vec3): LaneNode | undefined {
   return closest(graph, "wall", at.x, graph.cavityZ, graph.stackX, graph.drainHeight);
 }
 
-function wallNear(graph: LaneGraph, x: number, y: number): LaneNode | undefined {
-  let best: LaneNode | undefined;
-  let gap = Infinity;
-  for (const node of graph.nodes.values()) {
-    if (node.level !== "wall" || node.y === undefined || node.y + 0.3 < y) continue;
-    const d = Math.abs(node.x - x) + Math.abs((node.y ?? 0) - y) * 0.15;
-    if (d < gap) {
-      gap = d;
-      best = node;
-    }
-  }
-  return best;
-}
-
 function closest(graph: LaneGraph, level: LaneNode["level"], x: number, z: number, biasX: number, y?: number): LaneNode | undefined {
   let best: LaneNode | undefined;
   let score = Infinity;
@@ -427,7 +543,15 @@ function closest(graph: LaneGraph, level: LaneNode["level"], x: number, z: numbe
   return best;
 }
 
-function expand(nodes: LaneNode[], edges: LaneEdge[], service: "drain" | "vent", floorTop: number, studs: number[] = [], pipeRadius = 1): Draft[] {
+function expand(
+  nodes: LaneNode[],
+  edges: LaneEdge[],
+  service: "drain" | "vent",
+  floorTop: number,
+  studs: number[] = [],
+  pipeRadius = 1,
+  stack?: { x: number; z: number; radius: number; clearance: number },
+): Draft[] {
   const drafts: Draft[] = [];
   const push = (point: Draft) => {
     const last = drafts[drafts.length - 1];
@@ -454,7 +578,15 @@ function expand(nodes: LaneNode[], edges: LaneEdge[], service: "drain" | "vent",
         const crossed = studs.filter((center) => (center - prev.x) * dir > 0.2 && (node.x - center) * dir > 0.2);
         const nearest = crossed.reduce<number | undefined>((best, center) => (best === undefined || Math.abs(center - node.x) < Math.abs(best - node.x) ? center : best), undefined);
         if (nearest !== undefined) {
-          const past = nearest + dir * (0.75 + pipeRadius + 0.3);
+          let past = nearest + dir * (0.75 + pipeRadius + 0.3);
+          if (stack) {
+            // The corner is a fitting. Its hub, a quarter inch outside the barrel, is what has to clear the stack.
+            const zGap = Math.abs(prev.z - stack.z);
+            const need = pipeRadius + 0.25 + stack.radius + stack.clearance;
+            const needX = zGap >= need ? 0 : Math.sqrt(Math.max(0, need * need - zGap * zGap));
+            const limit = node.x - dir * (needX + 0.15);
+            if ((past - limit) * dir > 0) past = limit;
+          }
           if ((node.x - past) * dir > 0.3) push({ x: past, y, z: prev.z, level: "wall", hole: false });
         }
       }
@@ -791,7 +923,7 @@ function toRun(placed: Placed): RunSpec {
     service: placed.service,
     size: placed.size,
     points: placed.points,
-    armFrom: placed.service === "drain" ? placed.points[0] : undefined,
+    armFrom: placed.service === "drain" && !placed.id.endsWith("-arm") ? placed.points[0] : undefined,
     search: {
       mode: placed.service === "vent" ? "vent-to-stack" : "drain-to-stack",
       from: placed.points[0],
@@ -813,7 +945,7 @@ function specFor(fixture: LaneFixture, drains: Placed[], vents: Placed[]): Fixtu
     occupancy: "private",
     drainRunId: drain.id,
     ventRunId: vent?.id,
-    ventTie: vent?.points[0] ?? drain.points[0],
+    ventTie: vent?.ventTie ?? vent?.points[0] ?? drain.points[0],
     floodRimIn: fixture.floodRimIn,
     outlet: fixture.outlet,
     allowJoist: fixture.allowJoist,

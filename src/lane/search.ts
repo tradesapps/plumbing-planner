@@ -1,6 +1,14 @@
-import { holeDiameter } from "../data/fittings";
-import type { Nominal } from "../types";
+import { holeDiameter, PIPE_OD } from "../data/fittings";
+import { segmentProximity } from "../geom";
+import type { Nominal, Vec3 } from "../types";
 import type { LaneEdge, LaneGraph, LaneNode } from "./graph";
+
+/** A pipe already in the building. Later lanes have to stay outside its body plus the clearance. */
+export interface PipeBody {
+  a: Vec3;
+  b: Vec3;
+  radius: number;
+}
 
 export interface SearchOpts {
   service: "drain" | "vent";
@@ -15,14 +23,40 @@ export interface SearchOpts {
   occupied: Set<string>;
   /** A dry vent may not travel horizontally below this elevation. */
   minHorizontalY?: number;
+  /** A vent may walk the joist bay toward the wall before it rises. The rise itself is only at the plate. */
+  approachWall?: boolean;
+  /** Placed pipe. An edge that would come inside radius + clearance is not a lane, unless it ends on that pipe. */
+  bodies?: PipeBody[];
+  clearance?: number;
   extra: LaneEdge[];
   goals: Set<string>;
+}
+
+/** True when the segment stays radius + clearance off every body, or lands on one at an endpoint (a wye or a stack tie). */
+export function clearsBodies(a: Vec3, b: Vec3, radius: number, bodies: PipeBody[], clearance: number): boolean {
+  for (const body of bodies) {
+    const prox = segmentProximity(a, b, body.a, body.b);
+    if (prox.gap - radius - body.radius >= clearance - 1e-6) continue;
+    const lands = (end: Vec3) => distPoint(prox.pointA, end) <= 0.55 && segmentProximity(body.a, body.b, end, end).gap <= body.radius + 0.45;
+    if (lands(a) || lands(b)) continue;
+    return false;
+  }
+  return true;
+}
+
+function distPoint(a: Vec3, b: Vec3): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
 interface Prev {
   node: string;
   edge: LaneEdge;
   axis: string;
+}
+
+function nodePoint(graph: LaneGraph, node: LaneNode): Vec3 {
+  const y = node.y ?? (node.level === "joist" ? graph.floorTop - 4 : 0);
+  return { x: node.x, y, z: node.z };
 }
 
 const LENGTH = 0.03;
@@ -107,10 +141,16 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
         const bw = graph.nodes.get(edge.b)?.level === "wall";
         if (aw || bw) continue;
       }
-      if (opts.service === "vent" && edge.axis !== "y" && opts.minHorizontalY !== undefined) {
-        const ay = graph.nodes.get(edge.a)?.y ?? 0;
-        const by = graph.nodes.get(edge.b)?.y ?? 0;
+      const aNode = graph.nodes.get(edge.a);
+      const bNode = graph.nodes.get(edge.b);
+      const joistApproach = opts.approachWall && aNode?.level === "joist" && bNode?.level === "joist";
+      if (opts.service === "vent" && edge.axis !== "y" && opts.minHorizontalY !== undefined && !joistApproach) {
+        const ay = aNode?.y ?? 0;
+        const by = bNode?.y ?? 0;
         if (ay < opts.minHorizontalY - 0.2 || by < opts.minHorizontalY - 0.2) continue;
+      }
+      if (opts.bodies?.length && aNode?.y !== undefined && bNode?.y !== undefined) {
+        if (!clearsBodies(nodePoint(graph, aNode), nodePoint(graph, bNode), PIPE_OD[opts.size] / 2, opts.bodies, opts.clearance ?? 0.25)) continue;
       }
       const need = holeDiameter(opts.size, opts.holeClearance);
       const usable = edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).length;

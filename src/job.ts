@@ -823,6 +823,8 @@ export function buildJobProject(job: JobInput): JobBuild {
   refreshCleanout(project);
   clearPipeClashes(project);
   project.trapMargins = measureTrapMargins(project);
+  const stillFailed = new Set(searched.filter((problem) => problem.severity === "fail" && problem.fixtureId).map((problem) => problem.fixtureId));
+  project.markers = (project.markers ?? []).filter((marker) => stillFailed.has(marker.fixtureId));
   for (const margin of project.trapMargins) {
     if (margin.status !== "fail") continue;
     searched.push({

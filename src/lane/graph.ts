@@ -116,6 +116,18 @@ function dedupeStations(items: { x: number; bay: string }[]): { x: number; bay: 
   return out.sort((a, b) => a.x - b.x);
 }
 
+/** An x under the wall where a riser hub clears the stack and the jog off the main is long enough to keep. */
+function plateRiseX(project: Project, stackX: number, stackZ: number, cavityZ: number, wallSize: Nominal, mainX: number | undefined): number | undefined {
+  const zGap = Math.abs(cavityZ - stackZ);
+  const need = PIPE_OD[2] / 2 + (PIPE_OD[wallSize] / 2 + 0.25) + project.pipeClearanceIn;
+  const needX = zGap >= need ? 0 : Math.sqrt(need * need - zGap * zGap);
+  const x = q(Math.max(stackX + needX + 0.15, (mainX ?? stackX) + 2));
+  const radius = PIPE_OD[wallSize] / 2;
+  if (inJoistWood(project, x, radius)) return undefined;
+  if (studCenters(project.wall).some((center) => Math.abs(center - x) < 0.75 + radius)) return undefined;
+  return x;
+}
+
 function bayOf(stations: { x: number; bay: string }[], x: number): string {
   let best = stations[0];
   let gap = Infinity;
@@ -195,7 +207,7 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
     const stackSize = (stack.size as Nominal) ?? 2;
     const keepOff = PIPE_OD[stackSize] / 2 + PIPE_OD[wallSize] / 2 + 0.35;
     for (let i = walls.length - 1; i >= 0; i--) {
-      if (Math.abs(walls[i].x - stackX) < keepOff) walls.splice(i, 1);
+      if (Math.abs(walls[i].x - stackX) < keepOff - 1e-6) walls.splice(i, 1);
     }
   }
   if (mainA && !inJoistWood(project, mainA.x, PIPE_OD[joistSize] / 2)) {
@@ -270,6 +282,18 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
       bay: bayOf(walls, stackX),
     });
   }
+  // The turn up into the wall is a fitting, so the riser has to clear the stack by the hub, not the barrel.
+  // One extra plate crossing in the stack's own joist bay, only at the wall, gives a rise that the barrel lane at the main cannot.
+  const riseX = plateRiseX(project, stackX, stackZ, cavityZ, wallSize, mainA?.x);
+  if (riseX !== undefined && !nodes.has(keyOf("joist", riseX, cavityZ))) {
+    const bay = bayOf(joists, riseX);
+    add({ id: keyOf("joist", riseX, cavityZ), x: riseX, z: cavityZ, level: "joist", bay });
+    for (const y of heights) {
+      add({ id: keyOf("wall", riseX, cavityZ, y), x: riseX, z: cavityZ, y, level: "wall", bay });
+    }
+    walls.push({ x: riseX, bay });
+    walls.sort((a, b) => a.x - b.x);
+  }
 
   if (mainA && mainB) {
     for (const node of nodes.values()) {
@@ -301,7 +325,7 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
   for (const list of byX.values()) {
     list.sort((a, b) => a.z - b.z);
     for (let i = 1; i < list.length; i++) {
-      link(list[i - 1], list[i], { axis: "z", kind: "along", joists: 0, studs: 0, portals: [], service: "drain" });
+      link(list[i - 1], list[i], { axis: "z", kind: "along", joists: 0, studs: 0, portals: [], service: "both" });
     }
   }
   for (const z of zList) {
@@ -315,7 +339,7 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
         joists: crossed.length,
         studs: 0,
         portals,
-        service: "drain",
+        service: crossed.length ? "drain" : "both",
       });
     }
   }

@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { analyze } from "../src/analyze";
 import { PIPE_OD } from "../src/data/fittings";
 import { buildMembers, studCenters, wallThickness } from "../src/framing";
 import { buildJobProject, type JobInput } from "../src/job";
+import { buildLaneGraph } from "../src/lane/graph";
+import { searchLane } from "../src/lane/search";
+import { collectProblems } from "../src/problems";
 import type { Box, Nominal, Project, RunSpec, Vec3 } from "../src/types";
 
 function bath(layers: number): JobInput {
@@ -61,11 +65,42 @@ describe("lane router on Thomas's bathroom", () => {
           const b = run.points[i];
           for (const member of members) {
             const gap = segmentBoxDistance(a, b, member.box);
-            if (gap < radius - 0.05 && gap > 0.05) clips.push(`${run.name} clips ${member.label} (${gap.toFixed(2)}" from the centerline)`);
+            if (gap >= radius - 0.05 || gap <= 0.05) continue;
+            const bored = run.points.some((point, index) => index > 0 && segmentBoxDistance(run.points[index - 1], point, member.box) <= 0.05);
+            if (bored) continue;
+            clips.push(`${run.name} clips ${member.label} (${gap.toFixed(2)}" from the centerline)`);
           }
         }
       }
       expect(clips).toEqual([]);
+    });
+
+    it(`has no reds at ${inches}" subfloor`, () => {
+      const result = buildJobProject(bath(layers));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const analysis = analyze(result.project);
+      const fails = collectProblems(result.project, analysis, result.problems).filter((problem) => problem.severity === "fail");
+      expect(fails.map((problem) => problem.message)).toEqual([]);
+      expect(result.project.markers ?? []).toEqual([]);
+    });
+
+    it(`rises vents only inside the wall at ${inches}" subfloor`, () => {
+      const job = built();
+      const face = job.wall.faceIn;
+      const depth = wallThickness(job.wall);
+      const outside: string[] = [];
+      for (const run of job.runs) {
+        if (run.service !== "vent" || run.existing) continue;
+        for (let i = 1; i < run.points.length; i++) {
+          const a = run.points[i - 1];
+          const b = run.points[i];
+          if (b.y - a.y < 2 || Math.hypot(b.x - a.x, b.z - a.z) > 1) continue;
+          const z = (a.z + b.z) / 2;
+          if (z < face - 0.3 || z > face + depth + 0.3) outside.push(`${run.name} rises at z ${z.toFixed(1)}`);
+        }
+      }
+      expect(outside).toEqual([]);
     });
 
     it(`uses hole-2 and hole-3 at ${inches}" subfloor`, () => {
@@ -114,5 +149,64 @@ describe("lane router on Thomas's bathroom", () => {
       }
       expect(tight).toEqual([]);
     });
+
+    it(`drops wall drains straight through the plate at ${inches}" subfloor`, () => {
+      const job = built();
+      const face = job.wall.faceIn;
+      const depth = wallThickness(job.wall);
+      for (const name of ["lavatory drain", "domestic clothes washer drain"]) {
+        const run = job.runs.find((item) => item.name === name);
+        expect(run, name).toBeTruthy();
+        const dropped = run!.points.some((point, index) => {
+          if (index === 0) return false;
+          const prev = run!.points[index - 1];
+          const plan = Math.hypot(point.x - prev.x, point.z - prev.z);
+          const z = (point.z + prev.z) / 2;
+          return plan < 0.5 && z >= face - 0.2 && z <= face + depth + 0.2 && Math.max(prev.y, point.y) > 1.5 && Math.min(prev.y, point.y) < 0;
+        });
+        expect(dropped, name).toBe(true);
+      }
+    });
   }
+});
+
+describe("plate drop lane", () => {
+  it("takes the vertical plate drop instead of a detour when the goal is directly below", () => {
+    const job = project(1);
+    const graph = buildLaneGraph(job, [{ at: { x: 24, y: 0, z: 2 }, outlet: "wall", size: 2, floodRimIn: 42 }]);
+    const drop = graph.edges.find((edge) => edge.kind === "drop");
+    expect(drop).toBeTruthy();
+    const wallId = graph.nodes.get(drop!.a)?.level === "wall" ? drop!.a : drop!.b;
+    const joistId = wallId === drop!.a ? drop!.b : drop!.a;
+    const path = searchLane(graph, wallId, {
+      service: "drain",
+      size: 2,
+      holeClearance: job.holeClearanceIn,
+      allowJoist: false,
+      allowStud: true,
+      allowWall: true,
+      penalties: new Map(),
+      occupied: new Set(),
+      extra: [],
+      goals: new Set([joistId]),
+    });
+    expect(path).toBeTruthy();
+    expect(path!.nodes.map((node) => node.id)).toEqual([wallId, joistId]);
+    expect(path!.edges.map((edge) => edge.kind)).toEqual(["drop"]);
+  });
+
+  it("has no vertical edge from a joist bay out past the wall", () => {
+    const job = project(1);
+    const graph = buildLaneGraph(job, [{ at: { x: 24, y: 0, z: 2 }, outlet: "wall", size: 2, floodRimIn: 42 }]);
+    const face = job.wall.faceIn;
+    const depth = wallThickness(job.wall);
+    const outside = graph.edges.filter((edge) => {
+      if (edge.axis !== "y") return false;
+      return [edge.a, edge.b].some((id) => {
+        const node = graph.nodes.get(id);
+        return node?.level === "joist" && (node.z < face - 0.2 || node.z > face + depth + 0.2);
+      });
+    });
+    expect(outside).toEqual([]);
+  });
 });

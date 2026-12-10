@@ -109,6 +109,8 @@ function currentSave(): PlannerSave {
 function show(next: Project, extras: PlannerProblem[] = []): void {
   project = next;
   const analysis = analyze(project);
+  const known = collectProblems(project, analysis, extras);
+  if (!known.some((problem) => problem.severity === "fail")) project.markers = [];
   const renderErrors: PlannerProblem[] = [];
   try {
     const drawn = viewer.setAnalysis(analysis);
