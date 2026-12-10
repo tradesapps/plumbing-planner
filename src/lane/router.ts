@@ -72,6 +72,7 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     if (closet) wet.served.delete(closet.fixtureId);
   }
   if (wet && wet.lav.drainSize < wetBarrel(wet.dfu)) wet.lav.drainSize = wetBarrel(wet.dfu);
+  const wetBase = wet ? new Set(wet.served) : undefined;
   const graph = buildLaneGraph(
     project,
     fixtures.map((fixture) => ({ at: fixture.at, outlet: fixture.outlet, size: fixture.drainSize, floodRimIn: fixture.floodRimIn })),
@@ -99,6 +100,7 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     vents = [];
     lastProblems = [];
     routeRefusal.clear();
+    if (wet && wetBase) wet.served = new Set(wetBase);
     const yAt = new Map<string, number>();
     const occupied = new Set<string>();
     const bodies = pipeBodies(project.runs.filter((run) => run.existing || run.id === "main-drain" || run.id === "air-stack"));
@@ -126,7 +128,7 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
         }
       }
       if (!placed && fixture.outlet === "wall") {
-        const tied = wallBayTie(project, fixture, drains, blockX);
+        const tied = wallBayTie(project, fixture, drains, blockX) ?? wallArmTie(project, fixture, drains);
         if (tied) {
           routeRefusal.delete(fixture.fixtureId);
           placed = tied;
@@ -212,6 +214,8 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     const ceilingY = wallTopIn(project) - 12;
     // A wet-vented tub whose own drain is longer than its trap arm needs a dry vent.
     // The arm is measured to the end of that drain, so a far fixture cannot stay on the lavatory.
+    // The lavatory is the wet vent. Without its drain the closet and the shower have no vent at all.
+    if (wet && !drains.some((drain) => drain.id === `${wet.lav.fixtureId}-drain`)) wet.served.clear();
     if (wet) {
       for (const id of [...wet.served]) {
         const fixture = fixtures.find((item) => item.fixtureId === id);
@@ -834,9 +838,12 @@ function routeDrain(
   dropSpikes(project, points, fixture.drainSize);
   dropReversals(points);
   squareStubs(points);
+  absorbShallowKink(points);
   avoidStack(project, points, fixture.drainSize, false);
   // The roll legs stay. Earlier flat runs on 2" come up to a quarter.
   steepenFlat(project, points, fixture.drainSize >= 3 ? 0.125 : 0.25, 2, fixture.drainSize);
+  gradeRollApproach(project, points, fixture.drainSize);
+  if (hostLine) easeOffHostDrop(project, points, fixture.drainSize, hostLine);
   const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
   const id = `${fixture.fixtureId}-drain`;
   const nodePoint = new Map<string, number>();
@@ -1468,6 +1475,74 @@ interface TieHost {
 }
 
 /**
+ * The underfloor roll cannot reach a host that sits past the stack: the wall run would hit the stack,
+ * and the only stack-clear drop in that bay is already the washer. A sanitary tee on the washer's
+ * wall arm stays in the cavity, falls toward the closet, and bores nothing.
+ */
+function wallArmTie(
+  project: Project,
+  fixture: LaneFixture,
+  placed: Placed[],
+): { placed: Placed; edges: LaneEdge[]; nodePoint: Map<string, number> } | null {
+  if (fixture.outlet !== "wall" || fixture.kind !== "lavatory") return null;
+  const cavity = cavityCenterZ(project, fixture.drainSize);
+  const floor = project.floor.topIn;
+  const sweep = sizeRow("long-sweep", String(fixture.drainSize), project.material)?.centerToEnd ?? 3.25;
+  let best: { name: string; at: Vec3; gap: number } | null = null;
+  for (const run of placed) {
+    if (run.service !== "drain" || run.size < fixture.drainSize) continue;
+    for (let i = 1; i < run.points.length - 1; i++) {
+      const prev = run.points[i - 1];
+      const at = run.points[i];
+      const next = run.points[i + 1];
+      // The elbow where the wall arm turns down. A tee here is the double fitting, not a second pipe beside it.
+      const arm = Math.hypot(at.x - prev.x, at.z - prev.z);
+      const drop = Math.hypot(next.x - at.x, next.z - at.z);
+      if (arm < 6 || Math.abs(at.y - prev.y) > arm * 0.2) continue;
+      if (drop > 1.2 || prev.y - next.y < 4) continue;
+      if (Math.min(prev.y, at.y) < floor + 8) continue;
+      if (Math.abs(at.z - cavity) > 1.2) continue;
+      if (at.y > fixture.at.y - 6) continue;
+      const gap = Math.abs(at.x - fixture.at.x);
+      if (gap + 0.05 < sweep || gap > 20) continue;
+      if (!best || gap < best.gap) best = { name: run.name, at, gap };
+    }
+  }
+  if (!best) return null;
+  const head = lavHead(project, fixture, cavity);
+  if (!head) return null;
+  const points = head.map((point) => v(point.x, point.y, point.z));
+  const tee = points[points.length - 1];
+  if (Math.abs(best.at.x - tee.x) > 0.4) {
+    const run = Math.abs(best.at.x - tee.x);
+    const y = tee.y - (0.25 * run) / 12;
+    if (y < best.at.y + 4) return null;
+    points.push(v(best.at.x, y, cavity));
+  }
+  points.push(v(best.at.x, best.at.y, best.at.z));
+  const size = fixture.drainSize;
+  if (crossesStackRun(project, size, points)) return null;
+  if (freshJoistBores(project, points, size).length) return null;
+  if (!polylineClears(points, PIPE_OD[size] / 2, pipeBodies(placed), project.pipeClearanceIn)) return null;
+  if (!wallTieSlope(points, size)) return null;
+  const id = `${fixture.fixtureId}-drain`;
+  drainHost.set(id, best.name);
+  return {
+    placed: {
+      id,
+      name: `${fixture.name} drain`,
+      size,
+      service: "drain",
+      nodes: [],
+      points: clean(points),
+      entryLimit: `Tied into ${best.name} with a sanitary tee in the wall. The underfloor roll cannot pass the stack without a new joist bore.`,
+    },
+    edges: [],
+    nodePoint: new Map(),
+  };
+}
+
+/**
  * When the underfloor search would bore a joist or share the closet's lane, stay in the wall,
  * drop through the plate in the host's bay, and roll into a drain that is already there.
  * Thomas's own search path is kept: this runs only when that path is missing or colliding.
@@ -1505,20 +1580,20 @@ function wallBayTie(
         steepenFlat(project, built.points, size >= 3 ? 0.125 : 0.25, 2, size);
       }
       if ("fail" in built) {
-        if (notes.length < 4) notes.push(explainTieFail(host.name, roll, built.fail));
+        if (notes.length < 8) notes.push(explainTieFail(host.name, roll, built.fail));
         continue;
       }
       const bores = freshJoistBores(project, built.points, size);
       if (bores.length) {
-        if (notes.length < 4) notes.push(joistRefusal(fixture.name, bores));
+        if (notes.length < 8) notes.push(joistRefusal(fixture.name, bores));
         continue;
       }
       if (!polylineClears(built.points, radius, bodies, project.pipeClearanceIn)) {
-        if (notes.length < 4) notes.push(`${roll}° into ${host.name} shares a pipe`);
+        if (notes.length < 8) notes.push(`${roll}° into ${host.name} shares a pipe`);
         continue;
       }
       if (!wallTieSlope(built.points, size)) {
-        if (notes.length < 4) notes.push(`${roll}° into ${host.name} is flatter than a quarter`);
+        if (notes.length < 8) notes.push(`${roll}° into ${host.name} is flatter than a quarter`);
         continue;
       }
       const id = `${fixture.fixtureId}-drain`;
@@ -1541,7 +1616,7 @@ function wallBayTie(
   }
   }
   if (notes.length) {
-    routeRefusal.set(fixture.fixtureId, `${fixture.name} has no valid route. ${notes.slice(0, 3).join("; ")}`);
+    routeRefusal.set(fixture.fixtureId, `${fixture.name} has no valid route. ${notes.join("; ")}`);
   } else if (!routeRefusal.has(fixture.fixtureId)) {
     routeRefusal.set(
       fixture.fixtureId,
@@ -2299,6 +2374,84 @@ function extendExistingVent(project: Project, vents: { points: Vec3[] }[]): void
   project.stack.topIn = Math.max(project.stack.topIn, high);
 }
 
+/**
+ * A short roll's fall is scored on the flat approach in front of it, and that approach's own plan
+ * is the denominator. Raise the approach's upstream end by the missing quarter, and the same
+ * amount back up the underfloor run, so the pipe ahead of the roll keeps its grade. The vertical
+ * drop in the wall simply ends higher. A lift over 0.15" is left alone.
+ */
+function gradeRollApproach(project: Project, points: Vec3[], size: Nominal): void {
+  const floor = project.floor.topIn;
+  for (let i = points.length - 1; i >= 2; i--) {
+    const start = points[i - 1];
+    const end = points[i];
+    const rollPlan = Math.hypot(end.x - start.x, end.z - start.z);
+    const rollFall = start.y - end.y;
+    if (rollPlan < 0.3 || rollPlan >= 4) continue;
+    const rise = (Math.atan2(rollFall, rollPlan) * 180) / Math.PI;
+    if (rise < 20 || rise > 50) continue;
+    const up = points[i - 2];
+    const approach = Math.hypot(start.x - up.x, start.z - up.z);
+    if (approach < 12 || Math.max(up.y, start.y) > floor - 0.4) continue;
+    if (segmentUsesExistingHole(project, up, start, size)) continue;
+    const scored = up.y - start.y + rollFall;
+    const grade = (scored * 12) / approach;
+    if (grade >= 0.25 - 1e-4) continue;
+    const lift = (0.252 * approach) / 12 - scored;
+    if (lift <= 0.005 || lift > 0.15) continue;
+    const saved = points.map((point) => point.y);
+    up.y += lift;
+    for (let k = i - 2; k >= 1; k--) {
+      const prev = points[k - 1];
+      const here = points[k];
+      const back = Math.hypot(here.x - prev.x, here.z - prev.z);
+      if (back < 0.6 && prev.y > here.y + 2) break;
+      if (prev.y > floor - 0.4 || here.y > floor - 0.4) break;
+      if (segmentUsesExistingHole(project, prev, here, size)) {
+        for (let n = 0; n < points.length; n++) points[n].y = saved[n];
+        return;
+      }
+      prev.y += lift;
+    }
+  }
+}
+
+/**
+ * The approach runs parallel to a host that turns down a few inches away. Two hubs need a quarter inch
+ * past the outsides, and 3.1" center to center is a hair short. Step the tail away, along the host.
+ */
+function easeOffHostDrop(project: Project, points: Vec3[], size: Nominal, host: Vec3[]): void {
+  if (points.length < 4) return;
+  const end = points[points.length - 1];
+  const prev = points[points.length - 2];
+  let vertX: number | undefined;
+  for (let i = 1; i < host.length; i++) {
+    const a = host[i - 1];
+    const b = host[i];
+    if (Math.hypot(b.x - a.x, b.z - a.z) > 0.6 || Math.abs(b.y - a.y) < 4) continue;
+    if (Math.hypot(end.x - a.x, end.z - a.z) > 8) continue;
+    if (Math.abs(prev.z - a.z) > 1.5) continue;
+    const gap = Math.abs(prev.x - a.x);
+    if (gap < 2.2 || gap > 3.35) continue;
+    vertX = a.x;
+  }
+  if (vertX === undefined) return;
+  const have = Math.abs(prev.x - vertX);
+  const want = 3.4;
+  const need = want - have;
+  if (need <= 0.02 || need > 0.6) return;
+  const sign = Math.sign(prev.x - vertX) || -1;
+  const saved = points.map((point) => point.x);
+  const tail = prev.x;
+  for (let i = points.length - 1; i >= 1; i--) {
+    if (Math.abs(points[i].x - tail) > 0.2) break;
+    points[i].x += sign * need;
+  }
+  if (freshJoistBores(project, points, size).length) {
+    for (let i = 0; i < points.length; i++) points[i].x = saved[i];
+  }
+}
+
 /** A counted underfloor segment just under 1/4 in/ft is lifted at its upstream end. Hole grades stay. */
 function steepenFlat(project: Project, points: Vec3[], target: number, protectTail = 0, size: Nominal = 2): void {
   const last = points.length - 2 - protectTail;
@@ -2319,6 +2472,26 @@ function steepenFlat(project: Project, points: Vec3[], target: number, protectTa
     const prior = i > 0 ? points[i - 1] : undefined;
     if (prior && prior.y + 0.02 < need) continue;
     if (a.y + 1e-4 < need) a.y = need;
+  }
+}
+
+/** A half-inch kink that only drops a quarter inch is not a 22.5° fitting. The run ahead of it takes that fall. */
+function absorbShallowKink(points: Vec3[]): void {
+  for (let i = 2; i < points.length - 1; i++) {
+    const prev = points[i - 2];
+    const a = points[i - 1];
+    const b = points[i];
+    const next = points[i + 1];
+    const plan = Math.hypot(b.x - a.x, b.z - a.z);
+    if (plan > 1.2 || plan < 0.15) continue;
+    if (Math.abs(b.z - a.z) > 0.35) continue;
+    const drop = a.y - b.y;
+    if (drop < 0.05 || drop > 0.45) continue;
+    if (Math.hypot(a.x - prev.x, a.z - prev.z) < 8) continue;
+    if (Math.hypot(next.x - b.x, next.z - b.z) < 3) continue;
+    if (Math.abs(next.y - b.y) > 0.08) continue;
+    if (prev.y + 0.02 < b.y) continue;
+    a.y = b.y;
   }
 }
 
