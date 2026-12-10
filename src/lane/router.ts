@@ -1,8 +1,9 @@
 import { BASE_WEIGHTS } from "../cost";
 import { catalogTrap, family, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment } from "../envelope";
-import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "../framing";
+import { buildMembers, joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "../framing";
 import { branchOutOf, commitEntryRoll, hostIsHorizontal, orientBranch, pitchEntry } from "../dwv/orient";
+import { crossings, segmentIsSquare } from "../dwv/square";
 import { dist, len, segmentProximity, sub, v } from "../geom";
 import { cavityCenterZ, freshJoistBores, gradeOntoExistingHoles, newJoistBoresAllowed, type FreshJoistBore } from "../openings";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "../rules";
@@ -580,6 +581,7 @@ function routeDrain(
   }
   for (const id of banned) goals.delete(id);
   goals.delete(start.id);
+  const members = buildMembers(project);
   const path = searchLane(graph, start.id, {
     service: "drain",
     size: fixture.drainSize,
@@ -599,6 +601,7 @@ function routeDrain(
     mainLineX: graph.mainX,
     // A wall fixture cannot cross a joist, so it may run one bay out to the pipe that can. A floor drain crosses instead.
     alongJoistIn: fixture.outlet === "wall" ? 32 : 0,
+    square: (a, b) => segmentIsSquare(project, a, b, members, true),
   });
   if (!path) return null;
   const drafts = expand(path.nodes, path.edges, "drain", graph.floorTop, studCenters(project.wall), PIPE_OD[fixture.drainSize] / 2);
@@ -652,22 +655,40 @@ function routeDrain(
       points.push(...held.map((point) => v(point.x, point.y, point.z)));
     };
     // Landing on the host is the wye, not a clash. A new joist bore is the hard limit on the roll.
+    // A roll that crosses a member is not a hole: the bend has to sit in the bay, square to the wood.
     const blocked = () => !newJoistBoresAllowed(project, fixture.allowJoist) && freshJoistBores(project, points, fixture.drainSize).length > 0;
+    const angled = () => crossings(project, points, members).some((item) => item.reason === "angle");
+    let squareBlocked = false;
     let pitched = pitchEntry(points, ceiling, pins, 45);
-    if (!pitched || pitched.rollDeg < 22.5 || blocked()) {
+    if (pitched && pitched.rollDeg >= 22.5 && !blocked() && angled()) {
+      squareBlocked = true;
+      restore();
+      pitched = undefined;
+    }
+    if (!pitched || pitched.rollDeg < 22.5 || blocked() || angled()) {
       restore();
       pitched = pitchEntry(points, ceiling, pins, 22.5);
-      if (!pitched || pitched.rollDeg < 22.5 || blocked()) {
+      if (pitched && pitched.rollDeg >= 22.5 && !blocked() && angled()) {
+        squareBlocked = true;
+        restore();
+        pitched = undefined;
+      }
+      if (!pitched || pitched.rollDeg < 22.5 || blocked() || angled()) {
         restore();
         const named = placed.find((run) => run.points === hostLine)?.name ?? (hostLine === mainPoints ? "the main drain" : undefined);
         const hostName = named ?? owner.get(end.id) ?? "the horizontal drain";
+        const crossing = crossings(project, held, members).find((item) => item.reason === "angle");
         routeRefusal.set(
           fixture.fixtureId,
-          `${fixture.name} has no valid route. The branch would enter ${hostName} below 22.5° above horizontal, and the bay does not have the fall for a 22.5° roll.`,
+          squareBlocked && crossing
+            ? `${fixture.name} has no valid route. The branch would cross ${crossing.member.label} off square, and the bay is too short for the bend to sit outside the bore.`
+            : `${fixture.name} has no valid route. The branch would enter ${hostName} below 22.5° above horizontal, and the bay does not have the fall for a 22.5° roll.`,
         );
         return null;
       }
-      entryLimit = pitched.why ?? "A 45° roll does not fit between this pipe and the host, so the branch is rolled 22.5°.";
+      entryLimit = squareBlocked
+        ? "A 45° roll would cross framing off square, so the branch is rolled 22.5° in the bay."
+        : (pitched.why ?? "A 45° roll does not fit between this pipe and the host, so the branch is rolled 22.5°.");
     } else if (pitched.rollDeg < 45) {
       entryLimit = pitched.why ?? "A 45° roll does not fit in this bay, so the branch is rolled 22.5°.";
     }
@@ -822,6 +843,7 @@ function routeVent(
   if (merge && vents.length) {
     for (const id of [...goals]) if (graph.nodes.get(id)?.level === "stack") goals.delete(id);
   }
+  const ventMembers = buildMembers(project);
   const path = searchLane(graph, "vent-src", {
     service: "vent",
     size: fixture.ventSize,
@@ -839,6 +861,7 @@ function routeVent(
     approachWall: true,
     bodies,
     clearance: project.pipeClearanceIn,
+    square: (a, b) => segmentIsSquare(project, a, b, ventMembers, true),
   });
   if (!path) return null;
   const nodes = path.nodes.filter((node) => node.id !== "vent-src");
@@ -2368,7 +2391,8 @@ function fallbackDrain(
     const ceiling = project.floor.topIn - PIPE_OD[fixture.drainSize] / 2 - 1;
     const pins = (project.existingHoles ?? []).map((hole) => hole.center);
     const held = shaped.map((point) => v(point.x, point.y, point.z));
-    const pitched = commitEntryRoll(shaped, ceiling, pins);
+    const members = buildMembers(project);
+    const pitched = commitEntryRoll(shaped, ceiling, pins, (line) => !crossings(project, line, members).some((item) => item.reason === "angle"));
     const bored = Boolean(pitched) && !newJoistBoresAllowed(project, fixture.allowJoist) && freshJoistBores(project, shaped, fixture.drainSize).length > 0;
     if (!pitched || pitched.rollDeg < 22.5 || bored) {
       shaped.length = 0;

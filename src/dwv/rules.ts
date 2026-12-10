@@ -1,4 +1,5 @@
 import { wallTopIn } from "../framing";
+import { crossings, SQUARE_TOLERANCE_DEG } from "./square";
 import { dist, segmentProximity } from "../geom";
 import { pointAlong } from "../route";
 import { dfuFor, evaluateRules, UPC_703_2, UPC_TRAP_ARM } from "../rules";
@@ -35,6 +36,7 @@ export const RULE_CATALOG: { id: string; title: string; classic: boolean; sectio
   { id: "dwv.wet-vent", title: "Wet vent DFU and size", classic: false, section: "UPC 908" },
   { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
   { id: "structural.no-new-joist-bore", title: "No new joist bore", classic: false, section: "Layout" },
+  { id: "structural.square-penetration", title: "Square penetration", classic: false, section: "IRC R502.8 / R602.6" },
   { id: "dwv.no-cycle", title: "DWV is a tree", classic: false, section: "Layout" },
   { id: "dwv.branch-roll", title: "Drain branch roll", classic: false, section: "UPC 706.2" },
   { id: "dwv.vent-roll", title: "Vent takeoff roll", classic: false, section: "UPC 905.2" },
@@ -61,6 +63,7 @@ export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
     ...wetVent(project, graph),
     ...holesFirst(project, graph),
     ...noNewJoistBore(project, analysis),
+    ...squarePenetration(project),
     ...noCycle(graph),
     ...branchRoll(graph),
     ...collisionHits(project, analysis, graph),
@@ -605,6 +608,46 @@ function branchRoll(graph: DwvGraph): GraphHit[] {
     );
   }
   return [...passes, ...drains, ...vents];
+}
+
+function squarePenetration(project: Project): GraphHit[] {
+  const hits: GraphHit[] = [];
+  const seen = new Set<string>();
+  for (const run of project.runs) {
+    if (run.existing) continue;
+    for (const crossing of crossings(project, run.points)) {
+      const key = `${run.id}:${crossing.member.id}:${crossing.reason}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const where =
+        crossing.reason === "bend"
+          ? `the bend is inside the bore at ${crossing.member.label}. The straight run has to be the member thickness plus clearance, so the fitting sits in the bay`
+          : `it crosses ${crossing.member.label} ${crossing.skewDeg.toFixed(0)}° off square. A hole is drilled at 90° to the member, within ${SQUARE_TOLERANCE_DEG}°`;
+      hits.push(
+        hit({
+          ruleId: "structural.square-penetration",
+          title: "Square penetration",
+          status: "red",
+          classic: false,
+          section: "IRC R502.8 / R602.6",
+          explanation: `${run.name}: ${where}.`,
+          nodeIds: [run.id],
+        }),
+      );
+    }
+  }
+  if (hits.length) return hits;
+  return [
+    hit({
+      ruleId: "structural.square-penetration",
+      title: "Square penetration",
+      status: "pass",
+      classic: false,
+      section: "IRC R502.8 / R602.6",
+      explanation: `Every joist hole, stud bore, and plate crossing is square to the member. The 1/4 in/ft grade sits inside the ${SQUARE_TOLERANCE_DEG}° hole tolerance, and the bend is in the bay.`,
+      nodeIds: [],
+    }),
+  ];
 }
 
 function noNewJoistBore(project: Project, analysis: Analysis): GraphHit[] {

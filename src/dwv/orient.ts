@@ -89,20 +89,24 @@ export interface Pitch {
  * A counted run (12" or longer) keeps at least 0.24 in/ft. A hole on the leg stays put.
  * Returns undefined when even 22.5° would climb, miss the host, or flatten that run.
  */
-/** Try 45°, then 22.5°. Restores the polyline when neither roll fits. */
-export function commitEntryRoll(points: Vec3[], ceilingY: number, holes: Vec3[] = []): Pitch | undefined {
+/**
+ * Try 45°, then 22.5°. Restores the polyline when neither roll fits.
+ * `accept` rejects a roll that would drill a member off square. The bend has to sit in the bay.
+ */
+export function commitEntryRoll(points: Vec3[], ceilingY: number, holes: Vec3[] = [], accept?: (points: Vec3[]) => boolean): Pitch | undefined {
   if (points.length < 2) return undefined;
   const held = points.map((point) => ({ ...point }));
   const restore = () => {
     points.length = 0;
     points.push(...held.map((point) => ({ ...point })));
   };
+  const fits = (pitched: Pitch | undefined) => Boolean(pitched) && pitched!.rollDeg >= MIN_DRAIN_ROLL && (!accept || accept(points));
   let pitched = pitchEntry(points, ceilingY, holes, 45);
-  if (!pitched || pitched.rollDeg < MIN_DRAIN_ROLL) {
+  if (!fits(pitched)) {
     restore();
     pitched = pitchEntry(points, ceilingY, holes, 22.5);
   }
-  if (!pitched || pitched.rollDeg < MIN_DRAIN_ROLL) {
+  if (!fits(pitched)) {
     restore();
     return undefined;
   }

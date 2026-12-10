@@ -409,6 +409,8 @@ export interface Project {
     trapAim?: string;
     /** How far a fixture was slid along the wall, within its flexibility. */
     shifts?: { name: string; inches: number; flexIn: number }[];
+    /** Bays where a square penetration added elbows, or could not. */
+    square?: string[];
   };
   trapMargins?: TrapMargin[];
   layout?: LayoutFacts;

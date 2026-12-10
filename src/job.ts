@@ -12,6 +12,7 @@ import { buildCandidates } from "./route";
 import type { DrainOutlet, ExistingHole, FixtureKind, JoistChoice, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, RouteOptions, StudKind, Vec3 } from "./types";
 import { cadToInternal, parseFeet } from "./units";
 import { hostIsHorizontal, commitEntryRoll } from "./dwv/orient";
+import { crossings, formatSquareNote, squareRuns } from "./dwv/square";
 import { dist, formatFtIn, segmentProximity, v } from "./geom";
 
 /**
@@ -550,6 +551,7 @@ export function buildJobProject(job: JobInput): JobBuild {
     project.lane = lane.report;
     project.markers = lane.markers;
     routeProblems.push(...lane.problems, ...holeLimitProblems(project));
+    enforceSquare(project, routeProblems);
     return { ok: true, project, problems: routeProblems };
   }
   const grouped = new Set<string>();
@@ -839,8 +841,39 @@ export function buildJobProject(job: JobInput): JobBuild {
     });
   }
   enforceDrainRolls(project, searched);
+  enforceSquare(project, searched);
   refreshCleanout(project);
   return { ok: true, project, problems: searched };
+}
+
+/**
+ * A hole through a joist, stud, or plate is square to that member.
+ * When the bay can hold the elbows, the bend moves out of the bore. When it cannot, the run is dropped.
+ */
+function enforceSquare(project: Project, problems: PlannerProblem[]): void {
+  const notes = squareRuns(project);
+  const members = buildMembers(project);
+  const dropped = new Set<string>();
+  for (const run of [...project.runs]) {
+    if (run.existing || run.id === "main-drain" || run.id === "air-stack") continue;
+    const bad = crossings(project, run.points, members).filter((item) => item.reason === "angle");
+    if (!bad.length) continue;
+    const hit = bad[0];
+    project.runs = project.runs.filter((item) => item.id !== run.id);
+    dropped.add(run.id);
+    const fixture = project.fixtures.find((item) => item.drainRunId === run.id || item.ventRunId === run.id);
+    const name = fixture?.name ?? run.name;
+    const message = `${name} has no valid route. The pipe would cross ${hit.member.label} ${hit.skewDeg.toFixed(0)}° off square, and the bay is too short for the bend to sit outside the bore.`;
+    problems.push({ id: `${run.id}:square`, severity: "fail", fixtureId: fixture?.id, sectionId: "fixtures", message });
+    if (fixture && run.service === "drain" && project.lane) {
+      project.lane.broken = [...project.lane.broken, message];
+      project.markers = [...(project.markers ?? []), { fixtureId: fixture.id, at: run.points[0] ?? { x: 0, y: 0, z: 0 } }];
+    }
+  }
+  project.routeChoices = {
+    ...project.routeChoices,
+    square: notes.filter((note) => note.kind === "tight" || !dropped.has(note.runId)).map(formatSquareNote),
+  };
 }
 
 /**
@@ -875,7 +908,8 @@ function enforceDrainRolls(project: Project, problems: PlannerProblem[]): void {
       progressed = true;
       const held = run.points.map((point) => ({ ...point }));
       const ceiling = project.floor.topIn - PIPE_OD[run.size] / 2 - 1;
-      const pitched = commitEntryRoll(run.points, ceiling, pins);
+      const squareMembers = buildMembers(project);
+      const pitched = commitEntryRoll(run.points, ceiling, pins, (line) => !crossings(project, line, squareMembers).some((item) => item.reason === "angle"));
       const fixture = project.fixtures.find((item) => item.drainRunId === run.id);
       const bored = Boolean(pitched) && !newJoistBoresAllowed(project, fixture?.allowJoist === true) && freshJoistBores(project, run.points, run.size).length > 0;
       if (!pitched || pitched.rollDeg < 22.5 || bored) {

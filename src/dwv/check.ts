@@ -10,6 +10,8 @@ export interface CheckRow {
   connected: string;
   failures: string;
   collisions: number;
+  /** Elbows added for a square bore, and bays too short to hold them. */
+  square: string[];
 }
 
 /** Both routers on each case. Variants are added beside Thomas's fixture. */
@@ -36,6 +38,7 @@ export function checkOne(variant: string, router: string, job: JobInput): CheckR
       connected: "0/0",
       failures: built.errors.map((error) => error.message).join("; ") || "did not build",
       collisions: 0,
+      square: [],
     };
   }
   const analysis = analyze(built.project);
@@ -50,6 +53,7 @@ export function checkOne(variant: string, router: string, job: JobInput): CheckR
     connected: `${fixtures.connected}/${fixtures.total}`,
     failures: counts.failures.join(", ") || "—",
     collisions: counts.collisions,
+    square: built.project.routeChoices?.square ?? [],
   };
 }
 

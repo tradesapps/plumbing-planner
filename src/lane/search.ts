@@ -42,6 +42,11 @@ export interface SearchOpts {
   goals: Set<string>;
   /** Absent uses the built-in costs. A weight set only changes which legal plan wins. */
   weights?: CostWeights;
+  /**
+   * An axis-aligned edge that crosses a joist, stud, or plate off square is not a lane.
+   * A diagonal edge is expanded into axis runs before it is pipe, so the check is on the pipe.
+   */
+  square?: (a: Vec3, b: Vec3) => boolean;
 }
 
 /** True when the segment stays radius + clearance off every body, or lands on one at an endpoint (a wye or a stack tie). */
@@ -200,6 +205,12 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
       const newBores = edge.joists - Math.min(edge.joists, usable);
       if (newBores > 0 && !opts.allowJoist) continue;
       if (edge.studs > 0 && !opts.allowStud) continue;
+      if (opts.square && aNode && bNode) {
+        const a = nodePoint(graph, aNode);
+        const b = nodePoint(graph, bNode);
+        const moved = [Math.abs(b.x - a.x) > 0.4, Math.abs(b.y - a.y) > 0.4, Math.abs(b.z - a.z) > 0.4].filter(Boolean).length;
+        if (moved <= 1 && !opts.square(a, b)) continue;
+      }
       const next = nextId;
       if (onMainLine(graph.nodes.get(next))) zRun = 0;
       if (!graph.nodes.has(next) && next !== start) {

@@ -4,6 +4,7 @@ import { buildJobProject, type JobInput } from "../job";
 import type { Project } from "../types";
 import { type GraphHit } from "./graph";
 import { evaluateDwv } from "./rules";
+import { offAxisPenetrations } from "./square";
 
 export interface WeightRow {
   variant: string;
@@ -16,6 +17,10 @@ export interface WeightRow {
   signature: string;
   /** Horizontal drain branches rolled under 22.5°. Any entry here is a bug, even when it is stable across weights. */
   lowRolls: string[];
+  /** Joist, stud, or plate crossings more than 2° off square. Any entry here is a bug, even when it is stable across weights. */
+  skews: string[];
+  /** Elbows added so a bore stays square, and bays too short to hold them. */
+  squareNotes: string[];
 }
 
 export interface WeightFlip {
@@ -59,6 +64,8 @@ function measure(name: string, router: "lane" | "classic", set: string, job: Job
       rules: new Map([["build", { red: 1, amber: 0 }]]),
       signature: "fail",
       lowRolls: [],
+      skews: [],
+      squareNotes: [],
     };
   }
   const report = evaluateDwv(built.project, analyze(built.project));
@@ -84,6 +91,8 @@ function measure(name: string, router: "lane" | "classic", set: string, job: Job
     rules,
     signature,
     lowRolls,
+    skews: offAxisPenetrations(built.project),
+    squareNotes: set === "base" ? (built.project.routeChoices?.square ?? []) : [],
   };
 }
 
@@ -129,8 +138,16 @@ export function formatWeightTable(rows: WeightRow[], flips: WeightFlip[]): strin
   const lowNote = lows.length
     ? `\nrolls under 22.5° (${lows.length}):\n${lows.map((row) => `  ${row.variant} ${row.router} ${row.set}: ${row.lowRolls.join("; ")}`).join("\n")}`
     : "\nrolls under 22.5°: none";
+  const skews = rows.filter((row) => row.skews.length);
+  const skewNote = skews.length
+    ? `\noff-axis penetrations (${skews.length}):\n${skews.map((row) => `  ${row.variant} ${row.router} ${row.set}: ${row.skews.join("; ")}`).join("\n")}`
+    : "\noff-axis penetrations: none";
+  const noted = rows.filter((row) => row.squareNotes.length);
+  const squareNote = noted.length
+    ? `\nsquare bores:\n${noted.map((row) => `  ${row.variant} ${row.router}: ${row.squareNotes.join(" | ")}`).join("\n")}`
+    : "\nsquare bores: no extra fittings";
   const bugs = flips.length
     ? ["", "Weight-only reds (a rule that is clean under one weight set and red under another):", ...flips.map((flip) => `  ${flip.variant} ${flip.router} ${flip.ruleId}: base ${flip.baseRed}, ${flip.otherSet} ${flip.otherRed}`)]
     : ["", "No rule flipped between the base weights and a perturbed set. A red that is present in every set is a hard constraint, not a cost."];
-  return [header, ...lines, ...bugs, lowNote].join("\n");
+  return [header, ...lines, ...bugs, lowNote, skewNote, squareNote].join("\n");
 }
