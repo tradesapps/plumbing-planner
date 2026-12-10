@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
-import { buildDwvGraph, buildTree, type DwvGraph } from "../src/dwv/graph";
+import { exploreLayouts } from "../src/alternatives";
+import { buildDwvGraph, buildTree, type DwvGraph, type DwvTree } from "../src/dwv/graph";
 import { wallVariants } from "../src/dwv/variants";
 import { RULE_CATALOG, evaluateDwv } from "../src/dwv/rules";
 import { buildJobProject, type JobInput } from "../src/job";
@@ -105,4 +106,42 @@ describe("DWV graph", () => {
     const floor = classic.report.hits.filter((hit) => hit.ruleId === "dwv.floor-only-main" && hit.status === "red");
     expect(floor.some((hit) => /Shared drain/.test(hit.explanation))).toBe(true);
   });
+
+  it("nests the main out to every fixture and each fixture back to the main and the stack", () => {
+    const { project, analysis, report } = routed("lane");
+    const graph = buildDwvGraph(project, analysis);
+    const status = (id: string) => report.hits.find((hit) => hit.nodeIds.includes(id) && hit.status === "red")?.status ?? "pass";
+    const main = buildTree(graph, status, "main");
+    const mainIds = flatIds(main);
+    for (const fixture of project.fixtures) expect(mainIds).toContain(`fix:${fixture.id}`);
+    expect(depthOf(main)).toBeGreaterThanOrEqual(4);
+    for (const fixture of project.fixtures) {
+      const tree = buildTree(graph, status, `fix:${fixture.id}`);
+      const ids = flatIds(tree);
+      expect(ids).toContain("main");
+      expect(ids).toContain("stack");
+      expect(tree?.children.map((child) => child.name)).toEqual(["Drain", "Vent"]);
+      expect(depthOf(tree)).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("offers three legal lane alternatives with different ties", () => {
+    const layouts = exploreLayouts(job("lane")).filter((layout) => layout.red === 0);
+    const signatures = new Set(layouts.map((layout) => layout.signature));
+    expect(layouts.length).toBeGreaterThanOrEqual(3);
+    expect(signatures.size).toBe(layouts.length);
+  });
 });
+
+function flatIds(tree: DwvTree | undefined, out: string[] = []): string[] {
+  if (!tree) return out;
+  out.push(tree.id);
+  for (const child of tree.children) flatIds(child, out);
+  return out;
+}
+
+function depthOf(tree: DwvTree | undefined): number {
+  if (!tree) return 0;
+  if (!tree.children.length) return 1;
+  return 1 + Math.max(...tree.children.map((child) => depthOf(child)));
+}

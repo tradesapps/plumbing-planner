@@ -80,7 +80,7 @@ function treeSection(analysis: Analysis, actions: PanelActions, dwv?: DwvPanel):
   const draw = () => {
     host.replaceChildren();
     const tree = buildTree(dwv.graph, (id) => worstStatus(dwv.hits, id), select.value);
-    host.append(tree ? renderBranch(tree, actions, dwv.graph, true) : note("That root is not in this route."));
+    host.append(tree ? renderBranch(tree, actions, dwv.graph, 0) : note("That root is not in this route."));
   };
   select.addEventListener("change", draw);
   wrap.append(select, host);
@@ -88,15 +88,15 @@ function treeSection(analysis: Analysis, actions: PanelActions, dwv?: DwvPanel):
   return wrap;
 }
 
-function renderBranch(node: DwvTree, actions: PanelActions, graph: DwvGraph, open: boolean): HTMLElement {
+function renderBranch(node: DwvTree, actions: PanelActions, graph: DwvGraph, depth: number): HTMLElement {
   const details = document.createElement("details");
-  details.open = open;
+  details.open = depth < 5;
   const summary = document.createElement("summary");
   const mark = document.createElement("span");
   mark.className = `mark ${node.status}`;
   mark.textContent = node.status === "pass" ? "○" : "●";
   const label = document.createElement("span");
-  label.textContent = `${node.kind} · ${node.name}`;
+  label.textContent = node.kind === "group" ? node.name : node.name;
   summary.append(mark, label);
   summary.addEventListener("click", (event) => {
     event.preventDefault();
@@ -104,11 +104,22 @@ function renderBranch(node: DwvTree, actions: PanelActions, graph: DwvGraph, ope
     actions.onHighlight?.(runIdsFor(node, graph));
   });
   details.append(summary);
-  for (const child of node.children) details.append(renderBranch(child, actions, graph, false));
+  for (const child of node.children) details.append(renderBranch(child, actions, graph, depth + 1));
   return details;
 }
 
 function runIdsFor(node: DwvTree, graph: DwvGraph): string[] {
+  if (node.kind === "group" || node.id.startsWith("tee:")) {
+    const ids = new Set<string>();
+    const walk = (item: DwvTree) => {
+      if (item.kind === "main") ids.add("main-drain");
+      else if (item.kind === "stack" || item.kind === "terminal") ids.add("air-stack");
+      else if (item.runId) ids.add(item.runId);
+      for (const child of item.children) walk(child);
+    };
+    walk(node);
+    return [...ids];
+  }
   if (node.kind === "main") return ["main-drain"];
   if (node.kind === "stack" || node.kind === "terminal") return ["air-stack"];
   if (node.kind === "fixture") {

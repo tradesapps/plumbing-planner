@@ -64,7 +64,7 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
     const next = generator.prepare(job);
     const result = buildJobProject(next);
     if (!result.ok) continue;
-    if (generator.id !== "best") {
+    if (generator.id !== "best" && next.router !== "lane") {
       const signature = layoutFacts(result.project).signature;
       const fresh = result.problems.filter((problem) => !/cannot reach the main|can't reach the stack/i.test(problem.message));
       result.problems = searchMoves(result.project, fresh, true, (project) => layoutFacts(project).signature === signature);
@@ -266,7 +266,7 @@ export function layoutFacts(project: Project): LayoutFacts {
   }
   const riserText = riserXs.size <= 1 ? "one vent riser" : `${riserXs.size} vent risers`;
   const groupSentence = shared === "each fixture on its own drain" ? "Each fixture keeps its own drain" : shared.replaceAll("+", " and ");
-  const summary = [groupSentence, wcVent, tubPath, lavFloor ? lavText : "", riserXs.size <= 1 ? riserText : ""]
+  const summary = [groupSentence, wcVent, tubPath, lavFloor ? lavText : "", riserText]
     .filter((part) => part.length > 0)
     .join(". ");
   const signature = [shared, wcVent, tubPath, lavText, riserText].join("|");

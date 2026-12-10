@@ -415,10 +415,12 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
   for (const y of ventHeights) {
     const stackNode = nodes.get(keyOf("stack", stackX, stackZ, y));
     if (!stackNode) continue;
-    const below = walls.filter((station) => station.x <= stackX).sort((a, b) => b.x - a.x)[0];
-    const above = walls.filter((station) => station.x >= stackX).sort((a, b) => a.x - b.x)[0];
-    for (const home of [below, above]) {
-      const wall = home ? nodes.get(keyOf("wall", home.x, cavityZ, y)) : undefined;
+    // Tie the nearest wall node that was actually built. A station dropped because it
+    // sits in a joist or against the stack must not hide the next bay's tie.
+    const atY = [...nodes.values()].filter((node) => node.level === "wall" && node.y === y);
+    const left = atY.filter((node) => node.x <= stackX + 0.05).sort((a, b) => b.x - a.x)[0];
+    const right = atY.filter((node) => node.x >= stackX - 0.05).sort((a, b) => a.x - b.x)[0];
+    for (const wall of [left, right]) {
       if (!wall) continue;
       link(wall, stackNode, { axis: Math.abs(wall.x - stackNode.x) > Math.abs(wall.z - stackNode.z) ? "x" : "z", kind: "tie", joists: 0, studs: 0, portals: [], service: "vent" });
     }

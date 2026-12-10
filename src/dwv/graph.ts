@@ -185,11 +185,13 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
     );
     const id = `pen:${hole.id}`;
     const run = project.runs.find((item) => item.id === hole.runId);
+    const percent = hole.notes.join(" ").match(/(\d+(?:\.\d+)?)%/);
+    const bore = existing ? `existing ${existing.id}` : "new bore";
     nodes.push({
       id,
       kind: "penetration",
       role: hole.service,
-      name: `${existing ? "existing" : "new"} ${member} ${hole.memberLabel}`,
+      name: `${member} ${hole.memberLabel}, ${bore}${percent ? `, ${percent[1]}% of the member` : ""}`,
       runId: hole.runId,
       member,
       memberLabel: hole.memberLabel,
@@ -294,29 +296,270 @@ export function downstream(graph: DwvGraph, id: string): DwvNode[] {
 export interface DwvTree {
   id: string;
   name: string;
-  kind: DwvKind;
+  kind: DwvKind | "group";
   status: "pass" | "amber" | "red";
   runId?: string;
   children: DwvTree[];
 }
 
-/** Folder tree from a root. Cycles are cut. Depth stays small enough to draw. */
+/**
+ * Folder tree that follows the pipe. A fitting's children are the branch that ties there and the
+ * run that continues. A fixture opens into Drain and Vent. Cycles are cut.
+ */
 export function buildTree(
   graph: DwvGraph,
   statusFor: (id: string) => "pass" | "amber" | "red",
   rootId: string,
-  seen = new Set<string>(),
-  depth = 0,
 ): DwvTree | undefined {
   const node = nodeById(graph, rootId);
-  if (!node || seen.has(rootId) || depth > 14) return undefined;
-  seen.add(rootId);
-  const children: DwvTree[] = [];
-  for (const child of treeChildren(graph, rootId)) {
-    const branch = buildTree(graph, statusFor, child.id, seen, depth + 1);
-    if (branch) children.push(branch);
+  if (!node) return undefined;
+  const tree =
+    node.kind === "fixture"
+      ? fixtureTree(graph, node)
+      : node.kind === "stack" || node.kind === "main"
+        ? trunkTree(graph, node)
+        : walkDown(graph, node.id, node.role, new Set(), false);
+  if (!tree) return undefined;
+  rollStatus(tree, statusFor);
+  return tree;
+}
+
+function fixtureTree(graph: DwvGraph, node: DwvNode): DwvTree {
+  const drain = graph.edges.find((edge) => edge.from === node.id && edge.role === "drain");
+  const vent = graph.edges.find((edge) => edge.from === node.id && edge.role === "vent");
+  const drainWalk = drain ? walkDown(graph, drain.to, "drain", new Set([node.id]), true) : undefined;
+  const ventWalk = vent ? walkDown(graph, vent.to, "vent", new Set([node.id]), true) : undefined;
+  return {
+    id: node.id,
+    name: node.name,
+    kind: "fixture",
+    status: "pass",
+    runId: node.runId,
+    children: [
+      { id: `${node.id}:drain`, name: "Drain", kind: "group", status: "pass", children: drainWalk ? [drainWalk] : [] },
+      { id: `${node.id}:vent`, name: "Vent", kind: "group", status: "pass", children: ventWalk ? [ventWalk] : [] },
+    ],
+  };
+}
+
+function trunkTree(graph: DwvGraph, root: DwvNode): DwvTree {
+  const role = root.kind === "stack" ? "vent" : "drain";
+  const members = orderedPipes(graph, root.runId ?? "");
+  if (root.kind === "stack" && members.length > 1) {
+    const height = (item: DwvNode) => item.a?.y ?? item.b?.y ?? item.at?.y ?? 0;
+    if (height(members[0]) < height(members[members.length - 1])) members.reverse();
   }
-  return { id: node.id, name: node.name, kind: node.kind, status: statusFor(node.id), runId: node.runId, children };
+  const pipes = members.filter((member) => member.kind === "pipe");
+  const branches = branchesInto(graph, root, pipes, role);
+  const seen = new Set<string>([root.id]);
+  const chain = members.length ? chainTree(graph, members, 0, role, branches, seen) : undefined;
+  const loose = members.length ? [] : (branches.get(root.id) ?? []);
+  const looseTrees = loose
+    .map((id) => walkUp(graph, id, role, seen))
+    .filter((item): item is DwvTree => Boolean(item));
+  const terminal = root.kind === "stack" ? nodeById(graph, "terminal") : undefined;
+  const children: DwvTree[] = [];
+  if (terminal) children.push(leaf(terminal));
+  if (chain) children.push(chain);
+  children.push(...looseTrees);
+  return { id: root.id, name: root.name, kind: root.kind, status: "pass", runId: root.runId, children };
+}
+
+function chainTree(
+  graph: DwvGraph,
+  pipes: DwvNode[],
+  index: number,
+  role: DwvRole,
+  branches: Map<string, string[]>,
+  seen: Set<string>,
+): DwvTree | undefined {
+  const pipe = pipes[index];
+  if (!pipe || seen.has(pipe.id)) return undefined;
+  seen.add(pipe.id);
+  const rest = chainTree(graph, pipes, index + 1, role, branches, seen);
+  const pens = sidePenetrations(graph, pipe.id, seen);
+  const incoming = (branches.get(pipe.id) ?? [])
+    .map((id) => walkUp(graph, id, role, seen))
+    .filter((item): item is DwvTree => Boolean(item));
+  const children: DwvTree[] = [...pens];
+  if (incoming.length) {
+    const title = incoming.length === 1 ? teeTitle(incoming[0], role, pipe) : role === "vent" ? "san-tee" : "wye";
+    children.push({
+      id: `tee:${pipe.id}`,
+      name: title,
+      kind: "fitting",
+      status: "pass",
+      runId: pipe.runId,
+      children: [...incoming, ...(rest ? [rest] : [])],
+    });
+  } else if (rest) {
+    children.push(rest);
+  }
+  return { ...leaf(pipe), children };
+}
+
+function walkDown(graph: DwvGraph, id: string, role: DwvRole, seen: Set<string>, stopAtHub: boolean): DwvTree | undefined {
+  if (seen.has(id) || seen.size > 80) return undefined;
+  const node = nodeById(graph, id);
+  if (!node) return undefined;
+  seen.add(id);
+  if (stopAtHub && (node.kind === "main" || node.kind === "stack" || node.kind === "terminal")) return leaf(node);
+  if (node.kind === "penetration") return leaf(node);
+  const children: DwvTree[] = [];
+  for (const edge of graph.edges) {
+    if (edge.from !== id || edge.role !== role) continue;
+    const next = walkDown(graph, edge.to, role, seen, stopAtHub);
+    if (next) children.push(next);
+  }
+  return { ...leaf(node), children };
+}
+
+function walkUp(graph: DwvGraph, id: string, role: DwvRole, seen: Set<string>): DwvTree | undefined {
+  if (seen.has(id) || seen.size > 80) return undefined;
+  const node = nodeById(graph, id);
+  if (!node || node.kind === "main" || node.kind === "stack" || node.kind === "terminal") return undefined;
+  seen.add(id);
+  if (node.kind === "penetration") return leaf(node);
+  const same: DwvTree[] = [];
+  const other: DwvTree[] = [];
+  for (const edge of graph.edges) {
+    if (edge.to !== id || edge.role !== role) continue;
+    const from = nodeById(graph, edge.from);
+    if (!from || from.kind === "penetration" || from.kind === "main" || from.kind === "stack") continue;
+    const child = walkUp(graph, from.id, role, seen);
+    if (!child) continue;
+    if (from.runId && node.runId && from.runId !== node.runId && from.kind !== "fixture") other.push(child);
+    else same.push(child);
+  }
+  const children: DwvTree[] = [...same];
+  if (other.length) {
+    const title = other.length === 1 ? teeTitle(other[0], role, node) : role === "vent" ? "san-tee" : "wye";
+    children.push({ id: `tee:${id}`, name: title, kind: "fitting", status: "pass", runId: node.runId, children: other });
+  }
+  children.push(...sidePenetrations(graph, id, seen));
+  return { ...leaf(node), children };
+}
+
+function sidePenetrations(graph: DwvGraph, id: string, seen: Set<string>): DwvTree[] {
+  const out: DwvTree[] = [];
+  for (const edge of graph.edges) {
+    if (edge.from !== id || seen.has(edge.to)) continue;
+    const node = nodeById(graph, edge.to);
+    if (!node || node.kind !== "penetration") continue;
+    seen.add(node.id);
+    out.push(leaf(node));
+  }
+  return out;
+}
+
+function orderedPipes(graph: DwvGraph, runId: string): DwvNode[] {
+  const members = graph.nodes.filter((node) => node.runId === runId && (node.kind === "pipe" || node.kind === "fitting"));
+  const ids = new Set(members.map((member) => member.id));
+  const start = members.find((member) => !graph.edges.some((edge) => edge.to === member.id && ids.has(edge.from)));
+  const ordered: DwvNode[] = [];
+  let cursor = start;
+  const seen = new Set<string>();
+  while (cursor && !seen.has(cursor.id)) {
+    seen.add(cursor.id);
+    ordered.push(cursor);
+    const next = graph.edges
+      .map((edge) => (edge.from === cursor?.id ? nodeById(graph, edge.to) : undefined))
+      .find((node) => node && ids.has(node.id) && !seen.has(node.id));
+    cursor = next;
+  }
+  for (const member of members) if (!seen.has(member.id)) ordered.push(member);
+  return ordered;
+}
+
+function branchesInto(graph: DwvGraph, root: DwvNode, pipes: DwvNode[], role: DwvRole): Map<string, string[]> {
+  const trunk = new Set(pipes.map((pipe) => pipe.id));
+  const map = new Map<string, string[]>();
+  const add = (hostId: string, fromId: string) => {
+    const list = map.get(hostId) ?? [];
+    if (!list.includes(fromId)) list.push(fromId);
+    map.set(hostId, list);
+  };
+  for (const edge of graph.edges) {
+    if (edge.role !== role) continue;
+    const from = nodeById(graph, edge.from);
+    const to = nodeById(graph, edge.to);
+    if (!from || !to || from.kind === "fixture" || from.kind === "penetration") continue;
+    if (from.runId && from.runId === root.runId) continue;
+    if (trunk.has(to.id)) add(to.id, from.id);
+    else if (to.id === root.id) {
+      const host = pipes.length ? closestPipe(pipes, from) : undefined;
+      add(host?.id ?? root.id, from.id);
+    }
+  }
+  return map;
+}
+
+function closestPipe(pipes: DwvNode[], from: DwvNode): DwvNode | undefined {
+  const y = from.b?.y ?? from.a?.y ?? from.at?.y;
+  if (y === undefined) return pipes[0];
+  let best = pipes[0];
+  let gap = Infinity;
+  for (const pipe of pipes) {
+    const mid = ((pipe.a?.y ?? 0) + (pipe.b?.y ?? 0)) / 2;
+    const here = Math.abs(mid - y);
+    if (here < gap) {
+      gap = here;
+      best = pipe;
+    }
+  }
+  return best;
+}
+
+function teeTitle(branch: DwvTree, role: DwvRole, pipe: DwvNode): string {
+  const fixture = findFixture(branch);
+  const y = pipe.a?.y ?? pipe.b?.y ?? pipe.at?.y;
+  const kind = role === "vent" ? "san-tee" : "wye";
+  const who = fixture ? `${fixture.name} tie` : "branch";
+  return `${kind} (${who}${y !== undefined ? `, ${Math.round(y)}"` : ""})`;
+}
+
+function findFixture(tree: DwvTree): DwvTree | undefined {
+  if (tree.kind === "fixture") return tree;
+  for (const child of tree.children) {
+    const found = findFixture(child);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function leaf(node: DwvNode): DwvTree {
+  return { id: node.id, name: labelOf(node), kind: node.kind, status: "pass", runId: node.runId, children: [] };
+}
+
+function labelOf(node: DwvNode): string {
+  if (node.kind === "pipe") {
+    const length = node.lengthIn !== undefined ? `${node.lengthIn.toFixed(1)}"` : "";
+    const slope =
+      node.orientation === "vertical" ? "vertical" : node.slopeInPerFt !== undefined ? `${node.slopeInPerFt.toFixed(2)} in/ft` : (node.orientation ?? "");
+    return [node.name, length, slope].filter(Boolean).join(", ");
+  }
+  if (node.kind === "fitting") {
+    const y = node.at ? `, ${Math.round(node.at.y)}"` : "";
+    return `${node.fitting ?? node.name}${y}`;
+  }
+  return node.name;
+}
+
+function rollStatus(tree: DwvTree, statusFor: (id: string) => "pass" | "amber" | "red"): "pass" | "amber" | "red" {
+  const own = statusFor(tree.id);
+  let status = own;
+  for (const child of tree.children) {
+    const next = rollStatus(child, statusFor);
+    status = worse(status, next);
+  }
+  tree.status = status;
+  return status;
+}
+
+function worse(a: "pass" | "amber" | "red", b: "pass" | "amber" | "red"): "pass" | "amber" | "red" {
+  if (a === "red" || b === "red") return "red";
+  if (a === "amber" || b === "amber") return "amber";
+  return "pass";
 }
 
 export function treeChildren(graph: DwvGraph, id: string): DwvNode[] {
