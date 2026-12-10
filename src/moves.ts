@@ -298,7 +298,8 @@ export function scoreProject(project: Project, extras: PlannerProblem[]): number
   for (const run of project.runs) length += pathLen(run.points);
   cost += length * 0.01;
   cost += analysis.built.reduce((sum, run) => sum + run.fittings.length, 0) * 2;
-  return cost;
+  // The reuse credit is a preference for an existing hole, not a refund that can make the job free.
+  return Math.max(0, cost);
 }
 
 function along(points: Vec3[], target: Vec3): number {

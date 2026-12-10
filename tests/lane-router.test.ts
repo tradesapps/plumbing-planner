@@ -40,6 +40,36 @@ function segmentBoxDistance(a: Vec3, b: Vec3, box: Box): number {
   return best;
 }
 
+/** Two long vent segments that lie on top of each other: a second copy of a pipe, not a neighbor in the next bay. */
+function parallelCopy(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3): boolean {
+  const ax = a1.x - a0.x;
+  const ay = a1.y - a0.y;
+  const az = a1.z - a0.z;
+  const bx = b1.x - b0.x;
+  const by = b1.y - b0.y;
+  const bz = b1.z - b0.z;
+  const la = Math.hypot(ax, ay, az);
+  const lb = Math.hypot(bx, by, bz);
+  if (la < 8 || lb < 8) return false;
+  const dot = Math.abs(ax * bx + ay * by + az * bz) / (la * lb);
+  if (dot < 0.96) return false;
+  const ux = ax / la;
+  const uy = ay / la;
+  const uz = az / la;
+  const vx = b0.x - a0.x;
+  const vy = b0.y - a0.y;
+  const vz = b0.z - a0.z;
+  const along = vx * ux + vy * uy + vz * uz;
+  const px = vx - ux * along;
+  const py = vy - uy * along;
+  const pz = vz - uz * along;
+  if (Math.hypot(px, py, pz) > 2.5) return false;
+  const proj = (p: Vec3) => (p.x - a0.x) * ux + (p.y - a0.y) * uy + (p.z - a0.z) * uz;
+  const lo = Math.max(0, Math.min(proj(b0), proj(b1)));
+  const hi = Math.min(la, Math.max(proj(b0), proj(b1)));
+  return hi - lo > 8;
+}
+
 function onRun(point: Vec3, run: RunSpec): boolean {
   const radius = PIPE_OD[run.size] / 2 + 0.6;
   for (let i = 1; i < run.points.length; i++) {
@@ -150,6 +180,71 @@ describe("lane router on Thomas's bathroom", () => {
         }
       }
       expect(tight).toEqual([]);
+    });
+
+    it(`runs a drain through the hole-4 portal at ${inches}" subfloor`, () => {
+      const job = built();
+      const hole = job.existingHoles?.find((item) => item.id === "hole-4");
+      expect(hole, "hole-4").toBeTruthy();
+      const through = job.runs.some((run) => {
+        if (run.service !== "drain") return false;
+        for (let i = 1; i < run.points.length; i++) {
+          const a = run.points[i - 1];
+          const b = run.points[i];
+          const abx = b.x - a.x;
+          const aby = b.y - a.y;
+          const abz = b.z - a.z;
+          const len2 = abx * abx + aby * aby + abz * abz;
+          if (len2 < 1e-6) continue;
+          const t = ((hole!.center.x - a.x) * abx + (hole!.center.y - a.y) * aby + (hole!.center.z - a.z) * abz) / len2;
+          if (t <= 0.02 || t >= 0.98) continue;
+          const gap = Math.hypot(hole!.center.x - (a.x + abx * t), hole!.center.y - (a.y + aby * t), hole!.center.z - (a.z + abz * t));
+          if (gap <= 0.5) return true;
+        }
+        return false;
+      });
+      expect(through).toBe(true);
+    });
+
+    it(`has one vent riser through the top plate and no duplicate vent runs at ${inches}" subfloor`, () => {
+      const job = built();
+      const plates = buildMembers(job).filter((member) => member.id.startsWith("plate-top"));
+      const risers = new Set<string>();
+      const ventSegments: { run: string; a: Vec3; b: Vec3 }[] = [];
+      for (const run of job.runs) {
+        if (run.service !== "vent") continue;
+        for (let i = 1; i < run.points.length; i++) {
+          const a = run.points[i - 1];
+          const b = run.points[i];
+          ventSegments.push({ run: run.id, a, b });
+          const plan = Math.hypot(b.x - a.x, b.z - a.z);
+          const rise = Math.abs(b.y - a.y);
+          if (rise < 2 || plan > 1.2) continue;
+          for (const plate of plates) {
+            const y0 = Math.min(a.y, b.y);
+            const y1 = Math.max(a.y, b.y);
+            if (y1 < plate.box.min.y || y0 > plate.box.max.y) continue;
+            const x = (a.x + b.x) / 2;
+            const z = (a.z + b.z) / 2;
+            if (x < plate.box.min.x - 0.2 || x > plate.box.max.x + 0.2) continue;
+            if (z < plate.box.min.z - 0.2 || z > plate.box.max.z + 0.2) continue;
+            risers.add(`${x.toFixed(0)},${z.toFixed(0)}`);
+            expect(run.id, `${run.name} should not be a second stack`).toBe("air-stack");
+          }
+        }
+      }
+      expect([...risers]).toEqual(["52,0"]);
+      const duplicates: string[] = [];
+      for (let i = 0; i < ventSegments.length; i++) {
+        for (let j = i + 1; j < ventSegments.length; j++) {
+          const left = ventSegments[i];
+          const right = ventSegments[j];
+          if (left.run === right.run) continue;
+          if (!parallelCopy(left.a, left.b, right.a, right.b)) continue;
+          duplicates.push(`${left.run} copies ${right.run}`);
+        }
+      }
+      expect(duplicates).toEqual([]);
     });
 
     it(`drops wall drains straight through the plate at ${inches}" subfloor`, () => {

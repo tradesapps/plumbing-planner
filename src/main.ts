@@ -160,6 +160,9 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   }
   controls.classList.toggle("watching", mode !== "job");
   if (mode === "job") setBanner(controls, null);
+  const holeId = new URLSearchParams(location.search).get("hole");
+  const hole = holeId ? project.existingHoles?.find((item) => item.id === holeId) : undefined;
+  if (hole) viewer.focusHole(hole.center);
 }
 
 function fillLayouts(): void {

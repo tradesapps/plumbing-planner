@@ -3,7 +3,7 @@ import { joistCenters, joistThickness, studCenters, wallThickness } from "../fra
 import { dist, segmentProximity, v } from "../geom";
 import { UPC_TRAP_ARM } from "../rules";
 import type { FixtureKind, FixtureMarker, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "../types";
-import { buildLaneGraph, studBayName, type LaneEdge, type LaneGraph, type LaneNode } from "./graph";
+import { buildLaneGraph, insertVentHeight, studBayName, type LaneEdge, type LaneGraph, type LaneNode } from "./graph";
 import { clearsBodies, searchLane, type PipeBody } from "./search";
 
 export interface LaneFixture {
@@ -95,9 +95,13 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
         ripups.push(`${fixture.name} had no drain path`);
         continue;
       }
-      if (placed.broken) {
+        if (placed.broken) {
         roundBroken.push(placed.broken);
-        ripups.push(`${fixture.name} ripped up: ${placed.broken}`);
+        const keepsHole = placed.broken.includes("cannot stay in the hole");
+        const note = keepsHole
+          ? `${fixture.name} keeps the existing holes at 0.200 in/ft; 1/4 in/ft does not fit`
+          : `${fixture.name} ripped up: ${placed.broken}`;
+        if (!ripups.includes(note)) ripups.push(note);
         const end = placed.placed.nodes[placed.placed.nodes.length - 1];
         for (const edge of placed.edges) {
           const a = graph.nodes.get(edge.a);
@@ -123,7 +127,18 @@ export function routeLane(project: Project, fixtures: LaneFixture[]): LaneResult
       bodies.push(...pipeBodies([placed.placed]));
       drains.push(placed.placed);
     }
-    const ventOrder = order.slice().sort((a, b) => b.floodRimIn - a.floodRimIn);
+    for (const drain of drains) {
+      for (let i = 1; i < drain.points.length; i++) {
+        const a = drain.points[i - 1];
+        const b = drain.points[i];
+        if (Math.abs(b.y - a.y) < 4 || Math.hypot(b.x - a.x, b.z - a.z) > 1) continue;
+        const top = Math.max(a.y, b.y);
+        if (top < 10 || Math.abs((a.z + b.z) / 2 - graph.cavityZ) > 1.2) continue;
+        insertVentHeight(graph, project, top + 3.5);
+      }
+    }
+    const stackX = project.runs.find((run) => run.id === "air-stack")?.points[0]?.x ?? project.stack.alongIn;
+    const ventOrder = order.slice().sort((a, b) => Math.abs(a.at.x - stackX) - Math.abs(b.at.x - stackX) || b.floodRimIn - a.floodRimIn);
     for (const fixture of ventOrder) {
       const drain = drains.find((item) => item.id === `${fixture.fixtureId}-drain`);
       if (!drain) continue;
@@ -420,11 +435,19 @@ function routeVent(
       service: "vent",
     });
   }
+  const minY = fixture.floodRimIn + 6;
   const goals = new Set<string>();
   for (const node of graph.nodes.values()) {
-    if (node.level === "stack" && (node.y ?? 0) + 0.2 >= fixture.floodRimIn + 6) goals.add(node.id);
+    if (node.level === "stack" && (node.y ?? 0) + 0.2 >= minY) goals.add(node.id);
   }
-  for (const vent of vents) for (const id of vent.nodes) if (graph.nodes.get(id)?.level !== "joist") goals.add(id);
+  // Join a vent that is already high enough. A lower line would put this fixture's dry vent under its flood rim.
+  for (const vent of vents) {
+    for (const id of vent.nodes) {
+      const node = graph.nodes.get(id);
+      if (!node || node.level === "joist" || (node.y ?? 0) + 0.2 < minY) continue;
+      goals.add(id);
+    }
+  }
   const path = searchLane(graph, "vent-src", {
     service: "vent",
     size: fixture.ventSize,
@@ -436,7 +459,8 @@ function routeVent(
     occupied,
     extra,
     goals,
-    minHorizontalY: fixture.floodRimIn + 6,
+    minHorizontalY: minY,
+    stackTiePenalty: vents.length ? 48 : 0,
     approachWall: true,
     bodies,
     clearance: project.pipeClearanceIn,
@@ -582,7 +606,8 @@ function expand(
           if (stack) {
             // The corner is a fitting. Its hub, a quarter inch outside the barrel, is what has to clear the stack.
             const zGap = Math.abs(prev.z - stack.z);
-            const need = pipeRadius + 0.25 + stack.radius + stack.clearance;
+            // 0.5" is the clearance that draws a crossing warning. The hub has to clear that, not merely the 0.25" minimum.
+            const need = pipeRadius + 0.25 + stack.radius + Math.max(stack.clearance, 0.5);
             const needX = zGap >= need ? 0 : Math.sqrt(Math.max(0, need * need - zGap * zGap));
             const limit = node.x - dir * (needX + 0.15);
             if ((past - limit) * dir > 0) past = limit;

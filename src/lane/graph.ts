@@ -443,6 +443,107 @@ export function nearestNode(graph: LaneGraph, level: LaneNode["level"], x: numbe
   return best;
 }
 
+/** A horizontal vent lane just above a drain that stands in the wall, so a later vent can join without climbing over it. */
+export function insertVentHeight(graph: LaneGraph, project: Project, yRaw: number): void {
+  const y = q(yRaw);
+  if (graph.ventHeights.some((height) => Math.abs(height - y) < 1)) return;
+  const walls = [...graph.nodes.values()].filter((node) => node.level === "wall");
+  const xs = [...new Set(walls.map((node) => node.x))].sort((a, b) => a - b);
+  if (!xs.length) return;
+  const created: LaneNode[] = [];
+  for (const x of xs) {
+    const id = keyOf("wall", x, graph.cavityZ, y);
+    if (graph.nodes.has(id)) continue;
+    const sample = walls.find((node) => node.x === x);
+    const node: LaneNode = { id, x, z: graph.cavityZ, y, level: "wall", bay: sample?.bay ?? "" };
+    graph.nodes.set(id, node);
+    created.push(node);
+  }
+  const stackId = keyOf("stack", graph.stackX, graph.stackZ, y);
+  if (!graph.nodes.has(stackId)) {
+    graph.nodes.set(stackId, { id: stackId, x: graph.stackX, z: graph.stackZ, y, level: "stack", bay: "" });
+  }
+  const addEdge = (edge: LaneEdge) => {
+    if (graph.edges.some((item) => item.id === edge.id)) return;
+    graph.edges.push(edge);
+    graph.out.set(edge.a, [...(graph.out.get(edge.a) ?? []), edge]);
+    graph.out.set(edge.b, [...(graph.out.get(edge.b) ?? []), edge]);
+  };
+  const dropSpanning = (low: LaneNode, high: LaneNode) => {
+    const id = low.id < high.id ? `${low.id}|${high.id}` : `${high.id}|${low.id}`;
+    const edge = graph.edges.find((item) => item.id === id && item.axis === "y");
+    if (!edge) return;
+    graph.edges = graph.edges.filter((item) => item !== edge);
+    for (const key of [edge.a, edge.b]) graph.out.set(key, (graph.out.get(key) ?? []).filter((item) => item !== edge));
+  };
+  for (const node of created) {
+    const column = walls.filter((item) => item.x === node.x && item.y !== undefined).sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+    const below = [...column].reverse().find((item) => (item.y ?? 0) < y - 0.4);
+    const above = column.find((item) => (item.y ?? 0) > y + 0.4);
+    if (below && above) dropSpanning(below, above);
+    for (const neighbor of [below, above]) {
+      if (!neighbor) continue;
+      const id = node.id < neighbor.id ? `${node.id}|${neighbor.id}` : `${neighbor.id}|${node.id}`;
+      addEdge({
+        id,
+        a: node.id,
+        b: neighbor.id,
+        axis: "y",
+        length: Math.max(Math.abs((neighbor.y ?? y) - y), 0.2),
+        kind: "riser",
+        joists: 0,
+        studs: 0,
+        portals: [],
+        service: "vent",
+      });
+    }
+  }
+  const row = created.slice().sort((a, b) => a.x - b.x);
+  for (let i = 1; i < row.length; i++) {
+    const lo = Math.min(row[i - 1].x, row[i].x);
+    const hi = Math.max(row[i - 1].x, row[i].x);
+    if (lo < graph.stackX - 0.2 && hi > graph.stackX + 0.2) continue;
+    const studs = studsBetween(project, row[i - 1].x, row[i].x);
+    const id = row[i - 1].id < row[i].id ? `${row[i - 1].id}|${row[i].id}` : `${row[i].id}|${row[i - 1].id}`;
+    addEdge({
+      id,
+      a: row[i - 1].id,
+      b: row[i].id,
+      axis: "x",
+      length: Math.max(Math.abs(row[i].x - row[i - 1].x), 0.2),
+      kind: studs.length ? "cross" : "along",
+      joists: 0,
+      studs: studs.length,
+      portals: [],
+      service: "vent",
+    });
+  }
+  const stackNode = graph.nodes.get(stackId);
+  if (stackNode) {
+    const left = xs.filter((x) => x <= graph.stackX).sort((a, b) => b - a)[0];
+    const right = xs.filter((x) => x >= graph.stackX).sort((a, b) => a - b)[0];
+    for (const x of [left, right]) {
+      if (x === undefined) continue;
+      const wall = created.find((node) => node.x === x) ?? graph.nodes.get(keyOf("wall", x, graph.cavityZ, y));
+      if (!wall) continue;
+      const id = wall.id < stackNode.id ? `${wall.id}|${stackNode.id}` : `${stackNode.id}|${wall.id}`;
+      addEdge({
+        id,
+        a: wall.id,
+        b: stackNode.id,
+        axis: Math.abs(wall.x - stackNode.x) > Math.abs(wall.z - stackNode.z) ? "x" : "z",
+        length: Math.max(Math.hypot(wall.x - stackNode.x, wall.z - stackNode.z), 0.2),
+        kind: "tie",
+        joists: 0,
+        studs: 0,
+        portals: [],
+        service: "vent",
+      });
+    }
+  }
+  graph.ventHeights = [...graph.ventHeights, y].sort((a, b) => a - b);
+}
+
 export function studBayName(project: Project, x: number): string {
   const centers = studCenters(project.wall).slice().sort((a, b) => a - b);
   for (let i = 0; i < centers.length - 1; i++) {

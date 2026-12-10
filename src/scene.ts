@@ -237,6 +237,21 @@ export class Viewer {
     this.root.add(tag);
   }
 
+  /** Close-up from below on one existing joist hole, so the pipe through it can be checked. */
+  focusHole(center: Vec3): void {
+    this.focusId = null;
+    this.focusMode = "joists";
+    this.showJoists = true;
+    this.floorOpacity = 0.12;
+    if (this.analysis) this.setAnalysis(this.analysis);
+    this.resize();
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.copy(disp({ x: center.x + 20, y: center.y - 18, z: center.z + 26 }));
+    this.controls.target.copy(disp(center));
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
   /** Close-up from below of every joist the pipes actually bore. */
   focusJoists(): void {
     this.focusId = "joists";

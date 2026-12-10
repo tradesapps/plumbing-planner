@@ -23,6 +23,8 @@ export interface SearchOpts {
   occupied: Set<string>;
   /** A dry vent may not travel horizontally below this elevation. */
   minHorizontalY?: number;
+  /** A vent that can already join another vent pays this to open a new tie at the stack. */
+  stackTiePenalty?: number;
   /** A vent may walk the joist bay toward the wall before it rises. The rise itself is only at the plate. */
   approachWall?: boolean;
   /** Placed pipe. An edge that would come inside radius + clearance is not a lane, unless it ends on that pipe. */
@@ -64,6 +66,10 @@ const FITTING = 6;
 const STUD = 16;
 const JOIST = 96;
 const PLATE = 3;
+/** A vent pays this again for every stud it bores. Sharing a line that is already bored is cheaper. */
+const VENT_BORE = 24;
+/** Per inch a dry vent keeps climbing after it is high enough to turn and join. */
+const VENT_CLIMB = 0.85;
 
 /**
  * Dijkstra over (node, incoming axis). A heading change is a fitting.
@@ -166,6 +172,15 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
       cost += edge.studs * STUD;
       cost += Math.max(0, newBores) * JOIST;
       if (edge.kind === "drop") cost += PLATE;
+      if (opts.service === "vent") {
+        cost += edge.studs * VENT_BORE;
+        if (edge.kind === "tie" && opts.stackTiePenalty) cost += opts.stackTiePenalty;
+        if (edge.axis === "y" && opts.minHorizontalY !== undefined) {
+          const low = Math.min(aNode?.y ?? 0, bNode?.y ?? 0);
+          const high = Math.max(aNode?.y ?? 0, bNode?.y ?? 0);
+          cost += Math.max(0, high - Math.max(low, opts.minHorizontalY)) * VENT_CLIMB;
+        }
+      }
       push(cost, next, edge.axis, { node: item.node, edge, axis: item.axis });
     }
   }
