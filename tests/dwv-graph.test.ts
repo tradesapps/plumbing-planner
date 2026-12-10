@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
 import { exploreLayouts } from "../src/alternatives";
-import { buildDwvGraph, buildTree, type DwvGraph, type DwvTree } from "../src/dwv/graph";
+import { buildDwvGraph, buildTree, pipeCycles, type DwvGraph, type DwvTree } from "../src/dwv/graph";
 import { wallVariants } from "../src/dwv/variants";
 import { RULE_CATALOG, evaluateDwv } from "../src/dwv/rules";
 import { buildJobProject, type JobInput } from "../src/job";
@@ -205,6 +205,57 @@ describe("DWV graph", () => {
     expect(labels.some((label) => label === "long-sweep 90" || label === "san-tee" || label === "1/8 bend" || label === "combo")).toBe(true);
     expect(labels).not.toContain("90");
     expect(labels).not.toContain("45");
+  });
+
+  it("turns dwv.no-cycle red and names the nodes when two pipes rejoin", () => {
+    const cycle = pipeCycles({
+      nodes: [
+        { id: "elbow", kind: "pipe", role: "drain", name: "elbow leg" },
+        { id: "wye", kind: "fitting", role: "drain", name: "wye" },
+        { id: "diag", kind: "pipe", role: "drain", name: "45 leg" },
+      ],
+      edges: [
+        { id: "e1", from: "elbow", to: "wye", role: "drain" },
+        { id: "e2", from: "wye", to: "diag", role: "drain" },
+        { id: "e3", from: "diag", to: "elbow", role: "drain" },
+      ],
+    });
+    expect(cycle).toHaveLength(1);
+    expect(cycle[0].map((node) => node.name).sort()).toEqual(["45 leg", "elbow leg", "wye"]);
+    const parallel = pipeCycles({
+      nodes: [
+        { id: "a", kind: "pipe", role: "drain", name: "elbow leg" },
+        { id: "b", kind: "pipe", role: "drain", name: "wye leg" },
+      ],
+      edges: [
+        { id: "e1", from: "a", to: "b", role: "drain" },
+        { id: "e2", from: "a", to: "b", role: "drain" },
+      ],
+    });
+    expect(parallel).toHaveLength(1);
+    expect(parallel[0].map((node) => node.name).sort()).toEqual(["elbow leg", "wye leg"]);
+
+    const lane = routed("lane");
+    const looped = structuredClone(lane.project);
+    looped.runs.push(
+      { id: "loop-a", name: "loop drain", service: "drain", size: 2, points: [{ x: 8, y: -5, z: 8 }, { x: 20, y: -5.2, z: 8 }] },
+      { id: "loop-b", name: "loop drain", service: "drain", size: 2, points: [{ x: 20, y: -5.2, z: 8 }, { x: 14, y: -5.4, z: 18 }] },
+      { id: "loop-c", name: "loop drain", service: "drain", size: 2, points: [{ x: 14, y: -5.4, z: 18 }, { x: 14, y: -5.5, z: 8 }] },
+    );
+    const reds = evaluateDwv(looped, analyze(looped)).hits.filter((hit) => hit.ruleId === "dwv.no-cycle" && hit.status === "red");
+    expect(reds.length).toBeGreaterThan(0);
+    expect(reds[0].explanation).toMatch(/loop drain/);
+    expect(reds[0].nodeIds.length).toBeGreaterThanOrEqual(3);
+
+    const jobs = (["lane", "classic"] as const).flatMap((router) => [job(router), ...wallVariants(job(router)).map((variant) => variant.job)]);
+    for (const input of jobs) {
+      const built = buildJobProject(input);
+      expect(built.ok).toBe(true);
+      if (!built.ok) continue;
+      const report = evaluateDwv(built.project, analyze(built.project));
+      const hit = report.hits.find((item) => item.ruleId === "dwv.no-cycle" && item.status === "red");
+      expect(hit, input.router).toBeUndefined();
+    }
   });
 
   it("offers three legal lane alternatives with different ties", () => {

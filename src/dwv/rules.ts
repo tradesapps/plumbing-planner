@@ -4,7 +4,7 @@ import { pointAlong } from "../route";
 import { dfuFor, evaluateRules, UPC_703_2, UPC_TRAP_ARM } from "../rules";
 import type { Analysis, FixtureSpec, Nominal, Project, RuleHit, Vec3 } from "../types";
 import { collisionHits } from "./collide";
-import { buildDwvGraph, reaches, type DwvGraph, type GraphHit } from "./graph";
+import { buildDwvGraph, pipeCycles, reaches, type DwvGraph, type GraphHit } from "./graph";
 
 /**
  * Every rule the classic engine emits, plus the graph rules.
@@ -35,6 +35,7 @@ export const RULE_CATALOG: { id: string; title: string; classic: boolean; sectio
   { id: "dwv.wet-vent", title: "Wet vent DFU and size", classic: false, section: "UPC 908" },
   { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
   { id: "structural.no-new-joist-bore", title: "No new joist bore", classic: false, section: "Layout" },
+  { id: "dwv.no-cycle", title: "DWV is a tree", classic: false, section: "Layout" },
   { id: "dwv.collision", title: "Clearance", classic: false, section: "Clearance" },
 ];
 
@@ -58,6 +59,7 @@ export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
     ...wetVent(project, graph),
     ...holesFirst(project, graph),
     ...noNewJoistBore(project, analysis),
+    ...noCycle(graph),
     ...collisionHits(project, analysis, graph),
     ...classicHits(project, analysis, graph),
   ];
@@ -496,6 +498,35 @@ function holesFirst(project: Project, graph: DwvGraph): GraphHit[] {
       nodeIds: fresh.map((node) => node.id),
     }),
   ];
+}
+
+function noCycle(graph: DwvGraph): GraphHit[] {
+  const cycles = pipeCycles(graph);
+  if (!cycles.length) {
+    return [
+      hit({
+        ruleId: "dwv.no-cycle",
+        title: "DWV is a tree",
+        status: "pass",
+        classic: false,
+        section: "Layout",
+        explanation: "The drains and vents are a tree. No pipe returns to a node it already left.",
+        nodeIds: [],
+      }),
+    ];
+  }
+  return cycles.map((cycle) => {
+    const names = cycle.map((node) => node.name);
+    return hit({
+      ruleId: "dwv.no-cycle",
+      title: "DWV is a tree",
+      status: "red",
+      classic: false,
+      section: "Layout",
+      explanation: `A loop connects ${names.join(" → ")} → ${names[0]}. A DWV system is a tree, so one of these pipes is a second connection between the same nodes.`,
+      nodeIds: cycle.map((node) => node.id),
+    });
+  });
 }
 
 function noNewJoistBore(project: Project, analysis: Analysis): GraphHit[] {

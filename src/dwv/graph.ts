@@ -102,6 +102,90 @@ function near(a: Vec3, b: Vec3, limit = 2.5): boolean {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= limit;
 }
 
+/**
+ * The fitting that belongs at this end of the segment.
+ * A segment shorter than the old 1.6" search also reaches the fitting at the other
+ * end, and find() returns that one first. The pipe is then linked out of the fitting
+ * and straight back into it.
+ */
+function jointFitting<T extends { at: Vec3; catalogId: string }>(fittings: T[], at: Vec3, other: Vec3): T | undefined {
+  let best: T | undefined;
+  let bestD = Infinity;
+  for (const item of fittings) {
+    if (item.catalogId === "existing-hole") continue;
+    const here = Math.hypot(item.at.x - at.x, item.at.y - at.y, item.at.z - at.z);
+    const there = Math.hypot(item.at.x - other.x, item.at.y - other.y, item.at.z - other.z);
+    if (here > 1.6 || here >= there - 1e-6) continue;
+    if (here < bestD) {
+      best = item;
+      bestD = here;
+    }
+  }
+  return best;
+}
+
+/** Undirected cycles in the pipe and fitting network. A fixture's drain and vent are not a loop. */
+export function pipeCycles(graph: DwvGraph): DwvNode[][] {
+  const physical = new Set(graph.nodes.filter((node) => node.kind === "pipe" || node.kind === "fitting").map((node) => node.id));
+  const adj = new Map<string, { to: string; id: string }[]>();
+  const joined = new Set<string>();
+  const headed = new Set<string>();
+  const addUndirected = (edgeId: string, a: string, b: string) => {
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const list = adj.get(from) ?? [];
+      list.push({ to, id: edgeId });
+      adj.set(from, list);
+    }
+  };
+  for (const edge of graph.edges) {
+    if (!physical.has(edge.from) || !physical.has(edge.to)) continue;
+    const key = [edge.from, edge.to].sort().join("~");
+    const dir = `${edge.from}~${edge.to}`;
+    if (!joined.has(key)) {
+      joined.add(key);
+      headed.add(dir);
+      addUndirected(edge.id, edge.from, edge.to);
+      continue;
+    }
+    // The other run links back across the same joint. That is not a second pipe.
+    if (headed.has(`${edge.to}~${edge.from}`) && !headed.has(dir)) continue;
+    headed.add(dir);
+    addUndirected(`${edge.id}#2`, edge.from, edge.to);
+  }
+  const seen = new Set<string>();
+  const cycles: string[][] = [];
+  const walk = (id: string, parentEdge: string, stack: string[]) => {
+    seen.add(id);
+    stack.push(id);
+    for (const next of adj.get(id) ?? []) {
+      if (next.id === parentEdge) continue;
+      if (stack.includes(next.to)) {
+        const at = stack.indexOf(next.to);
+        // Two edges between the same pair is a loop, the same as a longer circuit.
+        if (stack.length - at >= 2) cycles.push(stack.slice(at));
+        continue;
+      }
+      if (seen.has(next.to)) continue;
+      walk(next.to, next.id, stack);
+    }
+    stack.pop();
+  };
+  for (const id of physical) if (!seen.has(id)) walk(id, "", []);
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const unique: DwvNode[][] = [];
+  const sigs = new Set<string>();
+  for (const cycle of cycles) {
+    const sig = cycle.slice().sort().join("|");
+    if (sigs.has(sig)) continue;
+    sigs.add(sig);
+    unique.push(cycle.map((id) => byId.get(id)!).filter(Boolean));
+  }
+  return unique;
+}
+
 /** Build the DWV graph from a finished route. The search graph is not an input. */
 export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built" | "holes">): DwvGraph {
   const nodes: DwvNode[] = [];
@@ -130,9 +214,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
     const ids: string[] = [];
     let prevNode: DwvNode | undefined;
     for (const segment of built.segments) {
-      const fitting = prevNode
-        ? built.fittings.find((item) => near(item.at, segment.a, 1.6) && item.catalogId !== "existing-hole")
-        : undefined;
+      const fitting = prevNode ? jointFitting(built.fittings, segment.a, segment.b) : undefined;
       if (
         prevNode?.a &&
         prevNode.b &&

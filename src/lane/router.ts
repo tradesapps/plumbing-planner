@@ -1224,8 +1224,7 @@ function wallWye(
   const wallPlan = Math.abs(runX - tee.x);
   let y = tee.y - (0.25 * wallPlan) / 12;
   tail.push({ x: runX, y, z: cavity, level: "wall", hole: false });
-  // The plate sees the barrel when the elbow is a long-sweep below it. The 45 into the host
-  // stays inside the host joint, so the horizontal ahead of it is the wye and not a second pipe.
+  // The plate sees the barrel when the elbow is a long-sweep below it.
   const plateBottom = project.floor.topIn + (project.subfloorIn ?? 0);
   const hostSize = hostNominal(project, host);
   const joint = PIPE_OD[hostSize] / 2 + 0.45;
@@ -1236,31 +1235,40 @@ function wallWye(
   let x = runX;
   let z = cavity;
   tail.push({ x, y, z, level: "wall", hole: false });
-  // Step out in z until an x-move to the host clears the stack, still inside this joist bay.
-  const stackClearZ = Math.abs(zone.z) + zone.keep + 0.35;
-  const wantZ = Math.sign(cavity - zone.z || 1) * Math.max(stackClearZ, Math.abs(cavity) + 4.1);
-  if ((wantZ - z) * Math.sign(cavity - zone.z || 1) > 0.3) {
-    z = wantZ;
-    tail.push({ x, y, z, level: "joist", hole: false });
-  }
-  if (Math.abs(host.x - x) > 0.4) {
-    const lo = Math.min(x, host.x);
-    const hi = Math.max(x, host.x);
-    const nearest = Math.min(hi, Math.max(lo, zone.x));
-    if (crosses(x, host.x) || Math.hypot(nearest - zone.x, z - zone.z) < zone.keep) return null;
-    x = host.x;
-    tail.push({ x, y, z, level: "joist", hole: false });
-  }
-  const dz = host.z - z;
-  const drop = y - host.y;
-  if (drop < 1) return null;
-  const eat = Math.max(0, Math.abs(dz) - drop);
-  if (eat > 0.3) {
-    z += Math.sign(dz || 1) * eat;
-    tail.push({ x, y, z, level: "joist", hole: false });
-  }
-  const left = Math.abs(host.z - z);
   const fall = y - host.y;
+  if (fall < 1) return null;
+  // The 45 into the host has to leave a run that is already parallel to the host, or the
+  // corner is a long-sweep and the wye leg is too short for one. Walking that parallel run
+  // the whole way from the cross puts a second pipe on the closet: the elbow leg and the
+  // wye both meet it, and the bay closes into a triangle. The parallel piece is one eighth
+  // bend. Everything else stays at the drop.
+  const eighth = sizeRow("eighth-bend", String(size), project.material)?.centerToEnd ?? 1.5;
+  const sweep = sizeRow("long-sweep", String(size), project.material)?.centerToEnd ?? 3.25;
+  const leg = eighth + 0.15;
+  const dirZ = Math.sign(host.z - z) || 1;
+  const dirX = Math.sign(host.x - x) || 1;
+  const wyeZ = host.z - dirZ * fall;
+  // The eighth bend that lines up with the wye sits on the closet's x. It has to start
+  // outside the closet barrel, or the 45 that turns into it overlaps that pipe.
+  const keepOut = hubOutsideDiameter(hostSize) / 2 + radius + Math.max(project.pipeClearanceIn, 0.25) + 0.5;
+  const stub = Math.max(leg, keepOut - fall);
+  const stubZ = wyeZ - dirZ * stub;
+  const crossX = host.x - dirX * leg;
+  const crossZ = stubZ - dirZ * leg;
+  if ((crossZ - z) * dirZ < sweep + 0.05) return null;
+  if ((crossX - x) * dirX < sweep + 0.05) return null;
+  z = crossZ;
+  tail.push({ x, y, z, level: "joist", hole: false });
+  const nearest = Math.min(Math.max(x, crossX), Math.max(Math.min(x, crossX), zone.x));
+  if (crosses(x, crossX) || Math.hypot(nearest - zone.x, z - zone.z) < zone.keep) return null;
+  x = crossX;
+  tail.push({ x, y, z, level: "joist", hole: false });
+  x = host.x;
+  z = stubZ;
+  tail.push({ x, y, z, level: "joist", hole: false });
+  z = wyeZ;
+  tail.push({ x, y, z, level: "joist", hole: false });
+  const left = Math.abs(host.z - z);
   const tol = Math.max(0.45, Math.max(left, fall) * 0.12);
   if (left < 1 || fall < 1 || Math.abs(fall - left) > tol || Math.abs(host.x - x) > 0.4) return null;
   tail.push({ x: host.x, y: host.y, z: host.z, level: "joist", hole: false });
@@ -2019,6 +2027,11 @@ function legalizePath(points: Vec3[]): Vec3[] {
   return clean(dropShortLegs(lengthened));
 }
 
+/** Centerline an eighth bend needs at 45°, and a long-sweep at 90°. A 45 is not stretched out to a quarter bend. */
+function bendLeg(angle: number): number {
+  return angle < 67 ? 1.55 : 3.25;
+}
+
 function needsLegalize(points: Vec3[]): boolean {
   const last = points.length - 1;
   const trailingWye = last >= 1 && classifySegment(points[last - 1], points[last]) === "offset45";
@@ -2032,7 +2045,8 @@ function needsLegalize(points: Vec3[]): boolean {
     const angle = deflection(points[i - 1], points[i], points[i + 1]);
     if (angle < 11) continue;
     if (angle < 34 || angle > 112) return true;
-    if (dist(points[i - 1], points[i]) < 3.25 || dist(points[i], points[i + 1]) < 3.25) return true;
+    const need = bendLeg(angle);
+    if (dist(points[i - 1], points[i]) < need || dist(points[i], points[i + 1]) < need) return true;
   }
   return false;
 }
@@ -2129,12 +2143,14 @@ function lengthenShort(points: Vec3[]): Vec3[] {
     if (angle < 34 || angle > 112) continue;
     if (holdsTrap(out, i)) continue;
     if (i === out.length - 2 && classifySegment(b, c) === "offset45") continue;
-    if (lab >= 3.25 && lbc >= 3.25) continue;
-    if (lbc < 3.25 && lab - (3.5 - lbc) >= 3.25) {
-      const need = 3.5 - lbc;
+    const room = bendLeg(angle);
+    const want = room + 0.25;
+    if (lab >= room && lbc >= room) continue;
+    if (lbc < room && lab - (want - lbc) >= room) {
+      const need = want - lbc;
       out[i] = v(b.x + ((a.x - b.x) / lab) * need, b.y + ((a.y - b.y) / lab) * need, b.z + ((a.z - b.z) / lab) * need);
-    } else if (lab < 3.25 && lbc - (3.5 - lab) >= 3.25) {
-      const need = 3.5 - lab;
+    } else if (lab < room && lbc - (want - lab) >= room) {
+      const need = want - lab;
       out[i] = v(b.x + ((c.x - b.x) / lbc) * need, b.y + ((c.y - b.y) / lbc) * need, b.z + ((c.z - b.z) / lbc) * need);
     }
   }
@@ -2158,7 +2174,9 @@ function dropShortLegs(points: Vec3[]): Vec3[] {
         next.push(b);
         continue;
       }
-      if ((dist(a, b) < 3.25 || dist(b, c) < 3.25) && dist(a, c) >= 3.25 && classifySegment(a, c) !== "diagonal" && deflection(a, b, c) < 100) {
+      const turn = deflection(a, b, c);
+      const room = bendLeg(turn);
+      if ((dist(a, b) < room || dist(b, c) < room) && dist(a, c) >= room && classifySegment(a, c) !== "diagonal" && turn < 100) {
         changed = true;
         continue;
       }
