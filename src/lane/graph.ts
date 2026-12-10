@@ -232,13 +232,18 @@ export function buildLaneGraph(project: Project, demands: GraphDemand[]): LaneGr
   }
 
   const zs = new Set<number>([cavityZ]);
-  for (const hole of project.existingHoles ?? []) {
-    if (hole.member === "joist") zs.add(q(hole.center.z));
-  }
   for (const demand of demands) if (demand.outlet === "floor") zs.add(q(demand.at.z));
   if (mainA && mainB) {
     zs.add(q(mainA.z));
     zs.add(q(mainB.z));
+  }
+  // A hole that already sits on a lane is a portal on that lane. A hole the finished
+  // 45 passes through, off those lanes, stays a portal for the drawn pipe. Adding its
+  // depth as a new lane pulls the last joist crossing onto the fitting.
+  for (const hole of project.existingHoles ?? []) {
+    if (hole.member !== "joist") continue;
+    const z = q(hole.center.z);
+    if ([...zs].some((station) => Math.abs(station - z) <= 0.5)) zs.add(z);
   }
   const zList = [...zs].sort((a, b) => a - b);
 

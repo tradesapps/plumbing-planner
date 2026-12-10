@@ -52,6 +52,13 @@ function drawNailPlates(root: THREE.Group, analysis: Analysis): void {
   }
 }
 
+export const ANNOTATIONS_KEY = "dwv-annotations";
+
+/** A missing value, and any value other than "0", leaves the helper overlays on. */
+export function annotationsShown(stored: string | null): boolean {
+  return stored !== "0";
+}
+
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -67,7 +74,13 @@ export class Viewer {
   private labelZ: number | undefined;
   private labelX: number | undefined;
   private focusMode: "below" | "section" | "iso" | "joists" | "clash" | null = null;
-  private hideLabels = false;
+  private showAnnotations = true;
+
+  /** Show or hide every helper overlay. Pipes, fittings, and framing stay up either way. */
+  setAnnotations(shown: boolean): void {
+    this.showAnnotations = shown;
+    if (this.analysis) this.setAnalysis(this.analysis);
+  }
 
   constructor(private readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -98,7 +111,6 @@ export class Viewer {
   focusFixture(fixtureId: string, mode: "below" | "section" | "iso"): void {
     this.focusId = fixtureId;
     this.focusMode = mode;
-    this.hideLabels = false;
     this.showJoists = true;
     this.floorOpacity = mode === "iso" ? 0.12 : mode === "below" ? 0.16 : 0.28;
     const anchor = this.anchor();
@@ -164,7 +176,6 @@ export class Viewer {
   focusSpot(): void {
     this.focusId = null;
     this.focusMode = null;
-    this.hideLabels = false;
     this.showJoists = true;
     this.floorOpacity = 0.2;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -177,10 +188,9 @@ export class Viewer {
   }
 
   /** Frame a handful of points. Used for the stack tie and the vanity arms. */
-  focusAround(points: Vec3[], eye: Vec3, options?: { hideLabels?: boolean }): void {
+  focusAround(points: Vec3[], eye: Vec3): void {
     this.focusId = null;
     this.focusMode = null;
-    this.hideLabels = options?.hideLabels === true;
     this.showJoists = true;
     this.floorOpacity = 0.16;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -201,7 +211,6 @@ export class Viewer {
   focusJob(): void {
     this.focusId = null;
     this.focusMode = null;
-    this.hideLabels = true;
     this.showJoists = true;
     this.floorOpacity = 0.42;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -219,6 +228,7 @@ export class Viewer {
 
   /** A single tag in the 3D view, in internal inches. Used for the stack tie height. */
   mark(at: Vec3, text: string, shift?: { x?: number; y?: number }): void {
+    if (!this.showAnnotations) return;
     const tag = sprite(text, "#f4f0e6", 16);
     const pos = disp(at);
     pos.x += shift?.x ?? 0;
@@ -231,7 +241,6 @@ export class Viewer {
   focusJoists(): void {
     this.focusId = "joists";
     this.focusMode = "joists";
-    this.hideLabels = true;
     this.showJoists = true;
     this.floorOpacity = 0.1;
     if (this.analysis) this.setAnalysis(this.analysis);
@@ -255,7 +264,6 @@ export class Viewer {
   focusClash(angle: "front" | "side" = "front"): void {
     this.focusId = null;
     this.focusMode = "clash";
-    this.hideLabels = true;
     this.showJoists = true;
     this.floorOpacity = 0.08;
     const lav = this.analysis?.project.fixtures.find((fixture) => fixture.kind === "lavatory");
@@ -276,7 +284,6 @@ export class Viewer {
   setPreset(preset: "room" | "under" | "side" | "front"): void {
     this.focusId = null;
     this.focusMode = null;
-    this.hideLabels = false;
     this.labelZ = undefined;
     this.labelX = undefined;
     this.showJoists = preset === "under";
@@ -351,12 +358,10 @@ export class Viewer {
     this.analysis = analysis;
     this.root.clear();
     this.bounds = frameOf(analysis);
-    if (!this.focusId && !this.hideLabels) {
+    if (!this.focusId && this.showAnnotations) {
       addPlanGrid(this.root, this.bounds);
       addTriad(this.root, this.bounds.floorZ);
       addFramingGrids(this.root, analysis);
-    } else if (!this.focusId && this.hideLabels) {
-      addPlanGrid(this.root, this.bounds, false);
     }
 
     const focused = analysis.project.fixtures.find((fixture) => fixture.id === this.focusId);
@@ -401,7 +406,7 @@ export class Viewer {
       const center = disp({ x: min.x + dx / 2, y: min.y + dy / 2, z: min.z + dz / 2 });
       mesh.position.copy(center);
       this.root.add(mesh);
-      if (!this.hideLabels && (member.label.startsWith("Header") || member.label.startsWith("Cripple"))) {
+      if (this.showAnnotations && (member.label.startsWith("Header") || member.label.startsWith("Cripple"))) {
         const tag = sprite(member.label, "#fde68a", 8);
         tag.position.copy(center);
         tag.position.z += 6;
@@ -422,9 +427,9 @@ export class Viewer {
       this.root.add(sub);
     }
 
-    if (!this.focusId && !this.hideLabels) addJobMarks(this.root, analysis);
+    if (!this.focusId && this.showAnnotations) addJobMarks(this.root, analysis);
 
-    for (const ghost of analysis.ghosts) {
+    if (this.showAnnotations) for (const ghost of analysis.ghosts) {
       const points = ghost.points.map((point) => disp(point));
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(points),
@@ -435,7 +440,7 @@ export class Viewer {
     }
 
     const keep = this.focusRuns(analysis);
-    if (this.showJoists && !this.hideLabels) addJoistNumbers(this.root, analysis, this.labelZ, this.labelX);
+    if (this.showJoists && this.showAnnotations) addJoistNumbers(this.root, analysis, this.labelZ, this.labelX);
     for (const run of analysis.built) {
       try {
         const radius = PIPE_OD[run.spec.size] / 2;
@@ -451,7 +456,7 @@ export class Viewer {
       }
     }
 
-    for (const marker of this.focusId ? [] : (analysis.project.markers ?? [])) {
+    for (const marker of !this.showAnnotations || this.focusId ? [] : (analysis.project.markers ?? [])) {
       const flag = new THREE.Mesh(
         new THREE.OctahedronGeometry(2.2, 0),
         new THREE.MeshStandardMaterial({ color: 0xd3453a, emissive: 0x7f1d1d, roughness: 0.4 }),
@@ -467,7 +472,7 @@ export class Viewer {
 
     drawNailPlates(this.root, analysis);
 
-    if (this.focusMode === "joists") {
+    if (this.showAnnotations && this.focusMode === "joists") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
         const existing = hole.notes.some((note) => note.startsWith("Existing"));
@@ -478,7 +483,7 @@ export class Viewer {
       }
     }
 
-    for (const hole of analysis.holes) {
+    if (this.showAnnotations) for (const hole of analysis.holes) {
       if (hole.memberKind === "subfloor") continue;
       const segment = analysis.built.flatMap((run) => run.segments).find((item) => item.id === hole.segmentId);
       if (!segment) continue;
@@ -489,7 +494,7 @@ export class Viewer {
       this.root.add(mesh);
     }
 
-    if (!this.hideLabels && this.focusMode !== "section") {
+    if (this.showAnnotations && this.focusMode !== "section") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
         const tone = hole.status === "fail" ? "#fecaca" : hole.status === "pass" ? "#bbf7d0" : "#fde68a";
@@ -501,17 +506,17 @@ export class Viewer {
     }
 
     if (this.focusMode === "section") addRemovedBlocking(this.root, analysis, this.labelX);
-    if (!this.hideLabels && this.focusMode === "section" && analysis.wcStack) addWcSectionLabels(this.root, analysis.wcStack);
-    if (!this.hideLabels && this.focusMode === "section") addBlockingLabels(this.root, analysis, this.labelX);
+    if (this.showAnnotations && this.focusMode === "section" && analysis.wcStack) addWcSectionLabels(this.root, analysis.wcStack);
+    if (this.showAnnotations && this.focusMode === "section") addBlockingLabels(this.root, analysis, this.labelX);
 
     const tight = analysis.budgets.find((budget) => budget.runId === "washer-drain");
-    if (!this.hideLabels && tight && this.focusMode !== "section") {
+    if (this.showAnnotations && tight && this.focusMode !== "section") {
       const label = sprite(`${tight.marginIn.toFixed(2)} in to spare`, "#f4b942");
       label.position.set(60, 8, -2);
       this.root.add(label);
     }
     const cross = analysis.crossings.find((item) => item.status !== "pass");
-    if (!this.hideLabels && this.focusMode !== "section" && cross) {
+    if (this.showAnnotations && this.focusMode !== "section" && cross) {
       const mark = new THREE.Mesh(
         new THREE.SphereGeometry(1.6, 16, 12),
         new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x6b1158, roughness: 0.4 }),

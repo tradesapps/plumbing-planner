@@ -137,6 +137,16 @@
         "z": "-4.5\"",
         "diameter": "2.5",
         "open": true
+      },
+      {
+        "id": "hole-4",
+        "member": "joist",
+        "which": "4",
+        "x": "59\"",
+        "y": "67\"",
+        "z": "-5.132\"",
+        "diameter": "2.5",
+        "open": true
       }
     ]
   },

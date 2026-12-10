@@ -1,5 +1,5 @@
 import { holeDiameter, PIPE_OD } from "../data/fittings";
-import { joistCenters, studCenters, wallThickness } from "../framing";
+import { joistCenters, joistThickness, studCenters, wallThickness } from "../framing";
 import { dist, segmentProximity, v } from "../geom";
 import { UPC_TRAP_ARM } from "../rules";
 import type { FixtureKind, FixtureMarker, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "../types";
@@ -369,7 +369,7 @@ function routeDrain(
   const nodePoint = new Map<string, number>();
   path.nodes.forEach((node, index) => nodePoint.set(node.id, index));
   const need = holeDiameter(fixture.drainSize, project.holeClearanceIn);
-  const holes = [...new Set(path.edges.flatMap((edge) => edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).map((portal) => portal.id)))];
+  const holes = [...new Set([...path.edges.flatMap((edge) => edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).map((portal) => portal.id)), ...passedHoles(project, points, fixture.drainSize)])];
   drainHoles.set(id, holes);
   const host = owner.get(end.id);
   if (host) drainHost.set(id, host);
@@ -791,6 +791,34 @@ function assignJoist(project: Project, drafts: Draft[], tieY: number, size: Nomi
   }
   for (let i = 0; i < chain.length; i++) chain[i].y = tieY + (slope * fromEnd[i]) / 12;
   return {};
+}
+
+/** Existing joist holes the finished centerline actually passes through, including a 45 the search drew after the lanes. */
+function passedHoles(project: Project, points: Vec3[], size: Nominal): string[] {
+  const along = project.floor.runAxis;
+  const perp = along === "x" ? "z" : "x";
+  const half = joistThickness(project.floor) / 2;
+  const need = holeDiameter(size, project.holeClearanceIn);
+  const ids: string[] = [];
+  for (const hole of project.existingHoles ?? []) {
+    if (hole.member !== "joist" || hole.diameterIn + 1e-6 < need) continue;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1];
+      const b = points[i];
+      const span = b[perp] - a[perp];
+      const t = Math.abs(span) < 0.35 ? 0 : (hole.center[perp] - a[perp]) / span;
+      if (t < -0.02 || t > 1.02) continue;
+      if (Math.abs(a[perp] - hole.center[perp]) > half + 0.5 && Math.abs(b[perp] - hole.center[perp]) > half + 0.5 && (t < 0 || t > 1)) continue;
+      const clamped = Math.max(0, Math.min(1, t));
+      const yAt = a.y + (b.y - a.y) * clamped;
+      const alongAt = a[along] + (b[along] - a[along]) * clamped;
+      if (Math.abs(yAt - hole.center.y) <= 0.5 && Math.abs(alongAt - hole.center[along]) <= 0.5 && Math.abs(hole.center[perp] - (a[perp] + (b[perp] - a[perp]) * clamped)) <= half + 0.5) {
+        ids.push(hole.id);
+        break;
+      }
+    }
+  }
+  return ids;
 }
 
 function holePins(project: Project, chain: Draft[], size: Nominal, fromEnd: number[]): { dist: number; y: number; id: string }[] {

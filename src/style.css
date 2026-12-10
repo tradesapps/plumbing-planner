@@ -76,8 +76,14 @@ body.shot .layout {
 }
 
 body.shot .view-toolbar,
-body.shot .legend {
+body.shot .legend,
+body.annotations-off .legend {
   display: none;
+}
+
+.view-toolbar button[aria-pressed="false"] {
+  background: #efe8dc;
+  color: #6b5e51;
 }
 
 body.frame header,

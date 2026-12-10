@@ -103,10 +103,12 @@ describe("lane router on Thomas's bathroom", () => {
       expect(outside).toEqual([]);
     });
 
-    it(`uses hole-2 and hole-3 at ${inches}" subfloor`, () => {
+    it(`uses hole-2, hole-3, and hole-4 at ${inches}" subfloor`, () => {
       const holes = built().lane?.holes ?? [];
       expect(holes).toContain("hole-2");
       expect(holes).toContain("hole-3");
+      expect(holes).toContain("hole-4");
+      expect(holes).not.toContain("hole-1");
     });
 
     it(`ends every vent on the stack or another vent at ${inches}" subfloor`, () => {

@@ -22,7 +22,7 @@ import { joistCenters } from "./framing";
 import { blankFixture, buildJobProject, defaultJob, type ExistingHoleInput, type JobInput } from "./job";
 import { defaultOutlet } from "./openings";
 import { createSampleProject } from "./sample";
-import { Viewer } from "./scene";
+import { ANNOTATIONS_KEY, annotationsShown, Viewer } from "./scene";
 import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
@@ -52,6 +52,7 @@ app.innerHTML = `
       <div class="view-toolbar">
         <button type="button" data-view="job">Iso</button>
         <button type="button" data-view="front">Front</button>
+        <button type="button" id="annotations" aria-pressed="true">Annotations</button>
         <button type="button" data-view="side">Side</button>
         <button type="button" data-view="room">Room</button>
         <button type="button" data-view="under">Under joists</button>
@@ -82,6 +83,19 @@ const controls = document.querySelector<HTMLElement>("#controls")!;
 const viewport = document.querySelector<HTMLElement>("#viewport")!;
 const results = document.querySelector<HTMLElement>("#results")!;
 const viewer = new Viewer(viewport);
+const annotationsButton = document.querySelector<HTMLButtonElement>("#annotations");
+
+function applyAnnotations(shown: boolean): void {
+  localStorage.setItem(ANNOTATIONS_KEY, shown ? "1" : "0");
+  viewer.setAnnotations(shown);
+  document.body.classList.toggle("annotations-off", !shown);
+  if (annotationsButton) annotationsButton.setAttribute("aria-pressed", shown ? "true" : "false");
+}
+
+applyAnnotations(annotationsShown(localStorage.getItem(ANNOTATIONS_KEY)));
+annotationsButton?.addEventListener("click", () => {
+  applyAnnotations(annotationsButton.getAttribute("aria-pressed") !== "true");
+});
 
 let job: JobInput = defaultJob();
 let mode: PlannerSave["mode"] = "job";
@@ -461,7 +475,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
       });
       const points = ties.flatMap((item) => item.points.slice(-3));
       const mid = points[0] ?? { x: stack?.points[0]?.x ?? 52, y: 48, z: 0 };
-      viewer.focusAround(points.length ? points : [mid], { x: mid.x + 26, y: mid.y - 6, z: mid.z + 32 }, { hideLabels: true });
+      viewer.focusAround(points.length ? points : [mid], { x: mid.x + 26, y: mid.y - 6, z: mid.z + 32 });
       ties.forEach((tie, index) => {
         const end = tie.points[tie.points.length - 1];
         const offWall = Math.abs(end.z - (stack?.points[0]?.z ?? 0));
@@ -472,7 +486,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
       const run = project.runs.find((item) => item.id === "fixture-1-drain");
       const points = run?.points ?? [];
       const mid = points[Math.floor(points.length / 2)] ?? { x: 20, y: 16, z: 2 };
-      viewer.focusAround(points, { x: mid.x + 28, y: mid.y + 10, z: mid.z + 28 }, { hideLabels: true });
+      viewer.focusAround(points, { x: mid.x + 28, y: mid.y + 10, z: mid.z + 28 });
     } else if (view === "below" || view === "section" || view === "iso") viewer.focusFixture(focus, view);
     else if (view === "joists") viewer.focusJoists();
     else if (view === "spot") viewer.focusSpot();
