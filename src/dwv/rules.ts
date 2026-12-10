@@ -1,0 +1,369 @@
+import { wallTopIn } from "../framing";
+import { dfuFor, evaluateRules, UPC_703_2 } from "../rules";
+import type { Analysis, FixtureSpec, Nominal, Project, RuleHit } from "../types";
+import { collisionHits } from "./collide";
+import { buildDwvGraph, reaches, type DwvGraph, type GraphHit } from "./graph";
+
+/**
+ * Every rule the classic engine emits, plus the graph rules.
+ * `classic: true` means evaluateRules already checked it. Nothing in that list is dropped.
+ */
+export const RULE_CATALOG: { id: string; title: string; classic: boolean; section: string }[] = [
+  { id: "dwv.slope", title: "Drain slope", classic: true, section: "UPC 708.1" },
+  { id: "dwv.wc-tie", title: "Water closet tie-in", classic: true, section: "UPC 708.1" },
+  { id: "dwv.obstacle", title: "Blocking and strongback", classic: true, section: "Layout" },
+  { id: "dwv.horizontal-dfu", title: "Horizontal drain DFU", classic: true, section: "UPC Table 703.2" },
+  { id: "dwv.stack-dfu", title: "Stack DFU", classic: true, section: "UPC Table 703.2" },
+  { id: "dwv.trap-arm", title: "Trap arm length and fall", classic: true, section: "UPC 1002.2" },
+  { id: "dwv.fitting-direction", title: "Fitting direction", classic: true, section: "UPC 706.2 / 706.3 / 706.4" },
+  { id: "dwv.framing", title: "Pipe stays in the framing", classic: true, section: "Layout" },
+  { id: "dwv.vent-cavity", title: "Vent stays in the wall", classic: true, section: "UPC 905.2 / 905.3" },
+  { id: "dwv.vent-grade", title: "Vent graded back to the drain", classic: true, section: "UPC 905.1" },
+  { id: "dwv.vent-rise", title: "Vent rise before a horizontal offset", classic: true, section: "UPC 905.3" },
+  { id: "dwv.vent-size", title: "Vent size", classic: true, section: "UPC Table 703.2" },
+  { id: "structural.joist-bore", title: "Joist bore", classic: true, section: "IRC R502.8.1" },
+  { id: "structural.stud-bore", title: "Stud bore", classic: true, section: "IRC R602.6" },
+  { id: "structural.plate-bore", title: "Plate bore", classic: true, section: "IRC R602.6.1" },
+  { id: "dwv.fixture-path", title: "Fixture trap, drain, and vent", classic: false, section: "UPC 1002.1 / 901.2" },
+  { id: "dwv.floor-only-main", title: "Underfloor drains", classic: false, section: "Input" },
+  { id: "dwv.one-stack", title: "One stack through the top plate", classic: false, section: "Layout" },
+  { id: "dwv.vent-takeoff", title: "Dry vent takeoff", classic: false, section: "UPC 905.2 / 905.3" },
+  { id: "dwv.wet-vent", title: "Wet vent DFU and size", classic: false, section: "UPC 908" },
+  { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
+  { id: "dwv.collision", title: "Clearance", classic: false, section: "Clearance" },
+];
+
+export interface DwvReport {
+  graph: DwvGraph;
+  hits: GraphHit[];
+}
+
+const SHORT_TIE_IN = 18;
+
+/** Rules over the graph, then every classic hit so a check the old engine made cannot disappear. */
+export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
+  const graph = buildDwvGraph(project, analysis);
+  const hits: GraphHit[] = [
+    ...fixturePath(project, graph),
+    ...floorDrains(project, graph),
+    ...oneStack(project, graph),
+    ...ventTakeoff(project, graph),
+    ...wetVent(project, graph),
+    ...holesFirst(project, graph),
+    ...collisionHits(project, analysis, graph),
+    ...classicHits(project, analysis, graph),
+  ];
+  return { graph, hits };
+}
+
+export function tally(hits: GraphHit[]): { red: number; amber: number; failures: string[]; collisions: number } {
+  const counted = hits.filter((hit) => hit.status !== "pass");
+  const failures = [...new Set(counted.filter((hit) => hit.status === "red").map((hit) => hit.ruleId))];
+  return {
+    red: counted.filter((hit) => hit.status === "red").length,
+    amber: counted.filter((hit) => hit.status === "amber").length,
+    failures,
+    collisions: counted.filter((hit) => hit.ruleId === "dwv.collision" && hit.status === "red").length,
+  };
+}
+
+function hit(partial: GraphHit): GraphHit {
+  return partial;
+}
+
+function fixturePath(project: Project, graph: DwvGraph): GraphHit[] {
+  return project.fixtures.map((fixture) => {
+    const id = `fix:${fixture.id}`;
+    const drain = reaches(graph, id, "drain", (node) => node.kind === "main" || node.runId === "main-drain");
+    const wet = wetHost(project, fixture);
+    const vent = reaches(graph, id, "vent", (node) => node.kind === "stack" || node.kind === "terminal" || node.runId === "air-stack");
+    const drainRun = project.runs.find((run) => run.id === fixture.drainRunId);
+    const outlet = drainRun?.points[0];
+    const trap =
+      graph.nodes.some((node) => node.runId === fixture.drainRunId && (node.fitting === "trap" || node.fitting === "flange" || node.fitting === "closet-bend")) ||
+      drainRun?.omitTrap === true ||
+      Boolean(outlet);
+    const missing: string[] = [];
+    if (!trap) missing.push("a trap");
+    if (!drain) missing.push("a drain path to the main");
+    if (!vent && !wet) missing.push("a vent path to the stack");
+    const wetNote = wet ? ` Wet-vented through ${wet.name}.` : "";
+    return hit({
+      ruleId: "dwv.fixture-path",
+      title: "Fixture trap, drain, and vent",
+      status: missing.length ? "red" : "pass",
+      classic: false,
+      section: "UPC 1002.1 / 901.2",
+      explanation: missing.length
+        ? `${fixture.name} is missing ${missing.join(", ")}.`
+        : `${fixture.name} has a trap, a drain to the main, and ${wet ? "a wet vent" : "a vent to the stack"}.${wetNote}`,
+      nodeIds: [id],
+    });
+  });
+}
+
+function wetHost(project: Project, fixture: FixtureSpec): FixtureSpec | undefined {
+  if (!fixture.ventRunId || fixture.kind === "lavatory") return undefined;
+  const host = project.fixtures.find((item) => item.kind === "lavatory" && item.ventRunId === fixture.ventRunId && item.id !== fixture.id);
+  if (!host) return undefined;
+  if (fixture.kind === "water-closet" || fixture.kind === "shower" || fixture.kind === "bathtub") return host;
+  return undefined;
+}
+
+function floorDrains(project: Project, graph: DwvGraph): GraphHit[] {
+  const main = project.runs.find((run) => run.id === "main-drain");
+  const mainX = main?.points[0]?.x;
+  const floor = project.floor.topIn;
+  const bad = graph.nodes.filter((node) => {
+    if (node.kind !== "pipe" || node.role !== "drain" || node.runId === "main-drain") return false;
+    if (!node.a || !node.b || mainX === undefined) return false;
+    if (Math.max(node.a.y, node.b.y) > floor + 0.4) return false;
+    const dx = Math.abs(node.b.x - node.a.x);
+    const dz = Math.abs(node.b.z - node.a.z);
+    const along = dz > dx + 0.5;
+    const offMain = Math.abs((node.a.x + node.b.x) / 2 - mainX) > 2.5;
+    return along && offMain && (node.lengthIn ?? 0) > SHORT_TIE_IN;
+  });
+  if (!bad.length) {
+    return [
+      hit({
+        ruleId: "dwv.floor-only-main",
+        title: "Underfloor drains",
+        status: "pass",
+        classic: false,
+        section: "Input",
+        explanation: `Under the floor the long drain is the 3" main from the input. Other drain pipes are short ties, ${SHORT_TIE_IN}" or less along the joists.`,
+        nodeIds: ["main"],
+      }),
+    ];
+  }
+  return bad.map((node) =>
+    hit({
+      ruleId: "dwv.floor-only-main",
+      title: "Underfloor drains",
+      status: "red",
+      classic: false,
+      section: "Input",
+      explanation: `${node.name} runs ${node.lengthIn?.toFixed(1)}" along the joists under the floor, off the 3" main. The input only defines that main. A fixture tie along the joists stays within ${SHORT_TIE_IN}".`,
+      nodeIds: [node.id],
+    }),
+  );
+}
+
+function oneStack(project: Project, graph: DwvGraph): GraphHit[] {
+  const top = wallTopIn(project);
+  const risers = new Set<string>();
+  for (const node of graph.nodes) {
+    if (node.kind !== "pipe" || node.role !== "vent" || node.orientation !== "vertical" || !node.a || !node.b || !node.runId) continue;
+    if (Math.max(node.a.y, node.b.y) < top - 2) continue;
+    risers.add(node.runId);
+  }
+  const extras = [...risers].filter((id) => id !== "air-stack");
+  return [
+    hit({
+      ruleId: "dwv.one-stack",
+      title: "One stack through the top plate",
+      status: extras.length ? "red" : "pass",
+      classic: false,
+      section: "Layout",
+      explanation: extras.length
+        ? `The top plate is crossed by the stack and also by ${extras.join(", ")}.`
+        : "One vent, the stack, crosses the top plate.",
+      nodeIds: extras.length ? extras : ["stack"],
+    }),
+  ];
+}
+
+function ventTakeoff(project: Project, graph: DwvGraph): GraphHit[] {
+  const hits: GraphHit[] = [];
+  for (const fixture of project.fixtures) {
+    if (wetHost(project, fixture)) continue;
+    const vent = project.runs.find((run) => run.id === fixture.ventRunId && run.service === "vent");
+    if (!vent || vent.points.length < 2) {
+      if (!fixture.ventRunId) continue;
+      hits.push(
+        hit({
+          ruleId: "dwv.vent-takeoff",
+          title: "Dry vent takeoff",
+          status: "red",
+          classic: false,
+          section: "UPC 905.2",
+          explanation: `${fixture.name} has no dry vent to rise from the drain.`,
+          nodeIds: [`fix:${fixture.id}`],
+        }),
+      );
+      continue;
+    }
+    const a = vent.points[0];
+    const b = vent.points[1];
+    const plan = Math.hypot(b.x - a.x, b.z - a.z);
+    const rise = b.y - a.y;
+    const upward = rise > 0.4 && rise + 0.15 >= plan;
+    const drain = project.runs.find((run) => run.id === fixture.drainRunId);
+    const high = highestWallPoint(drain?.points ?? [], project);
+    const belowDrain = high !== undefined && a.y + 6 < high;
+    const flat = !upward;
+    const node = graph.nodes.find((item) => item.runId === vent.id && item.kind === "pipe");
+    hits.push(
+      hit({
+        ruleId: "dwv.vent-takeoff",
+        title: "Dry vent takeoff",
+        status: flat || belowDrain ? "red" : "pass",
+        classic: false,
+        section: "UPC 905.2 / 905.3",
+        explanation:
+          flat
+            ? `${fixture.name} vent leaves the drain flat, at the drain's own level. The takeoff has to be vertical or at least 45° above the drain centerline.`
+            : belowDrain
+              ? `${fixture.name} vent starts at ${a.y.toFixed(1)}", more than 6" below the drain at the wall (${high?.toFixed(1)}"). It has to connect at the trap arm and rise from there, then go 6" above the flood rim before it turns horizontal.`
+              : `${fixture.name} vent rises from the drain connection at ${a.y.toFixed(1)}" before it turns.`,
+        nodeIds: [node?.id ?? `fix:${fixture.id}`],
+      }),
+    );
+  }
+  return hits;
+}
+
+function highestWallPoint(points: { x: number; y: number; z: number }[], project: Project): number | undefined {
+  const face = project.wall.faceIn;
+  const thick = project.wall.studKind === "2x6" ? 5.5 : 3.5;
+  let best: number | undefined;
+  for (const point of points) {
+    if (point.z < face - 0.2 || point.z > face + thick + 0.6) continue;
+    if (point.y < 2) continue;
+    if (best === undefined || point.y > best) best = point.y;
+  }
+  return best;
+}
+
+function wetVent(project: Project, graph: DwvGraph): GraphHit[] {
+  const lav = project.fixtures.find((fixture) => fixture.kind === "lavatory");
+  const closet = project.fixtures.find((fixture) => fixture.kind === "water-closet");
+  if (!lav || !closet || !lav.ventRunId || closet.ventRunId !== lav.ventRunId) {
+    return [
+      hit({
+        ruleId: "dwv.wet-vent",
+        title: "Wet vent DFU and size",
+        status: "pass",
+        classic: false,
+        section: "UPC 908",
+        explanation: "This route does not wet-vent the water closet on the lavatory drain.",
+        nodeIds: lav ? [`fix:${lav.id}`] : [],
+      }),
+    ];
+  }
+  const partners = project.fixtures.filter((fixture) => fixture.kind === "shower" || fixture.kind === "bathtub");
+  const dfu = dfuFor("lavatory", "private").dfu + partners.reduce((sum, fixture) => sum + dfuFor(fixture.kind, "private").dfu, 0);
+  const drain = project.runs.find((run) => run.id === lav.drainRunId);
+  const size = (drain?.size ?? 2) as Nominal;
+  const cap = UPC_703_2.horizontalDfu[size];
+  const step = 4;
+  const names = [closet.name, ...partners.map((fixture) => fixture.name)];
+  let status: GraphHit["status"] = "pass";
+  let explanation = `${lav.name} wet-vents ${names.join(" and ")}. The barrel is ${size}" and carries ${dfu} DFU.`;
+  if (size < 2 || dfu > cap || (dfu > step && size < 3)) {
+    status = "red";
+    explanation = `${lav.name} wet vent is ${size}" carrying ${dfu} DFU. UPC 908 needs at least 2", and the horizontal table allows ${cap} DFU. Above ${step} DFU the barrel goes to 3".`;
+  } else if (dfu + 1 >= step || cap - dfu <= 5) {
+    status = "amber";
+    explanation = `${lav.name} wet-vents ${names.join(" and ")} under UPC 908. The barrel is ${size}". Those fixtures put ${dfu} DFU on it, ${step - dfu} DFU under the ${step} DFU step where the barrel goes to 3", and ${cap - dfu} DFU under the ${cap} DFU a ${size}" horizontal drain can carry.`;
+  }
+  const washer = project.fixtures.find((fixture) => fixture.kind === "clothes-washer");
+  const washerDrain = project.runs.find((run) => run.id === washer?.drainRunId);
+  const lavNode = graph.nodes.find((node) => node.runId === lav.drainRunId && node.kind === "pipe");
+  if (washerDrain && washer && endsOn(washerDrain.points, project.runs.find((run) => run.id === lav.drainRunId)?.points ?? [])) {
+    return [
+      hit({
+        ruleId: "dwv.wet-vent",
+        title: "Wet vent DFU and size",
+        status: "amber",
+        classic: false,
+        section: "UPC 908.2.5",
+        explanation: `${washer.name} discharges on the lavatory wet vent. UPC 908.2.5 allows only bathroom-group fixtures on that horizontal branch.`,
+        nodeIds: [`fix:${washer.id}`, lavNode?.id ?? `fix:${lav.id}`],
+      }),
+    ];
+  }
+  return [
+    hit({
+      ruleId: "dwv.wet-vent",
+      title: "Wet vent DFU and size",
+      status,
+      classic: false,
+      section: "UPC 908",
+      explanation,
+      nodeIds: [lavNode?.id ?? `fix:${lav.id}`],
+    }),
+  ];
+}
+
+function endsOn(points: { x: number; y: number; z: number }[], host: { x: number; y: number; z: number }[]): boolean {
+  const end = points[points.length - 1];
+  if (!end) return false;
+  return host.some((point) => Math.hypot(point.x - end.x, point.y - end.y, point.z - end.z) < 2.5);
+}
+
+function holesFirst(project: Project, graph: DwvGraph): GraphHit[] {
+  const existing = project.existingHoles ?? [];
+  const unused = existing.filter((hole) => {
+    return !graph.nodes.some((node) => node.kind === "penetration" && node.existing && node.holeId === hole.id);
+  });
+  const fresh = graph.nodes.filter((node) => node.kind === "penetration" && node.member === "joist" && node.existing === false);
+  if (!fresh.length || !unused.length) {
+    return [
+      hit({
+        ruleId: "dwv.holes-before-bores",
+        title: "Existing holes before new bores",
+        status: "pass",
+        classic: false,
+        section: "Layout",
+        explanation: fresh.length ? "New joist bores are on joists with no unused existing hole." : "No new joist bore.",
+        nodeIds: fresh.map((node) => node.id),
+      }),
+    ];
+  }
+  const named = unused.map((hole) => hole.id).join(", ");
+  return [
+    hit({
+      ruleId: "dwv.holes-before-bores",
+      title: "Existing holes before new bores",
+      status: "amber",
+      classic: false,
+      section: "Layout",
+      explanation: `A new joist bore was cut while ${named} is unused. An existing hole on the line is the one to use. A hole off the straight tie stays unused.`,
+      nodeIds: fresh.map((node) => node.id),
+    }),
+  ];
+}
+
+function classicHits(project: Project, analysis: Analysis, graph: DwvGraph): GraphHit[] {
+  return evaluateRules(project, analysis).map((rule) => fromClassic(rule, graph));
+}
+
+function fromClassic(rule: RuleHit, graph: DwvGraph): GraphHit {
+  const status = rule.status === "fail" ? "red" : rule.status === "pass" ? "pass" : "amber";
+  const nodeIds = graph.nodes
+    .filter((node) => node.id === rule.subjectId || node.runId === rule.subjectId || node.fixtureId === rule.subjectId || node.holeId === rule.subjectId)
+    .map((node) => node.id);
+  return {
+    ruleId: rule.ruleId,
+    title: rule.title,
+    status,
+    classic: true,
+    section: rule.section,
+    explanation: rule.explanation,
+    nodeIds,
+  };
+}
+
+export function worstStatus(hits: GraphHit[], nodeId: string): "pass" | "amber" | "red" {
+  const mine = hits.filter((item) => item.nodeIds.includes(nodeId) && item.status !== "pass");
+  if (mine.some((item) => item.status === "red")) return "red";
+  if (mine.some((item) => item.status === "amber")) return "amber";
+  return "pass";
+}
+
+export function connectedCount(project: Project, hits: GraphHit[]): { connected: number; total: number } {
+  const path = hits.filter((item) => item.ruleId === "dwv.fixture-path");
+  return { connected: path.filter((item) => item.status === "pass").length, total: project.fixtures.length };
+}
