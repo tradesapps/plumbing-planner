@@ -2,7 +2,7 @@ import { BASE_WEIGHTS } from "../cost";
 import { catalogTrap, family, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment } from "../envelope";
 import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "../framing";
-import { branchOutOf, orientBranch } from "../dwv/orient";
+import { branchOutOf, commitEntryRoll, hostIsHorizontal, orientBranch, pitchEntry } from "../dwv/orient";
 import { dist, len, segmentProximity, sub, v } from "../geom";
 import { cavityCenterZ, freshJoistBores, gradeOntoExistingHoles, newJoistBoresAllowed, type FreshJoistBore } from "../openings";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "../rules";
@@ -40,6 +40,8 @@ interface Placed {
   points: Vec3[];
   /** Where this vent leaves the drain. The trap arm is measured to here. */
   ventTie?: Vec3;
+  /** Why the branch rolled to 22.5° instead of 45°. */
+  entryLimit?: string;
 }
 
 export interface LaneResult {
@@ -634,6 +636,42 @@ function routeDrain(
       return null;
     }
   }
+  let entryLimit: string | undefined;
+  const tie = points[points.length - 1];
+  const mainPoints = project.runs.find((run) => run.id === "main-drain")?.points;
+  const hostLine =
+    (hostPoints && tie && hostIsHorizontal(hostPoints, tie) ? hostPoints : undefined) ??
+    placed.map((run) => run.points).find((line) => tie && hostIsHorizontal(line, tie) && line.some((point, index) => index > 0 && segmentProximity(line[index - 1], point, tie, tie).gap < 1.6)) ??
+    (mainPoints && tie && hostIsHorizontal(mainPoints, tie) && mainPoints.some((point, index) => index > 0 && segmentProximity(mainPoints[index - 1], point, tie, tie).gap < 1.6) ? mainPoints : undefined);
+  if (hostLine && tie) {
+    const ceiling = project.floor.topIn - PIPE_OD[fixture.drainSize] / 2 - 1;
+    const pins = (project.existingHoles ?? []).map((hole) => hole.center);
+    const held = points.map((point) => v(point.x, point.y, point.z));
+    const restore = () => {
+      points.length = 0;
+      points.push(...held.map((point) => v(point.x, point.y, point.z)));
+    };
+    // Landing on the host is the wye, not a clash. A new joist bore is the hard limit on the roll.
+    const blocked = () => !newJoistBoresAllowed(project, fixture.allowJoist) && freshJoistBores(project, points, fixture.drainSize).length > 0;
+    let pitched = pitchEntry(points, ceiling, pins, 45);
+    if (!pitched || pitched.rollDeg < 22.5 || blocked()) {
+      restore();
+      pitched = pitchEntry(points, ceiling, pins, 22.5);
+      if (!pitched || pitched.rollDeg < 22.5 || blocked()) {
+        restore();
+        const named = placed.find((run) => run.points === hostLine)?.name ?? (hostLine === mainPoints ? "the main drain" : undefined);
+        const hostName = named ?? owner.get(end.id) ?? "the horizontal drain";
+        routeRefusal.set(
+          fixture.fixtureId,
+          `${fixture.name} has no valid route. The branch would enter ${hostName} below 22.5° above horizontal, and the bay does not have the fall for a 22.5° roll.`,
+        );
+        return null;
+      }
+      entryLimit = pitched.why ?? "A 45° roll does not fit between this pipe and the host, so the branch is rolled 22.5°.";
+    } else if (pitched.rollDeg < 45) {
+      entryLimit = pitched.why ?? "A 45° roll does not fit in this bay, so the branch is rolled 22.5°.";
+    }
+  }
   const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
   const id = `${fixture.fixtureId}-drain`;
   const nodePoint = new Map<string, number>();
@@ -652,6 +690,7 @@ function routeDrain(
       service: "drain",
       nodes: path.nodes.map((node) => node.id),
       points,
+      entryLimit,
     },
     edges: path.edges,
     broken: solved.broken,
@@ -1138,7 +1177,24 @@ function washerStub(project: Project, fixture: LaneFixture, drafts: Draft[], oth
     { x: standX + sign * (span + arm), y: armY, z: cavity, level: "wall", hole: false },
   ];
   const tee = head[head.length - 1];
-  const wye = wallWye(project, standX, sign, tee, drafts, cavity, size, others, blockX);
+  const hosts: Draft[] = [drafts[drafts.length - 1]];
+  for (const run of others) {
+    for (const point of run) {
+      if (point.y > project.floor.topIn - 1) continue;
+      hosts.push({ x: point.x, y: point.y, z: point.z, level: "joist", hole: false });
+    }
+  }
+  hosts.sort((a, b) => Math.hypot(a.x - tee.x, a.z - cavity) - Math.hypot(b.x - tee.x, b.z - cavity));
+  // The search end stays first so a fitting already on that node wins before a farther one.
+  hosts.unshift(drafts[drafts.length - 1]);
+  let wye: Draft[] | null = null;
+  for (const roll of [45, 22.5] as const) {
+    if (wye) break;
+    for (const host of hosts) {
+      wye = wallWye(project, standX, sign, tee, [...drafts.slice(0, -1), host], cavity, size, others, blockX, roll);
+      if (wye) break;
+    }
+  }
   if (wye) return [...head, ...wye];
   const buried = drafts.filter((point) => point.level === "joist" || point.y < project.floor.topIn + 0.4);
   const open = buried.filter((point) => !inStack(point.x, point.z));
@@ -1192,6 +1248,7 @@ function wallWye(
   size: Nominal,
   others: Vec3[][] = [],
   blockX: number[] = [],
+  rollDeg = 45,
 ): Draft[] | null {
   // Pulling the lavatory onto its own drain uses the closet corner this wye would occupy.
   if (project.routeOptions?.shareDrains === false) return null;
@@ -1267,9 +1324,9 @@ function wallWye(
   const leg = eighth + 0.15;
   const dirZ = Math.sign(host.z - z) || 1;
   const dirX = Math.sign(host.x - x) || 1;
-  // Charlotte 600/601 takes the branch off at 45°. Rolled 45° up, that leg is the
-  // washer's top entry: the branch rises at the catalog angle instead of lying on its side.
-  const branchDeg = family("wye").branchDeg ?? 45;
+  // Charlotte 600/601 takes the branch off at 45°. The router rolls that up first.
+  // 22.5° is the fallback when the bay cannot hold the 45° leg.
+  const branchDeg = rollDeg === 22.5 ? 22.5 : (family("wye").branchDeg ?? 45);
   const along = fall / Math.tan((branchDeg * Math.PI) / 180);
   const wyeZ = host.z - dirZ * along;
   // The eighth bend that lines up with the wye sits on the closet's x. It has to start
@@ -1293,8 +1350,8 @@ function wallWye(
   z = wyeZ;
   tail.push({ x, y, z, level: "joist", hole: false });
   const left = Math.abs(host.z - z);
-  const tol = Math.max(0.45, Math.max(left, fall) * 0.12);
-  if (left < 1 || fall < 1 || Math.abs(fall - left) > tol || Math.abs(host.x - x) > 0.4) return null;
+  const rise = (Math.atan2(fall, Math.max(left, 0.01)) * 180) / Math.PI;
+    if (left < 1 || fall < 1 || Math.abs(rise - branchDeg) > 4 || Math.abs(host.x - x) > 0.4) return null;
   tail.push({ x: host.x, y: host.y, z: host.z, level: "joist", hole: false });
   // The last segment is the wye. A pipe ahead of that joint has to clear drains already placed.
   const limit = radius + PIPE_OD[3] / 2 + Math.max(project.pipeClearanceIn, 0.25);
@@ -2036,6 +2093,7 @@ function toRun(placed: Placed): RunSpec {
       target: end,
       locked: true,
     },
+    entryLimit: placed.entryLimit,
   };
 }
 
@@ -2304,10 +2362,32 @@ function fallbackDrain(
     }
   }
   const id = `${fixture.fixtureId}-drain`;
+  const tie = shaped[shaped.length - 1];
+  let entryLimit: string | undefined;
+  if (tie && hostIsHorizontal(hostPoints, tie) && hostPoints.some((point, index) => index > 0 && segmentProximity(hostPoints[index - 1], point, tie, tie).gap < 1.6)) {
+    const ceiling = project.floor.topIn - PIPE_OD[fixture.drainSize] / 2 - 1;
+    const pins = (project.existingHoles ?? []).map((hole) => hole.center);
+    const held = shaped.map((point) => v(point.x, point.y, point.z));
+    const pitched = commitEntryRoll(shaped, ceiling, pins);
+    const bored = Boolean(pitched) && !newJoistBoresAllowed(project, fixture.allowJoist) && freshJoistBores(project, shaped, fixture.drainSize).length > 0;
+    if (!pitched || pitched.rollDeg < 22.5 || bored) {
+      shaped.length = 0;
+      shaped.push(...held);
+      const hostName = host?.name ?? "the main drain";
+      if (!routeRefusal.has(fixture.fixtureId)) {
+        routeRefusal.set(
+          fixture.fixtureId,
+          `${fixture.name} has no valid route. The branch would enter ${hostName} below 22.5° above horizontal, and the bay does not have the fall for a 22.5° roll.`,
+        );
+      }
+      return null;
+    }
+    if (pitched.rollDeg < 45) entryLimit = pitched.why ?? "A 45° roll does not fit between this pipe and the host, so the branch is rolled 22.5°.";
+  }
   if (host) drainHost.set(id, host.name);
   else drainHost.set(id, "main drain");
   return {
-    placed: { id, name: `${fixture.name} drain`, size: fixture.drainSize, service: "drain", nodes: [], points: shaped },
+    placed: { id, name: `${fixture.name} drain`, size: fixture.drainSize, service: "drain", nodes: [], points: shaped, entryLimit },
     edges: [],
     nodePoint: new Map(),
   };

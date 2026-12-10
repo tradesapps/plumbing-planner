@@ -5,13 +5,14 @@ import { PIPE_OD } from "./data/fittings";
 import { applyTopology, designFixtureRoute, designSharedGroup, measureTrapMargins, refreshCleanout, sharedGroups, type FixtureRouteInput, type Lane } from "./fixture-route";
 import { routeLane } from "./lane/router";
 import { clearPipeClashes, pinExisting, searchMoves } from "./moves";
-import { cavityCenterZ, defaultOutlet, effectiveJoist, furringExtra, holeLimitProblems, memberCenters, planBumpOuts, subfloorCrossings, underWall } from "./openings";
+import { cavityCenterZ, defaultOutlet, effectiveJoist, freshJoistBores, furringExtra, holeLimitProblems, memberCenters, newJoistBoresAllowed, planBumpOuts, subfloorCrossings, underWall } from "./openings";
 import { dfuFor, UPC_TRAP_ARM } from "./rules";
 import { buildMembers, joistDepth, perpAxis, wallTopIn } from "./framing";
 import { buildCandidates } from "./route";
 import type { DrainOutlet, ExistingHole, FixtureKind, JoistChoice, JoistKind, Nominal, PlannerConstraints, PlannerProblem, Project, RouteOptions, StudKind, Vec3 } from "./types";
 import { cadToInternal, parseFeet } from "./units";
-import { dist, formatFtIn, v } from "./geom";
+import { hostIsHorizontal, commitEntryRoll } from "./dwv/orient";
+import { dist, formatFtIn, segmentProximity, v } from "./geom";
 
 /**
  * Flood-rim heights above the subfloor, in inches.
@@ -837,7 +838,68 @@ export function buildJobProject(job: JobInput): JobBuild {
       message: `${margin.name}: the trap bottom is ${(-margin.bottomMarginIn).toFixed(2)}" past the joist bottom. The U would stick into the ceiling below.`,
     });
   }
+  enforceDrainRolls(project, searched);
+  refreshCleanout(project);
   return { ok: true, project, problems: searched };
+}
+
+/**
+ * A branch into a horizontal drain is rolled 45° when the fall is there, and 22.5° when it is not.
+ * Below 22.5° the run is dropped. The note on a 22.5° roll says what blocked 45°.
+ */
+function enforceDrainRolls(project: Project, problems: PlannerProblem[]): void {
+  const pins = (project.existingHoles ?? []).map((hole) => hole.center);
+  const pending = new Set(
+    project.runs.filter((run) => run.service === "drain" && !run.existing && run.id !== "main-drain").map((run) => run.id),
+  );
+  for (let guard = 0; pending.size && guard < 8; guard++) {
+    let progressed = false;
+    for (const id of [...pending]) {
+      const run = project.runs.find((item) => item.id === id);
+      if (!run || run.points.length < 2) {
+        pending.delete(id);
+        continue;
+      }
+      const tie = run.points[run.points.length - 1];
+      const host = project.runs.find(
+        (other) =>
+          other.id !== run.id &&
+          other.service === "drain" &&
+          !pending.has(other.id) &&
+          other.points.length > 1 &&
+          hostIsHorizontal(other.points, tie) &&
+          other.points.some((point, index) => index > 0 && segmentProximity(other.points[index - 1], point, tie, tie).gap < 1.6),
+      );
+      if (!host) continue;
+      pending.delete(id);
+      progressed = true;
+      const held = run.points.map((point) => ({ ...point }));
+      const ceiling = project.floor.topIn - PIPE_OD[run.size] / 2 - 1;
+      const pitched = commitEntryRoll(run.points, ceiling, pins);
+      const fixture = project.fixtures.find((item) => item.drainRunId === run.id);
+      const bored = Boolean(pitched) && !newJoistBoresAllowed(project, fixture?.allowJoist === true) && freshJoistBores(project, run.points, run.size).length > 0;
+      if (!pitched || pitched.rollDeg < 22.5 || bored) {
+        run.points = held;
+        project.runs = project.runs.filter((item) => item.id !== run.id);
+        const name = run.name.replace(/ drain$/, "");
+        problems.push({
+          id: `${run.id}:roll`,
+          severity: "fail",
+          fixtureId: fixture?.id,
+          sectionId: "fixtures",
+          message: `${name} has no valid route. The branch would enter ${host.name} below 22.5° above horizontal, and the bay does not have the fall for a 22.5° roll.`,
+        });
+        if (fixture) {
+          project.markers = [...(project.markers ?? []), { fixtureId: fixture.id, at: held[0] ?? { x: 0, y: 0, z: 0 } }];
+        }
+        continue;
+      }
+      if (pitched.rollDeg < 45) {
+        run.entryLimit = pitched.why ?? "A 45° roll does not fit between this pipe and the host, so the branch is rolled 22.5°.";
+      }
+    }
+    if (!progressed) break;
+  }
 }
 
 function parseHoles(project: Project, job: JobInput): ExistingHole[] {

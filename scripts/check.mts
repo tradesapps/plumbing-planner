@@ -21,7 +21,8 @@ if (process.argv.includes("--weights")) {
   const weighed = compareWeights(cases);
   console.log(formatWeightTable(weighed.rows, weighed.flips));
   const lane = weighed.rows.find((row) => row.variant === "thomas" && row.router === "lane" && row.set === "base");
-  if ((lane && lane.red > 0) || weighed.flips.length > 0) process.exitCode = 1;
+  const lowRolls = weighed.rows.some((row) => row.lowRolls.length > 0);
+  if ((lane && lane.red > 0) || weighed.flips.length > 0 || lowRolls) process.exitCode = 1;
 } else {
   const rows: CheckRow[] = checkCases(cases);
   console.log(formatTable(rows));

@@ -14,6 +14,8 @@ export interface WeightRow {
   amber: number;
   rules: Map<string, { red: number; amber: number }>;
   signature: string;
+  /** Horizontal drain branches rolled under 22.5°. Any entry here is a bug, even when it is stable across weights. */
+  lowRolls: string[];
 }
 
 export interface WeightFlip {
@@ -56,9 +58,14 @@ function measure(name: string, router: "lane" | "classic", set: string, job: Job
       amber: 0,
       rules: new Map([["build", { red: 1, amber: 0 }]]),
       signature: "fail",
+      lowRolls: [],
     };
   }
-  const hits = evaluateDwv(built.project, analyze(built.project)).hits;
+  const report = evaluateDwv(built.project, analyze(built.project));
+  const hits = report.hits;
+  const lowRolls = report.graph.nodes
+    .filter((node) => node.roll?.takeoff === "drain" && Math.abs(node.roll.hostAxis.y) < 0.45 && node.roll.rollDeg < 22.5)
+    .map((node) => `${node.name} rolled ${node.roll?.rollDeg}°`);
   const rules = tally(hits);
   let red = 0;
   let amber = 0;
@@ -76,6 +83,7 @@ function measure(name: string, router: "lane" | "classic", set: string, job: Job
     amber,
     rules,
     signature,
+    lowRolls,
   };
 }
 
@@ -117,8 +125,12 @@ export function formatWeightTable(rows: WeightRow[], flips: WeightFlip[]): strin
   const lines = rows.map((row) => {
     return `${row.variant.padEnd(8)} ${row.router.padEnd(8)} ${row.set.padEnd(9)} ${row.plan.padEnd(6)} ${String(row.red).padStart(3)} ${String(row.amber).padStart(5)}  ${ruleCells(row.rules)}`;
   });
+  const lows = rows.filter((row) => row.lowRolls.length);
+  const lowNote = lows.length
+    ? `\nrolls under 22.5° (${lows.length}):\n${lows.map((row) => `  ${row.variant} ${row.router} ${row.set}: ${row.lowRolls.join("; ")}`).join("\n")}`
+    : "\nrolls under 22.5°: none";
   const bugs = flips.length
     ? ["", "Weight-only reds (a rule that is clean under one weight set and red under another):", ...flips.map((flip) => `  ${flip.variant} ${flip.router} ${flip.ruleId}: base ${flip.baseRed}, ${flip.otherSet} ${flip.otherRed}`)]
     : ["", "No rule flipped between the base weights and a perturbed set. A red that is present in every set is a hard constraint, not a cost."];
-  return [header, ...lines, ...bugs].join("\n");
+  return [header, ...lines, ...bugs, lowNote].join("\n");
 }

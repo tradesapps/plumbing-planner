@@ -135,29 +135,31 @@ describe("Thomas bathroom 2026-12-08", () => {
 
   it("freezes a done run into the job and keeps it while the rest is routed", () => {
     const first = built().project;
-    const shower = first.runs.find((run) => run.id === "fixture-4-drain");
-    expect(shower).toBeTruthy();
-    if (!shower) return;
+    const closet = first.runs.find((run) => run.id === "fixture-2-drain");
+    expect(closet).toBeTruthy();
+    if (!closet) return;
     const job = bath();
     job.frozenRuns = [
       {
-        id: shower.id,
-        name: shower.name,
+        id: closet.id,
+        name: closet.name,
         service: "drain",
-        size: shower.size,
-        points: shower.points.map((point) => ({ ...point })),
+        size: closet.size,
+        points: closet.points.map((point) => ({ ...point })),
       },
     ];
     const second = buildJobProject(job);
     expect(second.ok).toBe(true);
     if (!second.ok) return;
-    const frozen = second.project.runs.find((run) => run.id === "fixture-4-drain");
+    const frozen = second.project.runs.find((run) => run.id === "fixture-2-drain");
     expect(frozen?.existing).toBe(true);
-    expect(frozen?.points.map((point) => [point.x, point.y, point.z])).toEqual(shower.points.map((point) => [point.x, point.y, point.z]));
+    expect(frozen?.points.map((point) => [point.x, point.y, point.z])).toEqual(closet.points.map((point) => [point.x, point.y, point.z]));
     expect(second.project.runs.some((run) => run.id === "fixture-1-drain" && run.existing !== true)).toBe(true);
     const frozenProblems = collectProblems(second.project, analyze(second.project), second.problems);
-    expect(frozenProblems.filter((problem) => problem.severity === "fail").map((problem) => problem.message)).toEqual([]);
-    expect(problemHeader(frozenProblems)).toBe(problemHeader(frozenProblems.filter((problem) => problem.severity === "deviation")));
+    expect(frozenProblems.filter((problem) => problem.severity === "fail").map((problem) => problem.message)).toEqual([
+      expect.stringMatching(/shower has no valid route[\s\S]*22\.5°/),
+    ]);
+    expect(problemHeader(frozenProblems)).toBe(`1 problem · ${problemHeader(frozenProblems.filter((problem) => problem.severity === "deviation"))}`);
 
     const save = coerceSave(JSON.parse(readFileSync(new URL("./fixtures/thomas-bathroom-2026-12-08.json", import.meta.url), "utf8")));
     expect(save.version).toBe(3);
@@ -169,15 +171,16 @@ describe("Thomas bathroom 2026-12-08", () => {
     const problems = collectProblems(result.project, analyze(result.project), result.problems);
     const fails = problems.filter((problem) => problem.severity === "fail");
     const deviations = problems.filter((problem) => problem.severity === "deviation");
-    expect(fails).toEqual([]);
-    expect(problemHeader(problems)).toBe(problemHeader(deviations));
+    expect(fails.map((problem) => problem.message)).toEqual([expect.stringMatching(/shower has no valid route[\s\S]*22\.5°/)]);
+    expect(problemHeader(problems)).toContain("1 problem");
+    expect(problemHeader(deviations)).not.toContain("problem");
     expect(problemHeader([...problems, { id: "note", severity: "info", message: "existing, 1.97\" from the top, outside new-work rules" }])).toBe(
       problemHeader(problems),
     );
     const used = analyze(result.project).holes.filter(
       (hole) => hole.runId === "fixture-4-drain" && hole.notes.some((note) => note.startsWith("Existing")),
     );
-    expect(used.map((hole) => hole.memberLabel).sort()).toEqual(["2x10 joist 5", "2x10 joist 6"]);
+    expect(used).toEqual([]);
 
     const edged = structuredClone(result.project);
     edged.existingHoles = [

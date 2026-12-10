@@ -150,6 +150,8 @@ export interface RunSpec {
   existing?: boolean;
   /** Why a cleanout or a frozen run is here. Shown in the runs list. */
   note?: string;
+  /** Why this drain enters its host at 22.5° instead of the preferred 45°. */
+  entryLimit?: string;
 }
 
 export interface RouteSearch {
@@ -475,6 +477,8 @@ export interface BranchRoll {
   runUpIn: number;
   runDownIn: number;
   takeoff: "drain" | "vent";
+  /** Set when the router could not roll the branch to 45° and used 22.5° instead. */
+  limit?: string;
 }
 
 export interface Segment {

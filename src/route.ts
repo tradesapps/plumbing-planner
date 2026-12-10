@@ -263,6 +263,9 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     const dir = dirClass(incoming, outgoing);
     const angle = angleDeg(incoming, outgoing);
     if (angle < 11) continue;
+    // The last leg is the branch roll. A 22.5° roll is that fitting's elevation, not a sixteenth bend in the run.
+    const rise = (Math.atan2(-outgoing.y, Math.hypot(outgoing.x, outgoing.z)) * 180) / Math.PI;
+    if (spec.service === "drain" && i === spec.points.length - 2 && rise >= 22 && rise < 60 && angle < 34) continue;
     const ventTakeoff = project.runs.find((run) => {
       if (run.service !== "vent" || run.points.length < 2) return false;
       if (dist(run.points[0], spec.points[i]) > 0.6) return false;
@@ -329,10 +332,12 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
   const onAir = Boolean(air && last && nearPolyline(air.points, last));
   if (last && prev && (onStack(project, last) || onMain || onAir) && spec.id !== "stack" && spec.id !== "main-drain" && spec.id !== "air-stack" && spec.search) {
     const approach = sub(last, prev);
-    const barrel = onMain && main && !onStack(project, last) ? barrelDirection(main.points, last) : { x: 0, y: -1, z: 0 };
+    const intoMain = Boolean(onMain && main && !onStack(project, last));
+    const barrel = intoMain && main ? barrelDirection(main.points, last) : { x: 0, y: -1, z: 0 };
+    const barrelSize = intoMain && main ? main.size : project.stack.size;
     const dir = dirClass(approach, barrel);
     const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
-    const chosen = chooseFitting(project, spec, dir, fromHoriz, true);
+    const chosen = chooseFitting(project, spec, dir, fromHoriz, true, barrelSize);
     fittings.push(
       withRoll(
         project,
@@ -354,18 +359,18 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
         spec.service === "vent" ? "vent" : "drain",
       ),
     );
-    if (spec.size !== project.stack.size) {
+    if (spec.size !== barrelSize) {
       fittings.push({
         id: `${spec.id}-reducer`,
         catalogId: "bushing",
         runId: spec.id,
-        sizeLabel: `${project.stack.size}x${spec.size}`,
+        sizeLabel: `${barrelSize}x${spec.size}`,
         at: last,
         dirClass: dir,
         angleDeg: 0,
         role: "branch",
         kind: "reducer",
-        note: `Reducer, ${project.stack.size}" to ${spec.size}".`,
+        note: `Reducer, ${barrelSize}" to ${spec.size}".`,
       });
     }
   }
@@ -557,7 +562,9 @@ function withRoll(project: Project, fitting: FittingUse, hostAxis: Vec3, approac
   if (fitting.kind !== "wye" && fitting.kind !== "combo" && fitting.kind !== "sanitary-tee") return fitting;
   const roll = orientBranch(hostAxis, branchOutOf(approach), catalogLegs(fitting.catalogId, fitting.sizeLabel, project.material), takeoff);
   if (!roll) return fitting;
-  return { ...fitting, roll, note: `${fitting.note} ${rollPhrase(roll)}` };
+  const limit = takeoff === "drain" && roll.rollDeg < 45 ? project.runs.find((run) => run.id === fitting.runId)?.entryLimit : undefined;
+  if (limit) roll.limit = limit;
+  return { ...fitting, roll, note: `${fitting.note} ${rollPhrase(roll)}${limit ? ` ${limit}` : ""}` };
 }
 
 function barrelDirection(points: Vec3[], at: Vec3): Vec3 {

@@ -554,15 +554,19 @@ function branchRoll(graph: DwvGraph): GraphHit[] {
       );
       continue;
     }
-    if (roll.rollDeg >= 0) continue;
+    if (roll.rollDeg >= 45) continue;
+    const down = roll.rollDeg < 0;
+    const shallow = roll.rollDeg < 22.5;
     drains.push(
       hit({
         ruleId: "dwv.branch-roll",
         title: "Drain branch roll",
-        status: "red",
+        status: shallow ? "red" : "amber",
         classic: false,
         section: "UPC 706.2",
-        explanation: `${node.name} enters a horizontal drain rolled down ${Math.abs(roll.rollDeg)}°. A branch has to come in level or from above.`,
+        explanation: shallow
+          ? `${node.name} enters a horizontal drain rolled ${down ? "down " : ""}${Math.abs(roll.rollDeg)}°. A branch has to come in at least 22.5° above horizontal.`
+          : `${node.name} enters a horizontal drain rolled ${roll.rollDeg}°. 45° is the preferred roll. ${roll.limit ?? "This one is legal and below 45°."}`,
         nodeIds: [node.id],
       }),
     );
@@ -578,8 +582,8 @@ function branchRoll(graph: DwvGraph): GraphHit[] {
         classic: false,
         section: "UPC 706.2",
         explanation: sample?.roll
-          ? `Drain branches enter horizontal drains at or above horizontal. ${sample.name} is rolled ${sample.roll.rollDeg}°.`
-          : "No drain branch ties into a horizontal drain from below.",
+          ? `Drain branches enter horizontal drains at 45° or steeper. ${sample.name} is rolled ${sample.roll.rollDeg}°.`
+          : "No drain branch ties into a horizontal drain below 45°.",
         nodeIds: sample ? [sample.id] : [],
       }),
     );

@@ -54,60 +54,22 @@ describe("catalog fittings", () => {
     expect(form).toContain("Charlotte Pipe");
   });
 
-  it("keeps the generic trap passing, and does not fail the catalog trap at one sheet", () => {
-    const generic = load(0.75, '-6"', false);
-    const thin = load(0.75, '-6"', true);
-    const thick = load(1.5, '-6"', true);
-    expect(generic.red).toHaveLength(0);
-    expect(generic.margin?.status).toBe("pass");
-    expect(thin.size).toBe(2);
-    expect(thin.margin?.status).toBe("pass");
-    expect(thin.margin?.bottomMarginIn).toBeCloseTo(4.56, 1);
-    expect(thick.margin?.status).toBe("pass");
-    expect(thick.margin?.bottomMarginIn).toBeCloseTo(5.31, 1);
-    expect(thin.margin!.bottomMarginIn).toBeGreaterThan(generic.margin!.bottomMarginIn);
-    // The tub's drainage pieces are at 1/4 in/ft. The level trap bottom is not graded.
-    expect(thin.red.filter((problem) => /minimum slope|0\.24 in\/ft/.test(problem.message))).toHaveLength(0);
-    expect(thick.red.filter((problem) => /minimum slope|0\.24 in\/ft/.test(problem.message))).toHaveLength(0);
-    expect(thin.slopeRule?.status).not.toBe("fail");
-    expect(thin.joist5?.diameterIn).toBeCloseTo(2.5, 2);
-    expect(thin.joist5?.status).toBe("warn");
-    expect(thin.joist6?.diameterIn).toBeCloseTo(3, 2);
-    expect(thin.joist6?.status).toBe("deviation");
-    expect(thick.joist5?.status).toBe("deviation");
-    expect(thick.joist6?.status).toBe("deviation");
-    expect(generic.closest).toBeGreaterThan(0.5);
-    const wcTub = (row: ReturnType<typeof load>) =>
-      row.clashes.find(
-        (crossing) =>
-          (crossing.aRunId === "fixture-2-drain" && crossing.bRunId === "fixture-4-drain") ||
-          (crossing.bRunId === "fixture-2-drain" && crossing.aRunId === "fixture-4-drain"),
-      );
-    expect(wcTub(thin)?.surfaceClearanceIn).toBeLessThan(0);
-    expect(wcTub(thick)?.surfaceClearanceIn).toBeLessThan(0);
+  it("refuses the tub when the branch cannot roll 22.5° into the main", () => {
+    for (const row of [load(0.75, '-6"', false), load(0.75, '-6"', true), load(1.5, '-6"', true)]) {
+      expect(row.red.some((problem) => /bathtub has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
+      expect(row.size).toBeUndefined();
+      expect(row.red.some((problem) => /minimum slope|0\.24 in\/ft/.test(problem.message))).toBe(false);
+      expect(row.joist5).toBeUndefined();
+      expect(row.joist6).toBeUndefined();
+    }
   });
 
-  it("shows which check a half inch of drain elevation flips", () => {
-    const thinLow = load(0.75, '-6.5"', true);
-    const thinHigh = load(0.75, '-5.75"', true);
-    const thickLow = load(1.5, '-6.5"', true);
-    const thickHigh = load(1.5, '-5.5"', true);
-    // The trap bottom stays clear across the whole half inch, at either thickness.
-    for (const row of [thinLow, thinHigh, thickLow, thickHigh]) expect(row.margin?.status).toBe("pass");
-    // A quarter inch higher puts joist 5 inside the 2 inch line at one sheet.
-    expect(thinHigh.joist5?.status).toBe("deviation");
-    // The catalog closet sits at the bend outlet, below the tub arm, so the half inch does not overlap them.
-    expect(thinLow.clashes).toHaveLength(0);
-    // At the double subfloor, half an inch lower stays clear. Half an inch higher lifts the tub arm into the closet outlet.
-    expect(thickLow.clashes).toHaveLength(0);
-    expect(
-      thickHigh.clashes.some(
-        (crossing) =>
-          (crossing.aRunId === "fixture-2-drain" && crossing.bRunId === "fixture-4-drain") ||
-          (crossing.bRunId === "fixture-2-drain" && crossing.aRunId === "fixture-4-drain"),
-      ),
-    ).toBe(true);
-    expect(thickLow.red.some((problem) => /0\.24 in\/ft/.test(problem.message))).toBe(false);
-    expect(thickHigh.red.some((problem) => /0\.24 in\/ft/.test(problem.message))).toBe(false);
+  it("refuses the tub at every half inch of drain elevation", () => {
+    const rows = [load(0.75, '-6.5"', true), load(0.75, '-5.75"', true), load(1.5, '-6.5"', true), load(1.5, '-5.5"', true)];
+    for (const row of rows) {
+      expect(row.red.some((problem) => /bathtub has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
+      expect(row.joist5).toBeUndefined();
+      expect(row.red.some((problem) => /0\.24 in\/ft/.test(problem.message))).toBe(false);
+    }
   });
 });

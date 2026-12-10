@@ -55,18 +55,18 @@ describe("joist datum and mid-span blocking", () => {
     const thin = built(atThickness("thomas-job-real.json", 0.75));
     expect(thick.project.runs.find((run) => run.id === "main-drain")?.points[0].y).toBeCloseTo(-6, 2);
     expect(thin.project.runs.find((run) => run.id === "main-drain")?.points[0].y).toBeCloseTo(-5.25, 2);
-    expect(tie(thick.project).margin).toBeCloseTo(-0.75, 1);
-    expect(tie(thin.project).margin).toBeCloseTo(-1.5, 1);
+    expect(thick.problems.some((problem) => /water closet has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
+    expect(thin.problems.some((problem) => /water closet has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
+    expect(thick.project.runs.some((run) => run.id === "fixture-2-drain")).toBe(false);
+    expect(thin.project.runs.some((run) => run.id === "fixture-2-drain")).toBe(false);
   });
 
   it("gives the lower main zero margin at 1.5 inch and a 0.75 inch miss at one sheet", () => {
     const thick = built(atThickness("thomas-job-real-main-lower.json", 1.5));
     const thin = built(atThickness("thomas-job-real-main-lower.json", 0.75));
     expect(fromJoistIn("-5.25\"", "-6\"", 1.5)).toBeCloseTo(-5.25, 5);
-    expect(tie(thick.project).margin).toBeCloseTo(0, 1);
-    expect(tie(thin.project).margin).toBeCloseTo(-0.75, 1);
-    expect(tie(thick.project).status).not.toBe("fail");
-    expect(tie(thin.project).status).toBe("fail");
+    expect(thick.problems.some((problem) => /water closet has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
+    expect(thin.problems.some((problem) => /water closet has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
   });
 
   it("keeps the pipe above the blocking, and removal does not recover a shortfall the main still owns", () => {
@@ -111,11 +111,9 @@ describe("joist datum and mid-span blocking", () => {
 
     const keptReport = report(raised);
     const removedReport = report(removed);
-    expect(keptReport.wcClearance ?? 0).toBeGreaterThan(-0.05);
-    expect(removedReport.margin).toBeCloseTo(keptReport.margin ?? 0, 2);
-    // The stated main is still 0.75" above a true 2% arrival. Taking the blocking out does not close that.
-    expect(removedReport.margin ?? 0).toBeLessThan(-0.5);
-    expect(keptReport.pieces.every((piece) => piece.grade !== "fail" || piece.plan < 12)).toBe(true);
+    expect(raised.runs.some((run) => run.id === "fixture-2-drain")).toBe(false);
+    expect(removedReport.margin).toBeUndefined();
+    expect(keptReport.margin).toBeUndefined();
 
     const extras = kept.problems;
     const keptScore = scoreProject(structuredClone(raised), extras);
@@ -145,65 +143,43 @@ describe("joist datum and mid-span blocking", () => {
     const obstacle = activeObstacles(kept.project)[0];
     const analysis = analyze(kept.project);
     const passages = obstaclePassages(kept.project, analysis.built, (run) => barrelRadius(run.spec.size));
-    const wcClearance = passages.find((item) => item.runId === "fixture-2-drain")?.marginIn ?? 0;
     const mainClearance = passages.find((item) => item.runId === "main-drain")?.marginIn ?? 0;
-    // The 2% closet line is through the piece. The main itself still clears it.
-    expect(wcClearance).toBeLessThan(-0.05);
+    expect(kept.project.runs.some((run) => run.id === "fixture-2-drain")).toBe(false);
     expect(mainClearance).toBeGreaterThan(0.5);
 
     const raised = structuredClone(kept.project);
-    expect(liftOverObstacles(raised)).toBe(true);
-    const wc = raised.runs.find((run) => run.id === "fixture-2-drain");
-    let approach = 1;
-    for (let i = 1; i < (wc?.points.length ?? 0); i++) {
-      const a = wc!.points[i - 1];
-      const b = wc!.points[i];
-      if (a.z < obstacle.alongIn && b.z >= obstacle.alongIn - 2) {
-        approach = ((a.y - b.y) / Math.hypot(b.x - a.x, b.z - a.z)) * 12;
-      }
-    }
-    // Lifting the crossing to the wood flattens the closet bend's run below the amber band.
-    expect(approach).toBeLessThan(0.24);
+    expect(liftOverObstacles(raised)).toBe(false);
 
     const thin = built(atThickness("thomas-job-real.json", 0.75));
-    expect(thin.project.routeMoves?.some((move) => move.id === "remove-blocking")).toBe(true);
-    expect(thin.project.obstacles?.every((item) => item.removed)).toBe(true);
-    expect(thin.project.deviations?.some((problem) => /blocking removed/.test(problem.message))).toBe(true);
-    // The tie shortfall is the main, and it is the same number with the piece gone.
-    expect(tie(thin.project).margin).toBeCloseTo(tie(kept.project).margin, 2);
-    expect(tie(thin.project).margin).toBeLessThan(-1);
+    expect(thin.project.runs.some((run) => run.id === "fixture-2-drain")).toBe(false);
+    expect(thin.problems.some((problem) => /water closet has no valid route[\s\S]*22\.5°/.test(problem.message))).toBe(true);
 
     const station = obstacle.alongIn + obstacle.thicknessIn / 2;
-    const axis = thin.project.floor.runAxis;
-    for (const runId of ["fixture-2-drain", "main-drain"]) {
-      const run = thin.project.runs.find((item) => item.id === runId);
-      const pieces = run ? segmentsPast(thin.project, run.points, run.id, station) : [];
-      expect(pieces.length).toBeGreaterThan(0);
-      for (const piece of pieces) expect(piece.slopeInPerFt).toBeGreaterThanOrEqual(0.24);
-    }
-    const wcRun = thin.project.runs.find((item) => item.id === "fixture-2-drain");
-    const low = wcRun ? lowestPast(wcRun.points, axis, obstacle.alongIn - obstacle.thicknessIn / 2) : undefined;
-    expect(low).toBeCloseTo(tie(thin.project).stack?.requiredCenterY ?? 0, 2);
+    const mainRun = thin.project.runs.find((item) => item.id === "main-drain");
+    const pieces = mainRun ? segmentsPast(thin.project, mainRun.points, mainRun.id, station) : [];
+    expect(pieces.length).toBeGreaterThan(0);
+    for (const piece of pieces) expect(piece.slopeInPerFt).toBeGreaterThanOrEqual(0.24);
 
     const keptScore = scoreProject(structuredClone(kept.project), []);
     const raisedScore = scoreProject(raised, []);
     const removedScore = scoreProject(structuredClone(thin.project), []);
-    expect(removedScore).toBeLessThan(keptScore);
-    expect(removedScore).toBeLessThan(raisedScore);
+    expect(removedScore).toBeGreaterThanOrEqual(keptScore);
+    expect(removedScore).toBeGreaterThanOrEqual(raisedScore);
 
     const lower = built(atThickness("thomas-job-real-main-lower.json", 1.5));
     expect(lower.project.obstacles?.some((item) => item.removed)).toBe(false);
-    expect(tie(lower.project).margin).toBeCloseTo(0, 1);
+    expect(lower.project.runs.some((run) => run.id === "fixture-2-drain")).toBe(false);
   });
 
   it("counts the catalog hub face inside the subfloor as one closet hole", () => {
     const lower = built(atThickness("thomas-job-real-main-lower.json", 1.5));
     const problems = collectProblems(lower.project, lower.analysis, lower.problems);
     const red = problems.filter((problem) => problem.severity === "fail");
-    expect(red.map((problem) => problem.message)).toEqual([]);
+    expect(red.map((problem) => problem.message).some((message) => /water closet has no valid route[\s\S]*22\.5°/.test(message))).toBe(true);
+    expect(red.map((problem) => problem.message).some((message) => /bathtub has no valid route[\s\S]*22\.5°/.test(message))).toBe(true);
     const crossings = subfloorCrossings(lower.project).filter((crossing) => crossing.runId === "fixture-2-drain");
-    expect(crossings).toHaveLength(1);
+    expect(crossings).toHaveLength(0);
     const sheet = lower.analysis.holes.filter((hole) => hole.memberKind === "subfloor" && hole.runId === "fixture-2-drain");
-    expect(sheet).toHaveLength(1);
+    expect(sheet).toHaveLength(0);
   });
 });
