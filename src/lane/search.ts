@@ -1,3 +1,4 @@
+import { BASE_WEIGHTS, type CostWeights } from "../cost";
 import { holeDiameter, hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import { segmentProximity } from "../geom";
 import type { Nominal, Vec3 } from "../types";
@@ -39,6 +40,8 @@ export interface SearchOpts {
   clearance?: number;
   extra: LaneEdge[];
   goals: Set<string>;
+  /** Absent uses the built-in costs. A weight set only changes which legal plan wins. */
+  weights?: CostWeights;
 }
 
 /** True when the segment stays radius + clearance off every body, or lands on one at an endpoint (a wye or a stack tie). */
@@ -72,15 +75,7 @@ function nodePoint(graph: LaneGraph, node: LaneNode): Vec3 {
   return { x: node.x, y, z: node.z };
 }
 
-const LENGTH = 0.03;
-const FITTING = 6;
-const STUD = 16;
-const JOIST = 96;
-const PLATE = 3;
 /** A vent pays this again for every stud it bores. Sharing a line that is already bored is cheaper. */
-const VENT_BORE = 24;
-/** Per inch a dry vent keeps climbing after it is high enough to turn and join. */
-const VENT_CLIMB = 0.85;
 
 /**
  * Dijkstra over (node, incoming axis). A heading change is a fitting.
@@ -138,6 +133,7 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
     return top;
   };
 
+  const weights = opts.weights ?? BASE_WEIGHTS;
   push(0, start, "-", 0);
   let found: { node: string; axis: string; cost: number; key: string } | undefined;
   let guard = 0;
@@ -209,18 +205,18 @@ export function searchLane(graph: LaneGraph, start: string, opts: SearchOpts): {
       if (!graph.nodes.has(next) && next !== start) {
         if (!opts.extra.some((extra) => extra.a === next || extra.b === next)) continue;
       }
-      let cost = item.cost + edge.length * LENGTH + (opts.penalties.get(edge.id) ?? 0);
-      if (item.axis !== "-" && item.axis !== edge.axis) cost += FITTING;
-      cost += edge.studs * STUD;
-      cost += Math.max(0, newBores) * JOIST;
-      if (edge.kind === "drop") cost += PLATE;
+      let cost = item.cost + edge.length * weights.laneLength + (opts.penalties.get(edge.id) ?? 0);
+      if (item.axis !== "-" && item.axis !== edge.axis) cost += weights.laneFitting;
+      cost += edge.studs * weights.stud;
+      cost += Math.max(0, newBores) * weights.laneBore;
+      if (edge.kind === "drop") cost += weights.plate;
       if (opts.service === "vent") {
-        cost += edge.studs * VENT_BORE;
+        cost += edge.studs * weights.ventBore;
         if (edge.kind === "tie" && opts.stackTiePenalty) cost += opts.stackTiePenalty;
         if (edge.axis === "y" && opts.minHorizontalY !== undefined) {
           const low = Math.min(aNode?.y ?? 0, bNode?.y ?? 0);
           const high = Math.max(aNode?.y ?? 0, bNode?.y ?? 0);
-          cost += Math.max(0, high - Math.max(low, opts.minHorizontalY)) * VENT_CLIMB;
+          cost += Math.max(0, high - Math.max(low, opts.minHorizontalY)) * weights.ventClimb;
         }
       }
       push(cost, next, edge.axis, zRun, { node: item.node, edge, axis: item.axis, zRun: item.zRun, key: item.key });

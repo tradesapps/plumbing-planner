@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PIPE_OD } from "./data/fittings";
 import { joistCenters, studCenters, wallThickness } from "./framing";
-import { segmentProximity, v } from "./geom";
+import { add, mul, segmentProximity, v } from "./geom";
 import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
-import type { Analysis, Project, Vec3 } from "./types";
+import type { Analysis, BranchRoll, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
 
 const WOOD = {
@@ -973,10 +973,18 @@ function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
-function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean }, radius: number, opacity = 1, existing = false): THREE.Object3D {
+function drawFitting(
+  fitting: { kind?: string; catalogId: string; at: Vec3; illegal?: boolean; roll?: BranchRoll; sizeLabel?: string },
+  radius: number,
+  opacity = 1,
+  existing = false,
+): THREE.Object3D {
   const kind = fitting.kind ?? fitting.catalogId;
   const color = fitting.illegal ? 0xd3453a : existing ? 0x6b7280 : 0xd7a441;
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, transparent: opacity < 1, opacity });
+  if (fitting.roll && (kind === "sanitary-tee" || kind === "san-tee" || kind === "wye" || kind === "combo")) {
+    return drawRolledWye(fitting.at, fitting.roll, radius, color, opacity, fitting.sizeLabel);
+  }
   let mesh: THREE.Object3D;
   if (kind === "p-trap") {
     mesh = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.7, radius * 0.45, 10, 16, Math.PI), material);
@@ -997,6 +1005,37 @@ function drawFitting(fitting: { kind?: string; catalogId: string; at: Vec3; ille
   }
   mesh.position.copy(disp(fitting.at));
   return mesh;
+}
+
+/** Hub, run, and the angled branch, turned so the roll about the host is visible. */
+function drawRolledWye(at: Vec3, roll: BranchRoll, radius: number, color: number, opacity: number, sizeLabel = ""): THREE.Group {
+  const group = new THREE.Group();
+  const hostSize = Number(sizeLabel.split("x")[0]);
+  const hostRadius = PIPE_OD[hostSize as 2] ? PIPE_OD[hostSize as 2] / 2 : radius * 1.6;
+  // The run has to sit outside the host barrel. A 3×2 wye on a 2" branch would otherwise disappear inside the closet.
+  const runRadius = Math.max(hostRadius, radius) * 1.14;
+  const branchRadius = radius * 1.22;
+  const upstream = add(at, mul(roll.hostAxis, -roll.runUpIn));
+  const downstream = add(at, mul(roll.hostAxis, roll.runDownIn));
+  const branchEnd = add(at, mul(roll.branchDir, roll.branchIn));
+  const hub = add(upstream, mul(roll.hostAxis, Math.min(1.1, roll.runUpIn * 0.28)));
+  group.add(cylinder(upstream, downstream, runRadius, color, opacity));
+  group.add(cylinder(at, branchEnd, branchRadius, color, opacity));
+  group.add(cylinder(upstream, hub, runRadius * 1.22, color, opacity));
+  const crotch = new THREE.Mesh(
+    new THREE.SphereGeometry(runRadius * 0.92, 16, 12),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, transparent: opacity < 1, opacity }),
+  );
+  crotch.position.copy(disp(at));
+  group.add(crotch);
+  if (opacity > 0.5) {
+    const word = roll.rollDeg < 0 ? `rolled down ${Math.abs(roll.rollDeg)}°` : `rolled ${roll.rollDeg}°`;
+    const tag = sprite(word, "#f8e7c1", 7);
+    tag.position.copy(disp(branchEnd));
+    tag.position.y += 2.4;
+    group.add(tag);
+  }
+  return group;
 }
 
 function cylinder(a: Vec3, b: Vec3, radius: number, color: number, opacity: number): THREE.Mesh {

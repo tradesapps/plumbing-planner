@@ -1,3 +1,5 @@
+import type { CostWeights } from "./cost";
+
 /** Inches, Y up, right-handed. Wall length is usually along X. */
 
 export type Nominal = 1.25 | 1.5 | 2 | 3 | 4;
@@ -390,6 +392,8 @@ export interface Project {
   /** Moves the search kept, in the order it applied them. */
   routeMoves?: RouteMove[];
   routeOptions?: RouteOptions;
+  /** Absent means the built-in costs. A check run sets this to move the plan, not the rules. */
+  costWeights?: CostWeights;
   /** Studs the router cut so a pipe crosses the line without an over-limit bore. */
   reframes?: StudReframe[];
   /** Choices the router made while laying out this project. */
@@ -417,7 +421,7 @@ export interface LaneReport {
   /** Existing hole ids the drains actually passed through. */
   holes: string[];
   ties: { name: string; heightIn: number; bay: string }[];
-  wyes: { host: string; branch: string; x: number; y: number; z: number }[];
+  wyes: { host: string; branch: string; x: number; y: number; z: number; rollDeg?: number; hostAxis?: Vec3; branchDir?: Vec3 }[];
   /** Constraints the height solver could not meet, used as the rip-up signal. */
   broken: string[];
 }
@@ -452,6 +456,25 @@ export interface FittingUse {
     | "existing-hole";
   /** Set when the turn has no fitting the active constraints allow. */
   illegal?: boolean;
+  /** Set on a tee, wye, or combo. The roll is about the host run. */
+  roll?: BranchRoll;
+}
+
+/**
+ * Roll of a tee, wye, or combo about the host centerline.
+ * `rollDeg` is snapped to ±0, 22.5, 45, or 90. Positive is above horizontal.
+ * 0 is a side entry. 45 is the branch dropping in from above. 90 is a vertical top entry.
+ */
+export interface BranchRoll {
+  hostAxis: Vec3;
+  branchDir: Vec3;
+  rollDeg: number;
+  riseDeg: number;
+  branchDeg: number;
+  branchIn: number;
+  runUpIn: number;
+  runDownIn: number;
+  takeoff: "drain" | "vent";
 }
 
 export interface Segment {

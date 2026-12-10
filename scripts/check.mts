@@ -4,6 +4,7 @@ import { checkCases, formatTable, type CheckRow } from "../src/dwv/check.ts";
 import { formatGraph } from "../src/dwv/graph.ts";
 import { evaluateDwv } from "../src/dwv/rules.ts";
 import { wallVariants } from "../src/dwv/variants.ts";
+import { compareWeights, formatWeightTable } from "../src/dwv/weights.ts";
 import { buildJobProject, type JobInput } from "../src/job.ts";
 
 function thomasJob(): JobInput {
@@ -14,21 +15,28 @@ function thomasJob(): JobInput {
 }
 
 const job = thomasJob();
-const rows: CheckRow[] = checkCases([{ name: "thomas", job }, ...wallVariants(job)]);
-console.log(formatTable(rows));
+const cases = [{ name: "thomas", job }, ...wallVariants(job)];
 
-if (process.argv.includes("--dump")) {
-  const lane = structuredClone(job);
-  lane.router = "lane";
-  const built = buildJobProject(lane);
-  if (built.ok) {
-    const report = evaluateDwv(built.project, analyze(built.project));
-    console.log("\n# lane graph");
-    console.log(formatGraph(report.graph));
-    console.log("\n# reds");
-    for (const item of report.hits.filter((hit) => hit.status === "red")) console.log(`${item.ruleId}\t${item.explanation}`);
+if (process.argv.includes("--weights")) {
+  const weighed = compareWeights(cases);
+  console.log(formatWeightTable(weighed.rows, weighed.flips));
+  const lane = weighed.rows.find((row) => row.variant === "thomas" && row.router === "lane" && row.set === "base");
+  if ((lane && lane.red > 0) || weighed.flips.length > 0) process.exitCode = 1;
+} else {
+  const rows: CheckRow[] = checkCases(cases);
+  console.log(formatTable(rows));
+  if (process.argv.includes("--dump")) {
+    const lane = structuredClone(job);
+    lane.router = "lane";
+    const built = buildJobProject(lane);
+    if (built.ok) {
+      const report = evaluateDwv(built.project, analyze(built.project));
+      console.log("\n# lane graph");
+      console.log(formatGraph(report.graph));
+      console.log("\n# reds");
+      for (const item of report.hits.filter((hit) => hit.status === "red")) console.log(`${item.ruleId}\t${item.explanation}`);
+    }
   }
+  const lane = rows.find((row) => row.variant === "thomas" && row.router === "lane");
+  if (lane && lane.red > 0) process.exitCode = 1;
 }
-
-const lane = rows.find((row) => row.variant === "thomas" && row.router === "lane");
-if (lane && lane.red > 0) process.exitCode = 1;

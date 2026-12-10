@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/analyze";
 import { exploreLayouts } from "../src/alternatives";
+import { BASE_WEIGHTS, scaleWeights } from "../src/cost";
 import { buildDwvGraph, buildTree, pipeCycles, type DwvGraph, type DwvTree } from "../src/dwv/graph";
+import { catalogLegs, orientBranch } from "../src/dwv/orient";
 import { wallVariants } from "../src/dwv/variants";
 import { RULE_CATALOG, evaluateDwv } from "../src/dwv/rules";
+import { v } from "../src/geom";
 import { buildJobProject, type JobInput } from "../src/job";
 import { pointAlong } from "../src/route";
 import { evaluateRules } from "../src/rules";
@@ -256,6 +259,57 @@ describe("DWV graph", () => {
       const hit = report.hits.find((item) => item.ruleId === "dwv.no-cycle" && item.status === "red");
       expect(hit, input.router).toBeUndefined();
     }
+  });
+
+  it("rolls the washer wye 45° up and refuses a branch that enters from below", () => {
+    const legs = catalogLegs("wye-reducing", "3x2", "ABS");
+    expect(legs.branchDeg).toBe(45);
+    expect(legs.branchIn).toBeGreaterThan(4);
+    const up = orientBranch(v(0, 0, 1), v(0, Math.SQRT1_2, -Math.SQRT1_2), legs, "drain");
+    expect(up?.rollDeg).toBe(45);
+    const down = orientBranch(v(0, 0, 1), v(0, -Math.SQRT1_2, -Math.SQRT1_2), legs, "drain");
+    expect(down?.rollDeg).toBe(-45);
+
+    const lane = routed("lane");
+    const graph = buildDwvGraph(lane.project, lane.analysis);
+    const wye = graph.nodes.find((node) => node.id === "fixture-3-drain-host");
+    expect(wye?.roll?.rollDeg).toBe(45);
+    expect(wye?.roll?.branchIn).toBeGreaterThan(4);
+    expect(Math.abs(wye?.roll?.hostAxis.z ?? 0)).toBeGreaterThan(0.9);
+    expect(wye?.roll?.branchDir.y).toBeGreaterThan(0.5);
+    const tree = buildTree(graph, () => "pass", "main");
+    expect(JSON.stringify(tree)).toMatch(/rolled 45°/);
+    expect(lane.project.lane?.wyes.some((item) => item.branch.includes("washer") && item.rollDeg === 45)).toBe(true);
+    expect(lane.report.hits.filter((hit) => hit.ruleId === "dwv.branch-roll" && hit.status === "red")).toEqual([]);
+    expect(lane.report.hits.find((hit) => hit.ruleId === "dwv.branch-roll")?.status).toBe("pass");
+    expect(lane.report.hits.find((hit) => hit.ruleId === "dwv.vent-roll")?.status).toBe("pass");
+
+    const dropped = structuredClone(lane.project);
+    const washer = dropped.runs.find((run) => run.id === "fixture-3-drain");
+    const before = washer!.points[washer!.points.length - 2];
+    before.y = washer!.points[washer!.points.length - 1].y - 2;
+    const reds = evaluateDwv(dropped, analyze(dropped)).hits.filter((hit) => hit.ruleId === "dwv.branch-roll" && hit.status === "red");
+    expect(reds.length).toBeGreaterThan(0);
+    expect(reds[0].explanation).toMatch(/rolled down/);
+  });
+
+  it("keeps the joist-bore ban when the bore cost is scaled", () => {
+    const before = { ...BASE_WEIGHTS };
+    const scaled = scaleWeights(3, 0.5);
+    expect(BASE_WEIGHTS).toEqual(before);
+    for (const key of Object.keys(BASE_WEIGHTS) as (keyof typeof BASE_WEIGHTS)[]) {
+      const factor = scaled[key] / BASE_WEIGHTS[key];
+      expect(factor).toBeGreaterThanOrEqual(0.5 - 1e-9);
+      expect(factor).toBeLessThanOrEqual(1.5 + 1e-9);
+    }
+    const input = job("lane");
+    input.costWeights = scaled;
+    const built = buildJobProject(input);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const report = evaluateDwv(built.project, analyze(built.project));
+    expect(report.hits.filter((hit) => hit.status === "red").map((hit) => hit.ruleId)).toEqual(["dwv.fixture-path"]);
+    expect(report.hits.filter((hit) => hit.ruleId === "structural.no-new-joist-bore").every((hit) => hit.status === "pass")).toBe(true);
   });
 
   it("offers three legal lane alternatives with different ties", () => {

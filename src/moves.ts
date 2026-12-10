@@ -1,4 +1,5 @@
 import { analyze } from "./analyze";
+import { BASE_WEIGHTS } from "./cost";
 import { PIPE_OD, hubOutsideDiameter, sizeRow } from "./data/fittings";
 import { classifySegment, crossesJoist, framingIssues } from "./envelope";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "./framing";
@@ -27,14 +28,8 @@ interface Move {
   variants: (project: Project, extras: PlannerProblem[]) => MoveVariant[];
 }
 
+/** A fixture the joists strand, or a run the joists block, stays a hard red on top of the weighted score. */
 const RED = 1000;
-const AMBER = 18;
-const BUMP = 450;
-const JOIST = 24;
-/** On top of the red a clash already costs. A pass-through has to lose to a clear route. */
-const CLASH = 4000;
-/** Above a nail-plated stud bore (one amber) and below a wall fur-out. */
-const REFRAME = 72;
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -273,14 +268,15 @@ export function scoreProject(project: Project, extras: PlannerProblem[]): number
   project.bumpOuts = planBumpOuts(project);
   const analysis = analyze(project);
   const problems = collectProblems(project, analysis, extras);
+  const weights = project.costWeights ?? BASE_WEIGHTS;
   let cost = 0;
   for (const problem of problems) {
-    if (problem.severity === "fail") cost += RED;
-    else if (problem.severity === "deviation") cost += AMBER;
+    if (problem.severity === "fail") cost += weights.red;
+    else if (problem.severity === "deviation") cost += weights.amber;
   }
-  cost += analysis.crossings.filter((crossing) => crossing.status === "fail").length * CLASH;
-  cost += (project.bumpOuts?.length ?? 0) * BUMP;
-  cost += (project.reframes?.length ?? 0) * REFRAME;
+  cost += analysis.crossings.filter((crossing) => crossing.status === "fail").length * weights.clash;
+  cost += (project.bumpOuts?.length ?? 0) * weights.bump;
+  cost += (project.reframes?.length ?? 0) * weights.reframe;
   let blocked = 0;
   let stranded = 0;
   for (const run of project.runs) {
@@ -292,12 +288,12 @@ export function scoreProject(project: Project, extras: PlannerProblem[]): number
   cost += stranded * RED;
   const joistHoles = analysis.holes.filter((hole) => hole.memberKind === "joist");
   const reused = joistHoles.filter((hole) => hole.notes.some((note) => note.startsWith("Existing"))).length;
-  cost += (joistHoles.length - reused) * JOIST;
-  cost -= reused * 80;
+  cost += (joistHoles.length - reused) * weights.classicBore;
+  cost -= reused * weights.reuse;
   let length = 0;
   for (const run of project.runs) length += pathLen(run.points);
-  cost += length * 0.01;
-  cost += analysis.built.reduce((sum, run) => sum + run.fittings.length, 0) * 2;
+  cost += length * weights.classicLength;
+  cost += analysis.built.reduce((sum, run) => sum + run.fittings.length, 0) * weights.classicFitting;
   // The reuse credit is a preference for an existing hole, not a refund that can make the job free.
   return Math.max(0, cost);
 }

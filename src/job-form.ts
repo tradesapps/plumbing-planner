@@ -696,7 +696,9 @@ export function showFixtureNotes(root: HTMLElement, problems: PlannerProblem[], 
     for (const run of built) {
       if (!run.spec.id.startsWith(`${id}-`)) continue;
       for (const fitting of run.fittings) {
-        names.push(FITTING_LABEL[fitting.kind ?? ""] ?? FITTING_LABEL[fitting.catalogId] ?? fitting.catalogId);
+        const label = FITTING_LABEL[fitting.kind ?? ""] ?? FITTING_LABEL[fitting.catalogId] ?? fitting.catalogId;
+        const roll = fitting.roll ? (fitting.roll.rollDeg < 0 ? ` rolled down ${Math.abs(fitting.roll.rollDeg)}°` : ` rolled ${fitting.roll.rollDeg}°`) : "";
+        names.push(`${label}${roll}`);
       }
     }
     fittings.textContent = names.length ? `Fittings: ${names.join(", ")}` : "";

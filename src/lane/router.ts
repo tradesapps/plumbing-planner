@@ -1,7 +1,9 @@
-import { catalogTrap, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
+import { BASE_WEIGHTS } from "../cost";
+import { catalogTrap, family, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment } from "../envelope";
 import { joistCenters, joistThickness, perpAxis, studCenters, wallThickness, wallTopIn } from "../framing";
-import { dist, segmentProximity, v } from "../geom";
+import { branchOutOf, orientBranch } from "../dwv/orient";
+import { dist, len, segmentProximity, sub, v } from "../geom";
 import { cavityCenterZ, freshJoistBores, gradeOntoExistingHoles, newJoistBoresAllowed, type FreshJoistBore } from "../openings";
 import { dfuFor, UPC_703_2, UPC_TRAP_ARM } from "../rules";
 import type { FixtureKind, FixtureMarker, FixtureSpec, Nominal, PlannerProblem, Project, RouteMove, RunSpec, Vec3 } from "../types";
@@ -280,7 +282,23 @@ export function routeLane(project: Project, incoming: LaneFixture[]): LaneResult
     const host = drainHost.get(drain.id);
     if (!host) return [];
     const end = drain.points[drain.points.length - 1];
-    return [{ host, branch: drain.name, x: round1(end.x), y: round1(end.y), z: round1(end.z) }];
+    const prev = drain.points[drain.points.length - 2];
+    const hostRun = drains.find((item) => item.name === host);
+    const axis =
+      hostRun && hostRun.points.length > 1 ? sub(hostRun.points[hostRun.points.length - 1], hostRun.points[0]) : { x: 0, y: 0, z: 1 };
+    const roll = prev && len(sub(end, prev)) > 0.2 ? orientBranch(axis, branchOutOf(sub(end, prev)), { branchDeg: 45, branchIn: 0, runUpIn: 0, runDownIn: 0 }, "drain") : undefined;
+    return [
+      {
+        host,
+        branch: drain.name,
+        x: round1(end.x),
+        y: round1(end.y),
+        z: round1(end.z),
+        rollDeg: roll?.rollDeg,
+        hostAxis: roll?.hostAxis,
+        branchDir: roll?.branchDir,
+      },
+    ];
   });
   const guides = order
     .filter((fixture) => fixture.outlet === "wall")
@@ -575,6 +593,7 @@ function routeDrain(
     goals,
     bodies,
     clearance: project.pipeClearanceIn,
+    weights: project.costWeights ?? BASE_WEIGHTS,
     mainLineX: graph.mainX,
     // A wall fixture cannot cross a joist, so it may run one bay out to the pipe that can. A floor drain crosses instead.
     alongJoistIn: fixture.outlet === "wall" ? 32 : 0,
@@ -776,7 +795,8 @@ function routeVent(
     extra,
     goals,
     minHorizontalY: minY,
-    stackTiePenalty: vents.length ? 48 : 0,
+    stackTiePenalty: vents.length ? (project.costWeights ?? BASE_WEIGHTS).stackTie : 0,
+    weights: project.costWeights ?? BASE_WEIGHTS,
     approachWall: true,
     bodies,
     clearance: project.pipeClearanceIn,
@@ -1247,7 +1267,11 @@ function wallWye(
   const leg = eighth + 0.15;
   const dirZ = Math.sign(host.z - z) || 1;
   const dirX = Math.sign(host.x - x) || 1;
-  const wyeZ = host.z - dirZ * fall;
+  // Charlotte 600/601 takes the branch off at 45°. Rolled 45° up, that leg is the
+  // washer's top entry: the branch rises at the catalog angle instead of lying on its side.
+  const branchDeg = family("wye").branchDeg ?? 45;
+  const along = fall / Math.tan((branchDeg * Math.PI) / 180);
+  const wyeZ = host.z - dirZ * along;
   // The eighth bend that lines up with the wye sits on the closet's x. It has to start
   // outside the closet barrel, or the 45 that turns into it overlaps that pipe.
   const keepOut = hubOutsideDiameter(hostSize) / 2 + radius + Math.max(project.pipeClearanceIn, 0.25) + 0.5;

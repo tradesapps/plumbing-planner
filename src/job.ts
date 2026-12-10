@@ -1,3 +1,4 @@
+import type { CostWeights } from "./cost";
 import { joistClearBand, placeSlopedDrain } from "./envelope";
 import { fromJoistIn, resolveObstacles, type ObstacleInput } from "./obstacles";
 import { PIPE_OD } from "./data/fittings";
@@ -153,6 +154,8 @@ export interface JobInput {
   constraints: PlannerConstraints;
   /** Set by the alternatives search. The form leaves this empty. */
   routeOptions?: RouteOptions;
+  /** Absent means the built-in costs. A check run sets this to move the plan, not the rules. */
+  costWeights?: CostWeights;
   /** Runs the router must keep. Checking "done" writes one. Unchecking removes it. */
   frozenRuns?: FrozenRun[];
   /** Per-run cleanout choice. Omitted runs stay on auto. */
@@ -397,6 +400,7 @@ export function buildJobProject(job: JobInput): JobBuild {
     existingHoles: [],
     markers: [],
     routeOptions: job.routeOptions,
+    costWeights: job.costWeights,
     obstacles: [],
   };
   project.obstacles = resolveObstacles(project, job.obstacles ?? []);

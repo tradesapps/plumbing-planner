@@ -1,4 +1,5 @@
 import { analyze } from "./analyze";
+import { BASE_WEIGHTS } from "./cost";
 import { buildJobProject, type JobInput } from "./job";
 import { scoreProject, searchMoves } from "./moves";
 import { collectProblems } from "./problems";
@@ -77,7 +78,7 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
     const amber = problems.filter((problem) => problem.severity === "deviation").length;
     const clashes = analysis.crossings.filter((crossing) => crossing.status === "fail").length;
     let cost = scoreProject(result.project, problems);
-    if (next.router === "lane") cost += riserRankCost(result.project);
+    if (next.router === "lane") cost += riserRankCost(result.project, result.project.costWeights ?? BASE_WEIGHTS);
     if (cost >= 1e11) {
       let length = 0;
       for (const run of result.project.runs) {
@@ -286,7 +287,7 @@ export function layoutFacts(project: Project): LayoutFacts {
 }
 
 /** Extra cost for each riser past the first, plus the rise itself, so a taller second stack ranks lower. */
-function riserRankCost(project: Project): number {
+function riserRankCost(project: Project, weights = BASE_WEIGHTS): number {
   const xs = new Set<number>();
   let inches = 0;
   for (const run of project.runs) {
@@ -300,7 +301,7 @@ function riserRankCost(project: Project): number {
       }
     }
   }
-  return Math.max(0, xs.size - 1) * 80 + inches * 0.35;
+  return Math.max(0, xs.size - 1) * weights.riser + inches * weights.riserInch;
 }
 
 function wallThick(project: Project): number {

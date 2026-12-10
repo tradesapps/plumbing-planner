@@ -1,4 +1,4 @@
-import type { Analysis, Nominal, Project, Vec3 } from "../types";
+import type { Analysis, BranchRoll, Nominal, Project, Vec3 } from "../types";
 
 /** What a node is in the routed DWV, independent of how the router searched. */
 export type DwvKind = "fixture" | "fitting" | "pipe" | "penetration" | "main" | "stack" | "terminal";
@@ -24,6 +24,8 @@ export interface DwvNode {
   /** san-tee, wye, combo, 1/8 bend, long-sweep 90, short sweep, vent 90, P-trap, flange, closet-bend, cleanout. */
   fitting?: string;
   dirClass?: string;
+  /** Tee, wye, or combo: host axis, branch direction, and roll about the run. */
+  roll?: BranchRoll;
   /** bottom-plate, top-plate, stud, joist, subfloor. */
   member?: string;
   memberLabel?: string;
@@ -261,6 +263,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
             dirClass: fitting.dirClass,
             at: fitting.at,
             size: run.size,
+            roll: fitting.roll,
           });
           link(prevNode.id, fitting.id, role);
           link(fitting.id, segment.id, role);
@@ -285,6 +288,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
         dirClass: fitting.dirClass,
         at: fitting.at,
         size: run.size,
+        roll: fitting.roll,
       });
       const first = ids[0];
       if (first && (fitting.role === "trap" || fitting.role === "flange" || fitting.catalogId.includes("trap") || fitting.catalogId.includes("flange"))) {
@@ -502,7 +506,7 @@ function chainTree(
     .filter((item): item is DwvTree => Boolean(item));
   const children: DwvTree[] = [...pens];
   if (incoming.length) {
-    const title = incoming.length === 1 ? teeTitle(incoming[0], role, pipe) : role === "vent" ? "san-tee" : "wye";
+    const title = incoming.length === 1 ? teeTitle(graph, incoming[0], role, pipe) : role === "vent" ? "san-tee" : "wye";
     children.push({
       id: `tee:${pipe.id}`,
       name: title,
@@ -552,7 +556,7 @@ function walkUp(graph: DwvGraph, id: string, role: DwvRole, seen: Set<string>): 
   }
   const children: DwvTree[] = [...same];
   if (other.length) {
-    const title = other.length === 1 ? teeTitle(other[0], role, node) : role === "vent" ? "san-tee" : "wye";
+    const title = other.length === 1 ? teeTitle(graph, other[0], role, node) : role === "vent" ? "san-tee" : "wye";
     children.push({ id: `tee:${id}`, name: title, kind: "fitting", status: "pass", runId: node.runId, children: other });
   }
   children.push(...sidePenetrations(graph, id, seen));
@@ -629,14 +633,28 @@ function closestPipe(pipes: DwvNode[], from: DwvNode): DwvNode | undefined {
   return best;
 }
 
-function teeTitle(branch: DwvTree, role: DwvRole, pipe: DwvNode): string {
+function teeTitle(graph: DwvGraph, branch: DwvTree, role: DwvRole, pipe: DwvNode): string {
   const fixture = findFixture(branch);
   const fitting = findKind(branch, "fitting");
   const y = pipe.a?.y ?? pipe.b?.y ?? pipe.at?.y;
   const named = fitting?.name.replace(/,.*$/, "").trim();
   const kind = named && named !== fixture?.name ? named : role === "vent" ? "san-tee" : "combo";
   const who = fixture ? `${fixture.name} tie` : "branch";
-  return `${kind} (${who}${y !== undefined ? `, ${Math.round(y)}"` : ""})`;
+  const roll = rollOn(graph, pipe);
+  return `${kind}${roll} (${who}${y !== undefined ? `, ${Math.round(y)}"` : ""})`;
+}
+
+function rollOn(graph: DwvGraph, pipe: DwvNode): string {
+  const fit = graph.nodes.find((node) => {
+    if (!node.roll || !node.at) return false;
+    if (pipe.a && pipe.b && pointNearSegment(node.at, pipe.a, pipe.b, 2.4)) return true;
+    if (pipe.at && Math.hypot(node.at.x - pipe.at.x, node.at.y - pipe.at.y, node.at.z - pipe.at.z) < 2.4) return true;
+    if (pipe.a && Math.hypot(node.at.x - pipe.a.x, node.at.y - pipe.a.y, node.at.z - pipe.a.z) < 2.4) return true;
+    if (pipe.b && Math.hypot(node.at.x - pipe.b.x, node.at.y - pipe.b.y, node.at.z - pipe.b.z) < 2.4) return true;
+    return false;
+  });
+  if (!fit?.roll) return "";
+  return fit.roll.rollDeg < 0 ? `, rolled down ${Math.abs(fit.roll.rollDeg)}°` : `, rolled ${fit.roll.rollDeg}°`;
 }
 
 function isTrapFitting(fitting: string | undefined): boolean {
@@ -674,7 +692,8 @@ function labelOf(node: DwvNode): string {
   }
   if (node.kind === "fitting") {
     const y = node.at ? `, ${Math.round(node.at.y)}"` : "";
-    return `${node.fitting ?? node.name}${y}`;
+    const roll = node.roll ? (node.roll.rollDeg < 0 ? `, rolled down ${Math.abs(node.roll.rollDeg)}°` : `, rolled ${node.roll.rollDeg}°`) : "";
+    return `${node.fitting ?? node.name}${roll}${y}`;
   }
   return node.name;
 }
@@ -720,6 +739,7 @@ export function formatGraph(graph: DwvGraph): string {
       node.orientation,
       node.lengthIn !== undefined ? `${node.lengthIn.toFixed(1)}"` : "",
       node.slopeInPerFt !== undefined ? `${node.slopeInPerFt.toFixed(3)} in/ft` : "",
+      node.roll ? `rolled ${node.roll.rollDeg}°` : "",
       node.existing ? "existing" : "",
       node.member ?? "",
     ]

@@ -1,4 +1,5 @@
 import { catalogHubOutsideDiameter, holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow, socketDepth } from "./data/fittings";
+import { branchOutOf, catalogLegs, orientBranch, rollPhrase } from "./dwv/orient";
 import { lookupPrice } from "./data/prices";
 import { framingIssues, joistClearBand } from "./envelope";
 import { buildMembers, joistCenters, joistDepth, joistThickness, perpAxis, stackAt, wallCenterPerp, wallThickness, wallTopIn } from "./framing";
@@ -262,12 +263,12 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     const dir = dirClass(incoming, outgoing);
     const angle = angleDeg(incoming, outgoing);
     if (angle < 11) continue;
-    const ventTakeoff = project.runs.some((run) => {
+    const ventTakeoff = project.runs.find((run) => {
       if (run.service !== "vent" || run.points.length < 2) return false;
       if (dist(run.points[0], spec.points[i]) > 0.6) return false;
       return Math.abs(run.points[1].x - run.points[0].x) < 0.45 && Math.abs(run.points[1].z - run.points[0].z) < 0.45 && run.points[1].y > run.points[0].y + 0.4;
     });
-    let chosen = chooseFitting(project, spec, dir, angle, ventTakeoff && dir === "H-V");
+    let chosen = chooseFitting(project, spec, dir, angle, Boolean(ventTakeoff) && dir === "H-V");
     if (chosen.catalogId === "vent-ell") {
       const sharing = project.fixtures.filter((fixture) => fixture.ventRunId === spec.id);
       const rim = (sharing.length ? Math.max(...sharing.map((fixture) => fixture.floodRimIn)) : 0) + 6;
@@ -304,7 +305,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
         };
       }
     }
-    fittings.push({
+    const made = {
       id: `${spec.id}-f${i}`,
       catalogId: chosen.catalogId,
       runId: spec.id,
@@ -316,7 +317,9 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       note: chosen.note,
       kind: chosen.kind,
       illegal: chosen.illegal,
-    });
+    };
+    const ventRise = ventTakeoff ? sub(ventTakeoff.points[1], ventTakeoff.points[0]) : undefined;
+    fittings.push(ventRise ? withRoll(project, made, outgoing, mul(norm(ventRise), -1), "vent") : made);
   }
   const last = spec.points[spec.points.length - 1];
   const prev = spec.points[spec.points.length - 2];
@@ -330,19 +333,27 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     const dir = dirClass(approach, barrel);
     const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
     const chosen = chooseFitting(project, spec, dir, fromHoriz, true);
-    fittings.push({
-      id: `${spec.id}-branch`,
-      catalogId: chosen.catalogId,
-      runId: spec.id,
-      sizeLabel: chosen.sizeKey,
-      at: last,
-      dirClass: dir,
-      angleDeg: fromHoriz,
-      role: "branch",
-      note: chosen.note,
-      kind: chosen.kind,
-      illegal: chosen.illegal,
-    });
+    fittings.push(
+      withRoll(
+        project,
+        {
+          id: `${spec.id}-branch`,
+          catalogId: chosen.catalogId,
+          runId: spec.id,
+          sizeLabel: chosen.sizeKey,
+          at: last,
+          dirClass: dir,
+          angleDeg: fromHoriz,
+          role: "branch",
+          note: chosen.note,
+          kind: chosen.kind,
+          illegal: chosen.illegal,
+        },
+        barrel,
+        approach,
+        spec.service === "vent" ? "vent" : "drain",
+      ),
+    );
     if (spec.size !== project.stack.size) {
       fittings.push({
         id: `${spec.id}-reducer`,
@@ -375,19 +386,27 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     const dir = dirClass(approach, barrel);
     const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
     const chosen = chooseFitting(project, spec, dir, fromHoriz, true, host.size);
-    fittings.push({
-      id: `${spec.id}-host`,
-      catalogId: chosen.catalogId,
-      runId: spec.id,
-      sizeLabel: chosen.sizeKey,
-      at: last,
-      dirClass: dir,
-      angleDeg: fromHoriz,
-      role: "branch",
-      note: chosen.note,
-      kind: chosen.kind,
-      illegal: chosen.illegal,
-    });
+    fittings.push(
+      withRoll(
+        project,
+        {
+          id: `${spec.id}-host`,
+          catalogId: chosen.catalogId,
+          runId: spec.id,
+          sizeLabel: chosen.sizeKey,
+          at: last,
+          dirClass: dir,
+          angleDeg: fromHoriz,
+          role: "branch",
+          note: chosen.note,
+          kind: chosen.kind,
+          illegal: chosen.illegal,
+        },
+        barrel,
+        approach,
+        "drain",
+      ),
+    );
     if (spec.size !== host.size) {
       fittings.push({
         id: `${spec.id}-host-reducer`,
@@ -534,17 +553,31 @@ function nearPolyline(points: Vec3[], point: Vec3): boolean {
   return false;
 }
 
+function withRoll(project: Project, fitting: FittingUse, hostAxis: Vec3, approach: Vec3, takeoff: "drain" | "vent"): FittingUse {
+  if (fitting.kind !== "wye" && fitting.kind !== "combo" && fitting.kind !== "sanitary-tee") return fitting;
+  const roll = orientBranch(hostAxis, branchOutOf(approach), catalogLegs(fitting.catalogId, fitting.sizeLabel, project.material), takeoff);
+  if (!roll) return fitting;
+  return { ...fitting, roll, note: `${fitting.note} ${rollPhrase(roll)}` };
+}
+
 function barrelDirection(points: Vec3[], at: Vec3): Vec3 {
   let best = sub(points[points.length - 1], points[0]);
   let gap = Infinity;
+  const hits: { dir: Vec3; starts: boolean }[] = [];
   for (let i = 1; i < points.length; i++) {
     const prox = segmentProximity(points[i - 1], points[i], at, at);
-    if (prox.gap < gap) {
+    const dir = sub(points[i], points[i - 1]);
+    if (prox.gap < gap - 0.05) {
       gap = prox.gap;
-      best = sub(points[i], points[i - 1]);
+      best = dir;
+      hits.length = 0;
+      hits.push({ dir, starts: dist(points[i - 1], at) < 0.6 });
+    } else if (prox.gap <= gap + 0.05) {
+      hits.push({ dir, starts: dist(points[i - 1], at) < 0.6 });
     }
   }
-  return best;
+  // A wye that sits on a corner rolls about the barrel that leaves the joint, not the leg that arrives.
+  return hits.find((hit) => hit.starts)?.dir ?? best;
 }
 
 /** Center of a catalog P-trap's U. The generic dip test misses it, because the rise back to the outlet is under 1.2". */

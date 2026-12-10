@@ -36,6 +36,8 @@ export const RULE_CATALOG: { id: string; title: string; classic: boolean; sectio
   { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
   { id: "structural.no-new-joist-bore", title: "No new joist bore", classic: false, section: "Layout" },
   { id: "dwv.no-cycle", title: "DWV is a tree", classic: false, section: "Layout" },
+  { id: "dwv.branch-roll", title: "Drain branch roll", classic: false, section: "UPC 706.2" },
+  { id: "dwv.vent-roll", title: "Vent takeoff roll", classic: false, section: "UPC 905.2" },
   { id: "dwv.collision", title: "Clearance", classic: false, section: "Clearance" },
 ];
 
@@ -60,6 +62,7 @@ export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
     ...holesFirst(project, graph),
     ...noNewJoistBore(project, analysis),
     ...noCycle(graph),
+    ...branchRoll(graph),
     ...collisionHits(project, analysis, graph),
     ...classicHits(project, analysis, graph),
   ];
@@ -527,6 +530,77 @@ function noCycle(graph: DwvGraph): GraphHit[] {
       nodeIds: cycle.map((node) => node.id),
     });
   });
+}
+
+function branchRoll(graph: DwvGraph): GraphHit[] {
+  const drains: GraphHit[] = [];
+  const vents: GraphHit[] = [];
+  for (const node of graph.nodes) {
+    const roll = node.roll;
+    if (!roll || node.kind !== "fitting") continue;
+    if (Math.abs(roll.hostAxis.y) >= 0.45) continue;
+    if (roll.takeoff === "vent") {
+      if (roll.rollDeg >= 45) continue;
+      vents.push(
+        hit({
+          ruleId: "dwv.vent-roll",
+          title: "Vent takeoff roll",
+          status: "red",
+          classic: false,
+          section: "UPC 905.2",
+          explanation: `${node.name} leaves the drain rolled ${roll.rollDeg}°. A vent takeoff has to be at least 45° above horizontal.`,
+          nodeIds: [node.id],
+        }),
+      );
+      continue;
+    }
+    if (roll.rollDeg >= 0) continue;
+    drains.push(
+      hit({
+        ruleId: "dwv.branch-roll",
+        title: "Drain branch roll",
+        status: "red",
+        classic: false,
+        section: "UPC 706.2",
+        explanation: `${node.name} enters a horizontal drain rolled down ${Math.abs(roll.rollDeg)}°. A branch has to come in level or from above.`,
+        nodeIds: [node.id],
+      }),
+    );
+  }
+  const passes: GraphHit[] = [];
+  if (!drains.length) {
+    const sample = graph.nodes.find((node) => node.roll?.takeoff === "drain" && Math.abs(node.roll.hostAxis.y) < 0.45);
+    passes.push(
+      hit({
+        ruleId: "dwv.branch-roll",
+        title: "Drain branch roll",
+        status: "pass",
+        classic: false,
+        section: "UPC 706.2",
+        explanation: sample?.roll
+          ? `Drain branches enter horizontal drains at or above horizontal. ${sample.name} is rolled ${sample.roll.rollDeg}°.`
+          : "No drain branch ties into a horizontal drain from below.",
+        nodeIds: sample ? [sample.id] : [],
+      }),
+    );
+  }
+  if (!vents.length) {
+    const sample = graph.nodes.find((node) => node.roll?.takeoff === "vent" && Math.abs(node.roll.hostAxis.y) < 0.45);
+    passes.push(
+      hit({
+        ruleId: "dwv.vent-roll",
+        title: "Vent takeoff roll",
+        status: "pass",
+        classic: false,
+        section: "UPC 905.2",
+        explanation: sample?.roll
+          ? `Vent takeoffs leave at 45° or steeper. ${sample.name} is rolled ${sample.roll.rollDeg}°.`
+          : "No vent takeoff leaves a horizontal drain below 45°.",
+        nodeIds: sample ? [sample.id] : [],
+      }),
+    );
+  }
+  return [...passes, ...drains, ...vents];
 }
 
 function noNewJoistBore(project: Project, analysis: Analysis): GraphHit[] {
