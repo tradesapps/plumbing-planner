@@ -134,12 +134,15 @@ describe("lane router on Thomas's bathroom", () => {
     });
 
     it(`uses the holes on the straight tie to the main at ${inches}" subfloor`, () => {
-      const holes = built().lane?.holes ?? [];
-      expect(holes).toContain("hole-2");
+      const job = built();
+      const holes = job.lane?.holes ?? [];
       expect(holes).toContain("hole-3");
+      expect(holes).toContain("hole-4");
       expect(holes).not.toContain("hole-1");
-      // hole-4 sits on the old along-joist approach. The straight tie does not go there.
-      expect(holes).not.toContain("hole-4");
+      const shower = analyze(job).holes.filter((hole) => hole.runId === "fixture-4-drain" && hole.memberKind === "joist");
+      const existing = shower.filter((hole) => hole.notes.some((note) => note.startsWith("Existing"))).map((hole) => hole.memberLabel);
+      expect(existing.sort()).toEqual(["2x10 joist 4", "2x10 joist 5"]);
+      expect(shower.find((hole) => hole.memberId === "joist-4")?.status).not.toBe("fail");
     });
 
     it(`ends every vent on the stack or another vent at ${inches}" subfloor`, () => {

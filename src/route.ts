@@ -128,7 +128,13 @@ export function chooseFitting(
   }
   if (run.service === "vent") {
     if (bucket === 90) {
-      return { catalogId: "quarter-bend", sizeKey: String(size), role: "elbow", kind: "quarter-bend", note: "Vent 90. A 1/4 bend." };
+      return {
+        catalogId: "vent-ell",
+        sizeKey: String(size),
+        role: "elbow",
+        kind: "vent-ell",
+        note: "Vent 90. A short-pattern vent ell (Charlotte part 331). Drains do not use this fitting.",
+      };
     }
     if (bucket === 45) {
       return { catalogId: "eighth-bend", sizeKey: String(size), role: "elbow", kind: "eighth-bend", note: "Vent 45. A 1/8 bend." };
@@ -182,12 +188,15 @@ export function chooseFitting(
       note: "No legal fitting: a single 90° on a horizontal drain is not allowed. Use a wye, a combo, a long-sweep quarter bend, or two 45° bends.",
     };
   }
+  const sweep = sizeRow("quarter-bend", String(size), project.material);
   return {
     catalogId: "quarter-bend",
     sizeKey: String(size),
     role: "elbow",
     kind: "quarter-bend",
-    note: "Horizontal turning to vertical. A 1/4 bend.",
+    note: sweep?.centerToEnd
+      ? `Horizontal turning down to vertical. A medium-radius short sweep (Charlotte part 300), center-to-end ${sweep.centerToEnd}". A vent ell is not used on a drain, and this fitting is not laid flat.`
+      : "Horizontal turning down to vertical. A medium-radius short sweep, not a vent 90.",
   };
 }
 
@@ -250,6 +259,19 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
       return Math.abs(run.points[1].x - run.points[0].x) < 0.45 && Math.abs(run.points[1].z - run.points[0].z) < 0.45 && run.points[1].y > run.points[0].y + 0.4;
     });
     let chosen = chooseFitting(project, spec, dir, angle, ventTakeoff && dir === "H-V");
+    if (chosen.catalogId === "vent-ell") {
+      const sharing = project.fixtures.filter((fixture) => fixture.ventRunId === spec.id);
+      const rim = (sharing.length ? Math.max(...sharing.map((fixture) => fixture.floodRimIn)) : 0) + 6;
+      if (spec.points[i].y < rim - 0.1) {
+        chosen = {
+          catalogId: "quarter-bend",
+          sizeKey: chosen.sizeKey,
+          role: "elbow",
+          kind: "quarter-bend",
+          note: "This vent turns before it is 6\" above the flood rim, so the elbow is a drainage quarter bend rather than a short vent ell.",
+        };
+      }
+    }
     if (chosen.catalogId === "long-sweep" && dir === "H-H") {
       const need = sizeRow("long-sweep", String(spec.size), project.material)?.centerToEnd ?? 0;
       const incomingLeg = len(incoming);
@@ -540,7 +562,19 @@ function trapBottom(points: Vec3[]): Vec3 | null {
       if (!best || points[i].y < best.y) best = points[i];
     }
   }
-  return best;
+  if (best) return best;
+  // A standpipe P-trap is a flat U above the floor. An underfloor dip stays on the old test so a joist bore is not resized to the hub.
+  for (let i = 1; i < points.length - 1; i++) {
+    if (points[i].y < 1) continue;
+    if (points[i].y >= points[i - 1].y - 1.1) continue;
+    let j = i;
+    while (j + 1 < points.length && Math.abs(points[j + 1].y - points[i].y) < 0.25) j++;
+    if (j + 1 >= points.length || points[j + 1].y < points[j].y + 1.1) continue;
+    const a = points[i];
+    const b = points[j];
+    return { x: (a.x + b.x) / 2, y: a.y, z: (a.z + b.z) / 2 };
+  }
+  return null;
 }
 
 function emptyScore(lengthIn: number, fittings: number): RouteScore {
@@ -898,7 +932,12 @@ export function fittingReach(material: Material, size: Nominal, fitting: Fitting
   for (const key of keys) {
     const row = sizeRow(fitting.catalogId, key, material);
     if (!row) continue;
-    reach = Math.max(reach, row.centerToEnd ?? 0, row.spigotToEnd ?? 0, row.branch ?? 0, row.run ?? 0, row.runUp ?? 0, row.runDown ?? 0);
+    // A branch fitting is recorded on the pipe that enters it. That pipe sees the branch leg, not the run.
+    const leg =
+      fitting.role === "branch"
+        ? Math.max(row.branch ?? 0, row.centerToEnd ?? 0)
+        : Math.max(row.centerToEnd ?? 0, row.spigotToEnd ?? 0, row.run ?? 0, row.runUp ?? 0, row.runDown ?? 0, row.branch ?? 0);
+    reach = Math.max(reach, leg);
   }
   if (reach > 0.4) return reach;
   try {
@@ -1287,10 +1326,10 @@ export function fittingVerdictShape(fitting: FittingUse): "pass" | "warn" | "fai
   if (fitting.catalogId === "san-tee" || fitting.catalogId === "san-tee-reducing") {
     return fitting.dirClass === "H-V" ? "pass" : "fail";
   }
-  if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "H-H") return "fail";
+  if (fitting.catalogId === "quarter-bend" && (fitting.dirClass === "H-H" || fitting.dirClass === "V-H")) return "fail";
   if (fitting.catalogId === "vent-ell") return "fail";
-  if (fitting.catalogId === "long-sweep" && fitting.dirClass === "V-H") return "warn";
-  if (fitting.catalogId === "quarter-bend") return "warn";
+  if (fitting.catalogId === "long-sweep" && (fitting.dirClass === "V-H" || fitting.dirClass === "H-H")) return "pass";
+  if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "H-V") return "pass";
   return "pass";
 }
 

@@ -77,6 +77,7 @@ export function exploreLayouts(job: JobInput): LayoutChoice[] {
     const amber = problems.filter((problem) => problem.severity === "deviation").length;
     const clashes = analysis.crossings.filter((crossing) => crossing.status === "fail").length;
     let cost = scoreProject(result.project, problems);
+    if (next.router === "lane") cost += riserRankCost(result.project);
     if (cost >= 1e11) {
       let length = 0;
       for (const run of result.project.runs) {
@@ -265,12 +266,41 @@ export function layoutFacts(project: Project): LayoutFacts {
     }
   }
   const riserText = riserXs.size <= 1 ? "one vent riser" : `${riserXs.size} vent risers`;
+  let ventHigh = 0;
+  if (project.lane) {
+    for (const run of project.runs) {
+      if (run.service !== "vent" || run.id === "air-stack") continue;
+      for (let i = 1; i < run.points.length; i++) {
+        const plan = Math.hypot(run.points[i].x - run.points[i - 1].x, run.points[i].z - run.points[i - 1].z);
+        if (plan > 6) ventHigh = Math.max(ventHigh, run.points[i].y, run.points[i - 1].y);
+      }
+    }
+  }
+  const ventBand = ventHigh > 70 ? "vents near the ceiling" : ventHigh > 0 ? "vents above the flood rim" : "";
   const groupSentence = shared === "each fixture on its own drain" ? "Each fixture keeps its own drain" : shared.replaceAll("+", " and ");
-  const summary = [groupSentence, wcVent, tubPath, lavFloor ? lavText : "", riserText]
+  const summary = [groupSentence, wcVent, tubPath, lavFloor ? lavText : "", riserText, ventBand]
     .filter((part) => part.length > 0)
     .join(". ");
-  const signature = [shared, wcVent, tubPath, lavText, riserText].join("|");
+  const signature = [shared, wcVent, tubPath, lavText, riserText, ventBand].filter((part) => part.length > 0).join("|");
   return { signature, summary, shared, drop: tubPath, wetVent: wcVent, risers: riserText, tubHeading: tubPath, cleanout: "" };
+}
+
+/** Extra cost for each riser past the first, plus the rise itself, so a taller second stack ranks lower. */
+function riserRankCost(project: Project): number {
+  const xs = new Set<number>();
+  let inches = 0;
+  for (const run of project.runs) {
+    if (run.service !== "vent" || run.id === "air-stack") continue;
+    for (let i = 1; i < run.points.length; i++) {
+      const rise = run.points[i].y - run.points[i - 1].y;
+      const plan = Math.hypot(run.points[i].x - run.points[i - 1].x, run.points[i].z - run.points[i - 1].z);
+      if (rise > 12 && plan < 1.2) {
+        xs.add(Math.round(run.points[i].x / 8));
+        inches += rise;
+      }
+    }
+  }
+  return Math.max(0, xs.size - 1) * 80 + inches * 0.35;
 }
 
 function wallThick(project: Project): number {

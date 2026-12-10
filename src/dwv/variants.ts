@@ -14,19 +14,31 @@ export function wallVariants(base: JobInput, count = 20): { name: string; job: J
     // The measured holes are indexed to the 16" joists. A 12" grid parks the 2.25" hole on a drain.
     job.joistSpacingIn = rand() < 0.5 ? 16 : 19.2;
     const closet = job.fixtures.find((fixture) => fixture.kind === "water-closet");
+    const wallLen = inchesOf(job.wallLength);
+    const moved: string[] = [];
+    for (const fixture of job.fixtures) {
+      if (fixture.kind === "water-closet") continue;
+      const span = fixture.kind === "shower" || fixture.kind === "bathtub" ? 22 : fixture.kind === "lavatory" ? 16 : 14;
+      const choices = [-span, -Math.round(span * 0.55), Math.round(span * 0.55), span];
+      const delta = choices[Math.floor(rand() * choices.length)];
+      const next = Math.min(wallLen - 8, Math.max(8, inchesOf(fixture.x) + delta));
+      fixture.x = formatInches(next);
+      if (fixture.outlet !== "wall") {
+        const depth = [-8, -4, 6, 10][Math.floor(rand() * 4)];
+        fixture.z = formatInches(Math.max(0, inchesOf(fixture.z) + depth));
+      }
+      moved.push(`${fixture.kind.slice(0, 3)}${delta > 0 ? "+" : ""}${delta}`);
+    }
     if (closet) job.drainX = closet.x;
     repairFraming(job);
     const roll = rand();
-    if (roll < 0.34) {
+    if (roll < 0.45) {
       const shower = job.fixtures.find((fixture) => fixture.kind === "shower");
       if (shower) shower.kind = "bathtub";
-    } else if (roll < 0.67) {
-      const lav = job.fixtures.find((fixture) => fixture.kind === "lavatory");
-      if (lav && lav.outlet === "wall") lav.z = shiftInches(lav.z, rand() < 0.5 ? -2 : 2);
     }
     job.name = `variant ${index + 1}`;
     out.push({
-      name: `v${index + 1} j${joist} s${stud} sp${job.joistSpacingIn}`,
+      name: `v${index + 1} j${joist} s${stud} sp${job.joistSpacingIn} ${moved.join(" ")}`,
       job,
     });
   }
@@ -58,7 +70,29 @@ function repairFraming(job: JobInput): void {
     job.joistOffset = formatInches(best);
   }
   const studSpacing = job.studSpacingIn > 0 ? job.studSpacingIn : 16;
-  const studs = gridCenters(inchesOf(job.studOffset || "0"), studSpacing, wallLen);
+  // The stack tie's hub reaches back along the vent. A stud inside that reach is bored at 3", which does not fit a 3.5" stud.
+  // Thomas's wall keeps the nearest stud 4" from the stack and the bore stays the barrel.
+  const stackX = inchesOf(job.ventX || job.drainX);
+  const studNeed = 4;
+  let studOffset = inchesOf(job.studOffset || "0");
+  const studGap = gapTo(gridCenters(studOffset, studSpacing, wallLen), stackX);
+  if (studGap < studNeed) {
+    let bestStud = studOffset;
+    let bestAbs = Infinity;
+    for (let delta = -studSpacing / 2; delta <= studSpacing / 2 + 1e-6; delta += 0.5) {
+      const gap = gapTo(gridCenters(studOffset + delta, studSpacing, wallLen), stackX);
+      if (gap + 1e-6 < studNeed) continue;
+      if (Math.abs(delta) < bestAbs) {
+        bestAbs = Math.abs(delta);
+        bestStud = studOffset + delta;
+      }
+    }
+    if (bestAbs < Infinity) {
+      studOffset = bestStud;
+      job.studOffset = formatInches(studOffset);
+    }
+  }
+  const studs = gridCenters(studOffset, studSpacing, wallLen);
   const joists = gridCenters(inchesOf(job.joistOffset), spacing, wallLen);
   const closet = job.fixtures.find((fixture) => fixture.kind === "water-closet");
   for (const fixture of job.fixtures) {

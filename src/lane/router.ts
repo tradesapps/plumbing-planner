@@ -1,4 +1,4 @@
-import { holeDiameter, PIPE_OD } from "../data/fittings";
+import { catalogTrap, holeDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment } from "../envelope";
 import { joistCenters, joistThickness, studCenters, wallThickness, wallTopIn } from "../framing";
 import { dist, segmentProximity, v } from "../geom";
@@ -494,12 +494,13 @@ function routeDrain(
   const shaped = legalizePath(points.map((point) => v(point.x, point.y, point.z)));
   points.length = 0;
   points.push(...shaped);
+  enforceWallSlope(points);
+  pullHubsOffStuds(project, points, fixture.drainSize);
   const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
   const id = `${fixture.fixtureId}-drain`;
   const nodePoint = new Map<string, number>();
   path.nodes.forEach((node, index) => nodePoint.set(node.id, index));
-  const need = holeDiameter(fixture.drainSize, project.holeClearanceIn);
-  const holes = [...new Set([...path.edges.flatMap((edge) => edge.portals.filter((portal) => portal.diameter + 1e-6 >= need).map((portal) => portal.id)), ...passedHoles(project, points, fixture.drainSize)])];
+  const holes = passedHoles(project, points, fixture.drainSize);
   drainHoles.set(id, holes);
   const host = owner.get(end.id);
   if (host) drainHost.set(id, host);
@@ -528,13 +529,8 @@ function routeDrain(
  */
 function raiseTakeoff(fixture: LaneFixture, drain: Placed, points: Vec3[], ceilingY?: number): Vec3[] {
   if (fixture.outlet !== "wall" || points.length < 2) return points;
-  const outletY = fixture.kind === "clothes-washer" ? fixture.floodRimIn : fixture.at.y;
-  let tee = drain.points[0];
-  for (const point of drain.points) {
-    if (point.y < outletY - 1.2) break;
-    tee = point;
-  }
-  if (tee.y + 1 < outletY) return points;
+  const tee = fixture.kind === "clothes-washer" ? trapTakeoff(drain.points) : highTee(drain.points, fixture.at.y);
+  if (fixture.kind !== "clothes-washer" && tee.y + 1 < fixture.at.y) return points;
   const minY = Math.max(ceilingY ?? 0, fixture.floodRimIn + 6, tee.y);
   let cut = points.length - 1;
   for (let i = 0; i < points.length; i++) {
@@ -674,7 +670,9 @@ function routeVent(
       }
     }
   }
-  const points = legalizePath(raiseTakeoff(fixture, drain, fillet(clean(ventDrafts.map((point) => v(point.x, point.y, point.z))), true), ceilingY));
+  const raised = raiseTakeoff(fixture, drain, fillet(clean(ventDrafts.map((point) => v(point.x, point.y, point.z))), true), ceilingY);
+  const points = legalizePath(raised);
+  pullHubsOffStuds(project, points, fixture.ventSize);
   if (points.length < 2) return null;
   const armBodies = arm ? pipeBodies([arm]) : [];
   const conflict =
@@ -840,6 +838,7 @@ function risePoints(from: LaneNode, to: LaneNode, floorTop: number): Draft[] {
 
 function stub(project: Project, fixture: LaneFixture, drafts: Draft[]): Draft[] {
   if (!drafts.length) return drafts;
+  if (fixture.kind === "clothes-washer" && fixture.outlet === "wall") return washerStub(project, fixture, drafts);
   const first = drafts[0];
   if (fixture.outlet === "floor") {
     const drop: Draft = { x: first.x, y: 0, z: first.z, level: "room", hole: false };
@@ -878,6 +877,75 @@ function stub(project: Project, fixture: LaneFixture, drafts: Draft[]): Draft[] 
     lead.push({ x, y, z, level: "wall", hole: false });
   }
   return [...lead, ...drafts];
+}
+
+/**
+ * Standpipe, P-trap, trap arm, then the vent tee, then the drop.
+ * The vent leaves the arm, downstream of the weir, never the standpipe.
+ * UPC standpipe is 18" to 30" above the weir. The trap letters are Charlotte part 706 X.
+ */
+function washerStub(project: Project, fixture: LaneFixture, drafts: Draft[]): Draft[] {
+  const size = fixture.drainSize;
+  const trap = catalogTrap(size, project.material);
+  const span = trap?.inletToOutletFace ?? 6.6;
+  const down = trap?.inletToBottom ?? 4.75;
+  const back = trap?.outletToBottom ?? 2.25;
+  const flood = fixture.floodRimIn;
+  const stand = 24;
+  const weirY = flood - stand;
+  const bottomY = weirY - down;
+  const outletY = weirY - (down - back);
+  const face = project.wall.faceIn + wallThickness(project.wall);
+  const cavity = cavityCenterZ(project, size);
+  const radius = PIPE_OD[size] / 2;
+  let roomZ = face + radius + 0.25;
+  if (Math.abs(roomZ - cavity) < 4.5) roomZ = cavity + Math.sign(roomZ - cavity || 1) * 4.5;
+  const minArm = Math.max(UPC_TRAP_ARM.minIn[size] ?? 4, 4);
+  const under = drafts.find((point) => point.level === "joist" || point.y < project.floor.topIn + 0.4);
+  const sign = Math.sign((under?.x ?? drafts[0].x) - fixture.at.x) || 1;
+  const studs = studCenters(project.wall);
+  // The standpipe, the trap outlet, and the drop are vertical. Each needs 1" to the stud face.
+  // A 2" trap plus that clearance is wider than one 16" bay, so the drop may sit in the next bay.
+  const clear = 0.75 + radius + 1;
+  const clearOf = (at: number) => at > 4 && at < 150 && studs.every((center) => Math.abs(center - at) >= clear);
+  let standX = fixture.at.x;
+  let arm = minArm;
+  let placed = false;
+  for (let delta = 0; delta <= 20 && !placed; delta += 0.5) {
+    for (const dir of [0, -1, 1]) {
+      if (delta === 0 && dir !== 0) continue;
+      const tryX = fixture.at.x + dir * delta;
+      const outlet = tryX + sign * span;
+      if (!clearOf(tryX) || !clearOf(outlet)) continue;
+      for (let extra = minArm; extra <= 36; extra += 0.5) {
+        const armX = outlet + sign * extra;
+        if (!clearOf(armX)) continue;
+        standX = tryX;
+        arm = extra;
+        placed = true;
+        break;
+      }
+      if (placed) break;
+    }
+  }
+  const armY = outletY - (0.25 * arm) / 12;
+  const head: Draft[] = [
+    { x: standX, y: flood, z: roomZ, level: "room", hole: false },
+    { x: standX, y: flood, z: cavity, level: "wall", hole: false },
+    { x: standX, y: weirY, z: cavity, level: "wall", hole: false },
+    { x: standX, y: bottomY, z: cavity, level: "wall", hole: false },
+    { x: standX + sign * span, y: bottomY, z: cavity, level: "wall", hole: false },
+    { x: standX + sign * span, y: outletY, z: cavity, level: "wall", hole: false },
+    { x: standX + sign * (span + arm), y: armY, z: cavity, level: "wall", hole: false },
+  ];
+  const tee = head[head.length - 1];
+  const joist = drafts.filter((point) => point.level === "joist" || point.y < project.floor.topIn + 0.4);
+  const join = joist[0];
+  if (!join) return [...head, ...drafts];
+  const plan = Math.hypot(join.x - tee.x, join.z - cavity);
+  const dropY = Math.min(tee.y - 4, join.y + (0.25 * plan) / 12);
+  head.push({ x: tee.x, y: dropY, z: cavity, level: "wall", hole: false });
+  return [...head, ...joist];
 }
 
 /**
@@ -972,27 +1040,27 @@ function assignJoist(project: Project, drafts: Draft[], tieY: number, size: Nomi
     fromEnd[i] = fromEnd[i + 1] + Math.hypot(chain[i + 1].x - chain[i].x, chain[i + 1].z - chain[i].z);
   }
   const holes = holePins(project, chain, size, fromEnd);
-  const fits = (slope: number) => holes.every((hole) => Math.abs(tieY + (slope * hole.dist) / 12 - hole.y) <= 0.5 + 1e-3);
+  const hits = (slope: number) => holes.filter((hole) => Math.abs(tieY + (slope * hole.dist) / 12 - hole.y) <= 0.5 + 1e-3).length;
   let slope = 0.25;
-  if (!fits(slope)) {
-    let found = false;
+  let best = hits(slope);
+  // A hole added on the same level line can sit outside a quarter-inch grade.
+  // Keep the steepest grade that still threads the most holes, down to 1/5 in/ft.
+  if (best < holes.length) {
     for (let candidate = 0.245; candidate >= 0.199; candidate -= 0.005) {
-      if (fits(candidate)) {
-        slope = Math.round(candidate * 1000) / 1000;
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      // The holes cannot be held at a legal slope. Bore new and keep 1/4 in/ft.
-      // Drawing 1/5 in/ft misses the holes and fails the slope rule either way.
-      for (let i = 0; i < chain.length; i++) chain[i].y = tieY + (0.25 * fromEnd[i]) / 12;
-      return {
-        broken: holes[0] ? `${holes[0].id} (the pipe cannot stay in the hole and hold 1/4 in/ft)` : "tie to main",
-      };
+      const count = hits(candidate);
+      if (count <= best) continue;
+      best = count;
+      slope = Math.round(candidate * 1000) / 1000;
     }
   }
+  if (best === 0 && holes.length) {
+    for (let i = 0; i < chain.length; i++) chain[i].y = tieY + (0.25 * fromEnd[i]) / 12;
+    return { broken: `${holes[0].id} (the pipe cannot stay in the hole and hold 1/4 in/ft)` };
+  }
   for (let i = 0; i < chain.length; i++) chain[i].y = tieY + (slope * fromEnd[i]) / 12;
+  if (best < holes.length) {
+    return { broken: `${holes[0].id} (the pipe cannot stay in the hole and hold 1/4 in/ft)` };
+  }
   return {};
 }
 
@@ -1146,6 +1214,132 @@ function clean(points: Vec3[]): Vec3[] {
   return out;
 }
 
+/** Index of the trap's low point: a drop of more than an inch that the pipe climbs back out of. */
+function trapBottomIndex(points: Vec3[]): number {
+  for (let i = 1; i < points.length - 1; i++) {
+    if (points[i].y < points[i - 1].y - 1.05 && points.slice(i + 1, i + 5).some((point) => point.y > points[i].y + 1.05)) return i;
+  }
+  return -1;
+}
+
+/**
+ * The trap weir sits one catalog inlet-to-bottom above the U.
+ * Legalize drops the collinear vertex, so the weir is a station on the standpipe, not a corner.
+ */
+function trapWeir(points: Vec3[]): Vec3 {
+  const bottom = trapBottomIndex(points);
+  if (bottom < 0) return points[0];
+  const inlet = points[bottom - 1];
+  const weirY = Math.min(inlet.y - 1, points[bottom].y + 4.75);
+  return { x: points[bottom].x, y: weirY, z: points[bottom].z };
+}
+
+/** Where the vent leaves: the downstream end of the trap arm, before the drain drops. */
+function trapTakeoff(points: Vec3[]): Vec3 {
+  const bottom = trapBottomIndex(points);
+  if (bottom < 0) return points[0];
+  let i = bottom;
+  while (i + 1 < points.length && points[i + 1].y <= points[bottom].y + 0.35) i++;
+  while (
+    i + 1 < points.length &&
+    points[i + 1].y > points[i].y + 0.6 &&
+    Math.hypot(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z) < 0.8
+  ) {
+    i++;
+  }
+  let tee = points[i];
+  for (let j = i; j < points.length; j++) {
+    if (points[j].y < tee.y - 1.2) break;
+    tee = points[j];
+  }
+  return tee;
+}
+
+function highTee(points: Vec3[], outletY: number): Vec3 {
+  let tee = points[0];
+  for (const point of points) {
+    if (point.y < outletY - 1.2) break;
+    tee = point;
+  }
+  return tee;
+}
+
+/** A vertex on the P-trap U, or the inlet and outlet that form it. Legalize must not straighten that dip. */
+function holdsTrap(points: Vec3[], index: number): boolean {
+  const lo = Math.max(1, index - 2);
+  const hi = Math.min(points.length - 1, index + 2);
+  for (let k = lo; k < hi; k++) {
+    if (points[k].y < points[k - 1].y - 1.05 && points.slice(k + 1, k + 4).some((point) => point.y > points[k].y + 1.05)) return true;
+  }
+  return false;
+}
+
+/** Wall horizontals of a foot or more hold 1/4 in/ft. The joist chain and the trap U stay as the router set them. */
+function enforceWallSlope(points: Vec3[]): void {
+  for (let i = points.length - 2; i >= 1; i--) {
+    if (holdsTrap(points, i) || holdsTrap(points, i + 1)) continue;
+    const a = points[i];
+    const b = points[i + 1];
+    if (Math.min(a.y, b.y) < 1) continue;
+    const plan = Math.hypot(b.x - a.x, b.z - a.z);
+    if (plan < 12) continue;
+    const need = b.y + (0.25 * plan) / 12;
+    if (a.y + 1e-4 < need) a.y = need;
+  }
+}
+
+/**
+ * A turn inside a fitting's center-to-end of a stud is bored at the hub, and a 2" hub
+ * does not fit a 3.5" stud once the hole is off center. Slide the turn along the run
+ * so the stud sees the barrel.
+ */
+function pullHubsOffStuds(project: Project, points: Vec3[], size: Nominal): void {
+  const studs = studCenters(project.wall);
+  if (studs.length < 1 || points.length < 3) return;
+  const sweep = sizeRow("long-sweep", String(size), project.material)?.centerToEnd ?? 3.25;
+  const tee = sizeRow("san-tee", String(size), project.material);
+  const reach = Math.max(sweep, tee?.run ?? 0, tee?.branch ?? 0) + 0.45;
+  const radius = PIPE_OD[size] / 2;
+  const need = 0.75 + radius + 1;
+  for (let i = 1; i < points.length - 1; i++) {
+    if (holdsTrap(points, i)) continue;
+    if (points[i].y < 2) continue;
+    const angle = deflection(points[i - 1], points[i], points[i + 1]);
+    if (angle < 34) continue;
+    const turn = points[i];
+    // Sliding x on a leg that changes z makes a diagonal. Leave those corners where the stub put them.
+    if (Math.abs(points[i - 1].z - turn.z) > 0.4 || Math.abs(points[i + 1].z - turn.z) > 0.4) continue;
+    const stud = studs.find((center) => Math.abs(turn.x - center) < need);
+    if (stud === undefined) continue;
+    const neighbors = [points[i - 1], points[i + 1]];
+    const left = Math.min(neighbors[0].x, neighbors[1].x);
+    const right = Math.max(neighbors[0].x, neighbors[1].x);
+    if (right - left < need) continue;
+    const dir = turn.x >= stud ? 1 : -1;
+    let next = stud + dir * Math.max(reach, need);
+    if (next <= left + 0.8 || next >= right - 0.8) next = dir > 0 ? left + Math.max(need, 1) : right - Math.max(need, 1);
+    if (next <= left + 0.5 || next >= right - 0.5) continue;
+    if (Math.abs(next - stud) + 0.05 < need) continue;
+    const partner = neighbors.findIndex((point) => Math.abs(point.x - turn.x) < 0.3 && Math.abs(point.z - turn.z) < 0.3);
+    const saved = points[i];
+    const savedPartner = partner >= 0 ? { ...neighbors[partner] } : undefined;
+    points[i] = v(next, turn.y, turn.z);
+    if (partner >= 0) {
+      const at = i - 1 + partner * 2;
+      points[at] = v(next, points[at].y, points[at].z);
+    }
+    const diagonal =
+      classifySegment(points[i - 1], points[i]) === "diagonal" || classifySegment(points[i], points[i + 1]) === "diagonal";
+    if (diagonal) {
+      points[i] = saved;
+      if (partner >= 0 && savedPartner) {
+        const at = i - 1 + partner * 2;
+        points[at] = v(savedPartner.x, savedPartner.y, savedPartner.z);
+      }
+    }
+  }
+}
+
 function toRun(placed: Placed): RunSpec {
   const end = placed.points[placed.points.length - 1];
   return {
@@ -1154,7 +1348,7 @@ function toRun(placed: Placed): RunSpec {
     service: placed.service,
     size: placed.size,
     points: placed.points,
-    armFrom: placed.service === "drain" && !placed.id.endsWith("-arm") ? placed.points[0] : undefined,
+    armFrom: placed.service === "drain" && !placed.id.endsWith("-arm") ? trapWeir(placed.points) : undefined,
     search: {
       mode: placed.service === "vent" ? "vent-to-stack" : "drain-to-stack",
       from: placed.points[0],
@@ -1281,6 +1475,7 @@ function lengthenShort(points: Vec3[]): Vec3[] {
     const lbc = dist(b, c);
     const angle = deflection(a, b, c);
     if (angle < 34 || angle > 112) continue;
+    if (holdsTrap(out, i)) continue;
     if (lab >= 3.25 && lbc >= 3.25) continue;
     if (lbc < 3.25 && lab - (3.5 - lbc) >= 3.25) {
       const need = 3.5 - lbc;
@@ -1302,6 +1497,10 @@ function dropShortLegs(points: Vec3[]): Vec3[] {
       const a = next[next.length - 1];
       const b = current[i];
       const c = current[i + 1];
+      if (holdsTrap(current, i)) {
+        next.push(b);
+        continue;
+      }
       if ((dist(a, b) < 3.25 || dist(b, c) < 3.25) && dist(a, c) >= 3.25 && classifySegment(a, c) !== "diagonal" && deflection(a, b, c) < 100) {
         changed = true;
         continue;

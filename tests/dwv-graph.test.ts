@@ -6,6 +6,7 @@ import { buildDwvGraph, buildTree, type DwvGraph, type DwvTree } from "../src/dw
 import { wallVariants } from "../src/dwv/variants";
 import { RULE_CATALOG, evaluateDwv } from "../src/dwv/rules";
 import { buildJobProject, type JobInput } from "../src/job";
+import { pointAlong } from "../src/route";
 import { evaluateRules } from "../src/rules";
 
 function job(router: "lane" | "classic"): JobInput {
@@ -123,6 +124,35 @@ describe("DWV graph", () => {
       expect(tree?.children.map((child) => child.name)).toEqual(["Drain", "Vent"]);
       expect(depthOf(tree)).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it("puts the washer vent downstream of a real P-trap and names the fittings", () => {
+    const { project, analysis, report } = routed("lane");
+    const washer = project.runs.find((run) => run.id === "fixture-3-drain");
+    const vent = project.runs.find((run) => run.id === "fixture-3-vent");
+    expect(washer).toBeTruthy();
+    expect(vent).toBeTruthy();
+    const top = washer!.points[0].y;
+    const weir = washer!.armFrom?.y ?? 0;
+    expect(top - weir).toBeGreaterThanOrEqual(18);
+    expect(top - weir).toBeLessThanOrEqual(30);
+    const trap = analysis.built.find((run) => run.spec.id === "fixture-3-drain")?.fittings.find((item) => item.kind === "p-trap");
+    expect(trap).toBeTruthy();
+    const takeoff = vent!.points[0];
+    expect(takeoff.y).toBeLessThan(weir);
+    expect(pointAlong(washer!.points, takeoff)).toBeGreaterThan(pointAlong(washer!.points, washer!.armFrom!));
+    const order = report.hits.find((hit) => hit.ruleId === "dwv.vent-downstream" && /washer/i.test(hit.explanation));
+    expect(order?.status).toBe("pass");
+    const names = analysis.built
+      .filter((run) => run.spec.service === "drain" && run.spec.id !== "main-drain")
+      .flatMap((run) => run.fittings.map((fitting) => fitting.catalogId));
+    expect(names).not.toContain("vent-ell");
+    const graph = buildDwvGraph(project, analysis);
+    const labels = graph.nodes.filter((node) => node.kind === "fitting").map((node) => node.fitting);
+    expect(labels).toContain("P-trap");
+    expect(labels.some((label) => label === "long-sweep 90" || label === "san-tee" || label === "1/8 bend" || label === "combo")).toBe(true);
+    expect(labels).not.toContain("90");
+    expect(labels).not.toContain("45");
   });
 
   it("offers three legal lane alternatives with different ties", () => {

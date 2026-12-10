@@ -429,20 +429,31 @@ function fittingRules(project: Project, analysis: Pick<Analysis, "built">): Rule
       } else if (fitting.catalogId.startsWith("san-tee") && fitting.dirClass !== "H-V") {
         explanation =
           "A sanitary tee is for a horizontal branch into a vertical barrel. It is the wrong pattern when both pipes are horizontal, or when a vertical pipe turns onto a horizontal drain.";
+      } else if (fitting.catalogId === "vent-ell") {
+        explanation = "A short-pattern vent ell is a vent fitting. A drain uses a long-sweep, a combo, a wye, or a short sweep where the turn is horizontal into vertical.";
+        status = "fail";
+      } else if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "H-V") {
+        explanation =
+          fitting.note ||
+          "A medium-radius short sweep (Charlotte part 300) turns a horizontal drain down into a vertical. It is not a vent 90 and it is not laid flat.";
+        status = "pass";
       } else if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "H-H") {
         explanation = fitting.note
           ? fitting.note
           : "A single 90 on a horizontal drain is not the pattern the UPC names for horizontal-to-horizontal flow. Use a wye, a combo, a long-sweep quarter bend, or two smaller bends.";
+        status = "fail";
+      } else if (fitting.catalogId === "quarter-bend" && fitting.dirClass === "V-H") {
+        explanation = "A short sweep does not turn a vertical drain onto a horizontal. That turn is a long-sweep, two eighth bends, or a combo.";
         status = "fail";
       } else if (fitting.catalogId === "long-sweep" && fitting.dirClass === "H-H") {
         explanation =
           fitting.note ||
           "UPC 706.4 allows another fitting of equivalent sweep. A long-sweep quarter bend is that fitting for a horizontal 90.";
         status = fitting.illegal ? "fail" : "pass";
-      } else if (fitting.catalogId === "long-sweep" && fitting.dirClass === "V-H" && project.profile === "upc-wa") {
+      } else if (fitting.catalogId === "long-sweep" && fitting.dirClass === "V-H") {
         explanation =
-          "Vertical into horizontal is written as a wye or a combo, or another fitting of equivalent sweep that the authority accepts. A long-sweep quarter bend is the usual stack base, but it is not named in that sentence, so this stays a warning.";
-        status = "warn";
+          "Vertical into horizontal uses a long-sweep quarter bend, two eighth bends, or a wye plus an eighth bend. The long-sweep is the elbow.";
+        status = fitting.illegal ? "fail" : "pass";
       } else if (fitting.catalogId === "closet-bend") {
         explanation = "The closet bend is the fixture fitting that turns the water closet down into the branch.";
         status = "pass";
@@ -605,7 +616,7 @@ function ventRules(project: Project, analysis: Pick<Analysis, "built">): RuleHit
       }),
     );
     if (lowHorizontal) {
-      const usesVentEll = run.fittings.some((fitting) => fitting.catalogId === "vent-ell");
+      const usesVentEll = run.fittings.some((fitting) => fitting.catalogId === "vent-ell" && fitting.at.y < rim - 0.1);
       hits.push(
         hit({
           ruleId: "dwv.vent-rise",

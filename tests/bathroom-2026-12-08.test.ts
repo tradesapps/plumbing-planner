@@ -64,8 +64,10 @@ describe("Thomas bathroom 2026-12-08", () => {
     expect(hole("hole-3")).toMatchObject({ index: 5, diameterIn: 2.5 });
     expect(hole("hole-4")).toMatchObject({ index: 4, diameterIn: 2.5 });
     expect(hole("hole-4")?.center.x).toBeCloseTo(59, 3);
-    expect(hole("hole-4")?.center.z).toBeCloseTo(67, 3);
-    expect(hole("hole-4")?.center.y).toBeCloseTo(project.floor.topIn - 5.132, 2);
+    expect(hole("hole-4")?.center.z).toBeCloseTo(hole("hole-3")!.center.z, 3);
+    expect(hole("hole-4")?.center.y).toBeCloseTo(hole("hole-3")!.center.y, 2);
+    expect(hole("hole-4")?.center.z).toBeCloseTo(30, 3);
+    expect(hole("hole-4")?.diameterIn).toBe(hole("hole-3")?.diameterIn);
     expect(hole("hole-1")?.center.z).toBeCloseTo(30, 3);
     expect(hole("hole-1")?.center.y).toBeCloseTo(project.floor.topIn - 4.5, 2);
     const fit = hole("hole-2")!.center;

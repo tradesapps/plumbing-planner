@@ -440,6 +440,7 @@ export interface FittingUse {
     | "long-sweep"
     | "eighth-bend"
     | "sixteenth-bend"
+    | "vent-ell"
     | "sanitary-tee"
     | "wye"
     | "combo"

@@ -21,7 +21,7 @@ export interface DwvNode {
   a?: Vec3;
   b?: Vec3;
   at?: Vec3;
-  /** san-tee, wye, combo, 45, 90, coupling, trap, flange, closet-bend, cleanout. */
+  /** san-tee, wye, combo, 1/8 bend, long-sweep 90, short sweep, vent 90, P-trap, flange, closet-bend, cleanout. */
   fitting?: string;
   dirClass?: string;
   /** bottom-plate, top-plate, stud, joist, subfloor. */
@@ -67,19 +67,35 @@ export function orientationOf(a: Vec3, b: Vec3): PipeOrientation {
 }
 
 function fittingName(catalogId: string, kind?: string): string {
-  const id = kind ?? catalogId;
+  const id = kind && kind !== "elbow" && kind !== "branch" ? kind : catalogId;
   if (id.includes("san")) return "san-tee";
   if (id.includes("combo")) return "combo";
   if (id.includes("wye")) return "wye";
-  if (id.includes("eighth") || id.includes("45")) return "45";
-  if (id.includes("quarter") || id.includes("long-sweep") || id === "90") return "90";
-  if (id.includes("sixteenth") || id.includes("22")) return "22.5";
-  if (id.includes("trap")) return "trap";
+  if (id.includes("eighth") || id === "45") return "1/8 bend";
+  if (id.includes("vent-ell") || id.includes("vent ell")) return "vent 90";
+  if (id.includes("long-sweep")) return "long-sweep 90";
+  if (id.includes("quarter") || id === "90") return "short sweep";
+  if (id.includes("sixteenth") || id.includes("22")) return "1/16 bend";
+  if (id.includes("trap")) return "P-trap";
   if (id.includes("flange")) return "flange";
   if (id.includes("closet")) return "closet-bend";
   if (id.includes("coupling") || id.includes("hub") || id.includes("bushing") || id.includes("reducer")) return "coupling";
   if (id.includes("cleanout")) return "cleanout";
   return id;
+}
+
+function collinearRun(a: Vec3, b: Vec3, c: Vec3, d: Vec3): boolean {
+  if (Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z) > 0.4) return false;
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const abz = b.z - a.z;
+  const cdx = d.x - c.x;
+  const cdy = d.y - c.y;
+  const cdz = d.z - c.z;
+  const lab = Math.hypot(abx, aby, abz);
+  const lcd = Math.hypot(cdx, cdy, cdz);
+  if (lab < 0.15 || lcd < 0.15) return true;
+  return (abx * cdx + aby * cdy + abz * cdz) / (lab * lcd) > 0.992;
 }
 
 function near(a: Vec3, b: Vec3, limit = 2.5): boolean {
@@ -107,11 +123,31 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
   }
 
   const pipeByRun = new Map<string, string[]>();
+  const segmentNode = new Map<string, string>();
   for (const built of analysis.built) {
     const run = built.spec;
     const role: DwvRole = run.service;
     const ids: string[] = [];
-    built.segments.forEach((segment, index) => {
+    let prevNode: DwvNode | undefined;
+    for (const segment of built.segments) {
+      const fitting = prevNode
+        ? built.fittings.find((item) => near(item.at, segment.a, 1.6) && item.catalogId !== "existing-hole")
+        : undefined;
+      if (
+        prevNode?.a &&
+        prevNode.b &&
+        !fitting &&
+        collinearRun(prevNode.a, prevNode.b, segment.a, segment.b)
+      ) {
+        prevNode.b = segment.b;
+        const plan = Math.hypot(prevNode.b.x - prevNode.a.x, prevNode.b.z - prevNode.a.z);
+        const drop = prevNode.a.y - prevNode.b.y;
+        prevNode.lengthIn = Math.hypot(prevNode.b.x - prevNode.a.x, prevNode.b.y - prevNode.a.y, prevNode.b.z - prevNode.a.z);
+        prevNode.slopeInPerFt = plan > 0.5 ? (drop / plan) * 12 : undefined;
+        prevNode.orientation = orientationOf(prevNode.a, prevNode.b);
+        segmentNode.set(segment.id, prevNode.id);
+        continue;
+      }
       const plan = Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z);
       const drop = segment.a.y - segment.b.y;
       const node: DwvNode = {
@@ -129,31 +165,32 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
       };
       nodes.push(node);
       ids.push(segment.id);
-      const previous = ids[index - 1];
-      if (!previous) return;
-      const joint = segment.a;
-      const fitting = built.fittings.find((item) => near(item.at, joint, 1.6) && item.catalogId !== "existing-hole");
-      if (fitting && !nodes.some((item) => item.id === fitting.id)) {
-        nodes.push({
-          id: fitting.id,
-          kind: "fitting",
-          role,
-          name: fittingName(fitting.catalogId, fitting.kind),
-          runId: run.id,
-          fitting: fittingName(fitting.catalogId, fitting.kind),
-          dirClass: fitting.dirClass,
-          at: fitting.at,
-          size: run.size,
-        });
-        link(previous, fitting.id, role);
-        link(fitting.id, segment.id, role);
-      } else if (fitting) {
-        link(previous, fitting.id, role);
-        link(fitting.id, segment.id, role);
-      } else {
-        link(previous, segment.id, role);
+      segmentNode.set(segment.id, segment.id);
+      if (prevNode) {
+        const label = fitting ? fittingName(fitting.catalogId, fitting.kind) : "";
+        if (fitting && !nodes.some((item) => item.id === fitting.id)) {
+          nodes.push({
+            id: fitting.id,
+            kind: "fitting",
+            role,
+            name: label,
+            runId: run.id,
+            fitting: label,
+            dirClass: fitting.dirClass,
+            at: fitting.at,
+            size: run.size,
+          });
+          link(prevNode.id, fitting.id, role);
+          link(fitting.id, segment.id, role);
+        } else if (fitting) {
+          link(prevNode.id, fitting.id, role);
+          link(fitting.id, segment.id, role);
+        } else {
+          link(prevNode.id, segment.id, role);
+        }
       }
-    });
+      prevNode = node;
+    }
     for (const fitting of built.fittings) {
       if (fitting.catalogId === "existing-hole" || nodes.some((item) => item.id === fitting.id)) continue;
       nodes.push({
@@ -200,7 +237,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
       at: hole.center,
       size: hole.size,
     });
-    if (hole.segmentId) link(hole.segmentId, id, hole.service);
+    if (hole.segmentId) link(segmentNode.get(hole.segmentId) ?? hole.segmentId, id, hole.service);
     if (member === "top-plate" && run?.service === "vent") link(id, "terminal", "vent");
   }
 
@@ -219,7 +256,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
         (segment) => near(segment.a, last, 3) || near(segment.b, last, 3) || pointNearSegment(last, segment.a, segment.b, 2.2),
       );
       if (host?.spec.id === "main-drain") link(lastId, "main", "drain");
-      else if (hostPipe) link(lastId, hostPipe.id, "drain");
+      else if (hostPipe) link(lastId, segmentNode.get(hostPipe.id) ?? hostPipe.id, "drain");
     }
     if (run.service === "vent" && run.id !== "air-stack") {
       const onStack = stackRun?.points.some((point) => near(point, last, 3.5)) || (stackRun && pointNearPolyline(last, stackRun.points, 2.2));
@@ -230,7 +267,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
           return other.segments.some((segment) => pointNearSegment(last, segment.a, segment.b, 2.2));
         });
         const hostPipe = host?.segments.find((segment) => pointNearSegment(last, segment.a, segment.b, 2.2));
-        if (hostPipe) link(lastId, hostPipe.id, "vent");
+        if (hostPipe) link(lastId, segmentNode.get(hostPipe.id) ?? hostPipe.id, "vent");
       }
     }
   }
@@ -247,7 +284,7 @@ export function buildDwvGraph(project: Project, analysis: Pick<Analysis, "built"
       at: project.runs.find((run) => run.id === fixture.drainRunId)?.points[0],
     });
     const drainPipes = pipeByRun.get(fixture.drainRunId) ?? [];
-    const trap = nodes.find((node) => node.runId === fixture.drainRunId && (node.fitting === "trap" || node.fitting === "flange" || node.fitting === "closet-bend"));
+    const trap = nodes.find((node) => node.runId === fixture.drainRunId && isTrapFitting(node.fitting));
     if (trap) link(id, trap.id, "drain");
     else if (drainPipes[0]) link(id, drainPipes[0], "drain");
     const ventPipes = fixture.ventRunId ? (pipeByRun.get(fixture.ventRunId) ?? []) : [];
@@ -512,10 +549,25 @@ function closestPipe(pipes: DwvNode[], from: DwvNode): DwvNode | undefined {
 
 function teeTitle(branch: DwvTree, role: DwvRole, pipe: DwvNode): string {
   const fixture = findFixture(branch);
+  const fitting = findKind(branch, "fitting");
   const y = pipe.a?.y ?? pipe.b?.y ?? pipe.at?.y;
-  const kind = role === "vent" ? "san-tee" : "wye";
+  const named = fitting?.name.replace(/,.*$/, "").trim();
+  const kind = named && named !== fixture?.name ? named : role === "vent" ? "san-tee" : "combo";
   const who = fixture ? `${fixture.name} tie` : "branch";
   return `${kind} (${who}${y !== undefined ? `, ${Math.round(y)}"` : ""})`;
+}
+
+function isTrapFitting(fitting: string | undefined): boolean {
+  return fitting === "P-trap" || fitting === "trap" || fitting === "flange" || fitting === "closet-bend";
+}
+
+function findKind(tree: DwvTree, kind: DwvTree["kind"]): DwvTree | undefined {
+  if (tree.kind === kind) return tree;
+  for (const child of tree.children) {
+    const found = findKind(child, kind);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function findFixture(tree: DwvTree): DwvTree | undefined {

@@ -1,5 +1,6 @@
 import { wallTopIn } from "../framing";
-import { dfuFor, evaluateRules, UPC_703_2 } from "../rules";
+import { pointAlong } from "../route";
+import { dfuFor, evaluateRules, UPC_703_2, UPC_TRAP_ARM } from "../rules";
 import type { Analysis, FixtureSpec, Nominal, Project, RuleHit } from "../types";
 import { collisionHits } from "./collide";
 import { buildDwvGraph, reaches, type DwvGraph, type GraphHit } from "./graph";
@@ -28,6 +29,7 @@ export const RULE_CATALOG: { id: string; title: string; classic: boolean; sectio
   { id: "dwv.floor-only-main", title: "Underfloor drains", classic: false, section: "Input" },
   { id: "dwv.one-stack", title: "One stack through the top plate", classic: false, section: "Layout" },
   { id: "dwv.vent-takeoff", title: "Dry vent takeoff", classic: false, section: "UPC 905.2 / 905.3" },
+  { id: "dwv.vent-downstream", title: "Vent downstream of the trap", classic: false, section: "UPC 1002.2" },
   { id: "dwv.wet-vent", title: "Wet vent DFU and size", classic: false, section: "UPC 908" },
   { id: "dwv.holes-before-bores", title: "Existing holes before new bores", classic: false, section: "Layout" },
   { id: "dwv.collision", title: "Clearance", classic: false, section: "Clearance" },
@@ -48,6 +50,7 @@ export function evaluateDwv(project: Project, analysis: Analysis): DwvReport {
     ...floorDrains(project, graph),
     ...oneStack(project, graph),
     ...ventTakeoff(project, graph),
+    ...ventDownstream(project, graph),
     ...wetVent(project, graph),
     ...holesFirst(project, graph),
     ...collisionHits(project, analysis, graph),
@@ -80,7 +83,11 @@ function fixturePath(project: Project, graph: DwvGraph): GraphHit[] {
     const drainRun = project.runs.find((run) => run.id === fixture.drainRunId);
     const outlet = drainRun?.points[0];
     const trap =
-      graph.nodes.some((node) => node.runId === fixture.drainRunId && (node.fitting === "trap" || node.fitting === "flange" || node.fitting === "closet-bend")) ||
+      graph.nodes.some(
+        (node) =>
+          node.runId === fixture.drainRunId &&
+          (node.fitting === "P-trap" || node.fitting === "trap" || node.fitting === "flange" || node.fitting === "closet-bend"),
+      ) ||
       drainRun?.omitTrap === true ||
       Boolean(outlet);
     const missing: string[] = [];
@@ -114,16 +121,33 @@ function floorDrains(project: Project, graph: DwvGraph): GraphHit[] {
   const main = project.runs.find((run) => run.id === "main-drain");
   const mainX = main?.points[0]?.x;
   const floor = project.floor.topIn;
-  const bad = graph.nodes.filter((node) => {
-    if (node.kind !== "pipe" || node.role !== "drain" || node.runId === "main-drain") return false;
-    if (!node.a || !node.b || mainX === undefined) return false;
-    if (Math.max(node.a.y, node.b.y) > floor + 0.4) return false;
-    const dx = Math.abs(node.b.x - node.a.x);
-    const dz = Math.abs(node.b.z - node.a.z);
-    const along = dz > dx + 0.5;
-    const offMain = Math.abs((node.a.x + node.b.x) / 2 - mainX) > 2.5;
-    return along && offMain && (node.lengthIn ?? 0) > SHORT_TIE_IN;
-  });
+  const bad: { name: string; length: number; nodeId: string }[] = [];
+  // The tree merges collinear pieces into one pipe. The limit is on each routed piece, the same way the lane test reads the polyline.
+  for (const run of project.runs) {
+    if (run.service !== "drain" || run.id === "main-drain" || mainX === undefined) continue;
+    for (let i = 1; i < run.points.length; i++) {
+      const a = run.points[i - 1];
+      const b = run.points[i];
+      if (Math.max(a.y, b.y) > floor + 0.4) continue;
+      const dx = Math.abs(b.x - a.x);
+      const dz = Math.abs(b.z - a.z);
+      // A 45 toward the main changes x and z together. Along the joists means the run stays off the main's x.
+      const along = dz > dx + 0.5 && dx < 2;
+      const offMain = Math.abs((a.x + b.x) / 2 - mainX) > 2.5;
+      const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+      if (!along || !offMain || length <= SHORT_TIE_IN) continue;
+      const node = graph.nodes.find(
+        (item) =>
+          item.kind === "pipe" &&
+          item.runId === run.id &&
+          item.a &&
+          item.b &&
+          Math.min(item.a.z, item.b.z) - 0.5 <= Math.min(a.z, b.z) &&
+          Math.max(item.a.z, item.b.z) + 0.5 >= Math.max(a.z, b.z),
+      );
+      bad.push({ name: node?.name ?? run.name, length, nodeId: node?.id ?? run.id });
+    }
+  }
   if (!bad.length) {
     return [
       hit({
@@ -137,15 +161,15 @@ function floorDrains(project: Project, graph: DwvGraph): GraphHit[] {
       }),
     ];
   }
-  return bad.map((node) =>
+  return bad.map((item) =>
     hit({
       ruleId: "dwv.floor-only-main",
       title: "Underfloor drains",
       status: "red",
       classic: false,
       section: "Input",
-      explanation: `${node.name} runs ${node.lengthIn?.toFixed(1)}" along the joists under the floor, off the 3" main. The input only defines that main. A fixture tie along the joists stays within ${SHORT_TIE_IN}".`,
-      nodeIds: [node.id],
+      explanation: `${item.name} runs ${item.length.toFixed(1)}" along the joists under the floor, off the 3" main. The input only defines that main. A fixture tie along the joists stays within ${SHORT_TIE_IN}".`,
+      nodeIds: [item.nodeId],
     }),
   );
 }
@@ -261,6 +285,50 @@ function pointSegmentDistance(p: { x: number; y: number; z: number }, a: { x: nu
   const len2 = abx * abx + aby * aby + abz * abz;
   const t = len2 < 1e-8 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / len2));
   return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t), p.z - (a.z + abz * t));
+}
+
+/** Every fixture: the vent leaves the trap arm, downstream of the weir, inside the Table 1002.2 band. */
+function ventDownstream(project: Project, graph: DwvGraph): GraphHit[] {
+  return project.fixtures.map((fixture) => {
+    const drain = project.runs.find((run) => run.id === fixture.drainRunId);
+    const nodeId = graph.nodes.find((node) => node.fixtureId === fixture.id)?.id ?? `fix:${fixture.id}`;
+    const size = drain?.size ?? 2;
+    const min = fixture.kind === "water-closet" ? 0 : UPC_TRAP_ARM.minIn[size];
+    const max = fixture.kind === "water-closet" ? UPC_TRAP_ARM.waterClosetMaxIn : UPC_TRAP_ARM.maxIn[size];
+    if (!drain || drain.points.length < 2 || !fixture.ventTie) {
+      return hit({
+        ruleId: "dwv.vent-downstream",
+        title: "Vent downstream of the trap",
+        status: "red",
+        classic: false,
+        section: "UPC 1002.2",
+        explanation: `${fixture.name} has no trap arm to take a vent from.`,
+        nodeIds: [nodeId],
+      });
+    }
+    const weirAt = pointAlong(drain.points, drain.armFrom ?? drain.points[0]);
+    const takeoffAt = pointAlong(drain.points, fixture.ventTie);
+    const developed = takeoffAt - weirAt;
+    const downstream = developed >= -0.3;
+    const wet = wetHost(project, fixture);
+    const inBand = wet || (developed + 0.2 >= min && developed <= max + 0.5);
+    const ok = downstream && inBand;
+    return hit({
+      ruleId: "dwv.vent-downstream",
+      title: "Vent downstream of the trap",
+      status: ok ? "pass" : "red",
+      classic: false,
+      section: "UPC 1002.2",
+      explanation: !downstream
+        ? `${fixture.name} vent leaves upstream of the trap weir. The takeoff has to sit on the trap arm, after the trap.`
+        : !inBand
+          ? `${fixture.name} vent is ${developed.toFixed(1)}" from the weir, outside the ${min}" to ${max}" trap arm for ${size}".`
+          : wet
+            ? `${fixture.name} drains downstream of its trap into ${wet.name}, and that vent is the takeoff for the group.`
+            : `${fixture.name} vent leaves ${developed.toFixed(1)}" downstream of the trap weir. The ${size}" trap arm runs ${min}" to ${max}".`,
+      nodeIds: [nodeId],
+    });
+  });
 }
 
 function wetVent(project: Project, graph: DwvGraph): GraphHit[] {

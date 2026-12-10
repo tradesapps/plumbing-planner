@@ -688,7 +688,12 @@ export function steerOntoExistingHoles(project: Project): boolean {
       .filter((hole) => hole.diameterIn + 1e-6 >= need)
       .sort((a, b) => (a.center[perp] - b.center[perp]) * dir);
     if (!ahead.length) continue;
-    const threaded = threadMeasuredHoles(project, run, cut, ahead, dir, perp, axis, line, land);
+    // A hole added on the same line can make the run to the main flatter than 1/5 in/ft.
+    // Drop the downstream holes until the grade holds, so the ones that fit are still used.
+    let threaded: Vec3[] | null = null;
+    for (let count = ahead.length; count >= 1 && !threaded; count--) {
+      threaded = threadMeasuredHoles(project, run, cut, ahead.slice(0, count), dir, perp, axis, line, land);
+    }
     if (threaded) {
       run.points = threaded;
       changed = true;
