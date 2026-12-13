@@ -23,7 +23,7 @@ def distance(a,b,c,d):
             pairs.append((s,t))
     return min(sum((i+s*j-t*k)**2 for i,j,k in zip(w,u,v)) for s,t in pairs)**.5
 
-def check(job,runs,left,right):
+def check(job,runs,left,right, *, wet_span=None):
     edges=[]
     air=defaultdict(set)
     gap=100
@@ -46,6 +46,9 @@ def check(job,runs,left,right):
                 if a[2]-b[2]+1e-8<hypot(a[0]-b[0],a[1]-b[1])/48:
                     return 'slope',0
                 drains[a].add(b)
+            # Only the declared first collector segment may lead to the wet takeoff.
+            if name=="collector" and (a,b)==wet_span:
+                air[a].add(b)
             if name in ("return vent","riser","external vent","header","stack"):
                 air[a].add(b)
                 air[b].add(a)
