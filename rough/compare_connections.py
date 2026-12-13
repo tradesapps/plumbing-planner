@@ -47,7 +47,10 @@ def compare():
         base=[run(c) for c in cases()]
     rows=[]
     for case,prior in zip(cases(),base,strict=True):
-        assert all(prior[k]==json.loads(json.dumps(v)) for k,v in case.items())
+        # The in-memory baseline uses tuples, the optional JSON cache uses lists.
+        inputs={k:prior[k] for k in case}
+        if json.dumps(inputs,sort_keys=True)!=json.dumps(case,sort_keys=True):
+            raise ValueError(f"Variant inputs changed for {case['name']}")
         job=case['job'].copy()
         del job['wet_index']
         result=explore(job,ELIGIBLE)
