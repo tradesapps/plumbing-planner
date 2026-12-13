@@ -23,10 +23,12 @@ def recheck(job,solution):
     return True
 
 
-def suggested(job):
+def suggested(job, *, wall_mounted=False):
     """Only retry one moved wall input. Do not modify the fixed-input case."""
     for i in range(1,9):
         for port,(x,z,d) in enumerate(job['wall']):
+            if wall_mounted and PORTS[port][0]=='lavatory':
+                continue
             for dx in (-i/4,i/4):
                 wall=job['wall'].copy()
                 wall[port]=(x+dx,z,d)
@@ -34,7 +36,7 @@ def suggested(job):
                 plan=explore(trial,ELIGIBLE)
                 if plan['status']=='fit':
                     recheck(trial,plan)
-                    return dict(port=PORTS[port][0],dx=dx,job=trial,plan=plan)
+                    return dict(port=PORTS[port][0],dx=dx,job=trial,plan=plan,requires_approval=True)
 
 
 def compare():

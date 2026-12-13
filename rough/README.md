@@ -17,3 +17,5 @@ For 19.2 at −5 the joist center at 52.6 leaves only 0.65 inches from the fixed
 ## Provisional blocking sensitivity
 
 Run `python blocking.py`. Distances are inches from the wall. The saved drain start and the board station are independent. The earlier thomas-job-real fixture suggests a flat 1.5 by 3.5 obstruction inside the joist depth. Its 0.25 inch buffer is a modeling preference, not a verified field measurement or code rule. The December bathroom save has no such obstacle. Test a straight 3.5 OD barrel extending through the board at 1/48 slope. The far edge governs. Results report the network search before this additional clearance filter. For an earlier board, use the straight collector cases only because offsets could change local grade. Fittings and beyond-board obstructions remain unmodeled.
+
+See [the crossover study](CROSSING.md) for the separate drain and dry vent below the wall, paired offsets and conditional choices.
