@@ -2,6 +2,8 @@
 
 **It recovered the crossing in a connected model. All returned layouts failed at least one provisional check.** The [previous trial](CROSSING.md) stopped at two floor penetrations and specified which line crossed above. The new run connects both wall arms, the external shower vent, the toilet, the stack and the main in one coordinate system. The search can leave both the floor crossing and the tie stations open.
 
+![Shared drop and crossover in wall elevation and floor plan, with failed entry, offset and bore checks](findings/shared-drop.png)
+
 ## Field facts and assumptions
 
 The washer and lavatory share a 2″ drop before passing through the floor. The photographed 2″ line is a drain below a 1½″ dry vent. Keep the 2×4 fixed. The shower drains elsewhere and its vent enters this wall. No new joist holes are available.
