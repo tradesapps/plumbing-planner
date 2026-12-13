@@ -80,7 +80,7 @@ def lane_check(job, ps, size, extra):
         return 'main interference'
 
 
-def lanes(job, size, tie, rolls, extra, stub, side, direction, bends, starts):
+def lanes(job, size, tie, rolls, extra, stub, side, direction, bends, starts, *, straight=False):
     left, right = job['bay']
     r = OD[size]/2+extra
     for roll, i in product(rolls, range(10, 39)):
@@ -94,6 +94,12 @@ def lanes(job, size, tie, rolls, extra, stub, side, direction, bends, starts):
         entry = degrees(asin(unit(main(job, tie), end)[2]))
         if entry+1e-9 < degrees(asin(G/N)):
             continue
+        if straight and direction==1:
+            path=[(end[0],0,end[2]+end[1]*G),end,main(job,tie)]
+            if (dist(*path[:2])>=SWEEP[size]+FACE[45][size]+stub
+                    and not lane_check(job,path,size,extra)):
+                yield dict(size=size, bend=None, paired=False, roll=roll,
+                           entry=entry, path=path, lead=length)
         for k in range(int(left*2), int(right*2)+1):
             x0 = k/2
             if (end[0]-x0)*direction*side <= 0:

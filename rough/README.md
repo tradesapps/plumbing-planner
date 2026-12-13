@@ -1,6 +1,6 @@
 # Rough network discovery
 
-Start with [the design checkpoint](CHECKPOINT.md) for the Grok plan, application baseline, variant results, agent workflow and next experiment.
+See [the continuous wall study](WALL.md) for the confirmed shared drop, unpinned crossover, rule conflicts and next measurements. See [the design checkpoint](CHECKPOINT.md) for the Grok plan, application baseline, variant results, agent workflow and next experiment.
 
 Reconstruction from the shared discussion, independent of both production routers and the unavailable 0ce4ba0. From this directory run `python search.py`, `python -m unittest` and optionally `python draw.py` (requires Matplotlib). Python 3.10+. No changes to the application or saved job.
 

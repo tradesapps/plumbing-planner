@@ -1,6 +1,8 @@
 # Can a rules-based planner solve the built wall?
 
-**Design checkpoint · 13 December 2026 · application baseline `1963cc8` · experiment through `2488a4f`**
+**Design checkpoint · 13 December 2026 · application baseline `1963cc8` · original checkpoint through `fcdd3c5`**
+
+**Follow-up.** The owner confirmed a shared washer and lavatory drop. The [whole-wall study](WALL.md) recovers the crossover without pinning the order or tie stations. The connected examples still fail the provisional screens. The roadmap below records the earlier checkpoint.
 
 **Continue the experiment and keep both existing routers.** The search can place several graded lines in one bay and recover cases by changing upstream decisions. We have yet to demonstrate a complete route through the photographed wall that passes strict checks. The next milestone is one complete, independently checked wall, first with a small number of guiding constraints, then without them.
 
