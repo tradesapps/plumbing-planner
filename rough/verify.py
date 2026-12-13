@@ -50,7 +50,7 @@ def check(job,runs,left,right, *, wet_span=None):
             # Only the declared first collector segment may lead to the wet takeoff.
             if name=="collector" and (a,b)==wet_span:
                 air[a].add(b)
-            if name in ("return vent","riser","external vent","header","stack"):
+            if name in ("return vent","riser","external vent","header","stack","vent link"):
                 air[a].add(b)
                 air[b].add(a)
             elif name in ("branch","drop"):
