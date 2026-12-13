@@ -39,7 +39,8 @@ def check(job,runs,left,right, *, wet_span=None):
         for a,b in zip(ps,ps[1:]):
             if a==b: return 'zero length',0
             if a[0]==b[0] and a[1]==b[1]==0 and max(a[2],b[2])>0:
-                room=abs(a[0]-round(a[0]/job['stud'])*job['stud'])-.75-d/2
+                relative=a[0]-job.get('stud_origin',0)
+                room=abs(relative-round(relative/job['stud'])*job['stud'])-.75-d/2
                 if room<0: return 'stud',0
                 gap=min(gap,room)
             if name in ('collector','branch','arm','drop','floor'):

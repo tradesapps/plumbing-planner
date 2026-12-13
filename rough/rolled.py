@@ -42,11 +42,24 @@ def branch(job,y,side,angle,length,shift,turn):
     points.insert(0,(ex+shift,0,points[0][2]+G*points[0][1]))
     return points
 
+def floor_path(job):
+    """Turn the closet bend in plan, then use one graded turn onto the main."""
+    x,y,_ = job['floor']
+    dx = abs(job['outlet'][0]-x)
+    if not dx:
+        return [(x,y,0),main(job,y)]
+    # Solve the 3D dot product between two pipes at the same grade.
+    cosine = cos(radians(job['floor_turn']))*(1+G**2)-G**2
+    length = dx/sqrt(1-cosine**2)
+    end = main(job,y+length*cosine)
+    return [(x,y,0),(x,y,end[2]+length*G),end]
+
 def assemble(job,branches):
-    x,y,d = job['floor']
-    foot = main(job,y)
+    d = job['floor'][2]
+    inlet = floor_path(job)
+    foot = inlet[-1]
     ties = sorted((b[-1] for b in branches),key=lambda p:p[1])
-    runs = [('floor',d,[(x,y,0),foot]),('collector',d,[foot,*ties,job['outlet']])]
+    runs = [('floor',d,inlet),('collector',d,[foot,*ties,job['outlet']])]
     vents = [job['external']]
     for (sx,sz,od),b in zip(job['wall'],branches):
         a = b[0][0]
@@ -54,11 +67,21 @@ def assemble(job,branches):
         runs += [('arm',od,[(sx,0,sz),tap]),('drop',2.375,[tap,b[0]]),
                  ('branch',2.375,b),('riser',1.9,[tap,(a,0,60)])]
         vents.append(a)
-    start = min(vents)
     top = job['stack']
+    start = min(vents)
+    if job.get('choose_header'):
+        # A short jog puts the two parallel stack legs inside one another.
+        # Prefer direct alignment, then the shortest non-overlapping jog.
+        anchors = [a for a in vents if a==top or abs(a-top)>=2.375]
+        if anchors:
+            start = min(anchors,key=lambda a:abs(a-top))
+    stack = [(start,0,60)]
+    if start!=top:
+        stack.extend([(start,0,72),(top,0,72)])
+    stack.append((top,0,96))
     runs += [('external vent',1.9,[(vents[0],0,0),(vents[0],0,60)]),
              ('header',2.375,[(a,0,60) for a in sorted(vents)]),
-             ('stack',2.375,[(start,0,60),(start,0,72),(top,0,72),(top,0,96)])]
+             ('stack',2.375,stack)]
     return runs
 
 def bounds(job, kind, minimum=22.5):
@@ -68,7 +91,7 @@ def bounds(job, kind, minimum=22.5):
     hi = degrees(asin(min(1,headroom*sqrt(2)/(LENGTH[kind]*N))))
     return lo,hi
 
-def solve(job, angles, kind, *, allow_shift=True, minimum=22.5, prune=False, trace=None):
+def solve(job, angles, kind, *, allow_shift=True, minimum=22.5, prune=False, trace=None, first_fit=False):
     from roll_check import audit
     from limits import exclude
     from functools import lru_cache
@@ -112,6 +135,11 @@ def solve(job, angles, kind, *, allow_shift=True, minimum=22.5, prune=False, tra
                     branches = [b,w] if job['wet_index']==1 else [w,b]
                     if branches[0][0][0]>=branches[1][0][0]:
                         continue
+                    if prune and first_fit:
+                        # Both drops occupy the same vertical range in this wall.
+                        if branches[1][0][0]-branches[0][0][0]<job.get('envelope_od',2.875)-1e-7:
+                            rejected['drop overlap']+=1
+                            continue
                     runs = assemble(job,branches)
                     why,metrics = audit(job,runs,kind,minimum)
                     counts[why]+=1
@@ -125,6 +153,8 @@ def solve(job, angles, kind, *, allow_shift=True, minimum=22.5, prune=False, tra
                     if best is None or score>best['score']:
                         best=dict(score=score,wet=wet,other=other,stations=[first,last],shift=shift,
                                   runs=runs,metrics=metrics)
+                    if first_fit:
+                        return dict(prefilter=rejected,counts=counts,best=best)
     return dict(prefilter=rejected,bounds=[lo,hi],counts=counts,passing_pairs=sorted(passed),best=best,rejected=examples)
 
 if __name__=='__main__':

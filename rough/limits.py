@@ -29,6 +29,7 @@ def exclude(job,length,grade,minimum,angle,side,shift):
     if min(min(x,drop)-left,right-max(x,drop)) < radius+.75-eps:
         return 'joist'
     spacing = job['stud']
-    if abs(drop-round(drop/spacing)*spacing) < radius+.75-eps:
+    relative = drop-job.get('stud_origin',0)
+    if abs(relative-round(relative/spacing)*spacing) < radius+.75-eps:
         return 'stud'
     return None

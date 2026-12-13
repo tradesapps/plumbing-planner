@@ -22,8 +22,18 @@ def audit(job,runs,kind,minimum=22.5):
         return 'degenerate',info
     if len(branches)!=2 or len(main)!=4 or main[-1]!=job['outlet']:
         return 'ports',info
-    if get('floor')[0]!=[(*job['floor'][:2],0),main[0]] or main[0][:2]!=job['floor'][:2]:
+    inlet = get('floor')[0]
+    if (inlet[0]!=(*job['floor'][:2],0) or inlet[-1]!=main[0]
+            or inlet[1][:2]!=job['floor'][:2] or len(inlet) not in (2,3)):
         return 'floor connection',info
+    if len(inlet)==3:
+        turn = angle(unit(*inlet[1:]),unit(*main[:2]))
+        target = job['floor_turn']
+        if target not in (22.5,45) or abs(turn-target)>1e-6 or inlet[1][1]>=main[0][1]:
+            return 'floor angle',info
+        # 3 inch long sweep + elbow center-to-face dimensions.
+        if dist(*inlet[1:])<4+{22.5:.8125,45:1.75}[target]:
+            return 'floor takeoff',info
     if sorted(b[-1] for b in branches)!=main[1:3]:
         return 'ties',info
     for i,(sx,sz,_) in enumerate(job['wall']):
@@ -63,7 +73,8 @@ def audit(job,runs,kind,minimum=22.5):
         raise ValueError('Envelope cannot be smaller than the pipe')
     info['ceiling']=min(-p[2]-radius for b in branches for p in b)
     info['side']=min(min(p[0]-left,right-p[0])-.75-radius for b in branches for p in b)
-    info['stud']=min(abs(b[0][0]-round(b[0][0]/job['stud'])*job['stud'])-.75-radius for b in branches)
+    relative=[b[0][0]-job.get('stud_origin',0) for b in branches]
+    info['stud']=min(abs(x-round(x/job['stud'])*job['stud'])-.75-radius for x in relative)
     info['board']=clearance(main[-1][1],main[-1][2],96)
     if min(entry)<minimum-1e-8:
         return 'entry',info
