@@ -4,7 +4,15 @@
 
 **Continue the experiment and keep both existing routers.** The search can place several graded lines in one bay and recover cases by changing upstream decisions. We have yet to demonstrate a complete route through the photographed wall that passes strict checks. The next milestone is one complete, independently checked wall, first with a small number of guiding constraints, then without them.
 
-The software in this branch is a research harness. It preserves the saved bathroom, application and current tests. It does not ship `?router=lane2`. This document reconciles Grok’s proposed redesign and pinning workflow, as supplied by the project owner, with the code on main and the experiments. The original unpublished specification and first prototype commit `0ce4ba0` were unavailable in this checkout. The roadmap below is a summary of the shared discussion.
+The software in this branch is a research harness. It preserves the saved bathroom, application and current tests. It does not ship `?router=lane2`. This document reconciles the owner-supplied Grok plan and pinning discussion with the code on main and the experiments. The original unpublished specification file and first prototype commit `0ce4ba0` were unavailable in this checkout.
+
+## Three decisions for the next run
+
+| Grok’s question | Proposed working decision | What remains open |
+|---|---|---|
+| Existing holes leave less than ¼″ per foot | Reject in strict mode for this job. Show the shortfall in a separate diagnostic result. | Verify the applicable profile and measured holes. Never let the score erase a failed requirement. |
+| Is the 3″ main 6′ or 8′ out? | Preserve the 6′ saved reference. Use 8′ provisionally for the field study, with the 2×4 fixed. Store pipe and blocking stations independently. | Measure depth from the joist tops at a known station. A photo cannot determine this. |
+| Is wet venting fixed or searched? | Support both. Pin eligibility and one connection arrangement to isolate geometry, then release the arrangement and search eligible wet and dry configurations. | Establish which fixtures discharge on each segment. The identified 1½″ line is a dry vent. |
 
 ## Where the existing code struggles
 
@@ -20,6 +28,8 @@ We rebuilt the [saved job](../tests/fixtures/thomas-bathroom-2026-12-08.json) wi
 | Lane | 0 + 6 | 6 failures | 6 failures |
 
 The earlier comparison reported 3 and 6 strict failures. That matches rescoring the existing lists. Rebuilding classic under strict settings also reports a missing toilet vent and an 84.3″ trap-to-vent distance against a 72″ limit. The separate graph report uses a different counting method. On normal inputs it gives classic 5 red and 8 amber, lane 0 red and 13 amber.
+
+Running the existing graph check on the saved job plus 20 seeded variants gave lane 21/21 with all four fixtures connected and 16/21 with zero reds. The five remaining cases flag a joist bore (v3), a combination of framing, bore and fitting problems (v7), clashes (v11 and v17) and framing (v15). Classic connected fewer than four fixtures in every case, so the check exits unsuccessfully. These regression checks answer different questions from the 48-case spatial study below.
 
 * [The saved-job regression](../tests/bathroom-2026-12-08.test.ts) expects the shower refusal at the 22.5° entry limit. It preserves known behavior. Give the redesign its own success criteria.
 * Lane emits a flat 12.3″ segment. [The slope check](../src/rules.ts) can downgrade a failure on a run following existing holes to a deviation when the supplied slope figures are at least −0.02 in/ft. [The UI](../src/problems.ts) promotes deviations in strict mode. Count physical margins and incomplete connections even when the UI reports zero failures.
@@ -43,8 +53,8 @@ Grok proposed publishing the specification first, building a legal-move generato
 |---|---|
 | Keep `lane` during development and retire classic once the replacement passes. | Preserve both baselines and the save. Publish the original spec when available alongside this addendum. Compare all routers before any retirement. |
 | Existing holes only, initially square and straight. Keep the toilet in the main bay, drop the washer through the plate, merge vents early. | Keep no new joist holes as a hard project constraint. Prefer short vent routes and fewer penetrations for large pipes. Let the search discover the bay, drop and merge unless the designer pins them. Test high and low holes. Either can leave insufficient room for fittings. |
-| Target 2–4% drain and trap-arm slope, penalize steeper runs and treat steep drops separately. | For this benchmark enforce ¼″ per foot, exactly 1/48 or 2.0833%. A 2% floor would admit too little fall. Verify maximum slope, trap-arm fall and vertical classification by profile. A deficient grade belongs in a diagnostic report. |
-| Downstream wyes at 30°, 45° preferred, 60° or 90°, preceded by an elbow as needed. | Try preferred rotations first, then search the feasible continuous interval. Even a 0.1° change matters here. Test the actual opening relative to the main centerline with measured fittings. A nominal roll alone cannot settle that question. |
+| Target 2–4% drain and trap-arm slope, penalize steeper runs in amber and classify drops past 45° as vertical. | For this benchmark enforce ¼″ per foot, exactly 1/48 or 2.0833%. A 2% floor would admit too little fall. Verify maximum slope, trap-arm fall and vertical classification by profile. A deficient grade belongs in a diagnostic report. |
+| Downstream wyes at 30°, 45° preferred, 60° or 90°, preceded by an elbow as needed. Move the tie downstream for a high hole. | Try preferred rotations first, then search the feasible continuous interval. Even a 0.1° change matters here. A downstream tie must still clear all intervening fittings and framing. Test the actual opening relative to the main centerline with measured fittings. A nominal roll alone cannot settle that question. |
 | One connected system. Validate slope, trap arms and vent rise from code tables. | Require directed drainage to an outlet and air paths to a vent terminal, including permitted wet paths. Check the adopted provisions and exceptions independently, including the proposed references to UPC 708.1, 1002.2 and 1002.4. Verify vent-rise and takeoff provisions separately before assigning a rule to a section. |
 | Vary weights and relax rules individually to find alternatives. | Vary costs for preferences. Never permit physical overlap. Keep code and structural violations visibly separate from strict candidates. Test one requested change at a time and report its consequences. |
 
