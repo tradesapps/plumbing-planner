@@ -68,8 +68,16 @@ def bounds(job, kind, minimum=22.5):
     hi = degrees(asin(min(1,headroom*sqrt(2)/(LENGTH[kind]*N))))
     return lo,hi
 
-def solve(job, angles, kind, *, allow_shift=True, minimum=22.5):
+def solve(job, angles, kind, *, allow_shift=True, minimum=22.5, prune=False, trace=None):
     from roll_check import audit
+    from limits import exclude
+    from functools import lru_cache
+    rejected = Counter()
+
+    @lru_cache(None)
+    def skip(a, side, delta):
+        return exclude(job,LENGTH[kind],G,minimum,a,side,delta)
+
     lo,hi=bounds(job,kind,minimum)
     if angles is None:
         grid = [i/10 for i in range(ceil(lo*10),floor(hi*10)+1)]
@@ -87,8 +95,18 @@ def solve(job, angles, kind, *, allow_shift=True, minimum=22.5):
     for first,last in stations:
         for s,t in product((-1,1),repeat=2):
             for wet,other in angles:
+                if prune:
+                    reason = skip(wet,s,0)
+                    if reason:
+                        rejected[reason] += len(shifts)
+                        continue
                 w = branch(job,first,s,wet,LENGTH[kind],0,0)
                 for shift in shifts:
+                    if prune:
+                        reason = skip(other,t,shift)
+                        if reason:
+                            rejected[reason] += 1
+                            continue
                     # A direct branch uses no lane-change fittings.
                     b = branch(job,last,t,other,LENGTH[kind],shift,last-12)
                     branches = [b,w] if job['wet_index']==1 else [w,b]
@@ -100,12 +118,14 @@ def solve(job, angles, kind, *, allow_shift=True, minimum=22.5):
                     if why!='pass':
                         examples.setdefault(why,dict(runs=runs,metrics=metrics))
                         continue
+                    if trace is not None:
+                        trace.add((first,last,s,t,wet,other,shift))
                     passed.add((wet,other))
                     score = (round(metrics['margin'],7),round(metrics['ceiling'],7),-abs(shift),-last,-first)
                     if best is None or score>best['score']:
                         best=dict(score=score,wet=wet,other=other,stations=[first,last],shift=shift,
                                   runs=runs,metrics=metrics)
-    return dict(bounds=[lo,hi],counts=counts,passing_pairs=sorted(passed),best=best,rejected=examples)
+    return dict(prefilter=rejected,bounds=[lo,hi],counts=counts,passing_pairs=sorted(passed),best=best,rejected=examples)
 
 if __name__=='__main__':
     import time
@@ -118,9 +138,9 @@ if __name__=='__main__':
         ('street',None,'street',{}),
     ]:
         start=time.perf_counter()
-        row=solve(JOB,angles,kind,**opts)
+        row=solve(JOB,angles,kind,prune=label in ('street','hub','direct'),**opts)
         results[label]=dict(**row,kind=kind,seconds=time.perf_counter()-start)
-        print(label,row['counts'],row['best'] and row['best']['metrics'], flush=True)
+        print(label, 'prefilter', row['prefilter'], 'audit', row['counts'], flush=True)
     # Sensitivity only. Catalog socket bottom + twice minimum wall is a lower bound.
     for od in (2.682,2.875):
         for kind in ('street','hub'):
