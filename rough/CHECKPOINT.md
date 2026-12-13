@@ -36,6 +36,8 @@ Running the existing graph check on the saved job plus 20 seeded variants gave l
 * For a **straight** 2.375″ OD pipe through three level 2.50″ holes over 32″, only 0.125″ of vertical play is available. At ¼″/ft the fall is 0.667″. The shortfall is at least 0.542″ before tolerances. This rules out that particular path with the saved dimensions. The actual shower drains elsewhere. Keep its vent in the wall benchmark.
 * Removing the shower entirely in the earlier investigation exposed toilet vent issues in both routers and a lane lavatory failure and overlap. Dropping the fixture hid a boundary condition. The standalone study now represents a separate shower vent port.
 
+**Changing costs did not produce alternatives in this run.** The [weight check](../src/dwv/weights.ts) compared 21 jobs × two routers × four perturbed cost sets against their respective baselines. None of the 168 comparisons changed the route signature at 0.1″ resolution or flipped a rule between red and clear. Existing off-axis problems persisted. This is evidence for searching distinct connections, bays and entrances explicitly. It does not prove that every persisting failure is unavoidable.
+
 ### Code findings and design consequences
 
 | Current mechanism | Consequence and proposed change |
