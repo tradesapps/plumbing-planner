@@ -8,17 +8,18 @@ The experiment starts on a clean branch from `main`. The earlier `experiment/rou
 
 ## Search hypothesis
 
-The main drain is a useful backbone to enumerate first. Its slope, joist crossings, structural openings, and available room for offset fittings constrain many later choices. For each candidate backbone, freeze its route and planned holes while the downstream search tries fixture branches and vents. If those routes fail, use the failure evidence to prune or refine the next backbone iteration.
+The main drain and vent backbone are useful roots to search first. Their slopes, joist crossings, structural openings, vent reach, and fitting space constrain many later choices. For each backbone domain, search fixture branches and vents. A failed branch returns its limiting constraints to the next loop, which changes the relevant part of the backbone instead of blindly repeating the full search.
 
-The search is a loop over main-route candidates, not a single irreversible choice:
+Search is staged so useful candidates appear early while the final result still accounts for the declared domain:
 
-1. Generate a coarse set of main-drain routes.
-2. Check each route's slope, hole locations, structural limits, and fitting space.
-3. For each surviving route, search fixture branches, drain topology, vent topology, wye positions, rolls, and crossing order.
-4. Record the failing constraints and the variables involved. Reuse a failure to prune a later candidate only when the checker proves that the same constraint applies to that candidate.
-5. If the coarse search finds no complete layout, refine the relevant ranges and repeat from the main-route stage.
+1. **Strict, coarse:** existing holes only, no bump-out, and a configurable generous clearance target. Generate main-drain and vent backbones, then route the fixture branches.
+2. **One project change, coarse:** branch from the strict search and try each change separately, such as a new structurally permitted hole, a bump-out, or moving blocking or an outlet. Keep the UPC and structural hard rules active.
+3. **Two changes, coarse:** combine changes when single changes fail. Use checker findings to prioritize combinations that address separate blockers.
+4. **Refined search:** shrink the increments on the remaining promising ranges toward 1/4 inch, and allow multiple priced changes in the final tier. A 1/4-inch step is the accepted practical decision resolution; ranges must preserve feasible positions between grid samples, and the final checker must verify concrete routes.
 
-The first implementation should be exhaustive within its declared discrete candidate set, or explicitly report `budget exhausted`. It must not turn a missed grid point into an infeasibility claim.
+Run these tiers as loops over the same backbone-first search. A strict coarse miss is `not found at this resolution`; it is not strict infeasibility. A claimed minimum change requires the strict domain and cheaper relaxation tiers to have been searched to the declared final resolution. Code exceptions are a separate explicit opt-in tier, never a silent weakening of the UPC profile.
+
+Each candidate range carries its linked constraints: grade couples fall to distance, and paired fittings couple offset to fitting take-up and the pipe length available at both ends. Disjoint legal hole regions remain disjoint. A checker may prune a range only when it proves that no value in that range can satisfy the rule. If a range remains uncertain at the declared resolution or a budget cutoff, report it as unresolved rather than infeasible.
 
 ## Initial candidate domains
 
@@ -27,7 +28,11 @@ The first implementation should be exhaustive within its declared discrete candi
 - Search pipe elevation from its allowable lower and upper bounds. A 2-inch vertical move is a coarse proxy for an offset made with a pair of fittings, not permission to move the pipe by 2 inches without checking the fittings.
 - For each paired 22.5-degree or 45-degree fitting move, use actual catalog dimensions and verify center-to-end take-up, connecting pipe length, and available slack at both ends. A 1-inch adjustment is a candidate only where the remaining straight run can absorb it.
 - Search main-drain routes within the bay, including bounded paired-fitting shifts. Track the number and cost of such moves so complex routes remain visible and rankable.
-- Try the smaller drain and vent routes against each frozen main route. Search nearby vent connections first, normally up to five bays; a `Try Harder` pass can expand the vent horizon to 15 bays and refine positions to 1-inch increments.
+- Try the smaller drain and vent routes against each main-backbone domain. Search nearby vent connections first, normally up to five bays; a `Try Harder` pass can expand the vent horizon to 15 bays and refine positions to 1/4-inch increments.
+
+Hole drilling, bump-outs, outlet moves, and blocking changes are priced project changes, not permission to violate code. The ordinary search keeps code and structural hard rules on. A checkbox may expose a specific documented code exception for exploration; those results stay marked `approval required` or `noncompliant` until the exception is verified.
+
+The intended vent configuration keeps the 1½-inch dry vent and 2-inch wet-vented drain as distinct parts of the selected topology. Check the wet-vent path and system sizing; do not automatically enlarge every vent run. If an applicable UPC table note still flags a segment, report that rule finding for the selected interpretation.
 
 For the selected UPC profile, 3-inch and smaller horizontal drains require at least 1/4 inch per foot (2.083%). The 1% exception applies only to pipe 4 inches or larger where impracticality is established and the AHJ approves it. Search preferences such as a 2% to 4% band must remain distinct from the code minimum and any approved exception.
 
@@ -37,16 +42,23 @@ Representing route coordinates as ranges may reduce duplicate work. Grid points 
 
 The search generator and verification code must remain separate. The verifier checks each completed candidate from its geometry and job facts, not from legality flags supplied by the generator. UPC rules, geometry, structural penetrations, and input completeness should return separate findings that a report layer combines.
 
-The first success gate is about search coverage within a stated model, not all plumbing code:
+The confidence gate for moving to higher geometric fidelity is about search coverage within a stated model, not all plumbing code:
 
 - Recover every independently known feasible reference layout in the evaluation set at normal or expanded search resolution.
-- Have no false passes in checker mutation and replay controls.
+- Have zero false passes in checker mutation and replay controls. The independent checker must consume the serialized candidate and raw job facts, independently recompute its rules, and import no router geometry or rule-evaluation helpers.
 - Add fixture and framing variants through input data, with no fixture-specific routing exception.
-- For a fully enumerated finite grid, distinguish `no candidate in this grid` from a proof of infeasibility over the whole grid. Report `budget exhausted`, `unsupported`, and missing inputs separately.
-- Track topologies and geometric candidates examined, runtime, refinement level, and which rules rejected candidates.
+- Correctly identify each known strict-infeasible case and its known fix to within 1/4 inch. Keep `strict infeasible`, `feasible with modification`, `approval required`, `unsupported`, `missing inputs`, `budget exhausted`, and `unresolved between ranges` distinct.
+- Show refinement convergence: the range solver preserves continuous relationships, the 1/4-inch final candidates are checked concretely, and any result changed by refinement has an explainable limiting region.
+- Track topologies and geometric candidates examined, runtime per wall, refinement level, and which independent rules rejected candidates. Seconds-per-wall is a target to measure, not a correctness substitute.
 
 Evaluation cases should include open-basement routing, the tight-wall study, existing joist-shift variants, fixture and vent-bay offsets, multiple joist spacings, and a wall-parallel-to-joists case with blocking. Use known solutions as positive controls and independently checked conflicts as negative controls. Keep the measured bathroom separate from provisional photo estimates.
 
+## First implementation checkpoint
+
+`src/lane3/ranges.ts` represents disjoint feasible intervals, intersects them without filling forbidden gaps, propagates the monotone relation `fall >= slope * distance`, retains that relation for later splits, and partitions unresolved intervals into closed cells no wider than a chosen step. This makes the practical 1/4-inch refinement a cover of remaining ranges rather than a list of isolated sample points. It is not yet integrated with route generation or fitting constraints.
+
+`src/lane3/independent-checker.ts` is a separate implementation with no imports from the router, app geometry, or rule helpers. From serialized points and raw diameters it rechecks fixture connectivity to the main and stack, drain cycles, 1/4-inch-per-foot grade, pipe collisions and clearance warnings, and basic joist/stud hole limits. The stud check currently covers diameter only; it does not establish legal bore placement. It returns `screened` or `rejected`; it cannot return a UPC pass. Trap-arm, UPC fixture-unit sizing, dry/wet vent rules, fitting type/orientation/body, engineered-member charts, cleanouts, and several framing provisions are explicitly unverified. Focused tests cover this first slice; the range engine and checker remain separate from a working search loop.
+
 ## Promotion decision
 
-After the search meets the coverage gates, review reusable checkers, catalogs, and input schemas from `experiment/rough-discovery`. Port only those pieces whose behavior and limitations are understood. A good candidate-search result alone does not establish UPC compliance; the applicable UPC rule tree and the geometry/structural verifiers need their own coverage evidence.
+Start with one measured wall and one fixed topology using actual fitting lengths. Then add topology enumeration, held-out variants, and built cases with independently confirmed fixes. Compare classic results as a baseline, not as the definition of truth. After the search meets the coverage gates, review reusable checkers, catalogs, and input schemas from `experiment/rough-discovery`. Port only those pieces whose behavior and limitations are understood. A good candidate-search result alone does not establish UPC compliance; the applicable UPC rule tree and the geometry/structural verifiers need their own coverage evidence. Keep classic available until lane3 passes both research gates and production regression review.

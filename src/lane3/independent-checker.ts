@@ -1,0 +1,298 @@
+/**
+ * Independent replay for the lane3 search experiment.
+ *
+ * This module intentionally imports no route-generation, geometry, or code-rule
+ * helpers. It accepts plain serialized coordinates and raw job dimensions, then
+ * recomputes the checks below. It reports `screened`, never code-compliant;
+ * UPC venting, trap-arm, fittings, and several structural cases remain outside
+ * this first checker increment.
+ */
+
+export type Point3 = { x: number; y: number; z: number };
+export type Service = "drain" | "vent";
+
+export interface CheckJob {
+  terminals: { drain: string; vent: string };
+  fixtures: { id: string; drainNode: string; ventNode: string }[];
+  outsideDiameterIn: Record<string, number>;
+  rules: {
+    minimumPipeClearanceIn: number;
+  };
+  /** UPC 708.1's 1% exception is limited to impractical 4-inch+ runs with AHJ approval. */
+  impracticalFourInchSlopeException?: boolean;
+  approvedFourInchSlopeException?: boolean;
+  structuralMembers?: {
+    id: string;
+    kind: "joist" | "stud";
+    depthIn: number;
+    bearing: boolean;
+  }[];
+}
+
+export interface CandidateRoute {
+  nodes: { id: string; point: Point3 }[];
+  segments: {
+    id: string;
+    from: string;
+    to: string;
+    size: string | number;
+    services: Service[];
+    drainFlow?: [string, string];
+  }[];
+  penetrations?: {
+    id: string;
+    memberId: string;
+    diameterIn: number;
+    centerDepthIn: number;
+    alongIn: number;
+  }[];
+}
+
+export interface CheckFinding {
+  rule: string;
+  objectId?: string;
+  severity: "violation" | "warning";
+  message: string;
+  measured?: number;
+  required?: number;
+}
+
+export interface IndependentCheck {
+  status: "screened" | "rejected";
+  violations: CheckFinding[];
+  warnings: CheckFinding[];
+  unverified: string[];
+}
+
+const unverifiedRules = [
+  "UPC drainage fixture-unit and pipe-capacity tables",
+  "UPC trap-arm and dry/wet vent requirements",
+  "fitting type, orientation, catalog body, and center-to-end dimensions",
+  "engineered joist hole charts, stud edge/placement rules, and framing members other than joists/studs",
+  "cleanout, support, and access requirements",
+];
+
+function minimumDrainSlopeInPerFoot(nominalSize: string | number, job: CheckJob): number {
+  const size = Number(nominalSize);
+  if (size >= 4 && job.impracticalFourInchSlopeException && job.approvedFourInchSlopeException) return 0.125;
+  return 0.25;
+}
+
+function finitePoint(point: Point3): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z);
+}
+
+function distance(a: Point3, b: Point3): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function dot(a: Point3, b: Point3): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function subtract(a: Point3, b: Point3): Point3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+
+/** Minimum centerline distance between two finite 3D segments. */
+function segmentDistance(p1: Point3, q1: Point3, p2: Point3, q2: Point3): number {
+  const d1 = subtract(q1, p1);
+  const d2 = subtract(q2, p2);
+  const r = subtract(p1, p2);
+  const a = dot(d1, d1);
+  const e = dot(d2, d2);
+  const f = dot(d2, r);
+  let s = 0;
+  let t = 0;
+  const epsilon = 1e-12;
+
+  if (a <= epsilon && e <= epsilon) return distance(p1, p2);
+  if (a <= epsilon) {
+    t = Math.max(0, Math.min(1, f / e));
+  } else {
+    const c = dot(d1, r);
+    if (e <= epsilon) {
+      s = Math.max(0, Math.min(1, -c / a));
+    } else {
+      const b = dot(d1, d2);
+      const denominator = a * e - b * b;
+      if (denominator > epsilon) s = Math.max(0, Math.min(1, (b * f - c * e) / denominator));
+      t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = Math.max(0, Math.min(1, -c / a));
+      } else if (t > 1) {
+        t = 1;
+        s = Math.max(0, Math.min(1, (b - c) / a));
+      }
+    }
+  }
+  const delta = {
+    x: r.x + s * d1.x - t * d2.x,
+    y: r.y + s * d1.y - t * d2.y,
+    z: r.z + s * d1.z - t * d2.z,
+  };
+  return Math.hypot(delta.x, delta.y, delta.z);
+}
+
+function reachable(graph: Map<string, string[]>, start: string, target: string): boolean {
+  const queue = [start];
+  const seen = new Set<string>();
+  while (queue.length) {
+    const node = queue.shift();
+    if (node === undefined || seen.has(node)) continue;
+    if (node === target) return true;
+    seen.add(node);
+    queue.push(...(graph.get(node) ?? []));
+  }
+  return false;
+}
+
+function hasDrainCycle(graph: Map<string, string[]>): boolean {
+  const active = new Set<string>();
+  const done = new Set<string>();
+  const visit = (node: string): boolean => {
+    if (active.has(node)) return true;
+    if (done.has(node)) return false;
+    active.add(node);
+    for (const next of graph.get(node) ?? []) if (visit(next)) return true;
+    active.delete(node);
+    done.add(node);
+    return false;
+  };
+  for (const node of graph.keys()) if (visit(node)) return true;
+  return false;
+}
+
+export function checkCandidate(job: CheckJob, route: CandidateRoute): IndependentCheck {
+  const violations: CheckFinding[] = [];
+  const warnings: CheckFinding[] = [];
+  const fail = (rule: string, message: string, objectId?: string, measured?: number, required?: number) =>
+    violations.push({ rule, message, objectId, measured, required, severity: "violation" });
+  const warn = (rule: string, message: string, objectId?: string, measured?: number, required?: number) =>
+    warnings.push({ rule, message, objectId, measured, required, severity: "warning" });
+
+  if (!route || !Array.isArray(route.nodes) || !Array.isArray(route.segments)) {
+    return { status: "rejected", violations: [{ rule: "route format", severity: "violation", message: "Route nodes and segments must be arrays." }], warnings, unverified: unverifiedRules };
+  }
+  const nodes = new Map<string, Point3>();
+  for (const row of route.nodes) {
+    if (!row || typeof row.id !== "string" || !row.id || nodes.has(row.id) || !row.point || !finitePoint(row.point)) {
+      fail("route format", "Node IDs must be unique and points finite.", row?.id);
+      continue;
+    }
+    nodes.set(row.id, { x: row.point.x, y: row.point.y, z: row.point.z });
+  }
+  if (!nodes.has(job.terminals.drain) || !nodes.has(job.terminals.vent)) {
+    fail("terminal nodes", "The route must contain both declared terminal nodes.");
+  }
+
+  const drainGraph = new Map<string, string[]>();
+  const ventGraph = new Map<string, string[]>();
+  const segmentIds = new Set<string>();
+  const validSegments: { segment: CandidateRoute["segments"][number]; a: Point3; b: Point3; radius: number }[] = [];
+  for (const segment of route.segments) {
+    const a = nodes.get(segment.from);
+    const b = nodes.get(segment.to);
+    const outside = job.outsideDiameterIn[String(segment.size)];
+    if (!segment.id || segmentIds.has(segment.id) || !a || !b || !Number.isFinite(outside) || outside <= 0 ||
+        !Array.isArray(segment.services) || !segment.services.length ||
+        segment.services.some((service) => service !== "drain" && service !== "vent")) {
+      fail("route format", "Segment IDs, endpoints, services, or pipe sizes are invalid.", segment.id);
+      continue;
+    }
+    segmentIds.add(segment.id);
+    validSegments.push({ segment, a, b, radius: outside / 2 });
+    if (segment.services.includes("drain")) {
+      const flow = segment.drainFlow;
+      if (!flow || flow.length !== 2 || !nodes.has(flow[0]) || !nodes.has(flow[1]) ||
+          new Set(flow).size !== 2 || !new Set([segment.from, segment.to]).has(flow[0]) ||
+          !new Set([segment.from, segment.to]).has(flow[1])) {
+        fail("drain flow", "Every drainage segment needs a direction between its endpoints.", segment.id);
+      } else {
+        drainGraph.set(flow[0], [...(drainGraph.get(flow[0]) ?? []), flow[1]]);
+        const from = nodes.get(flow[0])!;
+        const to = nodes.get(flow[1])!;
+        const horizontal = Math.hypot(to.x - from.x, to.z - from.z);
+        if (horizontal > 1e-8) {
+          const fall = from.y - to.y;
+          const required = horizontal * minimumDrainSlopeInPerFoot(segment.size, job) / 12;
+          if (fall + 1e-8 < required) {
+            fail("minimum drain grade", "Drain segment falls less than the configured minimum.", segment.id, fall, required);
+          }
+        }
+      }
+    } else if (segment.drainFlow !== undefined) {
+      fail("service direction", "A non-drain segment may not declare drain flow.", segment.id);
+    }
+    if (segment.services.includes("vent")) {
+      ventGraph.set(segment.from, [...(ventGraph.get(segment.from) ?? []), segment.to]);
+      ventGraph.set(segment.to, [...(ventGraph.get(segment.to) ?? []), segment.from]);
+    }
+  }
+
+  if (hasDrainCycle(drainGraph)) fail("drain network tree", "Drainage flow contains a directed cycle.");
+  for (const fixture of job.fixtures) {
+    if (!reachable(drainGraph, fixture.drainNode, job.terminals.drain)) {
+      fail("drain connectivity", `Fixture ${fixture.id} has no directed drain path to the main.`, fixture.id);
+    }
+    if (!reachable(ventGraph, fixture.ventNode, job.terminals.vent)) {
+      fail("vent connectivity", `Fixture ${fixture.id} has no vent path to the stack.`, fixture.id);
+    }
+  }
+
+  for (let i = 0; i < validSegments.length; i++) {
+    for (let j = i + 1; j < validSegments.length; j++) {
+      const left = validSegments[i];
+      const right = validSegments[j];
+      if ([left.segment.from, left.segment.to].some((node) => node === right.segment.from || node === right.segment.to)) continue;
+      const gap = segmentDistance(left.a, left.b, right.a, right.b) - left.radius - right.radius;
+      if (gap < -1e-7) {
+        fail("pipe collision", "Two unconnected pipe bodies overlap.", `${left.segment.id}/${right.segment.id}`, gap, 0);
+      } else if (gap < job.rules.minimumPipeClearanceIn - 1e-7) {
+        warn("pipe clearance", "Pipe bodies are closer than the preferred clearance.", `${left.segment.id}/${right.segment.id}`, gap, job.rules.minimumPipeClearanceIn);
+      }
+    }
+  }
+
+  const members = new Map((job.structuralMembers ?? []).map((member) => [member.id, member]));
+  const holesByMember = new Map<string, NonNullable<CandidateRoute["penetrations"]>>();
+  for (const hole of route.penetrations ?? []) {
+    const member = members.get(hole.memberId);
+    if (!member || !Number.isFinite(hole.diameterIn) || hole.diameterIn <= 0 || !Number.isFinite(hole.centerDepthIn)) {
+      fail("structural opening data", "Penetration is missing valid member geometry.", hole.id);
+      continue;
+    }
+    if (member.kind === "joist") {
+      const maxDiameter = member.depthIn / 3;
+      if (hole.diameterIn > maxDiameter + 1e-7) {
+        fail("joist hole diameter", "Joist hole exceeds one-third of member depth.", hole.id, hole.diameterIn, maxDiameter);
+      }
+      const edgeClearance = Math.min(hole.centerDepthIn, member.depthIn - hole.centerDepthIn) - hole.diameterIn / 2;
+      if (edgeClearance < 2 - 1e-7) {
+        fail("joist hole edge distance", "Joist hole is less than 2 inches clear of a top or bottom edge.", hole.id, edgeClearance, 2);
+      }
+    } else {
+      const limit = member.depthIn * (member.bearing ? 0.4 : 0.6);
+      if (hole.diameterIn > limit + 1e-7) {
+        fail("stud hole diameter", "Stud hole exceeds the configured bearing/non-bearing fraction.", hole.id, hole.diameterIn, limit);
+      }
+    }
+    holesByMember.set(hole.memberId, [...(holesByMember.get(hole.memberId) ?? []), hole]);
+  }
+  for (const [memberId, holes] of holesByMember) {
+    const member = members.get(memberId);
+    if (member?.kind !== "joist") continue;
+    for (let i = 0; i < holes.length; i++) {
+      for (let j = i + 1; j < holes.length; j++) {
+        const centerGap = Math.hypot(holes[i].alongIn - holes[j].alongIn, holes[i].centerDepthIn - holes[j].centerDepthIn);
+        const required = holes[i].diameterIn / 2 + holes[j].diameterIn / 2 + 2;
+        if (centerGap < required - 1e-7) {
+          fail("joist hole separation", "Joist openings leave less than 2 inches of wood between them.", `${holes[i].id}/${holes[j].id}`, centerGap, required);
+        }
+      }
+    }
+  }
+
+  return { status: violations.length ? "rejected" : "screened", violations, warnings, unverified: unverifiedRules };
+}
