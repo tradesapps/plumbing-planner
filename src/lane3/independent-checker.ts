@@ -1,3 +1,5 @@
+import { checkUPC708Grade } from "./upc/grade-708";
+
 /**
  * Independent replay for the lane3 search experiment.
  *
@@ -71,12 +73,6 @@ const unverifiedRules = [
   "engineered joist hole charts, stud edge/placement rules, and framing members other than joists/studs",
   "cleanout, support, and access requirements",
 ];
-
-function minimumDrainSlopeInPerFoot(nominalSize: string | number, job: CheckJob): number {
-  const size = Number(nominalSize);
-  if (size >= 4 && job.impracticalFourInchSlopeException && job.approvedFourInchSlopeException) return 0.125;
-  return 0.25;
-}
 
 function finitePoint(point: Point3): boolean {
   return Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z);
@@ -234,15 +230,9 @@ export function checkCandidate(job: CheckJob, route: CandidateRoute): Independen
         fail("drain flow", "Every drainage segment needs a direction between its endpoints.", segment.id);
       } else {
         drainGraph.set(flow[0], [...(drainGraph.get(flow[0]) ?? []), flow[1]]);
-        const from = nodes.get(flow[0])!;
-        const to = nodes.get(flow[1])!;
-        const horizontal = Math.hypot(to.x - from.x, to.z - from.z);
-        if (horizontal > 1e-8) {
-          const fall = from.y - to.y;
-          const required = horizontal * minimumDrainSlopeInPerFoot(segment.size, job) / 12;
-          if (fall + 1e-8 < required) {
-            fail("minimum drain grade", "Drain segment falls less than the configured minimum.", segment.id, fall, required);
-          }
+        const grade = checkUPC708Grade({ from: nodes.get(flow[0])!, to: nodes.get(flow[1])!, nominalSizeIn: segment.size }, job);
+        if (!grade.passes) {
+          fail("minimum drain grade", "Drain segment does not meet UPC 708.1 minimum grade.", segment.id, grade.actualFallIn, grade.requiredFallIn);
         }
       }
     } else if (segment.drainFlow !== undefined) {
