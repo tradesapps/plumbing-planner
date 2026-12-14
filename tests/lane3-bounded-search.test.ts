@@ -87,6 +87,19 @@ describe("lane3 bounded range search", () => {
     if (result.status === "feasible") expect(result.topologyId).toBe("tree-b");
   });
 
+  it("preserves checker warnings on an accepted candidate", () => {
+    const result = searchBoundedRanges(topologies, plan, {
+      proveImpossible: () => undefined,
+      materialize: () => ({ id: "candidate" }),
+      verify: () => ({ accepted: true, warnings: ["Uses proposed blocking trim 1/4 inch"] }),
+    });
+
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") {
+      expect(result.verification.warnings).toContain("Uses proposed blocking trim 1/4 inch");
+    }
+  });
+
   it("rejects an empty search domain instead of calling it infeasible without evidence", () => {
     expect(() => searchBoundedRanges([{
       id: "empty",

@@ -28,6 +28,7 @@ export interface SearchPlan {
 export interface VerificationResult {
   accepted: boolean;
   reasons?: string[];
+  warnings?: string[];
 }
 
 export interface BoundedSearchOracle<Route> {
@@ -49,7 +50,7 @@ export interface SearchStats {
 }
 
 export type BoundedSearchResult<Route> =
-  | { status: "feasible"; topologyId: string; route: Route; stats: SearchStats }
+  | { status: "feasible"; topologyId: string; route: Route; verification: VerificationResult; stats: SearchStats }
   | { status: "infeasible"; stats: SearchStats; blockingReasons: string[] }
   | { status: "unresolved"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] }
   | { status: "budget_exhausted"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] };
@@ -131,7 +132,7 @@ export function searchBoundedRanges<Route>(
   let unresolvedBoxes = 0;
   let exhausted = false;
 
-  const runPass = (step: number, refined: boolean): { route?: Route; topologyId?: string } => {
+  const runPass = (step: number, refined: boolean): { route?: Route; topologyId?: string; verification?: VerificationResult } => {
     for (const topology of topologies) {
       const dimensions = orderedDimensions(topology.dimensions);
       for (const box of boxesFor(dimensions, step)) {
@@ -155,7 +156,7 @@ export function searchBoundedRanges<Route>(
         if (candidate !== null) {
           stats.candidateRoutes++;
           const checked = oracle.verify(candidate);
-          if (checked.accepted) return { route: candidate, topologyId: topology.id };
+          if (checked.accepted) return { route: candidate, topologyId: topology.id, verification: checked };
           stats.checkerRejected++;
           for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
         }
@@ -168,7 +169,7 @@ export function searchBoundedRanges<Route>(
 
   const coarse = runPass(plan.coarseStepIn, false);
   if (coarse.route !== undefined) {
-    return { status: "feasible", topologyId: coarse.topologyId!, route: coarse.route, stats };
+    return { status: "feasible", topologyId: coarse.topologyId!, route: coarse.route, verification: coarse.verification!, stats };
   }
   if (exhausted) {
     return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
@@ -178,7 +179,7 @@ export function searchBoundedRanges<Route>(
   unresolvedBoxes = 0;
   const refined = runPass(plan.finalStepIn, true);
   if (refined.route !== undefined) {
-    return { status: "feasible", topologyId: refined.topologyId!, route: refined.route, stats };
+    return { status: "feasible", topologyId: refined.topologyId!, route: refined.route, verification: refined.verification!, stats };
   }
   if (exhausted) {
     return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
