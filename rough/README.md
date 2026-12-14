@@ -4,6 +4,8 @@ See [the continuous wall study](WALL.md) for the confirmed shared drop, unpinned
 
 Reconstruction from the shared discussion, independent of both production routers and the unavailable 0ce4ba0. From this directory run `python search.py`, `python -m unittest` and optionally `python draw.py` (requires Matplotlib). Python 3.10+. No changes to the application or saved job.
 
+The [generic topology increment](GENERIC.md) explores drain and vent trees for arbitrary fixture lists. Run its checks and timing study with `cd rough && python -m unittest` and `python topology_study.py`. It is graph search only and makes no claim that a topology fits the wall.
+
 ## Scope
 
 All coordinates in inches. The hand-transcribed BATH ports assume wall entries at X 24 and 66 (lavatory shifted from 64), both at Z 24. Assume the external shower vent at X 70 and the upper stack at X 52. Shower drainage is elsewhere. Floor inlet and existing main are fixed at X 54, Y 16 and 72 respectively. Main Z is −5.25. Stud centers every 16. Joists are 1.5 by 9.25. No joist penetrations. Horizontal stud bores and plate passages are assumed available without structural checks. No traps, fitting bodies, takeoffs, sizing checks or code validation.
