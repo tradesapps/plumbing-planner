@@ -30,7 +30,7 @@ describe("lane3 bounded range search", () => {
 
   it("reports infeasible only when every final range has a pruning proof", () => {
     const result = searchBoundedRanges(topologies, plan, {
-      proveImpossible: (box) => box["backbone.mainY"].max <= 1 ? "insufficient available fall" : undefined,
+      proveImpossible: (box) => box["backbone.mainY"].max - box["backbone.mainY"].min <= 0.25 ? "insufficient available fall" : undefined,
       materialize: () => null,
       verify: () => ({ accepted: true }),
     });
@@ -38,6 +38,19 @@ describe("lane3 bounded range search", () => {
     expect(result.status).toBe("infeasible");
     if (result.status === "infeasible") expect(result.blockingReasons).toContain("insufficient available fall");
     expect(result.status === "infeasible" && result.stats.refinedBoxes).toBeGreaterThan(0);
+  });
+
+  it("does not spend the fine-resolution budget refining a proved-impossible coarse range", () => {
+    const result = searchBoundedRanges(topologies, { ...plan, maxBoxes: 1 }, {
+      proveImpossible: () => "the whole backbone range violates minimum grade",
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("infeasible");
+    expect(result.stats.coarseBoxes).toBe(1);
+    expect(result.stats.refinedBoxes).toBe(0);
+    expect(result.stats.boxesExamined).toBe(1);
   });
 
   it("keeps unpruned quarter-inch ranges unresolved when no route is produced", () => {

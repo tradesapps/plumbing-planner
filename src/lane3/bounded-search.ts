@@ -93,11 +93,35 @@ function *boxesFor(
   yield* walk(0);
 }
 
+function *subBoxesFor(
+  dimensions: SearchDimension[],
+  parent: RangeBox,
+  step: number,
+): Generator<RangeBox> {
+  const box: RangeBox = {};
+  function *walk(index: number): Generator<RangeBox> {
+    if (index === dimensions.length) {
+      yield { ...box };
+      return;
+    }
+    const dimension = dimensions[index];
+    const parentRange = parent[dimension.id];
+    if (!parentRange) throw new Error(`Parent range is missing search dimension ${dimension.id}`);
+    for (const cell of partitionIntervals([parentRange], step)) {
+      box[dimension.id] = cell;
+      yield* walk(index + 1);
+    }
+    delete box[dimension.id];
+  }
+  yield* walk(0);
+}
+
 /**
  * Search backbone ranges before branch ranges. The range oracle may prune only
- * with a proof that covers the entire box. Concrete routes pass a separate
- * verifier. A missed candidate never becomes an infeasibility result: any
- * unpruned final-resolution box makes the result unresolved.
+ * with a proof that covers the entire box. Only coarse boxes that remain
+ * unresolved are subdivided; concrete routes pass a separate verifier. A
+ * missed candidate never becomes an infeasibility result: any unpruned
+ * final-resolution box makes the result unresolved.
  */
 export function searchBoundedRanges<Route>(
   topologies: SearchTopology[],
@@ -131,59 +155,63 @@ export function searchBoundedRanges<Route>(
   const checkerReasons = new Set<string>();
   let unresolvedBoxes = 0;
   let exhausted = false;
+  const refinementQueue: Array<{ topology: SearchTopology; dimensions: SearchDimension[]; box: RangeBox }> = [];
 
-  const runPass = (step: number, refined: boolean): { route?: Route; topologyId?: string; verification?: VerificationResult } => {
-    for (const topology of topologies) {
-      const dimensions = orderedDimensions(topology.dimensions);
-      for (const box of boxesFor(dimensions, step)) {
-        if (stats.boxesExamined >= plan.maxBoxes) {
-          exhausted = true;
-          unresolvedBoxes++;
-          return {};
-        }
-        stats.boxesExamined++;
-        if (refined) stats.refinedBoxes++;
-        else stats.coarseBoxes++;
-
-        const proof = oracle.proveImpossible(box, topology);
-        if (proof) {
-          stats.rangesPruned++;
-          blockingReasons.add(proof);
-          continue;
-        }
-
-        const candidate = oracle.materialize(box, topology);
-        if (candidate !== null) {
-          stats.candidateRoutes++;
-          const checked = oracle.verify(candidate);
-          if (checked.accepted) return { route: candidate, topologyId: topology.id, verification: checked };
-          stats.checkerRejected++;
-          for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
-        }
-        // The box may contain a solution that this materializer did not find.
-        unresolvedBoxes++;
-      }
+  const visit = (topology: SearchTopology, box: RangeBox, refined: boolean): {
+    accepted?: { route: Route; verification: VerificationResult };
+    provenImpossible: boolean;
+  } => {
+    if (stats.boxesExamined >= plan.maxBoxes) {
+      exhausted = true;
+      unresolvedBoxes++;
+      return { provenImpossible: false };
     }
-    return {};
+    stats.boxesExamined++;
+    if (refined) stats.refinedBoxes++;
+    else stats.coarseBoxes++;
+
+    const proof = oracle.proveImpossible(box, topology);
+    if (proof) {
+      stats.rangesPruned++;
+      blockingReasons.add(proof);
+      return { provenImpossible: true };
+    }
+
+    const candidate = oracle.materialize(box, topology);
+    if (candidate !== null) {
+      stats.candidateRoutes++;
+      const checked = oracle.verify(candidate);
+      if (checked.accepted) return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
+      stats.checkerRejected++;
+      for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
+    }
+    // The box may contain a solution that this materializer did not find.
+    if (refined) unresolvedBoxes++;
+    return { provenImpossible: false };
   };
 
-  const coarse = runPass(plan.coarseStepIn, false);
-  if (coarse.route !== undefined) {
-    return { status: "feasible", topologyId: coarse.topologyId!, route: coarse.route, verification: coarse.verification!, stats };
-  }
-  if (exhausted) {
-    return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+  for (const topology of topologies) {
+    const dimensions = orderedDimensions(topology.dimensions);
+    for (const box of boxesFor(dimensions, plan.coarseStepIn)) {
+      const outcome = visit(topology, box, false);
+      if (outcome.accepted) {
+        return { status: "feasible", topologyId: topology.id, ...outcome.accepted, stats };
+      }
+      if (exhausted) return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+      if (!outcome.provenImpossible) refinementQueue.push({ topology, dimensions, box });
+    }
   }
 
-  // The refined pass revisits the original full domains at final resolution.
-  unresolvedBoxes = 0;
-  const refined = runPass(plan.finalStepIn, true);
-  if (refined.route !== undefined) {
-    return { status: "feasible", topologyId: refined.topologyId!, route: refined.route, verification: refined.verification!, stats };
+  for (const queued of refinementQueue) {
+    for (const box of subBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
+      const outcome = visit(queued.topology, box, true);
+      if (outcome.accepted) {
+        return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats };
+      }
+      if (exhausted) return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+    }
   }
-  if (exhausted) {
-    return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
-  }
+
   if (unresolvedBoxes > 0) {
     return { status: "unresolved", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
   }
