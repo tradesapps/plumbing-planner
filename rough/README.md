@@ -4,7 +4,7 @@ See [the continuous wall study](WALL.md) for the confirmed shared drop, unpinned
 
 Reconstruction from the shared discussion, independent of both production routers and the unavailable 0ce4ba0. From this directory run `python search.py`, `python -m unittest` and optionally `python draw.py` (requires Matplotlib). Python 3.10+. No changes to the application or saved job.
 
-The [generic topology increment](GENERIC.md) explores drain and vent trees for arbitrary fixture lists. Run its checks and timing study with `cd rough && python -m unittest` and `python topology_study.py`. It is graph search only and makes no claim that a topology fits the wall.
+The [generic topology increment](GENERIC.md) explores drain and vent trees for arbitrary fixture lists. The [spatial bridge report](SPATIAL.md) shows which of those trees the current two-port wall model can interpret and which topology it fails to realize. Run its checks and studies from this directory with `python -m unittest`, `python topology_study.py` and `python spatial_search.py`.
 
 ## Scope
 

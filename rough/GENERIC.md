@@ -37,6 +37,14 @@ These are labeled graph arrangements, not distinct physical routes. Counts depen
 
 No result in the 48-case variant report can yet be reclassified as physically infeasible. The previous search sampled one topology family, tied to a selected routing strategy, finite offsets and a bounded search. It reported fit or no layout in the search, not proof of infeasibility. This topology generator does not solve their geometry. Therefore **0 of the earlier 14 misses are proven infeasible and 14 remain unresolved**. That is the honest result until each input is replayed by a complete spatial search with a measured model.
 
+## Spatial bridge
+
+`spatial_search.py` now passes the generated 3-fixture topology list into the two existing wall geometry classes. It maps 2 shared-drop trees and 1 separate-drop tree, each with two allowed vent-tree choices. It independently replays each geometric witness and compares the toilet air path with the pinned generic vent topology.
+
+The separate-drop trial produces a connected geometry whose toilet air path follows the lavatory branch, matching the selected topology. It remains rejected by the modeled stud-bore allowance. The shared-drop trial connects geometrically, but the geometry routes the toilet air through its own dry return. That does not implement the pinned wet vent through the lavatory, so the bridge marks it as a topology mismatch. Its existing entry, low-offset and bore failures remain diagnostic only. This exposes an architectural gap in the earlier wall model.
+
+The bridge recognizes two wall outlets and these two relationships only. It does not spatially try 100 other drain trees, trees with a fixture tied into another fixture's drain in an unsupported order, or the remaining vent trees. Those are classified as unsupported by this geometry model, not infeasible. It does not enumerate all small offsets or return every layout. The result is one witness per mapped class, subject to the existing pair and replay budgets.
+
 ## Next useful increment
 
 Generalize candidate generation to accept an arbitrary fixture list and a serialized topology. For each tree, place catalog fitting envelopes from the actual part tables, generate continuous branch rolls, and check the whole connected layout. Enumerate within explicit coordinate and fitting bounds. Return all distinct verified layouts or a budget cutoff. Only claim a topology infeasible when interval bounds or an exhaustive, independently replayed search account for every allowed move. Then rerun the 48 variants and separate proven conflicts from missed samples.
