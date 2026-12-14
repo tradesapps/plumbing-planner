@@ -62,6 +62,52 @@ describe("lane3 independent candidate checker", () => {
     expect(report.violations.some((finding) => finding.rule === "vent connectivity")).toBe(true);
   });
 
+  it("rejects orphan drainage segments and downstream splits across the whole network", () => {
+    const orphan = structuredClone(route);
+    orphan.nodes.push(
+      { id: "orphan.up", point: { x: 0, y: 20, z: 0 } },
+      { id: "orphan.down", point: { x: 12, y: 19.75, z: 0 } },
+    );
+    orphan.segments.push({
+      id: "orphan-drain",
+      from: "orphan.up",
+      to: "orphan.down",
+      size: 2,
+      services: ["drain"],
+      drainFlow: ["orphan.up", "orphan.down"],
+    });
+    const orphanReport = checkCandidate(job, orphan);
+    expect(orphanReport.violations.some((finding) => finding.rule === "drain connectivity")).toBe(true);
+
+    const split = structuredClone(route);
+    split.segments.push({
+      id: "second-downstream-path",
+      from: "lav.drain",
+      to: "main",
+      size: 2,
+      services: ["drain"],
+      drainFlow: ["lav.drain", "main"],
+    });
+    const splitReport = checkCandidate(job, split);
+    expect(splitReport.violations.some((finding) => finding.rule === "drain network tree")).toBe(true);
+  });
+
+  it("rejects vent loops and orphan vent segments", () => {
+    const loop = structuredClone(route);
+    loop.segments.push({ id: "parallel-vent", from: "lav.vent", to: "stack", size: 2, services: ["vent"] });
+    const loopReport = checkCandidate(job, loop);
+    expect(loopReport.violations.some((finding) => finding.rule === "vent network tree")).toBe(true);
+
+    const orphan = structuredClone(route);
+    orphan.nodes.push(
+      { id: "orphan.vent.a", point: { x: 0, y: 60, z: 0 } },
+      { id: "orphan.vent.b", point: { x: 12, y: 60, z: 0 } },
+    );
+    orphan.segments.push({ id: "orphan-vent", from: "orphan.vent.a", to: "orphan.vent.b", size: 2, services: ["vent"] });
+    const orphanReport = checkCandidate(job, orphan);
+    expect(orphanReport.violations.some((finding) => finding.rule === "vent connectivity")).toBe(true);
+  });
+
   it("recomputes clearances from outside diameters and 3D centerlines", () => {
     const changed = structuredClone(route);
     changed.nodes.find((node) => node.id === "lav.vent")!.point = { x: 0, y: 10, z: 2 };

@@ -164,6 +164,28 @@ function hasDrainCycle(graph: Map<string, string[]>): boolean {
   return false;
 }
 
+function hasUndirectedCycle(edges: [string, string][]): boolean {
+  const parent = new Map<string, string>();
+  const rootOf = (node: string): string => {
+    const parentNode = parent.get(node);
+    if (parentNode === undefined) {
+      parent.set(node, node);
+      return node;
+    }
+    if (parentNode === node) return node;
+    const root = rootOf(parentNode);
+    parent.set(node, root);
+    return root;
+  };
+  for (const [a, b] of edges) {
+    const rootA = rootOf(a);
+    const rootB = rootOf(b);
+    if (rootA === rootB) return true;
+    parent.set(rootA, rootB);
+  }
+  return false;
+}
+
 export function checkCandidate(job: CheckJob, route: CandidateRoute): IndependentCheck {
   const violations: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
@@ -189,6 +211,7 @@ export function checkCandidate(job: CheckJob, route: CandidateRoute): Independen
 
   const drainGraph = new Map<string, string[]>();
   const ventGraph = new Map<string, string[]>();
+  const ventLinks: [string, string][] = [];
   const segmentIds = new Set<string>();
   const validSegments: { segment: CandidateRoute["segments"][number]; a: Point3; b: Point3; radius: number }[] = [];
   for (const segment of route.segments) {
@@ -228,10 +251,29 @@ export function checkCandidate(job: CheckJob, route: CandidateRoute): Independen
     if (segment.services.includes("vent")) {
       ventGraph.set(segment.from, [...(ventGraph.get(segment.from) ?? []), segment.to]);
       ventGraph.set(segment.to, [...(ventGraph.get(segment.to) ?? []), segment.from]);
+      ventLinks.push([segment.from, segment.to]);
     }
   }
 
   if (hasDrainCycle(drainGraph)) fail("drain network tree", "Drainage flow contains a directed cycle.");
+  for (const [node, downstream] of drainGraph) {
+    if (downstream.length > 1) {
+      fail("drain network tree", "A drainage node splits into multiple downstream paths.", node, downstream.length, 1);
+    }
+  }
+  for (const row of validSegments) {
+    if (!row.segment.services.includes("drain") || !row.segment.drainFlow) continue;
+    const [upstream] = row.segment.drainFlow;
+    if (!reachable(drainGraph, upstream, job.terminals.drain)) {
+      fail("drain connectivity", "A drainage segment does not lead to the declared main terminal.", row.segment.id);
+    }
+  }
+  if (hasUndirectedCycle(ventLinks)) fail("vent network tree", "Vent piping contains a loop.");
+  for (const [a, b] of ventLinks) {
+    if (!reachable(ventGraph, a, job.terminals.vent) || !reachable(ventGraph, b, job.terminals.vent)) {
+      fail("vent connectivity", "A vent segment is outside the network connected to the declared stack.", `${a}/${b}`);
+    }
+  }
   for (const fixture of job.fixtures) {
     if (!reachable(drainGraph, fixture.drainNode, job.terminals.drain)) {
       fail("drain connectivity", `Fixture ${fixture.id} has no directed drain path to the main.`, fixture.id);
