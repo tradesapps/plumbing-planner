@@ -126,6 +126,44 @@ describe("lane3 independent candidate checker", () => {
     expect(clearanceReport.warnings.some((finding) => finding.rule === "framing clearance")).toBe(true);
   });
 
+  it("allows a solid crossing only when the declared bore fits the pipe and its straight crossing", () => {
+    const joistJob: CheckJob = {
+      ...job,
+      structuralMembers: [{ id: "j1", kind: "joist", depthIn: 9.25, bearing: false }],
+      framingObstacles: [{ id: "j1", min: { x: 0, y: 0, z: 0 }, max: { x: 1.5, y: 9.25, z: 48 }, penetrationAxis: "x" }],
+      openings: [{
+        id: "opening-1", memberId: "j1", diameterIn: 3, centerDepthIn: 4.625, alongIn: 24,
+        axis: "x", center: { x: 0.75, y: 4.625, z: 24 }, status: "existing",
+      }],
+    };
+    const throughBore: CandidateRoute = {
+      ...structuredClone(route),
+      nodes: route.nodes.map((node) => {
+        if (node.id === "lav.drain") return { ...node, point: { x: -1, y: 4.75, z: 24 } };
+        if (node.id === "main") return { ...node, point: { x: 2, y: 4.6875, z: 24 } };
+        return node;
+      }),
+      penetrations: [{ id: "use-existing-hole", openingId: "opening-1", segmentId: "drain" }],
+    };
+    const allowed = checkCandidate(joistJob, throughBore);
+    expect(allowed.status).toBe("screened");
+    expect(allowed.violations).toEqual([]);
+
+    const misalignedJob = structuredClone(joistJob);
+    misalignedJob.openings![0].center.y += 0.5;
+    const rejected = checkCandidate(misalignedJob, throughBore);
+    expect(rejected.violations.some((finding) => finding.rule === "framing collision")).toBe(true);
+
+    const proposedJob = structuredClone(joistJob);
+    proposedJob.openings![0].status = "proposed";
+    const strict = checkCandidate(proposedJob, throughBore);
+    expect(strict.violations.some((finding) => finding.rule === "proposed opening not allowed")).toBe(true);
+    proposedJob.rules.allowProposedOpenings = true;
+    const optedIn = checkCandidate(proposedJob, throughBore);
+    expect(optedIn.status).toBe("screened");
+    expect(optedIn.warnings.some((finding) => finding.rule === "proposed framing opening")).toBe(true);
+  });
+
   it("recomputes clearances from outside diameters and 3D centerlines", () => {
     const changed = structuredClone(route);
     changed.nodes.find((node) => node.id === "lav.vent")!.point = { x: 0, y: 10, z: 2 };
@@ -141,12 +179,16 @@ describe("lane3 independent candidate checker", () => {
     const structuralJob: CheckJob = {
       ...job,
       structuralMembers: [{ id: "j1", kind: "joist", depthIn: 9.25, bearing: false }],
+      openings: [
+        { id: "h1", memberId: "j1", diameterIn: 3.25, centerDepthIn: 2.2, alongIn: 12, axis: "x", center: { x: 0.75, y: 2.2, z: 12 }, status: "existing" },
+        { id: "h2", memberId: "j1", diameterIn: 2.5, centerDepthIn: 2.2, alongIn: 16, axis: "x", center: { x: 0.75, y: 2.2, z: 16 }, status: "existing" },
+      ],
     };
     const changed: CandidateRoute = {
       ...route,
       penetrations: [
-        { id: "h1", memberId: "j1", diameterIn: 3.25, centerDepthIn: 2.2, alongIn: 12 },
-        { id: "h2", memberId: "j1", diameterIn: 2.5, centerDepthIn: 2.2, alongIn: 16 },
+        { id: "use-h1", openingId: "h1", segmentId: "drain" },
+        { id: "use-h2", openingId: "h2", segmentId: "drain" },
       ],
     };
     const report = checkCandidate(structuralJob, changed);

@@ -20,8 +20,19 @@ export interface CheckJob {
   rules: {
     minimumPipeClearanceIn: number;
     minimumFramingClearanceIn?: number;
+    allowProposedOpenings?: boolean;
   };
-  framingObstacles?: { id: string; min: Point3; max: Point3 }[];
+  framingObstacles?: { id: string; min: Point3; max: Point3; penetrationAxis?: "x" | "y" | "z" }[];
+  openings?: {
+    id: string;
+    memberId: string;
+    diameterIn: number;
+    centerDepthIn: number;
+    alongIn: number;
+    axis: "x" | "y" | "z";
+    center: Point3;
+    status: "existing" | "proposed";
+  }[];
   /** UPC 708.1's 1% exception is limited to impractical 4-inch+ runs with AHJ approval. */
   impracticalFourInchSlopeException?: boolean;
   approvedFourInchSlopeException?: boolean;
@@ -45,10 +56,8 @@ export interface CandidateRoute {
   }[];
   penetrations?: {
     id: string;
-    memberId: string;
-    diameterIn: number;
-    centerDepthIn: number;
-    alongIn: number;
+    openingId: string;
+    segmentId: string;
   }[];
 }
 
@@ -177,6 +186,39 @@ function segmentBoxDistance(a: Point3, b: Point3, min: Point3, max: Point3): num
     best = Math.min(best, distanceToBox(pointAt(nearestT), min, max));
   }
   return best;
+}
+
+function passesThroughDeclaredOpening(
+  a: Point3,
+  b: Point3,
+  pipeRadius: number,
+  obstacle: { min: Point3; max: Point3; penetrationAxis?: "x" | "y" | "z" },
+  hole: NonNullable<CheckJob["openings"]>[number],
+): boolean {
+  const axis = obstacle.penetrationAxis;
+  if (!axis || hole.axis !== axis || !hole.center || !finitePoint(hole.center) ||
+      !Number.isFinite(hole.diameterIn) || hole.diameterIn <= 0 || hole.diameterIn / 2 <= pipeRadius) return false;
+
+  const direction = subtract(b, a);
+  const length = distance(a, b);
+  if (length <= 1e-9 || Math.abs(direction[axis]) / length < Math.cos(Math.PI / 36)) return false;
+  if (hole.center[axis] < obstacle.min[axis] - 1e-7 || hole.center[axis] > obstacle.max[axis] + 1e-7) return false;
+
+  let enter = (obstacle.min[axis] - a[axis]) / direction[axis];
+  let leave = (obstacle.max[axis] - a[axis]) / direction[axis];
+  if (enter > leave) [enter, leave] = [leave, enter];
+  if (enter < -1e-7 || leave > 1 + 1e-7) return false;
+
+  const otherAxes = (["x", "y", "z"] as const).filter((value) => value !== axis);
+  const allowance = hole.diameterIn / 2 - pipeRadius;
+  for (const t of [Math.max(0, enter), Math.min(1, leave)]) {
+    const offset = Math.hypot(
+      a[otherAxes[0]] + direction[otherAxes[0]] * t - hole.center[otherAxes[0]],
+      a[otherAxes[1]] + direction[otherAxes[1]] * t - hole.center[otherAxes[1]],
+    );
+    if (offset > allowance + 1e-7) return false;
+  }
+  return true;
 }
 
 function reachable(graph: Map<string, string[]>, start: string, target: string): boolean {
@@ -335,15 +377,55 @@ export function checkCandidate(job: CheckJob, route: CandidateRoute): Independen
     }
   }
 
+  const members = new Map((job.structuralMembers ?? []).map((member) => [member.id, member]));
+  const openingsById = new Map<string, NonNullable<CheckJob["openings"]>[number]>();
+  for (const opening of job.openings ?? []) {
+    const validOpening = opening && typeof opening.id === "string" && opening.id.length > 0 &&
+      typeof opening.memberId === "string" && members.has(opening.memberId) &&
+      Number.isFinite(opening.diameterIn) && opening.diameterIn > 0 &&
+      Number.isFinite(opening.centerDepthIn) && Number.isFinite(opening.alongIn) &&
+      ["x", "y", "z"].includes(opening.axis) && finitePoint(opening.center) &&
+      (opening.status === "existing" || opening.status === "proposed");
+    if (!validOpening || openingsById.has(opening.id)) {
+      fail("opening input", "Framing openings need unique IDs and valid raw geometry.", opening?.id);
+      continue;
+    }
+    openingsById.set(opening.id, opening);
+  }
+
+  const usedOpenings = new Map<string, NonNullable<CheckJob["openings"]>[number]>();
+  const openingUseIds = new Set<string>();
+  for (const use of route.penetrations ?? []) {
+    const opening = openingsById.get(use.openingId);
+    if (!use.id || openingUseIds.has(use.id) || !opening || !segmentIds.has(use.segmentId)) {
+      fail("opening reference", "A route penetration must reference a declared opening and route segment.", use.id);
+      continue;
+    }
+    openingUseIds.add(use.id);
+    if (usedOpenings.has(opening.id)) {
+      fail("opening reuse", "One physical opening cannot host multiple pipe crossings.", opening.id);
+      continue;
+    }
+    if (opening.status === "proposed" && !job.rules.allowProposedOpenings) {
+      fail("proposed opening not allowed", "A new framing opening requires explicit project-change opt-in.", opening.id);
+      continue;
+    }
+    if (opening.status === "proposed") {
+      warn("proposed framing opening", "This route requires a new, explicitly proposed framing opening.", opening.id);
+    }
+    usedOpenings.set(opening.id, opening);
+  }
+
   const obstacleIds = new Set<string>();
   if (job.rules.minimumFramingClearanceIn !== undefined &&
       (!Number.isFinite(job.rules.minimumFramingClearanceIn) || job.rules.minimumFramingClearanceIn < 0)) {
     fail("framing clearance input", "Requested framing clearance must be finite and non-negative.");
   }
   for (const obstacle of job.framingObstacles ?? []) {
+    const validAxis = obstacle?.penetrationAxis === undefined || ["x", "y", "z"].includes(obstacle.penetrationAxis);
     const validBounds = obstacle && typeof obstacle.id === "string" && obstacle.id.length > 0 &&
       finitePoint(obstacle.min) && finitePoint(obstacle.max) &&
-      obstacle.min.x <= obstacle.max.x && obstacle.min.y <= obstacle.max.y && obstacle.min.z <= obstacle.max.z;
+      obstacle.min.x <= obstacle.max.x && obstacle.min.y <= obstacle.max.y && obstacle.min.z <= obstacle.max.z && validAxis;
     if (!validBounds || obstacleIds.has(obstacle.id)) {
       fail("framing obstacle data", "Framing obstacles need a unique ID and finite ordered bounds.", obstacle?.id);
       continue;
@@ -352,37 +434,49 @@ export function checkCandidate(job: CheckJob, route: CandidateRoute): Independen
     for (const row of validSegments) {
       const gap = segmentBoxDistance(row.a, row.b, obstacle.min, obstacle.max) - row.radius;
       if (gap < -1e-7) {
-        fail("framing collision", "Pipe body intersects a framing solid; permitted openings are not modeled yet.", `${row.segment.id}/${obstacle.id}`, gap, 0);
+        const opening = [...usedOpenings.values()].find((item) => item.memberId === obstacle.id &&
+          (route.penetrations ?? []).some((use) => use.openingId === item.id && use.segmentId === row.segment.id) &&
+          passesThroughDeclaredOpening(row.a, row.b, row.radius, obstacle, item));
+        const passesOpening = opening !== undefined;
+        if (opening) usedOpenings.delete(opening.id);
+        if (!passesOpening) {
+          fail("framing collision", "Pipe body intersects a framing solid without a geometrically valid declared opening.", `${row.segment.id}/${obstacle.id}`, gap, 0);
+        }
       } else if (gap < (job.rules.minimumFramingClearanceIn ?? 0) - 1e-7) {
         warn("framing clearance", "Pipe body is closer to framing than the requested clearance.", `${row.segment.id}/${obstacle.id}`, gap, job.rules.minimumFramingClearanceIn);
       }
     }
   }
 
-  const members = new Map((job.structuralMembers ?? []).map((member) => [member.id, member]));
-  const holesByMember = new Map<string, NonNullable<CandidateRoute["penetrations"]>>();
-  for (const hole of route.penetrations ?? []) {
-    const member = members.get(hole.memberId);
-    if (!member || !Number.isFinite(hole.diameterIn) || hole.diameterIn <= 0 || !Number.isFinite(hole.centerDepthIn)) {
-      fail("structural opening data", "Penetration is missing valid member geometry.", hole.id);
+  for (const unused of usedOpenings.values()) {
+    if (obstacleIds.has(unused.memberId)) {
+      fail("opening not used", "A referenced framing opening does not match a segment crossing.", unused.id);
+    }
+  }
+
+  const holesByMember = new Map<string, NonNullable<CheckJob["openings"]>>();
+  for (const opening of [...openingsById.values()].filter((item) => (route.penetrations ?? []).some((use) => use.openingId === item.id))) {
+    const member = members.get(opening.memberId);
+    if (!member) {
+      fail("structural opening data", "Penetration is missing valid member geometry.", opening.id);
       continue;
     }
     if (member.kind === "joist") {
       const maxDiameter = member.depthIn / 3;
-      if (hole.diameterIn > maxDiameter + 1e-7) {
-        fail("joist hole diameter", "Joist hole exceeds one-third of member depth.", hole.id, hole.diameterIn, maxDiameter);
+      if (opening.diameterIn > maxDiameter + 1e-7) {
+        fail("joist hole diameter", "Joist hole exceeds one-third of member depth.", opening.id, opening.diameterIn, maxDiameter);
       }
-      const edgeClearance = Math.min(hole.centerDepthIn, member.depthIn - hole.centerDepthIn) - hole.diameterIn / 2;
+      const edgeClearance = Math.min(opening.centerDepthIn, member.depthIn - opening.centerDepthIn) - opening.diameterIn / 2;
       if (edgeClearance < 2 - 1e-7) {
-        fail("joist hole edge distance", "Joist hole is less than 2 inches clear of a top or bottom edge.", hole.id, edgeClearance, 2);
+        fail("joist hole edge distance", "Joist hole is less than 2 inches clear of a top or bottom edge.", opening.id, edgeClearance, 2);
       }
     } else {
       const limit = member.depthIn * (member.bearing ? 0.4 : 0.6);
-      if (hole.diameterIn > limit + 1e-7) {
-        fail("stud hole diameter", "Stud hole exceeds the configured bearing/non-bearing fraction.", hole.id, hole.diameterIn, limit);
+      if (opening.diameterIn > limit + 1e-7) {
+        fail("stud hole diameter", "Stud hole exceeds the configured bearing/non-bearing fraction.", opening.id, opening.diameterIn, limit);
       }
     }
-    holesByMember.set(hole.memberId, [...(holesByMember.get(hole.memberId) ?? []), hole]);
+    holesByMember.set(opening.memberId, [...(holesByMember.get(opening.memberId) ?? []), opening]);
   }
   for (const [memberId, holes] of holesByMember) {
     const member = members.get(memberId);
