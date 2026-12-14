@@ -1,3 +1,4 @@
+import { EIGHTH_PER_FOOT, GRADE_EPSILON, QUARTER_PER_FOOT } from "./dwv/slope";
 import { catalogHubOutsideDiameter, holeDiameter, hubOutsideDiameter, layingLength, PIPE_OD, sizeRow, socketDepth } from "./data/fittings";
 import { branchOutOf, catalogLegs, orientBranch, rollPhrase } from "./dwv/orient";
 import { lookupPrice } from "./data/prices";
@@ -1198,36 +1199,17 @@ function dedupeCrossings(items: Crossing[]): Crossing[] {
   return kept;
 }
 
-/**
- * 1/4 in/ft is the pass line. From 0.24 in/ft up to that line is a small UPC deviation (amber).
- * Below 0.24 in/ft the slope fails. The tie-in shortfall, in inches, is the separate check.
- */
-export const SLOPE_PASS_IN_PER_FT = 0.25;
-export const SLOPE_DEVIATION_MIN_IN_PER_FT = 0.24;
+export const SLOPE_PASS_IN_PER_FT = QUARTER_PER_FOOT;
 
-export function gradeQuarterSlope(slopeInPerFt: number): "pass" | "deviation" | "fail" {
-  if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
-  if (slopeInPerFt + 1e-4 >= SLOPE_DEVIATION_MIN_IN_PER_FT) return "deviation";
-  return "fail";
+export function gradeQuarterSlope(slopeInPerFt: number): "pass" | "fail" {
+  return slopeInPerFt + GRADE_EPSILON >= QUARTER_PER_FOOT ? "pass" : "fail";
 }
 
-/**
- * Code grade for one slope figure.
- * 3 inch and larger may run at 1/8 in/ft. Below the 1/4 in/ft preference, and at or
- * above that 1/8, is a deviation. Smaller pipe owes 1/4, with the 0.24 amber band.
- */
+/** Grade horizontal drainage by the selected profile. */
 export function gradeDrainSlope(size: number, slopeInPerFt: number, upc: boolean): "pass" | "deviation" | "warn" | "fail" {
-  if (size >= 3) {
-    if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
-    if (slopeInPerFt + 1e-4 >= 0.125) return upc && size >= 4 ? "warn" : "deviation";
-    return "fail";
-  }
-  if (upc && size >= 4) {
-    if (slopeInPerFt + 1e-4 >= SLOPE_PASS_IN_PER_FT) return "pass";
-    if (slopeInPerFt + 1e-4 >= 0.125) return "warn";
-    return "fail";
-  }
-  return gradeQuarterSlope(slopeInPerFt);
+  if (upc) return gradeQuarterSlope(slopeInPerFt);
+  if (slopeInPerFt + 1e-4 >= QUARTER_PER_FOOT) return "pass";
+  return slopeInPerFt + 1e-4 >= (size >= 3 ? EIGHTH_PER_FOOT : 0.24) ? "deviation" : "fail";
 }
 
 /** The level bottom of a P-trap. It is the seal, not a drainage slope. */
@@ -1280,10 +1262,10 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
     drop += fallIn;
     // Under a foot is a fitting leg or a jog. The trap seal and the closet bend's own leg are not drainage.
     // A rolled entry's fall belongs to the approach that feeds it, or the approach looks flat.
-    if (planIn < 12 || isTrapSeal(points, i) || isClosetBendLeg(points, i)) {
+    if ((planIn < 12 && (points.length > 2 || project.profile !== "upc-wa")) || isTrapSeal(points, i) || isClosetBendLeg(points, i)) {
       const rise = planIn > 0.2 ? (Math.atan2(fallIn, planIn) * 180) / Math.PI : 0;
       const prev = counted[counted.length - 1];
-      if (prev && rise >= 20 && planIn < 12) {
+      if (project.profile !== "upc-wa" && prev && rise >= 20 && planIn < 12) {
         prev.fallIn += fallIn;
         prev.slopeInPerFt = prev.fallIn / (prev.planIn / 12);
       }
@@ -1352,7 +1334,7 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
   const throughExisting =
     runHoles.some((hole) => hole.notes.some((note) => note.startsWith("Existing"))) &&
     drainageSlope + 1e-4 >= 0.2 &&
-    (worstSegment === undefined || worstSegment.slopeInPerFt + 1e-4 >= 0.2);
+    project.profile !== "upc-wa" && (worstSegment === undefined || worstSegment.slopeInPerFt + 1e-4 >= 0.2);
   if (plan < 1) status = "pass";
   else if ((slopeGrade === "fail" && !throughExisting) || (runHoles.length > 0 && margin < -0.05 && !throughExisting)) status = "fail";
   else if (throughExisting && slopeGrade === "fail") status = "warn";

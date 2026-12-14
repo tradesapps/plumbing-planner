@@ -128,7 +128,7 @@ describe("UPC tables used by the rules", () => {
     expect(UPC_TRAP_ARM.waterClosetMaxIn).toBe(72);
   });
 
-  it("grades a 3 inch drain laid at 1/8 inch per foot as a deviation under the UPC profile", () => {
+  it("fails a 3 inch drain laid at 1/8 inch per foot under the UPC profile", () => {
     const project = createSampleProject();
     project.runs = [
       {
@@ -147,7 +147,7 @@ describe("UPC tables used by the rules", () => {
     expect(slope?.explainRequest.kind).toBe("dwv-rule");
   });
 
-  it("grades 0.24 in/ft up to 1/4 in/ft as a deviation and a flatter segment as a failure", () => {
+  it("requires 1/4 in/ft for UPC drains", () => {
     const grade = (points: RunSpec["points"], size: RunSpec["size"] = 2) => {
       const project = createSampleProject();
       project.profile = "upc-wa";
@@ -161,13 +161,13 @@ describe("UPC tables used by the rules", () => {
     };
 
     const atBand = grade([v(0, 0, 0), v(120, -2.45, 0)]);
-    expect(atBand.rule?.status).toBe("deviation");
-    expect(atBand.rule?.explanation).toMatch(/0\.24 in\/ft/);
+    expect(atBand.rule?.status).toBe("fail");
+    expect(atBand.rule?.explanation).toContain("UPC 708.1 requires at least 1/4 in/ft");
     expect(atBand.rule?.explanation).toMatch(/worst segment/);
     expect(atBand.budget?.worstSegment?.slopeInPerFt).toBeCloseTo(0.245, 3);
     expect(atBand.budget?.worstSegment?.planIn).toBeCloseTo(120, 1);
 
-    expect(grade([v(0, 0, 0), v(120, -2.4, 0)]).rule?.status).toBe("deviation");
+    expect(grade([v(0, 0, 0), v(120, -2.4, 0)]).rule?.status).toBe("fail");
     expect(grade([v(0, 0, 0), v(120, -2.5, 0)]).rule?.status).toBe("pass");
     expect(grade([v(0, 0, 0), v(120, -2.39, 0)]).rule?.status).toBe("fail");
     expect(grade([v(0, 0, 0), v(120, -1.9, 0)]).rule?.status).toBe("fail");

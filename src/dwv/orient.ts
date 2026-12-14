@@ -1,6 +1,7 @@
+import { drainMinimum } from "./slope";
 import { sizeRow } from "../data/fittings";
 import { len, mul, norm, segmentProximity } from "../geom";
-import type { BranchRoll, Material, Nominal, Vec3 } from "../types";
+import type { BranchRoll, Material, Nominal, ProfileId, Vec3 } from "../types";
 
 /** A drain branch into a horizontal host has to clear this, or the route is refused. */
 export const MIN_DRAIN_ROLL = 22.5;
@@ -14,6 +15,7 @@ export function rollLegIn(material: Material, size: Nominal, roll: number): numb
 }
 
 export interface RollFit {
+  profile?: ProfileId;
   material: Material;
   size: Nominal;
 }
@@ -89,7 +91,6 @@ export function branchOutOf(approach: Vec3): Vec3 {
 }
 
 const MIN_LEG_IN = 1.15;
-const SLOPE_FLOOR = 0.24;
 
 export interface Pitch {
   rollDeg: number;
@@ -99,7 +100,7 @@ export interface Pitch {
 
 /**
  * Point the last leg into the host at 45° when the fall is there, and at 22.5° when it is not.
- * A counted run (12" or longer) keeps at least 0.24 in/ft. A hole on the leg stays put.
+ * A counted run (12" or longer) keeps the profile minimum. A hole on the leg stays put.
  * Returns undefined when even 22.5° would climb, miss the host, or flatten that run.
  */
 /**
@@ -162,8 +163,8 @@ export function pitchEntry(points: Vec3[], ceilingY: number, holes: Vec3[] = [],
   if (rise >= PREFERRED_DRAIN_ROLL - 1) return { rollDeg: snapRoll(rise) };
   if (plan < 0.2) return rise >= MIN_DRAIN_ROLL ? { rollDeg: snapRoll(rise) } : undefined;
 
-  const room = legRoom(points, end, prev, plan, ceilingY, holes);
-  const minSlope = (fit?.size ?? 2) >= 3 ? 0.125 : SLOPE_FLOOR;
+  const minSlope = drainMinimum(fit?.profile ?? "upc-wa", fit?.size ?? 2);
+  const room = legRoom(points, end, prev, plan, ceilingY, holes, minSlope);
   const legFor = (roll: number) => (fit ? rollLegIn(fit.material, fit.size, roll) : MIN_LEG_IN);
   if (prefer === 45) {
     const built = buildLeg(points, end, prev, plan, room, PREFERRED_DRAIN_ROLL, legFor(45), minSlope, !fit);
@@ -184,7 +185,7 @@ export function pitchEntry(points: Vec3[], ceilingY: number, holes: Vec3[] = [],
   return rise >= MIN_DRAIN_ROLL ? { rollDeg: snapRoll(rise), why: room.why } : undefined;
 }
 
-function legRoom(points: Vec3[], end: Vec3, prev: Vec3, plan: number, ceilingY: number, holes: Vec3[]): { fall: number; along: number; raise: number; why: string } {
+function legRoom(points: Vec3[], end: Vec3, prev: Vec3, plan: number, ceilingY: number, holes: Vec3[], minSlope: number): { fall: number; along: number; raise: number; why: string } {
   let raise = 0;
   if (points.length >= 3) {
     const prior = points[points.length - 3];
@@ -192,7 +193,7 @@ function legRoom(points: Vec3[], end: Vec3, prev: Vec3, plan: number, ceilingY: 
     const cap = Math.min(prior.y, ceilingY);
     if (priorPlan < 0.4) raise = Math.max(0, cap - prev.y);
     else if (priorPlan >= 12) {
-      const maxPrev = prior.y - (SLOPE_FLOOR * priorPlan) / 12;
+      const maxPrev = prior.y - (minSlope * priorPlan) / 12;
       raise = Math.max(0, Math.min(cap, maxPrev) - prev.y);
     } else raise = Math.max(0, cap - prev.y);
   }

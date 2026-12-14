@@ -1,3 +1,4 @@
+import { designGrade } from "./dwv/slope";
 import { analyze } from "./analyze";
 import { BASE_WEIGHTS } from "./cost";
 import { PIPE_OD, hubOutsideDiameter, sizeRow } from "./data/fittings";
@@ -764,9 +765,9 @@ const wetVent: Move = {
           if (!dropped) continue;
           nextWc.points = dropped.points;
           const target = { ...nextWc.points[dropped.at] };
-          let route = layTo(next, kept, target, flow, Math.max(partner.size, sized) as Nominal, project.slopeInPerFt);
+          let route = layTo(next, kept, target, flow, Math.max(partner.size, sized) as Nominal, designGrade(project));
           if (!route) {
-            const short = pathLen(kept) / 12 * project.slopeInPerFt;
+            const short = pathLen(kept) / 12 * designGrade(project);
             const lower = Math.max(0, last(kept).y - short - target.y);
             if (lower > 0.2 && lower < 1.3) {
               for (let i = dropped.at; i < nextWc.points.length; i++) nextWc.points[i].y -= lower;
@@ -774,7 +775,7 @@ const wetVent: Move = {
               const end = last(nextWc.points);
               if (!main || gapTo(main.points, end) > 1.45) continue;
               target.y -= lower;
-              route = layTo(next, kept, target, flowAt(nextWc.points, target), Math.max(partner.size, sized) as Nominal, project.slopeInPerFt);
+              route = layTo(next, kept, target, flowAt(nextWc.points, target), Math.max(partner.size, sized) as Nominal, designGrade(project));
             }
           }
           if (!route) continue;
@@ -959,7 +960,7 @@ const crossOver: Move = {
           if (index < 0) continue;
           const travel = Math.abs(spot.x - run.points[index].x);
           run.points[index].x = spot.x;
-          run.points[index].y -= (travel / 12) * project.slopeInPerFt;
+          run.points[index].y -= (travel / 12) * designGrade(project);
           const after = run.points[index + 1];
           if (after && index + 1 < run.points.length) {
             const bridge = [run.points[index]];
@@ -1116,7 +1117,7 @@ const easeTurn: Move = {
             last(cleaned).z = seat.z;
             last(cleaned).y = seat.y;
             const graded = runSlope(cleaned);
-            const need = (graded.plan / 12) * project.slopeInPerFt;
+            const need = (graded.plan / 12) * designGrade(project);
             if (graded.drop + 0.05 < need) last(cleaned).y -= need - graded.drop;
             if (Math.abs(last(cleaned).y - seat.y) > 1.35) continue;
             let best = -1;
@@ -1254,7 +1255,7 @@ function nearFlangeSentence(
   const carried = loadsOn(project, partner.id).reduce((sum, item) => sum + dfuFor(item.kind, item.occupancy).dfu, 0);
   const sized = wetSize(carried);
   layBlock = "";
-  const route = layTo(project, keptPts, wye, flow, Math.max(partner.size, sized) as Nominal, project.slopeInPerFt);
+  const route = layTo(project, keptPts, wye, flow, Math.max(partner.size, sized) as Nominal, designGrade(project));
   if (!route) {
     return `A connection ${distance}" past the closet bend was not used: ${layBlock}. The kept connection scores ${keptCost}.`;
   }
@@ -1347,7 +1348,7 @@ function reshapeLongSweep(project: Project, run: RunSpec, index: number): { poin
   }
   const dir = rotate45(side, toward);
   if (Math.abs(dir.x) < 0.15 && Math.abs(dir.z) < 0.15) return null;
-  const slope = project.slopeInPerFt;
+  const slope = designGrade(project);
   const bend = v(corner.x + side.x * (sweep + eighth), corner.y, corner.z + side.z * (sweep + eighth));
   bend.y = corner.y - (planLen(corner, bend) / 12) * slope;
   const exit = v(bend.x + dir.x * eighth, bend.y, bend.z + dir.z * eighth);
@@ -1457,7 +1458,7 @@ function trimFlatStub(project: Project, run: RunSpec): Vec3[] | null {
   const plan = planLen(prev, end);
   if (plan < 1 || plan > 8) return null;
   const drop = prev.y - end.y;
-  if (drop >= (plan / 12) * project.slopeInPerFt - 0.02) return null;
+  if (drop >= (plan / 12) * designGrade(project) - 0.02) return null;
   return run.points.slice(0, -1).map((point) => ({ ...point }));
 }
 
@@ -1491,7 +1492,7 @@ function runToMain(project: Project, points: Vec3[], size: Nominal): Vec3[] | nu
   meet[spacing] = main.points[0][spacing];
   const plan = Math.abs(meet[free] - here[free]);
   if (plan < 4) return null;
-  const need = (plan / 12) * project.slopeInPerFt;
+  const need = (plan / 12) * designGrade(project);
   const startY = meet.y + need;
   if (startY > here.y + 0.05) return null;
   const next = points.map((point) => ({ ...point }));
@@ -1532,7 +1533,7 @@ function extendAlongJoists(project: Project, run: RunSpec): Vec3[] | null {
   const meetFree = main.points[0][free];
   const along = Math.abs(meetFree - at[free]);
   if (along > 0.45) {
-    const stepped = { ...at, y: at.y - (along / 12) * project.slopeInPerFt };
+    const stepped = { ...at, y: at.y - (along / 12) * designGrade(project) };
     stepped[free] = meetFree;
     points.push(stepped);
   }
@@ -1680,7 +1681,7 @@ function gatherInBay(project: Project, run: RunSpec): Vec3[] | null {
   const span = Math.abs(mainAt - start[spacing]);
   if (span < 1) return extendAlongJoists(project, run);
   const lane = minHoleCenterY(project, run.size);
-  const fall = (span / 12) * project.slopeInPerFt;
+  const fall = (span / 12) * designGrade(project);
   const startY = lane + fall;
   if (start.y + 0.05 < startY) return null;
   const points = run.points.slice(0, split + 1).map((point) => ({ ...point }));
@@ -1692,7 +1693,7 @@ function gatherInBay(project: Project, run: RunSpec): Vec3[] | null {
   let cursorY = last(points).y;
   for (const at of stations) {
     const step = Math.abs(at - cursor);
-    const y = cursorY - (step / 12) * project.slopeInPerFt;
+    const y = cursorY - (step / 12) * designGrade(project);
     const tee = { ...start };
     tee[spacing] = at;
     tee.y = y;
@@ -2012,7 +2013,7 @@ function reshapeBayJog(project: Project, points: Vec3[], size: Nominal): Vec3[] 
     const oldFree = b[free];
     const landed = a[free] + sign * Math.abs(shift);
     b[free] = landed;
-    b.y = a.y - ((Math.abs(shift) * Math.SQRT2) / 12) * project.slopeInPerFt;
+    b.y = a.y - ((Math.abs(shift) * Math.SQRT2) / 12) * designGrade(project);
     for (let k = i + 2; k < next.length; k++) {
       if (Math.abs(next[k][free] - oldFree) < 0.8 && Math.abs(next[k][spacing] - b[spacing]) < 0.8) next[k][free] = landed;
       else break;
@@ -2051,7 +2052,7 @@ function rollInBay(project: Project, run: RunSpec): { points: Vec3[]; rolled: bo
     const mid = { ...here };
     mid[spacing] = target;
     mid[free] = here[free] + dir * leg;
-    mid.y = here.y - ((leg * Math.SQRT2) / 12) * project.slopeInPerFt;
+    mid.y = here.y - ((leg * Math.SQRT2) / 12) * designGrade(project);
     points = [...points, mid];
     if (climbs(points) || badSegments(points) || wideHorizontalTurn(points) || crossesJoist(project, here, mid, run.size)) return null;
     rolled = true;
@@ -2099,7 +2100,7 @@ function joinInWall(project: Project, run: RunSpec): Vec3[] | null {
   const start = run.points[0];
   const spacing: "x" | "z" = "x";
   if (Math.abs(target.x - start.x) < 1) return null;
-  const slope = project.slopeInPerFt;
+  const slope = designGrade(project);
   const points: Vec3[] = [{ ...start }];
   if (Math.abs(start.z - target.z) > 0.45) {
     const leg = Math.abs(start.z - target.z);
@@ -2254,7 +2255,7 @@ function offsetAside(project: Project, points: Vec3[], at: Vec3, dx: number): Ve
   );
   if (!onLine.some(Boolean)) return null;
   const out: Vec3[] = [];
-  const slope = project.slopeInPerFt;
+  const slope = designGrade(project);
   for (let i = 0; i < points.length; i++) {
     const target = onLine[i] ? v(points[i].x + dx, points[i].y, points[i].z) : { ...points[i] };
     const prev = out[out.length - 1];
