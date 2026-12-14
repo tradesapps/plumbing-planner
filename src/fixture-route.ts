@@ -1,3 +1,4 @@
+import { designGrade } from "./dwv/slope";
 import { crossesJoist, joistClearBand } from "./envelope";
 import { activeRuns } from "./route";
 import { catalogHubOutsideDiameter, catalogTrap, hubOutsideDiameter, PIPE_OD } from "./data/fittings";
@@ -90,12 +91,12 @@ function routeWasher(input: FixtureRouteInput, problems: PlannerProblem[]): Fixt
   }
   const drain: Vec3[] = [];
   push(drain, v(xBay, outletY, face));
-  pushSlope(drain, xBay, wallZ, input.project.slopeInPerFt);
+  pushSlope(drain, xBay, wallZ, designGrade(input.project));
   push(drain, v(xBay, weir, wallZ));
   const next = nextBayCenter(input, xBay, input.drainSize);
   appendTrap(input, drain, v(next, weir, wallZ), problems);
   const armFrom = { ...last(drain) };
-  pushSlope(drain, next, wallZ, input.project.slopeInPerFt);
+  pushSlope(drain, next, wallZ, designGrade(input.project));
   const tee = { ...last(drain) };
   const vent = buildVent(input, tee, wallZ, problems);
   dropThroughPlate(input, drain, problems);
@@ -115,7 +116,7 @@ function routeStub(input: FixtureRouteInput, problems: PlannerProblem[]): Fixtur
   const roomZ = Math.max(face + 1.25, wallZ + minArm);
   const drain: Vec3[] = [];
   push(drain, v(input.at.x, stubY, roomZ));
-  pushSlope(drain, input.at.x, wallZ, input.project.slopeInPerFt);
+  pushSlope(drain, input.at.x, wallZ, designGrade(input.project));
   const armFrom = { ...drain[0] };
   const tee = { ...last(drain) };
   const vent = buildVent(input, tee, wallZ, problems);
@@ -369,7 +370,7 @@ function runInWall(input: FixtureRouteInput, drain: Vec3[], wallZ: number): void
   if (Math.abs(lane - last(drain).y) > 0.3) pushVert(drain, lane);
   const dz = stack.z - wallZ;
   const runX = Math.abs(stack.x - last(drain).x);
-  const slope = input.project.slopeInPerFt;
+  const slope = designGrade(input.project);
   if (Math.abs(dz) >= 0.35 && runX > Math.abs(dz) + 1.2) {
     const dir = Math.sign(stack.x - last(drain).x) || 1;
     pushSlope(drain, stack.x - dir * Math.abs(dz), wallZ, slope);
@@ -419,11 +420,11 @@ function runUnderFloor(input: FixtureRouteInput, drain: Vec3[], problems: Planne
   if (blockedOk) {
     const nextFree = { ...last(drain) };
     nextFree[free] = stack[free];
-    if (Math.abs(nextFree[free] - last(drain)[free]) > 0.4) pushSlope(drain, nextFree.x, nextFree.z, input.project.slopeInPerFt);
+    if (Math.abs(nextFree[free] - last(drain)[free]) > 0.4) pushSlope(drain, nextFree.x, nextFree.z, designGrade(input.project));
   }
   const nextBlocked = { ...last(drain) };
   nextBlocked[blocked] = blockedTarget;
-  if (Math.abs(nextBlocked[blocked] - last(drain)[blocked]) > 0.4) pushSlope(drain, nextBlocked.x, nextBlocked.z, input.project.slopeInPerFt);
+  if (Math.abs(nextBlocked[blocked] - last(drain)[blocked]) > 0.4) pushSlope(drain, nextBlocked.x, nextBlocked.z, designGrade(input.project));
   if (!blockedOk) {
     problems.push(
       problem(
@@ -452,7 +453,7 @@ function runInBay(
   }
   const free = input.project.floor.runAxis;
   if (!input.allowJoist && bay && bay.axis === "x" && free === "z" && stack.x >= bay.low - 0.1 && stack.x <= bay.high + 0.1 && Math.abs(stack.x - here.x) < 1.2) {
-    if (Math.abs(stack.z - here.z) > 0.4) pushSlope(drain, here.x, stack.z, input.project.slopeInPerFt);
+    if (Math.abs(stack.z - here.z) > 0.4) pushSlope(drain, here.x, stack.z, designGrade(input.project));
     const end = last(drain);
     drain[drain.length - 1] = v(stack.x, end.y, stack.z);
     finishDownstream(input, drain, problems);
@@ -460,16 +461,16 @@ function runInBay(
   }
   if (free === "z") {
     const z = bay && bay.axis === "z" ? clamp(wallZ, bay.low, bay.high) : wallZ;
-    if (Math.abs(z - here.z) > 0.4) pushSlope(drain, here.x, z, input.project.slopeInPerFt);
+    if (Math.abs(z - here.z) > 0.4) pushSlope(drain, here.x, z, designGrade(input.project));
   } else if (bay && bay.axis === "z") {
     const z = clamp(wallZ, bay.low, bay.high);
-    if (Math.abs(z - here.z) > 0.4) pushSlope(drain, here.x, z, input.project.slopeInPerFt);
+    if (Math.abs(z - here.z) > 0.4) pushSlope(drain, here.x, z, designGrade(input.project));
   }
   const atWall = last(drain);
   const sameBay = !bay || bay.axis !== "x" || (stack.x >= bay.low - 0.1 && stack.x <= bay.high + 0.1);
   if (sameBay && Math.abs(stack.x - atWall.x) > 0.5) {
     const x = bay && bay.axis === "x" ? clamp(stack.x, bay.low, bay.high) : stack.x;
-    pushSlope(drain, x, atWall.z, input.project.slopeInPerFt);
+    pushSlope(drain, x, atWall.z, designGrade(input.project));
   }
   if (Math.abs(last(drain).x - stack.x) > 1.5 || Math.abs(last(drain).z - stack.z) > 1.5) {
     if (!reachThroughHoles(input, drain, stack, problems)) {
@@ -846,7 +847,7 @@ export function designSharedGroup(members: FixtureRouteInput[]): SharedDesign {
   const pipeRadius = PIPE_OD[stackSize] / 2;
   const roughTie = onMain(sorted[0], v(drainX, 0, wallZ));
   const planGuess = Math.abs(roughTie.x - ventX) + Math.abs(roughTie.z - wallZ);
-  const graded = roughTie.y + (planGuess / 12) * project.slopeInPerFt + 0.5;
+  const graded = roughTie.y + (planGuess / 12) * designGrade(project) + 0.5;
   const highest = project.floor.topIn - pipeRadius - 0.1;
   const under = Math.max(band ? band.low + 0.3 : graded, Math.min(highest, graded));
   pushVert(stack, under);
@@ -924,11 +925,11 @@ function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, fa
     }
     const drain: Vec3[] = [];
     push(drain, v(xBay, outletY, face));
-    pushSlope(drain, xBay, wallZ, member.project.slopeInPerFt);
+    pushSlope(drain, xBay, wallZ, designGrade(member.project));
     pushVert(drain, weir);
     appendTrap(member, drain, v(drainX, weir, wallZ), local);
     const armFrom = { ...last(drain) };
-    pushSlope(drain, drainX, wallZ, member.project.slopeInPerFt);
+    pushSlope(drain, drainX, wallZ, designGrade(member.project));
     const end = last(drain);
     drain[drain.length - 1] = v(drainX, end.y, wallZ);
     const washerBox = { label: "Washer box", min: v(xBay - 4.5, 39.5, face - 0.4), max: v(xBay + 4.5, 48, face + 0.35) };
@@ -944,9 +945,9 @@ function armToRiser(member: FixtureRouteInput, drainX: number, wallZ: number, fa
   const wood = member.project.wall.faceIn + wallThickness(member.project.wall);
   const dir = Math.sign(drainX - x) || -1;
   const leg = Math.abs(wood - wallZ);
-  if (roomZ > wood + 0.2) pushSlope(drain, x, wood, member.project.slopeInPerFt);
-  pushSlope(drain, x + dir * leg, wallZ, member.project.slopeInPerFt);
-  pushSlope(drain, drainX, wallZ, member.project.slopeInPerFt);
+  if (roomZ > wood + 0.2) pushSlope(drain, x, wood, designGrade(member.project));
+  pushSlope(drain, x + dir * leg, wallZ, designGrade(member.project));
+  pushSlope(drain, drainX, wallZ, designGrade(member.project));
   const end = last(drain);
   drain[drain.length - 1] = v(drainX, end.y, wallZ);
   const guide = {
@@ -1102,8 +1103,8 @@ function appendTrap(input: FixtureRouteInput, points: Vec3[], toward: Vec3, prob
   }
   const floor = inlet.y < 1 && band ? Math.max(bottom, band.low) : bottom;
   pushVert(points, floor);
-  if (useX) pushSlope(points, inlet.x + sign * span, inlet.z, input.project.slopeInPerFt);
-  else pushSlope(points, inlet.x, inlet.z + sign * span, input.project.slopeInPerFt);
+  if (useX) pushSlope(points, inlet.x + sign * span, inlet.z, designGrade(input.project));
+  else pushSlope(points, inlet.x, inlet.z + sign * span, designGrade(input.project));
   pushVert(points, inlet.y);
 }
 
@@ -1118,7 +1119,7 @@ function finishDownstream(input: FixtureRouteInput, drain: Vec3[], problems: Pla
   const raw = sub(input.mainEnd, input.mainStart);
   if (len(raw) < 0.2) return;
   const flow = norm(raw);
-  const slope = input.project.slopeInPerFt;
+  const slope = designGrade(input.project);
   const vertical = Math.abs(flow.y) >= Math.hypot(flow.x, flow.z);
   if (vertical) {
     const stackX = input.mainStart.x;
@@ -1483,7 +1484,7 @@ function elevateTub(
   plan: TubPlan,
   seat: TrapSeat,
 ): { drain: Vec3[]; armFrom: Vec3 } {
-  const slope = input.project.slopeInPerFt;
+  const slope = designGrade(input.project);
   const join = mainYAt(input, plan.plan[plan.plan.length - 1]);
   let armY = Math.max(seat.minArm, join + (plan.length / 12) * slope);
   if (armY < seat.mid) armY = seat.mid;
@@ -1530,7 +1531,7 @@ function elevateTub(
 
 function scoreTub(input: FixtureRouteInput, plan: TubPlan, seat: TrapSeat, target: Vec3): number {
   const join = mainYAt(input, plan.plan[plan.plan.length - 1]);
-  let armY = Math.max(seat.minArm, join + (plan.length / 12) * input.project.slopeInPerFt);
+  let armY = Math.max(seat.minArm, join + (plan.length / 12) * designGrade(input.project));
   if (armY < seat.mid) armY = seat.mid;
   const end = plan.plan[plan.plan.length - 1];
   let score = Math.abs(armY - seat.mid) * 40 + plan.length * 0.04;
@@ -1893,7 +1894,7 @@ function attachLavToTub(project: Project): void {
   const here = kept[kept.length - 1];
   if (!here) return;
   if (Math.abs(here.x - tubPoint.x) > 0.8 || Math.abs(here.z - tubPoint.z) > 0.8) {
-    const fall = (Math.hypot(tubPoint.x - here.x, tubPoint.z - here.z) / 12) * project.slopeInPerFt;
+    const fall = (Math.hypot(tubPoint.x - here.x, tubPoint.z - here.z) / 12) * designGrade(project);
     kept.push(v(tubPoint.x, here.y - fall, tubPoint.z));
   }
   kept.push({ ...tubPoint });
@@ -1917,7 +1918,7 @@ function attachTubToStack(project: Project): void {
   const kept = tubRun.points.slice(0, cut + 1);
   const here = kept[kept.length - 1];
   if (Math.abs(here.x - stackPoint.x) > 0.8) {
-    const fall = (Math.abs(stackPoint.x - here.x) / 12) * project.slopeInPerFt;
+    const fall = (Math.abs(stackPoint.x - here.x) / 12) * designGrade(project);
     kept.push(v(stackPoint.x, here.y - fall, here.z));
   }
   kept.push({ ...stackPoint });

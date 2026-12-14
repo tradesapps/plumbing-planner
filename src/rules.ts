@@ -1,3 +1,4 @@
+import { drainMinimum, EIGHTH_PER_FOOT } from "./dwv/slope";
 import { framingIssues } from "./envelope";
 import { wallThickness } from "./framing";
 import { segmentUsesExistingHole } from "./openings";
@@ -188,22 +189,20 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
       });
     }
     if (status === "fail") {
-      explanation = upc
-        ? size >= 4
-          ? `The worst of the run average and its segments is below 1/8 in/ft.${where} Even the relaxed slope for 4 inch and larger pipe is 1/8 in/ft.`
-          : `The worst of the drainage slope and its segments is below 0.24 in/ft.${where} Under the UPC the minimum slope is 1/4 in/ft. From 0.24 in/ft up to 1/4 in/ft is a deviation. Below 0.24 in/ft it fails. The 1/8 in/ft relief is written for pipe 4 inches and larger, not for this size.`
-        : `The worst of the run average and its segments is flatter than the IPC minimum.${where} The IRC profile uses 1/4 in/ft up through 2-1/2 inch pipe, and 1/8 in/ft from 3 inch through 6 inch. That table was not re-opened for this build, so the threshold is marked unverified.`;
-      if (!upc) unverified = true;
-    } else if (status === "deviation") {
-      explanation = `This drain's drainage slope is ${formatSlope(slope)}.${where} From 0.24 in/ft up to 1/4 in/ft is a UPC deviation. Below 0.24 in/ft it fails.`;
-    } else if (status === "warn" && upc && size >= 4) {
-      explanation = `Pipe 4 inches and larger may drop to 1/8 in/ft when a quarter-inch slope is impractical and the authority having jurisdiction agrees. This run is in that band.${where}`;
+      if (upc) {
+        const reduced = size >= 4 && Math.min(...figures) >= EIGHTH_PER_FOOT;
+        const approval = reduced
+          ? " The 1/8 in/ft exception for 4-inch and larger pipe requires impracticality and prior approval by the authority having jurisdiction; no approval is recorded."
+          : "";
+        const holes = followsHoles ? " Existing holes do not lower this minimum." : "";
+        explanation = `The drain averages ${formatSlope(slope)}. UPC 708.1 requires at least 1/4 in/ft on each horizontal drain.${where}${holes}${approval}`;
+      } else {
+        explanation = `The worst of the run average and its segments is flatter than the IRC/IPC threshold.${where} That threshold has not been verified for this profile.`;
+        unverified = true;
+      }
     } else if (!upc) {
       unverified = true;
-      explanation =
-        size >= 3 && slope + 1e-6 < 0.25
-          ? `3 inch and larger pipe is being checked against an 1/8 in/ft minimum from the IPC slope table.${where} That table was not re-opened here, so treat the pass as unverified.`
-          : `The run is at least 1/4 in/ft.${where} The IRC/IPC slope table was not re-opened for this build.`;
+      explanation = `The run meets the IRC/IPC slope threshold.${where} That threshold has not been verified for this profile.`;
     } else {
       explanation = `The run meets the ${formatSlope(0.25)} minimum slope.${where}`;
     }
@@ -220,7 +219,7 @@ function slopeRules(project: Project, analysis: Pick<Analysis, "budgets">): Rule
         size,
         slopeInPerFt: Number(slope.toFixed(4)),
         worstSegmentInPerFt: segmentSlope === undefined ? null : Number(segmentSlope.toFixed(4)),
-        required: upc && size < 4 ? 0.25 : upc ? 0.125 : size >= 3 ? 0.125 : 0.25,
+        required: drainMinimum(project.profile, size),
       },
       unverified,
     });

@@ -1,3 +1,4 @@
+import { designGrade, GRADE_EPSILON, QUARTER_PER_FOOT } from "./dwv/slope";
 import { catalogHubOutsideDiameter, holeDiameter, hubOutsideDiameter, PIPE_OD } from "./data/fittings";
 import { crossesJoist, joistClearBand } from "./envelope";
 import { joistCenters, joistDepth, joistThickness, perpAxis, studCenters, wallCenterPerp, wallThickness } from "./framing";
@@ -786,9 +787,9 @@ function threadMeasuredHoles(
     if (seenHole) tail += step;
   }
   const top = first.center.y + slack;
-  const holeY = Math.min(top, Math.max(first.center.y - slack, land.y + (tail / 12) * project.slopeInPerFt));
-  const grade = tail > 1 ? (holeY - land.y) / (tail / 12) : project.slopeInPerFt;
-  if (grade + 1e-4 < 0.2) return null;
+  const holeY = Math.min(top, Math.max(first.center.y - slack, land.y + (tail / 12) * designGrade(project)));
+  const grade = tail > 1 ? (holeY - land.y) / (tail / 12) : designGrade(project);
+  if (project.profile === "upc-wa" ? grade + GRADE_EPSILON < QUARTER_PER_FOOT : grade + 1e-4 < 0.2) return null;
   const used = holeY + (lead / 12) * grade;
   if (used > outlet.y + 0.05) return null;
   const out: Vec3[] = points.slice(0, -1).map((point) => ({ ...point }));
@@ -824,7 +825,7 @@ export function steerOntoExistingHoles(project: Project): boolean {
   if (!holes.length || !main || main.points.length < 2) return false;
   const axis = project.floor.runAxis;
   const perp = perpAxis(axis);
-  const slope = project.slopeInPerFt;
+  const slope = designGrade(project);
   let changed = false;
   for (const run of project.runs) {
     if (run.existing || run.service !== "drain" || run.id === "main-drain" || run.id.includes("cleanout")) continue;

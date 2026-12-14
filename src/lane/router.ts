@@ -1,3 +1,4 @@
+import { drainMinimum, GRADE_EPSILON } from "../dwv/slope";
 import { BASE_WEIGHTS } from "../cost";
 import { catalogTrap, family, holeDiameter, hubOutsideDiameter, PIPE_OD, sizeRow } from "../data/fittings";
 import { classifySegment, joistClearBand } from "../envelope";
@@ -715,8 +716,7 @@ function routeDrain(
   pullHubsOffStuds(project, points, fixture.drainSize);
   pullHubsOffTightHoles(project, points, fixture.drainSize);
   avoidStack(project, points, fixture.drainSize, false);
-  // An eighth here. A quarter would lift the pipe above the fall a 22.5° roll needs.
-  steepenFlat(project, points, 0.125);
+  steepenFlat(project, points, fixture.drainSize);
   if (!newJoistBoresAllowed(project, fixture.allowJoist)) {
     const graded = gradeOntoExistingHoles(project, points, fixture.drainSize);
     if (!graded) {
@@ -841,7 +841,7 @@ function routeDrain(
   absorbShallowKink(points);
   avoidStack(project, points, fixture.drainSize, false);
   // The roll legs stay. Earlier flat runs on 2" come up to a quarter.
-  steepenFlat(project, points, fixture.drainSize >= 3 ? 0.125 : 0.25, 2, fixture.drainSize);
+  steepenFlat(project, points, fixture.drainSize, 2);
   gradeRollApproach(project, points, fixture.drainSize);
   if (hostLine) easeOffHostDrop(project, points, fixture.drainSize, hostLine);
   const conflict = !polylineClears(points, PIPE_OD[fixture.drainSize] / 2, bodies, project.pipeClearanceIn);
@@ -1524,7 +1524,7 @@ function wallArmTie(
   if (crossesStackRun(project, size, points)) return null;
   if (freshJoistBores(project, points, size).length) return null;
   if (!polylineClears(points, PIPE_OD[size] / 2, pipeBodies(placed), project.pipeClearanceIn)) return null;
-  if (!wallTieSlope(points, size)) return null;
+  if (!wallTieSlope(project, points, size)) return null;
   const id = `${fixture.fixtureId}-drain`;
   drainHost.set(id, best.name);
   return {
@@ -1577,7 +1577,7 @@ function wallBayTie(
       if (!("fail" in built)) {
         dropReversals(built.points);
         squareStubs(built.points);
-        steepenFlat(project, built.points, size >= 3 ? 0.125 : 0.25, 2, size);
+        steepenFlat(project, built.points, size, 2);
       }
       if ("fail" in built) {
         if (notes.length < 8) notes.push(explainTieFail(host.name, roll, built.fail));
@@ -1592,7 +1592,7 @@ function wallBayTie(
         if (notes.length < 8) notes.push(`${roll}° into ${host.name} shares a pipe`);
         continue;
       }
-      if (!wallTieSlope(built.points, size)) {
+      if (!wallTieSlope(project, built.points, size)) {
         if (notes.length < 8) notes.push(`${roll}° into ${host.name} is flatter than a quarter`);
         continue;
       }
@@ -2031,15 +2031,15 @@ function crossesStackRun(project: Project, size: Nominal, points: Vec3[]): boole
   return false;
 }
 
-function wallTieSlope(points: Vec3[], size: Nominal): boolean {
-  const floor = size >= 3 ? 0.125 : 0.24;
+function wallTieSlope(project: Project, points: Vec3[], size: Nominal): boolean {
+  const floor = drainMinimum(project.profile, size);
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
     if (Math.max(a.y, b.y) > 2 && Math.min(a.y, b.y) > 1) {
       const plan = Math.hypot(b.x - a.x, b.z - a.z);
       if (plan < 12) continue;
-      if (((a.y - b.y) * 12) / plan < floor - 1e-3) return false;
+      if (((a.y - b.y) * 12) / plan < floor - GRADE_EPSILON) return false;
     }
   }
   return true;
@@ -2453,7 +2453,8 @@ function easeOffHostDrop(project: Project, points: Vec3[], size: Nominal, host: 
 }
 
 /** A counted underfloor segment just under 1/4 in/ft is lifted at its upstream end. Hole grades stay. */
-function steepenFlat(project: Project, points: Vec3[], target: number, protectTail = 0, size: Nominal = 2): void {
+function steepenFlat(project: Project, points: Vec3[], size: Nominal, protectTail = 0): void {
+  const target = drainMinimum(project.profile, size);
   const last = points.length - 2 - protectTail;
   for (let i = points.length - 2; i >= 0; i--) {
     const a = points[i];
@@ -2462,7 +2463,7 @@ function steepenFlat(project: Project, points: Vec3[], target: number, protectTa
     const plan = Math.hypot(b.x - a.x, b.z - a.z);
     if (plan < 12) continue;
     const slope = ((a.y - b.y) * 12) / plan;
-    if (slope >= target - 1e-4) continue;
+    if (slope >= target - GRADE_EPSILON) continue;
     // A segment that actually passes through a drilled hole keeps that grade. Being near one does not.
     if (segmentUsesExistingHole(project, a, b, size)) continue;
     const need = b.y + (target * plan) / 12;
@@ -2705,10 +2706,8 @@ function assignJoist(project: Project, drafts: Draft[], tieY: number, size: Nomi
   }
   const holes = holePins(project, chain, size, fromEnd);
   if (!holes.length) {
-    // An eighth inch per foot is the minimum for 3" and it sits the pipe below a branch
-    // that has to stay in a drilled hole. A quarter inch would hold it above that hole
-    // and the branch could not roll in. The slope rule marks the eighth as amber.
-    for (let i = 0; i < chain.length; i++) chain[i].y = tieY + (0.125 * fromEnd[i]) / 12;
+    const grade = drainMinimum(project.profile, size);
+    for (let i = 0; i < chain.length; i++) chain[i].y = tieY + (grade * fromEnd[i]) / 12;
     return {};
   }
   // The holes were drilled first. The centerline takes their elevation and falls
