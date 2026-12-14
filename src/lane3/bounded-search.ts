@@ -13,6 +13,8 @@ export type RangeBox = Record<string, Interval>;
 export interface SearchTopology {
   id: string;
   dimensions: SearchDimension[];
+  /** Topology-specific connection tree or other candidate data for the oracle. */
+  data?: unknown;
 }
 
 export interface SearchPlan {
@@ -30,9 +32,9 @@ export interface VerificationResult {
 
 export interface BoundedSearchOracle<Route> {
   /** Return a reason only when the whole box is proven impossible. */
-  proveImpossible(box: RangeBox, topologyId: string): string | undefined;
+  proveImpossible(box: RangeBox, topology: SearchTopology): string | undefined;
   /** Find one concrete candidate in the box, or null if none is currently known. */
-  materialize(box: RangeBox, topologyId: string): Route | null;
+  materialize(box: RangeBox, topology: SearchTopology): Route | null;
   /** Run the independent checker on a concrete candidate. */
   verify(route: Route): VerificationResult;
 }
@@ -142,14 +144,14 @@ export function searchBoundedRanges<Route>(
         if (refined) stats.refinedBoxes++;
         else stats.coarseBoxes++;
 
-        const proof = oracle.proveImpossible(box, topology.id);
+        const proof = oracle.proveImpossible(box, topology);
         if (proof) {
           stats.rangesPruned++;
           blockingReasons.add(proof);
           continue;
         }
 
-        const candidate = oracle.materialize(box, topology.id);
+        const candidate = oracle.materialize(box, topology);
         if (candidate !== null) {
           stats.candidateRoutes++;
           const checked = oracle.verify(candidate);

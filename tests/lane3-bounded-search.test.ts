@@ -79,7 +79,7 @@ describe("lane3 bounded range search", () => {
       { ...topologies[0], id: "tree-b" },
     ], plan, {
       proveImpossible: () => undefined,
-      materialize: (_box, topologyId) => topologyId === "tree-b" ? { id: topologyId } : null,
+      materialize: (_box, topology) => topology.id === "tree-b" ? { id: topology.id } : null,
       verify: () => ({ accepted: true }),
     });
 
