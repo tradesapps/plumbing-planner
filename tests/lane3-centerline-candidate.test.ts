@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { searchBoundedRanges, type SearchTopology } from "../src/lane3/bounded-search";
 import { buildCenterlineTreeCandidate, type PointDomain } from "../src/lane3/centerline-candidate";
 import { checkCandidate, type CheckJob } from "../src/lane3/independent-checker";
+import { proveCenterlineCollisionForWholeBox } from "../src/lane3/range-pruning";
 import { enumerateConnectionTopologies, type ConnectionTopology } from "../src/lane3/topologies";
 
 interface OpenBasementData {
@@ -151,7 +152,16 @@ describe("lane3 explicit tree centerline candidates", () => {
       finalStepIn: 0.25,
       maxBoxes: 1000,
     }, {
-      proveImpossible: proveMainSlopeImpossible,
+      proveImpossible: (box, candidateTopology) => {
+        const candidateData = candidateTopology.data as OpenBasementData;
+        return proveMainSlopeImpossible(box, candidateTopology) ?? proveCenterlineCollisionForWholeBox({
+          networks: candidateData.networks,
+          nodeDomains: candidateData.nodeDomains,
+          box,
+          framingSolids: framingJob.framingObstacles ?? [],
+          outsideDiameterIn: framingJob.outsideDiameterIn,
+        });
+      },
       materialize: (box, candidateTopology) => {
         const candidateData = candidateTopology.data as OpenBasementData;
         return buildCenterlineTreeCandidate(candidateData.networks, candidateData.nodeDomains, box);
@@ -171,7 +181,7 @@ describe("lane3 explicit tree centerline candidates", () => {
     }
   });
 
-  it("reports unresolved when the only sampled backbone collides and has no range-wide proof", () => {
+  it("proves a fixed colliding backbone infeasible across the final range", () => {
     const topology = openBasementTopology()[0];
     const framingJob: CheckJob = {
       ...job,
@@ -182,7 +192,16 @@ describe("lane3 explicit tree centerline candidates", () => {
       finalStepIn: 0.25,
       maxBoxes: 100,
     }, {
-      proveImpossible: proveMainSlopeImpossible,
+      proveImpossible: (box, candidateTopology) => {
+        const candidateData = candidateTopology.data as OpenBasementData;
+        return proveMainSlopeImpossible(box, candidateTopology) ?? proveCenterlineCollisionForWholeBox({
+          networks: candidateData.networks,
+          nodeDomains: candidateData.nodeDomains,
+          box,
+          framingSolids: framingJob.framingObstacles ?? [],
+          outsideDiameterIn: framingJob.outsideDiameterIn,
+        });
+      },
       materialize: (box, candidateTopology) => {
         const candidateData = candidateTopology.data as OpenBasementData;
         return buildCenterlineTreeCandidate(candidateData.networks, candidateData.nodeDomains, box);
@@ -193,7 +212,39 @@ describe("lane3 explicit tree centerline candidates", () => {
       },
     });
 
-    expect(result.status).toBe("unresolved");
-    if (result.status === "unresolved") expect(result.checkerReasons).toContain("framing collision");
+    expect(result.status).toBe("infeasible");
+    if (result.status === "infeasible") {
+      expect(result.blockingReasons.some((reason) => reason.includes("colliding with framing solid blocking"))).toBe(true);
+    }
+  });
+
+  it("does not prune a wide lane range or a segment that may use an opening", () => {
+    const tree = { id: "single-drain", sinkId: "main", sourceIds: ["fixture"], junctionIds: [], edges: [["fixture", "main"]] } as ConnectionTopology;
+    const networks = [{ topology: tree, service: "drain" as const, size: 3 }];
+    const nodeDomains: Record<string, PointDomain> = {
+      fixture: { x: 0, y: 10, z: 0 },
+      main: { x: 24, y: { min: 9, max: 9.5 }, z: { min: 0, max: 12 } },
+    };
+    const box = {
+      "main.y": { min: 9, max: 9.5 },
+      "main.z": { min: 0, max: 12 },
+    };
+    const framingSolids = [{ id: "blocking", min: { x: 10, y: 8.5, z: -2 }, max: { x: 14, y: 10.5, z: 2 } }];
+    const baseInput = {
+      networks,
+      nodeDomains,
+      box,
+      framingSolids,
+      outsideDiameterIn: job.outsideDiameterIn,
+    };
+
+    expect(proveCenterlineCollisionForWholeBox(baseInput)).toBeUndefined();
+    const possiblePair = "drain-single-drain-1/blocking";
+    expect(proveCenterlineCollisionForWholeBox({
+      ...baseInput,
+      nodeDomains: { ...nodeDomains, main: { x: 24, y: { min: 9, max: 9.5 }, z: 0 } },
+      box: { "main.y": { min: 9, max: 9.5 }, "main.z": { min: 0, max: 0 } },
+      possibleOpeningPairs: new Set([possiblePair]),
+    })).toBeUndefined();
   });
 });
