@@ -238,7 +238,13 @@ def audit_wall(job, runs):
     holes = list(bore_schedule(job,runs))
     if any(h['excess']>EPS for h in holes):
         flags.append('stud bore')
+    warnings = []
+    if gap < .25:
+        warnings.append('pipe clearance below 0.25 in')
+    if top < .25:
+        warnings.append('pipe-to-floor clearance below 0.25 in')
     return 'connected', dict(strict_status='rejected' if flags else 'screened only',
                              entries=entries, board=board, top=top, gap=gap,
                              closest=closest, bores=holes, conflicts=flags,
+                             warnings=warnings,
                              taps=taps, terminal=stack, drains=drains, vents=vents)

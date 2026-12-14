@@ -82,7 +82,8 @@ def search(model=None, *, topology_limit=10000):
         report["topology_matches"]={}
         for relation,witness in report["results"].get(family,{}).items():
             status,metrics=audit_wall(model["wallJob"],witness["runs"])
-            report["independent_replays"][relation]={"status":status,"conflicts":metrics.get("conflicts",[])}
+            report["independent_replays"][relation]={"status":status,
+                "conflicts":metrics.get("conflicts",[]),"warnings":metrics.get("warnings",[])}
             air=metrics.get("vents",{}).get("wc",[])
             if family=="separate":
                 matches=(status=="connected" and "drop1" in air and "air1" in air)

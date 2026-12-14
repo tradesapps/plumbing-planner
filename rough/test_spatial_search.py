@@ -28,6 +28,19 @@ class SpatialBridgeTests(unittest.TestCase):
             self.assertTrue(all(report["results"][family][name]["metrics"]["conflicts"]
                                 for name in rows))
 
+    def test_sub_quarter_clearances_are_reported_as_warnings(self):
+        for family,report in self.result["spatial"].items():
+            for row in report["results"][family].values():
+                metrics=row["metrics"]
+                warnings=metrics["warnings"]
+                self.assertEqual(metrics["gap"] < .25,
+                                 "pipe clearance below 0.25 in" in warnings)
+                self.assertEqual(metrics["top"] < .25,
+                                 "pipe-to-floor clearance below 0.25 in" in warnings)
+                # Amber clearances do not become an extra hard conflict.
+                self.assertEqual(metrics["conflicts"],
+                                 report["independent_replays"][row["relation"]]["conflicts"])
+
     def test_shared_geometry_does_not_fake_the_pinned_wet_vent(self):
         shared=self.result["spatial"]["shared"]
         self.assertFalse(shared["topology_matches"]["dry above"]["matches"])

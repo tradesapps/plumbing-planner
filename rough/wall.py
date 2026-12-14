@@ -149,13 +149,23 @@ def candidates(job, station, role):
         yield from feeds(dict(job,envelope_od=OD[2]+2*job['pad']),station)
         return
     size=1.5 if role=='dry' else 2
-    # Diagnostic rolls are graded but can be below the provisional entry limits.
-    # Use the same catalog for both roles, with no preferred high or low service.
-    angles=(.5,1,1.5,12,24,30,31.4,32,33,34,36,38,40,42,45,60,80,85,89)
+    # Uniform half-degree scan. This remains a bounded sample, not a continuous proof.
+    # Use the same rolls for both roles so the search does not encode a role angle.
+    angles=tuple(i/2 for i in range(1,180))
     for side,direction in product((-1,1),repeat=2):
         for row in lanes(job,size,station,angles,job['pad'],job['stub'],
                          side,direction,(45,22.5),(0,5),straight=True):
             yield row['path']
+
+
+def ranked_pairs(first,second):
+    """Explore nearby options on both lines before advancing either list alone."""
+    for score in range(len(first)+len(second)-1):
+        low=max(0,score-(len(second)-1))
+        high=min(score,len(first)-1)
+        for i in range(low,high+1):
+            j=score-i
+            yield first[i],second[j]
 
 
 def solve(job, *, family=None, crossing=None, ties=None, straight=False, limit=400, pair_limit=220000):
@@ -230,7 +240,7 @@ def solve(job, *, family=None, crossing=None, ties=None, straight=False, limit=4
             lo=paths(last,'drain' if shared else 'wet')
             hi=paths(first,'dry' if shared else 'wet')
             radius=(OD[2]+OD[1.5 if shared else 2])/2+2*job['pad']
-            for a,b in product(lo,hi):
+            for a,b in ranked_pairs(lo,hi):
                 if counts['pairs']>=pair_limit:
                     break
                 counts['pairs']+=1
