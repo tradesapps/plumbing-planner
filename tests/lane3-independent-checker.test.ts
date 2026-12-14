@@ -108,6 +108,24 @@ describe("lane3 independent candidate checker", () => {
     expect(orphanReport.violations.some((finding) => finding.rule === "vent connectivity")).toBe(true);
   });
 
+  it("checks segment clearance against explicit framing solids", () => {
+    const collisionJob: CheckJob = {
+      ...job,
+      framingObstacles: [{ id: "blocking", min: { x: 20, y: 8.5, z: -1 }, max: { x: 22, y: 10.5, z: 1 } }],
+    };
+    const collisionReport = checkCandidate(collisionJob, route);
+    expect(collisionReport.violations.some((finding) => finding.rule === "framing collision")).toBe(true);
+
+    const clearanceJob: CheckJob = {
+      ...job,
+      rules: { ...job.rules, minimumFramingClearanceIn: 0.5 },
+      framingObstacles: [{ id: "blocking-low", min: { x: 20, y: 7, z: -1 }, max: { x: 22, y: 8, z: 1 } }],
+    };
+    const clearanceReport = checkCandidate(clearanceJob, route);
+    expect(clearanceReport.violations.some((finding) => finding.rule === "framing collision")).toBe(false);
+    expect(clearanceReport.warnings.some((finding) => finding.rule === "framing clearance")).toBe(true);
+  });
+
   it("recomputes clearances from outside diameters and 3D centerlines", () => {
     const changed = structuredClone(route);
     changed.nodes.find((node) => node.id === "lav.vent")!.point = { x: 0, y: 10, z: 2 };

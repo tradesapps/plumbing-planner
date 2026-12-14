@@ -68,13 +68,16 @@ function *rootedTrees(sourceIds: string[]): Generator<Subtree[]> {
 function materializeTopology(sourceIds: string[], sinkId: string, roots: Subtree[], index: number): ConnectionTopology {
   const junctionIds: string[] = [];
   const edges: [string, string][] = [];
+  const reservedIds = new Set([...sourceIds, sinkId]);
   let nextJunction = 1;
   const connect = (node: Subtree, downstream: string): void => {
     if (node.kind === "source") {
       edges.push([node.sourceId, downstream]);
       return;
     }
-    const id = `j${nextJunction++}`;
+    let id = `j${nextJunction++}`;
+    while (reservedIds.has(id)) id = `j${nextJunction++}`;
+    reservedIds.add(id);
     junctionIds.push(id);
     edges.push([id, downstream]);
     for (const child of node.children) connect(child, id);

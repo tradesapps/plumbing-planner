@@ -19,7 +19,9 @@ export interface CheckJob {
   outsideDiameterIn: Record<string, number>;
   rules: {
     minimumPipeClearanceIn: number;
+    minimumFramingClearanceIn?: number;
   };
+  framingObstacles?: { id: string; min: Point3; max: Point3 }[];
   /** UPC 708.1's 1% exception is limited to impractical 4-inch+ runs with AHJ approval. */
   impracticalFourInchSlopeException?: boolean;
   approvedFourInchSlopeException?: boolean;
@@ -70,7 +72,7 @@ const unverifiedRules = [
   "UPC drainage fixture-unit and pipe-capacity tables",
   "UPC trap-arm and dry/wet vent requirements",
   "fitting type, orientation, catalog body, and center-to-end dimensions",
-  "engineered joist hole charts, stud edge/placement rules, and framing members other than joists/studs",
+  "valid openings through framing, engineered joist hole charts, stud edge/placement rules, and framing-member rules",
   "cleanout, support, and access requirements",
 ];
 
@@ -129,6 +131,52 @@ function segmentDistance(p1: Point3, q1: Point3, p2: Point3, q2: Point3): number
     z: r.z + s * d1.z - t * d2.z,
   };
   return Math.hypot(delta.x, delta.y, delta.z);
+}
+
+function distanceToBox(point: Point3, min: Point3, max: Point3): number {
+  const dx = Math.max(min.x - point.x, 0, point.x - max.x);
+  const dy = Math.max(min.y - point.y, 0, point.y - max.y);
+  const dz = Math.max(min.z - point.z, 0, point.z - max.z);
+  return Math.hypot(dx, dy, dz);
+}
+
+/** Exact piecewise-quadratic minimum distance from a finite segment to an AABB. */
+function segmentBoxDistance(a: Point3, b: Point3, min: Point3, max: Point3): number {
+  const direction = subtract(b, a);
+  const cuts = [0, 1];
+  for (const axis of ["x", "y", "z"] as const) {
+    if (Math.abs(direction[axis]) <= 1e-12) continue;
+    for (const boundary of [min[axis], max[axis]]) {
+      const t = (boundary - a[axis]) / direction[axis];
+      if (t > 0 && t < 1) cuts.push(t);
+    }
+  }
+  cuts.sort((left, right) => left - right);
+  const pointAt = (t: number): Point3 => ({
+    x: a.x + direction.x * t,
+    y: a.y + direction.y * t,
+    z: a.z + direction.z * t,
+  });
+  let best = Math.min(distanceToBox(pointAt(0), min, max), distanceToBox(pointAt(1), min, max));
+  for (let index = 0; index < cuts.length - 1; index++) {
+    const lowT = cuts[index];
+    const highT = cuts[index + 1];
+    const middle = pointAt((lowT + highT) / 2);
+    let quadratic = 0;
+    let linear = 0;
+    for (const axis of ["x", "y", "z"] as const) {
+      let boundary: number | undefined;
+      if (middle[axis] < min[axis]) boundary = min[axis];
+      else if (middle[axis] > max[axis]) boundary = max[axis];
+      if (boundary === undefined) continue;
+      quadratic += direction[axis] * direction[axis];
+      linear += direction[axis] * (a[axis] - boundary);
+    }
+    const stationary = quadratic > 1e-12 ? -linear / quadratic : lowT;
+    const nearestT = Math.max(lowT, Math.min(highT, stationary));
+    best = Math.min(best, distanceToBox(pointAt(nearestT), min, max));
+  }
+  return best;
 }
 
 function reachable(graph: Map<string, string[]>, start: string, target: string): boolean {
@@ -283,6 +331,30 @@ export function checkCandidate(job: CheckJob, route: CandidateRoute): Independen
         fail("pipe collision", "Two unconnected pipe bodies overlap.", `${left.segment.id}/${right.segment.id}`, gap, 0);
       } else if (gap < job.rules.minimumPipeClearanceIn - 1e-7) {
         warn("pipe clearance", "Pipe bodies are closer than the preferred clearance.", `${left.segment.id}/${right.segment.id}`, gap, job.rules.minimumPipeClearanceIn);
+      }
+    }
+  }
+
+  const obstacleIds = new Set<string>();
+  if (job.rules.minimumFramingClearanceIn !== undefined &&
+      (!Number.isFinite(job.rules.minimumFramingClearanceIn) || job.rules.minimumFramingClearanceIn < 0)) {
+    fail("framing clearance input", "Requested framing clearance must be finite and non-negative.");
+  }
+  for (const obstacle of job.framingObstacles ?? []) {
+    const validBounds = obstacle && typeof obstacle.id === "string" && obstacle.id.length > 0 &&
+      finitePoint(obstacle.min) && finitePoint(obstacle.max) &&
+      obstacle.min.x <= obstacle.max.x && obstacle.min.y <= obstacle.max.y && obstacle.min.z <= obstacle.max.z;
+    if (!validBounds || obstacleIds.has(obstacle.id)) {
+      fail("framing obstacle data", "Framing obstacles need a unique ID and finite ordered bounds.", obstacle?.id);
+      continue;
+    }
+    obstacleIds.add(obstacle.id);
+    for (const row of validSegments) {
+      const gap = segmentBoxDistance(row.a, row.b, obstacle.min, obstacle.max) - row.radius;
+      if (gap < -1e-7) {
+        fail("framing collision", "Pipe body intersects a framing solid; permitted openings are not modeled yet.", `${row.segment.id}/${obstacle.id}`, gap, 0);
+      } else if (gap < (job.rules.minimumFramingClearanceIn ?? 0) - 1e-7) {
+        warn("framing clearance", "Pipe body is closer to framing than the requested clearance.", `${row.segment.id}/${obstacle.id}`, gap, job.rules.minimumFramingClearanceIn);
       }
     }
   }
