@@ -79,7 +79,8 @@ export interface IndependentCheck {
 
 const unverifiedRules = [
   "UPC drainage fixture-unit and pipe-capacity tables",
-  "UPC trap-arm and dry/wet vent requirements",
+  "UPC trap-arm lengths and complete vent sizing/arrangement requirements",
+  "UPC wet-vent eligibility, including clothes-washer discharge, pending the adopted Washington clause",
   "fitting type, orientation, catalog body, and center-to-end dimensions",
   "valid openings through framing, engineered joist hole charts, stud edge/placement rules, and framing-member rules",
   "cleanout, support, and access requirements",

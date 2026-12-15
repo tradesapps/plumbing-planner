@@ -26,7 +26,7 @@ describe("lane3 independent candidate checker", () => {
     const report = checkCandidate(job, route);
     expect(report.status).toBe("screened");
     expect(report.violations).toEqual([]);
-    expect(report.unverified).toContain("UPC trap-arm and dry/wet vent requirements");
+    expect(report.unverified).toContain("UPC trap-arm lengths and complete vent sizing/arrangement requirements");
   });
 
   it("rejects a drain segment below the configured minimum grade", () => {
