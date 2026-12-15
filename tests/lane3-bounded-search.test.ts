@@ -17,17 +17,6 @@ function permutations<T>(items: T[]): T[][] {
     .map((rest) => [item, ...rest]));
 }
 
-function lattice(range: { min: number; max: number }, step: number): number[] {
-  const points = [range.min];
-  for (let index = 1; ; index++) {
-    const value = range.min + index * step;
-    if (value >= range.max - 1e-9) break;
-    points.push(Number(value.toFixed(9)));
-  }
-  if (range.max > range.min + 1e-9) points.push(range.max);
-  return points;
-}
-
 describe("lane3 bounded range search", () => {
   it("examines main-backbone dimensions before branch dimensions and accepts only checked witnesses", () => {
     const visited: string[] = [];
@@ -94,12 +83,13 @@ describe("lane3 bounded range search", () => {
       { id: "backbone.x", phase: "backbone" as const, ranges: [{ min: 0, max: 0.8 }, { min: 1.2, max: 1.45 }] },
       { id: "branch.z", phase: "branch" as const, ranges: [{ min: 2, max: 2.8 }, { min: 3, max: 3.3 }] },
     ];
-    const expected = lattice(originalDimensions[0].ranges[0], 0.25)
-      .concat(lattice(originalDimensions[0].ranges[1], 0.25))
-      .flatMap((x) => lattice(originalDimensions[1].ranges[0], 0.25)
-        .concat(lattice(originalDimensions[1].ranges[1], 0.25))
-        .map((z) => `${x.toFixed(3)},${z.toFixed(3)}`))
+    // Independently list exact hundredths; do not duplicate the searcher's lattice algorithm.
+    const xHundredths = [0, 25, 50, 75, 80, 120, 145];
+    const zHundredths = [200, 225, 250, 275, 280, 300, 325, 330];
+    const expected = xHundredths
+      .flatMap((x) => zHundredths.map((z) => `${x},${z}`))
       .sort();
+    expect(expected).toHaveLength(56);
     const rangeOrders = originalDimensions.map((dimension) => permutations(dimension.ranges));
 
     for (const dimensionOrder of permutations(originalDimensions)) {
@@ -117,7 +107,7 @@ describe("lane3 bounded range search", () => {
             proveImpossible: () => undefined,
             materialize: (box) => {
               if (Object.values(box).every((range) => range.min === range.max)) {
-                visited.push(`${box["backbone.x"].min.toFixed(3)},${box["branch.z"].min.toFixed(3)}`);
+                visited.push(`${Math.round(box["backbone.x"].min * 100)},${Math.round(box["branch.z"].min * 100)}`);
               }
               return null;
             },
@@ -175,7 +165,132 @@ describe("lane3 bounded range search", () => {
     if (result.status === "budget_exhausted") {
       expect(result.stats.coarseBoxes).toBe(1);
       expect(result.stats.refinedBoxes).toBe(1);
+      expect(result.unresolvedBoxes).toBe(24);
     }
+  });
+
+  it("does not materialize a zero-width coarse cell twice", () => {
+    let calls = 0;
+    const result = searchBoundedRanges([{
+      id: "singleton",
+      dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0.5, max: 0.5 }] }],
+    }], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 1 }, {
+      proveImpossible: () => undefined,
+      materialize: () => { calls++; return null; },
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("infeasible");
+    expect(calls).toBe(1);
+    expect(result.stats.boxesExamined).toBe(1);
+    expect(result.stats.refinedBoxes).toBe(0);
+  });
+
+  it("does not let a pruned coarse cell pre-seed dedupe for a neighboring point", () => {
+    const originalDimensions = [
+      { id: "x", phase: "backbone" as const, ranges: [{ min: 0, max: 1 }, { min: 2, max: 2.5 }] },
+      { id: "y", phase: "branch" as const, ranges: [{ min: 0, max: 0.25 }, { min: 0.75, max: 1 }, { min: 2, max: 2.5 }] },
+    ];
+    const expected = [75, 100, 200, 225, 250].flatMap((x) =>
+      [0, 25, 75, 100, 200, 225, 250].map((y) => `${x},${y}`)).sort();
+
+    for (const dimensionOrder of permutations(originalDimensions)) {
+      const rangeOrders = dimensionOrder.map((dimension) => permutations(dimension.ranges));
+      for (const xRanges of rangeOrders[dimensionOrder.findIndex((dimension) => dimension.id === "x")]) {
+        for (const yRanges of rangeOrders[dimensionOrder.findIndex((dimension) => dimension.id === "y")]) {
+          const dimensions = dimensionOrder.map((dimension) => ({
+            ...dimension,
+            ranges: dimension.id === "x" ? xRanges : yRanges,
+          }));
+          const visited: string[] = [];
+          const result = searchBoundedRanges([{
+            id: "prune-neighbor",
+            dimensions,
+          }], { coarseStepIn: 0.5, finalStepIn: 0.25, maxBoxes: 200 }, {
+            proveImpossible: (box) => box.x.max <= 0.5 ? "left half is impossible" : undefined,
+            materialize: (box) => {
+              if (Object.values(box).every((range) => range.min === range.max)) {
+                visited.push(`${Math.round(box.x.min * 100)},${Math.round(box.y.min * 100)}`);
+              }
+              return null;
+            },
+            verify: () => ({ accepted: true }),
+          });
+
+          expect(result.status).toBe("infeasible");
+          expect(visited.sort()).toEqual(expected);
+          expect(new Set(visited).size).toBe(35);
+        }
+      }
+    }
+  });
+
+  it("keeps point dedupe scoped to each topology even when dimension IDs match", () => {
+    const seenByTopology: Record<string, number[]> = { first: [], second: [] };
+    const sameDimensions = [{ id: "x", phase: "backbone" as const, ranges: [{ min: 0, max: 0.5 }] }];
+    const result = searchBoundedRanges([
+      { id: "first", dimensions: sameDimensions },
+      { id: "second", dimensions: sameDimensions },
+    ], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 30 }, {
+      proveImpossible: () => undefined,
+      materialize: (box, topology) => {
+        if (box.x.min === box.x.max) seenByTopology[topology.id].push(box.x.min);
+        return topology.id === "second" && box.x.min === 0.25 && box.x.max === 0.25 ? { id: "second" } : null;
+      },
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") expect(result.topologyId).toBe("second");
+    expect(seenByTopology.first).toEqual([0, 0.25, 0.5]);
+    expect(seenByTopology.second).toEqual([0, 0.25]);
+  });
+
+  it("proves the main drain slope boundary at exactly 1/4 inch per foot", () => {
+    const topology = (downstream: number): SearchTopology => ({
+      id: "main-slope",
+      dimensions: [
+        { id: "run", phase: "backbone", ranges: [{ min: 48, max: 48 }] },
+        { id: "downstream", phase: "backbone", ranges: [{ min: downstream, max: downstream }] },
+      ],
+      mainSlopeConstraints: [{
+        id: "main",
+        horizontalRunDimensionId: "run",
+        downstreamElevationDimensionId: "downstream",
+        upstreamElevationIn: 10,
+        minimumSlopeInPerIn: 0.25 / 12,
+      }],
+    });
+    const oracle = {
+      proveImpossible: () => undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    };
+
+    const atBoundary = searchBoundedRanges([topology(9)], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 4 }, oracle);
+    const justBelow = searchBoundedRanges([topology(9.001)], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 4 }, oracle);
+    expect(atBoundary.status).toBe("infeasible");
+    expect(atBoundary.stats.rangesPruned).toBe(0);
+    expect(justBelow.status).toBe("infeasible");
+    expect(justBelow.stats.rangesPruned).toBe(1);
+  });
+
+  it("throws when a main slope rule references a missing dimension", () => {
+    expect(() => searchBoundedRanges([{
+      id: "broken-slope",
+      dimensions: [{ id: "run", phase: "backbone", ranges: [{ min: 48, max: 48 }] }],
+      mainSlopeConstraints: [{
+        id: "main",
+        horizontalRunDimensionId: "missing-run",
+        downstreamElevationDimensionId: "missing-elevation",
+        upstreamElevationIn: 10,
+        minimumSlopeInPerIn: 0.25 / 12,
+      }],
+    }], plan, {
+      proveImpossible: () => undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    })).toThrow("references missing dimension missing-run");
   });
 
   it("keeps topology identity available to the candidate builder", () => {
