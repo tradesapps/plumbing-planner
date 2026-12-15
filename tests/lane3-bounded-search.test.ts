@@ -293,6 +293,117 @@ describe("lane3 bounded range search", () => {
     })).toThrow("references missing dimension missing-run");
   });
 
+  it("assigns a shared boundary to exactly one cell, including a cutoff on that point", () => {
+    const visitFinalPoints = (maxBoxes: number) => {
+      const points: number[] = [];
+      const result = searchBoundedRanges([{
+        id: "boundary-owner",
+        dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 1 }] }],
+      }], { coarseStepIn: 0.5, finalStepIn: 0.5, maxBoxes }, {
+        proveImpossible: () => undefined,
+        materialize: (box) => {
+          if (box.x.min === box.x.max) points.push(box.x.min);
+          return null;
+        },
+        verify: () => ({ accepted: true }),
+      });
+      return { result, points };
+    };
+
+    const cutoff = visitFinalPoints(4);
+    expect(cutoff.result.status).toBe("budget_exhausted");
+    expect(cutoff.points).toEqual([0, 0.5]);
+    if (cutoff.result.status === "budget_exhausted") expect(cutoff.result.unresolvedBoxes).toBe(1);
+
+    const complete = visitFinalPoints(5);
+    expect(complete.result.status).toBe("infeasible");
+    expect(complete.points).toEqual([0, 0.5, 1]);
+    expect(complete.points.filter((value) => value === 0.5)).toHaveLength(1);
+  });
+
+  it("pins shared-boundary ownership to the right cell, not the left", () => {
+    const runWithPrunedCell = (prune: "left" | "right") => {
+      const points: number[] = [];
+      const result = searchBoundedRanges([{
+        id: `ownership-${prune}`,
+        dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 1 }] }],
+      }], { coarseStepIn: 0.5, finalStepIn: 0.5, maxBoxes: 10 }, {
+        proveImpossible: (box) => {
+          if (box.x.max - box.x.min > 0 && prune === "left" && box.x.max === 0.5) return "left cell pruned";
+          if (box.x.max - box.x.min > 0 && prune === "right" && box.x.min === 0.5) return "right cell pruned";
+          return undefined;
+        },
+        materialize: (box) => {
+          if (box.x.min === box.x.max) points.push(box.x.min);
+          return null;
+        },
+        verify: () => ({ accepted: true }),
+      });
+      expect(result.status).toBe("infeasible");
+      return points;
+    };
+    expect(runWithPrunedCell("left")).toEqual([0.5, 1]);
+    expect(runWithPrunedCell("right")).toEqual([0]);
+  });
+
+  it("keeps the local dedupe backstop for overlapping allowed intervals", () => {
+    const points: number[] = [];
+    const result = searchBoundedRanges([{
+      id: "overlapping-ranges",
+      dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 0.5 }, { min: 0.5, max: 1 }] }],
+    }], { coarseStepIn: 1, finalStepIn: 0.5, maxBoxes: 10 }, {
+      proveImpossible: () => undefined,
+      materialize: (box) => {
+        if (box.x.min === box.x.max) points.push(box.x.min);
+        return null;
+      },
+      verify: () => ({ accepted: true }),
+    });
+    expect(result.status).toBe("infeasible");
+    expect(points.filter((value) => value === 0.5)).toHaveLength(1);
+  });
+
+  it("validates every main-slope run-source and scalar branch", () => {
+    const makeTopology = (constraint: NonNullable<SearchTopology["mainSlopeConstraints"]>[number]): SearchTopology => ({
+      id: "slope-validation",
+      dimensions: [
+        { id: "run", phase: "backbone", ranges: [{ min: 48, max: 48 }] },
+        { id: "downstream", phase: "backbone", ranges: [{ min: 9, max: 9 }] },
+      ],
+      mainSlopeConstraints: [constraint],
+    });
+    const base: NonNullable<SearchTopology["mainSlopeConstraints"]>[number] = {
+      id: "main",
+      horizontalRunDimensionId: "run",
+      downstreamElevationDimensionId: "downstream",
+      upstreamElevationIn: 10,
+      minimumSlopeInPerIn: 0.25 / 12,
+    };
+    const runBoth = { ...base, horizontalRunIn: 48 };
+    const runNeither = { ...base, horizontalRunDimensionId: undefined };
+    const missingDownstream = { ...base, downstreamElevationDimensionId: "missing-downstream" };
+    const nonFiniteElevation = { ...base, upstreamElevationIn: Number.NaN };
+    const nonFiniteFixedRun = { ...base, horizontalRunDimensionId: undefined, horizontalRunIn: Number.NaN };
+    const nonFiniteSlope = { ...base, minimumSlopeInPerIn: Number.POSITIVE_INFINITY };
+    const nonPositiveSlopes = [0, -0.01].map((minimumSlopeInPerIn) => ({ ...base, minimumSlopeInPerIn }));
+    const oracle = {
+      proveImpossible: () => undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    };
+    const assertInvalid = (constraint: NonNullable<SearchTopology["mainSlopeConstraints"]>[number], message: string) => {
+      expect(() => searchBoundedRanges([makeTopology(constraint)], plan, oracle)).toThrow(message);
+    };
+
+    assertInvalid(runBoth, "exactly one horizontal run source");
+    assertInvalid(runNeither, "exactly one horizontal run source");
+    assertInvalid(missingDownstream, "references missing dimension missing-downstream");
+    assertInvalid(nonFiniteElevation, "finite elevations");
+    assertInvalid(nonFiniteFixedRun, "finite horizontal run");
+    assertInvalid(nonFiniteSlope, "finite elevations and a positive minimum slope");
+    for (const nonPositiveSlope of nonPositiveSlopes) assertInvalid(nonPositiveSlope, "positive minimum slope");
+  });
+
   it("keeps topology identity available to the candidate builder", () => {
     const result = searchBoundedRanges([
       ...topologies,

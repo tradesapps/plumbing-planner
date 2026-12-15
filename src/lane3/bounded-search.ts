@@ -62,6 +62,7 @@ export type BoundedSearchResult<Route> =
   | { status: "infeasible"; stats: SearchStats; resolutionIn: number; blockingReasons: string[] }
   /** Reserved for future modes that cannot exhaustively evaluate their final domain. */
   | { status: "unresolved"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] }
+  /** In the coarse phase this is a lower bound; in the point phase it is exact. */
   | { status: "budget_exhausted"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] };
 
 const EPS = 1e-9;
