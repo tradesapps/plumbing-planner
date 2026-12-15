@@ -37,7 +37,11 @@ export interface VerificationResult {
 export interface BoundedSearchOracle<Route> {
   /** Return a reason only when the whole box is proven impossible. */
   proveImpossible(box: RangeBox, topology: SearchTopology): string | undefined;
-  /** Find one concrete candidate in the box, or null if none is currently known. */
+  /**
+   * Find a concrete candidate in the box. For a singleton final-grid box,
+   * null means no route exists at that assignment in the declared candidate
+   * model; for a coarse box, null means only that its midpoint yielded none.
+   */
   materialize(box: RangeBox, topology: SearchTopology): Route | null;
   /** Run the independent checker on a concrete candidate. */
   verify(route: Route): VerificationResult;
@@ -54,7 +58,9 @@ export interface SearchStats {
 
 export type BoundedSearchResult<Route> =
   | { status: "feasible"; topologyId: string; route: Route; verification: VerificationResult; stats: SearchStats }
+  /** No route in the declared candidate model at the stated point resolution. */
   | { status: "infeasible"; stats: SearchStats; resolutionIn: number; blockingReasons: string[] }
+  /** Reserved for future modes that cannot exhaustively evaluate their final domain. */
   | { status: "unresolved"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] }
   | { status: "budget_exhausted"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] };
 
@@ -145,11 +151,13 @@ function *pointBoxesFor(
 }
 
 /**
- * Search backbone ranges before branch ranges. The range oracle may prune only
- * with a proof that covers the entire box. Only coarse boxes that remain
- * unresolved are subdivided; concrete routes pass a separate verifier. A
- * missed coarse candidates are sampled on the final lattice. Infeasibility
- * means all such points were checked or soundly pruned at this resolution.
+ * Search backbone ranges before branch ranges. A range oracle may prune only
+ * with a proof that covers the whole box. Unresolved coarse boxes are swept at
+ * the final lattice, and every concrete route passes the independent checker.
+ * At a singleton point, materialize() returning null means no route exists at
+ * that assignment in the declared candidate model. The result is infeasible
+ * only after every final point was checked or soundly pruned; a budget cutoff
+ * remains budget_exhausted.
  */
 export function searchBoundedRanges<Route>(
   topologies: SearchTopology[],

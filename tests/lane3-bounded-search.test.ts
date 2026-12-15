@@ -103,7 +103,7 @@ describe("lane3 bounded range search", () => {
     }
   });
 
-  it("reports budget exhaustion rather than infeasible", () => {
+  it("returns budget_exhausted when the cap trips during the final point sweep", () => {
     const result = searchBoundedRanges(topologies, { ...plan, maxBoxes: 2 }, {
       proveImpossible: () => undefined,
       materialize: () => null,
@@ -111,6 +111,10 @@ describe("lane3 bounded range search", () => {
     });
 
     expect(result.status).toBe("budget_exhausted");
+    if (result.status === "budget_exhausted") {
+      expect(result.stats.coarseBoxes).toBe(1);
+      expect(result.stats.refinedBoxes).toBe(1);
+    }
   });
 
   it("keeps topology identity available to the candidate builder", () => {
