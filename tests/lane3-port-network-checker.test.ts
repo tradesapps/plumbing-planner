@@ -327,6 +327,26 @@ describe("lane3 independent port-network checker", () => {
     expect(report.unsupportedRules.some((rule) => rule.includes("clothes-washer"))).toBe(true);
   });
 
+  it("returns needs_review for a lavatory-to-lavatory wet vent without a washer", () => {
+    const network = wetWyeNetwork();
+    network.fixtures.find((fixture) => fixture.id === "washer")!.type = "lavatory";
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("needs_review");
+    expect(report.violations).toEqual([]);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility")).toBe(true);
+    expect(report.unsupportedRules).toEqual([]);
+  });
+
+  it("returns needs_review for a single wet fixture with no shared segment", () => {
+    const network = wetWyeNetwork();
+    const lav = network.fixtures.find((fixture) => fixture.id === "lav")!;
+    lav.airPortId = "main.terminal";
+    network.fixtures = [lav];
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("needs_review");
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "lav")).toBe(true);
+  });
+
   it("does not infer a wet vent without another fixture, and reviews a wet fixture with no shared segment", () => {
     const noFixtures = wetWyeNetwork();
     noFixtures.fixtures = [];
@@ -388,9 +408,31 @@ describe("lane3 independent port-network checker", () => {
   });
 
   it("keeps a fixture's own small drain arm out of the wet-vent air graph", () => {
-    const report = checkPortNetwork(wetWyeNetwork());
+    const network = wetWyeNetwork();
+    const report = checkPortNetwork(network);
     expect(report.graphs.air).not.toContainEqual(["washer-pipe.in", "wye.branch"]);
     expect(report.graphs.air).toContainEqual(["wet-main.in", "main.terminal"]);
+    const pipeReviewIds = report.needsReview
+      .filter((finding) => finding.rule === "wet-vent eligibility" && network.pipes.some((pipe) => pipe.id === finding.objectId))
+      .map((finding) => finding.objectId);
+    expect(pipeReviewIds).toEqual(["wet-main"]);
+  });
+
+  it("does not classify a shared-looking water segment whose outlet cannot reach the main", () => {
+    const network = wetWyeNetwork();
+    network.connections = network.connections.filter((connection) =>
+      ![connection.aPortId, connection.bPortId].includes("main.terminal"));
+    const report = checkPortNetwork(network);
+    expect(report.needsReview.some((finding) => finding.objectId === "wet-main" && finding.rule === "wet-vent eligibility")).toBe(false);
+  });
+
+  it("requires the other fixture's drainage to pass through the candidate wet-vent segment", () => {
+    const network = wetWyeNetwork();
+    network.fixtures.find((fixture) => fixture.id === "lav")!.ventMode = "dry";
+    network.fixtures.find((fixture) => fixture.id === "lav")!.drainPortId = "wet-main.out";
+    const report = checkPortNetwork(network);
+    expect(report.needsReview.some((finding) => finding.objectId === "wet-main" && finding.rule === "wet-vent eligibility")).toBe(false);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "washer")).toBe(true);
   });
 
   it("rejects a tee-like branch angle on a wye", () => {
