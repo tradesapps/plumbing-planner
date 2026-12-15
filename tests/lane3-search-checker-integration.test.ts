@@ -16,6 +16,14 @@ function makeTopology(mainY: { min: number; max: number }): SearchTopology[] {
       { id: "branch.tieX", phase: "branch", ranges: [{ min: 48, max: 60 }] },
       { id: "backbone.mainY", phase: "backbone", ranges: [mainY] },
     ],
+    mainSlopeConstraints: [{
+      id: "lav-to-main",
+      horizontalRunDimensionId: "branch.tieX",
+      downstreamElevationDimensionId: "backbone.mainY",
+      upstreamElevationIn: 10,
+      minimumSlopeInPerIn: 0.25 / 12,
+      reason: "UPC 708.1 minimum slope",
+    }],
   }];
 }
 
@@ -40,18 +48,12 @@ function routeFromBox(box: Record<string, { min: number; max: number }>, useMidp
   };
 }
 
-function proveSlopeImpossible(box: Record<string, { min: number; max: number }>): string | undefined {
-  const greatestPossibleFall = 10 - box["backbone.mainY"].min;
-  const leastRequiredFall = box["branch.tieX"].min * (0.25 / 12);
-  return greatestPossibleFall + 1e-8 < leastRequiredFall ? "UPC 708.1 minimum slope" : undefined;
-}
-
 const plan = { coarseStepIn: 12, finalStepIn: 0.25, maxBoxes: 5000 };
 
 describe("lane3 search and independent checker handoff", () => {
   it("finds and independently screens a concrete route from a main-first range", () => {
     const result = searchBoundedRanges(makeTopology({ min: 8.75, max: 9.5 }), plan, {
-      proveImpossible: proveSlopeImpossible,
+      proveImpossible: () => undefined,
       materialize: (box) => routeFromBox(box, false),
       verify: (route) => {
         const checked = checkCandidate(job, route);
@@ -68,18 +70,21 @@ describe("lane3 search and independent checker handoff", () => {
 
   it("proves this restricted slope domain infeasible when its whole ranges fail grade", () => {
     const result = searchBoundedRanges(makeTopology({ min: 9.2, max: 9.5 }), plan, {
-      proveImpossible: proveSlopeImpossible,
+      proveImpossible: () => undefined,
       materialize: () => null,
       verify: () => ({ accepted: true }),
     });
 
     expect(result.status).toBe("infeasible");
-    if (result.status === "infeasible") expect(result.blockingReasons).toContain("UPC 708.1 minimum slope");
+    if (result.status === "infeasible") {
+      expect(result.blockingReasons).toContain("UPC 708.1 minimum slope");
+      expect(result.resolutionIn).toBe(0.25);
+    }
   });
 
-  it("does not call the domain infeasible when a midpoint candidate fails but feasible values may remain", () => {
+  it("finds a route only at a quarter-inch point after the coarse candidate fails", () => {
     const result = searchBoundedRanges(makeTopology({ min: 8.9, max: 9.4 }), plan, {
-      proveImpossible: proveSlopeImpossible,
+      proveImpossible: () => undefined,
       materialize: (box) => routeFromBox(box, true),
       verify: (route) => {
         const checked = checkCandidate(job, route);
@@ -87,7 +92,11 @@ describe("lane3 search and independent checker handoff", () => {
       },
     });
 
-    expect(result.status).toBe("unresolved");
-    if (result.status === "unresolved") expect(result.checkerReasons).toContain("minimum drain grade");
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") {
+      expect(result.stats.checkerRejected).toBeGreaterThan(0);
+      expect(result.route.nodes.find((node) => node.id === "main")!.point.y).toBe(8.9);
+      expect(result.route.nodes.find((node) => node.id === "main")!.point.x).toBe(48);
+    }
   });
 });

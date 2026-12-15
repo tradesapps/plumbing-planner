@@ -41,25 +41,12 @@ function openBasementTopology(): SearchTopology[] {
   return [{
     id: "two-fixture-open-basement",
     dimensions: [{ id: "main.y", phase: "backbone", ranges: [nodeDomains.main.y as { min: number; max: number }] }],
+    mainSlopeConstraints: [
+      { id: "lav-to-main", horizontalRunIn: 24, downstreamElevationDimensionId: "main.y", upstreamElevationIn: 10, minimumSlopeInPerIn: 0.25 / 12 },
+      { id: "washer-to-main", horizontalRunIn: 12, downstreamElevationDimensionId: "main.y", upstreamElevationIn: 10, minimumSlopeInPerIn: 0.25 / 12 },
+    ],
     data,
   }];
-}
-
-function proveMainSlopeImpossible(box: Record<string, { min: number; max: number }>, topology: SearchTopology): string | undefined {
-  const data = topology.data as OpenBasementData;
-  for (const network of data.networks.filter((item) => item.service === "drain")) {
-    for (const [from, to] of network.topology.edges) {
-      if (to !== network.topology.sinkId) continue;
-      const upstream = data.nodeDomains[from];
-      const downstream = data.nodeDomains[to];
-      if (typeof upstream.y !== "number" || typeof downstream.x !== "number" || typeof upstream.x !== "number" ||
-          typeof downstream.z !== "number" || typeof upstream.z !== "number") continue;
-      const horizontal = Math.hypot(downstream.x - upstream.x, downstream.z - upstream.z);
-      const greatestFall = upstream.y - box["main.y"].min;
-      if (greatestFall + 1e-8 < horizontal * (0.25 / 12)) return "UPC 708.1 grade to main";
-    }
-  }
-  return undefined;
 }
 
 describe("lane3 explicit tree centerline candidates", () => {
@@ -69,7 +56,7 @@ describe("lane3 explicit tree centerline candidates", () => {
       finalStepIn: 0.25,
       maxBoxes: 100,
     }, {
-      proveImpossible: proveMainSlopeImpossible,
+      proveImpossible: () => undefined,
       materialize: (box, topology) => {
         const data = topology.data as OpenBasementData;
         return buildCenterlineTreeCandidate(data.networks, data.nodeDomains, box);
@@ -154,7 +141,7 @@ describe("lane3 explicit tree centerline candidates", () => {
     }, {
       proveImpossible: (box, candidateTopology) => {
         const candidateData = candidateTopology.data as OpenBasementData;
-        return proveMainSlopeImpossible(box, candidateTopology) ?? proveCenterlineCollisionForWholeBox({
+        return proveCenterlineCollisionForWholeBox({
           networks: candidateData.networks,
           nodeDomains: candidateData.nodeDomains,
           box,
@@ -194,7 +181,7 @@ describe("lane3 explicit tree centerline candidates", () => {
     }, {
       proveImpossible: (box, candidateTopology) => {
         const candidateData = candidateTopology.data as OpenBasementData;
-        return proveMainSlopeImpossible(box, candidateTopology) ?? proveCenterlineCollisionForWholeBox({
+        return proveCenterlineCollisionForWholeBox({
           networks: candidateData.networks,
           nodeDomains: candidateData.nodeDomains,
           box,

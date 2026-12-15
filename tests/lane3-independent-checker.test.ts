@@ -175,7 +175,27 @@ describe("lane3 independent candidate checker", () => {
     expect(report.violations.some((finding) => finding.rule === "pipe collision")).toBe(true);
   });
 
-  it("checks joist opening size, edge distance, and hole separation from raw dimensions", () => {
+  it("requires joist-hole edges to stay at least 2 inches from the top and bottom", () => {
+    const structuralJob: CheckJob = {
+      ...job,
+      structuralMembers: [{ id: "j1", kind: "joist", depthIn: 9.25, bearing: false }],
+      openings: [{
+        id: "edge-hole", memberId: "j1", diameterIn: 2, centerDepthIn: 3, alongIn: 24,
+        axis: "x", center: { x: 0.75, y: 3, z: 24 }, status: "existing",
+      }],
+    };
+    const changed: CandidateRoute = {
+      ...route,
+      penetrations: [{ id: "use-edge-hole", openingId: "edge-hole", segmentId: "drain" }],
+    };
+
+    expect(checkCandidate(structuralJob, changed).violations.some((finding) => finding.rule === "joist hole edge distance")).toBe(false);
+    structuralJob.openings![0].centerDepthIn = 2.999;
+    structuralJob.openings![0].center.y = 2.999;
+    expect(checkCandidate(structuralJob, changed).violations.some((finding) => finding.rule === "joist hole edge distance")).toBe(true);
+  });
+
+  it("checks joist opening diameter, edge clearance, and hole separation from raw dimensions", () => {
     const structuralJob: CheckJob = {
       ...job,
       structuralMembers: [{ id: "j1", kind: "joist", depthIn: 9.25, bearing: false }],

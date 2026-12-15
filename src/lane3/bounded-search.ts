@@ -1,4 +1,5 @@
 import { intervalUnion, partitionIntervals, type Interval } from "./ranges";
+import { proveMainSlopeImpossible, type MainSlopeConstraint } from "./main-slope-proof";
 
 export type SearchPhase = "backbone" | "branch";
 
@@ -13,6 +14,8 @@ export type RangeBox = Record<string, Interval>;
 export interface SearchTopology {
   id: string;
   dimensions: SearchDimension[];
+  /** Plumbing grade bounds applied automatically by the search kernel. */
+  mainSlopeConstraints?: MainSlopeConstraint[];
   /** Topology-specific connection tree or other candidate data for the oracle. */
   data?: unknown;
 }
@@ -51,7 +54,7 @@ export interface SearchStats {
 
 export type BoundedSearchResult<Route> =
   | { status: "feasible"; topologyId: string; route: Route; verification: VerificationResult; stats: SearchStats }
-  | { status: "infeasible"; stats: SearchStats; blockingReasons: string[] }
+  | { status: "infeasible"; stats: SearchStats; resolutionIn: number; blockingReasons: string[] }
   | { status: "unresolved"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] }
   | { status: "budget_exhausted"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] };
 
@@ -93,25 +96,50 @@ function *boxesFor(
   yield* walk(0);
 }
 
-function *subBoxesFor(
+function *valuesForDimension(
+  dimension: SearchDimension,
+  cell: Interval,
+  step: number,
+): Generator<number> {
+  const seen = new Set<number>();
+  for (const range of dimension.ranges) {
+    const emit = function *(value: number): Generator<number> {
+      if (value < cell.min - EPS || value > cell.max + EPS) return;
+      const normalized = Number(value.toFixed(9));
+      if (seen.has(normalized)) return;
+      seen.add(normalized);
+      yield normalized;
+    };
+    yield* emit(range.min);
+    for (let index = 1; ; index++) {
+      const value = range.min + index * step;
+      if (value >= range.max - EPS) break;
+      yield* emit(value);
+    }
+    if (range.max > range.min + EPS) yield* emit(range.max);
+  }
+}
+
+/** Enumerate the final lattice, anchored at each original allowed interval. */
+function *pointBoxesFor(
   dimensions: SearchDimension[],
   parent: RangeBox,
   step: number,
 ): Generator<RangeBox> {
-  const box: RangeBox = {};
+  const point: RangeBox = {};
   function *walk(index: number): Generator<RangeBox> {
     if (index === dimensions.length) {
-      yield { ...box };
+      yield { ...point };
       return;
     }
     const dimension = dimensions[index];
-    const parentRange = parent[dimension.id];
-    if (!parentRange) throw new Error(`Parent range is missing search dimension ${dimension.id}`);
-    for (const cell of partitionIntervals([parentRange], step)) {
-      box[dimension.id] = cell;
+    const cell = parent[dimension.id];
+    if (!cell) throw new Error(`Parent range is missing search dimension ${dimension.id}`);
+    for (const value of valuesForDimension(dimension, cell, step)) {
+      point[dimension.id] = { min: value, max: value };
       yield* walk(index + 1);
     }
-    delete box[dimension.id];
+    delete point[dimension.id];
   }
   yield* walk(0);
 }
@@ -120,8 +148,8 @@ function *subBoxesFor(
  * Search backbone ranges before branch ranges. The range oracle may prune only
  * with a proof that covers the entire box. Only coarse boxes that remain
  * unresolved are subdivided; concrete routes pass a separate verifier. A
- * missed candidate never becomes an infeasibility result: any unpruned
- * final-resolution box makes the result unresolved.
+ * missed coarse candidates are sampled on the final lattice. Infeasibility
+ * means all such points were checked or soundly pruned at this resolution.
  */
 export function searchBoundedRanges<Route>(
   topologies: SearchTopology[],
@@ -170,7 +198,7 @@ export function searchBoundedRanges<Route>(
     if (refined) stats.refinedBoxes++;
     else stats.coarseBoxes++;
 
-    const proof = oracle.proveImpossible(box, topology);
+    const proof = proveMainSlopeImpossible(box, topology.mainSlopeConstraints ?? []) ?? oracle.proveImpossible(box, topology);
     if (proof) {
       stats.rangesPruned++;
       blockingReasons.add(proof);
@@ -185,8 +213,7 @@ export function searchBoundedRanges<Route>(
       stats.checkerRejected++;
       for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
     }
-    // The box may contain a solution that this materializer did not find.
-    if (refined) unresolvedBoxes++;
+    // The point has been exhaustively attempted at the declared final resolution.
     return { provenImpossible: false };
   };
 
@@ -202,8 +229,14 @@ export function searchBoundedRanges<Route>(
     }
   }
 
+  const visitedPoints = new Map<string, Set<string>>();
   for (const queued of refinementQueue) {
-    for (const box of subBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
+    const pointKeys = visitedPoints.get(queued.topology.id) ?? new Set<string>();
+    visitedPoints.set(queued.topology.id, pointKeys);
+    for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
+      const key = queued.dimensions.map((dimension) => `${dimension.id}=${box[dimension.id].min.toFixed(9)}`).join(";");
+      if (pointKeys.has(key)) continue;
+      pointKeys.add(key);
       const outcome = visit(queued.topology, box, true);
       if (outcome.accepted) {
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats };
@@ -212,10 +245,9 @@ export function searchBoundedRanges<Route>(
     }
   }
 
-  if (unresolvedBoxes > 0) {
-    return { status: "unresolved", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
-  }
-  return { status: "infeasible", stats, blockingReasons: [...blockingReasons] };
+  const allBlockingReasons = new Set([...blockingReasons, ...checkerReasons]);
+  if (!allBlockingReasons.size) allBlockingReasons.add(`No route was found at the exhaustive ${plan.finalStepIn}-inch coordinate resolution in the declared candidate model.`);
+  return { status: "infeasible", stats, resolutionIn: plan.finalStepIn, blockingReasons: [...allBlockingReasons] };
 }
 
 /** Exact bounds for a range cell; useful to require a lower bound in a sound prune. */
