@@ -1,4 +1,4 @@
-import { checkUPC708Grade } from "./upc/grade-708";
+import { checkUPC708Grade, type Grade708Context } from "./upc/grade-708";
 
 export interface PortPoint {
   x: number;
@@ -55,6 +55,8 @@ export interface PortNetwork {
   connections: NetworkConnection[];
   fixtures: NetworkFixture[];
   terminals: { drainPortId: string; airPortId: string };
+  /** Both facts are required before UPC 708.1 permits 1/8 in/ft on 4-inch-plus pipe. */
+  grade708Exception?: Grade708Context;
 }
 
 export interface PortNetworkFinding {
@@ -74,7 +76,7 @@ export interface DerivedPortGraphs {
 }
 
 export interface PortNetworkCheck {
-  status: "screened" | "rejected" | "needs_review";
+  status: "screened" | "rejected" | "needs_review" | "unsupported";
   violations: PortNetworkFinding[];
   warnings: PortNetworkFinding[];
   needsReview: PortNetworkFinding[];
@@ -144,11 +146,18 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     return { status: "rejected", violations, warnings, needsReview, unsupportedRules, graphs: emptyGraphs };
   }
 
+  if (network.ports.some((entry) => !entry) || network.pipes.some((entry) => !entry) ||
+      network.fittings.some((entry) => !entry || !Array.isArray(entry.ports) || entry.ports.some((port) => !port)) || network.connections.some((entry) => !entry) ||
+      network.fixtures.some((entry) => !entry) || !network.terminals.drainPortId || !network.terminals.airPortId) {
+    fail("port network format", "Network collections and terminal port IDs may not contain null or missing entries.");
+    return { status: "rejected", violations, warnings, needsReview, unsupportedRules, graphs: emptyGraphs };
+  }
+
   const ports = new Map<string, NetworkPort>();
   for (const port of network.ports) {
     const axisLength = port?.axis && finitePoint(port.axis) ? length(port.axis) : 0;
     if (!port || typeof port.id !== "string" || !port.id || ports.has(port.id) ||
-        typeof port.componentId !== "string" || !port.componentId || !port.role ||
+        typeof port.componentId !== "string" || !port.componentId || typeof port.role !== "string" || !port.role ||
         !port.point || !finitePoint(port.point) || !port.axis || !finitePoint(port.axis) || axisLength < EPS || Math.abs(axisLength - 1) > 1e-3) {
       fail("port data", "Port IDs must be unique with finite points and unit outward axes.", port?.id, axisLength, 1);
       continue;
@@ -200,6 +209,9 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
   const drainGraph = new Map<string, Set<string>>();
   const airGraph = new Map<string, Set<string>>();
   const dryRiseGraph = new Map<string, Set<string>>();
+  const waterFlowEdges: Array<[string, string, string]> = [];
+  const wetVentEdges: Array<[string, string, string]> = [];
+  const fittingAirPassages: Array<{ type: NetworkFitting["type"]; ports: string[] }> = [];
   const addDirected = (graph: Map<string, Set<string>>, a: string, b: string) => {
     const from = root(a);
     const to = root(b);
@@ -232,6 +244,19 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
       continue;
     }
     pipeIds.add(pipe.id);
+    const fromPoint = ports.get(pipe.fromPortId)!.point;
+    const toPoint = ports.get(pipe.toPortId)!.point;
+    const endpointVector = normalized({ x: toPoint.x - fromPoint.x, y: toPoint.y - fromPoint.y, z: toPoint.z - fromPoint.z });
+    if (!Number.isFinite(endpointVector.x) || length({ x: toPoint.x - fromPoint.x, y: toPoint.y - fromPoint.y, z: toPoint.z - fromPoint.z }) < EPS) {
+      fail("pipe port axes", "Pipe endpoints must be distinct so their axes can follow the pipe centerline.", pipe.id);
+    } else {
+      const fromAxisAlignment = dot(normalized(ports.get(pipe.fromPortId)!.axis), endpointVector);
+      const toAxisAlignment = dot(normalized(ports.get(pipe.toPortId)!.axis), endpointVector);
+      if (fromAxisAlignment > -0.99 || toAxisAlignment < 0.99) {
+        fail("pipe port axes", "Pipe endpoint axes must align with the centerline and point outward from the pipe body.", pipe.id,
+          Math.min(-fromAxisAlignment, toAxisAlignment), 0.99);
+      }
+    }
     if (pipe.service === "drain" || pipe.service === "wet-vent") {
       if (!pipe.drainFlow || pipe.drainFlow.length !== 2 ||
           new Set(pipe.drainFlow).size !== 2 ||
@@ -242,9 +267,10 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         const [upstream, downstream] = pipe.drainFlow;
         addDirected(drainGraph, upstream, downstream);
         drain.push([root(upstream), root(downstream)]);
+        waterFlowEdges.push([root(upstream), root(downstream), pipe.id]);
         const upstreamPoint = ports.get(upstream)!.point;
         const downstreamPoint = ports.get(downstream)!.point;
-        const grade = checkUPC708Grade({ from: upstreamPoint, to: downstreamPoint, nominalSizeIn: pipe.sizeIn });
+        const grade = checkUPC708Grade({ from: upstreamPoint, to: downstreamPoint, nominalSizeIn: pipe.sizeIn }, network.grade708Exception);
         if (!grade.passes) {
           fail("minimum drain grade", "Drain-carrying pipe does not meet the UPC 708.1 minimum grade.", pipe.id, grade.actualFallIn, grade.requiredFallIn);
         }
@@ -261,20 +287,9 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     } else if (pipe.drainFlow !== undefined) {
       fail("drain direction", "A dry vent pipe may not declare drainage flow.", pipe.id);
     }
-    if (pipe.service === "dry-vent" || pipe.service === "wet-vent") {
+    if (pipe.service === "dry-vent") {
       addUndirected(air, airGraph, pipe.fromPortId, pipe.toPortId);
-      if (pipe.service === "dry-vent") addUndirected([], dryRiseGraph, pipe.fromPortId, pipe.toPortId);
-    }
-    if (pipe.service === "wet-vent") {
-      review("wet-vent eligibility", "Wet-vent code eligibility is not established by the current adopted-code input; this route cannot be marked as a pass.", pipe.id);
-      const flow = pipe.drainFlow;
-      if (pipe.sizeIn === 2 && flow) {
-        // A 2-inch wet-vent pipe is explicitly present in both derived graphs.
-        if (!drain.some(([from, to]) => from === root(flow[0]) && to === root(flow[1])) ||
-            !air.some(([aPort, bPort]) => new Set([aPort, bPort]).has(root(pipe.fromPortId)) && new Set([aPort, bPort]).has(root(pipe.toPortId)))) {
-          fail("wet-vent dual service", "A 2-inch wet-vent pipe carrying water must be represented in both the drain and air graphs.", pipe.id);
-        }
-      }
+      addUndirected([], dryRiseGraph, pipe.fromPortId, pipe.toPortId);
     }
   }
 
@@ -301,7 +316,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     }
     fittingIds.add(fitting.id);
     const byRole = new Map<string, string>();
-    for (const entry of fitting.ports ?? []) {
+    for (const entry of fitting.ports) {
       const port = ports.get(entry.portId);
       if (!port || port.componentId !== fitting.id || !entry.role || byRole.has(entry.role) || fittingPortIds.has(entry.portId)) {
         fail("fitting ports", "Fitting ports must be unique declared ports owned by that fitting.", fitting.id);
@@ -321,9 +336,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         continue;
       }
       drainPaths = [[runIn, runOut], [branch, runOut]];
-      if ([runIn, runOut, branch].some((id) => serviceAtPort.get(id) === "wet-vent")) {
-        airPorts = [runIn, runOut, branch];
-      }
+      fittingAirPassages.push({ type: fitting.type, ports: [runIn, runOut, branch] });
       const downstreamAxis = normalized(ports.get(runOut)!.axis);
       for (const inlet of [runIn, branch]) {
         const incomingFlow = ports.get(inlet)!.axis;
@@ -331,6 +344,17 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         if (downstreamAlignment <= EPS) {
           fail("wye downstream orientation", "Wye inlets must direct flow toward the run-out port.", fitting.id, downstreamAlignment, 0);
         }
+      }
+      const runInAxis = normalized(ports.get(runIn)!.axis);
+      const runAlignment = dot(runInAxis, downstreamAxis);
+      if (runAlignment > -Math.cos(5 * Math.PI / 180)) {
+        fail("wye run alignment", "Wye run-in and run-out axes must be collinear and point in opposite directions.", fitting.id, runAlignment, -1);
+      }
+      const branchAxis = normalized(ports.get(branch)!.axis);
+      const branchAlignment = -dot(branchAxis, downstreamAxis);
+      const branchAngle = Math.acos(Math.max(-1, Math.min(1, branchAlignment))) * 180 / Math.PI;
+      if (Math.abs(branchAngle - 45) > 5) {
+        fail("wye branch angle", "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.", fitting.id, branchAngle, 45);
       }
     } else if (fitting.type === "vent-takeoff") {
       const drainIn = byRole.get("drain-in");
@@ -343,6 +367,18 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
       drainPaths = [[drainIn, drainOut]];
       airPorts = [drainIn, drainOut, vent];
       const drainCenterlineY = (ports.get(drainIn)!.point.y + ports.get(drainOut)!.point.y) / 2;
+      const drainInAxis = normalized(ports.get(drainIn)!.axis);
+      const drainOutAxis = normalized(ports.get(drainOut)!.axis);
+      const drainAxisAlignment = dot(drainInAxis, drainOutAxis);
+      if (drainAxisAlignment > -Math.cos(5 * Math.PI / 180)) {
+        fail("vent takeoff drain axes", "Vent takeoff drain-in and drain-out axes must be collinear and oppose one another.", fitting.id,
+          drainAxisAlignment, -1);
+      }
+      const ventAxis = normalized(ports.get(vent)!.axis);
+      const ventHorizontal = Math.hypot(ventAxis.x, ventAxis.z);
+      if (ventAxis.y <= EPS || ventAxis.y + EPS < ventHorizontal) {
+        fail("vent takeoff axis", "Vent takeoff port must point upward at 45 degrees or steeper.", fitting.id, ventAxis.y - ventHorizontal, 0);
+      }
       const takeoffY = ports.get(vent)!.point.y;
       if (takeoffY <= drainCenterlineY + EPS) {
         fail("UPC 905 dry vent takeoff height", "A dry vent takeoff must be above the drain centerline.", fitting.id, takeoffY - drainCenterlineY, 0);
@@ -356,11 +392,17 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         fail("elbow port roles", "An elbow needs exactly in and out ports.", fitting.id);
         continue;
       }
-      drainPaths = [[inlet, outlet]];
-      if ([inlet, outlet].some((id) => ["dry-vent", "wet-vent"].includes(serviceAtPort.get(id) ?? ""))) {
-        airPorts = [inlet, outlet];
+      if ([inlet, outlet].some((id) => ["drain", "wet-vent"].includes(serviceAtPort.get(id) ?? ""))) {
+        drainPaths = [[inlet, outlet]];
       }
-      addUndirected([], dryRiseGraph, inlet, outlet);
+      const inletAxis = normalized(ports.get(inlet)!.axis);
+      const outletAxis = normalized(ports.get(outlet)!.axis);
+      const elbowAxisAlignment = dot(inletAxis, outletAxis);
+      if (Math.abs(elbowAxisAlignment) >= 0.99) {
+        fail("elbow port axes", "Elbow port axes must describe a turn, not parallel or straight-through geometry.", fitting.id,
+          elbowAxisAlignment, 0.99);
+      }
+      fittingAirPassages.push({ type: fitting.type, ports: [inlet, outlet] });
     } else {
       fail("fitting type", "The independent checker does not recognize this fitting type.", fitting.id);
       continue;
@@ -369,8 +411,49 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
       addDirected(drainGraph, from, to);
       drain.push([root(from), root(to)]);
     }
-    if (fitting.type !== "vent-takeoff" && airPorts.length > 1) {
+    if (fitting.type === "vent-takeoff") {
       for (let index = 1; index < airPorts.length; index++) addUndirected(air, airGraph, airPorts[0], airPorts[index]);
+    }
+  }
+
+  const declaredDrainTerminal = ports.has(network.terminals.drainPortId) ? root(network.terminals.drainPortId) : "";
+  const wetVentedFixtureIds = new Set<string>();
+  for (const [upstream, downstream, pipeId] of waterFlowEdges) {
+    const ventForAnotherFixture = network.fixtures.some((ventFixture) => {
+      if (!ventFixture || ventFixture.ventMode !== "wet" || !ports.has(ventFixture.airPortId)) return false;
+      if (!connected(drainGraph, root(ventFixture.airPortId), upstream) ||
+          !connected(drainGraph, downstream, declaredDrainTerminal)) return false;
+      const otherFixtureUsesSegment = network.fixtures.some((drainFixture) =>
+        !!drainFixture && drainFixture.id !== ventFixture.id && ports.has(drainFixture.drainPortId) &&
+        connected(drainGraph, root(drainFixture.drainPortId), upstream));
+      if (otherFixtureUsesSegment) wetVentedFixtureIds.add(ventFixture.id);
+      return otherFixtureUsesSegment;
+    });
+    if (ventForAnotherFixture) {
+      wetVentEdges.push([upstream, downstream, pipeId]);
+      review("wet-vent eligibility", "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.", pipeId);
+      const pipe = network.pipes.find((item) => item.id === pipeId)!;
+      addUndirected(air, airGraph, pipe.fromPortId, pipe.toPortId);
+    }
+  }
+  for (const fixture of network.fixtures) {
+    if (fixture?.ventMode === "wet" && !wetVentedFixtureIds.has(fixture.id)) {
+      review("wet-vent topology", "The wet-vent input does not identify a shared segment serving another fixture; topology needs review.", fixture.id);
+    }
+  }
+  const wetVentNodes = new Set(wetVentEdges.flatMap(([upstream, downstream]) => [upstream, downstream]));
+  const waterPortNodes = new Set(waterFlowEdges.flatMap(([upstream, downstream]) => [upstream, downstream]));
+  for (const passage of fittingAirPassages) {
+    const passageRoots = passage.ports.map((id) => root(id));
+    const hasWetPipe = passageRoots.some((id) => wetVentNodes.has(id));
+    const hasDryVent = passage.ports.some((id) => serviceAtPort.get(id) === "dry-vent");
+    if (hasWetPipe || hasDryVent) {
+      for (let index = 1; index < passage.ports.length; index++) {
+        addUndirected(air, airGraph, passage.ports[0], passage.ports[index]);
+      }
+    }
+    if (passage.type === "elbow" && hasDryVent) {
+      addUndirected([], dryRiseGraph, passage.ports[0], passage.ports[1]);
     }
   }
 
@@ -398,7 +481,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     canonicalAir.set(canonicalFrom, set);
   }
 
-  const drainTerminal = ports.has(network.terminals?.drainPortId) ? root(network.terminals.drainPortId) : "";
+  const drainTerminal = declaredDrainTerminal;
   const airTerminal = ports.has(network.terminals?.airPortId) ? root(network.terminals.airPortId) : "";
   if (!drainTerminal || !airTerminal) fail("network terminals", "The network needs declared drain and air terminal ports.");
   for (const fixture of network.fixtures) {
@@ -414,12 +497,20 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     if (!airTerminal || !connected(canonicalAir, root(fixture.airPortId), airTerminal)) {
       fail("air connectivity", "Fixture air port has no path to the declared stack terminal.", fixture.id);
     }
+    const drainElevation = ports.get(fixture.drainPortId)!.point.y;
+    if (fixture.floodRimElevationIn <= drainElevation + EPS) {
+      fail("fixture flood rim", "The flood rim must be above the fixture drain outlet elevation.", fixture.id,
+        fixture.floodRimElevationIn - drainElevation, 0);
+    }
+
     if (fixture.ventMode === "wet") {
       review("wet-vent eligibility", "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.", fixture.id);
-      if (/washer|clothes/i.test(fixture.type)) {
-        const unsupported = "UPC clothes-washer discharge into a wet-vented section is unsupported until the Washington-adopted UPC clause is confirmed.";
-        if (!unsupportedRules.includes(unsupported)) unsupportedRules.push(unsupported);
-      }
+      continue;
+    }
+
+    if (root(fixture.airPortId) === root(fixture.drainPortId) || root(fixture.airPortId) === airTerminal ||
+        waterPortNodes.has(root(fixture.airPortId))) {
+      fail("fixture air port", "A fixture air port must be a vent junction, not its drain port or the air terminal.", fixture.id);
       continue;
     }
 
@@ -438,6 +529,9 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         continue;
       }
       for (const next of dryRiseGraph.get(at) ?? []) {
+        // Traverse each edge once, away from the takeoff. Evaluating a tree
+        // edge again in reverse would turn a valid rise into a false descent.
+        if (seen.has(next)) continue;
         const nextRepresentative = [...ports.values()].find((port) => root(port.id) === next);
         const dryPipe = network.pipes.find((pipe) => pipe.service === "dry-vent" &&
           new Set([root(pipe.fromPortId), root(pipe.toPortId)]).has(at) &&
@@ -449,7 +543,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
             fail("UPC 905 dry vent rise", "Dry vent segments must rise at 45 degrees or steeper until above the flood rim.", dryPipe.id, rise - horizontal, 0);
           }
         }
-        if (!seen.has(next)) pending.push(next);
+        pending.push(next);
       }
     }
     if (!reachedAboveRim) {
@@ -457,12 +551,36 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     }
   }
 
-  for (const pipe of network.pipes.filter((item) => item.service === "wet-vent" && item.drainFlow)) {
-    if (pipe.drainFlow && !connected(canonicalDrain, root(pipe.drainFlow[1]), drainTerminal)) {
-      fail("wet-vent drain tie-in", "Wet-vent flow must continue through the drain graph to the main terminal.", pipe.id);
+  const fixtureDrainPorts = new Set<string>();
+  const fixtureIds = new Set<string>();
+  for (const fixture of network.fixtures) {
+    if (!fixture || !ports.has(fixture.drainPortId)) continue;
+    if (fixture.id && fixtureIds.has(fixture.id)) fail("duplicate fixture id", "Fixture IDs must be unique.", fixture.id);
+    if (fixture.id) fixtureIds.add(fixture.id);
+    const node = root(fixture.drainPortId);
+    if (fixtureDrainPorts.has(node)) fail("duplicate fixture drain port", "Each fixture must have a distinct drain port.", fixture.id);
+    fixtureDrainPorts.add(node);
+  }
+
+  const washerName = /washer|washing\s*machine|laundry|clothes/i;
+  for (const fixture of network.fixtures) {
+    if (!fixture || !washerName.test(fixture.type) || !ports.has(fixture.drainPortId)) continue;
+    const startsAt = root(fixture.drainPortId);
+    const throughWetVent = wetVentEdges.some(([upstream, downstream]) =>
+      connected(canonicalDrain, startsAt, upstream) && connected(canonicalDrain, downstream, drainTerminal));
+    if (throughWetVent) {
+      const unsupported = "UPC clothes-washer discharge into a wet-vented section is unsupported until the Washington-adopted UPC clause is confirmed.";
+      if (!unsupportedRules.includes(unsupported)) unsupportedRules.push(unsupported);
     }
   }
 
-  const status = violations.length ? "rejected" : needsReview.length ? "needs_review" : "screened";
+  for (const pipe of network.pipes) {
+    if (pipe?.service === "wet-vent" && pipe.drainFlow &&
+        !connected(canonicalDrain, root(pipe.drainFlow[1]), drainTerminal)) {
+      fail("wet-vent drain tie-in", "A pipe declared as wet vent must continue through the drain graph to the main terminal.", pipe.id);
+    }
+  }
+
+  const status = violations.length ? "rejected" : unsupportedRules.length ? "unsupported" : needsReview.length ? "needs_review" : "screened";
   return { status, violations, warnings, needsReview, unsupportedRules, graphs: { drain, air } };
 }
