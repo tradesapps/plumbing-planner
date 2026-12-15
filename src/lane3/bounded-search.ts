@@ -111,6 +111,9 @@ function *valuesForDimension(
   for (const range of dimension.ranges) {
     const emit = function *(value: number): Generator<number> {
       if (value < cell.min - EPS || value > cell.max + EPS) return;
+      // Coarse cells are closed intervals. Give a shared boundary to the cell
+      // on its right so each final-grid point belongs to exactly one cell.
+      if (Math.abs(value - cell.max) <= EPS && cell.max < range.max - EPS) return;
       const normalized = Number(value.toFixed(9));
       if (seen.has(normalized)) return;
       seen.add(normalized);
@@ -148,6 +151,27 @@ function *pointBoxesFor(
     delete point[dimension.id];
   }
   yield* walk(0);
+}
+
+function countCoarseCells(range: Interval, step: number): number {
+  return partitionIntervals([range], step).length;
+}
+
+function countCoarseBoxes(dimensions: SearchDimension[], step: number): number {
+  return dimensions.reduce((product, dimension) => product *
+    dimension.ranges.reduce((sum, range) => sum + countCoarseCells(range, step), 0), 1);
+}
+
+function countPointValues(dimension: SearchDimension, cell: Interval, step: number): number {
+  return [...valuesForDimension(dimension, cell, step)].length;
+}
+
+function countPointBoxes(dimensions: SearchDimension[], parent: RangeBox, step: number): number {
+  return dimensions.reduce((product, dimension) => {
+    const cell = parent[dimension.id];
+    if (!cell) throw new Error(`Parent range is missing search dimension ${dimension.id}`);
+    return product * countPointValues(dimension, cell, step);
+  }, 1);
 }
 
 /**
@@ -190,18 +214,38 @@ export function searchBoundedRanges<Route>(
   const blockingReasons = new Set<string>();
   const checkerReasons = new Set<string>();
   let unresolvedBoxes = 0;
-  let exhausted = false;
   const refinementQueue: Array<{ topology: SearchTopology; dimensions: SearchDimension[]; box: RangeBox }> = [];
+  const prepared = topologies.map((topology) => {
+    const dimensions = orderedDimensions(topology.dimensions);
+    const ids = new Set(dimensions.map((dimension) => dimension.id));
+    for (const constraint of topology.mainSlopeConstraints ?? []) {
+      const hasRunDimension = constraint.horizontalRunDimensionId !== undefined;
+      const hasFixedRun = constraint.horizontalRunIn !== undefined;
+      if (hasRunDimension === hasFixedRun) {
+        throw new Error(`Main slope constraint ${constraint.id} must specify exactly one horizontal run source`);
+      }
+      if (hasFixedRun && !Number.isFinite(constraint.horizontalRunIn)) {
+        throw new Error(`Main slope constraint ${constraint.id} must have a finite horizontal run`);
+      }
+      if (hasRunDimension && !ids.has(constraint.horizontalRunDimensionId!)) {
+        throw new Error(`Main slope constraint ${constraint.id} references missing dimension ${constraint.horizontalRunDimensionId}`);
+      }
+      if (!ids.has(constraint.downstreamElevationDimensionId)) {
+        throw new Error(`Main slope constraint ${constraint.id} references missing dimension ${constraint.downstreamElevationDimensionId}`);
+      }
+      if (!Number.isFinite(constraint.upstreamElevationIn) || !Number.isFinite(constraint.minimumSlopeInPerIn) || constraint.minimumSlopeInPerIn <= 0) {
+        throw new Error(`Main slope constraint ${constraint.id} must have finite elevations and a positive minimum slope`);
+      }
+    }
+    return { topology, dimensions, coarseTotal: countCoarseBoxes(dimensions, plan.coarseStepIn) };
+  });
+  const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
+  let coarseBoxesProcessed = 0;
 
   const visit = (topology: SearchTopology, box: RangeBox, refined: boolean): {
     accepted?: { route: Route; verification: VerificationResult };
     provenImpossible: boolean;
   } => {
-    if (stats.boxesExamined >= plan.maxBoxes) {
-      exhausted = true;
-      unresolvedBoxes++;
-      return { provenImpossible: false };
-    }
     stats.boxesExamined++;
     if (refined) stats.refinedBoxes++;
     else stats.coarseBoxes++;
@@ -225,18 +269,27 @@ export function searchBoundedRanges<Route>(
     return { provenImpossible: false };
   };
 
-  for (const topology of topologies) {
-    const dimensions = orderedDimensions(topology.dimensions);
+  for (const { topology, dimensions } of prepared) {
     for (const box of boxesFor(dimensions, plan.coarseStepIn)) {
+      if (stats.boxesExamined >= plan.maxBoxes) {
+        unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + refinementQueue.reduce(
+          (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
+        return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+      }
       const outcome = visit(topology, box, false);
+      coarseBoxesProcessed++;
       if (outcome.accepted) {
         return { status: "feasible", topologyId: topology.id, ...outcome.accepted, stats };
       }
-      if (exhausted) return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
-      if (!outcome.provenImpossible) refinementQueue.push({ topology, dimensions, box });
+      if (!outcome.provenImpossible && Object.values(box).some((cell) => cell.max - cell.min > EPS)) {
+        refinementQueue.push({ topology, dimensions, box });
+      }
     }
   }
 
+  const totalRefinementPoints = refinementQueue.reduce(
+    (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
+  let refinementPointsProcessed = 0;
   const visitedPoints = new Map<string, Set<string>>();
   for (const queued of refinementQueue) {
     const pointKeys = visitedPoints.get(queued.topology.id) ?? new Set<string>();
@@ -245,11 +298,15 @@ export function searchBoundedRanges<Route>(
       const key = queued.dimensions.map((dimension) => `${dimension.id}=${box[dimension.id].min.toFixed(9)}`).join(";");
       if (pointKeys.has(key)) continue;
       pointKeys.add(key);
+      if (stats.boxesExamined >= plan.maxBoxes) {
+        unresolvedBoxes = totalRefinementPoints - refinementPointsProcessed;
+        return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+      }
       const outcome = visit(queued.topology, box, true);
+      refinementPointsProcessed++;
       if (outcome.accepted) {
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats };
       }
-      if (exhausted) return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
     }
   }
 
