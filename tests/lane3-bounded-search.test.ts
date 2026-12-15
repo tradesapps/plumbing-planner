@@ -11,6 +11,23 @@ const topologies: SearchTopology[] = [{
 
 const plan = { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 100 };
 
+function permutations<T>(items: T[]): T[][] {
+  if (items.length < 2) return [items];
+  return items.flatMap((item, index) => permutations(items.filter((_value, at) => at !== index).map((value) => value))
+    .map((rest) => [item, ...rest]));
+}
+
+function lattice(range: { min: number; max: number }, step: number): number[] {
+  const points = [range.min];
+  for (let index = 1; ; index++) {
+    const value = range.min + index * step;
+    if (value >= range.max - 1e-9) break;
+    points.push(Number(value.toFixed(9)));
+  }
+  if (range.max > range.min + 1e-9) points.push(range.max);
+  return points;
+}
+
 describe("lane3 bounded range search", () => {
   it("examines main-backbone dimensions before branch dimensions and accepts only checked witnesses", () => {
     const visited: string[] = [];
@@ -69,6 +86,50 @@ describe("lane3 bounded range search", () => {
       expect(result.resolutionIn).toBe(0.25);
       expect(result.blockingReasons.some((reason) => reason.includes("exhaustive 0.25-inch coordinate resolution"))).toBe(true);
       expect(result.stats.refinedBoxes).toBe(25);
+    }
+  });
+
+  it("covers the full disjoint-range lattice exactly once across dimension and range permutations", () => {
+    const originalDimensions = [
+      { id: "backbone.x", phase: "backbone" as const, ranges: [{ min: 0, max: 0.8 }, { min: 1.2, max: 1.45 }] },
+      { id: "branch.z", phase: "branch" as const, ranges: [{ min: 2, max: 2.8 }, { min: 3, max: 3.3 }] },
+    ];
+    const expected = lattice(originalDimensions[0].ranges[0], 0.25)
+      .concat(lattice(originalDimensions[0].ranges[1], 0.25))
+      .flatMap((x) => lattice(originalDimensions[1].ranges[0], 0.25)
+        .concat(lattice(originalDimensions[1].ranges[1], 0.25))
+        .map((z) => `${x.toFixed(3)},${z.toFixed(3)}`))
+      .sort();
+    const rangeOrders = originalDimensions.map((dimension) => permutations(dimension.ranges));
+
+    for (const dimensionOrder of permutations(originalDimensions)) {
+      for (const firstRanges of rangeOrders[0]) {
+        for (const secondRanges of rangeOrders[1]) {
+          const dimensions = dimensionOrder.map((dimension) => ({
+            ...dimension,
+            ranges: dimension.id === "backbone.x" ? firstRanges : secondRanges,
+          }));
+          const visited: string[] = [];
+          const result = searchBoundedRanges([{
+            id: "permutation-case",
+            dimensions,
+          }], { coarseStepIn: 0.5, finalStepIn: 0.25, maxBoxes: 1000 }, {
+            proveImpossible: () => undefined,
+            materialize: (box) => {
+              if (Object.values(box).every((range) => range.min === range.max)) {
+                visited.push(`${box["backbone.x"].min.toFixed(3)},${box["branch.z"].min.toFixed(3)}`);
+              }
+              return null;
+            },
+            verify: () => ({ accepted: true }),
+          });
+
+          expect(result.status).toBe("infeasible");
+          expect(visited.sort()).toEqual(expected);
+          expect(new Set(visited).size).toBe(expected.length);
+          if (result.status === "infeasible") expect(result.stats.refinedBoxes).toBe(expected.length);
+        }
+      }
     }
   });
 
