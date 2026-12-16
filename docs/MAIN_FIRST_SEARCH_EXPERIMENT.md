@@ -71,16 +71,16 @@ Evaluation cases should include open-basement routing, the tight-wall study, exi
 
 ## Checkpoint for hands-on review
 
-PR #7 follow-up now exercises a valid three-fixture topology: a lavatory and water closet share an upstream wet segment, while a shower reaches the main through a second wye downstream. The checker reports `needs_review` with no violations, identifies the shared segment, and does not claim the downstream shower drains through it. A separate two-elbow chain test pins propagation across more than one fixpoint iteration; a directly joined drain-elbow test covers flow continuity with no pipe between fittings. These are synthetic graph controls, not a measured wall or full UPC evaluation.
+PR #7 follow-up now exercises a valid three-fixture topology: a lavatory and water closet share an upstream wet segment, while a shower reaches the main through a second wye downstream. The checker reports `needs_review` with no violations, identifies the shared segment, and does not claim the downstream shower drains through it. A separate two-elbow chain test pins propagation across more than one fixpoint iteration; a directly joined drain-elbow test covers flow continuity with no pipe between fittings. The centerline builder also merges coincident drain/vent edges into one physical candidate segment and searches that shared path with the independent checker as oracle. A blocked shared-candidate search returns `infeasible` only after the quarter-inch sweep, and the point-budget cutoff returns `budget_exhausted`. This is still a centerline candidate, not a port network or fitting-aware layout. These are synthetic graph controls, not a measured wall or full UPC evaluation.
 
 Run the focused review suite from the repository root:
 
 ```sh
-npm test -- --run tests/lane3-port-network-checker.test.ts tests/lane3-bounded-search.test.ts
+npm test -- --run tests/lane3-port-network-checker.test.ts tests/lane3-bounded-search.test.ts tests/lane3-centerline-candidate.test.ts tests/lane3-topologies.test.ts
 npx tsc -p tsconfig.json --noEmit
 ```
 
-Useful points to inspect are the second-wye connectivity, the two-elbow air chain, and the quarter-inch boundary enumeration after removing the dedupe backstop. Washer wet-vent eligibility remains `unsupported` until the adopted Washington clause is verified; that lookup is still an explicit gate for phase 2.
+Useful points to inspect are the second-wye connectivity, the two-elbow air chain, the shared-edge merge and its size/direction guards, and the quarter-inch boundary enumeration after removing the dedupe backstop. Washer wet-vent eligibility remains `unsupported` until the adopted Washington clause is verified; that lookup is still an explicit gate for phase 2.
 
 ## Remaining phases
 

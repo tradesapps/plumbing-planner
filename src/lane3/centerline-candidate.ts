@@ -49,6 +49,7 @@ export function buildCenterlineTreeCandidate(
   if (!networks.length) return null;
   const points = new Map<string, Point3>();
   const segments: CandidateRoute["segments"] = [];
+  const segmentsByPhysicalEdge = new Map<string, CandidateRoute["segments"][number]>();
 
   for (const network of networks) {
     const nodeIds = topologyNodeIds(network.topology);
@@ -70,15 +71,27 @@ export function buildCenterlineTreeCandidate(
     }
     for (let index = 0; index < network.topology.edges.length; index++) {
       const [from, to] = network.topology.edges[index];
-      const segment: CandidateRoute["segments"][number] = {
-        id: `${network.service}-${network.topology.id}-${index + 1}`,
-        from,
-        to,
-        size: network.size,
-        services: [network.service],
-      };
-      if (network.service === "drain") segment.drainFlow = [from, to];
-      segments.push(segment);
+      const physicalKey = JSON.stringify([from, to].sort((left, right) => left.localeCompare(right)));
+      const existing = segmentsByPhysicalEdge.get(physicalKey);
+      if (existing) {
+        if (Number(existing.size) !== Number(network.size)) return null;
+        if (!existing.services.includes(network.service)) existing.services.push(network.service);
+        if (network.service === "drain") {
+          if (existing.drainFlow && (existing.drainFlow[0] !== from || existing.drainFlow[1] !== to)) return null;
+          existing.drainFlow = [from, to];
+        }
+      } else {
+        const segment: CandidateRoute["segments"][number] = {
+          id: `${network.service}-${network.topology.id}-${index + 1}`,
+          from,
+          to,
+          size: network.size,
+          services: [network.service],
+        };
+        if (network.service === "drain") segment.drainFlow = [from, to];
+        segmentsByPhysicalEdge.set(physicalKey, segment);
+        segments.push(segment);
+      }
     }
   }
 

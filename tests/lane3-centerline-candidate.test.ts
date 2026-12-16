@@ -49,6 +49,44 @@ function openBasementTopology(): SearchTopology[] {
   }];
 }
 
+function sharedDrainAndVentTrees(): { networks: OpenBasementData["networks"]; nodeDomains: Record<string, PointDomain> } {
+  const drain: ConnectionTopology = {
+    id: "bathroom-drain",
+    sourceIds: ["lav.drain"],
+    sinkId: "main",
+    junctionIds: ["wet-upstream", "wet-downstream"],
+    edges: [["lav.drain", "wet-upstream"], ["wet-upstream", "wet-downstream"], ["wet-downstream", "main"]],
+  };
+  const vent: ConnectionTopology = {
+    id: "bathroom-vent",
+    sourceIds: ["lav.vent"],
+    sinkId: "stack",
+    junctionIds: ["wet-upstream", "wet-downstream"],
+    edges: [["lav.vent", "wet-upstream"], ["wet-upstream", "wet-downstream"], ["wet-downstream", "stack"]],
+  };
+  return {
+    networks: [
+      { topology: drain, service: "drain", size: 2 },
+      { topology: vent, service: "vent", size: 2 },
+    ],
+    nodeDomains: {
+      "lav.drain": { x: 0, y: 10, z: 0 },
+      "lav.vent": { x: 0, y: 30, z: 10 },
+      "wet-upstream": { x: 8, y: 9.75, z: 0 },
+      "wet-downstream": { x: { min: 15.75, max: 16.25 }, y: 9.5, z: 0 },
+      main: { x: 24, y: 9.25, z: 0 },
+      stack: { x: 24, y: 30, z: 10 },
+    },
+  };
+}
+
+const sharedSegmentJob: CheckJob = {
+  terminals: { drain: "main", vent: "stack" },
+  fixtures: [{ id: "lav", drainNode: "lav.drain", ventNode: "lav.vent" }],
+  outsideDiameterIn: { "2": 2.375 },
+  rules: { minimumPipeClearanceIn: 0.25 },
+};
+
 describe("lane3 explicit tree centerline candidates", () => {
   it("builds a main-first tree candidate and screens it independently", () => {
     const result = searchBoundedRanges(openBasementTopology(), {
@@ -74,6 +112,94 @@ describe("lane3 explicit tree centerline candidates", () => {
       expect(report.violations).toEqual([]);
       expect(report.unverified).toContain("fitting type, orientation, catalog body, and center-to-end dimensions");
     }
+  });
+
+  it("merges coincident drain and vent edges into one shared physical candidate segment", () => {
+    const { networks, nodeDomains } = sharedDrainAndVentTrees();
+    const candidate = buildCenterlineTreeCandidate(networks, nodeDomains, {
+      "wet-downstream.x": { min: 16, max: 16 },
+    });
+    expect(candidate).not.toBeNull();
+    const shared = candidate!.segments.find((segment) =>
+      new Set([segment.from, segment.to]).has("wet-upstream") &&
+      new Set([segment.from, segment.to]).has("wet-downstream"));
+    expect(shared?.services).toEqual(["drain", "vent"]);
+    expect(candidate!.segments).toHaveLength(5);
+    const report = checkCandidate(sharedSegmentJob, candidate!);
+    expect(report.status).toBe("screened");
+    expect(report.violations).toEqual([]);
+    expect(report.unverified).toContain("UPC wet-vent eligibility, including clothes-washer discharge, pending the adopted Washington clause");
+  });
+
+  it("refuses to merge service edges with different sizes or conflicting drain directions", () => {
+    const differentSize = sharedDrainAndVentTrees();
+    differentSize.networks[1].size = 1.5;
+    expect(buildCenterlineTreeCandidate(differentSize.networks, differentSize.nodeDomains, {
+      "wet-downstream.x": { min: 16, max: 16 },
+    })).toBeNull();
+
+    const opposingDrain = sharedDrainAndVentTrees();
+    opposingDrain.networks[1].service = "drain";
+    opposingDrain.networks[1].topology.edges[1] = ["wet-downstream", "wet-upstream"];
+    expect(buildCenterlineTreeCandidate(opposingDrain.networks, opposingDrain.nodeDomains, {
+      "wet-downstream.x": { min: 16, max: 16 },
+    })).toBeNull();
+  });
+
+  it("searches a shared-segment candidate with the independent checker as oracle", () => {
+    const { networks, nodeDomains } = sharedDrainAndVentTrees();
+    const result = searchBoundedRanges([{
+      id: "shared-bathroom-segment",
+      dimensions: [{ id: "wet-downstream.x", phase: "backbone", ranges: [{ min: 15.75, max: 16.25 }] }],
+      data: { networks, nodeDomains } satisfies OpenBasementData,
+    }], { coarseStepIn: 0.5, finalStepIn: 0.25, maxBoxes: 20 }, {
+      proveImpossible: () => undefined,
+      materialize: (box, topology) => {
+        const data = topology.data as OpenBasementData;
+        return buildCenterlineTreeCandidate(data.networks, data.nodeDomains, box);
+      },
+      verify: (candidate) => {
+        const report = checkCandidate(sharedSegmentJob, candidate);
+        return { accepted: report.status === "screened", reasons: report.violations.map((finding) => `${finding.rule}:${finding.objectId ?? ""}`) };
+      },
+    });
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") {
+      const report = checkCandidate(sharedSegmentJob, result.route);
+      expect(report.violations).toEqual([]);
+      expect(result.route.segments.filter((segment) => segment.services.length === 2)).toHaveLength(1);
+    }
+  });
+
+  it("keeps exhaustive no-route and point-budget outcomes distinct for shared candidates", () => {
+    const { networks, nodeDomains } = sharedDrainAndVentTrees();
+    const blockedJob: CheckJob = {
+      ...sharedSegmentJob,
+      framingObstacles: [{ id: "blocking", min: { x: 3, y: 9, z: -1 }, max: { x: 5, y: 11, z: 1 } }],
+    };
+    const run = (maxBoxes: number) => searchBoundedRanges([{
+      id: "blocked-shared-bathroom-segment",
+      dimensions: [{ id: "wet-downstream.x", phase: "backbone", ranges: [{ min: 15.75, max: 16.25 }] }],
+      data: { networks, nodeDomains } satisfies OpenBasementData,
+    }], { coarseStepIn: 0.5, finalStepIn: 0.25, maxBoxes }, {
+      proveImpossible: () => undefined,
+      materialize: (box, topology) => {
+        const data = topology.data as OpenBasementData;
+        return buildCenterlineTreeCandidate(data.networks, data.nodeDomains, box);
+      },
+      verify: (candidate) => {
+        const report = checkCandidate(blockedJob, candidate);
+        return { accepted: report.status === "screened", reasons: report.violations.map((finding) => finding.rule) };
+      },
+    });
+
+    const exhaustive = run(20);
+    expect(exhaustive.status).toBe("infeasible");
+    if (exhaustive.status === "infeasible") expect(exhaustive.resolutionIn).toBe(0.25);
+
+    const cutoff = run(2);
+    expect(cutoff.status).toBe("budget_exhausted");
+    if (cutoff.status === "budget_exhausted") expect(cutoff.unresolvedBoxes).toBeGreaterThan(0);
   });
 
   it("leaves a candidate unresolved when a range coordinate is missing from the box", () => {
