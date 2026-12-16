@@ -50,7 +50,7 @@ function dryVentNetwork(): PortNetwork {
       { aPortId: "tee.vent", bPortId: "dry-rise.bottom" },
       { aPortId: "dry-rise.top", bPortId: "stack.terminal" },
     ],
-    fixtures: [{ id: "lav", type: "lavatory", drainPortId: "lav.out", airPortId: "tee.vent", ventMode: "dry", floodRimElevationIn: 20 }],
+    fixtures: [{ id: "lav", type: "lavatory", kind: "other", drainPortId: "lav.out", airPortId: "tee.vent", ventMode: "dry", floodRimElevationIn: 20 }],
     terminals: { drainPortId: "main.terminal", airPortId: "stack.terminal" },
   };
 }
@@ -146,11 +146,37 @@ function wetWyeNetwork(): PortNetwork {
       { aPortId: "wet-main.out", bPortId: "main.terminal" },
     ],
     fixtures: [
-      { id: "lav", type: "lavatory", drainPortId: "lav.out", airPortId: "wye.run-in", ventMode: "wet", floodRimElevationIn: 40 },
-      { id: "washer", type: "clothes washer", drainPortId: "washer.out", airPortId: "wye.branch", ventMode: "wet", floodRimElevationIn: 40 },
+      { id: "lav", type: "lavatory", kind: "other", drainPortId: "lav.out", airPortId: "wye.run-in", ventMode: "wet", floodRimElevationIn: 40 },
+      { id: "washer", type: "clothes washer", kind: "clothes-washer", drainPortId: "washer.out", airPortId: "wye.branch", ventMode: "wet", floodRimElevationIn: 40 },
     ],
     terminals: { drainPortId: "main.terminal", airPortId: "main.terminal" },
   };
+}
+
+function wetWyeWithElbowNetwork(): PortNetwork {
+  const network = wetWyeNetwork();
+  const wetIn = network.ports.find((item) => item.id === "wet-main.in")!;
+  wetIn.point = { x: 12, y: 9.75, z: 2 };
+  const wetOut = network.ports.find((item) => item.id === "wet-main.out")!;
+  wetOut.point = { x: 24, y: 9.5, z: 2 };
+  const terminal = network.ports.find((item) => item.id === "main.terminal")!;
+  terminal.point = { ...wetOut.point };
+  terminal.axis = { x: -1, y: 0, z: 0 };
+  const elbowIn = port("wet-elbow.in", "wet-elbow", "in", { x: 12, y: 9.75, z: 0.5 }, { x: -1, y: 0, z: 0 });
+  const elbowOut = port("wet-elbow.out", "wet-elbow", "out", { x: 12, y: 9.75, z: 2 }, { x: 0, y: 0, z: 1 });
+  network.ports.push(elbowIn, elbowOut);
+  network.fittings.push({ id: "wet-elbow", type: "elbow", ports: [
+    { portId: elbowIn.id, role: "in" },
+    { portId: elbowOut.id, role: "out" },
+  ] });
+  network.connections = network.connections.filter((connection) =>
+    ![connection.aPortId, connection.bPortId].includes("wet-main.in"));
+  network.connections.push(
+    { aPortId: "wye.run-out", bPortId: elbowIn.id },
+    { aPortId: elbowOut.id, bPortId: "wet-main.in" },
+  );
+  alignPipeAxes(network, "wet-main");
+  return network;
 }
 
 describe("lane3 independent port-network checker", () => {
@@ -257,6 +283,20 @@ describe("lane3 independent port-network checker", () => {
     expect(report.violations.some((finding) => finding.rule === "elbow port axes" && finding.objectId === "elbow")).toBe(true);
   });
 
+  it("pins the elbow turn tolerance boundary", () => {
+    const makeNetwork = (alignment: number) => {
+      const network = multiSegmentDryVentNetwork();
+      const angle = Math.acos(alignment);
+      network.ports.find((item) => item.id === "elbow.in")!.axis = { x: 1, y: 0, z: 0 };
+      network.ports.find((item) => item.id === "elbow.out")!.axis = { x: alignment, y: Math.sin(angle), z: 0 };
+      network.ports.find((item) => item.id === "dry-rise.top")!.axis = { x: -1, y: 0, z: 0 };
+      network.ports.find((item) => item.id === "dry-rise-2.from")!.axis = { x: -alignment, y: -Math.sin(angle), z: 0 };
+      return network;
+    };
+    expect(checkPortNetwork(makeNetwork(0.9899)).violations.some((finding) => finding.rule === "elbow port axes")).toBe(false);
+    expect(checkPortNetwork(makeNetwork(0.9901)).violations.some((finding) => finding.rule === "elbow port axes")).toBe(true);
+  });
+
   it("checks vent-takeoff drain alignment and upward vent-port orientation", () => {
     const misalignedDrain = dryVentNetwork();
     const radians = 20 * Math.PI / 180;
@@ -267,6 +307,9 @@ describe("lane3 independent port-network checker", () => {
     const downVent = dryVentNetwork();
     downVent.ports.find((item) => item.id === "tee.vent")!.axis = { x: 0, y: -1, z: 0 };
     expect(checkPortNetwork(downVent).violations.some((finding) => finding.rule === "vent takeoff axis")).toBe(true);
+    const shallowVent = dryVentNetwork();
+    shallowVent.ports.find((item) => item.id === "tee.vent")!.axis = { x: Math.cos(Math.PI / 6), y: 0.5, z: 0 };
+    expect(checkPortNetwork(shallowVent).violations.some((finding) => finding.rule === "vent takeoff axis")).toBe(true);
   });
 
   it("requires the wye run-in to line up with the run-out", () => {
@@ -325,16 +368,35 @@ describe("lane3 independent port-network checker", () => {
     expect(report.graphs.air).toContainEqual([wetDrainFrom, wetDrainTo]);
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility")).toBe(true);
     expect(report.unsupportedRules.some((rule) => rule.includes("clothes-washer"))).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology")).toBe(false);
+  });
+
+  it("propagates air through a wye then elbow before reaching the wet pipe", () => {
+    const report = checkPortNetwork(wetWyeWithElbowNetwork());
+    expect(report.violations.filter((finding) => finding.rule === "air connectivity")).toEqual([]);
   });
 
   it("returns needs_review for a lavatory-to-lavatory wet vent without a washer", () => {
     const network = wetWyeNetwork();
     network.fixtures.find((fixture) => fixture.id === "washer")!.type = "lavatory";
+    network.fixtures.find((fixture) => fixture.id === "washer")!.kind = "other";
     const report = checkPortNetwork(network);
     expect(report.status).toBe("needs_review");
     expect(report.violations).toEqual([]);
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility")).toBe(true);
     expect(report.unsupportedRules).toEqual([]);
+  });
+
+  it("does not treat downstream fixture drainage as shared wet-vent flow", () => {
+    const network = wetWyeNetwork();
+    const downstreamFixture = network.fixtures.find((fixture) => fixture.id === "lav")!;
+    downstreamFixture.drainPortId = "wet-main.out";
+    downstreamFixture.airPortId = "main.terminal";
+    network.fixtures.find((fixture) => fixture.id === "washer")!.airPortId = "main.terminal";
+    const report = checkPortNetwork(network);
+    expect(report.violations).toEqual([]);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility" && finding.objectId === "wet-main")).toBe(false);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "washer")).toBe(true);
   });
 
   it("returns needs_review for a single wet fixture with no shared segment", () => {
@@ -383,6 +445,7 @@ describe("lane3 independent port-network checker", () => {
   it("does not call a washer unsupported when its drain path contains no wet-vented segment", () => {
     const network = wetWyeNetwork();
     network.fixtures.find((fixture) => fixture.id === "washer")!.type = "utility sink";
+    network.fixtures.find((fixture) => fixture.id === "washer")!.kind = "other";
     network.pipes.find((pipe) => pipe.id === "wet-main")!.sizeIn = 3;
     network.pipes.find((pipe) => pipe.id === "wet-main")!.service = "drain";
     const report = checkPortNetwork(network);
@@ -399,12 +462,10 @@ describe("lane3 independent port-network checker", () => {
     expect(report.violations.some((finding) => finding.rule === "drain connectivity" && finding.objectId === "washer")).toBe(true);
   });
 
-  it("recognizes clothes and laundry fixture names for unsupported wet-vent flow", () => {
-    for (const type of ["clothes washer", "laundry machine"]) {
-      const network = wetWyeNetwork();
-      network.fixtures.find((fixture) => fixture.id === "washer")!.type = type;
-      expect(checkPortNetwork(network).status).toBe("unsupported");
-    }
+  it("classifies a clothes fixture by explicit kind regardless of its display type", () => {
+    const network = wetWyeNetwork();
+    network.fixtures.find((fixture) => fixture.id === "washer")!.type = "clothes";
+    expect(checkPortNetwork(network).status).toBe("unsupported");
   });
 
   it("keeps a fixture's own small drain arm out of the wet-vent air graph", () => {
@@ -478,6 +539,20 @@ describe("lane3 independent port-network checker", () => {
     }
   });
 
+  it("rejects a fixture air port sharing the drain's physical root", () => {
+    const network = dryVentNetwork();
+    network.fixtures[0].airPortId = "lav-drain.from";
+    const report = checkPortNetwork(network);
+    expect(report.violations.some((finding) => finding.rule === "fixture air port" && finding.objectId === "lav")).toBe(true);
+  });
+
+  it("rejects a fixture air port on a distinct water-carrying node", () => {
+    const network = dryVentNetwork();
+    network.fixtures[0].airPortId = "tee.in";
+    const report = checkPortNetwork(network);
+    expect(report.violations.some((finding) => finding.rule === "fixture air port" && finding.objectId === "lav")).toBe(true);
+  });
+
   it("rejects the same physical port as fixture drain and air without relying on its role name", () => {
     const network = dryVentNetwork();
     network.ports.find((item) => item.id === network.fixtures[0].drainPortId)!.role = "drain-vent";
@@ -535,8 +610,10 @@ describe("lane3 independent port-network checker", () => {
     const network = dryVentNetwork();
     const badNetworks = [
       { ...network, pipes: [...network.pipes, null] },
+      { ...network, ports: [...network.ports, null] },
       { ...network, connections: [...network.connections, null] },
       { ...network, fittings: [{ ...network.fittings[0], ports: [...network.fittings[0].ports, null] }] },
+      { ...network, fixtures: [...network.fixtures, null] },
     ] as unknown as PortNetwork[];
     for (const bad of badNetworks) expect(checkPortNetwork(bad).status).toBe("rejected");
   });
@@ -595,6 +672,14 @@ describe("lane3 independent port-network checker", () => {
     pipeEnd.axis = { x: -branch.axis.x, y: 0, z: -branch.axis.z };
     const report = checkPortNetwork(network);
     expect(report.violations.some((finding) => finding.rule === "wye downstream orientation")).toBe(true);
+  });
+
+  it("rejects a wye whose first run inlet points upstream", () => {
+    const network = wetWyeNetwork();
+    network.ports.find((item) => item.id === "wye.run-in")!.axis = { x: 1, y: 0, z: 0 };
+    network.ports.find((item) => item.id === "lav-pipe.wye")!.axis = { x: -1, y: 0, z: 0 };
+    const report = checkPortNetwork(network);
+    expect(report.violations.some((finding) => finding.rule === "wye downstream orientation" && finding.objectId === "wye")).toBe(true);
   });
 
   it("requires a steep drain run past 45 degrees to be represented as a vertical drop", () => {

@@ -346,7 +346,7 @@ describe("lane3 bounded range search", () => {
     expect(runWithPrunedCell("right")).toEqual([0]);
   });
 
-  it("keeps the local dedupe backstop for overlapping allowed intervals", () => {
+  it("normalizes overlapping allowed intervals before the point sweep", () => {
     const points: number[] = [];
     const result = searchBoundedRanges([{
       id: "overlapping-ranges",
@@ -360,7 +360,8 @@ describe("lane3 bounded range search", () => {
       verify: () => ({ accepted: true }),
     });
     expect(result.status).toBe("infeasible");
-    expect(points.filter((value) => value === 0.5)).toHaveLength(1);
+    expect(points).toEqual([0, 0.5, 1]);
+    expect(result.stats.refinedBoxes).toBe(3);
   });
 
   it("validates every main-slope run-source and scalar branch", () => {

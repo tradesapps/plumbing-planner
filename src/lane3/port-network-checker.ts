@@ -41,6 +41,8 @@ export interface NetworkConnection {
 export interface NetworkFixture {
   id: string;
   type: string;
+  /** Explicit fixture class used for code rules that depend on fixture kind. */
+  kind: "clothes-washer" | "other";
   drainPortId: string;
   airPortId: string;
   ventMode: "dry" | "wet";
@@ -419,16 +421,18 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
   const declaredDrainTerminal = ports.has(network.terminals.drainPortId) ? root(network.terminals.drainPortId) : "";
   const wetVentedFixtureIds = new Set<string>();
   for (const [upstream, downstream, pipeId] of waterFlowEdges) {
-    const ventForAnotherFixture = network.fixtures.some((ventFixture) => {
-      if (!ventFixture || ventFixture.ventMode !== "wet" || !ports.has(ventFixture.airPortId)) return false;
+    let ventForAnotherFixture = false;
+    for (const ventFixture of network.fixtures) {
+      if (!ventFixture || ventFixture.ventMode !== "wet" || !ports.has(ventFixture.airPortId)) continue;
       if (!connected(drainGraph, root(ventFixture.airPortId), upstream) ||
-          !connected(drainGraph, downstream, declaredDrainTerminal)) return false;
+          !connected(drainGraph, downstream, declaredDrainTerminal)) continue;
       const otherFixtureUsesSegment = network.fixtures.some((drainFixture) =>
         !!drainFixture && drainFixture.id !== ventFixture.id && ports.has(drainFixture.drainPortId) &&
         connected(drainGraph, root(drainFixture.drainPortId), upstream));
-      if (otherFixtureUsesSegment) wetVentedFixtureIds.add(ventFixture.id);
-      return otherFixtureUsesSegment;
-    });
+      if (!otherFixtureUsesSegment) continue;
+      wetVentedFixtureIds.add(ventFixture.id);
+      ventForAnotherFixture = true;
+    }
     if (ventForAnotherFixture) {
       wetVentEdges.push([upstream, downstream, pipeId]);
       review("wet-vent eligibility", "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.", pipeId);
@@ -443,16 +447,44 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
   }
   const wetVentNodes = new Set(wetVentEdges.flatMap(([upstream, downstream]) => [upstream, downstream]));
   const waterPortNodes = new Set(waterFlowEdges.flatMap(([upstream, downstream]) => [upstream, downstream]));
+  const airPassageNodes = new Set<string>([
+    ...wetVentNodes,
+    ...network.pipes.filter((pipe) => pipe?.service === "dry-vent")
+      .flatMap((pipe) => [root(pipe.fromPortId), root(pipe.toPortId)]),
+  ]);
+  const dryRiseNodes = new Set(network.pipes.filter((pipe) => pipe?.service === "dry-vent")
+    .flatMap((pipe) => [root(pipe.fromPortId), root(pipe.toPortId)]));
+  let passagesChanged: boolean;
+  do {
+    passagesChanged = false;
+    for (const passage of fittingAirPassages) {
+      const passageRoots = passage.ports.map((id) => root(id));
+      if (passageRoots.some((id) => airPassageNodes.has(id))) {
+        for (const id of passageRoots) {
+          if (!airPassageNodes.has(id)) {
+            airPassageNodes.add(id);
+            passagesChanged = true;
+          }
+        }
+      }
+      if (passage.type === "elbow" && passageRoots.some((id) => dryRiseNodes.has(id))) {
+        for (const id of passageRoots) {
+          if (!dryRiseNodes.has(id)) {
+            dryRiseNodes.add(id);
+            passagesChanged = true;
+          }
+        }
+      }
+    }
+  } while (passagesChanged);
   for (const passage of fittingAirPassages) {
     const passageRoots = passage.ports.map((id) => root(id));
-    const hasWetPipe = passageRoots.some((id) => wetVentNodes.has(id));
-    const hasDryVent = passage.ports.some((id) => serviceAtPort.get(id) === "dry-vent");
-    if (hasWetPipe || hasDryVent) {
+    if (passageRoots.some((id) => airPassageNodes.has(id))) {
       for (let index = 1; index < passage.ports.length; index++) {
         addUndirected(air, airGraph, passage.ports[0], passage.ports[index]);
       }
     }
-    if (passage.type === "elbow" && hasDryVent) {
+    if (passage.type === "elbow" && passageRoots.some((id) => dryRiseNodes.has(id))) {
       addUndirected([], dryRiseGraph, passage.ports[0], passage.ports[1]);
     }
   }
@@ -487,6 +519,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
   for (const fixture of network.fixtures) {
     if (!fixture || !fixture.id || !ports.has(fixture.drainPortId) || !ports.has(fixture.airPortId) ||
         !["dry", "wet"].includes(fixture.ventMode) ||
+        !["clothes-washer", "other"].includes(fixture.kind) ||
         !Number.isFinite(fixture.floodRimElevationIn)) {
       fail("fixture ports", "Each fixture needs declared drain and air ports and a finite flood-rim elevation.", fixture?.id);
       continue;
@@ -562,9 +595,8 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     fixtureDrainPorts.add(node);
   }
 
-  const washerName = /washer|washing\s*machine|laundry|clothes/i;
   for (const fixture of network.fixtures) {
-    if (!fixture || !washerName.test(fixture.type) || !ports.has(fixture.drainPortId)) continue;
+    if (!fixture || fixture.kind !== "clothes-washer" || !ports.has(fixture.drainPortId)) continue;
     const startsAt = root(fixture.drainPortId);
     const throughWetVent = wetVentEdges.some(([upstream, downstream]) =>
       connected(canonicalDrain, startsAt, upstream) && connected(canonicalDrain, downstream, drainTerminal));

@@ -108,7 +108,6 @@ function *valuesForDimension(
   cell: Interval,
   step: number,
 ): Generator<number> {
-  const seen = new Set<number>();
   for (const range of dimension.ranges) {
     const emit = function *(value: number): Generator<number> {
       if (value < cell.min - EPS || value > cell.max + EPS) return;
@@ -116,8 +115,6 @@ function *valuesForDimension(
       // on its right so each final-grid point belongs to exactly one cell.
       if (Math.abs(value - cell.max) <= EPS && cell.max < range.max - EPS) return;
       const normalized = Number(value.toFixed(9));
-      if (seen.has(normalized)) return;
-      seen.add(normalized);
       yield normalized;
     };
     yield* emit(range.min);
@@ -291,14 +288,8 @@ export function searchBoundedRanges<Route>(
   const totalRefinementPoints = refinementQueue.reduce(
     (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
   let refinementPointsProcessed = 0;
-  const visitedPoints = new Map<string, Set<string>>();
   for (const queued of refinementQueue) {
-    const pointKeys = visitedPoints.get(queued.topology.id) ?? new Set<string>();
-    visitedPoints.set(queued.topology.id, pointKeys);
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
-      const key = queued.dimensions.map((dimension) => `${dimension.id}=${box[dimension.id].min.toFixed(9)}`).join(";");
-      if (pointKeys.has(key)) continue;
-      pointKeys.add(key);
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalRefinementPoints - refinementPointsProcessed;
         return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
