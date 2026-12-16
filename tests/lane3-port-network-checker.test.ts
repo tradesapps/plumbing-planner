@@ -156,26 +156,84 @@ function wetWyeNetwork(): PortNetwork {
 function wetWyeWithElbowNetwork(): PortNetwork {
   const network = wetWyeNetwork();
   const wetIn = network.ports.find((item) => item.id === "wet-main.in")!;
-  wetIn.point = { x: 12, y: 9.75, z: 2 };
+  wetIn.point = { x: 12, y: 9.75, z: 3.5 };
   const wetOut = network.ports.find((item) => item.id === "wet-main.out")!;
-  wetOut.point = { x: 24, y: 9.5, z: 2 };
+  wetOut.point = { x: 24, y: 9.5, z: 3.5 };
   const terminal = network.ports.find((item) => item.id === "main.terminal")!;
   terminal.point = { ...wetOut.point };
   terminal.axis = { x: -1, y: 0, z: 0 };
-  const elbowIn = port("wet-elbow.in", "wet-elbow", "in", { x: 12, y: 9.75, z: 0.5 }, { x: -1, y: 0, z: 0 });
-  const elbowOut = port("wet-elbow.out", "wet-elbow", "out", { x: 12, y: 9.75, z: 2 }, { x: 0, y: 0, z: 1 });
-  network.ports.push(elbowIn, elbowOut);
-  network.fittings.push({ id: "wet-elbow", type: "elbow", ports: [
-    { portId: elbowIn.id, role: "in" },
-    { portId: elbowOut.id, role: "out" },
+  const elbow1In = port("wet-elbow-1.in", "wet-elbow-1", "in", { x: 12, y: 9.75, z: 0.5 }, { x: -1, y: 0, z: 0 });
+  const elbow1Out = port("wet-elbow-1.out", "wet-elbow-1", "out", { x: 12, y: 9.75, z: 2 }, { x: 0, y: 0, z: 1 });
+  const elbow2In = port("wet-elbow-2.in", "wet-elbow-2", "in", elbow1Out.point, { x: 0, y: 0, z: -1 });
+  const elbow2Out = port("wet-elbow-2.out", "wet-elbow-2", "out", wetIn.point, { x: 0, y: 0, z: 1 });
+  network.ports.push(elbow1In, elbow1Out, elbow2In, elbow2Out);
+  network.fittings.push({ id: "wet-elbow-1", type: "elbow", ports: [
+    { portId: elbow1In.id, role: "in" },
+    { portId: elbow1Out.id, role: "out" },
+  ] }, { id: "wet-elbow-2", type: "elbow", ports: [
+    { portId: elbow2In.id, role: "in" },
+    { portId: elbow2Out.id, role: "out" },
   ] });
   network.connections = network.connections.filter((connection) =>
     ![connection.aPortId, connection.bPortId].includes("wet-main.in"));
   network.connections.push(
-    { aPortId: "wye.run-out", bPortId: elbowIn.id },
-    { aPortId: elbowOut.id, bPortId: "wet-main.in" },
+    { aPortId: "wye.run-out", bPortId: elbow1In.id },
+    { aPortId: elbow1Out.id, bPortId: elbow2In.id },
+    { aPortId: elbow2Out.id, bPortId: "wet-main.in" },
   );
   alignPipeAxes(network, "wet-main");
+  return network;
+}
+
+function wetNetworkWithDownstreamWye(): PortNetwork {
+  const network = wetWyeNetwork();
+  const toilet = network.fixtures.find((fixture) => fixture.id === "washer")!;
+  toilet.id = "toilet";
+  toilet.type = "water closet";
+  toilet.kind = "other";
+
+  const runIn = port("wye-2.run-in", "wye-2", "run-in", { x: 24, y: 9.5, z: 0.5 }, { x: -1, y: 0, z: 0 });
+  const runOut = port("wye-2.run-out", "wye-2", "run-out", { x: 36, y: 9.25, z: 0.5 }, { x: 1, y: 0, z: 0 });
+  const branch = port("wye-2.branch", "wye-2", "branch-in", { x: 32, y: 9.5, z: 4.5 }, { x: -Math.SQRT1_2, y: 0, z: Math.SQRT1_2 });
+  const outlet = port("shower.out", "shower", "drain", { x: 28, y: 9.75, z: 8.5 }, { x: Math.SQRT1_2, y: 0, z: -Math.SQRT1_2 });
+  const showerFrom = port("shower-pipe.from", "shower-pipe", "from", outlet.point, { x: -Math.SQRT1_2, y: 0, z: Math.SQRT1_2 });
+  const showerTo = port("shower-pipe.to", "shower-pipe", "to", branch.point, { x: Math.SQRT1_2, y: 0, z: -Math.SQRT1_2 });
+  const afterFrom = port("after-wye.from", "after-wye", "from", runOut.point, { x: -1, y: 0, z: 0 });
+  const terminal = network.ports.find((item) => item.id === "main.terminal")!;
+  terminal.point = { x: 48, y: 9, z: 0.5 };
+  terminal.axis = { x: -1, y: 0, z: 0 };
+  const afterTo = port("after-wye.to", "after-wye", "to", terminal.point, { x: 1, y: 0, z: 0 });
+  network.ports.push(runIn, runOut, branch, outlet, showerFrom, showerTo, afterFrom, afterTo);
+  network.fittings.push({ id: "wye-2", type: "wye", ports: [
+    { portId: runIn.id, role: "run-in" },
+    { portId: runOut.id, role: "run-out" },
+    { portId: branch.id, role: "branch-in" },
+  ] });
+  network.pipes.push(
+    { id: "shower-pipe", fromPortId: showerFrom.id, toPortId: showerTo.id, sizeIn: 2, service: "drain", drainFlow: [showerFrom.id, showerTo.id] },
+    { id: "after-wye", fromPortId: afterFrom.id, toPortId: afterTo.id, sizeIn: 3, service: "drain", drainFlow: [afterFrom.id, afterTo.id] },
+  );
+  network.connections = network.connections.filter((connection) =>
+    ![connection.aPortId, connection.bPortId].includes("wet-main.out"));
+  network.connections.push(
+    { aPortId: "wet-main.out", bPortId: runIn.id },
+    { aPortId: runOut.id, bPortId: afterFrom.id },
+    { aPortId: afterTo.id, bPortId: terminal.id },
+    { aPortId: outlet.id, bPortId: showerFrom.id },
+    { aPortId: showerTo.id, bPortId: branch.id },
+  );
+  network.fixtures.push({
+    id: "shower",
+    type: "shower",
+    kind: "other",
+    drainPortId: outlet.id,
+    airPortId: terminal.id,
+    ventMode: "wet",
+    floodRimElevationIn: 40,
+  });
+  alignPipeAxes(network, "wet-main");
+  alignPipeAxes(network, "shower-pipe");
+  alignPipeAxes(network, "after-wye");
   return network;
 }
 
@@ -265,6 +323,7 @@ describe("lane3 independent port-network checker", () => {
   it("walks a multi-segment vent upward from the takeoff without rechecking edges backward", () => {
     const network = multiSegmentDryVentNetwork();
     const report = checkPortNetwork(network);
+    expect(report.status).toBe("screened");
     expect(report.violations.filter((finding) => finding.rule === "UPC 905 dry vent rise")).toEqual([]);
     expect(report.violations.filter((finding) => finding.rule === "UPC 905 dry vent rise to flood rim")).toEqual([]);
     expect(report.graphs.drain).toHaveLength(3); // dry-vent elbow stays out of the drain graph.
@@ -356,6 +415,48 @@ describe("lane3 independent port-network checker", () => {
     expect(report.graphs.drain).toHaveLength(5);
   });
 
+  it("keeps a drain path continuous through directly joined elbows", () => {
+    const network = dryVentNetwork();
+    const originalMain = network.pipes.find((item) => item.id === "main-drain")!;
+    const start = network.ports.find((item) => item.id === originalMain.fromPortId)!;
+    const end = network.ports.find((item) => item.id === originalMain.toPortId)!;
+    const joint = { x: 18, y: 9.875, z: 0 };
+    const terminalPoint = { ...end.point };
+    const firstIn = port("elbow-1.in", "elbow-1", "in", joint, { x: -1, y: 0, z: 0 });
+    const firstOut = port("elbow-1.out", "elbow-1", "out", joint, { x: 0, y: 0, z: 1 });
+    const secondIn = port("elbow-2.in", "elbow-2", "in", joint, { x: 0, y: 0, z: -1 });
+    const secondOut = port("elbow-2.out", "elbow-2", "out", joint, { x: 1, y: -1 / 48, z: 0 });
+    const mainBFrom = port("main-b.from", "main-b", "from", joint, { x: -1, y: 1 / 48, z: 0 });
+    const mainBTo = port("main-b.to", "main-b", "to", terminalPoint, { x: 1, y: 0, z: 0 });
+    start.componentId = "main-a";
+    end.componentId = "main-a";
+    originalMain.id = "main-a";
+    originalMain.toPortId = end.id;
+    end.point = joint;
+    const terminal = network.ports.find((item) => item.id === "main.terminal")!;
+    terminal.point = terminalPoint;
+    terminal.axis = { x: -1, y: 0, z: 0 };
+    network.ports.push(firstIn, firstOut, secondIn, secondOut, mainBFrom, mainBTo);
+    network.pipes.push({ id: "main-b", fromPortId: mainBFrom.id, toPortId: mainBTo.id, sizeIn: 2, service: "drain", drainFlow: [mainBFrom.id, mainBTo.id] });
+    network.fittings.push(
+      { id: "elbow-1", type: "elbow", ports: [{ portId: firstIn.id, role: "in" }, { portId: firstOut.id, role: "out" }] },
+      { id: "elbow-2", type: "elbow", ports: [{ portId: secondIn.id, role: "in" }, { portId: secondOut.id, role: "out" }] },
+    );
+    network.connections = network.connections.filter((connection) =>
+      ![connection.aPortId, connection.bPortId].includes("main.end"));
+    network.connections.push(
+      { aPortId: firstIn.id, bPortId: end.id },
+      { aPortId: firstOut.id, bPortId: secondIn.id },
+      { aPortId: secondOut.id, bPortId: mainBFrom.id },
+      { aPortId: mainBTo.id, bPortId: terminal.id },
+    );
+    alignPipeAxes(network, "main-a");
+    alignPipeAxes(network, "main-b");
+    const report = checkPortNetwork(network);
+    expect(report.violations.some((finding) => finding.rule === "drain connectivity" && finding.objectId === "lav")).toBe(false);
+    expect(report.graphs.drain).toHaveLength(6);
+  });
+
   it("derives a shared wet-vent pipe in both graphs but returns needs_review for uncertain eligibility", () => {
     const network = wetWyeNetwork();
     const report = checkPortNetwork(network);
@@ -369,6 +470,24 @@ describe("lane3 independent port-network checker", () => {
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility")).toBe(true);
     expect(report.unsupportedRules.some((rule) => rule.includes("clothes-washer"))).toBe(true);
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology")).toBe(false);
+  });
+
+  it("applies checker status precedence from rejected through unsupported to review", () => {
+    expect(checkPortNetwork(dryVentNetwork()).status).toBe("screened");
+
+    const reviewedWetVent = wetWyeNetwork();
+    const nonWasher = reviewedWetVent.fixtures.find((fixture) => fixture.id === "washer")!;
+    nonWasher.kind = "other";
+    nonWasher.type = "lavatory";
+    expect(checkPortNetwork(reviewedWetVent).status).toBe("needs_review");
+
+    expect(checkPortNetwork(wetWyeNetwork()).status).toBe("unsupported");
+
+    const rejectedWithUnsupported = wetWyeNetwork();
+    rejectedWithUnsupported.ports.find((item) => item.id === "main.terminal")!.axis = { x: 1, y: 0, z: 0 };
+    const rejectedReport = checkPortNetwork(rejectedWithUnsupported);
+    expect(rejectedReport.unsupportedRules).toHaveLength(1);
+    expect(rejectedReport.status).toBe("rejected");
   });
 
   it("propagates air through a wye then elbow before reaching the wet pipe", () => {
@@ -387,16 +506,14 @@ describe("lane3 independent port-network checker", () => {
     expect(report.unsupportedRules).toEqual([]);
   });
 
-  it("does not treat downstream fixture drainage as shared wet-vent flow", () => {
-    const network = wetWyeNetwork();
-    const downstreamFixture = network.fixtures.find((fixture) => fixture.id === "lav")!;
-    downstreamFixture.drainPortId = "wet-main.out";
-    downstreamFixture.airPortId = "main.terminal";
-    network.fixtures.find((fixture) => fixture.id === "washer")!.airPortId = "main.terminal";
-    const report = checkPortNetwork(network);
+  it("keeps a downstream shower separate from a wet segment through a second wye", () => {
+    const report = checkPortNetwork(wetNetworkWithDownstreamWye());
+    expect(report.status).toBe("needs_review");
     expect(report.violations).toEqual([]);
-    expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility" && finding.objectId === "wet-main")).toBe(false);
-    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "washer")).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility" && finding.objectId === "wet-main")).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "lav")).toBe(false);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "toilet")).toBe(false);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "shower")).toBe(true);
   });
 
   it("returns needs_review for a single wet fixture with no shared segment", () => {
@@ -415,6 +532,7 @@ describe("lane3 independent port-network checker", () => {
     const pipeReview = checkPortNetwork(noFixtures);
     expect(pipeReview.needsReview.some((finding) => finding.objectId === "wet-main")).toBe(false);
     expect(pipeReview.graphs.air).not.toContainEqual(["wet-main.in", "main.terminal"]);
+    expect(pipeReview.graphs.air.some(([from, to]) => from.includes("wet-main") || to.includes("wet-main"))).toBe(false);
 
     const noWetPipe = wetWyeNetwork();
     const wetMain = noWetPipe.pipes.find((pipe) => pipe.id === "wet-main")!;
@@ -468,6 +586,12 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network).status).toBe("unsupported");
   });
 
+  it("rejects an unknown explicit fixture kind", () => {
+    const network = dryVentNetwork();
+    (network.fixtures[0] as unknown as { kind: string }).kind = "washer-ish";
+    expect(checkPortNetwork(network).status).toBe("rejected");
+  });
+
   it("keeps a fixture's own small drain arm out of the wet-vent air graph", () => {
     const network = wetWyeNetwork();
     const report = checkPortNetwork(network);
@@ -485,15 +609,6 @@ describe("lane3 independent port-network checker", () => {
       ![connection.aPortId, connection.bPortId].includes("main.terminal"));
     const report = checkPortNetwork(network);
     expect(report.needsReview.some((finding) => finding.objectId === "wet-main" && finding.rule === "wet-vent eligibility")).toBe(false);
-  });
-
-  it("requires the other fixture's drainage to pass through the candidate wet-vent segment", () => {
-    const network = wetWyeNetwork();
-    network.fixtures.find((fixture) => fixture.id === "lav")!.ventMode = "dry";
-    network.fixtures.find((fixture) => fixture.id === "lav")!.drainPortId = "wet-main.out";
-    const report = checkPortNetwork(network);
-    expect(report.needsReview.some((finding) => finding.objectId === "wet-main" && finding.rule === "wet-vent eligibility")).toBe(false);
-    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "washer")).toBe(true);
   });
 
   it("rejects a tee-like branch angle on a wye", () => {
@@ -615,7 +730,10 @@ describe("lane3 independent port-network checker", () => {
       { ...network, fittings: [{ ...network.fittings[0], ports: [...network.fittings[0].ports, null] }] },
       { ...network, fixtures: [...network.fixtures, null] },
     ] as unknown as PortNetwork[];
-    for (const bad of badNetworks) expect(checkPortNetwork(bad).status).toBe("rejected");
+    for (const bad of badNetworks) {
+      expect(() => checkPortNetwork(bad)).not.toThrow();
+      expect(checkPortNetwork(bad).status).toBe("rejected");
+    }
   });
 
   it("rejects a zero-length pipe centerline", () => {

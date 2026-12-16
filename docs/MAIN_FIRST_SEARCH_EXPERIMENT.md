@@ -69,6 +69,19 @@ Evaluation cases should include open-basement routing, the tight-wall study, exi
 
 `src/lane3/range-pruning.ts` adds a conservative whole-cell framing proof. It bounds how far each centerline point can move as endpoint coordinates vary across a box, then prunes only if a sampled point remains inside the pipe radius of a framing solid for every point in that box. A declared possible opening suppresses that segment/solid proof. Tests show that fixed colliding domains can now be proven infeasible, while broad domains that may clear the obstacle remain searchable. This proof is one-way: a box it cannot prune is not thereby feasible, and this check does not establish opening legality or fitting clearance.
 
+## Checkpoint for hands-on review
+
+PR #7 follow-up now exercises a valid three-fixture topology: a lavatory and water closet share an upstream wet segment, while a shower reaches the main through a second wye downstream. The checker reports `needs_review` with no violations, identifies the shared segment, and does not claim the downstream shower drains through it. A separate two-elbow chain test pins propagation across more than one fixpoint iteration; a directly joined drain-elbow test covers flow continuity with no pipe between fittings. These are synthetic graph controls, not a measured wall or full UPC evaluation.
+
+Run the focused review suite from the repository root:
+
+```sh
+npm test -- --run tests/lane3-port-network-checker.test.ts tests/lane3-bounded-search.test.ts
+npx tsc -p tsconfig.json --noEmit
+```
+
+Useful points to inspect are the second-wye connectivity, the two-elbow air chain, and the quarter-inch boundary enumeration after removing the dedupe backstop. Washer wet-vent eligibility remains `unsupported` until the adopted Washington clause is verified; that lookup is still an explicit gate for phase 2.
+
 ## Remaining phases
 
 Lane3 stays unwired from the UI while these research phases proceed:

@@ -364,6 +364,62 @@ describe("lane3 bounded range search", () => {
     expect(result.stats.refinedBoxes).toBe(3);
   });
 
+  it("emits each shared coarse-cell boundary once without a dedupe backstop", () => {
+    const points: number[] = [];
+    const result = searchBoundedRanges([{
+      id: "shared-cell-boundary",
+      dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 1 }] }],
+    }], { coarseStepIn: 0.5, finalStepIn: 0.5, maxBoxes: 20 }, {
+      proveImpossible: () => undefined,
+      materialize: (box) => {
+        if (box.x.min === box.x.max) points.push(box.x.min);
+        return null;
+      },
+      verify: () => ({ accepted: true }),
+    });
+    expect(result.status).toBe("infeasible");
+    expect(points).toEqual([0, 0.5, 1]);
+    expect(points.filter((value) => value === 0.5)).toHaveLength(1);
+  });
+
+  it("matches independent hundredth-inch brute force across varied quarter-inch domains", () => {
+    for (let caseIndex = 0; caseIndex < 40; caseIndex++) {
+      const xMin100 = (caseIndex % 5) * 25;
+      const xMax100 = xMin100 + (caseIndex % 4) * 25;
+      const yMin100 = ((caseIndex * 3) % 7) * 25;
+      const yMax100 = yMin100 + ((caseIndex * 2) % 5) * 25;
+      const xValues100 = Array.from({ length: Math.floor((xMax100 - xMin100) / 25) + 1 }, (_, index) => xMin100 + index * 25);
+      const yValues100 = Array.from({ length: Math.floor((yMax100 - yMin100) / 25) + 1 }, (_, index) => yMin100 + index * 25);
+      const bruteRoutes = new Set<string>();
+      for (const x100 of xValues100) for (const y100 of yValues100) {
+        if ((x100 * 31 + y100 * 17 + caseIndex * 13) % 7 === 0) bruteRoutes.add(`${x100},${y100}`);
+      }
+      const visited: string[] = [];
+      const result = searchBoundedRanges([{
+        id: `fuzz-${caseIndex}`,
+        dimensions: [
+          { id: "x", phase: "backbone", ranges: [{ min: xMin100 / 100, max: xMax100 / 100 }] },
+          { id: "y", phase: "branch", ranges: [{ min: yMin100 / 100, max: yMax100 / 100 }] },
+        ],
+      }], { coarseStepIn: 0.5, finalStepIn: 0.25, maxBoxes: 500 }, {
+        proveImpossible: () => undefined,
+        materialize: (box) => {
+          if (box.x.min !== box.x.max || box.y.min !== box.y.max) return null;
+          const x100 = Math.round(box.x.min * 100);
+          const y100 = Math.round(box.y.min * 100);
+          const key = `${x100},${y100}`;
+          visited.push(key);
+          return bruteRoutes.has(key) ? { key } : null;
+        },
+        verify: () => ({ accepted: true }),
+      });
+
+      expect(new Set(visited).size).toBe(visited.length);
+      expect(result.status === "feasible").toBe(bruteRoutes.size > 0);
+      if (result.status === "feasible") expect(bruteRoutes.has(result.route.key)).toBe(true);
+    }
+  });
+
   it("validates every main-slope run-source and scalar branch", () => {
     const makeTopology = (constraint: NonNullable<SearchTopology["mainSlopeConstraints"]>[number]): SearchTopology => ({
       id: "slope-validation",

@@ -309,6 +309,35 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     }
   }
 
+  // A drain may pass through directly joined elbows with no pipe between
+  // fittings. Track drain service by physical connection roots and propagate
+  // it through each elbow before deriving directed drain paths.
+  const drainFittingNodes = new Set([...serviceAtPort.entries()]
+    .filter(([, service]) => service === "drain" || service === "wet-vent")
+    .map(([portId]) => root(portId)));
+  let elbowServiceChanged: boolean;
+  do {
+    elbowServiceChanged = false;
+    for (const fitting of network.fittings) {
+      if (fitting.type !== "elbow") continue;
+      const inlet = fitting.ports.find((entry) => entry.role === "in")?.portId;
+      const outlet = fitting.ports.find((entry) => entry.role === "out")?.portId;
+      if (!inlet || !outlet) continue;
+      const inletRoot = root(inlet);
+      const outletRoot = root(outlet);
+      if (drainFittingNodes.has(inletRoot) || drainFittingNodes.has(outletRoot)) {
+        if (!drainFittingNodes.has(inletRoot)) {
+          drainFittingNodes.add(inletRoot);
+          elbowServiceChanged = true;
+        }
+        if (!drainFittingNodes.has(outletRoot)) {
+          drainFittingNodes.add(outletRoot);
+          elbowServiceChanged = true;
+        }
+      }
+    }
+  } while (elbowServiceChanged);
+
   const fittingIds = new Set<string>();
   const fittingPortIds = new Set<string>();
   for (const fitting of network.fittings) {
@@ -394,7 +423,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         fail("elbow port roles", "An elbow needs exactly in and out ports.", fitting.id);
         continue;
       }
-      if ([inlet, outlet].some((id) => ["drain", "wet-vent"].includes(serviceAtPort.get(id) ?? ""))) {
+      if ([inlet, outlet].some((id) => drainFittingNodes.has(root(id)))) {
         drainPaths = [[inlet, outlet]];
       }
       const inletAxis = normalized(ports.get(inlet)!.axis);
