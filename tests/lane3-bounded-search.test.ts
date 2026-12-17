@@ -346,7 +346,7 @@ describe("lane3 bounded range search", () => {
     expect(runWithPrunedCell("right")).toEqual([0]);
   });
 
-  it("keeps the local dedupe backstop for overlapping allowed intervals", () => {
+  it("normalizes overlapping allowed intervals before the point sweep", () => {
     const points: number[] = [];
     const result = searchBoundedRanges([{
       id: "overlapping-ranges",
@@ -360,7 +360,89 @@ describe("lane3 bounded range search", () => {
       verify: () => ({ accepted: true }),
     });
     expect(result.status).toBe("infeasible");
+    expect(points).toEqual([0, 0.5, 1]);
+    expect(result.stats.refinedBoxes).toBe(3);
+  });
+
+  it("emits each shared coarse-cell boundary once without a dedupe backstop", () => {
+    const points: number[] = [];
+    const result = searchBoundedRanges([{
+      id: "shared-cell-boundary",
+      dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 1 }] }],
+    }], { coarseStepIn: 0.5, finalStepIn: 0.5, maxBoxes: 20 }, {
+      proveImpossible: () => undefined,
+      materialize: (box) => {
+        if (box.x.min === box.x.max) points.push(box.x.min);
+        return null;
+      },
+      verify: () => ({ accepted: true }),
+    });
+    expect(result.status).toBe("infeasible");
+    expect(points).toEqual([0, 0.5, 1]);
     expect(points.filter((value) => value === 0.5)).toHaveLength(1);
+  });
+
+  it("matches seeded randomized brute force for non-grid, disjoint quarter-inch domains", () => {
+    let seed = 0x51a7e;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 0x1_0000_0000;
+    };
+    // The reference enumerator uses integer hundredths and a literal 25-step
+    // lattice, independently of the searcher's interval partition helpers.
+    const pointsFor = (ranges: Array<{ min: number; max: number }>) => ranges.flatMap(({ min, max }) => {
+      const lo = Math.round(min * 100);
+      const hi = Math.round(max * 100);
+      const values: number[] = [];
+      for (let point = lo; point < hi; point += 25) values.push(point);
+      if (!values.length || values.at(-1) !== hi) values.push(hi);
+      return values;
+    });
+
+    for (let caseIndex = 0; caseIndex < 2000; caseIndex++) {
+      const makeRanges = () => {
+        const firstMin = 1 + Math.floor(random() * 35);
+        const firstMax = firstMin + 1 + Math.floor(random() * 80);
+        const secondMin = firstMax + 1 + Math.floor(random() * 20);
+        const secondMax = secondMin + Math.floor(random() * 50);
+        return [
+          { min: firstMin / 100, max: firstMax / 100 },
+          { min: secondMin / 100, max: secondMax / 100 },
+        ];
+      };
+      const xRanges = makeRanges();
+      const yRanges = makeRanges();
+      const xValues = pointsFor(xRanges);
+      const yValues = pointsFor(yRanges);
+      const bruteRoutes = new Set<string>();
+      for (const x100 of xValues) for (const y100 of yValues) {
+        if ((x100 * 31 + y100 * 17 + caseIndex * 13) % 11 === 0) bruteRoutes.add(`${x100},${y100}`);
+      }
+      const visited: string[] = [];
+      const result = searchBoundedRanges([{
+        id: `randomized-fuzz-${caseIndex}`,
+        dimensions: [
+          { id: "x", phase: "backbone", ranges: xRanges },
+          { id: "y", phase: "branch", ranges: yRanges },
+        ],
+      }], { coarseStepIn: 0.5, finalStepIn: 0.25, maxBoxes: 1000 }, {
+        proveImpossible: () => undefined,
+        materialize: (box) => {
+          if (box.x.min !== box.x.max || box.y.min !== box.y.max) return null;
+          const key = `${Math.round(box.x.min * 100)},${Math.round(box.y.min * 100)}`;
+          visited.push(key);
+          return bruteRoutes.has(key) ? { key } : null;
+        },
+        verify: () => ({ accepted: true }),
+      });
+
+      const expected = xValues.flatMap((x) => yValues.map((y) => `${x},${y}`)).sort();
+      if (bruteRoutes.size === 0) expect(visited.sort(), `exhaustive lattice in case ${caseIndex}`).toEqual(expected);
+      else expect(visited.every((point) => expected.includes(point)), `out-of-domain point in case ${caseIndex}`).toBe(true);
+      expect(new Set(visited).size, `duplicate point in case ${caseIndex}`).toBe(visited.length);
+      expect(result.status === "feasible", `feasibility mismatch in case ${caseIndex}`).toBe(bruteRoutes.size > 0);
+      if (result.status === "feasible") expect(bruteRoutes.has(result.route.key)).toBe(true);
+    }
   });
 
   it("validates every main-slope run-source and scalar branch", () => {
