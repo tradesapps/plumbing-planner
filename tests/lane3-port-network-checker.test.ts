@@ -185,6 +185,78 @@ function threeElbowDryVentNetwork(): PortNetwork {
   return network;
 }
 
+function mixedDirectElbowWetVentNetwork(): PortNetwork {
+  const network = dryVentNetworkWithTwoDrains();
+  const p0 = { x: 12, y: 18.25, z: 0 };
+  const p1 = { x: 16, y: 22.25, z: 0 };
+  const p2 = { x: 16, y: 26.25, z: 4 };
+  const p3 = { x: 12, y: 30.25, z: 4 };
+  const p4 = { x: 8, y: 34.25, z: 4 };
+  const riseTop = network.ports.find((item) => item.id === "dry-rise.top")!;
+  riseTop.point = p0;
+  const stack = network.ports.find((item) => item.id === "stack.terminal")!;
+  stack.point = p4;
+  const a = Math.SQRT1_2;
+  const elbows = [
+    {
+      input: port("elbow-1.in", "elbow-1", "in", p0, { x: 0, y: -1, z: 0 }),
+      output: port("elbow-1.out", "elbow-1", "out", p1, { x: a, y: a, z: 0 }),
+    },
+    {
+      input: port("elbow-2.in", "elbow-2", "in", p1, { x: -a, y: -a, z: 0 }),
+      output: port("elbow-2.out", "elbow-2", "out", p2, { x: 0, y: a, z: a }),
+    },
+    {
+      input: port("elbow-3.in", "elbow-3", "in", p2, { x: 0, y: -a, z: -a }),
+      output: port("elbow-3.out", "elbow-3", "out", p3, { x: -a, y: a, z: 0 }),
+    },
+  ];
+  const finalFrom = port("dry-rise-final.from", "dry-rise-final", "from", p3, { x: a, y: -a, z: 0 });
+  const finalTo = port("dry-rise-final.to", "dry-rise-final", "to", p4, { x: -a, y: a, z: 0 });
+  const wetFixture = network.fixtures.find((fixture) => fixture.id === "second-fixture")!;
+  wetFixture.ventMode = "wet";
+  wetFixture.airPortId = "tee.out";
+  network.ports.push(...elbows.flatMap(({ input, output }) => [input, output]), finalFrom, finalTo);
+  network.pipes.push({ id: "dry-rise-final", fromPortId: finalFrom.id, toPortId: finalTo.id, sizeIn: 1.5, service: "dry-vent" });
+  const elbowFittings = elbows.map(({ input, output }, index): NetworkFitting => ({
+    id: `elbow-${index + 1}`,
+    type: "elbow",
+    ports: [{ portId: input.id, role: "in" }, { portId: output.id, role: "out" }],
+  }));
+  const originalFittings = network.fittings;
+  network.fittings = [originalFittings[0], originalFittings[1], elbowFittings[1], elbowFittings[0], elbowFittings[2]];
+  network.connections = network.connections.filter((connection) =>
+    ![connection.aPortId, connection.bPortId].includes("dry-rise.top") &&
+    ![connection.aPortId, connection.bPortId].includes("stack.terminal"));
+  network.connections.push(
+    { aPortId: "dry-rise.top", bPortId: elbows[0].input.id },
+    { aPortId: elbows[0].output.id, bPortId: elbows[1].input.id },
+    { aPortId: elbows[1].output.id, bPortId: elbows[2].input.id },
+    { aPortId: elbows[2].output.id, bPortId: finalFrom.id },
+    { aPortId: finalTo.id, bPortId: stack.id },
+  );
+  alignPipeAxes(network, "dry-rise");
+  alignPipeAxes(network, "dry-rise-final");
+  return network;
+}
+
+function wetNetworkWithDisconnectedStack(): PortNetwork {
+  const network = wetWyeNetwork();
+  const base = port("isolated-stack.base", "isolated-stack-base", "air", { x: 48, y: 48, z: 0 }, { x: 0, y: 1, z: 0 });
+  const from = port("isolated-stack-pipe.from", "isolated-stack-pipe", "from", { x: 48, y: 48, z: 0 }, { x: 0, y: -1, z: 0 });
+  const to = port("isolated-stack-pipe.to", "isolated-stack-pipe", "to", { x: 48, y: 60, z: 0 }, { x: 0, y: 1, z: 0 });
+  const terminal = port("isolated-stack.terminal", "isolated-stack-terminal", "air", to.point, { x: 0, y: -1, z: 0 });
+  network.ports.push(base, from, to, terminal);
+  network.pipes.push({ id: "isolated-stack-pipe", fromPortId: from.id, toPortId: to.id, sizeIn: 1.5, service: "dry-vent" });
+  network.connections.push(
+    { aPortId: base.id, bPortId: from.id },
+    { aPortId: to.id, bPortId: terminal.id },
+  );
+  network.terminals.airPortId = terminal.id;
+  alignPipeAxes(network, "isolated-stack-pipe");
+  return network;
+}
+
 function wetWyeNetwork(): PortNetwork {
   const branchAxis = { x: -Math.SQRT1_2, y: 0, z: Math.SQRT1_2 };
   const runInAxis = { x: -1, y: 0, z: 0 };
@@ -421,6 +493,20 @@ describe("lane3 independent port-network checker", () => {
     expect(report.graphs.drain).toHaveLength(3); // Dry-vent elbows stay out of the drain graph.
   });
 
+  it("checks dry air and wet air paths in one mixed network with three directly joined elbows", () => {
+    const network = mixedDirectElbowWetVentNetwork();
+    const report = checkPortNetwork(network);
+    expect(network.connections).toContainEqual({ aPortId: "elbow-1.out", bPortId: "elbow-2.in" });
+    expect(network.connections).toContainEqual({ aPortId: "elbow-2.out", bPortId: "elbow-3.in" });
+    expect(network.pipes.some((pipe) => pipe.fromPortId.startsWith("elbow-") || pipe.toPortId.startsWith("elbow-"))).toBe(false);
+    expect(report.status).toBe("needs_review"); // The mixed wet path remains code-review only.
+    expect(report.violations).toEqual([]);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility" && finding.objectId === "second-fixture")).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent air path" && finding.objectId === "second-fixture")).toBe(false);
+    expect(report.violations.some((finding) => finding.rule === "air connectivity" && finding.objectId === "lav")).toBe(false);
+    expect(report.violations.some((finding) => finding.rule === "UPC 905 dry vent rise to flood rim" && finding.objectId === "lav")).toBe(false);
+  });
+
   it("rejects invalid elbow port axes on a multi-segment dry vent", () => {
     const network = threeElbowDryVentNetwork();
     const elbowIn = network.ports.find((item) => item.id === "elbow-1.in")!;
@@ -582,13 +668,48 @@ describe("lane3 independent port-network checker", () => {
     expect(rejectedReport.status).toBe("rejected");
   });
 
-  it("propagates air through a valid three-elbow chain to the wet segment", () => {
+  it("classifies the wet segment after a three-elbow wet-only scenario", () => {
     const report = checkPortNetwork(wetWyeWithElbowNetwork());
     expect(report.status).toBe("unsupported");
     expect(report.violations).toEqual([]);
     expect(report.violations.filter((finding) => finding.rule === "air connectivity")).toEqual([]);
     expect(report.violations.filter((finding) => finding.rule === "elbow port axes")).toEqual([]);
     expect(report.violations.filter((finding) => finding.rule === "port orientation")).toEqual([]);
+  });
+
+  it("reviews wet fixtures whose air ports are their own drain ports", () => {
+    const network = wetWyeNetwork();
+    for (const fixture of network.fixtures) {
+      fixture.kind = "other";
+      fixture.airPortId = fixture.drainPortId;
+    }
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("needs_review");
+    expect(report.violations).toEqual([]);
+    expect(report.needsReview.filter((finding) => finding.rule === "wet-vent air path").map((finding) => finding.objectId).sort())
+      .toEqual(["lav", "washer"]);
+  });
+
+  it("reviews wet fixtures when the declared stack is isolated from the fixture network", () => {
+    const network = wetNetworkWithDisconnectedStack();
+    for (const fixture of network.fixtures) fixture.kind = "other";
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("needs_review");
+    expect(report.violations).toEqual([]);
+    expect(report.needsReview.filter((finding) => finding.rule === "wet-vent air path").map((finding) => finding.objectId).sort())
+      .toEqual(["lav", "washer"]);
+  });
+
+  it("reviews an unvented single wet washer instead of treating review as proof of a pass", () => {
+    const network = wetWyeNetwork();
+    const washer = network.fixtures.find((fixture) => fixture.id === "washer")!;
+    washer.airPortId = washer.drainPortId;
+    network.fixtures = [washer];
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("needs_review");
+    expect(report.unsupportedRules).toEqual([]);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent air path" && finding.objectId === "washer")).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "washer")).toBe(true);
   });
 
   it("returns needs_review for a lavatory-to-lavatory wet vent without a washer", () => {
@@ -882,14 +1003,18 @@ describe("lane3 independent port-network checker", () => {
     const network = dryVentNetwork();
     network.ports.push(null as unknown as NetworkPort);
     expect(() => checkPortNetwork(network)).not.toThrow();
-    expect(checkPortNetwork(network).status).toBe("rejected");
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("rejected");
+    expect(report.violations.some((finding) => finding.rule === "port network format")).toBe(true);
   });
 
   it("rejects null fixture records without throwing", () => {
     const network = dryVentNetwork();
     network.fixtures.push(null as unknown as PortNetwork["fixtures"][number]);
     expect(() => checkPortNetwork(network)).not.toThrow();
-    expect(checkPortNetwork(network).status).toBe("rejected");
+    const report = checkPortNetwork(network);
+    expect(report.status).toBe("rejected");
+    expect(report.violations.some((finding) => finding.rule === "port network format")).toBe(true);
   });
 
   it("rejects a zero-length pipe centerline", () => {
