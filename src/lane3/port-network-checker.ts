@@ -29,7 +29,7 @@ export interface NetworkPipe {
 
 export interface NetworkFitting {
   id: string;
-  type: "wye" | "vent-takeoff" | "elbow";
+  type: "wye" | "vent-takeoff" | "elbow" | "tee";
   ports: { portId: string; role: string }[];
 }
 
@@ -42,7 +42,7 @@ export interface NetworkFixture {
   id: string;
   type: string;
   /** Explicit fixture class used for code rules that depend on fixture kind. */
-  kind: "clothes-washer" | "other";
+  kind: "lavatory" | "water-closet" | "shower" | "clothes-washer" | "other";
   drainPortId: string;
   airPortId: string;
   ventMode: "dry" | "wet";
@@ -56,7 +56,7 @@ export interface PortNetwork {
   /** Physical port-to-port joints; coordinates and opposing axes are checked. */
   connections: NetworkConnection[];
   fixtures: NetworkFixture[];
-  terminals: { drainPortId: string; airPortId: string };
+  terminals: { drainPortId: string; airPortId: string; upstreamDrainPortId?: string };
   /** Both facts are required before UPC 708.1 permits 1/8 in/ft on 4-inch-plus pipe. */
   grade708Exception?: Grade708Context;
 }
@@ -434,6 +434,25 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
           elbowAxisAlignment, 0.99);
       }
       fittingAirPassages.push({ type: fitting.type, ports: [inlet, outlet] });
+    } else if (fitting.type === "tee") {
+      const runIn = byRole.get("run-in");
+      const runOut = byRole.get("run-out");
+      const branch = byRole.get("branch-in");
+      if (byRole.size !== 3 || !runIn || !runOut || !branch) {
+        fail("tee port roles", "An air tee needs exactly run-in, run-out, and branch-in ports.", fitting.id);
+        continue;
+      }
+      const runAlignment = dot(normalized(ports.get(runIn)!.axis), normalized(ports.get(runOut)!.axis));
+      if (runAlignment > -Math.cos(5 * Math.PI / 180)) {
+        fail("tee run alignment", "Tee run ports must be collinear and oppose one another.", fitting.id, runAlignment, -1);
+      }
+      const branchAngle = Math.acos(Math.max(-1, Math.min(1,
+        -dot(normalized(ports.get(branch)!.axis), normalized(ports.get(runOut)!.axis))))) * 180 / Math.PI;
+      if (Math.abs(branchAngle - 90) > 5) {
+        fail("tee branch angle", "An air tee branch must meet the run at approximately 90 degrees.", fitting.id, branchAngle, 90);
+      }
+      airPorts = [runIn, runOut, branch];
+      fittingAirPassages.push({ type: fitting.type, ports: airPorts });
     } else {
       fail("fitting type", "The independent checker does not recognize this fitting type.", fitting.id);
       continue;
@@ -448,6 +467,15 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
   }
 
   const declaredDrainTerminal = ports.has(network.terminals.drainPortId) ? root(network.terminals.drainPortId) : "";
+  const drainJoinForFixture = (fixture: NetworkFixture): string | undefined => {
+    for (const fitting of network.fittings) {
+      if (fitting?.type !== "wye") continue;
+      const branch = fitting.ports.find((entry) => entry.role === "branch-in")?.portId;
+      const runOut = fitting.ports.find((entry) => entry.role === "run-out")?.portId;
+      if (branch && runOut && connected(drainGraph, root(fixture.drainPortId), root(branch))) return root(runOut);
+    }
+    return undefined;
+  };
   const wetVentedFixtureIds = new Set<string>();
   for (const [upstream, downstream, pipeId] of waterFlowEdges) {
     let ventForAnotherFixture = false;
@@ -459,6 +487,16 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
         !!drainFixture && drainFixture.id !== ventFixture.id && ports.has(drainFixture.drainPortId) &&
         connected(drainGraph, root(drainFixture.drainPortId), upstream));
       if (!otherFixtureUsesSegment) continue;
+      // A downstream dry-vented fixture terminates the shared wet-vent
+      // portion at its wye. Pipes after that fixture's own merge are ordinary
+      // drainage even though the upstream wet fixture and other flows still
+      // reach them.
+      const wetJoin = drainJoinForFixture(ventFixture);
+      const downstreamDryJoin = network.fixtures
+        .filter((fixture) => fixture && fixture.id !== ventFixture.id && fixture.ventMode === "dry" && ports.has(fixture.drainPortId))
+        .map(drainJoinForFixture)
+        .find((join) => !!join && !!wetJoin && connected(drainGraph, wetJoin, join) && connected(drainGraph, join, upstream));
+      if (downstreamDryJoin) continue;
       wetVentedFixtureIds.add(ventFixture.id);
       ventForAnotherFixture = true;
     }
@@ -548,7 +586,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
   for (const fixture of network.fixtures) {
     if (!fixture || !fixture.id || !ports.has(fixture.drainPortId) || !ports.has(fixture.airPortId) ||
         !["dry", "wet"].includes(fixture.ventMode) ||
-        !["clothes-washer", "other"].includes(fixture.kind) ||
+        !["lavatory", "water-closet", "shower", "clothes-washer", "other"].includes(fixture.kind) ||
         !Number.isFinite(fixture.floodRimElevationIn)) {
       fail("fixture ports", "Each fixture needs declared drain and air ports and a finite flood-rim elevation.", fixture?.id);
       continue;

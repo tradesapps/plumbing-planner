@@ -30,6 +30,8 @@ export interface SearchPlan {
 
 export interface VerificationResult {
   accepted: boolean;
+  /** Checker outcome for an accepted route; needs_review is preserved. */
+  status?: "screened" | "needs_review";
   reasons?: string[];
   warnings?: string[];
 }
