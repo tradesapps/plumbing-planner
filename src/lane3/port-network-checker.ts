@@ -556,7 +556,7 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     if (!drainTerminal || !connected(canonicalDrain, root(fixture.drainPortId), drainTerminal)) {
       fail("drain connectivity", "Fixture drain port has no directed path to the declared main terminal.", fixture.id);
     }
-    if (!airTerminal || !connected(canonicalAir, root(fixture.airPortId), airTerminal)) {
+    if ((!airTerminal || !connected(canonicalAir, root(fixture.airPortId), airTerminal)) && fixture.ventMode !== "wet") {
       fail("air connectivity", "Fixture air port has no path to the declared stack terminal.", fixture.id);
     }
     const drainElevation = ports.get(fixture.drainPortId)!.point.y;
