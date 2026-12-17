@@ -568,8 +568,9 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     if (fixture.ventMode === "wet") {
       review("wet-vent eligibility", "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.", fixture.id);
       const airPortIsDrain = root(fixture.airPortId) === root(fixture.drainPortId);
+      const airPortIsTerminal = !!airTerminal && root(fixture.airPortId) === airTerminal;
       const airReachesStack = !!airTerminal && connected(canonicalAir, root(fixture.airPortId), airTerminal);
-      if (airPortIsDrain || !airReachesStack) {
+      if (airPortIsDrain || airPortIsTerminal || !airReachesStack) {
         review("wet-vent air path", "A wet-mode fixture has no verified air path from its vent connection to the declared stack terminal.", fixture.id);
       }
       continue;
