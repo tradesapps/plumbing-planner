@@ -461,6 +461,25 @@ function wetNetworkWithDownstreamWye(): PortNetwork {
   return network;
 }
 
+function wetNetworkWithWasherJoiningAtTerminal(): PortNetwork {
+  const network = wetNetworkWithDownstreamWye();
+  const removedPipe = network.pipes.find((pipe) => pipe.id === "after-wye")!;
+  const removedPortIds = new Set([removedPipe.fromPortId, removedPipe.toPortId]);
+  network.pipes = network.pipes.filter((pipe) => pipe.id !== removedPipe.id);
+  network.ports = network.ports.filter((item) => !removedPortIds.has(item.id));
+  network.connections = network.connections.filter((connection) =>
+    !removedPortIds.has(connection.aPortId) && !removedPortIds.has(connection.bPortId));
+  const runOut = network.ports.find((item) => item.id === "wye-2.run-out")!;
+  const terminal = network.ports.find((item) => item.id === network.terminals.drainPortId)!;
+  terminal.point = { ...runOut.point };
+  terminal.axis = { x: -1, y: 0, z: 0 };
+  network.connections.push({ aPortId: runOut.id, bPortId: terminal.id });
+  const washer = network.fixtures.find((fixture) => fixture.id === "shower")!;
+  washer.type = "washing machine";
+  washer.kind = "clothes-washer";
+  return network;
+}
+
 describe("lane3 independent port-network checker", () => {
   it("derives dry vents only in the air graph and accepts an exact 45-degree rise above the flood rim", () => {
     const report = checkPortNetwork(dryVentNetwork());
@@ -778,8 +797,9 @@ describe("lane3 independent port-network checker", () => {
   it("reviews a wet drain-root air port even when that root can reach the stack", () => {
     const network = wetWyeNetwork();
     const lav = network.fixtures.find((fixture) => fixture.id === "lav")!;
-    lav.drainPortId = "wet-main.in";
+    lav.drainPortId = "wye.run-out";
     lav.airPortId = "wet-main.in";
+    expect(lav.airPortId).not.toBe(lav.drainPortId);
     const report = checkPortNetwork(network);
     expect(report.graphs.air).toContainEqual(["wet-main.in", "main.terminal"]);
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent air path" && finding.objectId === "lav")).toBe(true);
@@ -871,6 +891,7 @@ describe("lane3 independent port-network checker", () => {
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "lav")).toBe(false);
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "toilet")).toBe(false);
     expect(report.needsReview.some((finding) => finding.rule === "wet-vent topology" && finding.objectId === "shower")).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent air path" && finding.objectId === "shower")).toBe(true);
     expect(report.unsupportedRules).toEqual([]);
   });
 
@@ -953,14 +974,13 @@ describe("lane3 independent port-network checker", () => {
     expect(report.unsupportedRules).toEqual([]);
   });
 
-  it("does not mark washer wet-vent use unsupported when its directed drain cannot reach that segment", () => {
-    const network = wetWyeNetwork();
-    network.fixtures.find((fixture) => fixture.id === "washer")!.type = "laundry machine";
-    const branch = network.pipes.find((pipe) => pipe.id === "washer-pipe")!;
-    branch.drainFlow = [branch.toPortId, branch.fromPortId];
+  it("does not mark a washer unsupported when its valid branch joins after the wet segment", () => {
+    const network = wetNetworkWithWasherJoiningAtTerminal();
     const report = checkPortNetwork(network);
     expect(report.unsupportedRules).toEqual([]);
-    expect(report.violations.some((finding) => finding.rule === "drain connectivity" && finding.objectId === "washer")).toBe(true);
+    expect(report.violations).toEqual([]);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent eligibility" && finding.objectId === "wet-main")).toBe(true);
+    expect(report.needsReview.some((finding) => finding.rule === "wet-vent air path" && finding.objectId === "shower")).toBe(true);
   });
 
   it("classifies a clothes fixture by explicit kind regardless of its display type", () => {
