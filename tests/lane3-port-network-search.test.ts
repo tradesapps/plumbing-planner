@@ -212,6 +212,8 @@ describe("lane3 generic shared-segment search", () => {
       ["A1-dry-3", threeDryInput()],
       ["A2-wet-2", wetTwoFixtureInput()],
       ["A2-wet-3", wetThreeFixtureInput()],
+      ["A3-washer-wet-blocked", washerInput(false)],
+      ["A3-washer-dry-branch", washerInput(true)],
       ["A4-infeasible", impossibleSlopeInput()],
       ["A4-budget", budgetCutoffInput()],
     ] as const;
