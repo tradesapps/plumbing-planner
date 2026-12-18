@@ -19,6 +19,7 @@ describe("lane3 Phase 5 measured job probe", () => {
       fixtures: adapted.input.fixtures.map(({ id, outlet, drainOutlet }) => ({ id, outlet, drainOutlet })),
       mainDrainTerminal: adapted.input.mainDrainTerminal,
       ventStackTerminal: adapted.input.ventStackTerminal,
+      limitingMembers: adapted.site.members.filter((member) => ["joist-2", "stud-2", "plate-bottom", "subfloor"].includes(member.id)),
       existingOpenings: adapted.site.openings.map(({ id, memberId, center, diameterIn, axis }) =>
         ({ id, memberId, center, diameterIn, axis })),
       topologyCount: enumerateSharedSegmentTopologies(adapted.input.fixtures, 10000).topologies.length,
