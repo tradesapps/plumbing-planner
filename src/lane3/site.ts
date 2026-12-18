@@ -41,6 +41,8 @@ export interface Lane3Modification {
 export interface Lane3Site {
   members: Member[];
   openings: Lane3Opening[];
+  /** Project axis parallel to the wall carrying wall-outlet fixtures. */
+  wallAlong?: "x" | "z";
   fixtureOutlets: Record<string, "wall" | "floor">;
   washerBoxes: WasherBox[];
   constraints: PlannerConstraints;

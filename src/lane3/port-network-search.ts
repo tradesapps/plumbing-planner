@@ -111,6 +111,55 @@ function worldNetwork(network: PortNetwork, frame: PortNetworkSearchInput["frame
   };
 }
 
+/** Project a wall outlet onto the wall at the station's along-wall coordinate. */
+function wallDropPoint(input: PortNetworkSearchInput, fixture: SharedFixtureInput,
+  station: PortPoint, dropAlongIn?: number): PortPoint {
+  const wallAlong = input.site?.wallAlong;
+  if (fixture.outlet !== "wall" || !wallAlong) return { ...fixture.drainOutlet };
+  const outletWorld = toWorldPoint(fixture.drainOutlet, input.frame);
+  const stationWorld = toWorldPoint(station, input.frame);
+  const wallPerp = wallAlong === "x" ? "z" : "x";
+  const acrossOffset = stationWorld[wallPerp] - outletWorld[wallPerp];
+  // Place the wall drop one equal offset upstream along the wall so its
+  // horizontal branch approaches the trunk junction at the wye's 45° axis.
+  const along = dropAlongIn ?? stationWorld[wallAlong] - Math.abs(acrossOffset);
+  return toLocalPoint({ ...outletWorld, [wallAlong]: along }, input.frame);
+}
+
+function wallDropAlongRanges(input: PortNetworkSearchInput, fixture: SharedFixtureInput): Array<{ min: number; max: number }> {
+  const wallAlong = input.site?.wallAlong;
+  if (!wallAlong) return [];
+  const outletWorld = toWorldPoint(fixture.drainOutlet, input.frame);
+  const terminalWorld = toWorldPoint(input.mainDrainTerminal.point, input.frame);
+  const pipeRadius = (PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2) / 2;
+  const margin = pipeRadius + (input.site?.pipeClearanceIn ?? 0);
+  const openings = (input.site?.openings ?? []).filter((opening) => opening.status === "existing" &&
+    (opening.memberKind === "plate" || opening.memberKind === "subfloor") &&
+    opening.diameterIn + EPS >= pipeRadius * 2)
+    .map((opening) => opening.center[wallAlong])
+    .filter((value) => value >= Math.min(outletWorld[wallAlong], terminalWorld[wallAlong]) - EPS &&
+      value <= Math.max(outletWorld[wallAlong], terminalWorld[wallAlong]) + EPS);
+  if (openings.length) return [...new Set(openings)].sort((a, b) => a - b).map((value) => ({ min: value, max: value }));
+  const joists = (input.site?.members ?? []).filter((member) => member.kind === "joist")
+    .map((member) => ({ min: member.box.min[wallAlong], max: member.box.max[wallAlong], depth: member.depthIn }))
+    .filter((member) => member.max - member.min <= member.depth * 0.5)
+    .sort((left, right) => left.min - right.min);
+  const bays: Array<{ min: number; max: number }> = [];
+  for (let index = 0; index + 1 < joists.length; index++) {
+    const min = joists[index].max + margin;
+    const max = joists[index + 1].min - margin;
+    if (min <= max + EPS) bays.push({ min, max });
+  }
+  if (bays.length) return bays;
+  const min = Math.min(outletWorld[wallAlong], terminalWorld[wallAlong]);
+  const max = Math.max(outletWorld[wallAlong], terminalWorld[wallAlong]);
+  return [{ min, max }];
+}
+
+function horizontalDistance(a: PortPoint, b: PortPoint): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 /** Attach only openings whose member-plane crossing is actually centered in the hole. */
 function attachExistingOpenings(network: PortNetwork, site: Lane3Site | undefined): PortNetwork {
   if (!site) return network;
@@ -344,12 +393,24 @@ function candidateStations(
     if (!fixture || !xRange || !yRange || !zRange) return undefined;
     const x = (xRange.min + xRange.max) / 2;
     const z = (zRange.min + zRange.max) / 2;
-    const horizontal = Math.hypot(x - fixture.drainOutlet.x, z - fixture.drainOutlet.z);
+    const stationPlan = { x, y: fixture.drainOutlet.y, z };
+    const dropAlongRange = interval(box, `wallDrop.${id}.along`);
+    const dropAlong = dropAlongRange ? (dropAlongRange.min + dropAlongRange.max) / 2 : undefined;
+    const dropPoint = wallDropPoint(input, fixture, stationPlan, dropAlong);
+    const wallRun = fixture.outlet === "wall" ? horizontalDistance(fixture.drainOutlet, dropPoint) : 0;
+    const branchRun = horizontalDistance(dropPoint, stationPlan);
+    const horizontal = wallRun + branchRun;
     if (!Number.isFinite(horizontal) || horizontal <= EPS) return undefined;
     const minimumFall = horizontal * MIN_GRADE;
     const branchMinimumY = input.mainDrainTerminal.point.y;
-    const branchMaximumY = fixture.drainOutlet.y - minimumFall -
+    let branchMaximumY = fixture.drainOutlet.y - minimumFall -
       (fixture.outlet === "floor" ? MIN_FLOOR_DROP_IN : 0);
+    if (fixture.outlet === "wall" && input.site?.fixtureOutlets[id] === "wall") {
+      const subfloorBottom = input.site.members.find((member) => member.kind === "subfloor")?.box.min.y;
+      const pipeRadius = (PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2) / 2;
+      if (subfloorBottom !== undefined) branchMaximumY = subfloorBottom - pipeRadius -
+        (input.site.pipeClearanceIn ?? 0) - branchRun * MIN_GRADE;
+    }
     const downstream = index + 1 < topology.junctionOrder.length
       ? stations.get(topology.junctionOrder[index + 1])!
       : input.mainDrainTerminal.point;
@@ -385,20 +446,26 @@ function buildCandidate(
   };
   const orderedMainAxis = unit({ x: 1, y: -MIN_GRADE, z: 0 });
   const branchStarts = new Map<string, PortPoint>();
+  const wallDropTops = new Map<string, PortPoint>();
   for (const id of topology.junctionOrder) {
     const fixture = fixtures.get(id)!;
     const point = stations.get(id)!;
-    const horizontal = Math.hypot(point.x - fixture.drainOutlet.x, point.z - fixture.drainOutlet.z);
-    if (horizontal <= EPS) return null;
+    const dropAlongRange = interval(box, `wallDrop.${id}.along`);
+    const dropAlong = dropAlongRange ? (dropAlongRange.min + dropAlongRange.max) / 2 : undefined;
+    const dropPoint = wallDropPoint(input, fixture, point, dropAlong);
+    const wallRun = fixture.outlet === "wall" ? horizontalDistance(fixture.drainOutlet, dropPoint) : 0;
+    const branchHorizontal = horizontalDistance(dropPoint, point);
+    if (branchHorizontal <= EPS || (wallRun <= EPS && branchHorizontal <= EPS)) return null;
     const wallOutletDrop = input.site?.fixtureOutlets[id] === "wall" &&
       input.site.members.some((member) => member.kind === "plate" && member.id === "plate-bottom");
     const needsVerticalDrop = fixture.outlet === "floor" || wallOutletDrop ||
-      fixture.drainOutlet.y - point.y > horizontal + EPS;
+      fixture.drainOutlet.y - point.y > wallRun + branchHorizontal + EPS;
+    const wallRunEnd = { x: dropPoint.x,
+      y: fixture.drainOutlet.y - wallRun * MIN_GRADE, z: dropPoint.z };
     const branchStart = needsVerticalDrop
-      ? { x: fixture.drainOutlet.x, y: point.y + horizontal * MIN_GRADE, z: fixture.drainOutlet.z }
-      : fixture.drainOutlet;
-    const branchHorizontal = Math.hypot(point.x - branchStart.x, point.z - branchStart.z);
-    if (branchHorizontal <= EPS) return null;
+      ? { x: dropPoint.x, y: point.y + branchHorizontal * MIN_GRADE, z: dropPoint.z }
+      : dropPoint;
+    if (fixture.outlet === "wall" && wallOutletDrop) wallDropTops.set(id, wallRunEnd);
     const downstream = topology.junctionOrder.indexOf(id) + 1 < topology.junctionOrder.length
       ? stations.get(topology.junctionOrder[topology.junctionOrder.indexOf(id) + 1])!
       : input.mainDrainTerminal.point;
@@ -406,7 +473,14 @@ function buildCandidate(
       ? orderedMainAxis : unit(vector(point, downstream));
     const branchDirection = unit(vector(point, branchStart));
     const angle = Math.acos(Math.max(-1, Math.min(1, -dot(branchDirection, runDirection)))) * 180 / Math.PI;
-    if (needsVerticalDrop && branchStart.y >= fixture.drainOutlet.y - MIN_FLOOR_DROP_IN + EPS) return null;
+    if (fixture.outlet === "wall" && wallOutletDrop) {
+      const subfloorBottom = input.site!.members.find((member) => member.kind === "subfloor")?.box.min.y;
+      const pipeRadius = (PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2) / 2;
+      const minimumDepth = subfloorBottom === undefined ? MIN_FLOOR_DROP_IN
+        : wallRunEnd.y - subfloorBottom + pipeRadius + (input.site!.pipeClearanceIn ?? 0);
+      if (wallRun > EPS && !gradePasses(fixture.drainOutlet, wallRunEnd)) return null;
+      if (wallRunEnd.y - branchStart.y + EPS < minimumDepth) return null;
+    } else if (needsVerticalDrop && branchStart.y >= fixture.drainOutlet.y - MIN_FLOOR_DROP_IN + EPS) return null;
     if (!gradePasses(branchStart, point) || angle < 40 - EPS || angle > 50 + EPS) return null;
     branchStarts.set(id, branchStart);
   }
@@ -479,15 +553,20 @@ function buildCandidate(
     const nextId = topology.junctionOrder[fixtureIndex + 1];
     const sharedVentService: NetworkPipeService = nextId && topology.ventModes[nextId] === "wet" ? "wet-vent" : "drain";
     let airPortId = branchPort.id;
-    const outlet = put(pointPort(`${id}.outlet`, id, "drain", fixture.drainOutlet,
-      branchStart.y < fixture.drainOutlet.y - EPS ? { x: 0, y: -1, z: 0 } : opposite(branch)));
     const wallOutletDrop = input.site?.fixtureOutlets[id] === "wall" &&
       input.site.members.some((member) => member.kind === "plate" && member.id === "plate-bottom");
+    const wallDropTop = wallDropTops.get(id);
+    const wallRunDirection = wallDropTop && horizontalDistance(fixture.drainOutlet, wallDropTop) > EPS
+      ? unit(vector(fixture.drainOutlet, wallDropTop)) : undefined;
+    const outletAxis = wallOutletDrop && wallRunDirection ? wallRunDirection
+      : branchStart.y < fixture.drainOutlet.y - EPS ? { x: 0, y: -1, z: 0 } : opposite(branch);
+    const outlet = put(pointPort(`${id}.outlet`, id, "drain", fixture.drainOutlet, outletAxis));
     let wallOutletTakeoff: { drainIn: NetworkPort; drainOut: NetworkPort; vent: NetworkPort } | undefined;
     if (wallOutletDrop && mode === "dry") {
       const takeoffId = `takeoff.${id}`;
-      const drainIn = put(pointPort(`${takeoffId}.drain-in`, takeoffId, "drain-in", fixture.drainOutlet, { x: 0, y: 1, z: 0 }));
-      const drainOut = put(pointPort(`${takeoffId}.drain-out`, takeoffId, "drain-out", fixture.drainOutlet, { x: 0, y: -1, z: 0 }));
+      const drainAxis = wallRunDirection ?? { x: 0, y: -1, z: 0 };
+      const drainIn = put(pointPort(`${takeoffId}.drain-in`, takeoffId, "drain-in", fixture.drainOutlet, opposite(drainAxis)));
+      const drainOut = put(pointPort(`${takeoffId}.drain-out`, takeoffId, "drain-out", fixture.drainOutlet, drainAxis));
       const vent = put(pointPort(`${takeoffId}.vent`, takeoffId, "vent",
         { ...fixture.drainOutlet, y: fixture.drainOutlet.y + 0.125 }, { x: 0, y: 1, z: 0 }));
       fittings.push({ id: takeoffId, type: "vent-takeoff", ports: [
@@ -498,8 +577,27 @@ function buildCandidate(
       airPortId = vent.id;
     }
     let branchStartPort = outlet;
+    let dropInputPort = wallOutletTakeoff?.drainOut ?? outlet;
+    if (wallOutletDrop && wallDropTop) {
+      const wallRunEnd = { ...wallDropTop };
+      const wallRunLength = horizontalDistance(fixture.drainOutlet, wallRunEnd);
+      if (wallRunLength > EPS) {
+        const wallRun = addPipe(`wall-run.${id}`, fixture.drainOutlet, wallRunEnd,
+          sharedVentService, fixture.sizeIn ?? 2);
+        if (!wallRun) return null;
+        connect(dropInputPort, wallRun.fromPort);
+        const elbowId = `wall-drop-elbow.${id}`;
+        const elbowIn = put(pointPort(`${elbowId}.in`, elbowId, "in", wallRunEnd,
+          opposite(unit(vector(fixture.drainOutlet, wallRunEnd)))));
+        const elbowOut = put(pointPort(`${elbowId}.out`, elbowId, "out", wallRunEnd, { x: 0, y: -1, z: 0 }));
+        fittings.push({ id: elbowId, type: "elbow", ports: [
+          { portId: elbowIn.id, role: "in" }, { portId: elbowOut.id, role: "out" },
+        ] });
+        connect(wallRun.toPort, elbowIn);
+        dropInputPort = elbowOut;
+      }
+    }
     if (branchStart.y < fixture.drainOutlet.y - EPS) {
-      let dropInputPort = wallOutletTakeoff?.drainOut ?? outlet;
       if (fixture.outlet === "floor" && fixture.kind === "shower") {
         const trapId = `p-trap.${id}`;
         const trapIn = put(pointPort(`${trapId}.in`, trapId, "in", fixture.drainOutlet, { x: 0, y: 1, z: 0 }));
@@ -510,7 +608,9 @@ function buildCandidate(
         connect(outlet, trapIn);
         dropInputPort = trapOut;
       }
-      const drop = addPipe(`drop.${id}`, fixture.drainOutlet, branchStart, "drain", fixture.sizeIn ?? 2);
+      const dropFrom = wallDropTop ?? fixture.drainOutlet;
+      const dropService: NetworkPipeService = wallOutletDrop ? sharedVentService : "drain";
+      const drop = addPipe(`drop.${id}`, dropFrom, branchStart, dropService, fixture.sizeIn ?? 2);
       if (!drop) return null;
       connect(dropInputPort, drop.fromPort);
       const elbowId = `drop-elbow.${id}`;
@@ -557,7 +657,8 @@ function buildCandidate(
         airPortId = vent.id;
       }
     } else {
-      const arm = addPipe(`arm.${id}`, branchStart, point, "drain", fixture.sizeIn ?? 2);
+      const armService: NetworkPipeService = wallOutletDrop ? sharedVentService : "drain";
+      const arm = addPipe(`arm.${id}`, branchStart, point, armService, fixture.sizeIn ?? 2);
       if (!arm) return null;
       connect(branchStartPort, arm.fromPort);
       connect(arm.toPort, branchPort);
@@ -797,11 +898,29 @@ function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateDa
       // Preserve the 45-degree branch approach from the fixture to the trunk
       // lane. The fixture's across-lane displacement is paid in X, not by
       // moving the trunk lane onto the joist-hole coordinate.
-      const targetX = fixture.drainOutlet.x + Math.abs(fixture.drainOutlet.z);
-      const xRange = { min: targetX - tolerance, max: targetX + tolerance };
+      const dropRanges = fixture.outlet === "wall" ? wallDropAlongRanges(input, fixture) : [];
+      const dropTargets = dropRanges.map((range) => {
+        const worldOutlet = toWorldPoint(fixture.drainOutlet, input.frame);
+        const along = input.site?.wallAlong;
+        if (!along) return fixture.drainOutlet;
+        return toLocalPoint({ ...worldOutlet, [along]: (range.min + range.max) / 2 }, input.frame);
+      });
+      const targetPoints = dropTargets.length ? dropTargets : [fixture.drainOutlet];
+      const minimumFloorOffset = fixture.outlet === "floor" && Math.abs(fixture.drainOutlet.z) <= EPS
+        ? Math.max(2, PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2) : 0;
+      const targetStations = targetPoints.flatMap((target) => [target.x + Math.abs(target.z),
+        ...(minimumFloorOffset > 0 ? [target.x + minimumFloorOffset] : [])]);
+      const xRange = { min: Math.min(...targetStations) - tolerance,
+        max: Math.max(...targetStations) + tolerance };
       const needsLateralOutletRoute = input.fixtures.some((entry) => entry.outlet === "floor");
-      const baselineZ = needsLateralOutletRoute ? { min: -tolerance, max: tolerance } : { min: 0, max: 0 };
+      const baselineZ = needsLateralOutletRoute
+        ? { min: -tolerance - minimumFloorOffset, max: tolerance + minimumFloorOffset }
+        : { min: 0, max: 0 };
       const zRange = baselineZ;
+      const zRanges = minimumFloorOffset > 0
+        ? [zRange, { min: -minimumFloorOffset, max: -minimumFloorOffset },
+          { min: minimumFloorOffset, max: minimumFloorOffset }]
+        : [zRange];
       const gap = (range: { min: number; max: number }, value: number) =>
         range.max < value ? value - range.max : range.min > value ? range.min - value : 0;
       const nearestDx = gap(xRange, fixture.drainOutlet.x);
@@ -816,10 +935,13 @@ function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateDa
         input.mainDrainTerminal.point.y + minimumRunToTerminal * MIN_GRADE);
       const yMaximum = branchMaximumY;
       return [
+        ...(dropRanges.length ? [{ id: `wallDrop.${id}.along`, phase: "branch" as const,
+          ranges: dropRanges, candidatePoints: dropRanges.map((range) => (range.min + range.max) / 2) }] : []),
         { id: `station.${id}.x`, phase: "backbone" as const, ranges: [xRange],
-          candidatePoints: holeGuides.map((point) => point.x) },
-        { id: `station.${id}.z`, phase: "backbone" as const, ranges: [zRange],
-          candidatePoints: holeGuides.map((point) => point.z) },
+          candidatePoints: [...holeGuides.map((point) => point.x), ...targetStations] },
+        { id: `station.${id}.z`, phase: "backbone" as const, ranges: zRanges,
+          candidatePoints: [...holeGuides.map((point) => point.z),
+            ...(minimumFloorOffset > 0 ? [-minimumFloorOffset, minimumFloorOffset] : [])] },
         { id: `station.${id}.y`, phase: "backbone" as const,
           ranges: [{ min: yMinimum <= yMaximum ? yMinimum : yMaximum, max: yMaximum }],
           candidatePoints: holeGuides.map((point) => point.y) },

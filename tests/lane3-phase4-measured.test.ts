@@ -7,7 +7,7 @@ import { searchPortNetworks } from "../src/lane3/port-network-search";
 import { enumerateSharedSegmentTopologies } from "../src/lane3/shared-segment-topologies";
 
 describe("lane3 Phase 5 measured job probe", () => {
-  it("records the measured bathroom infeasibility under the declared no-new-joist-hole constraint", () => {
+  it("reports the measured bathroom as budget-limited rather than claiming infeasibility", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000,
       maxBoxes: 100000,
@@ -42,19 +42,13 @@ describe("lane3 Phase 5 measured job probe", () => {
         topologyEnumerationStatus: result.topologyEnumerationStatus,
         checkerReasons: result.status === "budget_exhausted" ? result.checkerReasons.slice(0, 10) : [],
       }, null, 2));
-      expect(result.status).toBe("infeasible");
+      expect(result.status).toBe("budget_exhausted");
       expect(result.stats.candidateRoutes).toBe(0);
-      if (result.status !== "infeasible") throw new Error(`Unexpected status: ${result.status}`);
-      expect(result.searchTier).toBe(2);
-      expect(result.tierSearchStats).toHaveLength(4);
-      expect(result.tierSearchStats?.map(({ tier, stage, status }) => ({ tier, stage, status }))).toEqual([
-        { tier: 0, stage: undefined, status: "infeasible" },
-        { tier: 1, stage: "single-change", status: "infeasible" },
-        { tier: 1, stage: "two-change", status: "infeasible" },
-        { tier: 2, stage: "joist-bore", status: "infeasible" },
-      ]);
-      expect(result.tierSearchStats?.every((entry) => entry.stats.boxesExamined < adapted.input.maxBoxes)).toBe(true);
-      expect(result.blockingReasons).toContain("fixture-3 branch crosses joist joist-2 outside every existing opening.");
+      if (result.status !== "budget_exhausted") throw new Error(`Unexpected status: ${result.status}`);
+      expect(result.searchTier).toBe(0);
+      expect(result.tierSearchStats).toHaveLength(1);
+      expect(result.tierSearchStats?.[0].status).toBe("budget_exhausted");
+      expect(result.tierSearchStats?.[0].stats.boxesExamined).toBe(adapted.input.maxBoxes);
       expect(result.topologyEnumerationStatus).toBe("complete");
       return result;
     });

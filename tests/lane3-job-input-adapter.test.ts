@@ -16,6 +16,12 @@ describe("lane3 JobInput adapter", () => {
     ]);
     expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-2")?.outlet).toBe("floor");
     expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-1")?.outlet).toBe("wall");
+    const washer = adapted.input.fixtures.find((fixture) => fixture.id === "fixture-3")!;
+    expect(washer.planPosition).toBeDefined();
+    expect(Math.hypot(washer.planPosition!.x - washer.drainOutlet.x,
+      washer.planPosition!.y - washer.drainOutlet.y, washer.planPosition!.z - washer.drainOutlet.z)).toBeCloseTo(22.25);
+    expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-2")?.planPosition)
+      .toEqual(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-2")?.drainOutlet);
 
     expect(adapted.site.openings.map((opening) => opening.id)).toEqual([
       "hole-1", "hole-2", "hole-3", "hole-4", "floor-outlet-fixture-2", "floor-outlet-fixture-4",
