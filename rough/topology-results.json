@@ -1,0 +1,26 @@
+{
+  "2": {
+    "fixtures": 2,
+    "status": "complete",
+    "topologies": 9,
+    "examined": 9,
+    "checker_valid": 9,
+    "seconds": 0.00014747499994882673
+  },
+  "3": {
+    "fixtures": 3,
+    "status": "complete",
+    "topologies": 320,
+    "examined": 320,
+    "checker_valid": 320,
+    "seconds": 0.004428899000004094
+  },
+  "4": {
+    "fixtures": 4,
+    "status": "complete",
+    "topologies": 18750,
+    "examined": 18750,
+    "checker_valid": 18750,
+    "seconds": 0.23577181500013467
+  }
+}
