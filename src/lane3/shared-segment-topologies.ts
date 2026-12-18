@@ -4,6 +4,8 @@ export interface SharedFixtureInput {
   id: string;
   kind: "lavatory" | "water-closet" | "shower" | "clothes-washer";
   outlet?: "wall" | "floor";
+  /** Authored fixture plan point, retained separately from a wall outlet anchor. */
+  planPosition?: { x: number; y: number; z: number };
   drainOutlet: { x: number; y: number; z: number };
   floodRimElevationIn: number;
   sizeIn?: number;

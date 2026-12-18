@@ -1,6 +1,7 @@
-import { buildMembers, perpAxis } from "../framing";
+import { buildMembers, perpAxis, stackAt } from "../framing";
 import { PIPE_OD } from "../data/fittings";
 import { buildJobProject, defaultJob, defaultConstraints, FLOOD_RIM_IN, type JobInput } from "../job";
+import { cavityCenterZ } from "../openings";
 import type { Member, Project, Vec3 } from "../types";
 import { cadToInternal, parseFeet } from "../units";
 import type { PortNetworkSearchInput } from "./port-network-search";
@@ -122,15 +123,20 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
     const planY = parseFeetField(fixture.y)!;
     const fixtureSpec = project.fixtures.find((entry) => entry.id === fixture.id);
     const drainRun = project.runs.find((run) => run.id === fixtureSpec?.drainRunId);
-    const point = cadToInternal({ xFt: x, yFt: planY, zFt: z });
+    const planPoint = cadToInternal({ xFt: x, yFt: planY, zFt: z });
     const outlet = fixture.outlet ?? (fixture.kind === "water-closet" || fixture.kind === "shower" ? "floor" : "wall");
+    const sizeIn = drainRun?.size ?? (fixture.kind === "water-closet" ? 3 : 2);
+    const outletPoint = outlet === "wall"
+      ? { ...planPoint, [perpAxis(project.wall.along)]: cavityCenterZ(project, sizeIn as 1.5 | 2 | 3 | 4) }
+      : planPoint;
     return {
       id: fixture.id,
       kind: fixture.kind as "lavatory" | "water-closet" | "shower" | "clothes-washer",
       outlet,
-      drainOutlet: toLocal(point),
+      planPosition: toLocal(planPoint),
+      drainOutlet: toLocal(outletPoint),
       floodRimElevationIn: fixtureSpec?.floodRimIn ?? FLOOD_RIM_IN[fixture.kind],
-      sizeIn: drainRun?.size ?? (fixture.kind === "water-closet" ? 3 : 2),
+      sizeIn,
     };
   });
   if (fixtureInputs.some((fixture) => !finitePoint(fixture.drainOutlet) || !Number.isFinite(fixture.floodRimElevationIn))) {
@@ -169,11 +175,26 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
       center: { x: worldPoint.x, y: (floorMember.box.min.y + floorMember.box.max.y) / 2, z: worldPoint.z },
       diameterIn: pipeOd + project.holeClearanceIn, axis: "y", status: "existing" });
   }
+  // The entered vent stack is an existing physical pipe. Preserve its known
+  // penetrations through plates/subfloor so a newly routed air header can
+  // rise inside the wall and connect to the stack above the top plates.
+  const stackCenter = stackAt(project, 0);
+  const stackOd = PIPE_OD[project.stack.size as keyof typeof PIPE_OD] ?? project.stack.size;
+  for (const member of members.filter((item) => item.kind === "plate" || item.kind === "subfloor")) {
+    const crossesStack = stackCenter.x >= member.box.min.x - 1e-6 && stackCenter.x <= member.box.max.x + 1e-6 &&
+      stackCenter.z >= member.box.min.z - 1e-6 && stackCenter.z <= member.box.max.z + 1e-6 &&
+      member.box.max.y >= member.box.min.y;
+    if (!crossesStack) continue;
+    openings.push({ id: `existing-stack:${member.id}`, memberId: member.id, memberKind: member.kind,
+      memberIndex: 0, center: { x: stackCenter.x, y: (member.box.min.y + member.box.max.y) / 2, z: stackCenter.z },
+      diameterIn: stackOd, axis: "y", status: "existing" });
+  }
   if (openingErrors.length) return missing(...openingErrors);
 
   const site: Lane3Site = {
     members,
     openings,
+    wallAlong: project.wall.along,
     fixtureOutlets: Object.fromEntries(fixtureInputs.map((fixture) => [fixture.id, fixture.outlet])),
     washerBoxes: (project.washerBoxes ?? []).map((item) => ({ ...item, min: { ...item.min }, max: { ...item.max } })),
     constraints: project.constraints ?? defaultConstraints(),
