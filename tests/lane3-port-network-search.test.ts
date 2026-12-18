@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
-import { estimatePortNetworkCost, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { estimatePortNetworkCost, holeGuidedLaneCoordinates, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -225,6 +225,65 @@ describe("lane3 generic shared-segment search", () => {
     expect(checked.route.pipes.find((entry) => entry.id === "main.upstream")?.penetrations).toContainEqual({
       memberId: "block-1", openingId: "hole-1",
     });
+  });
+
+  it("derives hole-guided trunk lanes from the across-trunk axis in a rotated frame", () => {
+    const input = twoDryInput();
+    input.frame = { origin: { x: 54, z: 72 }, axis: { x: 0, z: 1 } };
+    input.site = {
+      members: [],
+      openings: [59, 75, 91, 107].map((x, index) => ({ id: `hole-${index + 1}`, memberId: `joist-${index + 1}`,
+        memberKind: "joist" as const, memberIndex: index + 1, center: { x, y: 0, z: 30 }, diameterIn: 2.5,
+        axis: "x" as const, status: "existing" as const })),
+      fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
+    };
+    expect(holeGuidedLaneCoordinates(input)).toEqual([-42]);
+  });
+
+  it("does not prune a legal world-frame route using a local main-terminal coordinate", () => {
+    const input: PortNetworkSearchInput = {
+      fixtures: [fixture("lav", "lavatory", 0, 10, 10, { dryVentAllowed: true, wetVentAllowed: false })],
+      mainDrainTerminal: { point: { x: 50, y: 8, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 0, y: 40, z: 0 },
+      maxTopologies: 10, maxBoxes: 10000, coarseStepIn: 1, stationToleranceIn: 0,
+      frame: { origin: { x: 0, z: 0 }, axis: { x: 0, z: 1 } },
+      site: {
+        members: [{ id: "blocking-1", kind: "blocking", label: "rotated-frame block", box: {
+          min: { x: 20, y: 0, z: -10 }, max: { x: 21, y: 20, z: 12 },
+        }, engineered: false, bearing: false, depthIn: 20, thicknessIn: 1 }],
+        openings: [], fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints: defaultConstraints(),
+        pipeClearanceIn: 0, holeClearanceIn: 0,
+      },
+    };
+    const result = searchPortNetworks(input);
+    assertAccepted(result);
+    expect(result.verification.status).toBe("screened");
+    expect(result.tierSearchStats?.[0].stats.rangesPruned).toBe(0);
+  });
+
+  it("uses a 2.5-inch existing hole with 0.125-inch preferred clearance in Tier 0", () => {
+    const input = twoDryInput();
+    input.mainDrainTerminal.sizeIn = 2;
+    const baseline = searchPortNetworks(input);
+    assertAccepted(baseline);
+    const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
+    const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
+    const from = ports.get(pipe.fromPortId)!.point;
+    const to = ports.get(pipe.toPortId)!.point;
+    const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 };
+    const result = searchPortNetworks({ ...input, site: {
+      members: [{ id: "joist-1", kind: "joist", label: "synthetic joist", box: {
+        min: { x: center.x - 0.25, y: center.y - 6, z: center.z - 4 },
+        max: { x: center.x + 0.25, y: center.y + 6, z: center.z + 4 },
+      }, engineered: false, bearing: false, depthIn: 12, thicknessIn: 0.5 }],
+      openings: [{ id: "hole-2.5", memberId: "joist-1", memberKind: "joist", memberIndex: 1,
+        center, diameterIn: 2.5, axis: "x", status: "existing" }],
+      fixtureOutlets: { lav: "wall", wc: "floor" }, washerBoxes: [], constraints: defaultConstraints(),
+      pipeClearanceIn: 0, holeClearanceIn: 0.125,
+    } });
+    assertAccepted(result);
+    expect(result.searchTier).toBe(0);
+    expect(result.route.modifications ?? []).toEqual([]);
   });
 
   it("prices an existing-hole enlargement at quarter-inch resolution", () => {

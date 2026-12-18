@@ -702,12 +702,21 @@ function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateDa
   };
 }
 
+/** Return the rotated-frame coordinate used to guide trunk lanes from joist holes. */
+export function holeGuidedLaneCoordinates(input: PortNetworkSearchInput): number[] {
+  return [...new Set((input.site?.openings ?? [])
+    .filter((opening) => opening.status === "existing" && opening.memberKind === "joist")
+    // The search lane is measured along local Z, perpendicular to the trunk.
+    // In a rotated project frame, the useful across-trunk position is the
+    // opening's local X coordinate; local Z follows the world axis across
+    // joist centers and can pin the trunk directly onto a joist.
+    .map((opening) => toLocalPoint(opening.center, input.frame).x))];
+}
+
 /** Try a straight trunk lane through each recorded joist-hole station before the free lane. */
 function addHoleGuidedTopologies(topologies: SearchTopology[], input: PortNetworkSearchInput,
   tolerance: number): SearchTopology[] {
-  const holeLanes = [...new Set((input.site?.openings ?? [])
-    .filter((opening) => opening.status === "existing" && opening.memberKind === "joist")
-    .map((opening) => toLocalPoint(opening.center, input.frame).z))];
+  const holeLanes = holeGuidedLaneCoordinates(input);
   if (!holeLanes.length) return topologies;
   const result: SearchTopology[] = [];
   for (const topology of topologies) {
@@ -756,8 +765,11 @@ function boxForcesFramingCollision(a: PointBounds, b: PointBounds, sizeIn: numbe
       crossing[index].max > member.box.max[crossAxis] + radius + EPS)) return false;
   const hasPotentialExistingHole = site.openings.some((opening) => {
     if (opening.status !== "existing" || opening.memberId !== member.id || opening.axis !== axis ||
-        opening.diameterIn + EPS < (PIPE_OD[sizeIn as keyof typeof PIPE_OD] ?? sizeIn) + site.holeClearanceIn) return false;
-    const openingRadius = opening.diameterIn / 2 - radius - site.holeClearanceIn;
+        opening.diameterIn + EPS < (PIPE_OD[sizeIn as keyof typeof PIPE_OD] ?? sizeIn)) return false;
+    // Match the independent checker's opening rule: the hole must contain the
+    // pipe OD, but site.holeClearanceIn is not a code requirement enforced by
+    // that checker and must not make a potentially valid hole look impossible.
+    const openingRadius = opening.diameterIn / 2 - radius;
     return openingRadius >= -EPS && crossAxes.every((crossAxis, index) =>
       opening.center[crossAxis] >= crossing[index].min - openingRadius - EPS &&
       opening.center[crossAxis] <= crossing[index].max + openingRadius + EPS);
@@ -793,8 +805,10 @@ function proveWholeBoxFramingImpossible(box: RangeBox, topology: SearchTopology,
     const id = data.junctionOrder[index];
     const a = stationWorldBounds(input, box, id);
     const nextId = data.junctionOrder[index + 1];
-    const b = nextId ? stationWorldBounds(input, box, nextId)
-      : { min: input.mainDrainTerminal.point, max: input.mainDrainTerminal.point };
+    const b = nextId ? stationWorldBounds(input, box, nextId) : (() => {
+      const terminal = toWorldPoint(input.mainDrainTerminal.point, input.frame);
+      return { min: terminal, max: terminal };
+    })();
     if (a && b) trunkEndpoints.push({ a, b, size: input.mainDrainTerminal.sizeIn, label: `${id} main` });
   }
   for (const segment of [...branchEndpoints, ...trunkEndpoints]) {
