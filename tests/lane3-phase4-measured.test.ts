@@ -35,7 +35,8 @@ describe("lane3 Phase 5 measured job probe", () => {
         modifications: [],
         stats: result.stats,
         searchTier: result.searchTier,
-        tierSearchStats: result.tierSearchStats,
+        tierSearchStats: result.tierSearchStats?.map(({ tier, stage, status, stats, blockingReasons }) =>
+          ({ tier, stage, status, stats, blockingReasons: blockingReasons?.slice(0, 10) })),
         enumeratedTopologies: result.enumeratedTopologies,
         topologyEnumerationStatus: result.topologyEnumerationStatus,
         checkerReasons: result.status === "budget_exhausted" ? result.checkerReasons.slice(0, 10) : [],

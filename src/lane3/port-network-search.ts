@@ -33,7 +33,8 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   estimatedCost?: number;
   searchTier?: 0 | 1 | 2;
   tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "joist-bore";
-    status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"] }>;
+    status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"];
+    blockingReasons?: string[] }>;
 };
 
 type CandidateData = SharedSegmentTopology;
@@ -891,10 +892,14 @@ function boxForcesFramingCollision(a: PointBounds, b: PointBounds, sizeIn: numbe
 
 function turnIsCatalogPlausible(incoming: PortPoint, outgoing: PortPoint): boolean {
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(unit(incoming), unit(outgoing))))) * 180 / Math.PI;
-  return Math.abs(angle - 45) <= 5 || Math.abs(angle - 90) <= 5;
+  return angle <= 5 || Math.abs(angle - 45) <= 5 || Math.abs(angle - 90) <= 5;
 }
 
-/** Route a four-elbow dogleg through a joist hole and return to the pipe's original axis. */
+/** Route a branch through a joist opening with paired 45-degree fitting offsets.
+ * The approach may be diagonal: solve the two-leg 45-degree approach on each
+ * side of the joist instead of assuming the branch already follows the joist
+ * normal. Every candidate still has the original pipe's endpoint directions.
+ */
 function offsetPipeThroughOpening(network: PortNetwork, pipe: PortNetwork["pipes"][number],
   opening: NonNullable<Lane3Site["openings"]>[number], site: Lane3Site): PortNetwork | undefined {
   const member = site.members.find((candidate) => candidate.id === opening.memberId);
@@ -908,62 +913,97 @@ function offsetPipeThroughOpening(network: PortNetwork, pipe: PortNetwork["pipes
   const from = { ...fromPort.point };
   const to = { ...toPort.point };
   const delta = vector(from, to);
+  const horizontalRun = Math.hypot(delta.x, delta.z);
+  if (horizontalRun <= EPS) return undefined;
   const alongAxis = opening.axis;
   const offsetAxis = alongAxis === "x" ? "z" : "x";
-  if (Math.abs(delta[offsetAxis]) > 0.01 || Math.abs(delta[alongAxis]) <= EPS ||
-      Math.abs(delta[alongAxis]) / length(delta) < Math.cos(10 * Math.PI / 180)) return undefined;
   const sign = delta[alongAxis] > 0 ? 1 : -1;
+  if (Math.abs(delta[alongAxis]) <= EPS) return undefined;
   const radius = (PIPE_OD[pipe.sizeIn as keyof typeof PIPE_OD] ?? pipe.sizeIn) / 2;
   const margin = radius + Math.max(0.125, site.pipeClearanceIn);
   const entry = sign > 0 ? member.box.min[alongAxis] - margin : member.box.max[alongAxis] + margin;
   const exit = sign > 0 ? member.box.max[alongAxis] + margin : member.box.min[alongAxis] - margin;
-  const crossingOffset = from[offsetAxis] + (to[offsetAxis] - from[offsetAxis]) *
-    ((entry - from[alongAxis]) / delta[alongAxis]);
-  const offset = opening.center[offsetAxis] - crossingOffset;
-  const shift = Math.abs(offset);
-  const approachStart = entry - sign * shift;
-  const approachEnd = exit + sign * shift;
-  if (shift <= EPS || sign * (approachStart - from[alongAxis]) <= EPS ||
-      sign * (to[alongAxis] - approachEnd) <= EPS) return undefined;
   if (opening.center.y < member.box.min.y + radius - EPS || opening.center.y > member.box.max.y - radius + EPS ||
       opening.center[offsetAxis] < member.box.min[offsetAxis] + radius - EPS ||
       opening.center[offsetAxis] > member.box.max[offsetAxis] - radius + EPS) return undefined;
-  const at = (base: PortPoint, along: number, across: number): PortPoint =>
-    alongAxis === "x" ? { ...base, x: along, z: across } : { ...base, z: along, x: across };
-  const points: PortPoint[] = [from, at(from, approachStart, from[offsetAxis]),
-    at(from, entry, opening.center[offsetAxis]), at(from, exit, opening.center[offsetAxis]),
-    at(from, approachEnd, to[offsetAxis]), to];
+  // Intersect a 45-degree heading with the required opening centerline. Work
+  // in plan view; elevation is assigned only after a complete path is known.
+  const d = { x: delta.x / horizontalRun, y: 0, z: delta.z / horizontalRun };
+  const rotate = (v: PortPoint, angle: number): PortPoint => ({
+    x: v.x * Math.cos(angle) - v.z * Math.sin(angle), y: 0,
+    z: v.x * Math.sin(angle) + v.z * Math.cos(angle),
+  });
+  const intersect = (target: PortPoint, first: PortPoint, second: PortPoint): [number, number] | undefined => {
+    const det = first.x * second.z - first.z * second.x;
+    if (Math.abs(det) <= EPS) return undefined;
+    return [(target.x * second.z - target.z * second.x) / det,
+      (first.x * target.z - first.z * target.x) / det];
+  };
+  const pointAtPlane = (along: number, across: number): PortPoint => alongAxis === "x"
+    ? { x: along, y: opening.center.y, z: across }
+    : { x: across, y: opening.center.y, z: along };
+  const centerAlong = opening.center[alongAxis];
+  const centerPoint = pointAtPlane(centerAlong, opening.center[offsetAxis]);
+  if (centerAlong < Math.min(entry, exit) - EPS || centerAlong > Math.max(entry, exit) + EPS) return undefined;
+  const targetEntry = pointAtPlane(entry, opening.center[offsetAxis]);
+  const targetExit = pointAtPlane(exit, opening.center[offsetAxis]);
+  const qChoices = [-Math.PI / 4, Math.PI / 4].map((angle) => rotate(d, angle));
+  const crossDirection = alongAxis === "x" ? { x: sign, y: 0, z: 0 } : { x: 0, y: 0, z: sign };
+  let points: PortPoint[] | undefined;
+  for (const qIn of qChoices) for (const qOut of qChoices) {
+    const approach = intersect(vector(from, targetEntry), d, qIn);
+    const departure = intersect(vector(targetExit, to), qOut, d);
+    if (!approach || !departure || approach[0] <= EPS || approach[1] <= EPS ||
+        departure[0] <= EPS || departure[1] <= EPS) continue;
+    if (!turnIsCatalogPlausible(qIn, crossDirection) || !turnIsCatalogPlausible(crossDirection, qOut)) continue;
+    const p1 = { x: from.x + d.x * approach[0], y: 0, z: from.z + d.z * approach[0] };
+    const p4 = { x: to.x - d.x * departure[1], y: 0, z: to.z - d.z * departure[1] };
+    // Solved vectors must actually land at both hole faces within numeric
+    // tolerance; reject any near-parallel or degenerate construction.
+    const reconstructedEntry = { x: p1.x + qIn.x * approach[1], z: p1.z + qIn.z * approach[1] };
+    const reconstructedExit = { x: p4.x - qOut.x * departure[0], z: p4.z - qOut.z * departure[0] };
+    if (Math.hypot(reconstructedEntry.x - targetEntry.x, reconstructedEntry.z - targetEntry.z) > 0.01 ||
+        Math.hypot(reconstructedExit.x - targetExit.x, reconstructedExit.z - targetExit.z) > 0.01) continue;
+    points = [from, p1, targetEntry, targetExit, p4, to];
+    break;
+  }
+  if (!points) return undefined;
+  // Set pipe centerline elevation at the hole center from the actual path
+  // grade, then use a uniform grade for every segment. This avoids accepting
+  // a route whose approach is legal but whose drilled center misses the hole.
   const horizontal = points.slice(1).map((point, index) => Math.hypot(point.x - points[index].x, point.z - points[index].z));
   const totalRun = horizontal.reduce((sum, value) => sum + value, 0);
-  const baseFall = from.y - to.y;
+  if (totalRun <= EPS) return undefined;
+  const centerFraction = (centerAlong - entry) / (exit - entry);
+  const centerRun = horizontal[0] + horizontal[1] + horizontal[2] * centerFraction;
   if (pipe.service === "drain" || pipe.service === "wet-vent") {
-    if (baseFall + EPS < totalRun * MIN_GRADE) {
-      // The generated source before the first main wye is not a fixed building
-      // terminal, so it may rise to preserve grade through an added dogleg.
+    if (from.y - to.y + EPS < totalRun * MIN_GRADE) {
       const sourceConnection = network.connections.find((connection) =>
         connection.aPortId === pipe.fromPortId || connection.bPortId === pipe.fromPortId);
       const sourcePortId = sourceConnection?.aPortId === pipe.fromPortId ? sourceConnection.bPortId
         : sourceConnection?.bPortId === pipe.fromPortId ? sourceConnection.aPortId : undefined;
       const sourcePort = sourcePortId ? portById.get(sourcePortId) : undefined;
       if (pipe.id !== "main.upstream" || sourcePort?.componentId !== "main-source") return undefined;
-      from.y += totalRun * MIN_GRADE - baseFall + 0.001;
-      points[0].y = from.y;
+      from.y += totalRun * MIN_GRADE - (from.y - to.y) + 0.001;
       fromPort.point.y = from.y;
       sourcePort.point.y = from.y;
+      points[0].y = from.y;
     }
+    let traversed = 0;
+    for (let index = 1; index < points.length - 1; index++) {
+      traversed += horizontal[index - 1];
+      points[index].y = from.y - (from.y - to.y) * traversed / totalRun;
+    }
+  } else {
     const fall = from.y - to.y;
     let traversed = 0;
     for (let index = 1; index < points.length - 1; index++) {
       traversed += horizontal[index - 1];
       points[index].y = from.y - fall * traversed / totalRun;
     }
-  } else {
-    let traversed = 0;
-    for (let index = 1; index < points.length - 1; index++) {
-      traversed += horizontal[index - 1];
-      points[index].y = from.y + (to.y - from.y) * traversed / totalRun;
-    }
   }
+  const centerY = from.y - (from.y - to.y) * centerRun / totalRun;
+  if (Math.abs(centerY - centerPoint.y) > opening.diameterIn / 2 - radius + EPS) return undefined;
   const segments = points.slice(1).map((point, index) => ({ from: points[index], to: point }));
   const directions = segments.map((segment) => vector(segment.from, segment.to));
   if (directions.some((direction) => length(direction) <= EPS) ||
@@ -988,12 +1028,15 @@ function offsetPipeThroughOpening(network: PortNetwork, pipe: PortNetwork["pipes
   });
   const elbowPorts: NetworkPort[] = [];
   const addedFittings: NetworkFitting[] = [];
+  const fittingAtBoundary = new Map<number, { inlet: NetworkPort; outlet: NetworkPort }>();
   for (let index = 0; index < 4; index++) {
+    if (dot(unit(directions[index]), unit(directions[index + 1])) > Math.cos(5 * Math.PI / 180)) continue;
     const id = fittingIds[index];
     const point = points[index + 1];
     const inlet = { id: `${id}.in`, componentId: id, role: "in", point: { ...point }, axis: opposite(unit(directions[index])) };
     const outlet = { id: `${id}.out`, componentId: id, role: "out", point: { ...point }, axis: unit(directions[index + 1]) };
     elbowPorts.push(inlet, outlet);
+    fittingAtBoundary.set(index, { inlet, outlet });
     addedFittings.push({ id, type: "elbow", ports: [{ portId: inlet.id, role: "in" }, { portId: outlet.id, role: "out" }] });
   }
   const priorFrom = network.connections.find((connection) => connection.aPortId === pipe.fromPortId || connection.bPortId === pipe.fromPortId);
@@ -1005,8 +1048,11 @@ function offsetPipeThroughOpening(network: PortNetwork, pipe: PortNetwork["pipes
   connections.push({ aPortId: externalFromId, bPortId: generatedPipes[0].fromPortId },
     { aPortId: generatedPipes.at(-1)!.toPortId, bPortId: externalToId });
   for (let index = 0; index < 4; index++) {
-    connections.push({ aPortId: generatedPipes[index].toPortId, bPortId: elbowPorts[index * 2].id },
-      { aPortId: elbowPorts[index * 2 + 1].id, bPortId: generatedPipes[index + 1].fromPortId });
+    const fitting = fittingAtBoundary.get(index);
+    connections.push(fitting
+      ? { aPortId: generatedPipes[index].toPortId, bPortId: fitting.inlet.id }
+      : { aPortId: generatedPipes[index].toPortId, bPortId: generatedPipes[index + 1].fromPortId });
+    if (fitting) connections.push({ aPortId: fitting.outlet.id, bPortId: generatedPipes[index + 1].fromPortId });
   }
   return { ...network,
     ports: [...ports.filter((port) => port.id !== pipe.fromPortId && port.id !== pipe.toPortId), ...generatedPorts, ...elbowPorts],
@@ -1185,6 +1231,11 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       };
   };
   const tierSearchStats: NonNullable<PortNetworkSearchResult["tierSearchStats"]> = [];
+  const reasonsForTier = (tierResult: BoundedSearchResult<PortNetwork>): string[] =>
+    tierResult.status === "infeasible" ? tierResult.blockingReasons
+      : tierResult.status === "unsupported" ? tierResult.unsupportedRules
+        : tierResult.status === "budget_exhausted" ? tierResult.checkerReasons
+          : tierResult.status === "feasible" ? tierResult.verification.reasons ?? [] : [];
   const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "joist-bore"):
     BoundedSearchResult<PortNetwork> => searchBoundedRanges(topologies, {
     coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: input.maxBoxes,
@@ -1226,15 +1277,19 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   };
 
   let result = runTier(0);
-  tierSearchStats.push({ tier: 0, status: result.status, stats: result.stats });
+  tierSearchStats.push({ tier: 0, status: result.status, stats: result.stats,
+    blockingReasons: reasonsForTier(result) });
   if (!completeAtTier(result) || !input.site) return finish(result, 0);
   result = runTier(1, "single-change");
-  tierSearchStats.push({ tier: 1, stage: "single-change", status: result.status, stats: result.stats });
+  tierSearchStats.push({ tier: 1, stage: "single-change", status: result.status, stats: result.stats,
+    blockingReasons: reasonsForTier(result) });
   if (!completeAtTier(result)) return finish(result, 1);
   result = runTier(1, "two-change");
-  tierSearchStats.push({ tier: 1, stage: "two-change", status: result.status, stats: result.stats });
+  tierSearchStats.push({ tier: 1, stage: "two-change", status: result.status, stats: result.stats,
+    blockingReasons: reasonsForTier(result) });
   if (!completeAtTier(result)) return finish(result, 1);
   result = runTier(2, "joist-bore");
-  tierSearchStats.push({ tier: 2, stage: "joist-bore", status: result.status, stats: result.stats });
+  tierSearchStats.push({ tier: 2, stage: "joist-bore", status: result.status, stats: result.stats,
+    blockingReasons: reasonsForTier(result) });
   return finish(result, 2);
 }

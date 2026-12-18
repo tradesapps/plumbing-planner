@@ -358,6 +358,33 @@ describe("lane3 generic shared-segment search", () => {
     expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-z-offset"))).toBe(true);
   });
 
+  it("routes a diagonal branch through an offset existing joist hole", () => {
+    const input = requireDryTopology(twoDryInput());
+    input.stationToleranceIn = 0;
+    const baseline = searchPortNetworks(input);
+    assertAccepted(baseline);
+    const branch = baseline.route.pipes.find((item) => item.id === "arm.lav.downstream")!;
+    const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
+    const from = ports.get(branch.fromPortId)!.point;
+    const to = ports.get(branch.toPortId)!.point;
+    const planeX = (from.x + to.x) / 2;
+    const fraction = (planeX - from.x) / (to.x - from.x);
+    const crossing = { x: planeX, y: from.y + (to.y - from.y) * fraction,
+      z: from.z + (to.z - from.z) * fraction + 2.25 };
+    const result = searchPortNetworks({ ...input, site: {
+      members: [{ id: "diagonal-joist", kind: "joist", label: "Diagonal branch crossing", box: {
+        min: { x: planeX - 0.25, y: crossing.y - 6, z: 1.75 },
+        max: { x: planeX + 0.25, y: crossing.y + 6, z: 13.75 },
+      }, engineered: false, bearing: false, depthIn: 12, thicknessIn: 0.5 }],
+      openings: [{ id: "diagonal-hole", memberId: "diagonal-joist", memberKind: "joist", memberIndex: 1,
+        center: crossing, diameterIn: 2.5, axis: "x", status: "existing" }],
+      fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
+    } });
+    assertAccepted(result);
+    expect(result.route.fittings.some((entry) => entry.id.includes("diagonal-hole"))).toBe(true);
+    expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "diagonal-hole"))).toBe(true);
+  });
+
   it("derives hole-guided trunk lanes from the across-trunk axis in a rotated frame", () => {
     const input = twoDryInput();
     input.frame = { origin: { x: 54, z: 72 }, axis: { x: 0, z: 1 } };
