@@ -165,6 +165,17 @@ describe("lane3 generic shared-segment search", () => {
       expect(forbidden.unsupportedRules.some((reason) => reason.includes("clothes-washer"))).toBe(true);
     }
 
+    const truncated = washerInput(true);
+    truncated.maxTopologies = 1;
+    const capped = searchPortNetworks(truncated);
+    expect(capped.status).toBe("budget_exhausted");
+    expect(capped.topologyEnumerationStatus).toBe("budget_exhausted");
+
+    const complete = washerInput(true);
+    complete.maxTopologies = 2;
+    const completeSearch = searchPortNetworks(complete);
+    assertAccepted(completeSearch);
+
     const permitted = searchPortNetworks(washerInput(true));
     assertAccepted(permitted);
     expect(permitted.route.fixtures.find((fixture) => fixture.kind === "clothes-washer")?.ventMode).toBe("dry");

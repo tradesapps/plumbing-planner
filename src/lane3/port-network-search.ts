@@ -471,9 +471,13 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       };
     },
   });
-  if (enumeration.status === "budget_exhausted" && result.status === "infeasible") {
+  if (enumeration.status === "budget_exhausted" &&
+      (result.status === "infeasible" || result.status === "unsupported")) {
+    const checkerReasons = result.status === "infeasible"
+      ? result.blockingReasons
+      : result.unsupportedRules;
     return { status: "budget_exhausted", stats: result.stats, unresolvedBoxes: Math.max(1, enumeration.omittedAtLeast),
-      checkerReasons: result.blockingReasons, enumeratedTopologies: enumeration.topologies.length,
+      checkerReasons, enumeratedTopologies: enumeration.topologies.length,
       topologyEnumerationStatus: enumeration.status };
   }
   return { ...result, enumeratedTopologies: enumeration.topologies.length, topologyEnumerationStatus: enumeration.status };
