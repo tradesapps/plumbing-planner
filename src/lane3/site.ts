@@ -1,0 +1,51 @@
+import type { Member, PlannerConstraints, WasherBox, Vec3 } from "../types";
+
+export type Lane3OpeningAxis = "x" | "y" | "z";
+
+export interface Lane3Opening {
+  id: string;
+  memberId: string;
+  memberKind: Member["kind"];
+  memberIndex: number;
+  center: Vec3;
+  diameterIn: number;
+  axis: Lane3OpeningAxis;
+  status: "existing" | "proposed";
+}
+
+export type Lane3ModificationKind =
+  | "enlarge-hole"
+  | "trim-blocking"
+  | "bump-out"
+  | "move-outlet"
+  | "stud-bore"
+  | "joist-bore";
+
+export interface Lane3Modification {
+  id: string;
+  kind: Lane3ModificationKind;
+  tier: 1 | 2;
+  amountIn: number;
+  cost: number;
+  memberId?: string;
+  openingId?: string;
+  replacesOpeningId?: string;
+  fixtureId?: string;
+  from?: Vec3;
+  to?: Vec3;
+}
+
+/** Structural context kept beside the physical PortNetwork. */
+export interface Lane3Site {
+  members: Member[];
+  openings: Lane3Opening[];
+  fixtureOutlets: Record<string, "wall" | "floor">;
+  washerBoxes: WasherBox[];
+  constraints: PlannerConstraints;
+  pipeClearanceIn: number;
+  holeClearanceIn: number;
+  /** Explicit one-change variants selected by the search tier. */
+  modifications?: Lane3Modification[];
+  /** Member kinds for which the current search tier may propose a new bore. */
+  newBoreKinds?: Array<Member["kind"]>;
+}

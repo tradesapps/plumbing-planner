@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkPortNetwork, type NetworkFitting, type NetworkPipe, type NetworkPort, type PortNetwork } from "../src/lane3/port-network-checker";
+import { checkCandidate, type CheckJob, type CandidateRoute } from "../src/lane3/independent-checker";
+import type { Lane3Opening, Lane3Site } from "../src/lane3/site";
+import type { Member } from "../src/types";
 
 function port(id: string, componentId: string, role: string, point: NetworkPort["point"], axis: NetworkPort["axis"]): NetworkPort {
   return { id, componentId, role, point, axis };
@@ -128,6 +131,47 @@ function alignPipeAxes(network: PortNetwork, pipeId: string): void {
     const other = network.ports.find((item) => item.id === otherId)!;
     other.axis = { x: -endpoint.axis.x, y: -endpoint.axis.y, z: -endpoint.axis.z };
   }
+}
+
+function crossingSite(kind: Member["kind"] = "stud", openingOverrides: Partial<Lane3Opening> = {}): Lane3Site {
+  const member: Member = {
+    id: "member-1", kind, label: "Test framing", box: {
+      min: { x: 5.75, y: 5, z: -2 }, max: { x: 6.25, y: 15, z: 2 },
+    }, engineered: false, bearing: false, depthIn: kind === "joist" ? 10 : 5.5, thicknessIn: 0.5,
+  };
+  const opening: Lane3Opening = {
+    id: "opening-1", memberId: member.id, memberKind: kind, memberIndex: 1,
+    center: { x: 6, y: 10.25, z: 0 }, diameterIn: 2.5, axis: "x", status: "existing", ...openingOverrides,
+  };
+  return { members: [member], openings: [opening], fixtureOutlets: { lav: "wall" }, washerBoxes: [],
+    constraints: { allowJoistPenetrations: false, allowStudPenetrations: true, allowSixteenthBends: false,
+      allowBumpOut: false, minHoleClearanceAbovePlateIn: 2 }, pipeClearanceIn: 0, holeClearanceIn: 0 };
+}
+
+function independentFramingCheck(network: PortNetwork, site: Lane3Site): ReturnType<typeof checkCandidate> {
+  const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
+  const from = network.ports.find((item) => item.id === pipe.fromPortId)!.point;
+  const to = network.ports.find((item) => item.id === pipe.toPortId)!.point;
+  const member = site.members[0];
+  const opening = site.openings[0];
+  const job: CheckJob = {
+    terminals: { drain: pipe.toPortId, vent: pipe.fromPortId }, fixtures: [],
+    outsideDiameterIn: { "2": 2.375 }, rules: { minimumPipeClearanceIn: 0 },
+    framingObstacles: [{ id: member.id, min: member.box.min, max: member.box.max, penetrationAxis: "x" }],
+    openings: [{ id: opening.id, memberId: member.id, diameterIn: opening.diameterIn,
+      centerDepthIn: opening.center.y - member.box.min.y, alongIn: opening.center.z, axis: "x",
+      center: opening.center, status: "existing" }],
+    structuralMembers: [{ id: member.id, kind: member.kind === "joist" ? "joist" : "stud",
+      depthIn: member.depthIn, bearing: member.bearing }],
+  };
+  const route: CandidateRoute = {
+    nodes: [{ id: pipe.fromPortId, point: from }, { id: pipe.toPortId, point: to }],
+    segments: [{ id: pipe.id, from: pipe.fromPortId, to: pipe.toPortId, size: pipe.sizeIn,
+      services: ["drain"], drainFlow: pipe.drainFlow }],
+    penetrations: pipe.penetrations?.map((use) => ({ id: `${pipe.id}/${use.openingId}`,
+      openingId: use.openingId, segmentId: pipe.id })),
+  };
+  return checkCandidate(job, route);
 }
 
 function threeElbowDryVentNetwork(): PortNetwork {
@@ -481,6 +525,88 @@ function wetNetworkWithWasherJoiningAtTerminal(): PortNetwork {
 }
 
 describe("lane3 independent port-network checker", () => {
+  it("requires a declared structural opening for each pipe penetration and cross-checks the independent checker", () => {
+    const network = dryVentNetwork();
+    const missingOpeningSite = crossingSite();
+    const missingOpening = checkPortNetwork(network, missingOpeningSite);
+    expect(missingOpening.violations.some((finding) => finding.rule === "framing collision")).toBe(true);
+    expect(independentFramingCheck(network, missingOpeningSite).violations.length).toBeGreaterThan(0);
+
+    network.pipes.find((item) => item.id === "lav-drain")!.penetrations = [
+      { memberId: "member-1", openingId: "opening-1" },
+    ];
+    const validSite = crossingSite();
+    expect(checkPortNetwork(network, validSite).violations).toEqual([]);
+    expect(independentFramingCheck(network, validSite).violations).toEqual([]);
+  });
+
+  it("rejects openings that are undersized or off the pipe centerline", () => {
+    const network = dryVentNetwork();
+    network.pipes.find((item) => item.id === "lav-drain")!.penetrations = [
+      { memberId: "member-1", openingId: "opening-1" },
+    ];
+    const undersized = checkPortNetwork(network, crossingSite("stud", { diameterIn: 2.25 }));
+    expect(undersized.violations.some((finding) => finding.rule === "opening too small")).toBe(true);
+    expect(independentFramingCheck(network, crossingSite("stud", { diameterIn: 2.25 })).violations.length).toBeGreaterThan(0);
+
+    const offsetCenter = checkPortNetwork(network, crossingSite("stud", { center: { x: 6, y: 10.25, z: 0.5 } }));
+    expect(offsetCenter.violations.some((finding) => finding.rule === "hole center mismatch")).toBe(true);
+    expect(independentFramingCheck(network, crossingSite("stud", { center: { x: 6, y: 10.25, z: 0.5 } })).violations.length).toBeGreaterThan(0);
+  });
+
+  it("accepts a proposed stud bore only when a priced Tier 1 change and permission are present", () => {
+    const network = dryVentNetwork();
+    network.pipes.find((item) => item.id === "lav-drain")!.penetrations = [
+      { memberId: "member-1", openingId: "proposed-1" },
+    ];
+    network.proposedOpenings = [{
+      id: "proposed-1", memberId: "member-1", memberKind: "stud", memberIndex: 1,
+      center: { x: 6, y: 10.25, z: 0 }, diameterIn: 2.5, axis: "x", status: "proposed",
+    }];
+    network.modifications = [{ id: "mod-1", kind: "stud-bore", tier: 1, amountIn: 2.5,
+      cost: 16, memberId: "member-1", openingId: "proposed-1" }];
+    const site = crossingSite("stud");
+    site.openings = [];
+    const accepted = checkPortNetwork(network, site);
+    expect(accepted.violations).toEqual([]);
+    expect(accepted.warnings.some((finding) => finding.rule === "physical modification" && finding.measured === 16)).toBe(true);
+
+    site.constraints.allowStudPenetrations = false;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "proposed opening not allowed")).toBe(true);
+    site.constraints.allowStudPenetrations = true;
+    network.modifications = [];
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "proposed opening not allowed")).toBe(true);
+  });
+
+  it("reports malformed site sidecars without throwing", () => {
+    const network = dryVentNetwork();
+    const site = crossingSite();
+    site.openings.push(null as unknown as Lane3Opening);
+    expect(() => checkPortNetwork(network, site)).not.toThrow();
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "site framing data")).toBe(true);
+  });
+
+  it("checks joist bore diameter, edge distance, and separation from existing holes", () => {
+    const network = dryVentNetwork();
+    network.pipes.find((item) => item.id === "lav-drain")!.penetrations = [
+      { memberId: "member-1", openingId: "opening-1" },
+    ];
+    expect(checkPortNetwork(network, crossingSite("joist", { diameterIn: 4 })).violations
+      .some((finding) => finding.rule === "joist hole diameter")).toBe(true);
+
+    const nearEdge = crossingSite("joist");
+    nearEdge.members[0].box.min.y = 9.25;
+    nearEdge.members[0].box.max.y = 19.25;
+    network.pipes.find((item) => item.id === "lav-drain")!.penetrations = [
+      { memberId: "member-1", openingId: "opening-1" },
+    ];
+    expect(checkPortNetwork(network, nearEdge).violations.some((finding) => finding.rule === "joist hole edge distance")).toBe(true);
+
+    const closePair = crossingSite("joist");
+    closePair.openings.push({ ...closePair.openings[0], id: "opening-2", center: { x: 6, y: 10.25, z: 3 } });
+    expect(checkPortNetwork(network, closePair).violations.some((finding) => finding.rule === "joist hole separation")).toBe(true);
+  });
+
   it("derives dry vents only in the air graph and accepts an exact 45-degree rise above the flood rim", () => {
     const report = checkPortNetwork(dryVentNetwork());
     expect(report.violations).toEqual([]);
