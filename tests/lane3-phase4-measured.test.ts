@@ -6,8 +6,8 @@ import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { searchPortNetworks } from "../src/lane3/port-network-search";
 import { enumerateSharedSegmentTopologies } from "../src/lane3/shared-segment-topologies";
 
-describe("lane3 Phase 4 measured job probe", () => {
-  it("reports the measured bathroom search outcome without treating a cap as infeasible", () => {
+describe("lane3 Phase 5 measured job probe", () => {
+  it("records the measured bathroom budget cutoff without claiming infeasibility", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000,
       maxBoxes: 100000,
@@ -15,17 +15,19 @@ describe("lane3 Phase 4 measured job probe", () => {
     });
     expect(adapted.status).toBe("ready");
     if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
-    console.info("Phase 4 adapted geometry", JSON.stringify({
+    console.info("Phase 5 adapted geometry", JSON.stringify({
       fixtures: adapted.input.fixtures.map(({ id, outlet, drainOutlet }) => ({ id, outlet, drainOutlet })),
       mainDrainTerminal: adapted.input.mainDrainTerminal,
       ventStackTerminal: adapted.input.ventStackTerminal,
+      existingOpenings: adapted.site.openings.map(({ id, memberId, center, diameterIn, axis }) =>
+        ({ id, memberId, center, diameterIn, axis })),
       topologyCount: enumerateSharedSegmentTopologies(adapted.input.fixtures, 10000).topologies.length,
     }));
     const results = weightSets().map(({ name, weights }) => {
       const started = performance.now();
       const result = searchPortNetworks({ ...adapted.input, costWeights: weights });
       const elapsedMs = performance.now() - started;
-      console.info("Phase 4 measured bathroom run", JSON.stringify({
+      console.info("Phase 5 measured bathroom run", JSON.stringify({
         weightSet: name,
         elapsedMs: Number(elapsedMs.toFixed(2)),
         status: result.status,
@@ -41,9 +43,10 @@ describe("lane3 Phase 4 measured job probe", () => {
       expect(result.status).toBe("budget_exhausted");
       expect(result.stats.candidateRoutes).toBeGreaterThan(0);
       if (result.status !== "budget_exhausted") throw new Error(`Unexpected status: ${result.status}`);
-      expect(result.searchTier).toBe(0);
-      expect(result.tierSearchStats).toHaveLength(1);
-      expect(result.tierSearchStats?.[0].status).toBe("budget_exhausted");
+      expect(result.searchTier).toBe(1);
+      expect(result.tierSearchStats).toHaveLength(2);
+      expect(result.tierSearchStats?.[0]).toMatchObject({ tier: 0, status: "infeasible" });
+      expect(result.tierSearchStats?.[1]).toMatchObject({ tier: 1, stage: "single-change", status: "budget_exhausted" });
       expect(result.unresolvedBoxes).toBeGreaterThan(0);
       expect(result.topologyEnumerationStatus).toBe("complete");
       return result;

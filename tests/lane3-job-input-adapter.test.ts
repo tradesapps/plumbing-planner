@@ -19,6 +19,7 @@ describe("lane3 JobInput adapter", () => {
 
     expect(adapted.site.openings.map((opening) => opening.id)).toEqual([
       "hole-1", "hole-2", "hole-3", "hole-4", "floor-outlet-fixture-2", "floor-outlet-fixture-4",
+      "existing-stack:subfloor", "existing-stack:plate-bottom", "existing-stack:plate-top-1", "existing-stack:plate-top-2",
     ]);
     expect(adapted.site.openings.find((opening) => opening.id === "hole-1")).toMatchObject({
       memberId: "joist-7", diameterIn: 2.25, status: "existing",

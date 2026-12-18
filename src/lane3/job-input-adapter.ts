@@ -1,4 +1,4 @@
-import { buildMembers, perpAxis } from "../framing";
+import { buildMembers, perpAxis, stackAt } from "../framing";
 import { PIPE_OD } from "../data/fittings";
 import { buildJobProject, defaultJob, defaultConstraints, FLOOD_RIM_IN, type JobInput } from "../job";
 import type { Member, Project, Vec3 } from "../types";
@@ -168,6 +168,20 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
     openings.push({ id: `floor-outlet-${fixture.id}`, memberId: floorMember.id, memberKind: "subfloor", memberIndex: 0,
       center: { x: worldPoint.x, y: (floorMember.box.min.y + floorMember.box.max.y) / 2, z: worldPoint.z },
       diameterIn: pipeOd + project.holeClearanceIn, axis: "y", status: "existing" });
+  }
+  // The entered vent stack is an existing physical pipe. Preserve its known
+  // penetrations through plates/subfloor so a newly routed air header can
+  // rise inside the wall and connect to the stack above the top plates.
+  const stackCenter = stackAt(project, 0);
+  const stackOd = PIPE_OD[project.stack.size as keyof typeof PIPE_OD] ?? project.stack.size;
+  for (const member of members.filter((item) => item.kind === "plate" || item.kind === "subfloor")) {
+    const crossesStack = stackCenter.x >= member.box.min.x - 1e-6 && stackCenter.x <= member.box.max.x + 1e-6 &&
+      stackCenter.z >= member.box.min.z - 1e-6 && stackCenter.z <= member.box.max.z + 1e-6 &&
+      member.box.max.y >= member.box.min.y;
+    if (!crossesStack) continue;
+    openings.push({ id: `existing-stack:${member.id}`, memberId: member.id, memberKind: member.kind,
+      memberIndex: 0, center: { x: stackCenter.x, y: (member.box.min.y + member.box.max.y) / 2, z: stackCenter.z },
+      diameterIn: stackOd, axis: "y", status: "existing" });
   }
   if (openingErrors.length) return missing(...openingErrors);
 

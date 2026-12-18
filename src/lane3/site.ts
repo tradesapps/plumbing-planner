@@ -19,6 +19,8 @@ export type Lane3ModificationKind =
   | "bump-out"
   | "move-outlet"
   | "stud-bore"
+  | "plate-bore"
+  | "subfloor-bore"
   | "joist-bore";
 
 export interface Lane3Modification {

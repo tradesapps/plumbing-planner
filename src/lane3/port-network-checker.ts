@@ -231,6 +231,13 @@ function checkSiteOpenings(
         const modification = modificationByOpening.get(opening.id);
         const permitted = modification?.kind === "enlarge-hole" ||
           (modification?.kind === "stud-bore" && member.kind === "stud" && site.constraints.allowStudPenetrations) ||
+          (modification?.kind === "plate-bore" && member.kind === "plate" && member.id === "plate-bottom" &&
+            site.constraints.allowStudPenetrations) ||
+          (modification?.kind === "subfloor-bore" && member.kind === "subfloor" && (() => {
+            const fixtureId = pipe.id.startsWith("drop.") ? pipe.id.slice("drop.".length)
+              : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length) : "";
+            return !!fixtureId && site.fixtureOutlets[fixtureId] === "wall";
+          })()) ||
           (modification?.kind === "joist-bore" && member.kind === "joist" && site.constraints.allowJoistPenetrations);
         if (!permitted || modification?.tier !== (modification.kind === "joist-bore" ? 2 : 1)) {
           fail("proposed opening not allowed", "A proposed opening needs an explicitly priced, permitted modification.", opening.id);
