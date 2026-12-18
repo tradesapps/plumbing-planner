@@ -40,6 +40,8 @@ describe("lane3 Phase 5 measured job probe", () => {
           ({ tier, stage, status, stats, blockingReasons: blockingReasons?.slice(0, 10) })),
         enumeratedTopologies: result.enumeratedTopologies,
         topologyEnumerationStatus: result.topologyEnumerationStatus,
+        buildFailureCounts: result.buildFailureCounts,
+        buildFailureExamples: result.buildFailureExamples,
         checkerReasons: result.status === "budget_exhausted" ? result.checkerReasons.slice(0, 10) : [],
       }, null, 2));
       expect(result.status).toBe("budget_exhausted");

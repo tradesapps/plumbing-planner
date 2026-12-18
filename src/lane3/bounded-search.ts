@@ -20,6 +20,8 @@ export interface SearchTopology {
   mainSlopeConstraints?: MainSlopeConstraint[];
   /** Topology-specific connection tree or other candidate data for the oracle. */
   data?: unknown;
+  /** Try one explicit geometric anchor per coarse cell as an early witness; the full box is still refined on failure. */
+  useCoarseAnchors?: boolean;
 }
 
 export interface SearchPlan {
@@ -46,7 +48,8 @@ export interface BoundedSearchOracle<Route> {
   /**
    * Find a concrete candidate in the box. For a singleton final-grid box,
    * null means no route exists at that assignment in the declared candidate
-   * model; for a coarse box, null means only that its midpoint yielded none.
+   * model. A coarse box may be tried at an explicit anchor and/or midpoint;
+   * null only means those witnesses failed, so the original box is refined.
    */
   materialize(box: RangeBox, topology: SearchTopology): Route | null;
   /** Optional ordered variants for the same geometry point, such as priced physical changes. */
@@ -115,6 +118,24 @@ function *boxesFor(
     delete box[dimension.id];
   }
   yield* walk(0);
+}
+
+/** Pick one legal witness coordinate inside a coarse cell, preferring explicit anchors. */
+function coarseCandidateBox(dimensions: SearchDimension[], box: RangeBox): RangeBox {
+  const candidate: RangeBox = {};
+  for (const dimension of dimensions) {
+    const cell = box[dimension.id];
+    if (!cell) continue;
+    const midpoint = (cell.min + cell.max) / 2;
+    const anchors = (dimension.candidatePoints ?? []).filter((value) =>
+      value >= cell.min - EPS && value <= cell.max + EPS &&
+      dimension.ranges.some((range) => value >= range.min - EPS && value <= range.max + EPS));
+    const value = anchors.length
+      ? anchors.reduce((best, next) => Math.abs(next - midpoint) < Math.abs(best - midpoint) ? next : best, anchors[0])
+      : midpoint;
+    candidate[dimension.id] = { min: value, max: value };
+  }
+  return candidate;
 }
 
 function *valuesForDimension(
@@ -268,7 +289,7 @@ export function searchBoundedRanges<Route>(
   const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
   let coarseBoxesProcessed = 0;
 
-  const visit = (topology: SearchTopology, box: RangeBox, refined: boolean): {
+  const visit = (topology: SearchTopology, box: RangeBox, dimensions: SearchDimension[], refined: boolean): {
     accepted?: { route: Route; verification: VerificationResult };
     provenImpossible: boolean;
   } => {
@@ -283,38 +304,59 @@ export function searchBoundedRanges<Route>(
       return { provenImpossible: true };
     }
 
-    const candidates = oracle.materializeAlternatives
-      ? oracle.materializeAlternatives(box, topology)
-      : [oracle.materialize(box, topology)].filter((candidate): candidate is Route => candidate !== null);
-    for (const candidate of candidates) {
-      stats.candidateRoutes++;
-      const checked = oracle.verify(candidate);
-      if (checked.accepted) return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
-      stats.checkerRejected++;
-      for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
-      for (const reason of checked.unsupportedReasons ?? []) unsupportedRules.add(reason);
-      if (!(checked.reasons?.length) && !!checked.unsupportedReasons?.length) sawUnsupportedOnlyCandidate = true;
+    const candidateBoxes = !refined && topology.useCoarseAnchors
+      ? [coarseCandidateBox(dimensions, box), box]
+      : [box];
+    const attempted = new Set<string>();
+    for (const candidateBox of candidateBoxes) {
+      const key = Object.keys(candidateBox).sort().map((id) => `${id}:${candidateBox[id].min}:${candidateBox[id].max}`).join("|");
+      if (attempted.has(key)) continue;
+      attempted.add(key);
+      const candidates = oracle.materializeAlternatives
+        ? oracle.materializeAlternatives(candidateBox, topology)
+        : [oracle.materialize(candidateBox, topology)].filter((candidate): candidate is Route => candidate !== null);
+      for (const candidate of candidates) {
+        stats.candidateRoutes++;
+        const checked = oracle.verify(candidate);
+        if (checked.accepted) return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
+        stats.checkerRejected++;
+        for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
+        for (const reason of checked.unsupportedReasons ?? []) unsupportedRules.add(reason);
+        if (!(checked.reasons?.length) && !!checked.unsupportedReasons?.length) sawUnsupportedOnlyCandidate = true;
+      }
     }
     // The point has been exhaustively attempted at the declared final resolution.
     return { provenImpossible: false };
   };
 
-  for (const { topology, dimensions } of prepared) {
-    for (const box of boxesFor(dimensions, plan.coarseStepIn)) {
+  // Visit coarse cells round-robin across topologies. A broad first topology
+  // must not consume the whole budget before later, potentially much smaller
+  // topology families receive any candidate evaluations.
+  const coarseQueues = prepared.map(({ topology, dimensions }) => ({
+    topology, dimensions, boxes: boxesFor(dimensions, plan.coarseStepIn)[Symbol.iterator](),
+  }));
+  let activeQueues = coarseQueues;
+  while (activeQueues.length) {
+    const nextRound: typeof activeQueues = [];
+    for (const queued of activeQueues) {
+      const next = queued.boxes.next();
+      if (next.done) continue;
+      nextRound.push(queued);
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + refinementQueue.reduce(
-          (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
+          (sum, cell) => sum + countPointBoxes(cell.dimensions, cell.box, plan.finalStepIn), 0);
         return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
-      const outcome = visit(topology, box, false);
+      const outcome = visit(queued.topology, next.value, queued.dimensions, false);
       coarseBoxesProcessed++;
       if (outcome.accepted) {
-        return { status: "feasible", topologyId: topology.id, ...outcome.accepted, stats };
+        return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats };
       }
-      if (!outcome.provenImpossible && Object.values(box).some((cell) => cell.max - cell.min > EPS)) {
-        refinementQueue.push({ topology, dimensions, box });
+      if (!outcome.provenImpossible && Object.values(next.value).some((cell) => cell.max - cell.min > EPS)) {
+        refinementQueue.push({ topology: queued.topology, dimensions: queued.dimensions, box: next.value });
       }
     }
+    activeQueues = nextRound;
   }
 
   const totalRefinementPoints = refinementQueue.reduce(
@@ -326,7 +368,7 @@ export function searchBoundedRanges<Route>(
         unresolvedBoxes = totalRefinementPoints - refinementPointsProcessed;
         return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
-      const outcome = visit(queued.topology, box, true);
+      const outcome = visit(queued.topology, box, queued.dimensions, true);
       refinementPointsProcessed++;
       if (outcome.accepted) {
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
-import { estimatePortNetworkCost, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { estimatePortNetworkCost, searchPortNetworks, wallDropAlongRanges, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -130,6 +130,45 @@ function assertAccepted(result: ReturnType<typeof searchPortNetworks>): asserts 
 }
 
 describe("lane3 generic shared-segment search", () => {
+  it("keeps joist-bay wall-drop ranges when site openings belong to other routes", () => {
+    const constraints = defaultConstraints();
+    constraints.allowStudPenetrations = true;
+    const input: PortNetworkSearchInput = {
+      fixtures: [{ ...fixture("lav", "lavatory", 10, 24, 1.75), outlet: "wall", sizeIn: 1.5 }],
+      mainDrainTerminal: { point: { x: 90, y: -10, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 10, y: 40, z: 1.75 },
+      maxTopologies: 20, maxBoxes: 1000, coarseStepIn: 1,
+      site: {
+        wallAlong: "x",
+        members: [40, 60].map((x, index) => ({ id: `joist-${index}`, kind: "joist" as const,
+          label: "joist", box: { min: { x, y: -10, z: -100 }, max: { x: x + 1.5, y: 0, z: 100 } },
+          engineered: false, bearing: false, depthIn: 10, thicknessIn: 1.5 })),
+        openings: [
+          { id: "stack-plate", memberId: "plate-bottom", memberKind: "plate", memberIndex: 0,
+            center: { x: 52, y: 0.75, z: 0 }, diameterIn: 2.5, axis: "y", status: "existing" },
+          { id: "floor-outlet", memberId: "subfloor", memberKind: "subfloor", memberIndex: 0,
+            center: { x: 54, y: -0.375, z: 1.75 }, diameterIn: 3.5, axis: "y", status: "existing" },
+          { id: "usable-plate-bore", memberId: "plate-bottom", memberKind: "plate", memberIndex: 0,
+            center: { x: 50, y: 0.75, z: 1.75 }, diameterIn: 2.5, axis: "y", status: "existing" },
+        ],
+        fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints,
+        pipeClearanceIn: 0, holeClearanceIn: 0.125,
+      },
+    };
+    input.site!.members.push({ id: "plate-bottom", kind: "plate", label: "bottom plate",
+      box: { min: { x: 0, y: 0, z: 0 }, max: { x: 100, y: 1.5, z: 3.5 } },
+      engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 1.5 });
+    input.site!.members.push({ id: "subfloor", kind: "subfloor", label: "subfloor",
+      box: { min: { x: 0, y: -1, z: 0 }, max: { x: 100, y: 0, z: 100 } },
+      engineered: false, bearing: false, depthIn: 1, thicknessIn: 1 });
+
+    const ranges = wallDropAlongRanges(input, input.fixtures[0]);
+    expect(ranges).toContainEqual({ min: 42.45, max: 59.05 });
+    expect(ranges).toContainEqual({ min: 50, max: 50 });
+    expect(ranges).not.toContainEqual({ min: 52, max: 52 });
+    expect(ranges).not.toContainEqual({ min: 54, max: 54 });
+  });
+
   it("A1 discovers screened dry-vented 2- and 3-fixture networks", () => {
     const two = searchPortNetworks(twoDryInput());
     assertAccepted(two);

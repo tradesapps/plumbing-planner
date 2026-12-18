@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchBoundedRanges, type SearchTopology } from "../src/lane3/bounded-search";
+import { searchBoundedRanges, type RangeBox, type SearchTopology } from "../src/lane3/bounded-search";
 
 const topologies: SearchTopology[] = [{
   id: "tree-a",
@@ -18,6 +18,36 @@ function permutations<T>(items: T[]): T[][] {
 }
 
 describe("lane3 bounded range search", () => {
+  it("round-robins coarse boxes across topologies under a tight budget", () => {
+    const broad: SearchTopology[] = ["first", "second"].map((id) => ({ id, dimensions: [
+      { id: "backbone.x", phase: "backbone" as const, ranges: [{ min: 0, max: 100 }] },
+    ] }));
+    const visited: string[] = [];
+    const result = searchBoundedRanges(broad, { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 2 }, {
+      proveImpossible: () => undefined,
+      materialize: (_box, topology) => { visited.push(topology.id); return null; },
+      verify: () => ({ accepted: false }),
+    });
+    expect(result.status).toBe("budget_exhausted");
+    expect(visited).toEqual(["first", "second"]);
+    expect(result.stats.coarseBoxes).toBe(2);
+  });
+
+  it("tries an explicit legal anchor inside the coarse cell before refining it", () => {
+    const topology: SearchTopology = { id: "anchored", useCoarseAnchors: true, dimensions: [
+      { id: "backbone.x", phase: "backbone", ranges: [{ min: 0, max: 1 }], candidatePoints: [0.75] },
+    ] };
+    const visited: RangeBox[] = [];
+    const result = searchBoundedRanges([topology], { ...plan, coarseStepIn: 1 }, {
+      proveImpossible: () => undefined,
+      materialize: (box) => { visited.push(box); return { x: box["backbone.x"].min }; },
+      verify: (route) => ({ accepted: route.x === 0.75 }),
+    });
+    expect(result.status).toBe("feasible");
+    expect(visited[0]["backbone.x"]).toEqual({ min: 0.75, max: 0.75 });
+    expect(result.stats.coarseBoxes).toBe(1);
+  });
+
   it("examines main-backbone dimensions before branch dimensions and accepts only checked witnesses", () => {
     const visited: string[] = [];
     const result = searchBoundedRanges(topologies, plan, {
