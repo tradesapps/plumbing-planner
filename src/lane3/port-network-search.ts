@@ -2,7 +2,7 @@ import { searchBoundedRanges, type BoundedSearchResult, type RangeBox, type Sear
 import { BASE_WEIGHTS, type CostWeights } from "../cost";
 import { dfuFor } from "../rules";
 import { PIPE_OD } from "../data/fittings";
-import { joistLayout, legalOpeningDiameter, planJoistBayEscape, studBoreLimit, type JoistEscapePlan } from "./joist-escape";
+import { framedRunBounds, joistLayout, legalOpeningDiameter, planCollinearHoleBranch, planJoistBayEscape, studBoreLimit, type JoistEscapePlan } from "./joist-escape";
 import { checkPortNetwork, type NetworkFitting, type NetworkPipeService, type NetworkPort, type PortNetwork, type PortPoint } from "./port-network-checker";
 import { enumerateSharedSegmentTopologies, type SharedFixtureInput, type SharedSegmentTopology } from "./shared-segment-topologies";
 import type { Lane3Modification, Lane3Site } from "./site";
@@ -25,18 +25,18 @@ export interface PortNetworkSearchInput {
   site?: Lane3Site;
   /** Maps the trunk's local +X/+Z search plane back into project coordinates. */
   frame?: { origin: { x: number; z: number }; axis: { x: number; z: number } };
-  /** Lane scoring weights; currently used for reported route cost, not search ranking. */
+  /** Lane scoring weights. The search returns the lowest positive cost among accepted routes. */
   costWeights?: CostWeights;
 }
 
 export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   enumeratedTopologies: number;
-  topologyEnumerationStatus: "complete" | "budget_exhausted";
+  topologyEnumerationStatus: "complete" | "budget_exhausted" | "incomplete";
   estimatedCost?: number;
   searchTier?: 0 | 1 | 2;
-  tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "joist-bore";
+  tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore";
     status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"];
-    blockingReasons?: string[] }>;
+    blockingReasons?: string[]; openingCount?: number }>;
 };
 
 type CandidateData = SharedSegmentTopology;
@@ -60,7 +60,11 @@ function topologyData(topology: SearchTopology): CandidateData | undefined {
   return topology.data as CandidateData | undefined;
 }
 
-/** Route-only estimate using the app's existing lane weights; physical changes are costed separately. */
+/**
+ * Positive route cost. Pipe, fittings, and priced modifications stay comparable
+ * across weight sets. Existing-opening reuse is not subtracted: a credit large
+ * enough to clamp every route at zero makes the weight sets identical.
+ */
 export function estimatePortNetworkCost(network: PortNetwork, weights: CostWeights = BASE_WEIGHTS): number {
   const ports = new Map(network.ports.map((port) => [port.id, port]));
   const pipeCost = network.pipes.reduce((total, pipe) => {
@@ -72,9 +76,8 @@ export function estimatePortNetworkCost(network: PortNetwork, weights: CostWeigh
     return total + lengthIn * weights.laneLength + ventRise * weights.ventClimb;
   }, 0);
   const fittingCost = network.fittings.length * weights.laneFitting;
-  const reuseCredit = (network.pipes.reduce((count, pipe) => count + (pipe.penetrations?.length ?? 0), 0)) * weights.reuse;
   const modificationCost = (network.modifications ?? []).reduce((total, modification) => total + modification.cost, 0);
-  return Math.max(0, pipeCost + fittingCost - reuseCredit + modificationCost);
+  return pipeCost + fittingCost + modificationCost;
 }
 
 function interval(box: RangeBox, id: string): { min: number; max: number } | undefined {
@@ -187,17 +190,6 @@ function canStudBore(site: Lane3Site, sizeIn: number): boolean {
     studBoreLimit(stud.depthIn, stud.bearing)) !== undefined);
 }
 
-/** Largest fixture-legal nominal that can pass a stud when the run size cannot. */
-function boreableWallSize(site: Lane3Site, fixture: SharedFixtureInput): number | undefined {
-  const minimum = dfuFor(fixture.kind, "private").minDrain;
-  const run = fixture.sizeIn ?? minimum;
-  const nominals = [1.25, 1.5, 2, 3, 4].filter((size) => size + EPS >= minimum && size <= run + EPS);
-  for (let index = nominals.length - 1; index >= 0; index--) {
-    if (canStudBore(site, nominals[index])) return nominals[index];
-  }
-  return undefined;
-}
-
 function runCrossesStud(site: Lane3Site, wallAlong: "x" | "z", from: number, to: number): boolean {
   const lo = Math.min(from, to);
   const hi = Math.max(from, to);
@@ -211,16 +203,15 @@ function joistBandY(site: Lane3Site): number {
   return (joist.box.min.y + joist.box.max.y) / 2;
 }
 
-function wallSegmentSize(input: PortNetworkSearchInput, fixture: SharedFixtureInput,
-  from: PortPoint, to: PortPoint): number {
-  const run = fixture.sizeIn ?? 2;
-  const site = input.site;
-  const wallAlong = site?.wallAlong;
-  if (!site || !wallAlong || canStudBore(site, run)) return run;
-  const fromAlong = toWorldPoint(from, input.frame)[wallAlong];
-  const toAlong = toWorldPoint(to, input.frame)[wallAlong];
-  if (!runCrossesStud(site, wallAlong, fromAlong, toAlong)) return run;
-  return boreableWallSize(site, fixture) ?? run;
+/** Drain and wet-vent barrels stay at the fixture's required size. A stud that cannot take that size is not a reason to shrink the pipe. */
+function requiredDrainSize(fixture: SharedFixtureInput): number {
+  const minimum = dfuFor(fixture.kind, "private").minDrain;
+  return Math.max(fixture.sizeIn ?? minimum, minimum);
+}
+
+function wallSegmentSize(_input: PortNetworkSearchInput, fixture: SharedFixtureInput,
+  _from: PortPoint, _to: PortPoint): number {
+  return requiredDrainSize(fixture);
 }
 
 function clearOfStuds(site: Lane3Site, wallAlong: "x" | "z", along: number, lo: number, hi: number): number {
@@ -251,7 +242,7 @@ function assignWallDrops(input: PortNetworkSearchInput): Map<string, number> {
   for (const fixture of input.fixtures.filter((entry) => entry.outlet === "wall")) {
     const outlet = toWorldPoint(fixture.drainOutlet, input.frame);
     const ownBay = layout.bays.find((bay) => outlet[wallAlong] >= bay.min - EPS && outlet[wallAlong] <= bay.max + EPS);
-    const reachesTrunk = !!trunkBay && (boreableWallSize(site, fixture) !== undefined ||
+    const reachesTrunk = !!trunkBay && (canStudBore(site, requiredDrainSize(fixture)) ||
       !runCrossesStud(site, wallAlong, outlet[wallAlong], trunk));
     const bay = reachesTrunk ? trunkBay! : ownBay ?? trunkBay ?? layout.bays[0];
     const pipeRadius = (PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2) / 2;
@@ -303,45 +294,49 @@ function solveAnalyticalStations(input: PortNetworkSearchInput, topology: Candid
   const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const trunkZ = input.mainDrainTerminal.point.z;
   const stations = new Map<string, PortPoint>();
-  const plans = new Map<string, { x: number; z: number }>();
+  const plans = new Map<string, { x: number; z: number; y?: number }>();
+  const trunkFixture = topology.junctionOrder.map((id) => fixtures.get(id)).find((fixture) => !!fixture &&
+    fixture.outlet === "floor" && Math.abs(fixture.drainOutlet.z - trunkZ) <= Math.max(2,
+      PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2));
+  const laneOffset = trunkFixture
+    ? Math.max(2, PIPE_OD[trunkFixture.sizeIn as keyof typeof PIPE_OD] ?? trunkFixture.sizeIn ?? 2) : 0;
+  const laneZ = trunkZ + floorOffsetSign(input) * laneOffset;
   let lane = 0;
   for (const id of topology.junctionOrder) {
     const fixture = fixtures.get(id);
     if (!fixture) return undefined;
     const dropAlong = drops.get(id);
     const dropLocal = fixture.outlet === "wall"
-      ? wallDropPoint(input, fixture, { x: 0, y: fixture.drainOutlet.y, z: trunkZ }, dropAlong)
+      ? wallDropPoint(input, fixture, { x: 0, y: fixture.drainOutlet.y, z: laneZ }, dropAlong)
       : { ...fixture.drainOutlet };
     const onTrunk = fixture.outlet === "floor" && Math.abs(fixture.drainOutlet.z - trunkZ) <= Math.max(2,
       PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2);
-    const downstreamTrunk = topology.junctionOrder.slice(topology.junctionOrder.indexOf(id) + 1)
-      .map((nextId) => fixtures.get(nextId))
-      .find((next) => !!next && next.outlet === "floor" && Math.abs(next.drainOutlet.z - trunkZ) <= Math.max(2,
-        PIPE_OD[next.sizeIn as keyof typeof PIPE_OD] ?? next.sizeIn ?? 2));
-    let z = trunkZ;
-    if (onTrunk) {
-      const offset = Math.max(2, PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2);
-      z = trunkZ + floorOffsetSign(input) * offset;
-    } else if (fixture.outlet === "wall" && downstreamTrunk) {
-      const offset = Math.max(2, PIPE_OD[downstreamTrunk.sizeIn as keyof typeof PIPE_OD] ?? downstreamTrunk.sizeIn ?? 2);
-      z = trunkZ + floorOffsetSign(input) * offset;
-    }
+    let z = laneZ;
     let x = onTrunk
       ? fixture.drainOutlet.x + Math.abs(z - trunkZ)
       : dropLocal.x + Math.abs(dropLocal.z - z);
+    let plannedY: number | undefined;
     const probeY = joistBandY(input.site);
     const dropWorld = toWorldPoint({ ...dropLocal, y: probeY }, input.frame);
     const stationWorld = toWorldPoint({ x, y: probeY, z }, input.frame);
     const terminalWorld = toWorldPoint(input.mainDrainTerminal.point, input.frame);
-    const escape = planJoistBayEscape(input.site, dropWorld, stationWorld, terminalWorld, fixture.sizeIn ?? 2,
-      lane, input.site.pipeClearanceIn ?? 0);
-    if (escape) {
-      const local = toLocalPoint(escape.station, input.frame);
+    const holes = planCollinearHoleBranch(input.site, dropWorld, stationWorld, terminalWorld, fixture.sizeIn ?? 2);
+    if (holes) {
+      const local = toLocalPoint(holes.station, input.frame);
       x = local.x;
       z = local.z;
-      lane += 1;
+      plannedY = local.y;
+    } else {
+      const escape = planJoistBayEscape(input.site, dropWorld, stationWorld, terminalWorld, fixture.sizeIn ?? 2,
+        lane, input.site.pipeClearanceIn ?? 0);
+      if (escape) {
+        const local = toLocalPoint(escape.station, input.frame);
+        x = local.x;
+        z = local.z;
+        lane += 1;
+      }
     }
-    plans.set(id, { x, z });
+    plans.set(id, { x, z, ...(plannedY !== undefined ? { y: plannedY } : {}) });
   }
   for (let index = topology.junctionOrder.length - 1; index >= 0; index--) {
     const id = topology.junctionOrder[index];
@@ -364,7 +359,7 @@ function solveAnalyticalStations(input: PortNetworkSearchInput, topology: Candid
       ? stations.get(topology.junctionOrder[index + 1])!
       : input.mainDrainTerminal.point;
     const minimumTrunkY = downstream.y + Math.hypot(downstream.x - plan.x, downstream.z - plan.z) * MIN_GRADE;
-    const y = Math.min(branchMaximumY, Math.max(input.mainDrainTerminal.point.y, minimumTrunkY));
+    const y = plan.y !== undefined ? plan.y : Math.min(branchMaximumY, Math.max(input.mainDrainTerminal.point.y, minimumTrunkY));
     if (y > branchMaximumY + 1 || y + EPS < minimumTrunkY) return undefined;
     stations.set(id, { x: plan.x, y, z: plan.z });
   }
@@ -472,7 +467,13 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
         Math.abs(nearbyHole.center[coordinate] - crossing[coordinate]))) - EPS) * 4) / 4 : 0;
       if (tier === 1 && nearbyHole && enlargedDiameter > nearbyHole.diameterIn + EPS) {
         openingDiameter = enlargedDiameter;
-        if (openingDiameter <= nearbyHole.diameterIn + EPS) continue;
+        if (member.kind === "joist") {
+          const fromBottom = nearbyHole.center.y - member.box.min.y;
+          const edgeRoom = Math.min(fromBottom, member.depthIn - fromBottom) - 2;
+          const structuralMax = Math.min(member.depthIn / 3, edgeRoom * 2);
+          if (openingDiameter > structuralMax + EPS) openingDiameter = Math.floor((structuralMax + EPS) * 4) / 4;
+        }
+        if (openingDiameter <= nearbyHole.diameterIn + EPS || openingDiameter + EPS < pipeDiameter) continue;
         openingId = `enlarged:${nearbyHole.id}:${pipe.id}`;
         openingCenter = { ...nearbyHole.center };
         kind = "enlarge-hole";
@@ -767,6 +768,19 @@ function candidateStations(
   return stations;
 }
 
+/** Keep the artificial upstream main inside the framed floor. The declared terminal may leave it. */
+function clampSourceToFramedFloor(input: PortNetworkSearchInput, source: PortPoint, station: PortPoint): PortPoint | undefined {
+  const bounds = input.site ? framedRunBounds(input.site) : undefined;
+  if (!bounds) return source;
+  const world = toWorldPoint(source, input.frame);
+  if (world[bounds.axis] >= bounds.min - EPS && world[bounds.axis] <= bounds.max + EPS) return source;
+  const clampedWorld = { ...world, [bounds.axis]: Math.min(bounds.max, Math.max(bounds.min, world[bounds.axis])) };
+  const clamped = toLocalPoint(clampedWorld, input.frame);
+  const run = Math.hypot(station.x - clamped.x, station.z - clamped.z);
+  if (run <= EPS || clamped.x >= station.x - EPS) return undefined;
+  return { x: clamped.x, y: station.y + run * MIN_GRADE, z: clamped.z };
+}
+
 function buildCandidate(
   input: PortNetworkSearchInput,
   topology: CandidateData,
@@ -840,7 +854,9 @@ function buildCandidate(
   const sourceRun = Math.hypot(orderedStations[0].x - firstFixture.drainOutlet.x,
     orderedStations[0].z - firstFixture.drainOutlet.z);
   if (sourceRun <= EPS) return null;
-  const sourcePoint = { x: orderedStations[0].x - sourceRun, y: orderedStations[0].y + sourceRun * MIN_GRADE, z: orderedStations[0].z };
+  const draftedSource = { x: orderedStations[0].x - sourceRun, y: orderedStations[0].y + sourceRun * MIN_GRADE, z: orderedStations[0].z };
+  const sourcePoint = clampSourceToFramedFloor(input, draftedSource, orderedStations[0]);
+  if (!sourcePoint) return null;
   const mainPoints = [
     sourcePoint,
     ...orderedStations,
@@ -1416,8 +1432,15 @@ function buildCandidate(
     terminals: { drainPortId: "main.terminal", airPortId: "stack.terminal", upstreamDrainPortId: "main.source" } };
 }
 
+/** Framed floors collapse the station grid to one constructed point. Bare joist fixtures keep the grid. */
+function usesAnalyticalModel(input: PortNetworkSearchInput): boolean {
+  const site = input.site;
+  if (!site || !joistLayout(site)) return false;
+  return !!site.wallAlong || site.members.some((member) => member.kind === "subfloor");
+}
+
 function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number): SearchTopology | undefined {
-  if (input.site && joistLayout(input.site)) {
+  if (usesAnalyticalModel(input)) {
     const analytical = analyticalDimensions(input, topology);
     if (!analytical) return undefined;
     return { id: topology.id, data: topology, dimensions: analytical };
@@ -1889,12 +1912,22 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     return inversions * 100 - dryCount;
   };
   topologies.sort((left, right) => alignmentScore(left) - alignmentScore(right) || left.id.localeCompare(right.id));
+  const analytical = usesAnalyticalModel(input);
+  const skippedTopologies = enumeration.topologies.length - topologies.length;
+  const enumerationStatus: PortNetworkSearchResult["topologyEnumerationStatus"] =
+    enumeration.status === "budget_exhausted" ? "budget_exhausted" : skippedTopologies > 0 ? "incomplete" : "complete";
+  const emptyStats = { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0 };
   if (!topologies.length) {
-    return { status: "budget_exhausted", enumeratedTopologies: 0, topologyEnumerationStatus: enumeration.status,
-      stats: { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0 },
-      unresolvedBoxes: 1, checkerReasons: ["No topology was evaluated."], searchTier: 0, tierSearchStats: [] };
+    const capped = enumeration.status === "budget_exhausted";
+    return { status: capped ? "budget_exhausted" : "unresolved", enumeratedTopologies: 0,
+      topologyEnumerationStatus: enumerationStatus,
+      stats: emptyStats, unresolvedBoxes: Math.max(1, enumeration.topologies.length),
+      checkerReasons: [enumeration.topologies.length
+        ? `${enumeration.topologies.length} topologies were enumerated and none could be constructed. That is not an infeasibility proof.`
+        : "No topology was evaluated."], searchTier: 0, tierSearchStats: [] };
   }
   const weights = input.costWeights ?? BASE_WEIGHTS;
+  let bundleOpeningCount = 0;
   const materializeCandidate = (box: RangeBox, topology: SearchTopology): PortNetwork | null => {
       const data = topologyData(topology);
       const candidate = data ? buildCandidate(input, data, box) : null;
@@ -1919,14 +1952,24 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   const reasonsForTier = (tierResult: BoundedSearchResult<PortNetwork>): string[] =>
     tierResult.status === "infeasible" ? tierResult.blockingReasons
       : tierResult.status === "unsupported" ? tierResult.unsupportedRules
-        : tierResult.status === "budget_exhausted" ? tierResult.checkerReasons
+        : tierResult.status === "budget_exhausted" || tierResult.status === "unresolved" ? tierResult.checkerReasons
           : tierResult.status === "feasible" ? tierResult.verification.reasons ?? [] : [];
-  const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "joist-bore"):
-    BoundedSearchResult<PortNetwork> => searchBoundedRanges(topologies, {
+  const singlePointModel = analytical && topologies.every((topology) => topology.dimensions.every((dimension) =>
+    dimension.ranges.every((range) => range.max - range.min <= EPS)));
+  const asReported = (result: BoundedSearchResult<PortNetwork>): BoundedSearchResult<PortNetwork> => {
+    if (result.status !== "infeasible" || (!singlePointModel && skippedTopologies === 0)) return result;
+    return { status: "unresolved", stats: result.stats, unresolvedBoxes: Math.max(1, skippedTopologies),
+      checkerReasons: [...result.blockingReasons, skippedTopologies > 0
+        ? `${skippedTopologies} enumerated topologies were not constructed, so this result is not an infeasibility proof.`
+        : "A single constructed station per topology is not an exhaustive proof, so this tier is unresolved rather than infeasible."] };
+  };
+  const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore"):
+    BoundedSearchResult<PortNetwork> => asReported(searchBoundedRanges(topologies, {
     coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: input.maxBoxes,
   }, {
     proveImpossible: (box, topology) => proveCandidateBoxImpossible(box, topology, input, tier),
     materialize: materializeCandidate,
+    ...(analytical ? { cost: (route: PortNetwork) => estimatePortNetworkCost(route, weights) } : {}),
     materializeAlternatives: (box, topology) => {
       const data = topologyData(topology);
       const straight = materializeCandidate(box, topology);
@@ -1938,52 +1981,63 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       if (!bases.length) return [];
       const geometries = bases.flatMap((geometry) => [geometry, ...holeThreadingVariants(geometry, input.site)]);
       if (tier === 0) return geometries;
-      if (tier === 1 && stage === "two-change") {
+      if (tier === 1 && stage === "bundled-tier1") {
         return geometries.flatMap((geometry) => {
           const bundle = bundleTier1Openings(geometry, input.site, weights);
-          return [...(bundle ? [bundle] : []), ...twoModificationVariants(geometry, input.site, weights)];
+          if (!bundle) return [];
+          bundleOpeningCount = Math.max(bundleOpeningCount, bundle.modifications?.length ?? 0);
+          return [bundle];
         });
+      }
+      if (tier === 1 && stage === "two-change") {
+        return geometries.flatMap((geometry) => twoModificationVariants(geometry, input.site, weights));
       }
       return geometries.flatMap((geometry) => proposedOpeningVariants(geometry, input.site, tier, weights));
     },
     verify,
-  });
-  const completeAtTier = (result: BoundedSearchResult<PortNetwork>): boolean =>
-    result.status === "infeasible" && enumeration.status === "complete";
+  }));
+  const advance = (result: BoundedSearchResult<PortNetwork>): boolean =>
+    result.status === "unresolved" || (result.status === "infeasible" && enumeration.status === "complete" && skippedTopologies === 0);
   const toBudgetExhausted = (result: BoundedSearchResult<PortNetwork>) => ({
     status: "budget_exhausted" as const,
     stats: result.stats,
-    unresolvedBoxes: Math.max(1, result.status === "budget_exhausted" ? result.unresolvedBoxes : enumeration.omittedAtLeast),
+    unresolvedBoxes: Math.max(1, result.status === "budget_exhausted" ? result.unresolvedBoxes
+      : result.status === "unresolved" ? result.unresolvedBoxes : enumeration.omittedAtLeast),
     checkerReasons: result.status === "infeasible" ? result.blockingReasons
-      : result.status === "unsupported" ? result.unsupportedRules : result.status === "budget_exhausted" ? result.checkerReasons : [],
+      : result.status === "unsupported" ? result.unsupportedRules
+        : result.status === "budget_exhausted" || result.status === "unresolved" ? result.checkerReasons : [],
   });
   const finish = (result: BoundedSearchResult<PortNetwork>, tier: 0 | 1 | 2): PortNetworkSearchResult => {
-    const finalResult = enumeration.status === "budget_exhausted" &&
-      (result.status === "infeasible" || result.status === "unsupported")
+    const finalResult = enumeration.status === "budget_exhausted" && result.status !== "feasible"
       ? toBudgetExhausted(result) : result;
     return { ...finalResult,
       ...(finalResult.status === "feasible" ? { estimatedCost: estimatePortNetworkCost(finalResult.route, weights) } : {}),
-      enumeratedTopologies: enumeration.topologies.length,
-      topologyEnumerationStatus: enumeration.status,
+      enumeratedTopologies: topologies.length,
+      topologyEnumerationStatus: enumerationStatus,
       searchTier: tier,
       tierSearchStats: [...tierSearchStats],
     } as PortNetworkSearchResult;
   };
+  const record = (tier: 0 | 1 | 2, result: BoundedSearchResult<PortNetwork>,
+    stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore") => {
+    tierSearchStats.push({ tier, ...(stage ? { stage } : {}), status: result.status, stats: result.stats,
+      blockingReasons: reasonsForTier(result),
+      ...(stage === "bundled-tier1" && bundleOpeningCount > 0 ? { openingCount: bundleOpeningCount } : {}) });
+  };
 
   let result = runTier(0);
-  tierSearchStats.push({ tier: 0, status: result.status, stats: result.stats,
-    blockingReasons: reasonsForTier(result) });
-  if (!completeAtTier(result) || !input.site) return finish(result, 0);
+  record(0, result);
+  if (!advance(result) || !input.site) return finish(result, 0);
   result = runTier(1, "single-change");
-  tierSearchStats.push({ tier: 1, stage: "single-change", status: result.status, stats: result.stats,
-    blockingReasons: reasonsForTier(result) });
-  if (!completeAtTier(result)) return finish(result, 1);
+  record(1, result, "single-change");
+  if (!advance(result)) return finish(result, 1);
   result = runTier(1, "two-change");
-  tierSearchStats.push({ tier: 1, stage: "two-change", status: result.status, stats: result.stats,
-    blockingReasons: reasonsForTier(result) });
-  if (!completeAtTier(result)) return finish(result, 1);
+  record(1, result, "two-change");
+  if (!advance(result)) return finish(result, 1);
+  const bundled = runTier(1, "bundled-tier1");
+  if (bundled.stats.candidateRoutes > 0 || bundled.status === "feasible") record(1, bundled, "bundled-tier1");
+  if (bundled.status === "feasible" || !advance(bundled)) return finish(bundled, 1);
   result = runTier(2, "joist-bore");
-  tierSearchStats.push({ tier: 2, stage: "joist-bore", status: result.status, stats: result.stats,
-    blockingReasons: reasonsForTier(result) });
+  record(2, result, "joist-bore");
   return finish(result, 2);
 }

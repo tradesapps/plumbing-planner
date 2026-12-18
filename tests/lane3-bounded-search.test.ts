@@ -542,6 +542,25 @@ describe("lane3 bounded range search", () => {
     }
   });
 
+  it("returns the lowest-cost accepted route when a cost is supplied", () => {
+    const priced: SearchTopology[] = [
+      { id: "expensive", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 0 }] }] },
+      { id: "cheap", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 1, max: 1 }] }] },
+    ];
+    const oracle = {
+      proveImpossible: () => undefined,
+      materialize: (_box: { [id: string]: { min: number; max: number } }, topology: SearchTopology) => ({ id: topology.id }),
+      verify: () => ({ accepted: true }),
+    };
+    const first = searchBoundedRanges(priced, plan, oracle);
+    expect(first.status).toBe("feasible");
+    if (first.status === "feasible") expect(first.route.id).toBe("expensive");
+    const ranked = searchBoundedRanges(priced, plan, { ...oracle, cost: (route) => route.id === "cheap" ? 3 : 9 });
+    expect(ranked.status).toBe("feasible");
+    if (ranked.status === "feasible") expect(ranked.route.id).toBe("cheap");
+    expect(ranked.stats.boxesExamined).toBe(2);
+  });
+
   it("rejects an empty search domain instead of calling it infeasible without evidence", () => {
     expect(() => searchBoundedRanges([{
       id: "empty",

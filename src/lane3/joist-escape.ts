@@ -113,10 +113,29 @@ function pushPoint(points: PortPoint[], point: PortPoint): void {
   }
 }
 
+/** Run-axis span of the subfloor, or of the joists when the floor has no subfloor. */
+export function framedRunBounds(site: Lane3Site): { axis: "x" | "z"; min: number; max: number } | undefined {
+  const layout = joistLayout(site, 0);
+  const subfloor = site.members.find((member) => member.kind === "subfloor");
+  if (layout && subfloor) return { axis: layout.run, min: subfloor.box.min[layout.run], max: subfloor.box.max[layout.run] };
+  if (layout) return { axis: layout.run, min: layout.pastMin, max: layout.pastMax };
+  if (!subfloor) return undefined;
+  const spanX = subfloor.box.max.x - subfloor.box.min.x;
+  const spanZ = subfloor.box.max.z - subfloor.box.min.z;
+  const axis = spanZ >= spanX ? "z" : "x";
+  return { axis, min: subfloor.box.min[axis], max: subfloor.box.max[axis] };
+}
+
+function insideFramedRun(site: Lane3Site, point: PortPoint): boolean {
+  const bounds = framedRunBounds(site);
+  if (!bounds) return true;
+  return point[bounds.axis] >= bounds.min - EPS && point[bounds.axis] <= bounds.max + EPS;
+}
+
 /**
- * Walk a branch out of its joist bay, past the framed floor, and into the trunk
- * bay with a final 45-degree approach. Returns undefined when the straight line
- * does not need a detour or the framing does not form joist bays.
+ * Walk a branch out of its joist bay and into the trunk bay with a final
+ * 45-degree approach. A waypoint outside the framed floor is rejected: the
+ * main's declared terminal may leave the floor, a branch may not.
  */
 export function planJoistBayEscape(site: Lane3Site, drop: PortPoint, station: PortPoint,
   terminal: PortPoint, sizeIn: number, laneIndex: number, clearanceIn: number): JoistEscapePlan | undefined {
@@ -145,13 +164,127 @@ export function planJoistBayEscape(site: Lane3Site, drop: PortPoint, station: Po
   pushPoint(waypoints, exitBay);
   pushPoint(waypoints, approach);
   pushPoint(waypoints, destination);
-  if (waypoints.length < 2) return undefined;
+  if (waypoints.length < 2 || waypoints.some((point) => !insideFramedRun(site, point))) return undefined;
   let horizontalIn = 0;
   for (let index = 1; index < waypoints.length; index++) {
     horizontalIn += Math.hypot(waypoints[index].x - waypoints[index - 1].x, waypoints[index].z - waypoints[index - 1].z);
   }
   if (horizontalIn <= EPS) return undefined;
   return { waypoints, station: destination, horizontalIn };
+}
+
+export interface HoleChainFit {
+  openingId: string;
+  diameterIn: number;
+  reused: boolean;
+}
+
+/**
+ * Route a branch along a collinear run of existing joist holes, then turn 45°
+ * into the trunk. A hole is reused when the minimum-grade centerline already
+ * fits, and enlarged only up to the joist's depth and edge limits. A chain
+ * that cannot cover every crossed joist, or whose grade line leaves those
+ * limits, is refused. The caller must not fall through to a path outside the
+ * framed floor.
+ */
+export function planCollinearHoleBranch(site: Lane3Site, drop: PortPoint, trunk: PortPoint,
+  terminal: PortPoint, sizeIn: number): (JoistEscapePlan & { openings: HoleChainFit[] }) | undefined {
+  const layout = joistLayout(site, 0);
+  if (!layout) return undefined;
+  const od = pipeRadius(sizeIn) * 2;
+  const { spacing, run } = layout;
+  const towardTrunk = trunk[spacing] - drop[spacing];
+  if (Math.abs(towardTrunk) <= 1) return undefined;
+  const crossed = site.members.filter((member) => member.kind === "joist" && thinAxis(member) === spacing &&
+    ((member.box.min[spacing] > Math.min(drop[spacing], trunk[spacing]) + EPS &&
+      member.box.max[spacing] < Math.max(drop[spacing], trunk[spacing]) - EPS)));
+  if (!crossed.length) return undefined;
+  const clusters = new Map<string, typeof site.openings>();
+  for (const opening of site.openings) {
+    if (opening.status !== "existing" || opening.axis !== spacing) continue;
+    const member = crossed.find((joist) => joist.id === opening.memberId);
+    if (!member) continue;
+    const key = `${Math.round(opening.center[run])}:${Math.round(opening.center.y)}`;
+    const group = clusters.get(key) ?? [];
+    group.push(opening);
+    clusters.set(key, group);
+  }
+  let best: { openings: HoleChainFit[]; waypoints: PortPoint[]; station: PortPoint; horizontalIn: number } | undefined;
+  for (const group of clusters.values()) {
+    const byJoist = new Map<string, (typeof group)[number]>();
+    for (const opening of group) if (!byJoist.has(opening.memberId)) byJoist.set(opening.memberId, opening);
+    if (crossed.some((joist) => !byJoist.has(joist.id))) continue;
+    const ordered = [...byJoist.values()].sort((left, right) =>
+      Math.abs(left.center[spacing] - drop[spacing]) - Math.abs(right.center[spacing] - drop[spacing]));
+    const last = ordered[ordered.length - 1];
+    const holeRun = last.center[run];
+    const sign = Math.sign(trunk[run] - holeRun) || Math.sign(terminal[run] - holeRun) || 1;
+    const station: PortPoint = { ...trunk, [run]: holeRun + sign * Math.abs(trunk[spacing] - last.center[spacing]) };
+    if (!insideFramedRun(site, station) || !insideFramedRun(site, { ...drop, [run]: holeRun })) continue;
+    const approach = Math.abs(station[run] - holeRun);
+    const stationToTerminal = Math.hypot(terminal[spacing] - station[spacing], terminal[run] - station[run]);
+    const minimumStationY = terminal.y + stationToTerminal / 48;
+    const samples: Array<{ opening: (typeof ordered)[number]; rise: number; existing: number; enlarged: number }> = [];
+    let path = approach;
+    let possible = true;
+    for (let index = ordered.length - 1; index >= 0; index--) {
+      const opening = ordered[index];
+      const member = crossed.find((joist) => joist.id === opening.memberId)!;
+      const capacity = joistOpeningCapacity(member, opening, od);
+      if (capacity === undefined) { possible = false; break; }
+      samples.push({
+        opening, rise: path / 48,
+        existing: Math.max(0, opening.diameterIn / 2 - od / 2),
+        enlarged: capacity / 2 - od / 2,
+      });
+      if (index > 0) path += Math.abs(opening.center[spacing] - ordered[index - 1].center[spacing]);
+    }
+    if (!possible || !samples.length) continue;
+    let low = minimumStationY;
+    let high = Number.POSITIVE_INFINITY;
+    const fits: HoleChainFit[] = [];
+    for (const sample of samples) {
+      const window = sample.enlarged;
+      low = Math.max(low, sample.opening.center.y - window - sample.rise);
+      high = Math.min(high, sample.opening.center.y + window - sample.rise);
+    }
+    if (low > high + EPS) continue;
+    const stationY = low;
+    for (const sample of samples) {
+      const centerline = stationY + sample.rise;
+      const offset = Math.abs(centerline - sample.opening.center.y);
+      if (offset <= sample.existing + EPS) fits.push({ openingId: sample.opening.id, diameterIn: sample.opening.diameterIn, reused: true });
+      else fits.push({ openingId: sample.opening.id, diameterIn: joistOpeningCapacity(
+        crossed.find((joist) => joist.id === sample.opening.memberId)!, sample.opening, od)!, reused: false });
+    }
+    const landing: PortPoint = { ...drop, [run]: holeRun, y: drop.y };
+    const waypoints: PortPoint[] = [];
+    pushPoint(waypoints, { ...drop });
+    pushPoint(waypoints, landing);
+    for (const opening of ordered) {
+      const sample = samples.find((item) => item.opening.id === opening.id)!;
+      pushPoint(waypoints, { ...opening.center, y: stationY + sample.rise });
+    }
+    pushPoint(waypoints, { ...station, y: stationY });
+    let horizontalIn = 0;
+    for (let index = 1; index < waypoints.length; index++) {
+      horizontalIn += Math.hypot(waypoints[index].x - waypoints[index - 1].x, waypoints[index].z - waypoints[index - 1].z);
+    }
+    if (horizontalIn <= EPS) continue;
+    if (!best || fits.length > best.openings.length) {
+      best = { openings: fits, waypoints, station: { ...station, y: stationY }, horizontalIn };
+    }
+  }
+  return best;
+}
+
+function joistOpeningCapacity(member: Lane3Site["members"][number], opening: Lane3Site["openings"][number],
+  pipeOd: number): number | undefined {
+  const fromBottom = opening.center.y - member.box.min.y;
+  const fromTop = member.box.max.y - opening.center.y;
+  const edge = Math.min(fromBottom, fromTop) - 2;
+  if (edge <= pipeOd / 2) return undefined;
+  return legalOpeningDiameter(pipeOd, 0, Math.min(member.depthIn / 3, edge * 2));
 }
 
 /** Largest quarter-inch opening that contains the pipe and stays within an optional structural maximum. */

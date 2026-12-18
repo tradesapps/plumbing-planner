@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { weightSets } from "../src/cost";
 import { defaultConstraints } from "../src/job";
+import { branchNeedsJoistEscape, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
 import { searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
@@ -180,5 +182,45 @@ describe("lane3 phase 5 routing", () => {
     expect(checked.unsupportedRules).toEqual([]);
     expect(checked.needsReview.filter((finding) => finding.rule === "wet-vent air path")).toEqual([]);
     expect(checked.status === "screened" || checked.status === "needs_review").toBe(true);
+  });
+
+  it("keeps a wall drain at the fixture size and reports a positive cost that changes with the weights", () => {
+    const input = bayInput();
+    input.fixtures[0].sizeIn = 2;
+    const base = searchPortNetworks(input);
+    expect(base.status).toBe("feasible");
+    if (base.status !== "feasible") return;
+    const drains = base.route.pipes.filter((pipe) => pipe.id.includes("lav") &&
+      (pipe.service === "drain" || pipe.service === "wet-vent"));
+    expect(drains.length).toBeGreaterThan(0);
+    expect(drains.every((pipe) => pipe.sizeIn >= 2)).toBe(true);
+    expect(base.estimatedCost).toBeGreaterThan(0);
+    const wide = searchPortNetworks({ ...input, costWeights: weightSets()[4].weights });
+    expect(wide.status).toBe("feasible");
+    if (wide.status !== "feasible") return;
+    expect(wide.estimatedCost).toBeGreaterThan(0);
+    expect(wide.estimatedCost).not.toBe(base.estimatedCost);
+  });
+
+  it("reuses a collinear joist hole when the minimum-grade line fits and refuses a path past the joists", () => {
+    const constraints = defaultConstraints();
+    const site: Lane3Site = {
+      members: [
+        member("joist", "joist", { x: 15.25, y: -12, z: -1 }, { x: 16.75, y: 0, z: 40 }, 12),
+        member("joist-far", "joist", { x: 40, y: -12, z: -1 }, { x: 41.5, y: 0, z: 40 }, 12),
+        member("subfloor", "subfloor", { x: 0, y: -0.75, z: 0 }, { x: 48, y: 0, z: 36 }, 0.75),
+      ],
+      openings: [{ id: "hole", memberId: "joist", memberKind: "joist", memberIndex: 1,
+        center: { x: 16, y: -7.334, z: 0 }, diameterIn: 2.5, axis: "x", status: "existing" }],
+      fixtureOutlets: {}, washerBoxes: [], constraints, pipeClearanceIn: 0, holeClearanceIn: 0,
+    };
+    const threaded = planCollinearHoleBranch(site, { x: 24, y: -5, z: 0 }, { x: 0, y: -5, z: 0 }, { x: 0, y: -8, z: 0 }, 2);
+    expect(threaded?.openings).toEqual([{ openingId: "hole", diameterIn: 2.5, reused: true }]);
+    expect(threaded?.waypoints.every((point) => point.z <= 36)).toBe(true);
+    const drop = { x: 24, y: -5, z: 10 };
+    const trunk = { x: 0, y: -5, z: 10 };
+    const terminal = { x: 0, y: -8, z: 80 };
+    expect(branchNeedsJoistEscape(site, drop, trunk, 2)).toBe(true);
+    expect(planJoistBayEscape(site, drop, trunk, terminal, 2, 0, 0.25)).toBeUndefined();
   });
 });

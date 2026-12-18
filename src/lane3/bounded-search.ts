@@ -53,6 +53,12 @@ export interface BoundedSearchOracle<Route> {
   materializeAlternatives?(box: RangeBox, topology: SearchTopology): Route[];
   /** Run the independent checker on a concrete candidate. */
   verify(route: Route): VerificationResult;
+  /**
+   * When supplied, the search keeps every accepted route and returns the
+   * lowest cost instead of stopping at the first one. Costs must be comparable
+   * across the routes in this call.
+   */
+  cost?(route: Route): number;
 }
 
 export interface SearchStats {
@@ -267,6 +273,10 @@ export function searchBoundedRanges<Route>(
   });
   const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
   let coarseBoxesProcessed = 0;
+  let best: { topologyId: string; route: Route; verification: VerificationResult; cost: number } | undefined;
+  const feasibleBest = () => best
+    ? { status: "feasible" as const, topologyId: best.topologyId, route: best.route, verification: best.verification, stats }
+    : undefined;
 
   const visit = (topology: SearchTopology, box: RangeBox, refined: boolean): {
     accepted?: { route: Route; verification: VerificationResult };
@@ -289,7 +299,14 @@ export function searchBoundedRanges<Route>(
     for (const candidate of candidates) {
       stats.candidateRoutes++;
       const checked = oracle.verify(candidate);
-      if (checked.accepted) return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
+      if (checked.accepted) {
+        if (oracle.cost) {
+          const cost = oracle.cost(candidate);
+          if (!best || cost < best.cost) best = { topologyId: topology.id, route: candidate, verification: checked, cost };
+          continue;
+        }
+        return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
+      }
       stats.checkerRejected++;
       for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
       for (const reason of checked.unsupportedReasons ?? []) unsupportedRules.add(reason);
@@ -304,7 +321,7 @@ export function searchBoundedRanges<Route>(
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + refinementQueue.reduce(
           (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
-        return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+        return feasibleBest() ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
       const outcome = visit(topology, box, false);
       coarseBoxesProcessed++;
@@ -324,7 +341,7 @@ export function searchBoundedRanges<Route>(
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalRefinementPoints - refinementPointsProcessed;
-        return { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+        return feasibleBest() ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
       const outcome = visit(queued.topology, box, true);
       refinementPointsProcessed++;
@@ -334,6 +351,8 @@ export function searchBoundedRanges<Route>(
     }
   }
 
+  const chosen = feasibleBest();
+  if (chosen) return chosen;
   const allBlockingReasons = new Set([...blockingReasons, ...checkerReasons]);
   if (sawUnsupportedOnlyCandidate) {
     return { status: "unsupported", stats, unsupportedRules: [...unsupportedRules] };
