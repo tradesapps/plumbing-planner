@@ -786,8 +786,7 @@ function buildCandidate(
     terminals: { drainPortId: "main.terminal", airPortId: "stack.terminal", upstreamDrainPortId: "main.source" } };
 }
 
-function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number,
-  forcedLaneZ?: number): SearchTopology {
+function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number): SearchTopology {
   const holeGuides = (input.site?.openings ?? []).filter((opening) => opening.status === "existing" && opening.memberKind === "joist")
     .map((opening) => toLocalPoint(opening.center, input.frame));
   return {
@@ -795,11 +794,14 @@ function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateDa
     data: topology,
     dimensions: topology.junctionOrder.flatMap((id) => {
       const fixture = input.fixtures.find((entry) => entry.id === id)!;
-      const targetX = fixture.drainOutlet.x + Math.abs((forcedLaneZ ?? 0) - fixture.drainOutlet.z);
+      // Preserve the 45-degree branch approach from the fixture to the trunk
+      // lane. The fixture's across-lane displacement is paid in X, not by
+      // moving the trunk lane onto the joist-hole coordinate.
+      const targetX = fixture.drainOutlet.x + Math.abs(fixture.drainOutlet.z);
       const xRange = { min: targetX - tolerance, max: targetX + tolerance };
       const needsLateralOutletRoute = input.fixtures.some((entry) => entry.outlet === "floor");
       const baselineZ = needsLateralOutletRoute ? { min: -tolerance, max: tolerance } : { min: 0, max: 0 };
-      const zRange = forcedLaneZ === undefined ? baselineZ : { min: forcedLaneZ, max: forcedLaneZ };
+      const zRange = baselineZ;
       const gap = (range: { min: number; max: number }, value: number) =>
         range.max < value ? value - range.max : range.min > value ? range.min - value : 0;
       const nearestDx = gap(xRange, fixture.drainOutlet.x);
@@ -824,34 +826,6 @@ function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateDa
       ];
     }),
   };
-}
-
-/** Return the rotated-frame coordinate used to guide trunk lanes from joist holes. */
-export function holeGuidedLaneCoordinates(input: PortNetworkSearchInput): number[] {
-  return [...new Set((input.site?.openings ?? [])
-    .filter((opening) => opening.status === "existing" && opening.memberKind === "joist")
-    // The search lane is measured along local Z, perpendicular to the trunk.
-    // In a rotated project frame, the useful across-trunk position is the
-    // opening's local X coordinate; local Z follows the world axis across
-    // joist centers and can pin the trunk directly onto a joist.
-    .map((opening) => toLocalPoint(opening.center, input.frame).x))];
-}
-
-/** Try a straight trunk lane through each recorded joist-hole station before the free lane. */
-function addHoleGuidedTopologies(topologies: SearchTopology[], input: PortNetworkSearchInput,
-  tolerance: number): SearchTopology[] {
-  const holeLanes = holeGuidedLaneCoordinates(input);
-  if (!holeLanes.length) return topologies;
-  const result: SearchTopology[] = [];
-  for (const topology of topologies) {
-    const data = topologyData(topology);
-    if (data) for (const laneZ of holeLanes) {
-      result.push({ ...makeSearchTopology(input, data, tolerance, laneZ),
-        id: `${topology.id}@hole-z-${laneZ.toFixed(3)}` });
-    }
-    result.push(topology);
-  }
-  return result;
 }
 
 interface PointBounds { min: PortPoint; max: PortPoint }
@@ -1073,7 +1047,28 @@ function holeThreadingVariants(network: PortNetwork, site: Lane3Site | undefined
   return variants;
 }
 
-function proveWholeBoxFramingImpossible(box: RangeBox, topology: SearchTopology, input: PortNetworkSearchInput): string | undefined {
+function tierCanAddressMember(member: Lane3Site["members"][number], site: Lane3Site, tier: 0 | 1 | 2): boolean {
+  if (tier === 0) return false;
+  const axes = ["x", "y", "z"] as const;
+  const extents = axes.map((axis) => member.box.max[axis] - member.box.min[axis]);
+  const crossingAxis = axes.reduce((best, axis) => extents[axes.indexOf(best)] <= extents[axes.indexOf(axis)] ? best : axis);
+  // A Tier 1 enlargement can use any recorded existing opening on this
+  // crossing axis; keep the proof conservative even if that opening later
+  // proves structurally too small to enlarge.
+  if (site.openings.some((opening) => opening.status === "existing" && opening.memberId === member.id &&
+      opening.axis === crossingAxis)) return true;
+  if (tier === 1 && member.kind === "stud" && site.constraints.allowStudPenetrations) return true;
+  if (tier === 1 && member.kind === "plate" && member.id === "plate-bottom" &&
+      site.constraints.allowStudPenetrations) return true;
+  if (tier === 1 && member.kind === "subfloor" &&
+      Object.values(site.fixtureOutlets).some((outlet) => outlet === "wall")) return true;
+  if (tier === 2 && member.kind === "joist" && site.constraints.allowJoistPenetrations) return true;
+  // Blocking trimming and bump-outs are not yet generated as modifications.
+  return false;
+}
+
+function proveWholeBoxFramingImpossible(box: RangeBox, topology: SearchTopology, input: PortNetworkSearchInput,
+  tier: 0 | 1 | 2): string | undefined {
   const site = input.site;
   const data = topologyData(topology);
   if (!site || !data) return undefined;
@@ -1109,6 +1104,7 @@ function proveWholeBoxFramingImpossible(box: RangeBox, topology: SearchTopology,
   }
   for (const segment of [...branchEndpoints, ...trunkEndpoints]) {
     for (const member of site.members) {
+      if (tierCanAddressMember(member, site, tier)) continue;
       if (boxForcesFramingCollision(segment.a, segment.b, segment.size, member, site)) {
         return `${segment.label} crosses ${member.kind} ${member.id} outside every existing opening.`;
       }
@@ -1118,8 +1114,8 @@ function proveWholeBoxFramingImpossible(box: RangeBox, topology: SearchTopology,
 }
 
 function proveCandidateBoxImpossible(box: RangeBox, topology: SearchTopology, input: PortNetworkSearchInput,
-  strictFraming = true): string | undefined {
-  const framingProof = strictFraming ? proveWholeBoxFramingImpossible(box, topology, input) : undefined;
+  tier: 0 | 1 | 2): string | undefined {
+  const framingProof = proveWholeBoxFramingImpossible(box, topology, input, tier);
   if (framingProof) return framingProof;
   const data = topologyData(topology);
   if (!data) return "Topology data is missing.";
@@ -1185,8 +1181,12 @@ function proveCandidateBoxImpossible(box: RangeBox, topology: SearchTopology, in
 export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSearchResult {
   const enumeration = enumerateSharedSegmentTopologies(input.fixtures, input.maxTopologies);
   const stationTolerance = input.stationToleranceIn ?? input.coarseStepIn / 2;
-  const topologies = addHoleGuidedTopologies(
-    enumeration.topologies.map((topology) => makeSearchTopology(input, topology, stationTolerance)), input, stationTolerance);
+  // Hole centers remain candidate points for branch and trunk stations inside
+  // each topology. Do not turn their local-X (along-trunk) coordinate into a
+  // forced local-Z trunk lane: in rotated frames that can place the whole
+  // header on a joist centerline. `holeThreadingVariants` routes concrete
+  // branches through openings after the station geometry is selected.
+  const topologies = enumeration.topologies.map((topology) => makeSearchTopology(input, topology, stationTolerance));
   const fixtureById = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const alignmentScore = (topology: SearchTopology): number => {
     const data = topologyData(topology);
@@ -1240,7 +1240,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     BoundedSearchResult<PortNetwork> => searchBoundedRanges(topologies, {
     coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: input.maxBoxes,
   }, {
-    proveImpossible: (box, topology) => proveCandidateBoxImpossible(box, topology, input, tier === 0),
+    proveImpossible: (box, topology) => proveCandidateBoxImpossible(box, topology, input, tier),
     materialize: materializeCandidate,
     materializeAlternatives: (box, topology) => {
       const candidate = materializeCandidate(box, topology);

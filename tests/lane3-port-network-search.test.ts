@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
-import { estimatePortNetworkCost, holeGuidedLaneCoordinates, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { estimatePortNetworkCost, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -385,17 +385,25 @@ describe("lane3 generic shared-segment search", () => {
     expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "diagonal-hole"))).toBe(true);
   });
 
-  it("derives hole-guided trunk lanes from the across-trunk axis in a rotated frame", () => {
+  it("does not turn rotated-frame hole coordinates into a forced trunk lane", () => {
     const input = twoDryInput();
     input.frame = { origin: { x: 54, z: 72 }, axis: { x: 0, z: 1 } };
     input.site = {
-      members: [],
+      members: [{ id: "joist-1", kind: "joist", label: "Joist across trunk frame", box: {
+        min: { x: 10.25, y: -10, z: 0 }, max: { x: 11.75, y: 0, z: 144 },
+      }, engineered: false, bearing: false, depthIn: 10, thicknessIn: 1.5 }],
       openings: [59, 75, 91, 107].map((x, index) => ({ id: `hole-${index + 1}`, memberId: `joist-${index + 1}`,
         memberKind: "joist" as const, memberIndex: index + 1, center: { x, y: 0, z: 30 }, diameterIn: 2.5,
         axis: "x" as const, status: "existing" as const })),
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
-    expect(holeGuidedLaneCoordinates(input)).toEqual([-42]);
+    const result = searchPortNetworks(input);
+    assertAccepted(result);
+    expect(result.route.pipes.some((pipe) => pipe.id.startsWith("main."))).toBe(true);
+    const ports = new Map(result.route.ports.map((port) => [port.id, port]));
+    const trunkPorts = result.route.pipes.filter((pipe) => pipe.id.startsWith("main."))
+      .flatMap((pipe) => [ports.get(pipe.fromPortId)!, ports.get(pipe.toPortId)!]);
+    expect(trunkPorts.every((port) => port.point.x > 11.75 || port.point.x < 10.25)).toBe(true);
   });
 
   it("does not prune a legal world-frame route using a local main-terminal coordinate", () => {
