@@ -481,22 +481,29 @@ export function checkPortNetwork(network: PortNetwork): PortNetworkCheck {
     let ventForAnotherFixture = false;
     for (const ventFixture of network.fixtures) {
       if (!ventFixture || ventFixture.ventMode !== "wet" || !ports.has(ventFixture.airPortId)) continue;
-      if (!connected(drainGraph, root(ventFixture.airPortId), upstream) ||
-          !connected(drainGraph, downstream, declaredDrainTerminal)) continue;
+      const wetJoin = drainJoinForFixture(ventFixture);
       const otherFixtureUsesSegment = network.fixtures.some((drainFixture) =>
         !!drainFixture && drainFixture.id !== ventFixture.id && ports.has(drainFixture.drainPortId) &&
         connected(drainGraph, root(drainFixture.drainPortId), upstream));
       if (!otherFixtureUsesSegment) continue;
-      // A downstream dry-vented fixture terminates the shared wet-vent
-      // portion at its wye. Pipes after that fixture's own merge are ordinary
-      // drainage even though the upstream wet fixture and other flows still
-      // reach them.
-      const wetJoin = drainJoinForFixture(ventFixture);
-      const downstreamDryJoin = network.fixtures
-        .filter((fixture) => fixture && fixture.id !== ventFixture.id && fixture.ventMode === "dry" && ports.has(fixture.drainPortId))
-        .map(drainJoinForFixture)
-        .find((join) => !!join && !!wetJoin && connected(drainGraph, wetJoin, join) && connected(drainGraph, join, upstream));
-      if (downstreamDryJoin) continue;
+      const reachesTerminal = connected(drainGraph, downstream, declaredDrainTerminal);
+      const legacyDownstreamMatch = connected(drainGraph, root(ventFixture.airPortId), upstream) && reachesTerminal;
+      // The wet segment also includes drainage between an upstream dry
+      // fixture's vent takeoff and the downstream wet fixture's wye. This
+      // directed check walks from that segment toward the wet join, instead of
+      // trying to walk backward from the wet fixture's drain branch.
+      const pipe = network.pipes.find((item) => item.id === pipeId);
+      const wetFixtureAirJoinsWye = !!wetJoin && connected(drainGraph, root(ventFixture.airPortId), wetJoin);
+      const upstreamSharedMatch = pipe?.service === "wet-vent" && wetFixtureAirJoinsWye &&
+        !!wetJoin && connected(drainGraph, downstream, wetJoin) && reachesTerminal;
+      if (!legacyDownstreamMatch && !upstreamSharedMatch) continue;
+      if (legacyDownstreamMatch && wetJoin) {
+        const downstreamDryJoin = network.fixtures
+          .filter((fixture) => fixture && fixture.id !== ventFixture.id && fixture.ventMode === "dry" && ports.has(fixture.drainPortId))
+          .map(drainJoinForFixture)
+          .find((join) => !!join && connected(drainGraph, wetJoin, join) && connected(drainGraph, join, upstream));
+        if (downstreamDryJoin) continue;
+      }
       wetVentedFixtureIds.add(ventFixture.id);
       ventForAnotherFixture = true;
     }

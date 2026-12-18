@@ -33,6 +33,8 @@ export interface VerificationResult {
   /** Checker outcome for an accepted route; needs_review is preserved. */
   status?: "screened" | "needs_review";
   reasons?: string[];
+  /** Rules the checker cannot determine, separate from hard violations. */
+  unsupportedReasons?: string[];
   warnings?: string[];
 }
 
@@ -62,6 +64,8 @@ export type BoundedSearchResult<Route> =
   | { status: "feasible"; topologyId: string; route: Route; verification: VerificationResult; stats: SearchStats }
   /** No route in the declared candidate model at the stated point resolution. */
   | { status: "infeasible"; stats: SearchStats; resolutionIn: number; blockingReasons: string[] }
+  /** Candidate geometry passed hard checks, but only unsupported rules blocked acceptance. */
+  | { status: "unsupported"; stats: SearchStats; unsupportedRules: string[] }
   /** Reserved for future modes that cannot exhaustively evaluate their final domain. */
   | { status: "unresolved"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] }
   /** In the coarse phase this is a lower bound; in the point phase it is exact. */
@@ -213,6 +217,8 @@ export function searchBoundedRanges<Route>(
   };
   const blockingReasons = new Set<string>();
   const checkerReasons = new Set<string>();
+  const unsupportedRules = new Set<string>();
+  let sawUnsupportedOnlyCandidate = false;
   let unresolvedBoxes = 0;
   const refinementQueue: Array<{ topology: SearchTopology; dimensions: SearchDimension[]; box: RangeBox }> = [];
   const prepared = topologies.map((topology) => {
@@ -264,6 +270,8 @@ export function searchBoundedRanges<Route>(
       if (checked.accepted) return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
       stats.checkerRejected++;
       for (const reason of checked.reasons ?? []) checkerReasons.add(reason);
+      for (const reason of checked.unsupportedReasons ?? []) unsupportedRules.add(reason);
+      if (!(checked.reasons?.length) && !!checked.unsupportedReasons?.length) sawUnsupportedOnlyCandidate = true;
     }
     // The point has been exhaustively attempted at the declared final resolution.
     return { provenImpossible: false };
@@ -305,6 +313,9 @@ export function searchBoundedRanges<Route>(
   }
 
   const allBlockingReasons = new Set([...blockingReasons, ...checkerReasons]);
+  if (sawUnsupportedOnlyCandidate) {
+    return { status: "unsupported", stats, unsupportedRules: [...unsupportedRules] };
+  }
   if (!allBlockingReasons.size) allBlockingReasons.add(`No route was found at the exhaustive ${plan.finalStepIn}-inch coordinate resolution in the declared candidate model.`);
   return { status: "infeasible", stats, resolutionIn: plan.finalStepIn, blockingReasons: [...allBlockingReasons] };
 }
