@@ -7,6 +7,8 @@ export interface SearchDimension {
   id: string;
   phase: SearchPhase;
   ranges: Interval[];
+  /** Geometry-critical candidate coordinates, such as measured hole centers. */
+  candidatePoints?: number[];
 }
 
 export type RangeBox = Record<string, Interval>;
@@ -47,6 +49,8 @@ export interface BoundedSearchOracle<Route> {
    * model; for a coarse box, null means only that its midpoint yielded none.
    */
   materialize(box: RangeBox, topology: SearchTopology): Route | null;
+  /** Optional ordered variants for the same geometry point, such as priced physical changes. */
+  materializeAlternatives?(box: RangeBox, topology: SearchTopology): Route[];
   /** Run the independent checker on a concrete candidate. */
   verify(route: Route): VerificationResult;
 }
@@ -81,7 +85,11 @@ function orderedDimensions(dimensions: SearchDimension[]): SearchDimension[] {
     ids.add(dimension.id);
     const normalized = intervalUnion(dimension.ranges);
     if (!normalized.length) throw new Error(`Search dimension ${dimension.id} has no feasible range`);
-    normalizedDimensions.push({ ...dimension, ranges: normalized });
+    if (dimension.candidatePoints?.some((value) => !Number.isFinite(value))) {
+      throw new Error(`Search dimension ${dimension.id} has a non-finite candidate point`);
+    }
+    normalizedDimensions.push({ ...dimension, ranges: normalized,
+      ...(dimension.candidatePoints ? { candidatePoints: [...new Set(dimension.candidatePoints)] } : {}) });
   }
   return normalizedDimensions.sort((a, b) => {
     if (a.phase !== b.phase) return a.phase === "backbone" ? -1 : 1;
@@ -114,6 +122,16 @@ function *valuesForDimension(
   cell: Interval,
   step: number,
 ): Generator<number> {
+  const emitted = new Set<number>();
+  for (const value of dimension.candidatePoints ?? []) {
+    const range = dimension.ranges.find((candidate) => value >= candidate.min - EPS && value <= candidate.max + EPS);
+    if (!range || value < cell.min - EPS || value > cell.max + EPS) continue;
+    if (Math.abs(value - cell.max) <= EPS && cell.max < range.max - EPS) continue;
+    const normalized = Number(value.toFixed(9));
+    if (emitted.has(normalized)) continue;
+    emitted.add(normalized);
+    yield normalized;
+  }
   for (const range of dimension.ranges) {
     const emit = function *(value: number): Generator<number> {
       if (value < cell.min - EPS || value > cell.max + EPS) return;
@@ -121,6 +139,8 @@ function *valuesForDimension(
       // on its right so each final-grid point belongs to exactly one cell.
       if (Math.abs(value - cell.max) <= EPS && cell.max < range.max - EPS) return;
       const normalized = Number(value.toFixed(9));
+      if (emitted.has(normalized)) return;
+      emitted.add(normalized);
       yield normalized;
     };
     yield* emit(range.min);
@@ -263,8 +283,10 @@ export function searchBoundedRanges<Route>(
       return { provenImpossible: true };
     }
 
-    const candidate = oracle.materialize(box, topology);
-    if (candidate !== null) {
+    const candidates = oracle.materializeAlternatives
+      ? oracle.materializeAlternatives(box, topology)
+      : [oracle.materialize(box, topology)].filter((candidate): candidate is Route => candidate !== null);
+    for (const candidate of candidates) {
       stats.candidateRoutes++;
       const checked = oracle.verify(candidate);
       if (checked.accepted) return { accepted: { route: candidate, verification: checked }, provenImpossible: false };

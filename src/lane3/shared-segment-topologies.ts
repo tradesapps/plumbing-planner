@@ -3,6 +3,7 @@ export type SharedVentMode = "dry" | "wet";
 export interface SharedFixtureInput {
   id: string;
   kind: "lavatory" | "water-closet" | "shower" | "clothes-washer";
+  outlet?: "wall" | "floor";
   drainOutlet: { x: number; y: number; z: number };
   floodRimElevationIn: number;
   sizeIn?: number;

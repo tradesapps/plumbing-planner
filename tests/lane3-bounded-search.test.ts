@@ -154,6 +154,35 @@ describe("lane3 bounded range search", () => {
     }
   });
 
+  it("sweeps a measured hole-center candidate point even when it is off the quarter-inch grid", () => {
+    const result = searchBoundedRanges([{
+      id: "hole-guided",
+      dimensions: [{ id: "station", phase: "backbone", ranges: [{ min: 0, max: 1 }], candidatePoints: [0.37] }],
+    }], plan, {
+      proveImpossible: () => undefined,
+      materialize: (box) => box.station.min === 0.37 ? { station: 0.37 } : null,
+      verify: () => ({ accepted: true }),
+    });
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") expect(result.route.station).toBe(0.37);
+  });
+
+  it("checks ordered materialization alternatives at one geometry point", () => {
+    const result = searchBoundedRanges([{
+      id: "mod-variants",
+      dimensions: [{ id: "station", phase: "backbone", ranges: [{ min: 0, max: 0 }] }],
+    }], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 10 }, {
+      proveImpossible: () => undefined,
+      materialize: () => null,
+      materializeAlternatives: () => [{ change: "rejected" }, { change: "accepted" }],
+      verify: (route) => ({ accepted: route.change === "accepted", reasons: [route.change] }),
+    });
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") expect(result.route.change).toBe("accepted");
+    expect(result.stats.candidateRoutes).toBe(2);
+    expect(result.stats.checkerRejected).toBe(1);
+  });
+
   it("returns budget_exhausted when the cap trips during the final point sweep", () => {
     const result = searchBoundedRanges(topologies, { ...plan, maxBoxes: 2 }, {
       proveImpossible: () => undefined,
