@@ -61,14 +61,17 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(result.status, name).toBe("unresolved");
       expect(result.topologyEnumerationStatus, name).toBe("incomplete");
       expect(result.enumeratedTopologies, name).toBeGreaterThan(0);
+      expect(result.exploratory, name).toBe(false);
+      expect(result.searchTier, name).toBe(0);
+      expect(result.tierSearchStats?.map((entry) => entry.tier), name).toEqual([0]);
+      expect(result.tierSearchStats?.some((entry) => entry.stage === "single-change" || entry.stage === "two-change" ||
+        entry.stage === "bundled-tier1" || entry.stage === "joist-bore"), name).toBe(false);
       expect(result.tierSearchStats?.every((entry) => entry.status !== "infeasible"), name).toBe(true);
-      const bundle = result.tierSearchStats?.find((entry) => entry.stage === "bundled-tier1");
-      expect(bundle?.openingCount, name).toBeGreaterThan(2);
       if (result.status !== "unresolved") return result;
       expect(result.checkerReasons.some((reason) => reason.includes("not an exhaustive proof") ||
         reason.includes("not constructed")), name).toBe(true);
       const reasons = result.tierSearchStats?.flatMap((entry) => entry.blockingReasons ?? []) ?? [];
-      expect(reasons.some((reason) => reason.includes("stud hole diameter") && reason.includes("fixture-1")), name).toBe(true);
+      expect(reasons.some((reason) => reason.includes("fixture-1")), name).toBe(true);
       expect(reasons.some((reason) => reason.includes("joist")), name).toBe(true);
       if (result.status === "unresolved") {
         expect("estimatedCost" in result).toBe(false);

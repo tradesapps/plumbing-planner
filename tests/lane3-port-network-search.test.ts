@@ -717,6 +717,8 @@ describe("lane3 generic shared-segment search", () => {
     expect(cutoff.status).toBe("budget_exhausted");
     expect(cutoff.stats.boxesExamined).toBe(1);
     expect(cutoff.tierSearchStats?.map((entry) => entry.tier)).toEqual([0]);
+    expect(cutoff.searchTier).toBe(0);
+    expect(cutoff.tierSearchStats?.some((entry) => entry.tier > 0 || entry.stage === "joist-bore")).toBe(false);
 
     const topologyCutoff = twoDryInput();
     topologyCutoff.fixtures.reverse();

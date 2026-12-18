@@ -50,6 +50,9 @@ function bayInput(): PortNetworkSearchInput {
     maxBoxes: 200,
     coarseStepIn: 12,
     stationToleranceIn: 0,
+    // Tier 0 cannot price the plate and subfloor bores, and that single station
+    // is not an infeasibility proof. Exploration is requested explicitly.
+    exploreAfterUnresolved: true,
     site,
   };
 }
@@ -58,6 +61,9 @@ describe("lane3 phase 5 routing", () => {
   it("keeps wall drops in joist bays when unrelated plate and floor openings exist", () => {
     const result = searchPortNetworks(bayInput());
     expect(result.status, JSON.stringify(result.tierSearchStats)).toBe("feasible");
+    expect(result.exploratory).toBe(true);
+    expect(result.tierSearchStats?.[0].status).toBe("unresolved");
+    expect(result.tierSearchStats?.some((entry) => entry.exploratory)).toBe(true);
     if (result.status !== "feasible") return;
     const ports = new Map(result.route.ports.map((port) => [port.id, port]));
     const drop = result.route.pipes.find((pipe) => pipe.id === "drop.lav")!;

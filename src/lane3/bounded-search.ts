@@ -71,7 +71,11 @@ export interface SearchStats {
 }
 
 export type BoundedSearchResult<Route> =
-  | { status: "feasible"; topologyId: string; route: Route; verification: VerificationResult; stats: SearchStats }
+  | { status: "feasible"; topologyId: string; route: Route; verification: VerificationResult; stats: SearchStats;
+      /** False when a cost comparison stopped at maxBoxes with an incumbent still in hand. */
+      optimizationComplete: boolean;
+      /** Boxes not compared after the incumbent was kept. Present only when optimization stopped early. */
+      unresolvedBoxes?: number }
   /** No route in the declared candidate model at the stated point resolution. */
   | { status: "infeasible"; stats: SearchStats; resolutionIn: number; blockingReasons: string[] }
   /** Candidate geometry passed hard checks, but only unsupported rules blocked acceptance. */
@@ -274,8 +278,9 @@ export function searchBoundedRanges<Route>(
   const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
   let coarseBoxesProcessed = 0;
   let best: { topologyId: string; route: Route; verification: VerificationResult; cost: number } | undefined;
-  const feasibleBest = () => best
-    ? { status: "feasible" as const, topologyId: best.topologyId, route: best.route, verification: best.verification, stats }
+  const feasibleBest = (optimizationComplete: boolean, unresolved = 0) => best
+    ? { status: "feasible" as const, topologyId: best.topologyId, route: best.route, verification: best.verification, stats,
+        optimizationComplete, ...(optimizationComplete ? {} : { unresolvedBoxes: unresolved }) }
     : undefined;
 
   const visit = (topology: SearchTopology, box: RangeBox, refined: boolean): {
@@ -321,12 +326,12 @@ export function searchBoundedRanges<Route>(
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + refinementQueue.reduce(
           (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
-        return feasibleBest() ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+        return feasibleBest(false, unresolvedBoxes) ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
       const outcome = visit(topology, box, false);
       coarseBoxesProcessed++;
       if (outcome.accepted) {
-        return { status: "feasible", topologyId: topology.id, ...outcome.accepted, stats };
+        return { status: "feasible", topologyId: topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }
       if (!outcome.provenImpossible && Object.values(box).some((cell) => cell.max - cell.min > EPS)) {
         refinementQueue.push({ topology, dimensions, box });
@@ -341,17 +346,17 @@ export function searchBoundedRanges<Route>(
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalRefinementPoints - refinementPointsProcessed;
-        return feasibleBest() ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
+        return feasibleBest(false, unresolvedBoxes) ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
       const outcome = visit(queued.topology, box, true);
       refinementPointsProcessed++;
       if (outcome.accepted) {
-        return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats };
+        return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }
     }
   }
 
-  const chosen = feasibleBest();
+  const chosen = feasibleBest(true);
   if (chosen) return chosen;
   const allBlockingReasons = new Set([...blockingReasons, ...checkerReasons]);
   if (sawUnsupportedOnlyCandidate) {

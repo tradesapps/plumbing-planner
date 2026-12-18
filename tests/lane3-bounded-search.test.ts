@@ -557,8 +557,30 @@ describe("lane3 bounded range search", () => {
     if (first.status === "feasible") expect(first.route.id).toBe("expensive");
     const ranked = searchBoundedRanges(priced, plan, { ...oracle, cost: (route) => route.id === "cheap" ? 3 : 9 });
     expect(ranked.status).toBe("feasible");
-    if (ranked.status === "feasible") expect(ranked.route.id).toBe("cheap");
+    if (ranked.status === "feasible") {
+      expect(ranked.route.id).toBe("cheap");
+      expect(ranked.optimizationComplete).toBe(true);
+    }
     expect(ranked.stats.boxesExamined).toBe(2);
+  });
+
+  it("keeps a feasible incumbent when the box budget cuts off a cheaper route", () => {
+    const priced: SearchTopology[] = [
+      { id: "expensive", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 0 }] }] },
+      { id: "cheap", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 1, max: 1 }] }] },
+    ];
+    const result = searchBoundedRanges(priced, { ...plan, maxBoxes: 1 }, {
+      proveImpossible: () => undefined,
+      materialize: (_box, topology) => ({ id: topology.id }),
+      verify: () => ({ accepted: true }),
+      cost: (route) => route.id === "cheap" ? 1 : 20,
+    });
+    expect(result.status).toBe("feasible");
+    if (result.status !== "feasible") return;
+    expect(result.route.id).toBe("expensive");
+    expect(result.optimizationComplete).toBe(false);
+    expect(result.unresolvedBoxes).toBeGreaterThan(0);
+    expect(result.stats.boxesExamined).toBe(1);
   });
 
   it("rejects an empty search domain instead of calling it infeasible without evidence", () => {

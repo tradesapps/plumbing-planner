@@ -27,6 +27,11 @@ export interface PortNetworkSearchInput {
   frame?: { origin: { x: number; z: number }; axis: { x: number; z: number } };
   /** Lane scoring weights. The search returns the lowest positive cost among accepted routes. */
   costWeights?: CostWeights;
+  /**
+   * Continue after an unresolved tier. The result is labeled exploratory and is
+   * not a minimum-change proof. A budget cutoff still stops.
+   */
+  exploreAfterUnresolved?: boolean;
 }
 
 export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
@@ -34,9 +39,11 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   topologyEnumerationStatus: "complete" | "budget_exhausted" | "incomplete";
   estimatedCost?: number;
   searchTier?: 0 | 1 | 2;
+  /** True when a later tier ran after an unresolved tier. That route is not a minimum-change result. */
+  exploratory: boolean;
   tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore";
     status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"];
-    blockingReasons?: string[]; openingCount?: number }>;
+    blockingReasons?: string[]; openingCount?: number; exploratory?: boolean }>;
 };
 
 type CandidateData = SharedSegmentTopology;
@@ -1920,7 +1927,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   if (!topologies.length) {
     const capped = enumeration.status === "budget_exhausted";
     return { status: capped ? "budget_exhausted" : "unresolved", enumeratedTopologies: 0,
-      topologyEnumerationStatus: enumerationStatus,
+      topologyEnumerationStatus: enumerationStatus, exploratory: false,
       stats: emptyStats, unresolvedBoxes: Math.max(1, enumeration.topologies.length),
       checkerReasons: [enumeration.topologies.length
         ? `${enumeration.topologies.length} topologies were enumerated and none could be constructed. That is not an infeasibility proof.`
@@ -1996,8 +2003,19 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     },
     verify,
   }));
-  const advance = (result: BoundedSearchResult<PortNetwork>): boolean =>
-    result.status === "unresolved" || (result.status === "infeasible" && enumeration.status === "complete" && skippedTopologies === 0);
+  // An unresolved or budget-capped tier is not a proof that the next tier is
+  // the minimum change. Only a complete infeasible result escalates. An
+  // explicit request may continue past unresolved, and those later tiers are
+  // labeled exploratory.
+  let exploratory = false;
+  const advance = (result: BoundedSearchResult<PortNetwork>): boolean => {
+    if (result.status === "infeasible" && enumeration.status === "complete" && skippedTopologies === 0) return true;
+    if (input.exploreAfterUnresolved && result.status === "unresolved") {
+      exploratory = true;
+      return true;
+    }
+    return false;
+  };
   const toBudgetExhausted = (result: BoundedSearchResult<PortNetwork>) => ({
     status: "budget_exhausted" as const,
     stats: result.stats,
@@ -2014,6 +2032,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       ...(finalResult.status === "feasible" ? { estimatedCost: estimatePortNetworkCost(finalResult.route, weights) } : {}),
       enumeratedTopologies: topologies.length,
       topologyEnumerationStatus: enumerationStatus,
+      exploratory,
       searchTier: tier,
       tierSearchStats: [...tierSearchStats],
     } as PortNetworkSearchResult;
@@ -2022,6 +2041,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore") => {
     tierSearchStats.push({ tier, ...(stage ? { stage } : {}), status: result.status, stats: result.stats,
       blockingReasons: reasonsForTier(result),
+      ...(exploratory ? { exploratory: true } : {}),
       ...(stage === "bundled-tier1" && bundleOpeningCount > 0 ? { openingCount: bundleOpeningCount } : {}) });
   };
 
