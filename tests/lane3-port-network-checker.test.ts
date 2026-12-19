@@ -629,6 +629,30 @@ describe("lane3 independent port-network checker", () => {
       .toBe(true);
   });
 
+  it("checks a vanity outlet move against its declared allowance and priced endpoints", () => {
+    const network = dryVentNetwork();
+    const fixture = network.fixtures[0];
+    fixture.flexIn = 3;
+    fixture.originalDrainPoint = { x: 0, y: 10.5, z: 0 };
+    for (const portId of ["lav.out", "lav-drain.from"]) {
+      network.ports.find((item) => item.id === portId)!.point.x = 2;
+    }
+    network.modifications = [{ id: "move-vanity", kind: "move-outlet", tier: 1, amountIn: 2, cost: 450,
+      fixtureId: "lav", from: { x: 0, y: 10.5, z: 0 }, to: { x: 2, y: 10.5, z: 0 } }];
+    const site = crossingSite("stud");
+    site.members = [];
+    site.openings = [];
+    site.fixtureOutletPoints = { lav: { x: 0, y: 10.5, z: 0 } };
+    site.fixtureFlexIn = { lav: 3 };
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "outlet movement")).toBe(false);
+
+    network.modifications[0].amountIn = 4;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "outlet movement")).toBe(true);
+    network.modifications[0].amountIn = 2;
+    fixture.originalDrainPoint = { x: -1, y: 10.5, z: 0 };
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "outlet movement")).toBe(true);
+  });
+
   it("checks physical stud-sister geometry and the bore through both members", () => {
     const site = crossingSite("stud");
     site.wallAlong = "x";

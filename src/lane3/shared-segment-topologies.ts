@@ -4,6 +4,10 @@ export interface SharedFixtureInput {
   id: string;
   kind: "lavatory" | "water-closet" | "shower" | "clothes-washer";
   outlet?: "wall" | "floor";
+  /** Maximum outlet movement allowed by the authored fixture/job input. */
+  flexIn?: number;
+  /** Original outlet point when this candidate evaluates a priced move. */
+  originalDrainOutlet?: { x: number; y: number; z: number };
   /** Authored fixture plan point, retained separately from a wall outlet anchor. */
   planPosition?: { x: number; y: number; z: number };
   drainOutlet: { x: number; y: number; z: number };

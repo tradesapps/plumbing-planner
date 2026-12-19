@@ -16,6 +16,7 @@ describe("lane3 JobInput adapter", () => {
     ]);
     expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-2")?.outlet).toBe("floor");
     expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-1")?.outlet).toBe("wall");
+    expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-1")?.flexIn).toBe(3);
     const washer = adapted.input.fixtures.find((fixture) => fixture.id === "fixture-3")!;
     expect(washer.planPosition).toBeDefined();
     expect(Math.hypot(washer.planPosition!.x - washer.drainOutlet.x,

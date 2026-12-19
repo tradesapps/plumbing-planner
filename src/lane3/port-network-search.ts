@@ -55,6 +55,7 @@ export interface SearchBlocker {
   memberId?: string;
   fixtureIds: string[];
   affectedObjects: string[];
+  resolutionOptions?: string[];
 }
 
 type CandidateData = SharedSegmentTopology;
@@ -131,6 +132,11 @@ function worldNetwork(network: PortNetwork, frame: PortNetworkSearchInput["frame
     pipes: network.pipes.map((pipe) => ({ ...pipe,
       penetrations: pipe.penetrations?.map((penetration) => ({ ...penetration })),
     })),
+    fixtures: network.fixtures.map((fixture) => ({ ...fixture,
+      ...(fixture.originalDrainPoint ? { originalDrainPoint: toWorldPoint(fixture.originalDrainPoint, frame) } : {}) })),
+    modifications: network.modifications?.map((modification) => ({ ...modification,
+      ...(modification.from ? { from: toWorldPoint(modification.from, frame) } : {}),
+      ...(modification.to ? { to: toWorldPoint(modification.to, frame) } : {}) })),
   };
 }
 
@@ -733,6 +739,13 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
 function twoModificationVariants(base: PortNetwork, site: Lane3Site | undefined,
   weights: CostWeights): PortNetwork[] {
   if (!site) return [];
+  const existingChanges = base.modifications ?? [];
+  if (existingChanges.length === 1 && existingChanges[0].kind === "move-outlet") {
+    return proposedOpeningVariants(base, site, 1, weights)
+      .filter((candidate) => (candidate.modifications?.length ?? 0) === 2)
+      .sort((left, right) => (left.modifications ?? []).reduce((sum, item) => sum + item.cost, 0) -
+        (right.modifications ?? []).reduce((sum, item) => sum + item.cost, 0));
+  }
   const singleChanges = proposedOpeningVariants(base, site, 1, weights)
     .filter((candidate) => (candidate.modifications?.length ?? 0) === 1);
   const baseModificationIds = new Set((base.modifications ?? []).map((item) => item.id));
@@ -1278,7 +1291,9 @@ function buildCandidate(
       connect(armEnd, branchPort);
     }
     networkFixtures.push({ id, type: fixture.kind, kind: fixture.kind, drainPortId: outlet.id, airPortId,
-      ventMode: mode, floodRimElevationIn: fixture.floodRimElevationIn });
+      ventMode: mode, floodRimElevationIn: fixture.floodRimElevationIn,
+      ...(fixture.flexIn !== undefined ? { flexIn: fixture.flexIn } : {}),
+      ...(fixture.originalDrainOutlet ? { originalDrainPoint: fixture.originalDrainOutlet } : {}) });
   }
 
   const firstId = topology.junctionOrder[0];
@@ -1624,7 +1639,15 @@ function buildCandidate(
     }
   }
 
+  const weights = input.costWeights ?? BASE_WEIGHTS;
+  const movedOutlets = input.fixtures.flatMap((fixture) => fixture.originalDrainOutlet &&
+    !samePoint(fixture.originalDrainOutlet, fixture.drainOutlet) ? [{
+      id: `move-outlet:${fixture.id}`, kind: "move-outlet" as const, tier: 1 as const,
+      amountIn: length(vector(fixture.originalDrainOutlet, fixture.drainOutlet)), cost: weights.bump,
+      fixtureId: fixture.id, from: { ...fixture.originalDrainOutlet }, to: { ...fixture.drainOutlet },
+    }] : []);
   return { ports, pipes, fittings, connections, fixtures: networkFixtures,
+    ...(movedOutlets.length ? { modifications: movedOutlets } : {}),
     terminals: { drainPortId: "main.terminal", airPortId: "stack.terminal", upstreamDrainPortId: "main.source" } };
 }
 
@@ -2282,7 +2305,7 @@ function proveCandidateBoxImpossible(box: RangeBox, topology: SearchTopology, in
 }
 
 /** Search the ordered trunk candidate family; the final oracle is the independent port checker. */
-export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSearchResult {
+function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSearchResult {
   const enumeration = enumerateSharedSegmentTopologies(input.fixtures, input.maxTopologies);
   const stationTolerance = input.stationToleranceIn ?? input.coarseStepIn / 2;
   // Hole centers remain candidate points for branch and trunk stations inside
@@ -2334,13 +2357,21 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     const memberId = input.site?.members.find((member) => object.includes(member.id))?.id;
     const fixtureIds = input.fixtures.filter((fixture) => object.includes(fixture.id)).map((fixture) => fixture.id);
     const key = `${memberId ?? ""}|${findingKind}|${fixtureIds.join(",")}`;
+    const movableVanity = fixtureIds.some((fixtureId) => input.fixtures.some((fixture) =>
+      fixture.id === fixtureId && fixture.kind === "lavatory" && (fixture.flexIn ?? 0) > 0));
+    const resolutionOptions = memberId && object.includes("wall-run") && movableVanity
+      ? ["shift the vanity outlet within its declared fixtureFlex allowance",
+        "bore the stud with a priced 1.5-in sister where the independent checker accepts the paired openings",
+        "reframe the stud with a header and two cripples (candidate generation pending)",
+        "add a wall bump-out/chase (candidate generation pending)"]
+      : undefined;
     const prior = blockerCounts.get(key);
     if (prior) {
       prior.count++;
       if (!prior.affectedObjects.includes(object)) prior.affectedObjects.push(object);
     } else {
       blockerCounts.set(key, { findingKind, count: 1, ...(memberId ? { memberId } : {}), fixtureIds,
-        affectedObjects: [object] });
+        affectedObjects: [object], ...(resolutionOptions ? { resolutionOptions } : {}) });
     }
   };
   const blockerSummary = () => [...blockerCounts.values()].sort((a, b) => b.count - a.count ||
@@ -2419,6 +2450,9 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       if (!bases.length) return [];
       const geometries = bases.flatMap((geometry) => [geometry, ...holeThreadingVariants(geometry, input.site)]);
       if (tier === 0) return geometries;
+      if (tier === 1 && stage === "single-change" &&
+          geometries.some((geometry) => geometry.modifications?.some((modification) =>
+            modification.kind === "move-outlet"))) return geometries;
       if (tier === 1 && stage === "bundled-tier1") {
         return geometries.flatMap((geometry) => {
           const bundle = bundleTier1Openings(geometry, input.site, weights);
@@ -2484,7 +2518,11 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       ...(stage === "bundled-tier1" && bundleOpeningCount > 0 ? { openingCount: bundleOpeningCount } : {}) });
   };
 
-  let result = runTier(0);
+  const hasPricedOutletShift = input.fixtures.some((fixture) => fixture.originalDrainOutlet &&
+    !samePoint(fixture.originalDrainOutlet, fixture.drainOutlet));
+  let result = hasPricedOutletShift ? { status: "infeasible" as const, stats: { ...emptyStats },
+    resolutionIn: FINAL_STEP_IN, blockingReasons: ["A moved vanity outlet is a Tier 1 priced change and cannot satisfy Tier 0."] }
+    : runTier(0);
   record(0, result);
   if (!advance(result, 0) || !input.site) return finish(result, 0);
   result = runTier(1, "single-change");
@@ -2499,4 +2537,57 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   result = runTier(2, "joist-bore");
   record(2, result, "joist-bore");
   return finish(result, 2);
+}
+
+function vanityShiftInputs(input: PortNetworkSearchInput): PortNetworkSearchInput[] {
+  const site = input.site;
+  const wallAlong = site?.wallAlong;
+  if (!site || !wallAlong) return [];
+  const wallPerp = wallAlong === "x" ? "z" : "x";
+  const shifted: PortNetworkSearchInput[] = [];
+  for (const fixture of input.fixtures) {
+    if (fixture.kind !== "lavatory" || fixture.outlet !== "wall" || !fixture.flexIn || fixture.flexIn <= EPS) continue;
+    const point = toWorldPoint(fixture.drainOutlet, input.frame);
+    const radius = (PIPE_OD[requiredDrainSize(fixture) as keyof typeof PIPE_OD] ?? requiredDrainSize(fixture)) / 2 +
+      (site.pipeClearanceIn ?? 0);
+    const crossingStuds = site.members.filter((member) => member.kind === "stud" &&
+      point[wallPerp] >= member.box.min[wallPerp] - radius - EPS &&
+      point[wallPerp] <= member.box.max[wallPerp] + radius + EPS &&
+      point.y >= member.box.min.y - radius - EPS && point.y <= member.box.max.y + radius + EPS &&
+      point[wallAlong] >= member.box.min[wallAlong] - radius - EPS &&
+      point[wallAlong] <= member.box.max[wallAlong] + radius + EPS);
+    if (!crossingStuds.length) continue;
+    const deltas = new Set<number>();
+    for (const stud of crossingStuds) {
+      deltas.add(stud.box.min[wallAlong] - radius - point[wallAlong]);
+      deltas.add(stud.box.max[wallAlong] + radius - point[wallAlong]);
+    }
+    const candidates = [...deltas].filter((delta) => Math.abs(delta) > EPS && Math.abs(delta) <= fixture.flexIn! + EPS)
+      .map((delta) => ({ delta, along: point[wallAlong] + delta }))
+      .filter(({ along }) => !site.members.some((member) => member.kind === "stud" &&
+        point[wallPerp] >= member.box.min[wallPerp] - radius - EPS &&
+        point[wallPerp] <= member.box.max[wallPerp] + radius + EPS &&
+        point.y >= member.box.min.y - radius - EPS && point.y <= member.box.max.y + radius + EPS &&
+        along > member.box.min[wallAlong] - radius + EPS && along < member.box.max[wallAlong] + radius - EPS))
+      .sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta) || a.delta - b.delta);
+    for (const { delta } of candidates) {
+      const shiftedWorld = { ...point, [wallAlong]: point[wallAlong] + delta };
+      const shiftedLocal = toLocalPoint(shiftedWorld, input.frame);
+      const planWorld = fixture.planPosition ? toWorldPoint(fixture.planPosition, input.frame) : undefined;
+      const shiftedFixture = { ...fixture, originalDrainOutlet: { ...fixture.drainOutlet }, drainOutlet: shiftedLocal,
+        ...(planWorld ? { planPosition: toLocalPoint({ ...planWorld, [wallAlong]: planWorld[wallAlong] + delta }, input.frame) } : {}) };
+      shifted.push({ ...input, fixtures: input.fixtures.map((entry) => entry.id === fixture.id ? shiftedFixture : entry) });
+    }
+  }
+  return shifted;
+}
+
+/** Try the smallest stud-clearing vanity shifts allowed by the input before the fixed outlet model. */
+export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSearchResult {
+  const variants = vanityShiftInputs(input);
+  for (const variant of variants) {
+    const result = searchPortNetworksFixed(variant);
+    if (result.status === "feasible") return result;
+  }
+  return searchPortNetworksFixed(input);
 }

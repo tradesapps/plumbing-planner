@@ -52,6 +52,8 @@ export interface NetworkFixture {
   airPortId: string;
   ventMode: "dry" | "wet";
   floodRimElevationIn: number;
+  flexIn?: number;
+  originalDrainPoint?: PortPoint;
 }
 
 export interface PortNetwork {
@@ -103,6 +105,10 @@ function finitePoint(point: PortPoint): boolean {
 
 function length(vector: PortPoint): number {
   return Math.hypot(vector.x, vector.y, vector.z);
+}
+
+function pointDistance(a: PortPoint, b: PortPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
 function dot(a: PortPoint, b: PortPoint): number {
@@ -546,6 +552,40 @@ function checkSiteOpenings(
         !finitePoint(opening.center) || !Number.isFinite(opening.diameterIn) || opening.diameterIn <= 0)) {
     fail("site framing data", "Site members and openings need unique IDs and finite ordered geometry.");
     return;
+  }
+
+  for (const fixture of network.fixtures) {
+    const outlet = ports.get(fixture.drainPortId)?.point;
+    const moves = modifications.filter((modification) => modification.kind === "move-outlet" &&
+      modification.fixtureId === fixture.id);
+    if (!outlet) continue;
+    const originalPoint = site.fixtureOutletPoints?.[fixture.id] ?? fixture.originalDrainPoint;
+    const flexLimit = site.fixtureFlexIn?.[fixture.id] ?? fixture.flexIn;
+    if (!originalPoint) {
+      if (moves.length) fail("outlet movement", "A move-outlet change needs the original fixture outlet point.", fixture.id);
+      continue;
+    }
+    if (fixture.originalDrainPoint && site.fixtureOutletPoints?.[fixture.id] &&
+        pointDistance(fixture.originalDrainPoint, originalPoint) > EPS) {
+      fail("outlet movement", "The candidate's original outlet point differs from the trusted JobInput anchor.", fixture.id);
+    }
+    const moveDistance = pointDistance(originalPoint, outlet);
+    if (moveDistance <= EPS) {
+      if (moves.length) fail("outlet movement", "An unchanged fixture outlet must not carry a move-outlet change.", fixture.id);
+      continue;
+    }
+    if (moves.length !== 1 || !Number.isFinite(flexLimit) || flexLimit! <= 0) {
+      fail("outlet movement", "A shifted outlet needs one priced move within the declared fixture allowance.", fixture.id,
+        moveDistance, flexLimit);
+      continue;
+    }
+    const move = moves[0];
+    if (move.tier !== 1 || move.amountIn + EPS < moveDistance || moveDistance > flexLimit! + EPS ||
+        !move.from || !move.to || pointDistance(move.from, originalPoint) > EPS ||
+        pointDistance(move.to, outlet) > EPS || Math.abs(move.amountIn - moveDistance) > EPS || move.cost <= 0) {
+      fail("outlet movement", "A move-outlet change must match the declared points, allowance, and positive Tier 1 price.",
+        fixture.id, moveDistance, flexLimit);
+    }
   }
 
   const openingUseCount = new Map<string, number>();

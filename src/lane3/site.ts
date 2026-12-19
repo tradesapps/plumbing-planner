@@ -49,6 +49,9 @@ export interface Lane3Site {
   /** Project axis parallel to the wall carrying wall-outlet fixtures. */
   wallAlong?: "x" | "z";
   fixtureOutlets: Record<string, "wall" | "floor">;
+  /** Trusted JobInput outlet anchors and movement allowances for independent route checks. */
+  fixtureOutletPoints?: Record<string, Vec3>;
+  fixtureFlexIn?: Record<string, number>;
   washerBoxes: WasherBox[];
   constraints: PlannerConstraints;
   pipeClearanceIn: number;

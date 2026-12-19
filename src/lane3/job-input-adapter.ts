@@ -1,6 +1,6 @@
 import { buildMembers, perpAxis, stackAt } from "../framing";
 import { PIPE_OD } from "../data/fittings";
-import { buildJobProject, defaultJob, defaultConstraints, FLOOD_RIM_IN, type JobInput } from "../job";
+import { buildJobProject, defaultJob, defaultConstraints, fixtureFlex, FLOOD_RIM_IN, type JobInput } from "../job";
 import { cavityCenterZ } from "../openings";
 import type { Member, Project, Vec3 } from "../types";
 import { cadToInternal, parseFeet } from "../units";
@@ -135,6 +135,8 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
       outlet,
       planPosition: toLocal(planPoint),
       drainOutlet: toLocal(outletPoint),
+      outletPosition: { ...outletPoint },
+      flexIn: fixtureFlex(fixture),
       floodRimElevationIn: fixtureSpec?.floodRimIn ?? FLOOD_RIM_IN[fixture.kind],
       sizeIn,
     };
@@ -196,6 +198,8 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
     openings,
     wallAlong: project.wall.along,
     fixtureOutlets: Object.fromEntries(fixtureInputs.map((fixture) => [fixture.id, fixture.outlet])),
+    fixtureOutletPoints: Object.fromEntries(fixtureInputs.map((fixture) => [fixture.id, fixture.outletPosition])),
+    fixtureFlexIn: Object.fromEntries(fixtureInputs.map((fixture) => [fixture.id, fixture.flexIn])),
     washerBoxes: (project.washerBoxes ?? []).map((item) => ({ ...item, min: { ...item.min }, max: { ...item.max } })),
     constraints: project.constraints ?? defaultConstraints(),
     pipeClearanceIn: project.pipeClearanceIn,

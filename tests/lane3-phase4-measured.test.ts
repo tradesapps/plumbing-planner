@@ -77,6 +77,12 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
       expect(defaultResult.stats.candidateRoutes, `${name}: Tier 1 candidate routes`).toBeGreaterThan(0);
+      const vanityStudBlocker = defaultResult.blockers?.find((blocker) => blocker.memberId === "stud-5" &&
+        blocker.fixtureIds.includes("fixture-1") && blocker.affectedObjects.some((object) => object.includes("wall-run")));
+      expect(vanityStudBlocker?.resolutionOptions, `${name}: vanity/stud blocker options`).toEqual(expect.arrayContaining([
+        expect.stringContaining("fixtureFlex"), expect.stringContaining("sister"),
+        expect.stringContaining("two cripples"), expect.stringContaining("wall bump-out"),
+      ]));
 
       const result = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 1,
         exploreAfterUnresolved: true });
