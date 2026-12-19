@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
-import { estimatePortNetworkCost, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { assignWallDrops, clearOfStuds, estimatePortNetworkCost, searchPortNetworks, shiftedWallTakeoff,
+  type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -272,6 +273,51 @@ describe("lane3 generic shared-segment search", () => {
         expect.objectContaining({ memberId: "subfloor", openingId: "subfloor-hole" }),
       ]));
     expect(result.route.modifications?.map((modification) => modification.kind)).toContain("stud-bore");
+  });
+
+  it("places analytical wall drops and dry rises outside full stud pipe envelopes", () => {
+    const site: Lane3Site = { members: [
+      { id: "stud-5", kind: "stud", label: "stud 5", box: {
+        min: { x: 63.25, y: 1.5, z: 0 }, max: { x: 64.75, y: 93, z: 3.5 },
+      }, engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 },
+      ...[-10, 100].map((x, index) => ({ id: `joist-${index + 1}`, kind: "joist" as const,
+        label: `joist ${index + 1}`, box: { min: { x, y: -9, z: 0 }, max: { x: x + 0.5, y: 0, z: 216 } },
+        engineered: false, bearing: false, depthIn: 9.25, thicknessIn: 0.5 })),
+    ], openings: [],
+    wallAlong: "x", fixtureOutlets: { "fixture-1": "wall" }, washerBoxes: [], constraints: defaultConstraints(),
+    pipeClearanceIn: 0.25, holeClearanceIn: 0 };
+    const drainMargin = 2.375 / 2 + site.pipeClearanceIn;
+    const drop = clearOfStuds(site, "x", 64, 58, 70, drainMargin);
+    expect(drop).toBeDefined();
+    expect(Math.min(Math.abs(drop! - 63.25), Math.abs(drop! - 64.75))).toBeGreaterThanOrEqual(drainMargin - 1e-7);
+
+    const input: PortNetworkSearchInput = { fixtures: [{ ...fixture("fixture-1", "lavatory", 64, 24, 1.75),
+      outlet: "wall", sizeIn: 2 }], mainDrainTerminal: { point: { x: 80, y: -10, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 0, y: 40, z: 0 }, maxTopologies: 1, maxBoxes: 1, coarseStepIn: 1, site };
+    const assignedDrop = assignWallDrops(input).get("fixture-1");
+    expect(assignedDrop).toBeDefined();
+    expect(Math.min(Math.abs(assignedDrop! - 63.25), Math.abs(assignedDrop! - 64.75)))
+      .toBeGreaterThanOrEqual(drainMargin - 1e-7);
+    const takeoff = shiftedWallTakeoff(input, { x: 64, y: 24, z: 1.75 }, { x: 60, y: 23.9, z: 1.75 },
+      1.5 / 2 + site.pipeClearanceIn);
+    expect(takeoff).toBeDefined();
+    expect(takeoff!.x).not.toBeCloseTo(64, 5);
+    expect(Math.min(Math.abs(takeoff!.x - 63.25), Math.abs(takeoff!.x - 64.75)))
+      .toBeGreaterThanOrEqual(1.5 / 2 + site.pipeClearanceIn - 1e-7);
+    expect(clearOfStuds(site, "x", 64, 63, 66, drainMargin)).toBeUndefined();
+
+    const blockedInput: PortNetworkSearchInput = { ...input, maxBoxes: 1, site: { ...site, members: [
+      ...site.members,
+      { id: "plate-bottom", kind: "plate", label: "bottom plate", box: {
+        min: { x: -10, y: 0, z: 0 }, max: { x: 101, y: 1.5, z: 3.5 },
+      }, engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 1.5 },
+      { id: "blocking-stud-wall", kind: "stud", label: "unbroken test span", box: {
+        min: { x: -9.5, y: 1.5, z: 0 }, max: { x: 100, y: 93, z: 3.5 },
+      }, engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 },
+    ] } };
+    const blocked = searchPortNetworks(blockedInput);
+    expect(blocked.status).not.toBe("feasible");
+    expect(blocked.stats.candidateRoutes).toBe(0);
   });
 
   it("A2 discovers shared wet-vent layouts when downstream dry vents are blocked", () => {
@@ -772,6 +818,81 @@ describe("lane3 generic shared-segment search", () => {
     const result = searchPortNetworks(input);
     expect(result.tierSearchStats?.[0].status).not.toBe("infeasible");
     expect(result.tierSearchStats?.[0].blockingReasons?.join("\n")).not.toContain("no usable existing opening");
+  });
+
+  it("limits the Tier 0 wall-drop proof to a plate spanning a forced below-plate drop", () => {
+    const plate = { id: "plate-bottom", kind: "plate" as const, label: "bottom plate", box: {
+      min: { x: 0, y: 0, z: 0 }, max: { x: 40, y: 1.5, z: 3.5 },
+    }, engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 };
+    const input: PortNetworkSearchInput = {
+      fixtures: [{ ...fixture("lav", "lavatory", 60, 24, 1.75), outlet: "wall", sizeIn: 2 }],
+      mainDrainTerminal: { point: { x: 80, y: -4, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 60, y: 40, z: 1.75 },
+      maxTopologies: 10, maxBoxes: 1, coarseStepIn: 1,
+      site: { members: [plate], openings: [], wallAlong: "x", fixtureOutlets: { lav: "wall" },
+        washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0 },
+    };
+    const plateMiss = searchPortNetworks(input);
+    expect(plateMiss.tierSearchStats?.[0].blockingReasons?.join("\n")).not.toContain("no usable existing opening");
+
+    const abovePlate = searchPortNetworks({ ...input, mainDrainTerminal: { ...input.mainDrainTerminal,
+      point: { ...input.mainDrainTerminal.point, y: 1.5 } } });
+    expect(abovePlate.tierSearchStats?.[0].blockingReasons?.join("\n")).not.toContain("no usable existing opening");
+  });
+
+  it("recognizes a stack-occupied bore by physical position rather than its identifier", () => {
+    const plate = { id: "plate-bottom", kind: "plate" as const, label: "bottom plate", box: {
+      min: { x: 0, y: 0, z: 0 }, max: { x: 100, y: 1.5, z: 3.5 },
+    }, engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 };
+    const input: PortNetworkSearchInput = {
+      fixtures: [{ ...fixture("lav", "lavatory", 14, 24, 1.75), outlet: "wall", sizeIn: 2 }],
+      mainDrainTerminal: { point: { x: 80, y: -4, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 14, y: 0.75, z: 1.75 },
+      maxTopologies: 10, maxBoxes: 1, coarseStepIn: 1,
+      site: { members: [plate], openings: [{ id: "unrelated-opening-id", memberId: "plate-bottom",
+        memberKind: "plate", memberIndex: 0, center: { x: 14, y: 0.75, z: 1.75 },
+        diameterIn: 2.5, axis: "y", status: "existing" }], wallAlong: "x", fixtureOutlets: { lav: "wall" },
+        washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0 },
+    };
+    const result = searchPortNetworks(input);
+    expect(result.tierSearchStats?.[0].blockingReasons?.[0]).toContain("no usable existing opening");
+  });
+
+  it("connects fixture-4 dry-rise ports with the checker-required opposing axes", () => {
+    const input = threeDryInput();
+    input.fixtures[0] = { ...input.fixtures[0], id: "fixture-1" };
+    input.fixtures[1] = { ...input.fixtures[1], id: "fixture-2" };
+    input.fixtures[2] = { ...input.fixtures[2], id: "fixture-4", outlet: "floor",
+      dryVentAllowed: true, wetVentAllowed: false };
+    input.fixtures[2].kind = "shower";
+    input.fixtures.forEach((entry) => { entry.floodRimElevationIn = 50; });
+    input.mainDrainTerminal.point.y = 8.25;
+    input.ventStackTerminal = { x: 20, y: 70, z: 1.75 };
+    input.site = { members: [
+      { id: "stud-outside-run", kind: "stud", label: "stud outside the test route", box: {
+        min: { x: 200, y: 1.5, z: 0 }, max: { x: 201.5, y: 93, z: 3.5 },
+      }, engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 },
+      { id: "plate-bottom", kind: "plate", label: "bottom plate", box: {
+        min: { x: 0, y: 0, z: 0 }, max: { x: 100, y: 1.5, z: 3.5 },
+      }, engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 1.5 },
+      { id: "plate-top-1", kind: "plate", label: "top plate", box: {
+        min: { x: 0, y: 93, z: 0 }, max: { x: 100, y: 96, z: 3.5 },
+      }, engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 3 },
+    ], openings: [], wallAlong: "x", fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(),
+    pipeClearanceIn: 0, holeClearanceIn: 0 };
+    const result = searchPortNetworks(input);
+    expect(result.status, JSON.stringify(result)).toBe("feasible");
+    assertAccepted(result);
+    const rise = result.route.pipes.find((pipe) => pipe.id === "dry-rise.fixture-4");
+    expect(rise).toBeDefined();
+    const connection = result.route.connections.find((item) =>
+      item.aPortId === rise?.toPortId || item.bPortId === rise?.toPortId);
+    expect(connection).toBeDefined();
+    const ports = new Map(result.route.ports.map((port) => [port.id, port]));
+    const risePort = ports.get(rise!.toPortId)!;
+    const neighbor = ports.get(connection!.aPortId === risePort.id ? connection!.bPortId : connection!.aPortId)!;
+    expect(risePort.axis.x * neighbor.axis.x + risePort.axis.y * neighbor.axis.y +
+      risePort.axis.z * neighbor.axis.z).toBeLessThan(-0.9);
   });
 
   it("A3 rejects washer wet-vent use and finds a dry-vented washer branch", () => {
