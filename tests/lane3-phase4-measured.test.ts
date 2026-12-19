@@ -68,13 +68,15 @@ describe("lane3 Phase 5 measured bathroom", () => {
     const results = weightSets().map(({ name, weights }) => {
       const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights });
       expect(defaultResult.status, `${name}: default mode`).toBe("budget_exhausted");
-      expect(defaultResult.searchTier, `${name}: default mode`).toBe(0);
+      expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
       expect(defaultResult.tierSearchStats?.map((entry) => [entry.tier, entry.status]), `${name}: default mode`)
-        .toEqual([[0, "budget_exhausted"]]);
+        .toEqual([[0, "infeasible"], [1, "budget_exhausted"]]);
+      expect(defaultResult.tierSearchStats?.[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
+        .toContain("bottom-plate opening");
       expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
-      expect(defaultResult.stats.candidateRoutes, `${name}: Tier 0 candidate routes`).toBeGreaterThan(0);
+      expect(defaultResult.stats.candidateRoutes, `${name}: Tier 1 candidate routes`).toBeGreaterThan(0);
 
       const result = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 1,
         exploreAfterUnresolved: true });
@@ -85,8 +87,12 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(result.searchTier, name).toBe(2);
       expect(result.tierSearchStats?.some((entry) => entry.tier === 1 && entry.exploratory), name).toBe(true);
       expect(result.tierSearchStats?.some((entry) => entry.tier === 2 && entry.exploratory), name).toBe(true);
-      expect(result.tierSearchStats?.slice(1).every((entry) => entry.exploratory === true), name).toBe(true);
-      expect(result.tierSearchStats?.every((entry) => entry.status !== "infeasible"), name).toBe(true);
+      expect(result.tierSearchStats?.find((entry) => entry.tier === 1 && entry.stage === "single-change")?.exploratory,
+        name).toBeUndefined();
+      expect(result.tierSearchStats?.filter((entry) => entry.stage === "two-change" ||
+        entry.stage === "bundled-tier1" || entry.tier === 2).every((entry) => entry.exploratory === true), name).toBe(true);
+      expect(result.tierSearchStats?.filter((entry) => entry.status === "infeasible")
+        .every((entry) => entry.tier === 0), name).toBe(true);
       if (result.status !== "budget_exhausted") return result;
       expect(result.unresolvedBoxes, name).toBeGreaterThan(0);
       const reasons = result.tierSearchStats?.flatMap((entry) => entry.blockingReasons ?? []) ?? [];

@@ -575,7 +575,8 @@ function checkSiteOpenings(
             (member.id === modification.memberId || member.id === sisteredMember) &&
             site.constraints.allowStudPenetrations) ||
           (modification?.kind === "stud-bore" && member.kind === "stud" && site.constraints.allowStudPenetrations) ||
-          (modification?.kind === "plate-bore" && member.kind === "plate" && member.id === "plate-bottom" &&
+          (modification?.kind === "plate-bore" && member.kind === "plate" &&
+            (member.id === "plate-bottom" || (member.id.startsWith("plate-top-") && pipe.service === "dry-vent")) &&
             site.constraints.allowStudPenetrations) ||
           (modification?.kind === "subfloor-bore" && member.kind === "subfloor" && (() => {
             const fixtureId = pipe.id.startsWith("drop.") ? pipe.id.slice("drop.".length)
