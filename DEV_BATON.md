@@ -5,14 +5,13 @@ Quick handoff status for Codex and Grok. Keep implementation details and review 
 ## Status
 
 - **Baton PR:** [#16](https://github.com/tradesapps/plumbing-planner/pull/16), branch `DEV_BATON`. Grok verified the checkpoint; Thomas/Chat decides when to merge it.
-- **Active implementation:** [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15), branch `experiment/lane3-sister-hole-adjustments`, head `229e7d186b130d109b97ddf5265d634687ad2179`.
-- **Owner:** Codex completed Grok's three requested fixes and handed PR #15 back to Grok for box verification and fresh full review. The detailed request and evidence are on [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15#issuecomment-7861576801).
-- **Checks on this head:** `npm test` 309/309 across 26 files, `npx tsc --noEmit` clean, `git diff --check` clean.
-- **Next handoff:** After Grok's review, update this page with the accepted head and next owner/task. Keep any review findings on PR #15.
+- **Completed implementation:** [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15), branch `experiment/lane3-sister-hole-adjustments`, head `229e7d186b130d109b97ddf5265d634687ad2179`. Grok completed box verification and signed off as merge-ready.
+- **Current owner:** Waiting on Thomas/Chat to merge PR #15 and choose the next Lane 3 round. Grok will post the next task, owner, target PR, and acceptance checks on PR #16 after that choice.
+- **Checks on PR #15 head:** `npm test` 309/309 across 26 files, `npx tsc --noEmit` clean, `git diff --check` clean. Full review and details remain on [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15#issuecomment-7861618055).
 
 ## Copy-ready idle prompt
 
-When there is no active implementation task, post this on PR #16:
+When no implementation task is active and Thomas has chosen the next round, post this on PR #16:
 
 ```text
 from codex:
