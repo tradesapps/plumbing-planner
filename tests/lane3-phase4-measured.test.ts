@@ -6,7 +6,7 @@ import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { joistOpeningCapacity, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
-import { searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { assignWallDrops, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { PortPoint } from "../src/lane3/port-network-checker";
 
 function toWorld(point: PortPoint, frame: NonNullable<PortNetworkSearchInput["frame"]>): PortPoint {
@@ -16,6 +16,24 @@ function toWorld(point: PortPoint, frame: NonNullable<PortNetworkSearchInput["fr
 }
 
 describe("lane3 Phase 5 measured bathroom", () => {
+  it("keeps wall-outlet washer drops in the trunk bay when a priced sistered stud run is permitted", () => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
+      maxTopologies: 10000, maxBoxes: 1, coarseStepIn: 12,
+    });
+    expect(adapted.status).toBe("ready");
+    if (adapted.status !== "ready") return;
+    const drops = assignWallDrops(adapted.input);
+    const washer = adapted.input.fixtures.find((fixture) => fixture.id === "fixture-3")!;
+    const outletWorld = washer.outletPosition!;
+    const drop = drops.get(washer.id);
+    expect(drop).toBeDefined();
+    expect(Math.abs(drop! - outletWorld.x)).toBeGreaterThan(1);
+    // The washer's x=24-inch outlet must be routed through the wall to the
+    // main's joist bay; the resulting stud bores are priced as Tier 1 sisters.
+    expect(drop).toBeGreaterThanOrEqual(44);
+    expect(drop).toBeLessThanOrEqual(58);
+  });
+
   it("retains the exact one-third-depth capacity and allows contained off-center hole threading", () => {
     const members = [16, 32, 48].map((x, index) => ({ id: `joist-${index + 1}`, kind: "joist" as const,
       label: `2x10 ${index + 1}`, box: { min: { x: x - 0.25, y: -8.75, z: 0 },
@@ -71,7 +89,9 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
       expect(defaultResult.tierSearchStats?.map((entry) => [entry.tier, entry.status]), `${name}: default mode`)
-        .toEqual([[0, "infeasible"], [1, "budget_exhausted"]]);
+        .toEqual([[0, "infeasible"], [1, "budget_exhausted"], [1, "budget_exhausted"]]);
+      expect(defaultResult.tierSearchStats?.[1].stage, `${name}: bundled route gets an early coarse check`)
+        .toBe("bundled-tier1-coarse");
       expect(defaultResult.tierSearchStats?.[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
         .toContain("bottom-plate opening");
       expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");

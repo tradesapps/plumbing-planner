@@ -42,7 +42,7 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   searchTier?: 0 | 1 | 2;
   /** True when a later tier ran after an unresolved tier. That route is not a minimum-change result. */
   exploratory: boolean;
-  tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore";
+  tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "bundled-tier1-coarse" | "bundled-tier1" | "joist-bore";
     status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"];
     blockingReasons?: string[]; openingCount?: number; exploratory?: boolean }>;
   /** Checker findings aggregated across every examined candidate in this run. */
@@ -332,11 +332,25 @@ export function assignWallDrops(input: PortNetworkSearchInput): Map<string, numb
   for (const fixture of input.fixtures.filter((entry) => entry.outlet === "wall")) {
     const outlet = toWorldPoint(fixture.drainOutlet, input.frame);
     const ownBay = layout.bays.find((bay) => outlet[wallAlong] >= bay.min - EPS && outlet[wallAlong] <= bay.max + EPS);
+    const wallPerp = wallAlong === "x" ? "z" : "x";
+    const pipeRadius = (PIPE_OD[requiredDrainSize(fixture) as keyof typeof PIPE_OD] ?? requiredDrainSize(fixture)) / 2;
+    const crossedStuds = site.members.filter((member) => member.kind === "stud" &&
+      member.box.max[wallAlong] > Math.min(outlet[wallAlong], trunk) + EPS &&
+      member.box.min[wallAlong] < Math.max(outlet[wallAlong], trunk) - EPS &&
+      outlet[wallPerp] >= member.box.min[wallPerp] - pipeRadius - EPS &&
+      outlet[wallPerp] <= member.box.max[wallPerp] + pipeRadius + EPS &&
+      outlet.y >= member.box.min.y - pipeRadius - EPS && outlet.y <= member.box.max.y + pipeRadius + EPS);
+    const canPriceSisteredRun = crossedStuds.length > 0 && site.constraints.allowStudPenetrations &&
+      (!site.newBoreKinds || site.newBoreKinds.includes("stud")) &&
+      crossedStuds.every((member) => !member.bearing);
+    // A wall outlet can run horizontally through a Tier 1 sistered stud bore
+    // before dropping into the trunk bay. Do not strand an outlet in its own
+    // bay merely because an unmodified 2-inch bore exceeds the stud limit;
+    // proposedOpeningVariants and the independent checker price and validate
+    // the paired bores for every crossed stud.
     const reachesTrunk = !!trunkBay && (canStudBore(site, requiredDrainSize(fixture)) ||
-      !runCrossesStud(site, wallAlong, outlet[wallAlong], trunk));
+      !runCrossesStud(site, wallAlong, outlet[wallAlong], trunk) || canPriceSisteredRun);
     const bay = reachesTrunk ? trunkBay! : ownBay ?? trunkBay ?? layout.bays[0];
-    const fixtureSize = requiredDrainSize(fixture);
-    const pipeRadius = (PIPE_OD[fixtureSize as keyof typeof PIPE_OD] ?? fixtureSize) / 2;
     const keep = pipeRadius + (site.pipeClearanceIn ?? 0);
     const usableMin = bay.min + keep;
     const usableMax = bay.max - keep;
@@ -813,11 +827,25 @@ function bundleTier1Openings(network: PortNetwork, site: Lane3Site | undefined, 
     proposedOpenings: [...(network.proposedOpenings ?? [])],
     modifications: [...(network.modifications ?? [])],
   };
+  const claimedMembersByPipe = new Map<string, Set<string>>();
   for (const { network: single, id } of additions.values()) {
     const openings = single.proposedOpenings?.filter((item) =>
       !(network.proposedOpenings ?? []).some((prior) => prior.id === item.id)) ?? [];
     const modification = single.modifications?.find((item) => item.id === id);
     if (!openings.length || !modification) continue;
+    // A sister option contributes two paired penetrations for one pipe. The
+    // opposite-side option for the same stud is an alternative, not an
+    // additional change: combining both creates duplicate member references
+    // and installs unnecessary sisters on both sides of the same bore.
+    const newUses = single.pipes.flatMap((candidatePipe) => {
+      const basePipe = network.pipes.find((candidate) => candidate.id === candidatePipe.id);
+      return (candidatePipe.penetrations ?? []).filter((use) =>
+        !(basePipe?.penetrations ?? []).some((prior) => prior.memberId === use.memberId && prior.openingId === use.openingId))
+        .map((use) => ({ pipeId: candidatePipe.id, memberId: use.memberId }));
+    });
+    if (newUses.some((use) => claimedMembersByPipe.get(use.pipeId)?.has(use.memberId))) continue;
+    for (const use of newUses) claimedMembersByPipe.set(use.pipeId,
+      new Set([...(claimedMembersByPipe.get(use.pipeId) ?? []), use.memberId]));
     merged = {
       ...merged,
       pipes: merged.pipes.map((pipe) => {
@@ -2426,7 +2454,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         ? `${skippedTopologies} enumerated topologies were not constructed, so this result is not an infeasibility proof.`
         : "A single constructed station per topology is not an exhaustive proof, so this tier is unresolved rather than infeasible."] };
   };
-  const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore"):
+  const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "bundled-tier1-coarse" | "bundled-tier1" | "joist-bore",
+    sweep?: { maxBoxes?: number; coarseOnly?: boolean }):
     BoundedSearchResult<PortNetwork> => {
     // A required wall drop with no existing bottom-plate opening is a complete
     // Tier 0 proof independent of trunk coordinates; later tiers may propose
@@ -2434,7 +2463,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     if (tier === 0 && wallDropBlocker) return { status: "infeasible", stats: { ...emptyStats },
       resolutionIn: FINAL_STEP_IN, blockingReasons: [wallDropBlocker] };
     return asReported(searchBoundedRanges(topologies, {
-      coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: input.maxBoxes,
+      coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: sweep?.maxBoxes ?? input.maxBoxes,
+      ...(sweep?.coarseOnly ? { coarseOnly: true } : {}),
     }, {
     proveImpossible: (box, topology) => proveCandidateBoxImpossible(box, topology, input, tier),
     materialize: materializeCandidate,
@@ -2453,7 +2483,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
       if (tier === 1 && stage === "single-change" &&
           geometries.some((geometry) => geometry.modifications?.some((modification) =>
             modification.kind === "move-outlet"))) return geometries;
-      if (tier === 1 && stage === "bundled-tier1") {
+      if (tier === 1 && (stage === "bundled-tier1" || stage === "bundled-tier1-coarse")) {
         return geometries.flatMap((geometry) => {
           const bundle = bundleTier1Openings(geometry, input.site, weights);
           if (!bundle) return [];
@@ -2511,7 +2541,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     } as PortNetworkSearchResult;
   };
   const record = (tier: 0 | 1 | 2, result: BoundedSearchResult<PortNetwork>,
-    stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore") => {
+    stage?: "single-change" | "two-change" | "bundled-tier1-coarse" | "bundled-tier1" | "joist-bore") => {
     tierSearchStats.push({ tier, ...(stage ? { stage } : {}), status: result.status, stats: result.stats,
       blockingReasons: reasonsForTier(result),
       ...(exploratory ? { exploratory: true } : {}),
@@ -2525,6 +2555,20 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     : runTier(0);
   record(0, result);
   if (!advance(result, 0) || !input.site) return finish(result, 0);
+  // First test whether an explicit full set of legal Tier 1 openings can
+  // complete any coarse candidate. A long exhaustive single-change sweep
+  // must not starve the multi-opening route that the checker may accept.
+  const hasLargeFramedSearch = topologies.length > 32 && !!input.site.wallAlong &&
+    input.site.members.some((member) => member.kind === "subfloor") &&
+    input.site.members.some((member) => member.kind === "plate" && member.id === "plate-bottom") &&
+    input.site.members.some((member) => member.kind === "stud");
+  if (hasLargeFramedSearch) {
+    const bundledCoarse = runTier(1, "bundled-tier1-coarse", {
+      maxBoxes: Math.min(input.maxBoxes, 10000), coarseOnly: true,
+    });
+    record(1, bundledCoarse, "bundled-tier1-coarse");
+    if (bundledCoarse.status === "feasible") return finish(bundledCoarse, 1);
+  }
   result = runTier(1, "single-change");
   record(1, result, "single-change");
   if (!advance(result, 1)) return finish(result, 1);
