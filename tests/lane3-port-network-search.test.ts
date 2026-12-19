@@ -797,6 +797,9 @@ describe("lane3 generic shared-segment search", () => {
     expect(result.tierSearchStats?.[0].stats.boxesExamined).toBe(0);
     expect(result.tierSearchStats?.[0].blockingReasons?.[0]).toContain("no usable existing opening");
     expect(result.tierSearchStats?.[0].blockingReasons?.[0]).toContain("2.375-in OD");
+    expect(result.blockers).toEqual(expect.arrayContaining([expect.objectContaining({
+      memberId: "plate-bottom", findingKind: "Tier 0 wall-drop proof", fixtureIds: ["lav"], count: 1,
+    })]));
     expect(result.searchTier).toBe(1);
     expect(result.tierSearchStats?.some((entry) => entry.tier === 1 && entry.stage === "single-change")).toBe(true);
   });
@@ -840,6 +843,26 @@ describe("lane3 generic shared-segment search", () => {
     expect(abovePlate.tierSearchStats?.[0].blockingReasons?.join("\n")).not.toContain("no usable existing opening");
   });
 
+  it("checks whether the bottom plate spans the allowed drop range, not only the fixture outlet", () => {
+    const joists = [10, 30].map((x, index) => ({ id: `joist-${index + 1}`, kind: "joist" as const,
+      label: `joist ${index + 1}`, box: { min: { x, y: -9, z: 0 }, max: { x: x + 0.5, y: 0, z: 96 } },
+      engineered: false, bearing: false, depthIn: 9.25, thicknessIn: 0.5 }));
+    const plate = (minX: number, maxX: number) => ({ id: "plate-bottom", kind: "plate" as const,
+      label: "bottom plate", box: { min: { x: minX, y: 0, z: 0 }, max: { x: maxX, y: 1.5, z: 3.5 } },
+      engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 1.5 });
+    const base: PortNetworkSearchInput = { fixtures: [{ ...fixture("lav", "lavatory", 14, 24, 1.75),
+      outlet: "wall", sizeIn: 2 }], mainDrainTerminal: { point: { x: 80, y: -4, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 14, y: 40, z: 1.75 }, maxTopologies: 10, maxBoxes: 1, coarseStepIn: 1,
+      site: { members: [...joists, plate(18, 26)], openings: [], wallAlong: "x", fixtureOutlets: { lav: "wall" },
+        washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0 } };
+    const overlappingPlate = searchPortNetworks(base);
+    expect(overlappingPlate.tierSearchStats?.[0].blockingReasons?.join("\n"))
+      .toContain("no usable existing opening");
+    const plateOutsideRange = searchPortNetworks({ ...base, site: { ...base.site!, members: [...joists, plate(32, 38)] } });
+    expect(plateOutsideRange.tierSearchStats?.[0].blockingReasons?.join("\n"))
+      .not.toContain("no usable existing opening");
+  });
+
   it("recognizes a stack-occupied bore by physical position rather than its identifier", () => {
     const plate = { id: "plate-bottom", kind: "plate" as const, label: "bottom plate", box: {
       min: { x: 0, y: 0, z: 0 }, max: { x: 100, y: 1.5, z: 3.5 },
@@ -856,6 +879,24 @@ describe("lane3 generic shared-segment search", () => {
     };
     const result = searchPortNetworks(input);
     expect(result.tierSearchStats?.[0].blockingReasons?.[0]).toContain("no usable existing opening");
+
+    const separateBore = searchPortNetworks({ ...input, site: { ...input.site!, openings: [{
+      ...input.site!.openings[0], id: "separate-nearby-bore", center: { ...input.site!.openings[0].center, x: 18 },
+    }] } });
+    expect(separateBore.tierSearchStats?.[0].blockingReasons?.join("\n")).not.toContain("no usable existing opening");
+  });
+
+  it("returns structured blockers grouped by member and finding kind", () => {
+    const input = twoDryInput();
+    input.site = { members: [{ id: "stud-block", kind: "stud", label: "blocking stud", box: {
+      min: { x: 18, y: 0, z: 0 }, max: { x: 19.5, y: 40, z: 12 },
+    }, engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 }], openings: [], wallAlong: "x",
+    fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0 };
+    const result = searchPortNetworks({ ...input, maxBoxes: 30 });
+    expect(result.blockers?.length).toBeGreaterThan(0);
+    expect(result.blockers?.some((blocker) => blocker.memberId === "stud-block" && blocker.count > 0)).toBe(true);
+    expect(result.blockers?.every((blocker) => Array.isArray(blocker.fixtureIds) &&
+      Array.isArray(blocker.affectedObjects))).toBe(true);
   });
 
   it("connects fixture-4 dry-rise ports with the checker-required opposing axes", () => {

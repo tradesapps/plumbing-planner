@@ -601,6 +601,34 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "proposed opening not allowed")).toBe(true);
   });
 
+  it("accepts a priced Tier 1 subfloor opening for a floor-outlet dry rise only", () => {
+    const network = dryVentNetwork();
+    const rise = network.pipes.find((item) => item.id === "dry-rise")!;
+    rise.id = "dry-rise.lav";
+    rise.penetrations = [{ memberId: "subfloor-1", openingId: "dry-rise-opening" }];
+    network.proposedOpenings = [{ id: "dry-rise-opening", memberId: "subfloor-1", memberKind: "subfloor",
+      memberIndex: 1, center: { x: 12, y: 20, z: 0 }, diameterIn: 2, axis: "y", status: "proposed" }];
+    network.modifications = [{ id: "dry-rise-mod", kind: "subfloor-bore", tier: 1, amountIn: 2, cost: 8,
+      memberId: "subfloor-1", openingId: "dry-rise-opening" }];
+    for (const item of network.ports.filter((candidate) => candidate.componentId === "dry-rise")) item.componentId = "dry-rise.lav";
+    const site = crossingSite("stud");
+    site.fixtureOutlets.lav = "floor";
+    site.members = [{ id: "subfloor-1", kind: "subfloor", label: "subfloor", engineered: false, bearing: false,
+      depthIn: 0.75, thicknessIn: 0.75, box: { min: { x: 11, y: 19.5, z: -1 }, max: { x: 13, y: 20.5, z: 1 } } }];
+    site.openings = [];
+    const accepted = checkPortNetwork(network, site);
+    expect(accepted.violations.some((finding) => finding.rule === "proposed opening not allowed")).toBe(false);
+
+    site.fixtureOutlets.lav = "floor";
+    const alteredRise = network.pipes.find((item) => item.id === "dry-rise.lav")!;
+    alteredRise.id = "unrelated-pipe";
+    for (const item of network.ports.filter((candidate) => candidate.componentId === "dry-rise.lav")) {
+      item.componentId = "unrelated-pipe";
+    }
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "proposed opening not allowed"))
+      .toBe(true);
+  });
+
   it("checks physical stud-sister geometry and the bore through both members", () => {
     const site = crossingSite("stud");
     site.wallAlong = "x";

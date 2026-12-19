@@ -581,7 +581,11 @@ function checkSiteOpenings(
           (modification?.kind === "subfloor-bore" && member.kind === "subfloor" && (() => {
             const fixtureId = pipe.id.startsWith("drop.") ? pipe.id.slice("drop.".length)
               : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length) : "";
-            return !!fixtureId && site.fixtureOutlets[fixtureId] === "wall";
+            // Wall-outlet drops may need a priced opening to reach the framed
+            // floor; floor-outlet dry rises may need one to enter the wall
+            // cavity. Keep the exception tied to the physical pipe and outlet.
+            return !!fixtureId && (site.fixtureOutlets[fixtureId] === "wall" ||
+              (pipe.id.startsWith("dry-rise.") && site.fixtureOutlets[fixtureId] === "floor"));
           })()) ||
           (modification?.kind === "joist-bore" && member.kind === "joist" && site.constraints.allowJoistPenetrations);
         if (!permitted || modification?.tier !== (modification.kind === "joist-bore" ? 2 : 1)) {

@@ -624,4 +624,26 @@ describe("lane3 bounded range search", () => {
       verify: () => ({ accepted: true }),
     })).toThrow("has no feasible range");
   });
+
+  it("coarse-first sweep returns incumbents but never promotes coarse misses to infeasible", () => {
+    const accepted = searchBoundedRanges(topologies, { ...plan, coarseOnly: true }, {
+      proveImpossible: () => undefined,
+      materialize: (box) => ({ y: box["backbone.mainY"] }),
+      verify: () => ({ accepted: true }),
+      cost: () => 1,
+    });
+    expect(accepted.status).toBe("feasible");
+    if (accepted.status === "feasible") {
+      expect(accepted.optimizationComplete).toBe(false);
+      expect(accepted.unresolvedBoxes).toBeGreaterThan(0);
+    }
+    const noCoarseHit = searchBoundedRanges(topologies, { ...plan, coarseOnly: true }, {
+      proveImpossible: (box) => Object.values(box).every((range) => range.max - range.min <= 0.25)
+        ? "quarter-inch obstruction" : undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    });
+    expect(noCoarseHit.status).toBe("unresolved");
+    if (noCoarseHit.status === "unresolved") expect(noCoarseHit.unresolvedBoxes).toBeGreaterThan(0);
+  });
 });

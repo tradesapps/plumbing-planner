@@ -45,7 +45,17 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "bundled-tier1" | "joist-bore";
     status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"];
     blockingReasons?: string[]; openingCount?: number; exploratory?: boolean }>;
+  /** Checker findings aggregated across every examined candidate in this run. */
+  blockers?: SearchBlocker[];
 };
+
+export interface SearchBlocker {
+  findingKind: string;
+  count: number;
+  memberId?: string;
+  fixtureIds: string[];
+  affectedObjects: string[];
+}
 
 type CandidateData = SharedSegmentTopology;
 
@@ -253,17 +263,21 @@ function tierZeroWallDropBlocker(input: PortNetworkSearchInput): string | undefi
     const pipeOd = PIPE_OD[requiredDrainSize(fixture) as keyof typeof PIPE_OD] ?? requiredDrainSize(fixture);
     const radius = pipeOd / 2 + (site.pipeClearanceIn ?? 0);
     const outlet = toWorldPoint(fixture.drainOutlet, input.frame);
-    const plateSpansDropLine = outlet[wallAlong] >= plate.box.min[wallAlong] - radius - EPS &&
-      outlet[wallAlong] <= plate.box.max[wallAlong] + radius + EPS &&
+    const dropRanges = wallDropAlongRanges(input, fixture);
+    const plateSpansDropRange = dropRanges.some((range) => range.max >= plate.box.min[wallAlong] - radius - EPS &&
+      range.min <= plate.box.max[wallAlong] + radius + EPS &&
       outlet[wallPerp] >= plate.box.min[wallPerp] - radius - EPS &&
-      outlet[wallPerp] <= plate.box.max[wallPerp] + radius + EPS;
-    if (!plateSpansDropLine) continue;
+      outlet[wallPerp] <= plate.box.max[wallPerp] + radius + EPS);
+    if (!plateSpansDropRange) continue;
     const stack = toWorldPoint(input.ventStackTerminal, input.frame);
     const hasUsableExistingOpening = site.openings.some((opening) => {
       if (opening.status !== "existing" || opening.memberId !== plate.id || opening.axis !== "y" ||
           opening.diameterIn + EPS < pipeOd) return false;
+      const stackRadius = (PIPE_OD[1.5] ?? 1.5) / 2 + (site.pipeClearanceIn ?? 0);
+      // An opening is occupied by the stack only when the stack pipe physically
+      // intersects that bore. Nearby, separate bores remain available.
       const stackOccupiesOpening = Math.hypot(opening.center.x - stack.x, opening.center.z - stack.z) <=
-        opening.diameterIn / 2 + radius + EPS;
+        opening.diameterIn / 2 + stackRadius + EPS;
       return !stackOccupiesOpening && opening.center[wallAlong] >= plate.box.min[wallAlong] - EPS &&
         opening.center[wallAlong] <= plate.box.max[wallAlong] + EPS &&
         opening.center[wallPerp] >= plate.box.min[wallPerp] - EPS &&
@@ -654,7 +668,8 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
           (() => {
             const fixtureId = pipe.id.startsWith("drop.") ? pipe.id.slice("drop.".length)
               : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length) : "";
-            return !!fixtureId && site.fixtureOutlets[fixtureId] === "wall";
+            return !!fixtureId && (site.fixtureOutlets[fixtureId] === "wall" ||
+              (pipe.id.startsWith("dry-rise.") && site.fixtureOutlets[fixtureId] === "floor"));
           })()) {
         openingDiameter = Math.ceil((pipeDiameter + site.holeClearanceIn - EPS) * 4) / 4;
         openingId = `subfloor-bore:${member.id}:${pipe.id}`;
@@ -2313,6 +2328,23 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
         : "No topology was evaluated."], searchTier: 0, tierSearchStats: [] };
   }
   const weights = input.costWeights ?? BASE_WEIGHTS;
+  const blockerCounts = new Map<string, SearchBlocker>();
+  const addBlocker = (findingKind: string, objectId?: string) => {
+    const object = objectId ?? "unknown";
+    const memberId = input.site?.members.find((member) => object.includes(member.id))?.id;
+    const fixtureIds = input.fixtures.filter((fixture) => object.includes(fixture.id)).map((fixture) => fixture.id);
+    const key = `${memberId ?? ""}|${findingKind}|${fixtureIds.join(",")}`;
+    const prior = blockerCounts.get(key);
+    if (prior) {
+      prior.count++;
+      if (!prior.affectedObjects.includes(object)) prior.affectedObjects.push(object);
+    } else {
+      blockerCounts.set(key, { findingKind, count: 1, ...(memberId ? { memberId } : {}), fixtureIds,
+        affectedObjects: [object] });
+    }
+  };
+  const blockerSummary = () => [...blockerCounts.values()].sort((a, b) => b.count - a.count ||
+    (a.memberId ?? "").localeCompare(b.memberId ?? "") || a.findingKind.localeCompare(b.findingKind));
   let bundleOpeningCount = 0;
   const materializeCandidate = (box: RangeBox, topology: SearchTopology): PortNetwork | null => {
       const data = topologyData(topology);
@@ -2322,6 +2354,8 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   const verify = (network: PortNetwork) => {
       const checked = checkPortNetwork(network, input.site);
       const wetAirPath = checked.needsReview.filter((finding) => finding.rule === "wet-vent air path");
+      for (const finding of [...checked.violations, ...wetAirPath]) addBlocker(finding.rule, finding.objectId);
+      for (const unsupported of checked.unsupportedRules) addBlocker("unsupported rule", unsupported);
       const reasons = [
         ...checked.violations.map((finding) => `${finding.rule}${finding.objectId ? `@${finding.objectId}` : ""}`),
         ...wetAirPath.map((finding) => `${finding.rule}${finding.objectId ? `@${finding.objectId}` : ""}`),
@@ -2346,6 +2380,14 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   // wall outlet must cross the bottom plate before reaching a framed-floor
   // drain, so a complete absence of a usable existing bore proves Tier 0 out.
   const wallDropBlocker = tierZeroWallDropBlocker(input);
+  if (wallDropBlocker) {
+    const fixtureId = input.fixtures.find((fixture) => fixture.outlet === "wall" &&
+      input.site?.fixtureOutlets[fixture.id] === "wall")?.id;
+    blockerCounts.set("plate-bottom|Tier 0 wall-drop proof|", {
+      findingKind: "Tier 0 wall-drop proof", count: 1, memberId: "plate-bottom",
+      fixtureIds: fixtureId ? [fixtureId] : [], affectedObjects: [wallDropBlocker],
+    });
+  }
   const asReported = (result: BoundedSearchResult<PortNetwork>): BoundedSearchResult<PortNetwork> => {
     if (result.status !== "infeasible" || (!singlePointModel && skippedTopologies === 0)) return result;
     return { status: "unresolved", stats: result.stats, unresolvedBoxes: Math.max(1, skippedTopologies),
@@ -2429,6 +2471,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       enumeratedTopologies: constructedTopologies,
       topologyEnumerationStatus: enumerationStatus,
       exploratory,
+      blockers: blockerSummary(),
       searchTier: tier,
       tierSearchStats: [...tierSearchStats],
     } as PortNetworkSearchResult;

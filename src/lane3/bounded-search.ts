@@ -28,6 +28,8 @@ export interface SearchPlan {
   /** User-selected final resolution; plumbing study currently uses 1/4 inch. */
   finalStepIn: number;
   maxBoxes: number;
+  /** Stop after evaluating the coarse lattice; never claim fine-resolution infeasibility. */
+  coarseOnly?: boolean;
 }
 
 export interface VerificationResult {
@@ -386,6 +388,12 @@ export function searchBoundedRanges<Route>(
 
   const totalRefinementPoints = refinementQueue.reduce(
     (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
+  if (plan.coarseOnly) {
+    unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints;
+    return feasibleBest(false, unresolvedBoxes) ?? { status: "unresolved", stats,
+      unresolvedBoxes: Math.max(1, unresolvedBoxes),
+      checkerReasons: [...checkerReasons, `Coarse pass ended before the exhaustive ${plan.finalStepIn}-inch point sweep.`] };
+  }
   let refinementPointsProcessed = 0;
   for (const queued of refinementQueue) {
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
