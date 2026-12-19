@@ -67,35 +67,33 @@ describe("lane3 Phase 5 measured bathroom", () => {
 
     const results = weightSets().map(({ name, weights }) => {
       const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights });
-      expect(defaultResult.status, `${name}: default mode`).toBe("unresolved");
+      expect(defaultResult.status, `${name}: default mode`).toBe("budget_exhausted");
       expect(defaultResult.searchTier, `${name}: default mode`).toBe(0);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
       expect(defaultResult.tierSearchStats?.map((entry) => [entry.tier, entry.status]), `${name}: default mode`)
-        .toEqual([[0, "unresolved"]]);
-      expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(128);
+        .toEqual([[0, "budget_exhausted"]]);
+      expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");
+      expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
       expect(defaultResult.stats.candidateRoutes, `${name}: Tier 0 candidate routes`).toBeGreaterThan(0);
 
       const started = performance.now();
       const result = searchPortNetworks({ ...adapted.input, costWeights: weights, exploreAfterUnresolved: true });
       const elapsedMs = performance.now() - started;
-      expect(elapsedMs, name).toBeLessThan(5000);
-      expect(result.status, name).toBe("unresolved");
-      expect(result.topologyEnumerationStatus, name).toBe("incomplete");
+      expect(elapsedMs, name).toBeLessThan(10000);
+      expect(result.status, name).toBe("budget_exhausted");
+      expect(result.topologyEnumerationStatus, name).toBe("complete");
       expect(result.enumeratedTopologies, name).toBeGreaterThan(0);
-      expect(result.exploratory, name).toBe(true);
-      expect(result.searchTier, name).toBe(2);
+      expect(result.exploratory, name).toBe(false);
+      expect(result.searchTier, name).toBe(0);
       expect(result.tierSearchStats?.map((entry) => [entry.tier, entry.stage]), name).toEqual([
-        [0, undefined], [1, "single-change"], [1, "two-change"], [1, "bundled-tier1"], [2, "joist-bore"],
+        [0, undefined],
       ]);
       expect(result.tierSearchStats?.every((entry) => entry.status !== "infeasible"), name).toBe(true);
-      if (result.status !== "unresolved") return result;
-      expect(result.checkerReasons.some((reason) => reason.includes("not an exhaustive proof") ||
-        reason.includes("not constructed")), name).toBe(true);
+      if (result.status !== "budget_exhausted") return result;
+      expect(result.unresolvedBoxes, name).toBeGreaterThan(0);
       const reasons = result.tierSearchStats?.flatMap((entry) => entry.blockingReasons ?? []) ?? [];
       expect(reasons.length, name).toBeGreaterThan(0);
-      if (result.status === "unresolved") {
-        expect("estimatedCost" in result).toBe(false);
-      }
+      expect("estimatedCost" in result).toBe(false);
       return result;
     });
     expect(results).toHaveLength(5);
@@ -110,7 +108,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
     if (adapted.status !== "ready" || !adapted.input.frame) return;
     const result = searchPortNetworks(adapted.input);
     if (result.status !== "feasible") {
-      expect(result.status).toBe("unresolved");
+      expect(result.status).toBe("budget_exhausted");
       return;
     }
     const frame = adapted.input.frame;

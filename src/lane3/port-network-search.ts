@@ -1513,8 +1513,9 @@ function usesAnalyticalModel(input: PortNetworkSearchInput): boolean {
   return !!site.wallAlong || site.members.some((member) => member.kind === "subfloor");
 }
 
-function makeSearchTopologies(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number): SearchTopology[] {
-  if (usesAnalyticalModel(input)) {
+function makeSearchTopologies(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number,
+  forceGeneric = false): SearchTopology[] {
+  if (!forceGeneric && usesAnalyticalModel(input)) {
     const analytical = analyticalDimensions(input, topology);
     const variants: SearchTopology[] = analytical
       ? [{ id: topology.id, data: topology, dimensions: analytical }] : [];
@@ -1567,6 +1568,10 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
       if (!dimensions || variants.some((variant) => JSON.stringify(variant.dimensions) === JSON.stringify(dimensions))) continue;
       variants.push({ id: `${topology.id}:unplanned:${fixtureId}`, data: topology, dimensions });
     }
+    // An analytical station solution is an ordering hint, not a reason to
+    // discard a valid topology. Keep topologies whose exact station solver
+    // cannot find a point in the generic bounded search instead.
+    if (!variants.length) return makeSearchTopologies(input, topology, tolerance, true);
     return variants;
   }
   const holeGuides = (input.site?.openings ?? []).filter((opening) => opening.status === "existing" && opening.memberKind === "joist")
