@@ -581,6 +581,13 @@ describe("lane3 independent port-network checker", () => {
   it("checks physical stud-sister geometry and the bore through both members", () => {
     const site = crossingSite("stud");
     site.wallAlong = "x";
+    const stud = site.members[0];
+    stud.depthIn = 3.5;
+    stud.box.min.z = -1.75;
+    stud.box.max.z = 1.75;
+    site.members.push({ id: "plate-bottom", kind: "plate", label: "Bottom plate",
+      box: { min: { x: 0, y: 4.5, z: -1.75 }, max: { x: 10, y: 5, z: 1.75 } },
+      engineered: false, bearing: false, depthIn: 1.5, thicknessIn: 1.5 });
     const network = dryVentNetwork();
     const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
     const sisterId = "member-1:sister:positive";
@@ -592,11 +599,38 @@ describe("lane3 independent port-network checker", () => {
       { id: openingId, memberId: "member-1", memberKind: "stud", memberIndex: 1, center,
         diameterIn: 2.5, axis: "x", status: "proposed" },
       { id: sisterOpeningId, memberId: sisterId, memberKind: "stud", memberIndex: 1,
-        center: { ...center, x: 7 }, diameterIn: 2.5, axis: "x", status: "proposed" },
+        center: { ...center, x: 7, y: 10.5 - 0.5 * 7 / 12 }, diameterIn: 2.5, axis: "x", status: "proposed" },
     ];
     network.modifications = [{ id: "sister-mod", kind: "stud-sister", tier: 1, amountIn: 1.5,
       cost: 20, memberId: "member-1", sisterSide: 1, openingId, openingIds: [openingId, sisterOpeningId] }];
     expect(checkPortNetwork(network, site).violations).toEqual([]);
+
+    const bearingSite = { ...site, members: site.members.map((member) => member.id === "member-1"
+      ? { ...member, bearing: true } : member) };
+    expect(checkPortNetwork(network, bearingSite).violations.some((finding) => finding.rule === "stud sister geometry")).toBe(true);
+
+    const misaligned = network.proposedOpenings![1];
+    misaligned.center.y += 0.2;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "stud sister paired bore")).toBe(true);
+    misaligned.center.y -= 0.2;
+
+    const sisterPenetration = pipe.penetrations[1];
+    pipe.penetrations = [pipe.penetrations[0]];
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "stud sister paired bore")).toBe(true);
+    pipe.penetrations = [pipe.penetrations[0], sisterPenetration];
+
+    network.modifications![0].openingIds = [openingId];
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "stud sister paired bore")).toBe(true);
+    network.modifications![0].openingIds = [openingId, sisterOpeningId];
+
+    const shortWall = { ...site, members: site.members.map((member) => member.id === "plate-bottom"
+      ? { ...member, box: { ...member.box, max: { ...member.box.max, x: 7.5 } } } : member) };
+    expect(checkPortNetwork(network, shortWall).violations.some((finding) => finding.rule === "stud sister wall bounds")).toBe(true);
+
+    const crowdedWall = { ...site, members: [...site.members, { id: "stud-neighbor", kind: "stud" as const,
+      label: "Neighbor stud", box: { min: { x: 7.5, y: 5, z: -1.75 }, max: { x: 8, y: 15, z: 1.75 } },
+      engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 }] };
+    expect(checkPortNetwork(network, crowdedWall).violations.some((finding) => finding.rule === "stud sister overlap")).toBe(true);
 
     pipe.penetrations = [];
     network.proposedOpenings = [];
@@ -630,6 +664,11 @@ describe("lane3 independent port-network checker", () => {
     network.proposedOpenings[0].center.y = original.center.y + shift;
     network.proposedOpenings[0].diameterIn += 0.01;
     expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole diameter")).toBe(true);
+
+    network.proposedOpenings[0].diameterIn = diameterIn;
+    network.proposedOpenings[0].center = { ...original.center, y: original.center.y + Math.sqrt(shift * shift - 0.2 * 0.2), z: 0.2 };
+    member.box.max.z = 1.5;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole horizontal bounds")).toBe(true);
   });
 
   it("reports malformed site sidecars without throwing", () => {

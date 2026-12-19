@@ -296,7 +296,7 @@ function floorOffsetSign(input: PortNetworkSearchInput): number {
 }
 
 function solveAnalyticalStations(input: PortNetworkSearchInput, topology: CandidateData,
-  drops: Map<string, number>): Map<string, PortPoint> | undefined {
+  drops: Map<string, number>, unplannedFixtureId?: string | "all"): Map<string, PortPoint> | undefined {
   if (!input.site || !joistLayout(input.site)) return undefined;
   const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const trunkZ = input.mainDrainTerminal.point.z;
@@ -327,13 +327,15 @@ function solveAnalyticalStations(input: PortNetworkSearchInput, topology: Candid
     const dropWorld = toWorldPoint({ ...dropLocal, y: probeY }, input.frame);
     const stationWorld = toWorldPoint({ x, y: probeY, z }, input.frame);
     const terminalWorld = toWorldPoint(input.mainDrainTerminal.point, input.frame);
-    const holes = planCollinearHoleBranch(input.site, dropWorld, stationWorld, terminalWorld, fixture.sizeIn ?? 2);
+    const preserveUnplannedStation = unplannedFixtureId === "all" || unplannedFixtureId === id;
+    const holes = preserveUnplannedStation ? undefined
+      : planCollinearHoleBranch(input.site, dropWorld, stationWorld, terminalWorld, fixture.sizeIn ?? 2);
     if (holes) {
       const local = toLocalPoint(holes.station, input.frame);
       x = local.x;
       z = local.z;
       plannedY = local.y;
-    } else {
+    } else if (!preserveUnplannedStation) {
       const escape = planJoistBayEscape(input.site, dropWorld, stationWorld, terminalWorld, fixture.sizeIn ?? 2,
         lane, input.site.pipeClearanceIn ?? 0);
       if (escape) {
@@ -373,9 +375,10 @@ function solveAnalyticalStations(input: PortNetworkSearchInput, topology: Candid
   return stations;
 }
 
-function analyticalDimensions(input: PortNetworkSearchInput, topology: CandidateData): SearchDimension[] | undefined {
+function analyticalDimensions(input: PortNetworkSearchInput, topology: CandidateData,
+  unplannedFixtureId?: string | "all"): SearchDimension[] | undefined {
   const drops = assignWallDrops(input);
-  const stations = solveAnalyticalStations(input, topology, drops);
+  const stations = solveAnalyticalStations(input, topology, drops, unplannedFixtureId);
   if (!stations) return undefined;
   return topology.junctionOrder.flatMap((id) => {
     const station = stations.get(id)!;
@@ -1499,15 +1502,25 @@ function usesAnalyticalModel(input: PortNetworkSearchInput): boolean {
   return !!site.wallAlong || site.members.some((member) => member.kind === "subfloor");
 }
 
-function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number): SearchTopology | undefined {
+function makeSearchTopologies(input: PortNetworkSearchInput, topology: CandidateData, tolerance: number): SearchTopology[] {
   if (usesAnalyticalModel(input)) {
     const analytical = analyticalDimensions(input, topology);
-    if (!analytical) return undefined;
-    return { id: topology.id, data: topology, dimensions: analytical };
+    const variants: SearchTopology[] = analytical
+      ? [{ id: topology.id, data: topology, dimensions: analytical }] : [];
+    // A hole-threaded station is a useful candidate, not a mandatory route.
+    // Preserve per-fixture and fully unplanned station alternatives so one
+    // opportunistic hole match cannot prune an otherwise viable topology.
+    const alternativeIds = [...new Set([...topology.junctionOrder, "all" as const])];
+    for (const fixtureId of alternativeIds) {
+      const dimensions = analyticalDimensions(input, topology, fixtureId);
+      if (!dimensions || variants.some((variant) => JSON.stringify(variant.dimensions) === JSON.stringify(dimensions))) continue;
+      variants.push({ id: `${topology.id}:unplanned:${fixtureId}`, data: topology, dimensions });
+    }
+    return variants;
   }
   const holeGuides = (input.site?.openings ?? []).filter((opening) => opening.status === "existing" && opening.memberKind === "joist")
     .map((opening) => toLocalPoint(opening.center, input.frame));
-  return {
+  return [{
     id: topology.id,
     data: topology,
     dimensions: topology.junctionOrder.flatMap((id) => {
@@ -1564,7 +1577,7 @@ function makeSearchTopology(input: PortNetworkSearchInput, topology: CandidateDa
           candidatePoints: holeGuides.map((point) => point.y) },
       ];
     }),
-  };
+  }];
 }
 
 interface PointBounds { min: PortPoint; max: PortPoint }
@@ -1957,9 +1970,11 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   // forced local-Z trunk lane: in rotated frames that can place the whole
   // header on a joist centerline. `holeThreadingVariants` routes concrete
   // branches through openings after the station geometry is selected.
+  let constructedTopologies = 0;
   const topologies = enumeration.topologies.flatMap((topology) => {
-    const made = makeSearchTopology(input, topology, stationTolerance);
-    return made ? [made] : [];
+    const made = makeSearchTopologies(input, topology, stationTolerance);
+    if (made.length) constructedTopologies++;
+    return made;
   });
   const fixtureById = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const alignmentScore = (topology: SearchTopology): number => {
@@ -1979,7 +1994,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   };
   topologies.sort((left, right) => alignmentScore(left) - alignmentScore(right) || left.id.localeCompare(right.id));
   const analytical = usesAnalyticalModel(input);
-  const skippedTopologies = enumeration.topologies.length - topologies.length;
+  const skippedTopologies = enumeration.topologies.length - constructedTopologies;
   const enumerationStatus: PortNetworkSearchResult["topologyEnumerationStatus"] =
     enumeration.status === "budget_exhausted" ? "budget_exhausted" : skippedTopologies > 0 ? "incomplete" : "complete";
   const emptyStats = { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0 };
@@ -2089,7 +2104,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       ? toBudgetExhausted(result) : result;
     return { ...finalResult,
       ...(finalResult.status === "feasible" ? { estimatedCost: estimatePortNetworkCost(finalResult.route, weights) } : {}),
-      enumeratedTopologies: topologies.length,
+      enumeratedTopologies: constructedTopologies,
       topologyEnumerationStatus: enumerationStatus,
       exploratory,
       searchTier: tier,

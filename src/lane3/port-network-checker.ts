@@ -191,6 +191,11 @@ function sisterMember(member: Member, side: -1 | 1, along: "x" | "z"): Member {
     box: { min, max }, thicknessIn: 1.5 };
 }
 
+function boxesOverlapInterior(a: Member["box"], b: Member["box"]): boolean {
+  return (["x", "y", "z"] as const).every((axis) =>
+    a.min[axis] < b.max[axis] - EPS && a.max[axis] > b.min[axis] + EPS);
+}
+
 function checkSiteOpenings(
   site: Lane3Site,
   network: PortNetwork,
@@ -213,13 +218,28 @@ function checkSiteOpenings(
   for (const modification of modifications) {
     if (modification?.kind !== "stud-sister") continue;
     const original = site.members.find((member) => member.id === modification.memberId);
-    if (!original || original.kind !== "stud" || !site.wallAlong ||
+    if (!original || original.kind !== "stud" || original.bearing || !site.wallAlong ||
         (modification.sisterSide !== -1 && modification.sisterSide !== 1) ||
         modification.tier !== 1 || Math.abs(modification.amountIn - 1.5) > EPS) {
-      fail("stud sister geometry", "A stud-sister change must add a 1.5-inch sister beside a declared stud.", modification?.id);
+      fail("stud sister geometry", "A stud-sister change must add a 1.5-inch sister beside a declared non-bearing stud.", modification?.id);
       continue;
     }
-    sisters.push(sisterMember(original, modification.sisterSide, site.wallAlong));
+    const sister = sisterMember(original, modification.sisterSide, site.wallAlong);
+    const acrossWall = site.wallAlong === "x" ? "z" : "x";
+    const wallPlates = site.members.filter((member) => member.kind === "plate" &&
+      member.box.min[acrossWall] < sister.box.max[acrossWall] - EPS &&
+      member.box.max[acrossWall] > sister.box.min[acrossWall] + EPS);
+    if (wallPlates.length && !wallPlates.some((plate) =>
+      sister.box.min[site.wallAlong!] >= plate.box.min[site.wallAlong!] - EPS &&
+      sister.box.max[site.wallAlong!] <= plate.box.max[site.wallAlong!] + EPS)) {
+      fail("stud sister wall bounds", "A stud sister must remain within the wall plate's horizontal bounds.", modification.id);
+    }
+    const overlappingMembers = site.members.filter((member) => member.id !== original.id &&
+      boxesOverlapInterior(sister.box, member.box));
+    if (overlappingMembers.length || sisters.some((other) => boxesOverlapInterior(sister.box, other.box))) {
+      fail("stud sister overlap", "A stud sister cannot overlap other framing members.", modification.id);
+    }
+    sisters.push(sister);
   }
   const allMembers = [...site.members.filter(Boolean), ...sisters];
   const memberById = new Map(allMembers.map((member) => [member.id, member]));
@@ -338,6 +358,12 @@ function checkSiteOpenings(
         if (edgeClearance < 2 - EPS) {
           fail("joist hole edge distance", "Joist opening has less than 2 inches of clearance from a top or bottom edge.", opening.id, edgeClearance, 2);
         }
+        const horizontalAxis = (["x", "y", "z"] as const).find((axis) => axis !== opening.axis && axis !== "y");
+        if (opening.status === "proposed" && horizontalAxis &&
+            (opening.center[horizontalAxis] - opening.diameterIn / 2 < member.box.min[horizontalAxis] - EPS ||
+            opening.center[horizontalAxis] + opening.diameterIn / 2 > member.box.max[horizontalAxis] + EPS)) {
+          fail("joist hole horizontal bounds", "Joist opening must fit within the member's horizontal span.", opening.id);
+        }
       } else if (member.kind === "stud") {
         const maxDiameter = member.depthIn * (member.bearing ? 0.4 : 0.6);
         const sisterModification = modifications.find((candidate) => candidate?.kind === "stud-sister" &&
@@ -352,7 +378,32 @@ function checkSiteOpenings(
             openingIds.has(candidate.id) && openingIds.has(opening.id) &&
             candidate.status === "proposed" && Math.abs(candidate.diameterIn - opening.diameterIn) <= EPS &&
             candidate.axis === opening.axis);
-          return !!mate && opening.diameterIn <= member.depthIn - 1 + EPS;
+          const mateMember = mate ? memberById.get(mate.memberId) : undefined;
+          const pipeCenterlineOffset = (entry: NonNullable<typeof mate>, structuralMember: Member): number[] | undefined => {
+            const from = ports.get(pipe.fromPortId)?.point;
+            const to = ports.get(pipe.toPortId)?.point;
+            if (!from || !to) return undefined;
+            const delta = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+            if (Math.abs(delta[entry.axis]) <= EPS) return undefined;
+            const plane = (structuralMember.box.min[entry.axis] + structuralMember.box.max[entry.axis]) / 2;
+            const t = (plane - from[entry.axis]) / delta[entry.axis];
+            if (t < -EPS || t > 1 + EPS) return undefined;
+            return (["x", "y", "z"] as const).filter((axis) => axis !== entry.axis)
+              .map((axis) => entry.center[axis] - (from[axis] + delta[axis] * t));
+          };
+          const centerOffset = pipeCenterlineOffset(opening, member);
+          const mateOffset = mate && mateMember ? pipeCenterlineOffset(mate, mateMember) : undefined;
+          const aligned = !!centerOffset && !!mateOffset && centerOffset.length === mateOffset.length &&
+            centerOffset.every((offset, index) => Math.abs(offset - mateOffset[index]) <= EPS);
+          const pipeUsesPair = !!mate && pipe.penetrations?.some((use) =>
+            use.memberId === member.id && use.openingId === opening.id) === true &&
+            pipe.penetrations?.some((use) => use.memberId === mate.memberId && use.openingId === mate.id) === true;
+          if (!mate || !aligned || !pipeUsesPair) {
+            fail("stud sister paired bore", "A full-size bore through a sistered stud requires aligned paired openings, both declared by this modification and this pipe.", pipe.id);
+          }
+          const original = site.members.find((candidate) => candidate.id === originalId);
+          return !!mate && aligned && pipeUsesPair && !original?.bearing && !member.bearing &&
+            opening.diameterIn <= member.depthIn - 1 + EPS;
         })();
         if (opening.diameterIn > maxDiameter + EPS && !sisterPair) {
           fail("stud hole diameter", "Stud opening exceeds the bearing/non-bearing width fraction.", opening.id, opening.diameterIn, maxDiameter);

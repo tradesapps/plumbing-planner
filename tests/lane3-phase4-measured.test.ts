@@ -66,6 +66,15 @@ describe("lane3 Phase 5 measured bathroom", () => {
       site.pipeClearanceIn ?? 0)).toBeUndefined();
 
     const results = weightSets().map(({ name, weights }) => {
+      const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights });
+      expect(defaultResult.status, `${name}: default mode`).toBe("unresolved");
+      expect(defaultResult.searchTier, `${name}: default mode`).toBe(0);
+      expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
+      expect(defaultResult.tierSearchStats?.map((entry) => [entry.tier, entry.status]), `${name}: default mode`)
+        .toEqual([[0, "unresolved"]]);
+      expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(128);
+      expect(defaultResult.stats.candidateRoutes, `${name}: Tier 0 candidate routes`).toBeGreaterThan(0);
+
       const started = performance.now();
       const result = searchPortNetworks({ ...adapted.input, costWeights: weights, exploreAfterUnresolved: true });
       const elapsedMs = performance.now() - started;
@@ -76,7 +85,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(result.exploratory, name).toBe(true);
       expect(result.searchTier, name).toBe(2);
       expect(result.tierSearchStats?.map((entry) => [entry.tier, entry.stage]), name).toEqual([
-        [0, undefined], [1, "single-change"], [1, "two-change"], [2, "joist-bore"],
+        [0, undefined], [1, "single-change"], [1, "two-change"], [1, "bundled-tier1"], [2, "joist-bore"],
       ]);
       expect(result.tierSearchStats?.every((entry) => entry.status !== "infeasible"), name).toBe(true);
       if (result.status !== "unresolved") return result;
