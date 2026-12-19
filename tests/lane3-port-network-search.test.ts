@@ -429,7 +429,7 @@ describe("lane3 generic shared-segment search", () => {
     expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-z-offset"))).toBe(true);
   });
 
-  it("reports the 0.018-inch main-grade shortfall for an offset-hole route", () => {
+  it("routes a diagonal branch through an offset existing joist hole", () => {
     const input = requireDryTopology(twoDryInput());
     input.stationToleranceIn = 0;
     const baseline = searchPortNetworks(input);
@@ -451,13 +451,9 @@ describe("lane3 generic shared-segment search", () => {
         center: crossing, diameterIn: 2.5, axis: "x", status: "existing" }],
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
     } });
-    expect(result.status).toBe("infeasible");
-    if (result.status !== "infeasible") return;
-    expect(result.resolutionIn).toBe(0.25);
-    expect(result.blockingReasons).toEqual(expect.arrayContaining([
-      expect.stringContaining("at most 0.232 in fall; 0.250 in is required at UPC 708.1 grade."),
-    ]));
-    expect(result.tierSearchStats?.some((tier) => tier.stats.checkerRejected > 0)).toBe(true);
+    assertAccepted(result);
+    expect(result.route.fittings.some((entry) => entry.id.includes("diagonal-hole"))).toBe(true);
+    expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "diagonal-hole"))).toBe(true);
   });
 
   it("does not turn rotated-frame hole coordinates into a forced trunk lane", () => {
