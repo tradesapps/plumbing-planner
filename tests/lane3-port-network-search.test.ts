@@ -756,6 +756,19 @@ describe("lane3 generic shared-segment search", () => {
     expect(cutoff.searchTier).toBe(0);
     expect(cutoff.tierSearchStats?.some((entry) => entry.tier > 0 || entry.stage === "joist-bore")).toBe(false);
 
+    const exploratoryCutoff = washerInput(false);
+    exploratoryCutoff.maxBoxes = 1;
+    exploratoryCutoff.exploreAfterUnresolved = true;
+    exploratoryCutoff.site = { members: [], openings: [], fixtureOutlets: {}, washerBoxes: [],
+      constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0 };
+    const exploratory = searchPortNetworks(exploratoryCutoff);
+    expect(exploratory.status).toBe("budget_exhausted");
+    expect(exploratory.exploratory).toBe(true);
+    expect(exploratory.searchTier).toBe(2);
+    expect(exploratory.tierSearchStats?.some((entry) => entry.tier === 1 && entry.exploratory)).toBe(true);
+    expect(exploratory.tierSearchStats?.some((entry) => entry.tier === 2 && entry.exploratory)).toBe(true);
+    expect(exploratory.tierSearchStats?.some((entry) => entry.status === "infeasible")).toBe(false);
+
     const topologyCutoff = twoDryInput();
     topologyCutoff.fixtures.reverse();
     topologyCutoff.maxTopologies = 1;

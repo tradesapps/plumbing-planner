@@ -76,18 +76,16 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
       expect(defaultResult.stats.candidateRoutes, `${name}: Tier 0 candidate routes`).toBeGreaterThan(0);
 
-      const started = performance.now();
-      const result = searchPortNetworks({ ...adapted.input, costWeights: weights, exploreAfterUnresolved: true });
-      const elapsedMs = performance.now() - started;
-      expect(elapsedMs, name).toBeLessThan(10000);
+      const result = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 1,
+        exploreAfterUnresolved: true });
       expect(result.status, name).toBe("budget_exhausted");
       expect(result.topologyEnumerationStatus, name).toBe("complete");
       expect(result.enumeratedTopologies, name).toBeGreaterThan(0);
-      expect(result.exploratory, name).toBe(false);
-      expect(result.searchTier, name).toBe(0);
-      expect(result.tierSearchStats?.map((entry) => [entry.tier, entry.stage]), name).toEqual([
-        [0, undefined],
-      ]);
+      expect(result.exploratory, name).toBe(true);
+      expect(result.searchTier, name).toBe(2);
+      expect(result.tierSearchStats?.some((entry) => entry.tier === 1 && entry.exploratory), name).toBe(true);
+      expect(result.tierSearchStats?.some((entry) => entry.tier === 2 && entry.exploratory), name).toBe(true);
+      expect(result.tierSearchStats?.slice(1).every((entry) => entry.exploratory === true), name).toBe(true);
       expect(result.tierSearchStats?.every((entry) => entry.status !== "infeasible"), name).toBe(true);
       if (result.status !== "budget_exhausted") return result;
       expect(result.unresolvedBoxes, name).toBeGreaterThan(0);

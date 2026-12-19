@@ -2276,7 +2276,8 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   let exploratory = false;
   const advance = (result: BoundedSearchResult<PortNetwork>): boolean => {
     if (result.status === "infeasible" && enumeration.status === "complete" && skippedTopologies === 0) return true;
-    if (input.exploreAfterUnresolved && result.status === "unresolved") {
+    if (input.exploreAfterUnresolved &&
+        (result.status === "unresolved" || result.status === "budget_exhausted")) {
       exploratory = true;
       return true;
     }
