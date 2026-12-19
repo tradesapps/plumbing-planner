@@ -82,7 +82,7 @@ export type BoundedSearchResult<Route> =
   | { status: "unsupported"; stats: SearchStats; unsupportedRules: string[] }
   /** Reserved for future modes that cannot exhaustively evaluate their final domain. */
   | { status: "unresolved"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] }
-  /** In the coarse phase this is a lower bound; in the point phase it is exact. */
+  /** Lower bound while any coarse domains remain; exact after full point-phase exhaustion. */
   | { status: "budget_exhausted"; stats: SearchStats; unresolvedBoxes: number; checkerReasons: string[] };
 
 const EPS = 1e-9;
@@ -321,8 +321,24 @@ export function searchBoundedRanges<Route>(
     return { provenImpossible: false };
   };
 
-  for (const { topology, dimensions } of prepared) {
-    for (const box of boxesFor(dimensions, plan.coarseStepIn)) {
+  const coarseCursors = prepared.map((entry) => ({ ...entry, boxes: boxesFor(entry.dimensions, plan.coarseStepIn), done: false }));
+  let activeCoarseTopologies = coarseCursors.length;
+  const coarseBudget = totalCoarseBoxes > plan.maxBoxes
+    ? Math.min(plan.maxBoxes, Math.max(coarseCursors.length, Math.floor(plan.maxBoxes / 2))) : plan.maxBoxes;
+  let coarseBudgetLimited = false;
+  while (activeCoarseTopologies > 0 && !coarseBudgetLimited) {
+    // Round-robin the coarse pass so a broad early topology cannot consume the
+    // entire budget before later, more promising topologies are considered.
+    for (const cursor of coarseCursors) {
+      if (cursor.done) continue;
+      const next = cursor.boxes.next();
+      if (next.done) {
+        cursor.done = true;
+        activeCoarseTopologies--;
+        continue;
+      }
+      const { topology, dimensions } = cursor;
+      const box = next.value;
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + refinementQueue.reduce(
           (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
@@ -336,8 +352,37 @@ export function searchBoundedRanges<Route>(
       if (!outcome.provenImpossible && Object.values(box).some((cell) => cell.max - cell.min > EPS)) {
         refinementQueue.push({ topology, dimensions, box });
       }
+      if (coarseBoxesProcessed >= coarseBudget && coarseBoxesProcessed < totalCoarseBoxes &&
+          refinementQueue.length > 0) {
+        coarseBudgetLimited = true;
+        break;
+      }
     }
   }
+
+  // Refine boxes containing geometry-critical coordinates first. The final
+  // sweep still visits every unpruned point unless the explicit budget ends;
+  // this is only an ordering choice. It keeps a useful hole center or an
+  // analytically derived branch station from sitting behind a huge Cartesian
+  // prefix of ordinary quarter-inch points.
+  const refinementPriority = (queued: typeof refinementQueue[number]): [number, number] => {
+    let hintedDimensions = 0;
+    let pointCount = 1;
+    for (const dimension of queued.dimensions) {
+      const cell = queued.box[dimension.id];
+      if (!cell) continue;
+      if (dimension.candidatePoints?.some((point) => point >= cell.min - EPS && point <= cell.max + EPS)) {
+        hintedDimensions++;
+      }
+      pointCount *= countPointValues(dimension, cell, plan.finalStepIn);
+    }
+    return [hintedDimensions, pointCount];
+  };
+  refinementQueue.sort((left, right) => {
+    const a = refinementPriority(left);
+    const b = refinementPriority(right);
+    return b[0] - a[0] || a[1] - b[1];
+  });
 
   const totalRefinementPoints = refinementQueue.reduce(
     (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
@@ -345,7 +390,7 @@ export function searchBoundedRanges<Route>(
   for (const queued of refinementQueue) {
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
       if (stats.boxesExamined >= plan.maxBoxes) {
-        unresolvedBoxes = totalRefinementPoints - refinementPointsProcessed;
+        unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
         return feasibleBest(false, unresolvedBoxes) ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
       const outcome = visit(queued.topology, box, true);
@@ -354,6 +399,11 @@ export function searchBoundedRanges<Route>(
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }
     }
+  }
+
+  if (coarseBudgetLimited) {
+    unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed;
+    return feasibleBest(false, unresolvedBoxes) ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
   }
 
   const chosen = feasibleBest(true);

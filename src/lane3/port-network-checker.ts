@@ -1,5 +1,5 @@
 import { checkUPC708Grade, type Grade708Context } from "./upc/grade-708";
-import { PIPE_OD } from "../data/fittings";
+import { hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import type { Lane3Modification, Lane3Site } from "./site";
 import type { Member } from "../types";
 
@@ -134,6 +134,290 @@ function connected(graph: Map<string, Set<string>>, start: string, target: strin
 function pointBoxDistance(point: PortPoint, min: PortPoint, max: PortPoint): number {
   return Math.hypot(Math.max(min.x - point.x, 0, point.x - max.x),
     Math.max(min.y - point.y, 0, point.y - max.y), Math.max(min.z - point.z, 0, point.z - max.z));
+}
+
+function pointSegmentDistance(point: PortPoint, start: PortPoint, end: PortPoint): number {
+  const direction = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
+  const denominator = dot(direction, direction);
+  const t = denominator > EPS * EPS
+    ? Math.max(0, Math.min(1, dot({ x: point.x - start.x, y: point.y - start.y, z: point.z - start.z }, direction) / denominator))
+    : 0;
+  return length({ x: start.x + direction.x * t - point.x,
+    y: start.y + direction.y * t - point.y, z: start.z + direction.z * t - point.z });
+}
+
+/** Return the minimum distance and closest parameters on two finite pipe axes. */
+function segmentSegmentDistance(a0: PortPoint, a1: PortPoint, b0: PortPoint, b1: PortPoint):
+  { distance: number; a: number; b: number } {
+  const u = { x: a1.x - a0.x, y: a1.y - a0.y, z: a1.z - a0.z };
+  const v = { x: b1.x - b0.x, y: b1.y - b0.y, z: b1.z - b0.z };
+  const w = { x: a0.x - b0.x, y: a0.y - b0.y, z: a0.z - b0.z };
+  const aa = dot(u, u);
+  const bb = dot(u, v);
+  const cc = dot(v, v);
+  const dd = dot(u, w);
+  const ee = dot(v, w);
+  if (aa <= EPS * EPS) return { distance: pointSegmentDistance(a0, b0, b1), a: 0, b: cc > EPS * EPS ? Math.max(0, Math.min(1, ee / cc)) : 0 };
+  if (cc <= EPS * EPS) return { distance: pointSegmentDistance(b0, a0, a1), a: Math.max(0, Math.min(1, -dd / aa)), b: 0 };
+  const denominator = aa * cc - bb * bb;
+  let s = denominator > EPS * EPS ? Math.max(0, Math.min(1, (bb * ee - cc * dd) / denominator)) : 0;
+  let t = (bb * s + ee) / cc;
+  if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -dd / aa)); }
+  else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (bb - dd) / aa)); }
+  const pa = { x: a0.x + u.x * s, y: a0.y + u.y * s, z: a0.z + u.z * s };
+  const pb = { x: b0.x + v.x * t, y: b0.y + v.y * t, z: b0.z + v.z * t };
+  return { distance: length({ x: pa.x - pb.x, y: pa.y - pb.y, z: pa.z - pb.z }), a: s, b: t };
+}
+
+/**
+ * Independently checks clearance between non-connected pipe/fitting bodies.
+ * Fittings use a conservative spherical envelope based on the largest generic
+ * hub OD attached to the fitting. The model has no catalog-specific fitting
+ * body extents yet. Only an explicit port connection or shared fitting exempts
+ * the intended endpoint contact.
+ */
+function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, NetworkPort>,
+  fail: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void): void {
+  const portFit = new Map<string, string>();
+  for (const fitting of network.fittings) for (const entry of fitting.ports) portFit.set(entry.portId, fitting.id);
+  const connectedPorts = new Map<string, Set<string>>();
+  for (const connection of network.connections) {
+    if (!ports.has(connection.aPortId) || !ports.has(connection.bPortId)) continue;
+    const a = connectedPorts.get(connection.aPortId) ?? new Set<string>();
+    const b = connectedPorts.get(connection.bPortId) ?? new Set<string>();
+    a.add(connection.bPortId);
+    b.add(connection.aPortId);
+    connectedPorts.set(connection.aPortId, a);
+    connectedPorts.set(connection.bPortId, b);
+  }
+  const directlyConnected = (a: string, b: string): boolean => connectedPorts.get(a)?.has(b) ?? false;
+  const pipeEndpointOwner = new Map<string, { pipeId: string; end: "from" | "to" }>();
+  const pipeById = new Map(network.pipes.map((pipe) => [pipe.id, pipe]));
+  for (const pipe of network.pipes) {
+    pipeEndpointOwner.set(pipe.fromPortId, { pipeId: pipe.id, end: "from" });
+    pipeEndpointOwner.set(pipe.toPortId, { pipeId: pipe.id, end: "to" });
+  }
+  const directPipeJoints = new Set<string>();
+  for (const connection of network.connections) {
+    const left = pipeEndpointOwner.get(connection.aPortId);
+    const right = pipeEndpointOwner.get(connection.bPortId);
+    if (left && right && left.pipeId !== right.pipeId) {
+      directPipeJoints.add([left.pipeId, right.pipeId].sort().join("\u0000"));
+    }
+  }
+  const fittingParent = new Map(network.fittings.map((fitting) => [fitting.id, fitting.id]));
+  const fittingRoot = (id: string): string => {
+    const parent = fittingParent.get(id);
+    if (parent === undefined || parent === id) return id;
+    const root = fittingRoot(parent);
+    fittingParent.set(id, root);
+    return root;
+  };
+  // Only fittings directly joined to other fittings belong to one assembly.
+  // Do not union through pipes: that would make every fitting in a whole DWV
+  // tree one clearance-exempt component and hide remote crossings.
+  for (const connection of network.connections) {
+    const a = portFit.get(connection.aPortId);
+    const b = portFit.get(connection.bPortId);
+    if (!a || !b) continue;
+    const left = fittingRoot(a);
+    const right = fittingRoot(b);
+    if (left !== right) fittingParent.set(left, right);
+  }
+  const fittingAssembliesAtPipeEndpoint = (portId: string, maxPipeRun = 0): Set<string> => {
+    const result = new Set<string>();
+    const distanceTo = new Map<string, number>([[portId, 0]]);
+    const queue = [portId];
+    for (let index = 0; index < queue.length; index++) {
+      const current = queue[index];
+      const distance = distanceTo.get(current) ?? Infinity;
+      const ownFitting = portFit.get(current);
+      if (ownFitting) result.add(fittingRoot(ownFitting));
+      for (const neighbor of connectedPorts.get(current) ?? []) {
+        const fitting = portFit.get(neighbor);
+        if (fitting) result.add(fittingRoot(fitting));
+        // Pipe-to-pipe joints carry a local fitting assembly across a short
+        // intervening pipe, but never through a long run or the whole network.
+        if (pipeEndpointOwner.has(neighbor) && distance < (distanceTo.get(neighbor) ?? Infinity) - EPS) {
+          distanceTo.set(neighbor, distance);
+          queue.push(neighbor);
+        }
+      }
+      const owner = pipeEndpointOwner.get(current);
+      const pipe = owner ? pipeById.get(owner.pipeId) : undefined;
+      if (!owner || !pipe) continue;
+      const nextDistance = distance + length({
+        x: (ports.get(pipe.fromPortId)?.point.x ?? 0) - (ports.get(pipe.toPortId)?.point.x ?? 0),
+        y: (ports.get(pipe.fromPortId)?.point.y ?? 0) - (ports.get(pipe.toPortId)?.point.y ?? 0),
+        z: (ports.get(pipe.fromPortId)?.point.z ?? 0) - (ports.get(pipe.toPortId)?.point.z ?? 0),
+      });
+      if (nextDistance > maxPipeRun + EPS) continue;
+      const opposite = owner.end === "from" ? pipe.toPortId : pipe.fromPortId;
+      if (nextDistance < (distanceTo.get(opposite) ?? Infinity) - EPS) {
+        distanceTo.set(opposite, nextDistance);
+        queue.push(opposite);
+      }
+    }
+    return result;
+  };
+  // Adjacent fittings joined by a nipple shorter than one generic hub OD form
+  // a local fitting assembly. This does not connect the rest of their pipe
+  // runs for clearance purposes; exemptions below are limited to the joint.
+  for (const pipe of network.pipes) {
+    const [from, to] = [pipe.fromPortId, pipe.toPortId];
+    const fromFits = fittingAssembliesAtPipeEndpoint(from);
+    const toFits = fittingAssembliesAtPipeEndpoint(to);
+    const a = ports.get(from)?.point;
+    const b = ports.get(to)?.point;
+    if (!fromFits.size || !toFits.size || !a || !b ||
+        length({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }) >
+          hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) + EPS) continue;
+    for (const left of fromFits) for (const right of toFits) {
+      const leftRoot = fittingRoot(left);
+      const rightRoot = fittingRoot(right);
+      if (leftRoot !== rightRoot) fittingParent.set(leftRoot, rightRoot);
+    }
+  }
+  const relatedPort = (a: string, b: string): boolean => {
+    if (!ports.has(a) || !ports.has(b)) return false;
+    if (directlyConnected(a, b)) return true;
+    const leftFit = portFit.get(a);
+    const rightFit = portFit.get(b);
+    if (leftFit && rightFit && fittingRoot(leftFit) === fittingRoot(rightFit)) return true;
+    return [...fittingAssembliesAtPipeEndpoint(a)].some((fitId) => fittingAssembliesAtPipeEndpoint(b).has(fitId));
+  };
+  // pipeClearanceIn is the configured gap to framing members. The pipe/fitting
+  // rule rejects physical outside-diameter overlap; it does not invent an
+  // additional spacing code between parallel services.
+  const requiredGap = 0;
+  const endpoints = (pipe: NetworkPipe) => [pipe.fromPortId, pipe.toPortId] as const;
+  const nearestEndpointAssemblies = (pipe: NetworkPipe, parameter: number): Set<string> => {
+    const from = ports.get(pipe.fromPortId)?.point;
+    const to = ports.get(pipe.toPortId)?.point;
+    if (!from || !to) return new Set();
+    const run = length({ x: to.x - from.x, y: to.y - from.y, z: to.z - from.z });
+    if (run <= EPS) return new Set();
+    // The generic fitting envelope extends one hub outside diameter along its
+    // connected pipe. A half-diameter window falsely reports collisions at
+    // elbows and wyes whose bodies are longer than their port-center radius.
+    const fromLimit = hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) / run;
+    const toLimit = fromLimit;
+    const result = new Set<string>();
+    if (parameter <= fromLimit + EPS) {
+      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.fromPortId,
+        hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD))) result.add(fit);
+    }
+    if (1 - parameter <= toLimit + EPS) {
+      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.toPortId,
+        hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD))) result.add(fit);
+    }
+    return result;
+  };
+  const joinedAtClosestPoint = (a: NetworkPipe, b: NetworkPipe,
+    closest: { a: number; b: number }): boolean => {
+    const directPair = directPipeJoints.has([a.id, b.id].sort().join("\u0000"));
+    if (directPair) {
+      const aPort = closest.a <= EPS ? a.fromPortId : 1 - closest.a <= EPS ? a.toPortId : undefined;
+      const bPort = closest.b <= EPS ? b.fromPortId : 1 - closest.b <= EPS ? b.toPortId : undefined;
+      if ((closest.a <= EPS || 1 - closest.a <= EPS) && (closest.b <= EPS || 1 - closest.b <= EPS) && aPort && bPort &&
+          directlyConnected(aPort, bPort)) {
+        const aPoint = ports.get(aPort)?.point;
+        const bPoint = ports.get(bPort)?.point;
+        if (aPoint && bPoint && length({ x: aPoint.x - bPoint.x, y: aPoint.y - bPoint.y,
+          z: aPoint.z - bPoint.z }) <= EPS) return true;
+      }
+    }
+    const aFits = nearestEndpointAssemblies(a, closest.a);
+    const bFits = nearestEndpointAssemblies(b, closest.b);
+    return [...aFits].some((fit) => bFits.has(fit));
+  };
+
+  for (let first = 0; first < network.pipes.length; first++) {
+    const a = network.pipes[first];
+    const aFrom = ports.get(a.fromPortId)?.point;
+    const aTo = ports.get(a.toPortId)?.point;
+    if (!aFrom || !aTo) continue;
+    const aRadius = pipeOutsideDiameter(a.sizeIn) / 2;
+    for (let second = first + 1; second < network.pipes.length; second++) {
+      const b = network.pipes[second];
+      const bFrom = ports.get(b.fromPortId)?.point;
+      const bTo = ports.get(b.toPortId)?.point;
+      if (!bFrom || !bTo) continue;
+      const closest = segmentSegmentDistance(aFrom, aTo, bFrom, bTo);
+      if (joinedAtClosestPoint(a, b, closest)) continue;
+      const clearance = closest.distance - aRadius - pipeOutsideDiameter(b.sizeIn) / 2;
+      if (clearance < requiredGap - EPS) {
+        fail("pipe clearance", "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+          `${a.id}/${b.id}`, clearance, requiredGap);
+      }
+    }
+  }
+
+  const fittingCenter = (fitting: NetworkFitting): PortPoint | undefined => {
+    const points = fitting.ports.map((entry) => ports.get(entry.portId)?.point)
+      .filter((point): point is PortPoint => !!point);
+    if (!points.length) return undefined;
+    return points.reduce((center, point) => ({ x: center.x + point.x / points.length,
+      y: center.y + point.y / points.length, z: center.z + point.z / points.length }), { x: 0, y: 0, z: 0 });
+  };
+  const fittingRadius = (fitting: NetworkFitting): number => Math.max(0, ...network.pipes
+    .filter((pipe) => endpoints(pipe).some((id) => fitting.ports.some((entry) => relatedPort(id, entry.portId))))
+    .map((pipe) => hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) / 2));
+  const fittingPipeJoints = new Set<string>();
+  const fittingPairKey = (left: string, right: string) => [left, right].sort().join("\u0000");
+  for (const pipe of network.pipes) {
+    const fromFits = fittingAssembliesAtPipeEndpoint(pipe.fromPortId);
+    const toFits = fittingAssembliesAtPipeEndpoint(pipe.toPortId);
+    for (const left of fromFits) for (const right of toFits) {
+      if (left === right) continue;
+      fittingPipeJoints.add(fittingPairKey(left, right));
+    }
+  }
+  for (const fitting of network.fittings) {
+    const center = fittingCenter(fitting);
+    if (!center) continue;
+    const radius = fittingRadius(fitting);
+    for (const pipe of network.pipes) {
+      const from = ports.get(pipe.fromPortId)?.point;
+      const to = ports.get(pipe.toPortId)?.point;
+      if (!from || !to) continue;
+      const delta = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+      const runSquared = dot(delta, delta);
+      if (runSquared <= EPS * EPS) continue;
+      const parameter = Math.max(0, Math.min(1, dot({ x: center.x - from.x, y: center.y - from.y,
+        z: center.z - from.z }, delta) / runSquared));
+      const fittingRootId = fittingRoot(fitting.id);
+      const localFits = nearestEndpointAssemblies(pipe, parameter);
+      if (localFits.has(fittingRootId)) continue;
+      if ([...localFits].some((localFit) => fittingPipeJoints.has(fittingPairKey(fittingRootId, localFit)))) continue;
+      const nearest = { x: from.x + delta.x * parameter, y: from.y + delta.y * parameter,
+        z: from.z + delta.z * parameter };
+      const clearance = length({ x: center.x - nearest.x, y: center.y - nearest.y, z: center.z - nearest.z }) - radius - pipeOutsideDiameter(pipe.sizeIn) / 2;
+      if (clearance < requiredGap - EPS) {
+        fail("fitting clearance", "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+          `${fitting.id}/${pipe.id}`, clearance, requiredGap);
+      }
+    }
+  }
+  for (let first = 0; first < network.fittings.length; first++) {
+    const a = network.fittings[first];
+    const aCenter = fittingCenter(a);
+    if (!aCenter) continue;
+    for (let second = first + 1; second < network.fittings.length; second++) {
+      const b = network.fittings[second];
+      const shareJoint = fittingRoot(a.id) === fittingRoot(b.id) ||
+        fittingPipeJoints.has([fittingRoot(a.id), fittingRoot(b.id)].sort().join("\u0000"));
+      if (shareJoint) continue;
+      const bCenter = fittingCenter(b);
+      if (!bCenter) continue;
+      const clearance = length({ x: aCenter.x - bCenter.x, y: aCenter.y - bCenter.y, z: aCenter.z - bCenter.z }) -
+        fittingRadius(a) - fittingRadius(b);
+      if (clearance < requiredGap - EPS) {
+        fail("fitting clearance", "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
+          `${a.id}/${b.id}`, clearance, requiredGap);
+      }
+    }
+  }
 }
 
 /** Exact segment-to-AABB distance, duplicated here to keep the checker independent. */
@@ -1041,6 +1325,7 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
     }
   }
 
+  checkPipeAndFittingClearance(network, ports, fail);
   if (site) checkSiteOpenings(site, network, ports, fail, warn);
 
   const status = violations.length ? "rejected" : unsupportedRules.length ? "unsupported" : needsReview.length ? "needs_review" : "screened";

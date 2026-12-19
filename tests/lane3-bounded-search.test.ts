@@ -34,6 +34,37 @@ describe("lane3 bounded range search", () => {
     expect(visited[0]).toBe("backbone.mainY");
   });
 
+  it("round-robins the coarse budget so a broad first topology cannot starve the next one", () => {
+    const result = searchBoundedRanges([
+      { id: "broad-first", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 4 }] }] },
+      { id: "later", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 1 }] }] },
+    ], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 2 }, {
+      proveImpossible: () => undefined,
+      materialize: (_box, topology) => topology.id === "later" ? { id: topology.id } : null,
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") expect(result.topologyId).toBe("later");
+    expect(result.stats.boxesExamined).toBe(2);
+  });
+
+  it("reserves budget to refine surviving coarse boxes before reporting a cap", () => {
+    const result = searchBoundedRanges([{
+      id: "broad",
+      dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 10 }] }],
+    }], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 4 }, {
+      proveImpossible: () => undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("budget_exhausted");
+    expect(result.stats.coarseBoxes).toBe(2);
+    expect(result.stats.refinedBoxes).toBe(2);
+    if (result.status === "budget_exhausted") expect(result.unresolvedBoxes).toBeGreaterThan(0);
+  });
+
   it("reports infeasible only after every final lattice point is checked or pruned", () => {
     const result = searchBoundedRanges(topologies, plan, {
       proveImpossible: (box) => box["backbone.mainY"].max - box["backbone.mainY"].min <= 0.25 ? "insufficient available fall" : undefined,
