@@ -1611,7 +1611,7 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
         ? { min: Math.max(2, outletOd), max: Math.max(Math.max(2, outletOd), outletOd + mainOd) }
         : undefined;
       const targetStations = targetPoints.flatMap((target) => floorOffset
-        ? [target.x + Math.abs(target.z - input.mainDrainTerminal.point.z),
+        ? [input.mainDrainTerminal.point.z,
           input.mainDrainTerminal.point.z - floorOffset.min, input.mainDrainTerminal.point.z + floorOffset.min,
           input.mainDrainTerminal.point.z - floorOffset.max, input.mainDrainTerminal.point.z + floorOffset.max]
           .map((stationZ) => target.x + Math.abs(target.z - stationZ))

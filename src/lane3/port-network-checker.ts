@@ -192,6 +192,7 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
   }
   const directlyConnected = (a: string, b: string): boolean => connectedPorts.get(a)?.has(b) ?? false;
   const pipeEndpointOwner = new Map<string, { pipeId: string; end: "from" | "to" }>();
+  const pipeById = new Map(network.pipes.map((pipe) => [pipe.id, pipe]));
   for (const pipe of network.pipes) {
     pipeEndpointOwner.set(pipe.fromPortId, { pipeId: pipe.id, end: "from" });
     pipeEndpointOwner.set(pipe.toPortId, { pipeId: pipe.id, end: "to" });
@@ -223,13 +224,39 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
     const right = fittingRoot(b);
     if (left !== right) fittingParent.set(left, right);
   }
-  const fittingAssembliesAtPipeEndpoint = (portId: string): Set<string> => {
+  const fittingAssembliesAtPipeEndpoint = (portId: string, maxPipeRun = 0): Set<string> => {
     const result = new Set<string>();
-    const ownFitting = portFit.get(portId);
-    if (ownFitting) result.add(fittingRoot(ownFitting));
-    for (const neighbor of connectedPorts.get(portId) ?? []) {
-      const fitting = portFit.get(neighbor);
-      if (fitting) result.add(fittingRoot(fitting));
+    const distanceTo = new Map<string, number>([[portId, 0]]);
+    const queue = [portId];
+    for (let index = 0; index < queue.length; index++) {
+      const current = queue[index];
+      const distance = distanceTo.get(current) ?? Infinity;
+      const ownFitting = portFit.get(current);
+      if (ownFitting) result.add(fittingRoot(ownFitting));
+      for (const neighbor of connectedPorts.get(current) ?? []) {
+        const fitting = portFit.get(neighbor);
+        if (fitting) result.add(fittingRoot(fitting));
+        // Pipe-to-pipe joints carry a local fitting assembly across a short
+        // intervening pipe, but never through a long run or the whole network.
+        if (pipeEndpointOwner.has(neighbor) && distance < (distanceTo.get(neighbor) ?? Infinity) - EPS) {
+          distanceTo.set(neighbor, distance);
+          queue.push(neighbor);
+        }
+      }
+      const owner = pipeEndpointOwner.get(current);
+      const pipe = owner ? pipeById.get(owner.pipeId) : undefined;
+      if (!owner || !pipe) continue;
+      const nextDistance = distance + length({
+        x: (ports.get(pipe.fromPortId)?.point.x ?? 0) - (ports.get(pipe.toPortId)?.point.x ?? 0),
+        y: (ports.get(pipe.fromPortId)?.point.y ?? 0) - (ports.get(pipe.toPortId)?.point.y ?? 0),
+        z: (ports.get(pipe.fromPortId)?.point.z ?? 0) - (ports.get(pipe.toPortId)?.point.z ?? 0),
+      });
+      if (nextDistance > maxPipeRun + EPS) continue;
+      const opposite = owner.end === "from" ? pipe.toPortId : pipe.fromPortId;
+      if (nextDistance < (distanceTo.get(opposite) ?? Infinity) - EPS) {
+        distanceTo.set(opposite, nextDistance);
+        queue.push(opposite);
+      }
     }
     return result;
   };
@@ -277,10 +304,12 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
     const toLimit = fromLimit;
     const result = new Set<string>();
     if (parameter <= fromLimit + EPS) {
-      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.fromPortId)) result.add(fit);
+      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.fromPortId,
+        hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD))) result.add(fit);
     }
     if (1 - parameter <= toLimit + EPS) {
-      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.toPortId)) result.add(fit);
+      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.toPortId,
+        hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD))) result.add(fit);
     }
     return result;
   };
