@@ -245,7 +245,8 @@ function assignWallDrops(input: PortNetworkSearchInput): Map<string, number> {
   const stack = toWorldPoint(input.ventStackTerminal, input.frame);
   const trunk = terminal[wallAlong];
   const trunkBay = layout.bays.find((bay) => trunk >= bay.min - EPS && trunk <= bay.max + EPS);
-  const reservedDistance: number[] = [];
+  const reservedRuns: Array<{ min: number; max: number; radius: number }> = [];
+  const reservedDistances: number[] = [];
   for (const fixture of input.fixtures.filter((entry) => entry.outlet === "wall")) {
     const outlet = toWorldPoint(fixture.drainOutlet, input.frame);
     const ownBay = layout.bays.find((bay) => outlet[wallAlong] >= bay.min - EPS && outlet[wallAlong] <= bay.max + EPS);
@@ -261,11 +262,16 @@ function assignWallDrops(input: PortNetworkSearchInput): Map<string, number> {
     if (bay === trunkBay && usableMin <= usableMax) {
       for (let attempt = 0; attempt < 12 && !placed; attempt++) {
         const side = attempt % 2 === 0 ? -1 : 1;
-        const distance = 3 + Math.floor(attempt / 2) * 2;
-        const candidate = clearOfStuds(site, wallAlong, trunk + side * distance, usableMin, usableMax);
+        const attemptDistance = 3 + Math.floor(attempt / 2) * 2;
+        const candidate = clearOfStuds(site, wallAlong, trunk + side * attemptDistance, usableMin, usableMax);
         const stackClash = Math.hypot(candidate - stack[wallAlong], outlet[wallAlong === "x" ? "z" : "x"] - stack[wallAlong === "x" ? "z" : "x"]) <= 4;
-        const distanceClash = reservedDistance.some((used) => Math.abs(used - Math.abs(candidate - trunk)) < 1.5);
-        if (candidate < usableMin - EPS || candidate > usableMax + EPS || stackClash || distanceClash) continue;
+        const runMin = Math.min(outlet[wallAlong], candidate);
+        const runMax = Math.max(outlet[wallAlong], candidate);
+        const runClash = reservedRuns.some((used) => runMin < used.max + keep + used.radius - EPS &&
+          runMax > used.min - keep - used.radius + EPS);
+        const reservedDistance = Math.abs(candidate - trunk);
+        const distanceClash = reservedDistances.some((used) => Math.abs(used - reservedDistance) < 1.5);
+        if (candidate < usableMin - EPS || candidate > usableMax + EPS || stackClash || runClash || distanceClash) continue;
         along = candidate;
         placed = true;
       }
@@ -276,7 +282,8 @@ function assignWallDrops(input: PortNetworkSearchInput): Map<string, number> {
         : (bay.min + bay.max) / 2;
       along = clearOfStuds(site, wallAlong, target, Math.min(bay.min, target), Math.max(bay.max, target));
     }
-    reservedDistance.push(Math.abs(along - trunk));
+    reservedRuns.push({ min: Math.min(outlet[wallAlong], along), max: Math.max(outlet[wallAlong], along), radius: keep });
+    reservedDistances.push(Math.abs(along - trunk));
     drops.set(fixture.id, along);
   }
   return drops;
@@ -1538,7 +1545,11 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
               terminal[layout.spacing] - bay.min) - mainOd / 2 - (input.site?.pipeClearanceIn ?? 0)
             : 0;
           const signMaximum = Math.min(maximumOffset, signRoom);
-          for (let offset = minimumOffset + FINAL_STEP_IN; offset <= signMaximum + EPS; offset += FINAL_STEP_IN) {
+          // These fixed-lane variants are search seeds, not the exhaustive
+          // quarter-inch domain. Keep only the first clear offset and the bay
+          // edge candidate; the general station ranges remain searchable.
+          for (const offset of [...new Set([minimumOffset + FINAL_STEP_IN, signMaximum])]) {
+            if (offset > signMaximum + EPS) continue;
             const dimensions = analyticalDimensions(input, topology, undefined, offset, sign);
             if (!dimensions || variants.some((variant) => JSON.stringify(variant.dimensions) === JSON.stringify(dimensions))) continue;
             variants.push({ id: `${topology.id}:floor-lane:${sign}:${offset.toFixed(2)}`,
@@ -1601,7 +1612,8 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
         : { min: 0, max: 0 };
       const zRange = baselineZ;
       const zRanges = floorOffset
-        ? [{ min: input.mainDrainTerminal.point.z - floorOffset.max,
+        ? [baselineZ,
+          { min: input.mainDrainTerminal.point.z - floorOffset.max,
           max: input.mainDrainTerminal.point.z - floorOffset.min },
         { min: input.mainDrainTerminal.point.z + floorOffset.min,
           max: input.mainDrainTerminal.point.z + floorOffset.max }]
@@ -1619,20 +1631,38 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
       const yMinimum = Math.max(branchMinimumY,
         input.mainDrainTerminal.point.y + minimumRunToTerminal * MIN_GRADE);
       const yMaximum = branchMaximumY;
+      // Seed the point sweep with exact slope-boundary stations. These are
+      // candidate hints only: the declared ranges remain unchanged and the
+      // independent checker still decides whether a materialized route passes.
+      // In particular, this gives floor outlets a useful 45-degree plan point
+      // instead of spending the whole budget bisecting a broad XYZ box.
+      const stationZCandidates = [...new Set([
+        input.mainDrainTerminal.point.z,
+        ...zRanges.flatMap((range) => [range.min, range.max]),
+      ])];
+      const stationYCandidates = targetStations.flatMap((stationX) => stationZCandidates.flatMap((stationZ) => {
+        const branchRun = Math.hypot(stationX - fixture.drainOutlet.x, stationZ - fixture.drainOutlet.z);
+        const mainRun = Math.hypot(input.mainDrainTerminal.point.x - stationX,
+          input.mainDrainTerminal.point.z - stationZ);
+        const branchLimit = fixture.drainOutlet.y - branchRun * MIN_GRADE -
+          (fixture.outlet === "floor" ? MIN_FLOOR_DROP_IN : 0);
+        const mainLimit = input.mainDrainTerminal.point.y + mainRun * MIN_GRADE;
+        return [Math.min(branchLimit, Math.max(mainLimit, yMinimum)), mainLimit];
+      })).filter((value) => Number.isFinite(value) && value >= yMinimum - EPS && value <= yMaximum + EPS);
       return [
         ...(dropRanges.length ? [{ id: `wallDrop.${id}.along`, phase: "branch" as const,
           ranges: dropRanges, candidatePoints: dropRanges.map((range) => (range.min + range.max) / 2) }] : []),
         { id: `station.${id}.x`, phase: "backbone" as const, ranges: [xRange],
           candidatePoints: [...holeGuides.map((point) => point.x), ...targetStations] },
         { id: `station.${id}.z`, phase: "backbone" as const, ranges: zRanges,
-          candidatePoints: [...holeGuides.map((point) => point.z),
+          candidatePoints: [...holeGuides.map((point) => point.z), ...stationZCandidates,
             ...(floorOffset ? [input.mainDrainTerminal.point.z - floorOffset.min,
               input.mainDrainTerminal.point.z - floorOffset.max,
               input.mainDrainTerminal.point.z + floorOffset.min,
               input.mainDrainTerminal.point.z + floorOffset.max] : [])] },
         { id: `station.${id}.y`, phase: "backbone" as const,
           ranges: [{ min: yMinimum <= yMaximum ? yMinimum : yMaximum, max: yMaximum }],
-          candidatePoints: holeGuides.map((point) => point.y) },
+          candidatePoints: [...holeGuides.map((point) => point.y), ...stationYCandidates] },
       ];
     }),
   }];

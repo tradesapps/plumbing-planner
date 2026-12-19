@@ -339,6 +339,30 @@ export function searchBoundedRanges<Route>(
     }
   }
 
+  // Refine boxes containing geometry-critical coordinates first. The final
+  // sweep still visits every unpruned point unless the explicit budget ends;
+  // this is only an ordering choice. It keeps a useful hole center or an
+  // analytically derived branch station from sitting behind a huge Cartesian
+  // prefix of ordinary quarter-inch points.
+  const refinementPriority = (queued: typeof refinementQueue[number]): [number, number] => {
+    let hintedDimensions = 0;
+    let pointCount = 1;
+    for (const dimension of queued.dimensions) {
+      const cell = queued.box[dimension.id];
+      if (!cell) continue;
+      if (dimension.candidatePoints?.some((point) => point >= cell.min - EPS && point <= cell.max + EPS)) {
+        hintedDimensions++;
+      }
+      pointCount *= countPointValues(dimension, cell, plan.finalStepIn);
+    }
+    return [hintedDimensions, pointCount];
+  };
+  refinementQueue.sort((left, right) => {
+    const a = refinementPriority(left);
+    const b = refinementPriority(right);
+    return b[0] - a[0] || a[1] - b[1];
+  });
+
   const totalRefinementPoints = refinementQueue.reduce(
     (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
   let refinementPointsProcessed = 0;
