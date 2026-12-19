@@ -1567,6 +1567,47 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network).violations.filter((finding) => finding.rule === "pipe clearance")).toEqual([]);
   });
 
+  it("allows directly connected pipe segments to meet at their shared endpoint", () => {
+    const network = clearanceProbeNetwork([
+      { id: "direct-a", from: { x: 0, y: 20, z: 0 }, to: { x: 10, y: 20, z: 0 } },
+      { id: "direct-b", from: { x: 10, y: 20, z: 0 }, to: { x: 20, y: 20, z: 0 } },
+    ]);
+    network.connections.push({ aPortId: "direct-a.to", bPortId: "direct-b.from" });
+    expect(checkPortNetwork(network).violations.filter((finding) => finding.rule === "pipe clearance")).toEqual([]);
+  });
+
+  it("allows two fittings joined by a longer connecting nipple", () => {
+    const network = clearanceProbeNetwork([
+      { id: "large-run-a", from: { x: -10, y: 20, z: 0 }, to: { x: 0, y: 20, z: 0 }, sizeIn: 3 },
+      { id: "long-nipple", from: { x: 0, y: 20, z: 0 }, to: { x: 3, y: 20, z: 0 }, sizeIn: 2 },
+      { id: "large-run-b", from: { x: 3, y: 20, z: 0 }, to: { x: 13, y: 20, z: 0 }, sizeIn: 3 },
+    ]);
+    const fittingAIn = port("nipple-elbow-a.in", "nipple-elbow-a", "in",
+      { x: 0, y: 20, z: 0 }, { x: -1, y: 0, z: 0 });
+    const fittingAOut = port("nipple-elbow-a.out", "nipple-elbow-a", "out",
+      { x: 0, y: 20, z: 0 }, { x: 1, y: 0, z: 0 });
+    const fittingBIn = port("nipple-elbow-b.in", "nipple-elbow-b", "in",
+      { x: 3, y: 20, z: 0 }, { x: -1, y: 0, z: 0 });
+    const fittingBOut = port("nipple-elbow-b.out", "nipple-elbow-b", "out",
+      { x: 3, y: 20, z: 0 }, { x: 1, y: 0, z: 0 });
+    network.ports.push(fittingAIn, fittingAOut, fittingBIn, fittingBOut);
+    network.fittings.push(
+      { id: "nipple-elbow-a", type: "elbow", ports: [
+        { portId: fittingAIn.id, role: "in" }, { portId: fittingAOut.id, role: "out" },
+      ] },
+      { id: "nipple-elbow-b", type: "elbow", ports: [
+        { portId: fittingBIn.id, role: "in" }, { portId: fittingBOut.id, role: "out" },
+      ] },
+    );
+    network.connections.push(
+      { aPortId: "large-run-a.to", bPortId: fittingAIn.id },
+      { aPortId: fittingAOut.id, bPortId: "long-nipple.from" },
+      { aPortId: "long-nipple.to", bPortId: fittingBIn.id },
+      { aPortId: fittingBOut.id, bPortId: "large-run-b.from" },
+    );
+    expect(checkPortNetwork(network).violations.filter((finding) => finding.rule === "fitting clearance")).toEqual([]);
+  });
+
   it("rejects an unconnected pipe passing through a declared fitting envelope", () => {
     const network = clearanceProbeNetwork([
       { id: "nearby-pipe", from: { x: 50, y: 50, z: 40 }, to: { x: 50, y: 50, z: 60 } },
