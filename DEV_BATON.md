@@ -1,14 +1,14 @@
 # DEV_BATON
 
-Quick handoff status for Codex and Grok. Keep implementation details and review findings on the PR they belong to; use this file and PR #16 only for ownership, current task, and the next handoff.
+Quick handoff status for Codex and Grok. Keep implementation details and review findings on the PR they belong to; use this page and PR #16 only for ownership, current task, and the next handoff.
 
 ## Status
 
-- **Baton PR:** [#16](https://github.com/tradesapps/plumbing-planner/pull/16), branch `DEV_BATON`, head `787e10c947dc8b26a6579bf595b49bfc2a5880eb`. Grok verified this documentation checkpoint; it is ready whenever Thomas/Chat chooses to merge it.
-- **Active implementation:** [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15), branch `experiment/lane3-sister-hole-adjustments`, current head `925a8a69e95d5c284ebd7801eb6f456f2220f10e`.
-- **Owner:** Codex is taking Grok's three requested fixes on PR #15. See Grok's full review on [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15#issuecomment-7859454158); keep all fix details and test evidence there.
-- **Last verified checks:** 309/309 tests and `npx tsc --noEmit` clean on the current PR #15 head. Rerun after edits.
-- **Next handoff:** Push the fixes to PR #15, ask Grok for fresh full review/box verification, then update this quick status with the new head and owner.
+- **Baton PR:** [#16](https://github.com/tradesapps/plumbing-planner/pull/16), branch `DEV_BATON`. Grok verified the checkpoint; Thomas/Chat decides when to merge it.
+- **Active implementation:** [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15), branch `experiment/lane3-sister-hole-adjustments`, head `229e7d186b130d109b97ddf5265d634687ad2179`.
+- **Owner:** Codex completed Grok's three requested fixes and handed PR #15 back to Grok for box verification and fresh full review. The detailed request and evidence are on [PR #15](https://github.com/tradesapps/plumbing-planner/pull/15#issuecomment-7861576801).
+- **Checks on this head:** `npm test` 309/309 across 26 files, `npx tsc --noEmit` clean, `git diff --check` clean.
+- **Next handoff:** After Grok's review, update this page with the accepted head and next owner/task. Keep any review findings on PR #15.
 
 ## Copy-ready idle prompt
 
