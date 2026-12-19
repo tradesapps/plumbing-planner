@@ -296,7 +296,8 @@ function floorOffsetSign(input: PortNetworkSearchInput): number {
 }
 
 function solveAnalyticalStations(input: PortNetworkSearchInput, topology: CandidateData,
-  drops: Map<string, number>, unplannedFixtureId?: string | "all"): Map<string, PortPoint> | undefined {
+  drops: Map<string, number>, unplannedFixtureId?: string | "all",
+  laneOffsetOverride?: number, laneSignOverride?: number): Map<string, PortPoint> | undefined {
   if (!input.site || !joistLayout(input.site)) return undefined;
   const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const trunkZ = input.mainDrainTerminal.point.z;
@@ -304,10 +305,11 @@ function solveAnalyticalStations(input: PortNetworkSearchInput, topology: Candid
   const plans = new Map<string, { x: number; z: number; y?: number }>();
   const trunkFixture = topology.junctionOrder.map((id) => fixtures.get(id)).find((fixture) => !!fixture &&
     fixture.outlet === "floor" && Math.abs(fixture.drainOutlet.z - trunkZ) <= Math.max(2,
-      PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2));
+      PIPE_OD[requiredDrainSize(fixture) as keyof typeof PIPE_OD] ?? requiredDrainSize(fixture)));
   const laneOffset = trunkFixture
-    ? Math.max(2, PIPE_OD[trunkFixture.sizeIn as keyof typeof PIPE_OD] ?? trunkFixture.sizeIn ?? 2) : 0;
-  const laneZ = trunkZ + floorOffsetSign(input) * laneOffset;
+    ? laneOffsetOverride ?? Math.max(2, PIPE_OD[requiredDrainSize(trunkFixture) as keyof typeof PIPE_OD] ??
+      requiredDrainSize(trunkFixture)) : 0;
+  const laneZ = trunkZ + (laneSignOverride ?? floorOffsetSign(input)) * laneOffset;
   let lane = 0;
   for (const id of topology.junctionOrder) {
     const fixture = fixtures.get(id);
@@ -376,9 +378,11 @@ function solveAnalyticalStations(input: PortNetworkSearchInput, topology: Candid
 }
 
 function analyticalDimensions(input: PortNetworkSearchInput, topology: CandidateData,
-  unplannedFixtureId?: string | "all"): SearchDimension[] | undefined {
+  unplannedFixtureId?: string | "all", laneOffsetOverride?: number,
+  laneSignOverride?: number): SearchDimension[] | undefined {
   const drops = assignWallDrops(input);
-  const stations = solveAnalyticalStations(input, topology, drops, unplannedFixtureId);
+  const stations = solveAnalyticalStations(input, topology, drops, unplannedFixtureId,
+    laneOffsetOverride, laneSignOverride);
   if (!stations) return undefined;
   return topology.junctionOrder.flatMap((id) => {
     const station = stations.get(id)!;
@@ -1507,6 +1511,42 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
     const analytical = analyticalDimensions(input, topology);
     const variants: SearchTopology[] = analytical
       ? [{ id: topology.id, data: topology, dimensions: analytical }] : [];
+    const floorFixture = topology.junctionOrder.map((id) => input.fixtures.find((fixture) => fixture.id === id))
+      .find((fixture) => fixture?.outlet === "floor");
+    const layout = joistLayout(input.site);
+    if (floorFixture && layout) {
+      const terminal = toWorldPoint(input.mainDrainTerminal.point, input.frame);
+      const bay = layout.bays.find((entry) => terminal[layout.spacing] >= entry.min - EPS &&
+        terminal[layout.spacing] <= entry.max + EPS);
+      const probe = toWorldPoint({ ...input.mainDrainTerminal.point, z: input.mainDrainTerminal.point.z + 1 }, input.frame);
+      const localZPerWorldSpacing = probe[layout.spacing] - terminal[layout.spacing];
+      const outletSize = requiredDrainSize(floorFixture);
+      const outletOd = PIPE_OD[outletSize as keyof typeof PIPE_OD] ?? outletSize;
+      const mainOd = PIPE_OD[input.mainDrainTerminal.sizeIn as keyof typeof PIPE_OD] ?? input.mainDrainTerminal.sizeIn;
+      const minimumOffset = Math.max(2, outletOd);
+      const edgeRoom = bay && Math.abs(localZPerWorldSpacing) > EPS
+        ? Math.max(...[-1, 1].map((sign) => {
+          const worldDirection = sign * localZPerWorldSpacing;
+          return (worldDirection > 0 ? bay.max - terminal[layout.spacing] :
+            terminal[layout.spacing] - bay.min) - mainOd / 2 - (input.site?.pipeClearanceIn ?? 0);
+        })) : 0;
+      const maximumOffset = Math.min(minimumOffset + mainOd, edgeRoom);
+      if (maximumOffset >= minimumOffset + FINAL_STEP_IN - EPS) {
+        for (const sign of [-1, 1]) {
+          const signRoom = bay && Math.abs(localZPerWorldSpacing) > EPS
+            ? (sign * localZPerWorldSpacing > 0 ? bay.max - terminal[layout.spacing] :
+              terminal[layout.spacing] - bay.min) - mainOd / 2 - (input.site?.pipeClearanceIn ?? 0)
+            : 0;
+          const signMaximum = Math.min(maximumOffset, signRoom);
+          for (let offset = minimumOffset + FINAL_STEP_IN; offset <= signMaximum + EPS; offset += FINAL_STEP_IN) {
+            const dimensions = analyticalDimensions(input, topology, undefined, offset, sign);
+            if (!dimensions || variants.some((variant) => JSON.stringify(variant.dimensions) === JSON.stringify(dimensions))) continue;
+            variants.push({ id: `${topology.id}:floor-lane:${sign}:${offset.toFixed(2)}`,
+              data: topology, dimensions });
+          }
+        }
+      }
+    }
     // A hole-threaded station is a useful candidate, not a mandatory route.
     // Preserve per-fixture and fully unplanned station alternatives so one
     // opportunistic hole match cannot prune an otherwise viable topology.
@@ -1536,10 +1576,23 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
         return toLocalPoint({ ...worldOutlet, [along]: (range.min + range.max) / 2 }, input.frame);
       });
       const targetPoints = dropTargets.length ? dropTargets : [fixture.drainOutlet];
-      const minimumFloorOffset = fixture.outlet === "floor" && Math.abs(fixture.drainOutlet.z) <= EPS
-        ? Math.max(2, PIPE_OD[fixture.sizeIn as keyof typeof PIPE_OD] ?? fixture.sizeIn ?? 2) : 0;
-      const targetStations = targetPoints.flatMap((target) => [target.x + Math.abs(target.z),
-        ...(minimumFloorOffset > 0 ? [target.x + minimumFloorOffset] : [])]);
+      const outletSize = requiredDrainSize(fixture);
+      const outletOd = PIPE_OD[outletSize as keyof typeof PIPE_OD] ?? outletSize;
+      const mainOd = PIPE_OD[input.mainDrainTerminal.sizeIn as keyof typeof PIPE_OD] ?? input.mainDrainTerminal.sizeIn;
+      const floorAboveTrunk = fixture.outlet === "floor" && Math.abs(fixture.drainOutlet.z -
+        input.mainDrainTerminal.point.z) <= Math.max(2, outletOd);
+      // A floor outlet directly above the trunk needs a lateral 45-degree
+      // branch lane. Bound its offset by pipe envelopes: the lower bound clears
+      // the outlet drop; the upper bound clears the trunk while retaining a
+      // finite, slope-prunable search interval.
+      const floorOffset = floorAboveTrunk
+        ? { min: Math.max(2, outletOd), max: Math.max(Math.max(2, outletOd), outletOd + mainOd) }
+        : undefined;
+      const targetStations = targetPoints.flatMap((target) => {
+        const base = target.x + Math.abs(target.z - input.mainDrainTerminal.point.z);
+        return floorOffset ? [base + floorOffset.min, base + floorOffset.max] : [base];
+      });
+      const minimumFloorOffset = floorOffset?.max ?? 0;
       const xRange = { min: Math.min(...targetStations) - tolerance,
         max: Math.max(...targetStations) + tolerance };
       const needsLateralOutletRoute = input.fixtures.some((entry) => entry.outlet === "floor");
@@ -1547,20 +1600,22 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
         ? { min: -tolerance - minimumFloorOffset, max: tolerance + minimumFloorOffset }
         : { min: 0, max: 0 };
       const zRange = baselineZ;
-      const zRanges = minimumFloorOffset > 0
-        ? [zRange, { min: -minimumFloorOffset, max: -minimumFloorOffset },
-          { min: minimumFloorOffset, max: minimumFloorOffset }]
+      const zRanges = floorOffset
+        ? [{ min: input.mainDrainTerminal.point.z - floorOffset.max,
+          max: input.mainDrainTerminal.point.z - floorOffset.min },
+        { min: input.mainDrainTerminal.point.z + floorOffset.min,
+          max: input.mainDrainTerminal.point.z + floorOffset.max }]
         : [zRange];
       const gap = (range: { min: number; max: number }, value: number) =>
         range.max < value ? value - range.max : range.min > value ? range.min - value : 0;
       const nearestDx = gap(xRange, fixture.drainOutlet.x);
-      const nearestDz = gap(zRange, fixture.drainOutlet.z);
+      const nearestDz = Math.min(...zRanges.map((range) => gap(range, fixture.drainOutlet.z)));
       const minimumHorizontal = Math.hypot(nearestDx, nearestDz);
       const branchMinimumY = input.mainDrainTerminal.point.y;
       const branchMaximumY = fixture.drainOutlet.y - minimumHorizontal * MIN_GRADE -
         (fixture.outlet === "floor" ? MIN_FLOOR_DROP_IN : 0);
       const minimumRunToTerminal = Math.hypot(gap(xRange, input.mainDrainTerminal.point.x),
-        gap(zRange, input.mainDrainTerminal.point.z));
+        Math.min(...zRanges.map((range) => gap(range, input.mainDrainTerminal.point.z))));
       const yMinimum = Math.max(branchMinimumY,
         input.mainDrainTerminal.point.y + minimumRunToTerminal * MIN_GRADE);
       const yMaximum = branchMaximumY;
@@ -1571,7 +1626,10 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
           candidatePoints: [...holeGuides.map((point) => point.x), ...targetStations] },
         { id: `station.${id}.z`, phase: "backbone" as const, ranges: zRanges,
           candidatePoints: [...holeGuides.map((point) => point.z),
-            ...(minimumFloorOffset > 0 ? [-minimumFloorOffset, minimumFloorOffset] : [])] },
+            ...(floorOffset ? [input.mainDrainTerminal.point.z - floorOffset.min,
+              input.mainDrainTerminal.point.z - floorOffset.max,
+              input.mainDrainTerminal.point.z + floorOffset.min,
+              input.mainDrainTerminal.point.z + floorOffset.max] : [])] },
         { id: `station.${id}.y`, phase: "backbone" as const,
           ranges: [{ min: yMinimum <= yMaximum ? yMinimum : yMaximum, max: yMaximum }],
           candidatePoints: holeGuides.map((point) => point.y) },

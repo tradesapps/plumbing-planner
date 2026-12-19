@@ -133,6 +133,29 @@ function alignPipeAxes(network: PortNetwork, pipeId: string): void {
   }
 }
 
+function clearanceProbeNetwork(segments: Array<{ id: string; from: NetworkPort["point"]; to: NetworkPort["point"]; sizeIn?: number }>): PortNetwork {
+  const ports: NetworkPort[] = [];
+  const pipes: NetworkPipe[] = [];
+  const connections: PortNetwork["connections"] = [];
+  for (const segment of segments) {
+    const delta = { x: segment.to.x - segment.from.x, y: segment.to.y - segment.from.y,
+      z: segment.to.z - segment.from.z };
+    const magnitude = Math.hypot(delta.x, delta.y, delta.z);
+    const axis = { x: delta.x / magnitude, y: delta.y / magnitude, z: delta.z / magnitude };
+    const from = port(`${segment.id}.from`, segment.id, "from", segment.from, { x: -axis.x, y: -axis.y, z: -axis.z });
+    const to = port(`${segment.id}.to`, segment.id, "to", segment.to, axis);
+    const fromJoint = port(`${segment.id}.from-joint`, `${segment.id}.joint`, "from", segment.from, axis);
+    const toJoint = port(`${segment.id}.to-joint`, `${segment.id}.joint`, "to", segment.to,
+      { x: -axis.x, y: -axis.y, z: -axis.z });
+    ports.push(from, to, fromJoint, toJoint);
+    pipes.push({ id: segment.id, fromPortId: from.id, toPortId: to.id, sizeIn: segment.sizeIn ?? 2,
+      service: "drain", drainFlow: [from.id, to.id] });
+    connections.push({ aPortId: from.id, bPortId: fromJoint.id }, { aPortId: to.id, bPortId: toJoint.id });
+  }
+  return { ports, pipes, fittings: [], connections, fixtures: [],
+    terminals: { drainPortId: ports[0]?.id ?? "", airPortId: ports[1]?.id ?? "" } };
+}
+
 function crossingSite(kind: Member["kind"] = "stud", openingOverrides: Partial<Lane3Opening> = {}): Lane3Site {
   const member: Member = {
     id: "member-1", kind, label: "Test framing", box: {
@@ -1524,5 +1547,64 @@ describe("lane3 independent port-network checker", () => {
     wet.drainFlow = [wet.toPortId, wet.fromPortId];
     const report = checkPortNetwork(network);
     expect(report.violations.some((finding) => finding.rule === "wet-vent drain tie-in")).toBe(true);
+  });
+
+  it("rejects colliding outside-diameter envelopes for two non-connected pipes", () => {
+    const network = clearanceProbeNetwork([
+      { id: "crossing-a", from: { x: 0, y: 12, z: 0 }, to: { x: 20, y: 11.5, z: 0 } },
+      { id: "crossing-b", from: { x: 10, y: 11, z: -10 }, to: { x: 10, y: 10.5, z: 10 } },
+    ]);
+    const report = checkPortNetwork(network);
+    expect(report.violations.some((finding) => finding.rule === "pipe clearance" &&
+      finding.objectId === "crossing-a/crossing-b")).toBe(true);
+  });
+
+  it("allows independent pipe runs when their outside-diameter envelopes are separated", () => {
+    const network = clearanceProbeNetwork([
+      { id: "clear-a", from: { x: 0, y: 12, z: 0 }, to: { x: 20, y: 11.5, z: 0 } },
+      { id: "clear-b", from: { x: 0, y: 20, z: 8 }, to: { x: 20, y: 19.5, z: 8 } },
+    ]);
+    expect(checkPortNetwork(network).violations.filter((finding) => finding.rule === "pipe clearance")).toEqual([]);
+  });
+
+  it("rejects an unconnected pipe passing through a declared fitting envelope", () => {
+    const network = clearanceProbeNetwork([
+      { id: "nearby-pipe", from: { x: 50, y: 50, z: 40 }, to: { x: 50, y: 50, z: 60 } },
+    ]);
+    const center = { x: 50, y: 50, z: 50 };
+    const elbowIn = port("clearance-elbow.in", "clearance-elbow", "in", center, { x: -1, y: 0, z: 0 });
+    const elbowOut = port("clearance-elbow.out", "clearance-elbow", "out", center, { x: 0, y: 1, z: 0 });
+    const inJoint = port("clearance-elbow.in-joint", "clearance-elbow.in-joint-owner", "out", center, { x: 1, y: 0, z: 0 });
+    const outJoint = port("clearance-elbow.out-joint", "clearance-elbow.out-joint-owner", "in", center, { x: 0, y: -1, z: 0 });
+    network.ports.push(elbowIn, elbowOut, inJoint, outJoint);
+    network.connections.push({ aPortId: elbowIn.id, bPortId: inJoint.id },
+      { aPortId: elbowOut.id, bPortId: outJoint.id });
+    network.fittings.push({ id: "clearance-elbow", type: "elbow", ports: [
+      { portId: elbowIn.id, role: "in" }, { portId: elbowOut.id, role: "out" },
+    ] });
+    const report = checkPortNetwork(network);
+    expect(report.violations.some((finding) => finding.rule === "fitting clearance" &&
+      finding.objectId === "clearance-elbow/nearby-pipe")).toBe(true);
+  });
+
+  it("allows fitting envelopes that meet at an explicit port connection", () => {
+    const network = dryVentNetwork();
+    const center = { x: 50, y: 50, z: 50 };
+    const firstIn = port("joined-elbow-1.in", "joined-elbow-1", "in", center, { x: -1, y: 0, z: 0 });
+    const firstOut = port("joined-elbow-1.out", "joined-elbow-1", "out", center, { x: 0, y: 1, z: 0 });
+    const secondIn = port("joined-elbow-2.in", "joined-elbow-2", "in", center, { x: 0, y: -1, z: 0 });
+    const secondOut = port("joined-elbow-2.out", "joined-elbow-2", "out", center, { x: 1, y: 0, z: 0 });
+    network.ports.push(firstIn, firstOut, secondIn, secondOut);
+    network.fittings.push(
+      { id: "joined-elbow-1", type: "elbow", ports: [
+        { portId: firstIn.id, role: "in" }, { portId: firstOut.id, role: "out" },
+      ] },
+      { id: "joined-elbow-2", type: "elbow", ports: [
+        { portId: secondIn.id, role: "in" }, { portId: secondOut.id, role: "out" },
+      ] },
+    );
+    network.connections.push({ aPortId: firstOut.id, bPortId: secondIn.id });
+    const report = checkPortNetwork(network);
+    expect(report.violations.filter((finding) => finding.rule === "fitting clearance")).toEqual([]);
   });
 });
