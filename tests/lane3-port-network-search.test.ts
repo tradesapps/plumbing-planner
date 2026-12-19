@@ -523,7 +523,7 @@ describe("lane3 generic shared-segment search", () => {
     expect(result.route.modifications ?? []).toEqual([]);
   });
 
-  it("prices an existing-hole enlargement at quarter-inch resolution", () => {
+  it("moves an enlarged existing-hole center only as far as containment and pipe clearance require", () => {
     const input = twoDryInput();
     input.mainDrainTerminal.sizeIn = 2;
     const baseline = searchPortNetworks(input);
@@ -535,23 +535,25 @@ describe("lane3 generic shared-segment search", () => {
     const planeX = (from.x + to.x) / 2;
     const t = (planeX - from.x) / (to.x - from.x);
     const center = { x: planeX, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t };
-    const modified = searchPortNetworks({ ...input, site: {
-      members: [{ id: "joist-1", kind: "blocking", label: "synthetic member", box: {
+    const modifiedSite: Lane3Site = {
+      members: [{ id: "joist-1", kind: "joist", label: "synthetic joist", box: {
         min: { x: planeX - 0.25, y: center.y - 4, z: center.z - 4 },
         max: { x: planeX + 0.25, y: center.y + 4, z: center.z + 4 },
       }, engineered: false, bearing: false, depthIn: 8, thicknessIn: 0.5 }],
-      openings: [{ id: "small-hole", memberId: "joist-1", memberKind: "blocking", memberIndex: 1,
-        center, diameterIn: 2.25, axis: "x", status: "existing" }],
+      openings: [{ id: "small-hole", memberId: "joist-1", memberKind: "joist", memberIndex: 1,
+        center: { ...center, y: center.y + 0.125 }, diameterIn: 2.25, axis: "x", status: "existing" }],
       fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints: defaultConstraints(),
-      pipeClearanceIn: 0, holeClearanceIn: 0,
-    } });
+      pipeClearanceIn: 0, holeClearanceIn: 0.125,
+    };
+    const modified = searchPortNetworks({ ...input, site: modifiedSite });
     assertAccepted(modified);
     expect(modified.searchTier).toBe(1);
     expect(modified.route.modifications).toHaveLength(1);
     expect(modified.route.modifications?.[0]).toMatchObject({ kind: "enlarge-hole", tier: 1 });
-    expect(modified.route.modifications?.[0].amountIn! % 0.25).toBe(0);
-    expect(modified.route.proposedOpenings?.[0].diameterIn).toBe(2.25 + modified.route.modifications![0].amountIn);
-    expect(modified.route.proposedOpenings?.[0].diameterIn).toBeGreaterThan(2.25);
+    expect(modified.route.modifications?.[0].amountIn).toBeCloseTo(0.1875, 8);
+    expect(modified.route.proposedOpenings?.[0].diameterIn).toBeCloseTo(2.4375, 8);
+    expect(modified.route.proposedOpenings?.[0].center.y).toBeCloseTo(center.y + 0.03125, 8);
+    expect(checkPortNetwork(modified.route, modifiedSite).violations).toEqual([]);
     expect(modified.estimatedCost).toBeCloseTo(
       estimatePortNetworkCost({ ...modified.route, modifications: [] }) + modified.route.modifications![0].cost, 8);
   });
@@ -592,6 +594,40 @@ describe("lane3 generic shared-segment search", () => {
     expect(result.tierSearchStats?.map((entry) => entry.stage)).toEqual([undefined, "single-change", "two-change"]);
     expect(result.tierSearchStats?.[1].status).toBe("infeasible");
     expect(result.tierSearchStats?.[2].status).toBe("feasible");
+  });
+
+  it("uses priced 1.5-inch sister geometry for a full-size non-bearing stud bore", () => {
+    const input = twoDryInput();
+    input.mainDrainTerminal.sizeIn = 2;
+    input.stationToleranceIn = 0;
+    input.maxBoxes = 20000;
+    const baseline = searchPortNetworks(input);
+    assertAccepted(baseline);
+    const trunk = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
+    const portById = new Map(baseline.route.ports.map((port) => [port.id, port]));
+    const from = portById.get(trunk.fromPortId)!.point;
+    const to = portById.get(trunk.toPortId)!.point;
+    const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 };
+    const constraints = defaultConstraints();
+    constraints.allowStudPenetrations = true;
+    const member = { id: "stud-1", kind: "stud" as const, label: "non-bearing 2x4",
+      box: { min: { x: center.x - 0.75, y: center.y - 6, z: center.z - 1.75 },
+        max: { x: center.x + 0.75, y: center.y + 6, z: center.z + 1.75 } },
+      engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5 };
+    const site: Lane3Site = {
+      members: [member], openings: [], wallAlong: "x", fixtureOutlets: { lav: "wall", wc: "floor" },
+      washerBoxes: [], constraints, pipeClearanceIn: 0, holeClearanceIn: 0.125,
+    };
+    const result = searchPortNetworks({ ...input, site });
+    assertAccepted(result);
+    expect(result.searchTier).toBe(1);
+    expect(result.route.modifications?.some((modification) => modification.kind === "stud-sister")).toBe(true);
+    const sister = result.route.modifications?.find((modification) => modification.kind === "stud-sister")!;
+    const openings = result.route.proposedOpenings?.filter((opening) => sister.openingIds?.includes(opening.id)) ?? [];
+    expect(openings).toHaveLength(2);
+    expect(openings.every((opening) => opening.diameterIn >= 2.375)).toBe(true);
+    expect(openings.map((opening) => opening.memberId).sort()).toEqual(["stud-1", `stud-1:sister:${sister.sisterSide === -1 ? "negative" : "positive"}`].sort());
+    expect(checkPortNetwork(result.route, site).violations).toEqual([]);
   });
 
   it("offers a permitted joist bore only in Tier 2 after strict and Tier 1 fail", () => {

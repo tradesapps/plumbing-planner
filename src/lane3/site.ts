@@ -15,6 +15,7 @@ export interface Lane3Opening {
 
 export type Lane3ModificationKind =
   | "enlarge-hole"
+  | "stud-sister"
   | "trim-blocking"
   | "bump-out"
   | "move-outlet"
@@ -31,7 +32,11 @@ export interface Lane3Modification {
   cost: number;
   memberId?: string;
   openingId?: string;
+  /** Openings created by one physical change (for example, one bore through a sistered stud pair). */
+  openingIds?: string[];
   replacesOpeningId?: string;
+  /** Side along `Lane3Site.wallAlong` where the 1.5-inch sister is installed. */
+  sisterSide?: -1 | 1;
   fixtureId?: string;
   from?: Vec3;
   to?: Vec3;

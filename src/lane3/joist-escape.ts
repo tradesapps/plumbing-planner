@@ -204,7 +204,10 @@ export function planCollinearHoleBranch(site: Lane3Site, drop: PortPoint, trunk:
     if (opening.status !== "existing" || opening.axis !== spacing) continue;
     const member = crossed.find((joist) => joist.id === opening.memberId);
     if (!member) continue;
-    const key = `${Math.round(opening.center[run])}:${Math.round(opening.center.y)}`;
+    // Hole centers need not share an elevation: a minimum-grade line can
+    // thread a chain of offset enlargements. Group by the across-bay lane;
+    // elevation compatibility is solved as a linked range below.
+    const key = `${Math.round(opening.center[run])}`;
     const group = clusters.get(key) ?? [];
     group.push(opening);
     clusters.set(key, group);
@@ -224,7 +227,8 @@ export function planCollinearHoleBranch(site: Lane3Site, drop: PortPoint, trunk:
     const approach = Math.abs(station[run] - holeRun);
     const stationToTerminal = Math.hypot(terminal[spacing] - station[spacing], terminal[run] - station[run]);
     const minimumStationY = terminal.y + stationToTerminal / 48;
-    const samples: Array<{ opening: (typeof ordered)[number]; rise: number; existing: number; enlarged: number }> = [];
+    const samples: Array<{ opening: (typeof ordered)[number]; rise: number; existing: number;
+      enlarged: number; maxDiameter: number }> = [];
     let path = approach;
     let possible = true;
     for (let index = ordered.length - 1; index >= 0; index--) {
@@ -232,10 +236,15 @@ export function planCollinearHoleBranch(site: Lane3Site, drop: PortPoint, trunk:
       const member = crossed.find((joist) => joist.id === opening.memberId)!;
       const capacity = joistOpeningCapacity(member, opening, od);
       if (capacity === undefined) { possible = false; break; }
+      const maxDiameter = capacity;
       samples.push({
         opening, rise: path / 48,
         existing: Math.max(0, opening.diameterIn / 2 - od / 2),
-        enlarged: capacity / 2 - od / 2,
+        // The enlarged circle must contain the original hole, but its center
+        // may move. The resulting centerline window is the center shift plus
+        // the pipe's radial clearance inside that enlarged circle.
+        enlarged: Math.max(0, maxDiameter - (opening.diameterIn + od) / 2),
+        maxDiameter,
       });
       if (index > 0) path += Math.abs(opening.center[spacing] - ordered[index - 1].center[spacing]);
     }
@@ -254,8 +263,9 @@ export function planCollinearHoleBranch(site: Lane3Site, drop: PortPoint, trunk:
       const centerline = stationY + sample.rise;
       const offset = Math.abs(centerline - sample.opening.center.y);
       if (offset <= sample.existing + EPS) fits.push({ openingId: sample.opening.id, diameterIn: sample.opening.diameterIn, reused: true });
-      else fits.push({ openingId: sample.opening.id, diameterIn: joistOpeningCapacity(
-        crossed.find((joist) => joist.id === sample.opening.memberId)!, sample.opening, od)!, reused: false });
+      else fits.push({ openingId: sample.opening.id,
+        diameterIn: Math.min(sample.maxDiameter, Math.max(od,
+          (sample.opening.diameterIn + od) / 2 + offset)), reused: false });
     }
     const landing: PortPoint = { ...drop, [run]: holeRun, y: drop.y };
     const waypoints: PortPoint[] = [];
@@ -278,13 +288,14 @@ export function planCollinearHoleBranch(site: Lane3Site, drop: PortPoint, trunk:
   return best;
 }
 
-function joistOpeningCapacity(member: Lane3Site["members"][number], opening: Lane3Site["openings"][number],
+export function joistOpeningCapacity(member: Lane3Site["members"][number], opening: Lane3Site["openings"][number],
   pipeOd: number): number | undefined {
   const fromBottom = opening.center.y - member.box.min.y;
   const fromTop = member.box.max.y - opening.center.y;
   const edge = Math.min(fromBottom, fromTop) - 2;
   if (edge <= pipeOd / 2) return undefined;
-  return legalOpeningDiameter(pipeOd, 0, Math.min(member.depthIn / 3, edge * 2));
+  const maximum = Math.min(member.depthIn / 3, edge * 2);
+  return maximum + EPS < pipeOd ? undefined : maximum;
 }
 
 /** Largest quarter-inch opening that contains the pipe and stays within an optional structural maximum. */
