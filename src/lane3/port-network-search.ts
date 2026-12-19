@@ -5,6 +5,7 @@ import { PIPE_OD } from "../data/fittings";
 import { framedRunBounds, joistLayout, legalOpeningDiameter, planCollinearHoleBranch, planJoistBayEscape, studBoreLimit, type JoistEscapePlan } from "./joist-escape";
 import { checkPortNetwork, type NetworkFitting, type NetworkPipeService, type NetworkPort, type PortNetwork, type PortPoint } from "./port-network-checker";
 import { enumerateSharedSegmentTopologies, type SharedFixtureInput, type SharedSegmentTopology } from "./shared-segment-topologies";
+import { intervalUnion } from "./ranges";
 import type { Lane3Modification, Lane3Site } from "./site";
 
 const MIN_GRADE = 1 / 48;
@@ -1591,13 +1592,14 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
       // lane. The fixture's across-lane displacement is paid in X, not by
       // moving the trunk lane onto the joist-hole coordinate.
       const dropRanges = fixture.outlet === "wall" ? wallDropAlongRanges(input, fixture) : [];
-      const dropTargets = dropRanges.map((range) => {
+      const dropTargetGroups = dropRanges.map((range) => [range.min, range.max].map((alongValue) => {
         const worldOutlet = toWorldPoint(fixture.drainOutlet, input.frame);
         const along = input.site?.wallAlong;
         if (!along) return fixture.drainOutlet;
-        return toLocalPoint({ ...worldOutlet, [along]: (range.min + range.max) / 2 }, input.frame);
-      });
-      const targetPoints = dropTargets.length ? dropTargets : [fixture.drainOutlet];
+        return toLocalPoint({ ...worldOutlet, [along]: alongValue }, input.frame);
+      }));
+      const targetGroups = dropTargetGroups.length ? dropTargetGroups : [[fixture.drainOutlet]];
+      const targetPoints = targetGroups.flat();
       const outletSize = requiredDrainSize(fixture);
       const outletOd = PIPE_OD[outletSize as keyof typeof PIPE_OD] ?? outletSize;
       const mainOd = PIPE_OD[input.mainDrainTerminal.sizeIn as keyof typeof PIPE_OD] ?? input.mainDrainTerminal.sizeIn;
@@ -1610,15 +1612,7 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
       const floorOffset = floorAboveTrunk || sharedFloorOffset !== undefined
         ? { min: Math.max(2, outletOd), max: Math.max(Math.max(2, outletOd), outletOd + mainOd) }
         : undefined;
-      const targetStations = targetPoints.flatMap((target) => floorOffset
-        ? [input.mainDrainTerminal.point.z,
-          input.mainDrainTerminal.point.z - floorOffset.min, input.mainDrainTerminal.point.z + floorOffset.min,
-          input.mainDrainTerminal.point.z - floorOffset.max, input.mainDrainTerminal.point.z + floorOffset.max]
-          .map((stationZ) => target.x + Math.abs(target.z - stationZ))
-        : [target.x + Math.abs(target.z - input.mainDrainTerminal.point.z)]);
       const minimumFloorOffset = floorOffset?.max ?? 0;
-      const xRange = { min: Math.min(...targetStations) - tolerance,
-        max: Math.max(...targetStations) + tolerance };
       const needsLateralOutletRoute = input.fixtures.some((entry) => entry.outlet === "floor");
       const baselineZ = needsLateralOutletRoute
         ? { min: -tolerance - minimumFloorOffset, max: tolerance + minimumFloorOffset }
@@ -1631,15 +1625,27 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
         { min: input.mainDrainTerminal.point.z + floorOffset.min,
           max: input.mainDrainTerminal.point.z + floorOffset.max }]
         : [zRange];
+      const stationZTargets = [...new Set([input.mainDrainTerminal.point.z,
+        ...zRanges.flatMap((range) => [range.min, range.max])])];
+      const targetStations = targetPoints.flatMap((target) => stationZTargets
+        .map((stationZ) => target.x + Math.abs(target.z - stationZ)));
+      const xRanges = intervalUnion(targetGroups.map((group) => {
+        const stations = group.flatMap((target) => stationZTargets
+          .map((stationZ) => target.x + Math.abs(target.z - stationZ)));
+        return { min: Math.min(...stations) - tolerance, max: Math.max(...stations) + tolerance };
+      }));
+      const xRange = { min: xRanges[0].min, max: xRanges.at(-1)!.max };
       const gap = (range: { min: number; max: number }, value: number) =>
         range.max < value ? value - range.max : range.min > value ? range.min - value : 0;
-      const nearestDx = gap(xRange, fixture.drainOutlet.x);
+      const gapToRanges = (ranges: Array<{ min: number; max: number }>, value: number) =>
+        Math.min(...ranges.map((range) => gap(range, value)));
+      const nearestDx = gapToRanges(xRanges, fixture.drainOutlet.x);
       const nearestDz = Math.min(...zRanges.map((range) => gap(range, fixture.drainOutlet.z)));
       const minimumHorizontal = Math.hypot(nearestDx, nearestDz);
       const branchMinimumY = input.mainDrainTerminal.point.y;
       const branchMaximumY = fixture.drainOutlet.y - minimumHorizontal * MIN_GRADE -
         (fixture.outlet === "floor" ? MIN_FLOOR_DROP_IN : 0);
-      const minimumRunToTerminal = Math.hypot(gap(xRange, input.mainDrainTerminal.point.x),
+      const minimumRunToTerminal = Math.hypot(gapToRanges(xRanges, input.mainDrainTerminal.point.x),
         Math.min(...zRanges.map((range) => gap(range, input.mainDrainTerminal.point.z))));
       const yMinimum = Math.max(branchMinimumY,
         input.mainDrainTerminal.point.y + minimumRunToTerminal * MIN_GRADE);
@@ -1684,7 +1690,7 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
         ...stationZCandidates.map((stationZ) => fixture.drainOutlet.x +
           Math.abs(stationZ - fixture.drainOutlet.z)),
         ...wyeAngleSeeds,
-      ])].filter((value) => value >= xRange.min - EPS && value <= xRange.max + EPS);
+      ])].filter((value) => xRanges.some((range) => value >= range.min - EPS && value <= range.max + EPS));
       const stationYCandidates = stationXCandidates.flatMap((stationX) => stationZCandidates.flatMap((stationZ) => {
         const branchRun = Math.hypot(stationX - fixture.drainOutlet.x, stationZ - fixture.drainOutlet.z);
         const mainRun = Math.hypot(input.mainDrainTerminal.point.x - stationX,
@@ -1697,7 +1703,7 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
       return [
         ...(dropRanges.length ? [{ id: `wallDrop.${id}.along`, phase: "branch" as const,
           ranges: dropRanges, candidatePoints: dropRanges.map((range) => (range.min + range.max) / 2) }] : []),
-        { id: `station.${id}.x`, phase: "backbone" as const, ranges: [xRange],
+        { id: `station.${id}.x`, phase: "backbone" as const, ranges: xRanges,
           candidatePoints: [...holeGuides.map((point) => point.x), ...stationXCandidates] },
         { id: `station.${id}.z`, phase: "backbone" as const, ranges: zRanges,
           candidatePoints: [...holeGuides.map((point) => point.z), ...stationZCandidates,
