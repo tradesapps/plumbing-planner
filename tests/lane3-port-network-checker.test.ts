@@ -578,6 +578,60 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "proposed opening not allowed")).toBe(true);
   });
 
+  it("checks physical stud-sister geometry and the bore through both members", () => {
+    const site = crossingSite("stud");
+    site.wallAlong = "x";
+    const network = dryVentNetwork();
+    const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
+    const sisterId = "member-1:sister:positive";
+    const openingId = "sister-bore";
+    const sisterOpeningId = "sister-bore:sister";
+    const center = { x: 6, y: 10.25, z: 0 };
+    pipe.penetrations = [{ memberId: "member-1", openingId }, { memberId: sisterId, openingId: sisterOpeningId }];
+    network.proposedOpenings = [
+      { id: openingId, memberId: "member-1", memberKind: "stud", memberIndex: 1, center,
+        diameterIn: 2.5, axis: "x", status: "proposed" },
+      { id: sisterOpeningId, memberId: sisterId, memberKind: "stud", memberIndex: 1,
+        center: { ...center, x: 7 }, diameterIn: 2.5, axis: "x", status: "proposed" },
+    ];
+    network.modifications = [{ id: "sister-mod", kind: "stud-sister", tier: 1, amountIn: 1.5,
+      cost: 20, memberId: "member-1", sisterSide: 1, openingId, openingIds: [openingId, sisterOpeningId] }];
+    expect(checkPortNetwork(network, site).violations).toEqual([]);
+
+    pipe.penetrations = [];
+    network.proposedOpenings = [];
+    const collision = checkPortNetwork(network, site);
+    expect(collision.violations.some((finding) => finding.rule === "framing collision" &&
+      finding.objectId?.includes("member-1:sister:positive"))).toBe(true);
+  });
+
+  it("accepts an off-center joist-hole enlargement only when it contains the original and meets exact limits", () => {
+    const network = dryVentNetwork();
+    const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
+    pipe.penetrations = [{ memberId: "member-1", openingId: "enlarged-hole" }];
+    const site = crossingSite("joist");
+    const member = site.members[0];
+    member.depthIn = 9.25;
+    member.box.min.y = 5.625;
+    member.box.max.y = 14.875;
+    const original = site.openings[0];
+    original.center = { x: 6, y: 10.25, z: 0 };
+    const diameterIn = member.depthIn / 3;
+    const shift = (diameterIn - original.diameterIn) / 2;
+    const proposalId = "enlarged-hole";
+    network.proposedOpenings = [{ ...original, id: proposalId, status: "proposed",
+      center: { ...original.center, y: original.center.y + shift }, diameterIn }];
+    network.modifications = [{ id: "enlarge-mod", kind: "enlarge-hole", tier: 1, amountIn: diameterIn - original.diameterIn,
+      cost: 12, memberId: member.id, openingId: proposalId, replacesOpeningId: original.id }];
+    expect(checkPortNetwork(network, site).violations).toEqual([]);
+
+    network.proposedOpenings[0].center.y += 0.01;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "hole enlargement containment")).toBe(true);
+    network.proposedOpenings[0].center.y = original.center.y + shift;
+    network.proposedOpenings[0].diameterIn += 0.01;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole diameter")).toBe(true);
+  });
+
   it("reports malformed site sidecars without throwing", () => {
     const network = dryVentNetwork();
     const site = crossingSite();

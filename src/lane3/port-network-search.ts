@@ -442,7 +442,9 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
     if (runLength <= EPS) continue;
     const pipeDiameter = PIPE_OD[pipe.sizeIn as keyof typeof PIPE_OD] ?? pipe.sizeIn;
     for (const member of site.members) {
-      if (pipe.penetrations?.some((use) => use.memberId === member.id)) continue;
+      const existingUse = pipe.penetrations?.find((use) => use.memberId === member.id &&
+        site.openings.some((opening) => opening.id === use.openingId && opening.status === "existing"));
+      if (pipe.penetrations?.some((use) => use.memberId === member.id && use.openingId !== existingUse?.openingId)) continue;
       const extents = axes.map((axis) => member.box.max[axis] - member.box.min[axis]);
       const axis = axes.reduce((best, current) => extents[axes.indexOf(best)] <= extents[axes.indexOf(current)] ? best : current);
       if (Math.abs(delta[axis]) / runLength < Math.cos(10 * Math.PI / 180)) continue;
@@ -457,9 +459,10 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
       if (crossAxes.some((coordinate) => crossing[coordinate] < member.box.min[coordinate] - EPS ||
           crossing[coordinate] > member.box.max[coordinate] + EPS)) continue;
 
-      const nearbyHole = site.openings.find((opening) => opening.status === "existing" && opening.memberId === member.id &&
-        opening.axis === axis && !opening.id.startsWith("existing-stack") && crossAxes.every((coordinate) =>
-          Math.abs(opening.center[coordinate] - crossing[coordinate]) <= opening.diameterIn / 2 + pipeDiameter / 2));
+      const nearbyHole = (existingUse && site.openings.find((opening) => opening.id === existingUse.openingId)) ??
+        site.openings.find((opening) => opening.status === "existing" && opening.memberId === member.id &&
+          opening.axis === axis && !opening.id.startsWith("existing-stack") && crossAxes.every((coordinate) =>
+            Math.abs(opening.center[coordinate] - crossing[coordinate]) <= opening.diameterIn / 2 + pipeDiameter / 2));
       let openingId: string;
       let openingDiameter: number;
       let openingCenter: PortPoint;
@@ -470,19 +473,30 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
       // The checker requires only that the physical opening contain the pipe
       // OD. Preferred hole clearance is not a second code margin around the
       // bore and must not inflate the priced enlargement.
-      const enlargedDiameter = nearbyHole ? Math.ceil((pipeDiameter + 2 * Math.max(...crossAxes.map((coordinate) =>
-        Math.abs(nearbyHole.center[coordinate] - crossing[coordinate]))) - EPS) * 4) / 4 : 0;
+      const centerDelta = nearbyHole ? crossAxes.map((coordinate) => crossing[coordinate] - nearbyHole.center[coordinate]) : [];
+      const centerShift = nearbyHole ? Math.hypot(...centerDelta) : 0;
+      // Move the enlarged opening center between the original hole and the
+      // pipe center. This minimizes the new diameter while containing both
+      // circles; centering every enlargement on the pipe needlessly discards
+      // the center-shift allowance.
+      const enlargedDiameter = nearbyHole
+        ? Math.max(pipeDiameter, (nearbyHole.diameterIn + pipeDiameter) / 2 + centerShift) : 0;
       if (tier === 1 && nearbyHole && enlargedDiameter > nearbyHole.diameterIn + EPS) {
         openingDiameter = enlargedDiameter;
+        const centerMove = Math.max(0, (openingDiameter - nearbyHole.diameterIn) / 2);
+        const openingCrossCenter = { ...nearbyHole.center };
+        if (centerShift > EPS) crossAxes.forEach((coordinate, index) => {
+          openingCrossCenter[coordinate] += centerDelta[index] * centerMove / centerShift;
+        });
+        openingCenter = { ...openingCrossCenter, [axis]: plane };
         if (member.kind === "joist") {
-          const fromBottom = nearbyHole.center.y - member.box.min.y;
+          const fromBottom = openingCenter.y - member.box.min.y;
           const edgeRoom = Math.min(fromBottom, member.depthIn - fromBottom) - 2;
           const structuralMax = Math.min(member.depthIn / 3, edgeRoom * 2);
-          if (openingDiameter > structuralMax + EPS) openingDiameter = Math.floor((structuralMax + EPS) * 4) / 4;
+          if (openingDiameter > structuralMax + EPS) continue;
         }
         if (openingDiameter <= nearbyHole.diameterIn + EPS || openingDiameter + EPS < pipeDiameter) continue;
         openingId = `enlarged:${nearbyHole.id}:${pipe.id}`;
-        openingCenter = { ...nearbyHole.center };
         kind = "enlarge-hole";
         cost = weights.reframe * (openingDiameter - nearbyHole.diameterIn);
         amountIn = openingDiameter - nearbyHole.diameterIn;
@@ -493,6 +507,44 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
         const unclamped = legalOpeningDiameter(pipeDiameter, site.holeClearanceIn);
         const sized = legalOpeningDiameter(pipeDiameter, site.holeClearanceIn, limit);
         if (unclamped === undefined) continue;
+        if (sized === undefined && !member.bearing && site.wallAlong === axis) {
+          const along = site.wallAlong;
+          for (const side of [-1, 1] as const) {
+            const sisterId = `${member.id}:sister:${side < 0 ? "negative" : "positive"}`;
+            const sisterMinAlong = side < 0 ? member.box.min[along] - 1.5 : member.box.max[along];
+            const sisterMaxAlong = side < 0 ? member.box.min[along] : member.box.max[along] + 1.5;
+            const startAlong = from[along];
+            const endAlong = to[along];
+            if (!((startAlong <= sisterMinAlong + EPS && endAlong >= sisterMaxAlong - EPS) ||
+                  (endAlong <= sisterMinAlong + EPS && startAlong >= sisterMaxAlong - EPS))) continue;
+            const siblingPlane = (sisterMinAlong + sisterMaxAlong) / 2;
+            const siblingT = (siblingPlane - from[along]) / delta[along];
+            if (siblingT < -EPS || siblingT > 1 + EPS) continue;
+            const siblingCrossing = { x: from.x + delta.x * siblingT, y: from.y + delta.y * siblingT,
+              z: from.z + delta.z * siblingT };
+            if (crossAxes.some((coordinate) => siblingCrossing[coordinate] < member.box.min[coordinate] - EPS ||
+                siblingCrossing[coordinate] > member.box.max[coordinate] + EPS)) continue;
+            const openingId = `stud-sister-bore:${member.id}:${side < 0 ? "negative" : "positive"}:${pipe.id}`;
+            const sisterOpeningId = `${openingId}:sister`;
+            const diameterIn = unclamped;
+            const originalOpening = { id: openingId, memberId: member.id, memberKind: member.kind,
+              memberIndex: Number(member.id.match(/\d+/)?.[0] ?? 0),
+              center: { ...crossing, [axis]: plane }, diameterIn, axis, status: "proposed" as const };
+            const sisterOpening = { ...originalOpening, id: sisterOpeningId, memberId: sisterId,
+              center: { ...siblingCrossing, [axis]: siblingPlane } };
+            const modification: Lane3Modification = { id: `mod:${openingId}`, kind: "stud-sister", tier: 1,
+              amountIn: 1.5, cost: weights.stud, memberId: member.id, sisterSide: side,
+              openingId, openingIds: [openingId, sisterOpeningId] };
+            variants.push({ ...network,
+              pipes: network.pipes.map((entry) => entry.id === pipe.id ? { ...entry,
+                penetrations: [...(entry.penetrations ?? []).filter((use) => use.memberId !== member.id && use.memberId !== sisterId),
+                  { memberId: member.id, openingId }, { memberId: sisterId, openingId: sisterOpeningId }] } : entry),
+              proposedOpenings: [...(network.proposedOpenings ?? []), originalOpening, sisterOpening],
+              modifications: [...(network.modifications ?? []), modification],
+            });
+          }
+          continue;
+        }
         // Prefer a bore that satisfies the stud limit. An oversized bore is still
         // proposed so the independent checker can reject it instead of hiding the collision.
         openingDiameter = sized ?? unclamped;
@@ -604,7 +656,7 @@ function twoModificationVariants(base: PortNetwork, site: Lane3Site | undefined,
       ...(second.proposedOpenings ?? []).filter((opening) =>
         !(base.proposedOpenings ?? []).some((previous) => previous.id === opening.id))];
       const uniqueOpenings = [...new Map(additions.map((opening) => [opening.id, opening])).values()];
-      if (uniqueOpenings.length !== 2) continue;
+      if (uniqueOpenings.length < 2) continue;
       const addedUses = new Map<string, Array<{ memberId: string; openingId: string }>>();
       for (const use of [...usesA, ...usesB]) {
         addedUses.set(use.pipeId, [...(addedUses.get(use.pipeId) ?? []),
@@ -645,9 +697,10 @@ function bundleTier1Openings(network: PortNetwork, site: Lane3Site | undefined, 
     modifications: [...(network.modifications ?? [])],
   };
   for (const { network: single, id } of additions.values()) {
-    const opening = single.proposedOpenings?.find((item) => !(network.proposedOpenings ?? []).some((prior) => prior.id === item.id));
+    const openings = single.proposedOpenings?.filter((item) =>
+      !(network.proposedOpenings ?? []).some((prior) => prior.id === item.id)) ?? [];
     const modification = single.modifications?.find((item) => item.id === id);
-    if (!opening || !modification) continue;
+    if (!openings.length || !modification) continue;
     merged = {
       ...merged,
       pipes: merged.pipes.map((pipe) => {
@@ -656,7 +709,7 @@ function bundleTier1Openings(network: PortNetwork, site: Lane3Site | undefined, 
           !(pipe.penetrations ?? []).some((prior) => prior.memberId === use.memberId && prior.openingId === use.openingId));
         return addedUses.length ? { ...pipe, penetrations: [...(pipe.penetrations ?? []), ...addedUses] } : pipe;
       }),
-      proposedOpenings: [...(merged.proposedOpenings ?? []), opening],
+      proposedOpenings: [...(merged.proposedOpenings ?? []), ...openings],
       modifications: [...(merged.modifications ?? []), modification],
     };
   }
@@ -1663,7 +1716,13 @@ function offsetPipeThroughOpening(network: PortNetwork, pipe: PortNetwork["pipes
     }
   }
   const centerY = from.y - (from.y - to.y) * centerRun / totalRun;
-  if (Math.abs(centerY - centerPoint.y) > opening.diameterIn / 2 - radius + EPS) return undefined;
+  const centerShift = Math.hypot(centerY - centerPoint.y,
+    opening.center[offsetAxis] - centerPoint[offsetAxis]);
+  const requiredOpeningDiameter = Math.max(radius * 2, opening.diameterIn + 2 * centerShift);
+  const fromBottom = centerY - member.box.min.y;
+  const edgeRoom = Math.min(fromBottom, member.depthIn - fromBottom) - 2;
+  const structuralMax = Math.min(member.depthIn / 3, edgeRoom * 2);
+  if (requiredOpeningDiameter > structuralMax + EPS) return undefined;
   const segments = points.slice(1).map((point, index) => ({ from: points[index], to: point }));
   const directions = segments.map((segment) => vector(segment.from, segment.to));
   if (directions.some((direction) => length(direction) <= EPS) ||

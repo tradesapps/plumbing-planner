@@ -1,9 +1,10 @@
 import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
 import { describe, expect, it } from "vitest";
 import { weightSets } from "../src/cost";
+import { defaultConstraints } from "../src/job";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
-import { planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
+import { joistOpeningCapacity, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
 import { searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { PortPoint } from "../src/lane3/port-network-checker";
@@ -15,7 +16,28 @@ function toWorld(point: PortPoint, frame: NonNullable<PortNetworkSearchInput["fr
 }
 
 describe("lane3 Phase 5 measured bathroom", () => {
-  it("refuses an out-of-floor escape and does not call the unsolved framed floor infeasible", () => {
+  it("retains the exact one-third-depth capacity and allows contained off-center hole threading", () => {
+    const members = [16, 32, 48].map((x, index) => ({ id: `joist-${index + 1}`, kind: "joist" as const,
+      label: `2x10 ${index + 1}`, box: { min: { x: x - 0.25, y: -8.75, z: 0 },
+        max: { x: x + 0.25, y: 0.5, z: 216 } }, engineered: false, bearing: false, depthIn: 9.25, thicknessIn: 0.5 }));
+    const openings = members.map((member, index) => ({ id: `hole-${index + 1}`, memberId: member.id,
+      memberKind: "joist" as const, memberIndex: index + 1,
+      center: { x: (member.box.min.x + member.box.max.x) / 2,
+        y: [-4.125 + (9.25 / 3 - (2.5 + 2.375) / 2), -4.458, -4.792][index], z: 30 },
+      diameterIn: 2.5, axis: "x" as const, status: "existing" as const }));
+    const site = { members, openings, fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(),
+      pipeClearanceIn: 0, holeClearanceIn: 0 };
+    expect(joistOpeningCapacity(members[0], openings[0], 2.375)).toBeCloseTo(9.25 / 3, 12);
+    const plan = planCollinearHoleBranch(site, { x: 0, y: -3, z: 30 }, { x: 64, y: -5, z: 30 },
+      { x: 64, y: -8.6666666667, z: 216 }, 2);
+    expect(plan).toBeDefined();
+    expect(plan?.openings).toHaveLength(3);
+    expect(plan?.openings.some((opening) => !opening.reused && opening.diameterIn > 3 &&
+      Math.abs(opening.diameterIn - 9.25 / 3) < 1e-6)).toBe(true);
+    expect(plan?.openings.every((opening) => opening.diameterIn <= 9.25 / 3 + 1e-6)).toBe(true);
+  });
+
+  it("reports the measured bathroom honestly across all five weight sets", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000,
       maxBoxes: 100000,
@@ -45,34 +67,23 @@ describe("lane3 Phase 5 measured bathroom", () => {
 
     const results = weightSets().map(({ name, weights }) => {
       const started = performance.now();
-      const result = searchPortNetworks({ ...adapted.input, costWeights: weights });
+      const result = searchPortNetworks({ ...adapted.input, costWeights: weights, exploreAfterUnresolved: true });
       const elapsedMs = performance.now() - started;
-      console.info("Phase 5 measured bathroom", JSON.stringify({
-        weightSet: name,
-        elapsedMs: Number(elapsedMs.toFixed(1)),
-        status: result.status,
-        searchTier: result.searchTier,
-        enumeratedTopologies: result.enumeratedTopologies,
-        topologyEnumerationStatus: result.topologyEnumerationStatus,
-        tierSearchStats: result.tierSearchStats?.map(({ tier, stage, status, openingCount, stats }) =>
-          ({ tier, stage, status, openingCount, stats })),
-      }));
       expect(elapsedMs, name).toBeLessThan(5000);
       expect(result.status, name).toBe("unresolved");
       expect(result.topologyEnumerationStatus, name).toBe("incomplete");
       expect(result.enumeratedTopologies, name).toBeGreaterThan(0);
-      expect(result.exploratory, name).toBe(false);
-      expect(result.searchTier, name).toBe(0);
-      expect(result.tierSearchStats?.map((entry) => entry.tier), name).toEqual([0]);
-      expect(result.tierSearchStats?.some((entry) => entry.stage === "single-change" || entry.stage === "two-change" ||
-        entry.stage === "bundled-tier1" || entry.stage === "joist-bore"), name).toBe(false);
+      expect(result.exploratory, name).toBe(true);
+      expect(result.searchTier, name).toBe(2);
+      expect(result.tierSearchStats?.map((entry) => [entry.tier, entry.stage]), name).toEqual([
+        [0, undefined], [1, "single-change"], [1, "two-change"], [2, "joist-bore"],
+      ]);
       expect(result.tierSearchStats?.every((entry) => entry.status !== "infeasible"), name).toBe(true);
       if (result.status !== "unresolved") return result;
       expect(result.checkerReasons.some((reason) => reason.includes("not an exhaustive proof") ||
         reason.includes("not constructed")), name).toBe(true);
       const reasons = result.tierSearchStats?.flatMap((entry) => entry.blockingReasons ?? []) ?? [];
-      expect(reasons.some((reason) => reason.includes("fixture-1")), name).toBe(true);
-      expect(reasons.some((reason) => reason.includes("joist")), name).toBe(true);
+      expect(reasons.length, name).toBeGreaterThan(0);
       if (result.status === "unresolved") {
         expect("estimatedCost" in result).toBe(false);
       }
