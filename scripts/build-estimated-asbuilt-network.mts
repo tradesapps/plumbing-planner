@@ -102,8 +102,8 @@ const branchHorizontal=Math.sqrt(1-(1/48)**2)/Math.SQRT2;
 const branchAxis=unit({x:branchHorizontal,y:1/48,z:-branchHorizontal});
 // Estimated layout is based on the photo's qualitative topology: a side run parallels the main, then angles into it later.
 const stations=[
-  {fixtureId:"fixture-2",z:90,riserY:51},
-  {fixtureId:"fixture-3",z:105,riserY:61},
+  {fixtureId:"fixture-2",z:80,riserY:51},
+  {fixtureId:"fixture-3",z:95,riserY:61},
   {fixtureId:"fixture-4",z:110,riserY:56},
   {fixtureId:"fixture-1",z:140,riserY:66},
 ];
@@ -131,8 +131,8 @@ const routeDefinitions:Record<string,{points:PortPoint[];takeoff:number}>={
   "fixture-2":{points:[{x:54,y:0,z:16},{x:54,y:-3,z:16},{x:54,y:-3.5,z:16},{x:54,y:-4,z:16},{x:48,y:-4.125,z:16},{x:48,y:-4.5,z:34},{x:48,y:-5.2917,z:72},branchApproach(wyes[0].center,wallBranchAxis,6),wyes[0].branchPoint],takeoff:5},
   "fixture-4":{points:[{x:96,y:0,z:30},{x:96,y:-3,z:30},{x:82,y:-4.5,z:75},{x:66,y:-5.3,z:82},
     {x:66,y:-5.52,z:92},{x:66,y:-5.71,z:101},branchApproach(wyes[2].center,branchAxis,6),wyes[2].branchPoint],takeoff:4},
-  "fixture-3":{points:[{x:24,y:24,z:1.75},{x:24,y:12,z:1.75},{x:34,y:11.375,z:1.75},{x:38,y:11.125,z:1.75},{x:45,y:10.6875,z:1.75},{x:45,y:-2,z:1.75},{x:45,y:-5.2,z:92},branchApproach(wyes[1].center,wyes[1].axis,6),wyes[1].branchPoint],takeoff:2},
-  "fixture-1":{points:[{x:64,y:24,z:1.75},{x:64,y:7.5,z:1.75},{x:60,y:7.4,z:1.75},{x:58,y:7.35,z:1.75},{x:52,y:7.2,z:1.75},{x:52,y:-2,z:1.75},{x:52,y:-5.9,z:128},branchApproach(wyes[3].center,wyes[3].axis,6),wyes[3].branchPoint],takeoff:2},
+  "fixture-3":{points:[{x:24,y:24,z:1.75},{x:24,y:12,z:1.75},{x:34,y:11.375,z:1.75},{x:38,y:11.125,z:1.75},{x:45,y:10.6875,z:1.75},{x:45,y:-2,z:1.75},{x:45,y:-5.2,z:86},branchApproach(wyes[1].center,wyes[1].axis,6),wyes[1].branchPoint],takeoff:2},
+  "fixture-1":{points:[{x:64,y:24,z:1.75},{x:64,y:7.5,z:1.75},{x:60,y:7.4,z:1.75},{x:58,y:7.35,z:1.75},{x:50.75,y:7.15,z:1.75},{x:50.75,y:-2,z:1.75},{x:50.75,y:-3.47,z:72},{x:50.75,y:-4.06,z:100},{x:50.75,y:-5.9,z:128},branchApproach(wyes[3].center,wyes[3].axis,6),wyes[3].branchPoint],takeoff:2},
 };
 const routeInfo=new Map<string,{airPortId:string;ventPoint:PortPoint;ventSizeIn:number}>();
 for(const station of wyes) {
@@ -231,7 +231,7 @@ declarePipeUse("drain.fixture-2.segment-1","subfloor","floor-outlet-fixture-2");
 declarePipeUse("drain.fixture-4.segment-1","subfloor","floor-outlet-fixture-4");
 proposeSisterBore("drain.fixture-3.segment-2","stud-3",-1,{x:32,y:11.5,z:1.75});
 proposeSisterBore("drain.fixture-1.segment-4","estimated-vanity-opening-left",-1,{x:56,y:7.3,z:1.75});
-for(const [fixtureId,x] of [["fixture-3",45],["fixture-1",52]] as const) {
+for(const [fixtureId,x] of [["fixture-3",45],["fixture-1",50.75]] as const) {
   const dropId=`drop.${fixtureId}`;
   proposeSimpleBore(dropId,"subfloor",{x,y:-0.375,z:1.75},"subfloor-bore");
   proposeSimpleBore(dropId,"plate-bottom",{x,y:0.75,z:1.75},"plate-bore");

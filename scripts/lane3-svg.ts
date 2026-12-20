@@ -53,6 +53,9 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
       : [pad+(p.x-bounds.minA)*sx, height-pad-(p.y-bounds.minB)*sy];
     const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
       `<rect width="100%" height="100%" fill="#fff"/><text x="30" y="30" font-family="sans-serif" font-size="19" font-weight="bold">${esc(title)} — ${kind === "top" ? "Top (x / z)" : "Side (x / y)"}</text>`];
+    if (kind === "side") {
+      parts.push(`<rect x="885" y="13" width="250" height="30" rx="4" fill="#fff" stroke="#e66a00"/><line x1="898" y1="28" x2="924" y2="28" stroke="#e66a00" stroke-width="4"/><text x="934" y="32" font-family="sans-serif" font-size="12" fill="#a74700">Shower branch (orange)</text>`);
+    }
     for (const member of site.members) {
       if (!["joist","stud","plate"].includes(member.kind)) continue;
       const min = kind === "top" ? [member.box.min.x,member.box.min.z] : [member.box.min.x,member.box.min.y];
@@ -68,21 +71,12 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
       const [fx,fy] = project(modification.from); const [tx,ty] = project(modification.to);
       parts.push(`<circle cx="${fx}" cy="${fy}" r="5" fill="none" stroke="#555" stroke-dasharray="3 2"/><circle cx="${tx}" cy="${ty}" r="6" fill="#f0bd27" stroke="#8a6100"/><path d="M ${fx} ${fy} L ${tx} ${ty}" stroke="#8a6100" stroke-width="2"/>`);
     }
-    const showerLabelPipeId = network.pipes.find((pipe) => pipe.id === "drain.fixture-4.segment-5")?.id ??
-      network.pipes.find((pipe) => pipe.id === "arm.fixture-4")?.id ??
-      network.pipes.find((pipe) => pipe.id.startsWith("arm.fixture-4."))?.id ??
-      network.pipes.find((pipe) => pipe.id.includes("fixture-4"))?.id;
     for (const pipe of network.pipes) {
       const a = network.ports.find((port) => port.id === pipe.fromPortId)?.point;
       const b = network.ports.find((port) => port.id === pipe.toPortId)?.point;
       if (!a || !b) continue;
       const color = pipe.id.includes("fixture-4") ? "#e66a00" : pipe.id.startsWith("main.") ? "#135eab" : "#4a8878";
       parts.push(line(a,b,project,color,pipe.id.includes("fixture-4") ? 4 : pipe.id.startsWith("main.") ? 5 : 2));
-      if (kind === "side" && pipe.id === showerLabelPipeId) {
-        const midpoint={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
-        const [x,y] = project(midpoint);
-        parts.push(`<text x="${x+5}" y="${y-7}" font-family="sans-serif" font-size="11" fill="#a74700">shower branch</text>`);
-      }
     }
     findings.forEach((finding, index) => {
       const p = markerPoint(network,site,finding.objectId); if (!p) return;

@@ -16,128 +16,37 @@
   "violations": [
     {
       "rule": "pipe clearance",
-      "objectId": "main.segment.fixture-2/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.34594603428771276,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "main.segment.fixture-3/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.43913055933120493,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "main.segment.fixture-4/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.46892645139397215,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "main.segment.fixture-1/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.5702762308767784,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "main.segment.fixture-1/drain.fixture-1.segment-7",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.5702762308767779,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-1/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.9375,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-2/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.8607045122391073,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-3/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.6742922203754902,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
       "objectId": "drain.fixture-2.segment-4/drain.fixture-1.segment-6",
       "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -1.337141846189635,
+      "measured": -1.1687476348388417,
       "required": 0
     },
     {
       "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-7/drain.fixture-1.segment-6",
+      "objectId": "drain.fixture-2.segment-7/drain.fixture-1.segment-7",
       "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.15157698490739424,
+      "measured": -0.2554896535967792,
       "required": 0
     },
     {
       "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-8/drain.fixture-1.segment-6",
+      "objectId": "drain.fixture-2.segment-8/drain.fixture-1.segment-7",
       "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -1.281992965585671,
-      "required": 0
-    },
-    {
-      "rule": "pipe clearance",
-      "objectId": "drain.fixture-3.segment-8/drain.fixture-1.segment-6",
-      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.869844730212197,
+      "measured": -0.4373405664907142,
       "required": 0
     },
     {
       "rule": "fitting clearance",
-      "objectId": "wye.fixture-2/drain.fixture-1.segment-6",
+      "objectId": "elbow.drain.fixture-2.6/drain.fixture-3.segment-6",
       "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -1.0919250206964044,
+      "measured": -0.12349430621349455,
       "required": 0
     },
     {
       "rule": "fitting clearance",
-      "objectId": "wye.fixture-3/drain.fixture-1.segment-6",
+      "objectId": "elbow.drain.fixture-2.7/drain.fixture-1.segment-7",
       "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -1.2084018774063003,
-      "required": 0
-    },
-    {
-      "rule": "fitting clearance",
-      "objectId": "wye.fixture-4/drain.fixture-1.segment-6",
-      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -0.11758788800885389,
-      "required": 0
-    },
-    {
-      "rule": "fitting clearance",
-      "objectId": "elbow.drain.fixture-2.3/drain.fixture-1.segment-6",
-      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -0.6516248582195412,
-      "required": 0
-    },
-    {
-      "rule": "fitting clearance",
-      "objectId": "elbow.drain.fixture-2.7/drain.fixture-1.segment-6",
-      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -0.40157698490739424,
-      "required": 0
-    },
-    {
-      "rule": "fitting clearance",
-      "objectId": "elbow.drain.fixture-1.6/main.segment.fixture-1",
-      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -0.8202762308767779,
+      "measured": -0.5054896535967792,
       "required": 0
     },
     {
@@ -259,7 +168,7 @@
       "rule": "steep horizontal drain",
       "objectId": "drain.fixture-2.segment-7",
       "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 0.8290881703903303,
+      "measured": 2.1689738907403564,
       "required": 0.5
     },
     {
@@ -287,7 +196,7 @@
       "rule": "steep horizontal drain",
       "objectId": "drain.fixture-3.segment-7",
       "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 1.6403505236811406,
+      "measured": 2.05818671088142,
       "required": 0.5
     },
     {
@@ -306,9 +215,16 @@
     },
     {
       "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-1.segment-7",
+      "objectId": "drain.fixture-1.segment-8",
       "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 2.0679434799090317,
+      "measured": 0.7885714285714289,
+      "required": 0.5
+    },
+    {
+      "rule": "steep horizontal drain",
+      "objectId": "drain.fixture-1.segment-9",
+      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
+      "measured": 2.1351655081226593,
       "required": 0.5
     },
     {
