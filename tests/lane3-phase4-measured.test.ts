@@ -152,11 +152,12 @@ describe("lane3 Phase 5 measured bathroom", () => {
     expect(angle).toBeLessThan(50);
   });
 
-  it("checks the saved estimated hole-chain reconstruction without moving the main", () => {
+  it("checks saved search candidate 1835 directly without moving the main", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, { maxTopologies: 1, maxBoxes: 1, coarseStepIn: 12 });
     expect(adapted.status).toBe("ready");
     if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
     const saved = JSON.parse(readFileSync("findings/phase6/hand-built-route.json", "utf8")) as { network: Parameters<typeof checkPortNetwork>[0] };
+    expect(saved.network.pipes.length).toBeGreaterThan(0);
     const network = saved.network;
     const mainStart = network.ports.find((port) => port.id === "main.source")?.point;
     const mainEnd = network.ports.find((port) => port.id === "main.terminal")?.point;

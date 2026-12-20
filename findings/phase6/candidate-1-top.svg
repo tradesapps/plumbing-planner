@@ -51,94 +51,94 @@
 <line x1="453.0456026058632" y1="776.0044642857143" x2="505.97719869706845" y2="776.0044642857143" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="439.49511400651465" y1="776.0044642857143" x2="439.49511400651465" y2="781.7857142857143" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="439.49511400651465" y1="781.7857142857143" x2="439.49511400651465" y2="781.7857142857143" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<circle cx="453.0456026058632" cy="524.1071428571429" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 524.1071428571429 L 1200 51 L 1220 51" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="524.1071428571429" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="54" font-family="sans-serif" font-size="10" fill="#b00000">wye branch angle @wye.fixture-2</text>
-<circle cx="453.0456026058632" cy="484.4642857142857" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 484.4642857142857 L 1200 65 L 1220 65" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="484.4642857142857" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="68" font-family="sans-serif" font-size="10" fill="#b00000">wye branch angle @wye.fixture-1</text>
-<circle cx="453.0456026058632" cy="444.8214285714286" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 444.8214285714286 L 1200 79 L 1220 79" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="444.8214285714286" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="82" font-family="sans-serif" font-size="10" fill="#b00000">wye branch angle @wye.fixture-4</text>
-<circle cx="453.0456026058632" cy="405.17857142857144" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 405.17857142857144 L 1200 93 L 1220 93" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="405.17857142857144" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="96" font-family="sans-serif" font-size="10" fill="#b00000">wye branch angle @wye.fixture-3</text>
-<circle cx="453.0456026058632" cy="728.9285714285714" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 728.9285714285714 L 1200 107 L 1220 107" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="728.9285714285714" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="110" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drop.fixture-2/dry-rise.fixture-2</text>
-<circle cx="453.0456026058632" cy="618.3621651785714" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 618.3621651785714 L 1200 121 L 1220 121" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="618.3621651785714" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="124" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @arm.fixture-2.downstream/main.upstream</text>
-<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 342.31270358306193 776.0044642857143 L 1200 135 L 1220 135" fill="none" stroke="#d00000"/>
+<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="138" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @wall-run.fixture-1/wall-run.fixture-3</text>
-<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 342.31270358306193 776.0044642857143 L 1200 149 L 1220 149" fill="none" stroke="#d00000"/>
+<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="152" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @wall-run.fixture-1/drop.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 163 L 1220 163" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="166" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drop.fixture-1/wall-run.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 177 L 1220 177" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="180" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drop.fixture-1/drop.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 191 L 1220 191" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="194" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drop.fixture-1/arm.fixture-3</text>
-<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 630.234375 L 1200 205 L 1220 205" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="208" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @arm.fixture-1.downstream/drop.fixture-3</text>
-<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 630.234375 L 1200 219 L 1220 219" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="222" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @arm.fixture-1.downstream/arm.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 233 L 1220 233" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="236" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wall-drop-elbow.fixture-1/wall-run.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 247 L 1220 247" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="250" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wall-drop-elbow.fixture-1/drop.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 261 L 1220 261" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="264" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @drop-elbow.fixture-1/drop.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 275 L 1220 275" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="278" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @drop-elbow.fixture-1/arm.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 289 L 1220 289" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="292" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wall-drop-elbow.fixture-3/wall-run.fixture-1</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 303 L 1220 303" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="306" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wall-drop-elbow.fixture-3/drop.fixture-1</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 317 L 1220 317" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="320" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @drop-elbow.fixture-3/drop.fixture-1</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 331 L 1220 331" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="334" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @drop-elbow.fixture-3/arm.fixture-1.downstream</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 345 L 1220 345" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="348" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wall-drop-elbow.fixture-1/wall-drop-elbow.fixture-3</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 359 L 1220 359" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="362" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @drop-elbow.fixture-1/drop-elbow.fixture-3</text>
-<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 342.31270358306193 776.0044642857143 L 1200 373 L 1220 373" fill="none" stroke="#d00000"/>
+<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="376" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @wall-run.fixture-1/stud-2</text>
-<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 342.31270358306193 776.0044642857143 L 1200 387 L 1220 387" fill="none" stroke="#d00000"/>
+<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="390" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @wall-run.fixture-1/stud-3</text>
-<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 342.31270358306193 776.0044642857143 L 1200 401 L 1220 401" fill="none" stroke="#d00000"/>
+<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="404" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @wall-run.fixture-1/stud-4</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 415 L 1220 415" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="418" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drop.fixture-1/subfloor</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 429 L 1220 429" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="432" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drop.fixture-1/plate-bottom</text>
-<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 630.234375 L 1200 443 L 1220 443" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="446" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-1.downstream/joist-2</text>
-<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 630.234375 L 1200 457 L 1220 457" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="460" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-1.downstream/joist-3</text>
-<circle cx="595.3257328990228" cy="563.75" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 595.3257328990228 563.75 L 1200 471 L 1220 471" fill="none" stroke="#d00000"/>
+<circle cx="595.3257328990228" cy="563.75" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="474" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-4/joist-4</text>
-<circle cx="595.3257328990228" cy="563.75" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 595.3257328990228 563.75 L 1200 485 L 1220 485" fill="none" stroke="#d00000"/>
+<circle cx="595.3257328990228" cy="563.75" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="488" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-4/joist-5</text>
-<circle cx="595.3257328990228" cy="563.75" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 595.3257328990228 563.75 L 1200 499 L 1220 499" fill="none" stroke="#d00000"/>
+<circle cx="595.3257328990228" cy="563.75" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="502" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-4/joist-6</text>
-<circle cx="214.21824104234528" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 214.21824104234528 776.0044642857143 L 1200 513 L 1220 513" fill="none" stroke="#d00000"/>
+<circle cx="214.21824104234528" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="516" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @wall-run.fixture-3/stud-2</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 527 L 1220 527" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="530" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drop.fixture-3/subfloor</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 541 L 1220 541" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="544" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drop.fixture-3/plate-bottom</text>
-<circle cx="315.8469055374593" cy="590.5915178571429" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 590.5915178571429 L 1200 555 L 1220 555" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="590.5915178571429" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="558" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-3/joist-2</text>
-<circle cx="315.8469055374593" cy="590.5915178571429" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 590.5915178571429 L 1200 569 L 1220 569" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="590.5915178571429" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="572" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @arm.fixture-3/joist-3</text>
-<circle cx="453.0456026058632" cy="744.3108258928571" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 744.3108258928571 L 1200 583 L 1220 583" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="744.3108258928571" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="586" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @dry-rise.fixture-2/subfloor</text>
-<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 342.31270358306193 776.0044642857143 L 1200 597 L 1220 597" fill="none" stroke="#d00000"/>
+<circle cx="342.31270358306193" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="600" font-family="sans-serif" font-size="10" fill="#b00000">wet-vent eligibility @wall-run.fixture-1</text>
-<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 178.64820846905536 776.0044642857143 L 1200 611 L 1220 611" fill="none" stroke="#d00000"/>
+<circle cx="178.64820846905536" cy="776.0044642857143" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="614" font-family="sans-serif" font-size="10" fill="#b00000">wet-vent eligibility @drop.fixture-1</text>
-<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 315.8469055374593 630.234375 L 1200 625 L 1220 625" fill="none" stroke="#d00000"/>
+<circle cx="315.8469055374593" cy="630.234375" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="628" font-family="sans-serif" font-size="10" fill="#b00000">wet-vent eligibility @arm.fixture-1.downstream</text>
-<circle cx="453.0456026058632" cy="464.64285714285717" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 464.64285714285717 L 1200 639 L 1220 639" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="464.64285714285717" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="642" font-family="sans-serif" font-size="10" fill="#b00000">wet-vent eligibility @main.fixture-1.downstream</text>
-<circle cx="453.0456026058632" cy="425" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 425 L 1200 653 L 1220 653" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="425" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="656" font-family="sans-serif" font-size="10" fill="#b00000">wet-vent eligibility @main.fixture-4.downstream</text>
-<circle cx="453.0456026058632" cy="236.69642857142856" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M 453.0456026058632 236.69642857142856 L 1200 667 L 1220 667" fill="none" stroke="#d00000"/>
+<circle cx="453.0456026058632" cy="236.69642857142856" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="670" font-family="sans-serif" font-size="10" fill="#b00000">wet-vent eligibility @main.fixture-3.downstream</text>
 <text x="30" y="830" font-family="sans-serif" font-size="12" fill="#444">Blue: main drain · orange: shower branch · red: checker findings.</text></svg>

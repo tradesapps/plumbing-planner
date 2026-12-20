@@ -1,12 +1,12 @@
 {
-  "title": "Estimated dry-fit-inspired measured bathroom route",
+  "title": "Router-generated candidate 1835 — checker diagnostic, not an as-built reconstruction",
   "sourceHead": "616f92ac26b5ad5c45dccdf160d1caf4c1ec9dde",
   "sourceCandidateId": 1835,
   "coordinateNotes": [
-    "Static network reconstruction of the requested hole-chain route family for direct checker review; not an as-built survey.",
-    "Coordinates and moved-hole positions are estimates because the dry-fit photo has no scale.",
+    "This network is copied from router-generated candidate 1835 and is not a reconstruction of Thomas’s built installation.",
+    "It is retained only as a reproducible direct-checker diagnostic; its estimated coordinates must not be read as as-built measurements.",
     "The fixed main remains (54, -6, 72) to (54, -9, 216).",
-    "The shower branch crosses moved existing hole-2, hole-3, and hole-4, then runs beside the main and turns into a downstream wye.",
+    "The shower branch follows the candidate’s moved-hole chain; the unscaled photo does not establish that Thomas moved or used these holes.",
     "The toilet air branch is 2 inches; washer and shower air branches are 1.5 inches."
   ],
   "network": {

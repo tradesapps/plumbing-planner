@@ -75,21 +75,43 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
       parts.push(line(a,b,project,color,pipe.id.includes("fixture-4") ? 4 : pipe.id.startsWith("main.") ? 5 : 2));
       if (pipe.id.includes("fixture-4")) { const [x,y] = project(a); parts.push(`<text x="${x+4}" y="${y-5}" font-family="sans-serif" font-size="11" fill="#a74700">${esc(pipe.id)}</text>`); }
     }
-    findings.forEach((finding,index) => {
+    findings.forEach((finding) => {
       const p = markerPoint(network,site,finding.objectId); if (!p) return;
-      const [x,y] = project(p); const rowY = 54+index*14;
-      parts.push(`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#d00000" stroke-width="3"/><path d="M ${x} ${y} L 1200 ${rowY-3} L 1220 ${rowY-3}" fill="none" stroke="#d00000"/>`);
+      const [x,y] = project(p);
+      // Keep a precise marker at the object; the finding list lives in the right margin.
+      // Long leaders cross the plan and obscure the pipe geometry.
+      parts.push(`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#d00000" stroke-width="3"/>`);
+      const index = findings.indexOf(finding);
+      const rowY = 54+index*14;
       parts.push(`<text x="1230" y="${rowY}" font-family="sans-serif" font-size="10" fill="#b00000">${esc(finding.rule)}${finding.objectId ? ` @${esc(finding.objectId)}` : ""}</text>`);
     });
     if (kind === "side") {
       const hole2 = site.openings.find((item) => item.id === "hole-2");
       if (hole2) {
-        const relevant = (network.modifications ?? []).find((item) => item.kind === "move-hole" && item.replacesOpeningId === "hole-2");
-        const from = relevant?.from ?? hole2.center; const to = relevant?.to ?? hole2.center;
-        const [fx,fy] = project(from); const [tx,ty] = project(to);
-        parts.push(`<circle cx="${fx}" cy="${fy}" r="7" fill="none" stroke="#555" stroke-dasharray="3 2"/><circle cx="${tx}" cy="${ty}" r="7" fill="#f0bd27" stroke="#8a6100"/>`);
-        parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">hole-2 crossing ${to.y.toFixed(3)} in; move ${from.y.toFixed(3)} → ${to.y.toFixed(3)} in${relevant ? " (priced)" : " (none)"}</text>`);
-        parts.push(`<text x="60" y="${height-46}" font-family="sans-serif" font-size="12" fill="#b00020">Straight-chain bound: required -4.45693 in, highest legal -4.60417 in; short by 0.14723 in. The earlier 0.070 in is optimistic only.</text>`);
+        const holeCenter = hole2.center;
+        const member = site.members.find((item) => item.id === hole2.memberId);
+        const planeX = member ? (member.box.min.x + member.box.max.x) / 2 : holeCenter.x;
+        const showerPipes = network.pipes.filter((pipe) => pipe.id === "arm.fixture-4" || pipe.id.startsWith("arm.fixture-4."));
+        const crossings = showerPipes.flatMap((pipe) => {
+          const a = network.ports.find((port) => port.id === pipe.fromPortId)?.point;
+          const b = network.ports.find((port) => port.id === pipe.toPortId)?.point;
+          if (!a || !b || Math.abs(b.x - a.x) < 1e-8 || planeX < Math.min(a.x,b.x)-1e-8 || planeX > Math.max(a.x,b.x)+1e-8) return [];
+          const t = (planeX-a.x)/(b.x-a.x);
+          return [{ x: planeX, y: a.y+(b.y-a.y)*t, z: a.z+(b.z-a.z)*t }];
+        });
+        const crossing = crossings[0];
+        const hole2Move = (network.modifications ?? []).find((item) => item.kind === "move-hole" && item.replacesOpeningId === "hole-2");
+        const [hx,hy] = project(holeCenter);
+        parts.push(`<circle cx="${hx}" cy="${hy}" r="7" fill="none" stroke="#555" stroke-dasharray="3 2"/><text x="${hx+9}" y="${hy-7}" font-family="sans-serif" font-size="11" fill="#444">hole-2 center (z=${holeCenter.z.toFixed(2)})</text>`);
+        if (crossing) {
+          const [cx,cy] = project(crossing);
+          parts.push(`<path d="M ${cx-7} ${cy-7} L ${cx+7} ${cy+7} M ${cx-7} ${cy+7} L ${cx+7} ${cy-7}" stroke="#d00000" stroke-width="3"/>`);
+          const holeUse = hole2Move ? "candidate uses moved hole-2" : "candidate does not use hole-2";
+          parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">Shower crosses hole-2 joist plane at y=${crossing.y.toFixed(3)} in, z=${crossing.z.toFixed(2)} in; ${holeUse}.</text>`);
+        } else {
+          parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">Shower does not cross the hole-2 joist plane.</text>`);
+        }
+        parts.push(`<text x="60" y="${height-46}" font-family="sans-serif" font-size="12" fill="#b00020">Separate straight-chain bound: required -4.45693 in, highest legal -4.60417 in; short by 0.14723 in.</text>`);
       }
     }
     parts.push(`<text x="30" y="${height-20}" font-family="sans-serif" font-size="12" fill="#444">${esc(footer)}</text></svg>`);
