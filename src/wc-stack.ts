@@ -1,3 +1,4 @@
+import { designGrade } from "./dwv/slope";
 import { PIPE_OD, sizeRow, socketDepth } from "./data/fittings";
 import { joistDepth } from "./framing";
 import { v } from "./geom";
@@ -121,7 +122,7 @@ export function wcStackReport(project: Project): WcStackReport | undefined {
     planIn += Math.hypot(drain.points[i].x - drain.points[i - 1].x, drain.points[i].z - drain.points[i - 1].z);
   }
   const end = drain.points[drain.points.length - 1];
-  const requiredCenterY = outlet.y - (planIn / 12) * project.slopeInPerFt;
+  const requiredCenterY = outlet.y - (planIn / 12) * designGrade(project);
   const tie = projectOnMain(main.points, end);
   const marginIn = requiredCenterY - tie.at.y;
   const joistTopY = project.floor.topIn;
@@ -194,7 +195,7 @@ export function wcStackReport(project: Project): WcStackReport | undefined {
     mainCenterY: tie.at.y,
     tieGapIn: tie.gap,
     note:
-      `${reached} From the outlet centerline, ${planIn.toFixed(1)}" at ${project.slopeInPerFt.toFixed(3)} in/ft needs to arrive at ${requiredCenterY.toFixed(2)}". ` +
+      `${reached} From the outlet centerline, ${planIn.toFixed(1)}" at ${designGrade(project).toFixed(3)} in/ft needs to arrive at ${requiredCenterY.toFixed(2)}". ` +
       `The main centerline there is ${tie.at.y.toFixed(2)}". ${marginNote}${fittingNote}${partnerNote}`,
   };
 }

@@ -201,7 +201,7 @@ export function jobFormHtml(job: JobInput): string {
           <option value="0.125">1/8 in/ft (1.04%)</option>
         </select>
       </label>
-      <p class="note">1/4 in/ft is about 2.08%. 1/8 in/ft is about 1.04%.</p>
+      <p class="note">UPC minimum is 1/4 in/ft (2.08%) for 3-inch and smaller drains. The 4-inch and larger 1/8 in/ft exception requires prior approval.</p>
       <label><span>Material</span>
         <select data-field="material"><option>ABS</option><option>PVC</option></select>
       </label>
