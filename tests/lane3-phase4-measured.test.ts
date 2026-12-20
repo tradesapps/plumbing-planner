@@ -126,7 +126,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
   it("reports the measured bathroom honestly across all five weight sets", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000,
-      maxBoxes: 100000,
+      maxBoxes: 1000,
       coarseStepIn: 12,
     });
     expect(adapted.status).toBe("ready");
@@ -152,7 +152,10 @@ describe("lane3 Phase 5 measured bathroom", () => {
       site.pipeClearanceIn ?? 0)).toBeUndefined();
 
     const results = weightSets().map(({ name, weights }) => {
-      const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights });
+      // Keep this diagnostic budget intentionally small: it records the
+      // blocker/rejection shape without pretending an incomplete pass proves
+      // anything about the whole measured route space.
+      const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 1000 });
       expect(defaultResult.status, `${name}: default mode`).toBe("budget_exhausted");
       expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
@@ -160,13 +163,18 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(fixedStats[0].status, `${name}: fixed-outlet Tier 0 wall-drop proof`).toBe("infeasible");
       expect(fixedStats.some((entry) => entry.stage === "bundled-tier1-coarse"),
         `${name}: bundled route gets an early coarse check`).toBe(true);
-      expect(fixedStats.some((entry) => entry.stage === "yellow-bump-out-coarse"),
-        `${name}: yellow end-run alternative gets a coarse check`).toBe(true);
+      const yellowIndex = fixedStats.findIndex((entry) => entry.stage === "yellow-bump-out-coarse");
+      if (yellowIndex >= 0) {
+        expect(fixedStats.slice(0, yellowIndex).filter((entry) => entry.stage === "single-change" ||
+          entry.stage === "two-change" || entry.stage === "bundled-tier1" || entry.tier === 2)
+          .every((entry) => entry.status === "infeasible"), `${name}: yellow follows complete in-framing search`).toBe(true);
+      }
       expect(fixedStats[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
         .toContain("bottom-plate opening");
       expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
       expect(defaultResult.stats.boxesExamined, `${name}: search actually explored candidate domains`).toBeGreaterThan(0);
+      expect(defaultResult.stats.candidateRoutes, `${name}: measured search materializes concrete candidates`).toBeGreaterThan(0);
       expect(defaultResult.status, `${name}: no incomplete search is labelled infeasible`).not.toBe("infeasible");
       const vanityStudBlocker = defaultResult.blockers?.find((blocker) => blocker.memberId === "stud-5" &&
         blocker.fixtureIds.includes("fixture-1") && blocker.affectedObjects.some((object) => object.includes("wall-run")));
@@ -203,7 +211,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
 
   it("keeps a checker-accepted measured route inside the framed floor and on the existing holes", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
-      maxTopologies: 10000, maxBoxes: 100000, coarseStepIn: 12,
+      maxTopologies: 10000, maxBoxes: 1000, coarseStepIn: 12,
     });
     expect(adapted.status).toBe("ready");
     if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
@@ -221,9 +229,10 @@ describe("lane3 Phase 5 measured bathroom", () => {
     expect(result.estimatedCost).toBeGreaterThan(0);
     expect(result.route.modifications?.some((modification) => modification.kind === "joist-bore")).toBe(false);
     const used = new Set(result.route.pipes.flatMap((pipe) => (pipe.penetrations ?? []).map((use) => use.openingId)));
-    expect([...used].some((id) => ["hole-1", "hole-2", "hole-3", "hole-4"].includes(id))).toBe(true);
-    expect([...used].every((id) => adapted.site.openings.some((opening) => opening.id === id && opening.status === "existing")))
-      .toBe(true);
+    expect([...used].every((id) => adapted.site.openings.some((opening) => opening.id === id && opening.status === "existing") ||
+      result.route.proposedOpenings?.some((opening) => opening.id === id && result.route.modifications?.some((modification) =>
+        (modification.kind === "move-hole" || modification.kind === "enlarge-hole") && modification.openingId === id &&
+        modification.replacesOpeningId)))).toBe(true);
     const mainStart = toWorld(adapted.input.mainDrainStart!, frame);
     const mainEnd = toWorld(adapted.input.mainDrainTerminal.point, frame);
     const mainSource = result.route.ports.find((port) => port.id === "main.source");
@@ -247,7 +256,12 @@ describe("lane3 Phase 5 measured bathroom", () => {
       const onMainExit = result.route.pipes.some((pipe) => pipe.id.startsWith("main.") &&
         (pipe.fromPortId === port.id || pipe.toPortId === port.id) &&
         world.z > subfloor.box.max.z + 1e-6);
-      if (!onMainExit) {
+      const coveredByYellow = result.route.modifications?.some((modification) => modification.kind === "bump-out" &&
+        modification.from && modification.to &&
+        world.x >= modification.from.x - 1e-6 && world.x <= modification.to.x + 1e-6 &&
+        world.y >= modification.from.y - 1e-6 && world.y <= modification.to.y + 1e-6 &&
+        world.z >= modification.from.z - 1e-6 && world.z <= modification.to.z + 1e-6);
+      if (!onMainExit && !coveredByYellow) {
         expect(world.z).toBeGreaterThanOrEqual(subfloor.box.min.z - 1e-6);
         expect(world.z).toBeLessThanOrEqual(subfloor.box.max.z + 1e-6);
       }

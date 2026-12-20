@@ -1,6 +1,7 @@
 import { buildMembers, perpAxis, stackAt } from "../framing";
 import { PIPE_OD } from "../data/fittings";
 import { buildJobProject, defaultJob, defaultConstraints, fixtureFlex, FLOOD_RIM_IN, type JobInput } from "../job";
+import { dfuFor } from "../rules";
 import { cavityCenterZ } from "../openings";
 import type { Member, Project, Vec3 } from "../types";
 import { cadToInternal, parseFeet } from "../units";
@@ -129,6 +130,7 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
     const outletPoint = outlet === "wall"
       ? { ...planPoint, [perpAxis(project.wall.along)]: cavityCenterZ(project, sizeIn as 1.5 | 2 | 3 | 4) }
       : planPoint;
+    const trapSize = dfuFor(fixture.kind, "private").trap;
     return {
       id: fixture.id,
       kind: fixture.kind as "lavatory" | "water-closet" | "shower" | "clothes-washer",
@@ -139,6 +141,10 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
       flexIn: fixtureFlex(fixture),
       floodRimElevationIn: fixtureSpec?.floodRimIn ?? FLOOD_RIM_IN[fixture.kind],
       sizeIn,
+      // Match the existing fixture router's required air branch size. This
+      // keeps a water closet's 2-inch branch explicit instead of silently
+      // emitting every Lane 3 dry vent as 1.5 inches.
+      ventSizeIn: fixture.kind === "water-closet" ? 2 : Math.max(1.5, trapSize),
     };
   });
   if (fixtureInputs.some((fixture) => !finitePoint(fixture.drainOutlet) || !Number.isFinite(fixture.floodRimElevationIn))) {

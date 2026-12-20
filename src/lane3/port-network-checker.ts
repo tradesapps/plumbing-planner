@@ -669,6 +669,7 @@ function checkSiteOpenings(
         const sisteredMember = modification?.kind === "stud-sister" && modification.memberId && modification.sisterSide
           ? sisterId(modification.memberId, modification.sisterSide) : undefined;
         const permitted = modification?.kind === "enlarge-hole" ||
+          (modification?.kind === "move-hole" && member.kind === "joist") ||
           (modification?.kind === "stud-sister" && member.kind === "stud" &&
             (member.id === modification.memberId || member.id === sisteredMember) &&
             site.constraints.allowStudPenetrations) ||
@@ -709,6 +710,18 @@ function checkSiteOpenings(
             opening.diameterIn + EPS < original.diameterIn || centerShift > containmentAllowance + EPS) {
           fail("hole enlargement containment", "An enlarged opening must contain the complete original hole.", opening.id,
             centerShift, containmentAllowance);
+        }
+      }
+      if (modification?.kind === "move-hole") {
+        const original = site.openings.find((candidate) => candidate.id === modification.replacesOpeningId);
+        const movedDistance = original ? pointDistance(original.center, opening.center) : Number.POSITIVE_INFINITY;
+        if (!original || member.kind !== "joist" || original.memberId !== member.id || original.axis !== opening.axis ||
+            Math.abs(original.diameterIn - opening.diameterIn) > EPS || movedDistance <= EPS ||
+            !modification.from || !modification.to || pointDistance(modification.from, original.center) > EPS ||
+            pointDistance(modification.to, opening.center) > EPS || Math.abs(modification.amountIn - movedDistance) > EPS ||
+            modification.cost <= 0 || network.pipes.some((candidate) => candidate.penetrations?.some((use) =>
+              use.openingId === original.id))) {
+          fail("hole relocation", "A moved joist hole must preserve its diameter, stay in the same member, and replace every use of its old location.", opening.id);
         }
       }
       const extents = [member.box.max.x - member.box.min.x, member.box.max.y - member.box.min.y,

@@ -15,6 +15,7 @@ export interface Lane3Opening {
 
 export type Lane3ModificationKind =
   | "enlarge-hole"
+  | "move-hole"
   | "stud-sister"
   | "trim-blocking"
   | "bump-out"

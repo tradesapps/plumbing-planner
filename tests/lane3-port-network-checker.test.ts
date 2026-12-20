@@ -746,6 +746,29 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole horizontal bounds")).toBe(true);
   });
 
+  it("accepts a priced existing-hole relocation within joist edge limits and rejects an out-of-bounds move", () => {
+    const network = dryVentNetwork();
+    const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
+    pipe.penetrations = [{ memberId: "member-1", openingId: "moved-hole" }];
+    const site = crossingSite("joist");
+    const member = site.members[0];
+    member.depthIn = 9.25;
+    member.box.min.y = 5.75;
+    member.box.max.y = 15;
+    site.openings[0].center = { x: 6, y: 10.5, z: 0 };
+    const moved = { ...site.openings[0], id: "moved-hole", center: { x: 6, y: 10.25, z: 0 }, status: "proposed" as const };
+    network.proposedOpenings = [moved];
+    network.modifications = [{ id: "move-hole-mod", kind: "move-hole", tier: 1, amountIn: 0.25,
+      cost: 3, memberId: member.id, openingId: moved.id, replacesOpeningId: site.openings[0].id,
+      from: { ...site.openings[0].center }, to: { ...moved.center } }];
+    expect(checkPortNetwork(network, site).violations).toEqual([]);
+
+    moved.center.y = 12;
+    network.modifications![0].to = { ...moved.center };
+    network.modifications![0].amountIn = 1.5;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole edge distance")).toBe(true);
+  });
+
   it("reports malformed site sidecars without throwing", () => {
     const network = dryVentNetwork();
     const site = crossingSite();

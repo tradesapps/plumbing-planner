@@ -18,7 +18,8 @@ function twoDryInput(shift = 0, diagonal = 12, heightShift = 0): PortNetworkSear
   const stationY = 10 + heightShift;
   const fixtures = [
     fixture("lav", "lavatory", rootX - diagonal / 2, stationY + branchFall, diagonal),
-    fixture("wc", "water-closet", rootX + 12 - diagonal / 2, stationY - 0.25 + branchFall, -diagonal),
+    { ...fixture("wc", "water-closet", rootX + 12 - diagonal / 2, stationY - 0.25 + branchFall, -diagonal),
+      ventSizeIn: 2 },
   ];
   return {
     fixtures,
@@ -143,6 +144,7 @@ describe("lane3 generic shared-segment search", () => {
     const two = searchPortNetworks(twoDryInput());
     assertAccepted(two);
     expect(two.verification.status).toBe("screened");
+    expect(two.route.pipes.find((pipe) => pipe.id === "dry-rise.wc")?.sizeIn).toBe(2);
 
     const three = searchPortNetworks(threeDryInput());
     assertAccepted(three);

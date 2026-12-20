@@ -13,6 +13,8 @@ export interface SharedFixtureInput {
   drainOutlet: { x: number; y: number; z: number };
   floodRimElevationIn: number;
   sizeIn?: number;
+  /** Required diameter for this fixture's dry-air branch; shared headers size separately. */
+  ventSizeIn?: number;
   dryVentAllowed?: boolean;
   wetVentAllowed?: boolean;
 }
