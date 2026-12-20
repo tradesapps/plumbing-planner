@@ -4,7 +4,7 @@ import { weightSets } from "../src/cost";
 import { defaultConstraints } from "../src/job";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
-import { joistOpeningCapacity, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
+import { existingHoleChainGradeWitness, joistOpeningCapacity, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
 import { assignWallDrops, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { PortPoint } from "../src/lane3/port-network-checker";
@@ -55,6 +55,74 @@ describe("lane3 Phase 5 measured bathroom", () => {
     expect(plan?.openings.every((opening) => opening.diameterIn <= 9.25 / 3 + 1e-6)).toBe(true);
   });
 
+  it("proves the measured shower cannot reach the fixed main through hole-2, hole-3, and hole-4 at legal size", () => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
+      maxTopologies: 10000, maxBoxes: 1, coarseStepIn: 12,
+    });
+    expect(adapted.status).toBe("ready");
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    expect(adapted.input.mainDrainStart).toBeDefined();
+    if (!adapted.input.mainDrainStart) throw new Error("existing main start was not adapted");
+    const frame = adapted.input.frame!;
+    const mainStart = toWorld(adapted.input.mainDrainStart, frame);
+    const terminal = toWorld(adapted.input.mainDrainTerminal.point, frame);
+    const witness = existingHoleChainGradeWitness(adapted.site, ["hole-2", "hole-3", "hole-4"],
+      mainStart, terminal, 2);
+    expect(witness).toBeDefined();
+    expect(witness?.shortfallIn).toBeGreaterThan(0.069);
+    expect(witness?.minimumNecessaryQuarterInDiameterIn).toBe(3.25);
+    expect(witness?.legalMaximumDiameterIn).toBeCloseTo(9.25 / 3, 12);
+    expect(witness?.requiredFirstCenterlineY).toBeCloseTo(-4.5343, 3);
+    expect(witness?.maximumFirstCenterlineY).toBeCloseTo(-4.6042, 3);
+
+    const hole4 = adapted.site.openings.find((opening) => opening.id === "hole-4")!;
+    const centerlinePathToTerminal = 32 + Math.hypot(terminal.x - hole4.center.x, terminal.z - hole4.center.z);
+    const exactCenterlineRequirement = terminal.y + centerlinePathToTerminal / 48;
+    expect(exactCenterlineRequirement).toBeCloseTo(-4.4569, 3);
+    expect(exactCenterlineRequirement - witness!.maximumFirstCenterlineY).toBeCloseTo(0.1472, 3);
+
+    const hole2 = adapted.site.openings.find((opening) => opening.id === "hole-2")!;
+    const hole3 = adapted.site.openings.find((opening) => opening.id === "hole-3")!;
+    const hole4World = hole4.center;
+    const wyeZ = hole4World.z + Math.abs(hole4World.x - terminal.x);
+    const wyeY = mainStart.y - (wyeZ - mainStart.z) / 48;
+    const finalWyeRun = Math.hypot(terminal.x - hole4World.x, wyeZ - hole4World.z);
+    const runFromHole2 = 16 + 16 + finalWyeRun;
+    const centerlines = [wyeY + runFromHole2 / 48,
+      wyeY + (16 + finalWyeRun) / 48, wyeY + finalWyeRun / 48];
+    const openings = [hole2, hole3, hole4];
+    const yellowDiameters = centerlines.map((centerY, index) => Math.ceil((centerY - openings[index].center.y +
+      (openings[index].diameterIn + 2.375) / 2 - 1e-7) * 4) / 4);
+    expect(yellowDiameters).toEqual([3.5, 3, 2.75]);
+    expect(yellowDiameters[0]).toBeGreaterThan(witness!.legalMaximumDiameterIn);
+  });
+
+  it("surfaces the measured straight-through hole-chain bound without claiming global infeasibility", () => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
+      maxTopologies: 10000, maxBoxes: 1, coarseStepIn: 12,
+    });
+    expect(adapted.status).toBe("ready");
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    const result = searchPortNetworks(adapted.input);
+    expect(result.inputVariantsEvaluated).toBe(3);
+    const shiftLabels = [...new Set(result.tierSearchStats?.map((entry) => entry.inputVariant)
+      .filter((label): label is string => !!label && label.startsWith("fixture-1 outlet shift ")) ?? [])];
+    expect(shiftLabels).toHaveLength(2);
+    expect(shiftLabels.every((label) => !label.endsWith("+0.000 in") && !label.endsWith("-0.000 in"))).toBe(true);
+    const blocker = result.blockers?.find((item) => item.findingKind.includes("Straight-through existing-hole-chain grade obstruction") &&
+      item.affectedObjects.some((object) => object.includes("hole-2 -> hole-3 -> hole-4")));
+    expect(blocker?.fixtureIds).toEqual(["fixture-4"]);
+    expect(blocker?.inputVariants).toEqual(expect.arrayContaining([
+      "fixed outlets", expect.stringContaining("fixture-1 outlet shift"),
+    ]));
+    expect(blocker?.findingKind).toContain("short by at least 0.070 in");
+    expect(blocker?.resolutionOptions?.[0]).toContain("at least 3.25 in at hole-2");
+    expect(blocker?.resolutionOptions?.[0]).toContain("not a sufficient route proof");
+    expect(blocker?.resolutionOptions?.[1]).toContain("below-joist soffit route");
+    expect(blocker?.resolutionOptions?.[1]).toContain("not established by this search");
+    expect(result.status).not.toBe("infeasible");
+  });
+
   it("reports the measured bathroom honestly across all five weight sets", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000,
@@ -88,11 +156,12 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(defaultResult.status, `${name}: default mode`).toBe("budget_exhausted");
       expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
-      expect(defaultResult.tierSearchStats?.map((entry) => [entry.tier, entry.status]), `${name}: default mode`)
+      const fixedStats = defaultResult.tierSearchStats?.filter((entry) => entry.inputVariant === "fixed outlets") ?? [];
+      expect(fixedStats.map((entry) => [entry.tier, entry.status]), `${name}: fixed-outlet default mode`)
         .toEqual([[0, "infeasible"], [1, "budget_exhausted"], [1, "budget_exhausted"]]);
-      expect(defaultResult.tierSearchStats?.[1].stage, `${name}: bundled route gets an early coarse check`)
+      expect(fixedStats[1].stage, `${name}: bundled route gets an early coarse check`)
         .toBe("bundled-tier1-coarse");
-      expect(defaultResult.tierSearchStats?.[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
+      expect(fixedStats[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
         .toContain("bottom-plate opening");
       expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
@@ -135,12 +204,12 @@ describe("lane3 Phase 5 measured bathroom", () => {
       maxTopologies: 10000, maxBoxes: 100000, coarseStepIn: 12,
     });
     expect(adapted.status).toBe("ready");
-    if (adapted.status !== "ready" || !adapted.input.frame) return;
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    if (!adapted.input.frame) throw new Error("measured bathroom has no project frame");
     const result = searchPortNetworks(adapted.input);
-    if (result.status !== "feasible") {
-      expect(result.status).toBe("budget_exhausted");
-      return;
-    }
+    expect(result.status, JSON.stringify({ status: result.status, tier: result.searchTier,
+      stats: result.stats, tierSearchStats: result.tierSearchStats, blockers: result.blockers })).toBe("feasible");
+    if (result.status !== "feasible") throw new Error(`No checker-accepted measured route: ${result.status}`);
     const frame = adapted.input.frame;
     const subfloor = adapted.site.members.find((member) => member.kind === "subfloor")!;
     const checked = checkPortNetwork(result.route, adapted.site);

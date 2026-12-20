@@ -298,6 +298,87 @@ export function joistOpeningCapacity(member: Lane3Site["members"][number], openi
   return maximum + EPS < pipeOd ? undefined : maximum;
 }
 
+export interface ExistingHoleChainGradeWitness {
+  openingIds: string[];
+  firstOpeningId: string;
+  requiredFirstCenterlineY: number;
+  maximumFirstCenterlineY: number;
+  shortfallIn: number;
+  minimumNecessaryQuarterInDiameterIn: number;
+  legalMaximumDiameterIn: number;
+  optimisticPathLengthIn: number;
+}
+
+/**
+ * Proves that a mandatory chain of existing joist holes cannot reach a fixed,
+ * minimum-grade main. The bound is deliberately optimistic: between joists it
+ * charges only the clear gap, and from the last opening to the main it uses
+ * only projected distance, after giving the pipe the full structural opening
+ * window in that direction. If even this shorter path needs a higher inlet
+ * than the first hole can legally accommodate, every real route is impossible.
+ *
+ * This specialization applies to a straight existing main whose grade is
+ * exactly the minimum grade and whose downstream direction lies beyond the
+ * last hole. It does not prove anything about other hole chains or main runs.
+ */
+export function existingHoleChainGradeWitness(site: Lane3Site, openingIds: string[],
+  mainStart: PortPoint, mainEnd: PortPoint, sizeIn: number, minimumGrade = 1 / 48):
+  ExistingHoleChainGradeWitness | undefined {
+  if (openingIds.length < 2 || !Number.isFinite(minimumGrade) || minimumGrade <= 0) return undefined;
+  const openings = openingIds.map((id) => site.openings.find((opening) => opening.id === id));
+  if (openings.some((opening) => !opening || opening.status !== "existing")) return undefined;
+  const chain = openings as Lane3Site["openings"];
+  const members = chain.map((opening) => site.members.find((member) => member.id === opening.memberId));
+  if (members.some((member) => !member || member.kind !== "joist")) return undefined;
+  const completeMembers = members as Array<NonNullable<(typeof members)[number]>>;
+  const spacing = thinAxis(completeMembers[0]);
+  if (spacing === "y" || chain.some((opening) => opening.axis !== spacing) ||
+      completeMembers.some((member) => thinAxis(member) !== spacing)) return undefined;
+  const mainVector = { x: mainEnd.x - mainStart.x, y: mainEnd.y - mainStart.y, z: mainEnd.z - mainStart.z };
+  const mainRun = Math.hypot(mainVector.x, mainVector.z);
+  if (mainRun <= EPS || Math.abs((mainStart.y - mainEnd.y) / mainRun - minimumGrade) > EPS) return undefined;
+  const mainAxis = { x: mainVector.x / mainRun, y: 0, z: mainVector.z / mainRun };
+  const od = pipeRadius(sizeIn) * 2;
+  const windows = chain.map((opening, index) => {
+    const member = completeMembers[index];
+    const maximum = joistOpeningCapacity(member, opening, od);
+    return maximum === undefined ? undefined : maximum - (opening.diameterIn + od) / 2;
+  });
+  if (windows.some((window) => window === undefined || window < -EPS)) return undefined;
+  const completeWindows = windows as number[];
+  const direction = Math.sign(chain[0].center[spacing] - chain.at(-1)!.center[spacing]);
+  if (direction === 0 || chain.some((opening, index) => index > 0 &&
+      direction * (opening.center[spacing] - chain[index - 1].center[spacing]) >= -EPS)) return undefined;
+  let clearGapIn = 0;
+  for (let index = 0; index + 1 < completeMembers.length; index++) {
+    const upstream = completeMembers[index];
+    const downstream = completeMembers[index + 1];
+    const gap = direction > 0
+      ? upstream.box.min[spacing] - downstream.box.max[spacing]
+      : downstream.box.min[spacing] - upstream.box.max[spacing];
+    if (gap < -EPS) return undefined;
+    clearGapIn += Math.max(0, gap);
+  }
+  const last = chain.at(-1)!;
+  const projectionToStart = (mainStart.x - last.center.x) * mainAxis.x +
+    (mainStart.z - last.center.z) * mainAxis.z;
+  const projectionToTerminal = (mainEnd.x - last.center.x) * mainAxis.x +
+    (mainEnd.z - last.center.z) * mainAxis.z;
+  if (projectionToStart <= completeWindows.at(-1)! + EPS ||
+      projectionToTerminal <= projectionToStart + EPS) return undefined;
+  const optimisticPathLengthIn = clearGapIn + projectionToTerminal - completeWindows.at(-1)!;
+  const requiredFirstCenterlineY = mainEnd.y + minimumGrade * optimisticPathLengthIn;
+  const maximumFirstCenterlineY = chain[0].center.y + completeWindows[0];
+  const shortfallIn = requiredFirstCenterlineY - maximumFirstCenterlineY;
+  if (shortfallIn <= EPS) return undefined;
+  const minimumDiameter = requiredFirstCenterlineY - chain[0].center.y + (chain[0].diameterIn + od) / 2;
+  const minimumNecessaryQuarterInDiameterIn = Math.ceil((minimumDiameter - EPS) * 4) / 4;
+  return { openingIds: [...openingIds], firstOpeningId: chain[0].id, requiredFirstCenterlineY,
+    maximumFirstCenterlineY, shortfallIn, minimumNecessaryQuarterInDiameterIn,
+    legalMaximumDiameterIn: joistOpeningCapacity(completeMembers[0], chain[0], od)!,
+    optimisticPathLengthIn };
+}
+
 /** Largest quarter-inch opening that contains the pipe and stays within an optional structural maximum. */
 export function legalOpeningDiameter(pipeDiameter: number, clearanceIn: number, maxDiameter?: number): number | undefined {
   if (!Number.isFinite(pipeDiameter) || pipeDiameter <= 0) return undefined;

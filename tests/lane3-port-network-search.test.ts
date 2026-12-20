@@ -3,7 +3,7 @@ import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
 import { assignWallDrops, clearOfStuds, estimatePortNetworkCost, searchPortNetworks, shiftedWallTakeoff,
-  type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+  turnIsCatalogPlausible, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -131,6 +131,14 @@ function assertAccepted(result: ReturnType<typeof searchPortNetworks>): asserts 
 }
 
 describe("lane3 generic shared-segment search", () => {
+  it("keeps 22.5-degree fitting turns searchable regardless of allowSixteenthBends", () => {
+    const direction = (degrees: number) => ({ x: Math.cos(degrees * Math.PI / 180),
+      y: Math.sin(degrees * Math.PI / 180), z: 0 });
+    expect(turnIsCatalogPlausible(direction(0), direction(22.5))).toBe(true);
+    expect(turnIsCatalogPlausible(direction(0), direction(67.5))).toBe(true);
+    expect(turnIsCatalogPlausible(direction(0), direction(30))).toBe(false);
+  });
+
   it("A1 discovers screened dry-vented 2- and 3-fixture networks", () => {
     const two = searchPortNetworks(twoDryInput());
     assertAccepted(two);

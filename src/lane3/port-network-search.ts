@@ -2,7 +2,7 @@ import { searchBoundedRanges, type BoundedSearchResult, type RangeBox, type Sear
 import { BASE_WEIGHTS, type CostWeights } from "../cost";
 import { dfuFor } from "../rules";
 import { PIPE_OD } from "../data/fittings";
-import { framedRunBounds, joistLayout, legalOpeningDiameter, planCollinearHoleBranch, planJoistBayEscape, studBoreLimit, type JoistEscapePlan } from "./joist-escape";
+import { existingHoleChainGradeWitness, framedRunBounds, joistLayout, legalOpeningDiameter, planCollinearHoleBranch, planJoistBayEscape, studBoreLimit, type JoistEscapePlan } from "./joist-escape";
 import { checkPortNetwork, type NetworkFitting, type NetworkPipeService, type NetworkPort, type PortNetwork, type PortPoint } from "./port-network-checker";
 import { enumerateSharedSegmentTopologies, type SharedFixtureInput, type SharedSegmentTopology } from "./shared-segment-topologies";
 import { intervalUnion } from "./ranges";
@@ -15,6 +15,8 @@ const EPS = 1e-7;
 
 export interface PortNetworkSearchInput {
   fixtures: SharedFixtureInput[];
+  /** Upstream endpoint of the existing main run, when supplied by the job adapter. */
+  mainDrainStart?: PortPoint;
   mainDrainTerminal: { point: PortPoint; sizeIn: number };
   ventStackTerminal: PortPoint;
   maxTopologies: number;
@@ -44,7 +46,8 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   exploratory: boolean;
   tierSearchStats?: Array<{ tier: 0 | 1 | 2; stage?: "single-change" | "two-change" | "bundled-tier1-coarse" | "bundled-tier1" | "joist-bore";
     status: BoundedSearchResult<PortNetwork>["status"]; stats: BoundedSearchResult<PortNetwork>["stats"];
-    blockingReasons?: string[]; openingCount?: number; exploratory?: boolean }>;
+    blockingReasons?: string[]; openingCount?: number; exploratory?: boolean; inputVariant?: string }>;
+  inputVariantsEvaluated?: number;
   /** Checker findings aggregated across every examined candidate in this run. */
   blockers?: SearchBlocker[];
 };
@@ -56,6 +59,7 @@ export interface SearchBlocker {
   fixtureIds: string[];
   affectedObjects: string[];
   resolutionOptions?: string[];
+  inputVariants?: string[];
 }
 
 type CandidateData = SharedSegmentTopology;
@@ -1985,9 +1989,11 @@ function boxForcesFramingCollision(a: PointBounds, b: PointBounds, sizeIn: numbe
   return !hasPotentialExistingHole;
 }
 
-function turnIsCatalogPlausible(incoming: PortPoint, outgoing: PortPoint): boolean {
+export function turnIsCatalogPlausible(incoming: PortPoint, outgoing: PortPoint): boolean {
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(unit(incoming), unit(outgoing))))) * 180 / Math.PI;
-  return angle <= 5 || Math.abs(angle - 45) <= 5 || Math.abs(angle - 90) <= 5;
+  // allowSixteenthBends is an input/editor preference, not a prohibition on
+  // the fitting family in lane3. Search both ordinary and 22.5-degree turns.
+  return angle <= 5 || [22.5, 45, 67.5, 90].some((catalogAngle) => Math.abs(angle - catalogAngle) <= 5);
 }
 
 /** Route a branch through a joist opening with paired 45-degree fitting offsets.
@@ -2404,6 +2410,43 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
   };
   const blockerSummary = () => [...blockerCounts.values()].sort((a, b) => b.count - a.count ||
     (a.memberId ?? "").localeCompare(b.memberId ?? "") || a.findingKind.localeCompare(b.findingKind));
+  if (input.site && input.mainDrainStart) {
+    const layout = joistLayout(input.site);
+    if (layout) for (const fixture of input.fixtures.filter((item) => item.outlet === "floor")) {
+      const outlet = toWorldPoint(fixture.drainOutlet, input.frame);
+      const mainStart = toWorldPoint(input.mainDrainStart, input.frame);
+      const mainEnd = toWorldPoint(input.mainDrainTerminal.point, input.frame);
+      const spacing = layout.spacing;
+      const low = Math.min(outlet[spacing], mainStart[spacing]);
+      const high = Math.max(outlet[spacing], mainStart[spacing]);
+      const crossed = input.site.members.filter((member) => member.kind === "joist" &&
+        member.box.max[spacing] > low + EPS && member.box.min[spacing] < high - EPS)
+        .sort((a, b) => (outlet[spacing] >= mainStart[spacing]
+          ? b.box.min[spacing] - a.box.min[spacing] : a.box.min[spacing] - b.box.min[spacing]));
+      const choices = crossed.map((member) => input.site!.openings
+        .filter((opening) => opening.status === "existing" && opening.memberId === member.id && opening.axis === spacing));
+      // This narrow witness is only useful when each crossed joist has one
+      // existing opening. Otherwise a different opening chain could have a
+      // different grade bound and must be evaluated independently.
+      if (choices.some((openings) => openings.length !== 1)) continue;
+      const chain = choices.map((openings) => openings[0]);
+      if (chain.some((opening) => !opening)) continue;
+      const witness = existingHoleChainGradeWitness(input.site,
+        chain.map((opening) => opening.id), mainStart, mainEnd, requiredDrainSize(fixture));
+      if (!witness) continue;
+      const routeHint = witness.minimumNecessaryQuarterInDiameterIn > witness.legalMaximumDiameterIn + EPS
+        ? ` Optimistic necessary lower bound for yellow engineering review: at least ${witness.minimumNecessaryQuarterInDiameterIn.toFixed(2)} in at ${witness.firstOpeningId}, above the ${witness.legalMaximumDiameterIn.toFixed(3)}-in structural limit. This lower bound is not a sufficient route proof and is not code-compliant.`
+        : "";
+      blockerCounts.set(`existing-hole-chain:${fixture.id}`, {
+        findingKind: `Straight-through existing-hole-chain grade obstruction: ${witness.firstOpeningId} needs centerline y >= ${witness.requiredFirstCenterlineY.toFixed(3)} in, but its legal maximum is ${witness.maximumFirstCenterlineY.toFixed(3)} in (short by at least ${witness.shortfallIn.toFixed(3)} in).`,
+        count: 1, fixtureIds: [fixture.id], affectedObjects: [`${fixture.id} existing hole chain ${chain.map((opening) => opening.id).join(" -> ")}`],
+        resolutionOptions: [
+          `Yellow structural review only.${routeHint}`,
+          "Investigate a below-joist soffit route to bypass this hole chain; its minimum dimensions and cost are not established by this search.",
+        ],
+      });
+    }
+  }
   let bundleOpeningCount = 0;
   const materializeCandidate = (box: RangeBox, topology: SearchTopology): PortNetwork | null => {
       const data = topologyData(topology);
@@ -2629,9 +2672,90 @@ function vanityShiftInputs(input: PortNetworkSearchInput): PortNetworkSearchInpu
 /** Try the smallest stud-clearing vanity shifts allowed by the input before the fixed outlet model. */
 export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSearchResult {
   const variants = vanityShiftInputs(input);
-  for (const variant of variants) {
-    const result = searchPortNetworksFixed(variant);
-    if (result.status === "feasible") return result;
+  const label = (variant: PortNetworkSearchInput): string => {
+    const moved = variant.fixtures.find((fixture) => fixture.originalDrainOutlet &&
+      !samePoint(fixture.originalDrainOutlet, fixture.drainOutlet));
+    if (!moved) return "fixed outlets";
+    const along = variant.site?.wallAlong;
+    const originalWorld = toWorldPoint(moved.originalDrainOutlet!, variant.frame);
+    const movedWorld = toWorldPoint(moved.drainOutlet, variant.frame);
+    const delta = along ? movedWorld[along] - originalWorld[along]
+      : length(vector(moved.originalDrainOutlet!, moved.drainOutlet));
+    return `${moved.id} outlet shift ${delta >= 0 ? "+" : ""}${delta.toFixed(3)} in`;
+  };
+  const inputs = [{ input, label: "fixed outlets" },
+    ...variants.map((variant) => ({ input: variant, label: label(variant) }))];
+  const results = inputs.map(({ input: candidateInput, label: variantLabel }) =>
+    ({ label: variantLabel, result: searchPortNetworksFixed(candidateInput) }));
+  const stats = results.reduce((sum, { result }) => ({
+    boxesExamined: sum.boxesExamined + result.stats.boxesExamined,
+    rangesPruned: sum.rangesPruned + result.stats.rangesPruned,
+    candidateRoutes: sum.candidateRoutes + result.stats.candidateRoutes,
+    checkerRejected: sum.checkerRejected + result.stats.checkerRejected,
+    coarseBoxes: sum.coarseBoxes + result.stats.coarseBoxes,
+    refinedBoxes: sum.refinedBoxes + result.stats.refinedBoxes,
+  }), { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0 });
+  const tierSearchStats = results.flatMap(({ label: variantLabel, result }) =>
+    (result.tierSearchStats ?? []).map((entry) => ({ ...entry, inputVariant: variantLabel })));
+  const blockerMap = new Map<string, SearchBlocker>();
+  for (const { label: variantLabel, result } of results) for (const blocker of result.blockers ?? []) {
+    const key = `${blocker.memberId ?? ""}|${blocker.findingKind}|${blocker.fixtureIds.join(",")}`;
+    const prior = blockerMap.get(key);
+    if (!prior) {
+      blockerMap.set(key, { ...blocker, fixtureIds: [...blocker.fixtureIds], affectedObjects: [...blocker.affectedObjects],
+        ...(blocker.resolutionOptions ? { resolutionOptions: [...blocker.resolutionOptions] } : {}),
+        inputVariants: [variantLabel] });
+      continue;
+    }
+    prior.count += blocker.count;
+    for (const object of blocker.affectedObjects) if (!prior.affectedObjects.includes(object)) prior.affectedObjects.push(object);
+    for (const option of blocker.resolutionOptions ?? []) {
+      if (!prior.resolutionOptions?.includes(option)) (prior.resolutionOptions ??= []).push(option);
+    }
+    if (!prior.inputVariants?.includes(variantLabel)) (prior.inputVariants ??= []).push(variantLabel);
   }
-  return searchPortNetworksFixed(input);
+  const blockers = [...blockerMap.values()].sort((a, b) => b.count - a.count ||
+    (a.memberId ?? "").localeCompare(b.memberId ?? "") || a.findingKind.localeCompare(b.findingKind));
+  const common = {
+    stats,
+    enumeratedTopologies: Math.max(...results.map(({ result }) => result.enumeratedTopologies)),
+    topologyEnumerationStatus: results.some(({ result }) => result.topologyEnumerationStatus === "budget_exhausted")
+      ? "budget_exhausted" as const : results.some(({ result }) => result.topologyEnumerationStatus === "incomplete")
+        ? "incomplete" as const : "complete" as const,
+    exploratory: results.some(({ result }) => result.exploratory),
+    tierSearchStats,
+    blockers,
+    inputVariantsEvaluated: inputs.length,
+  };
+  const feasible = results.filter((item) => item.result.status === "feasible");
+  if (feasible.length) {
+    const winner = feasible.reduce((best, item) => (item.result.status === "feasible" &&
+      best.result.status === "feasible" && (item.result.estimatedCost ?? Number.POSITIVE_INFINITY) <
+      (best.result.estimatedCost ?? Number.POSITIVE_INFINITY) ? item : best));
+    return { ...winner.result, ...common };
+  }
+  const budget = results.filter((item) => item.result.status === "budget_exhausted");
+  if (budget.length) return { status: "budget_exhausted", ...common,
+    unresolvedBoxes: budget.reduce((sum, item) => sum +
+      (item.result.status === "budget_exhausted" ? item.result.unresolvedBoxes : 0), 0),
+    checkerReasons: [...new Set(budget.flatMap((item) =>
+      item.result.status === "budget_exhausted" ? item.result.checkerReasons : []))],
+    searchTier: Math.max(...budget.map((item) => item.result.searchTier ?? 0)) as 0 | 1 | 2 };
+  const unresolved = results.filter((item) => item.result.status === "unresolved");
+  if (unresolved.length) return { status: "unresolved", ...common,
+    unresolvedBoxes: unresolved.reduce((sum, item) => sum +
+      (item.result.status === "unresolved" ? item.result.unresolvedBoxes : 0), 0),
+    checkerReasons: [...new Set(unresolved.flatMap((item) =>
+      item.result.status === "unresolved" ? item.result.checkerReasons : []))],
+    searchTier: Math.max(...unresolved.map((item) => item.result.searchTier ?? 0)) as 0 | 1 | 2 };
+  const unsupported = results.filter((item) => item.result.status === "unsupported");
+  if (unsupported.length) return { status: "unsupported", ...common,
+    unsupportedRules: [...new Set(unsupported.flatMap((item) =>
+      item.result.status === "unsupported" ? item.result.unsupportedRules : []))],
+    searchTier: Math.max(...unsupported.map((item) => item.result.searchTier ?? 0)) as 0 | 1 | 2 };
+  const infeasible = results.flatMap((item) => item.result.status === "infeasible" ? [item.result] : []);
+  const lastInfeasible = infeasible.at(-1);
+  return { status: "infeasible", ...common, resolutionIn: lastInfeasible?.resolutionIn ?? FINAL_STEP_IN,
+    blockingReasons: [...new Set(infeasible.flatMap((result) => result.blockingReasons))],
+    searchTier: Math.max(...infeasible.map((result) => result.searchTier ?? 0)) as 0 | 1 | 2 };
 }
