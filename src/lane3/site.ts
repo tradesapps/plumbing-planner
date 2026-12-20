@@ -15,6 +15,7 @@ export interface Lane3Opening {
 
 export type Lane3ModificationKind =
   | "enlarge-hole"
+  | "bracketed-enlarge-hole"
   | "move-hole"
   | "stud-sister"
   | "trim-blocking"
@@ -41,6 +42,8 @@ export interface Lane3Modification {
   fixtureId?: string;
   from?: Vec3;
   to?: Vec3;
+  /** Yellow construction allowance that needs field/structural review. */
+  yellowLabel?: "metal-bracket" | "wall-bump-out" | "soffit-bump-out";
 }
 
 /** Structural context kept beside the physical PortNetwork. */

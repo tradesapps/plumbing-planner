@@ -746,6 +746,39 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole horizontal bounds")).toBe(true);
   });
 
+  it("allows a depth/3 exceedance only as a labeled metal-bracket alternative", () => {
+    const network = dryVentNetwork();
+    const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
+    pipe.penetrations = [{ memberId: "member-1", openingId: "bracketed-hole" }];
+    const site = crossingSite("joist");
+    const member = site.members[0];
+    member.depthIn = 9.25;
+    member.box.min.y = 5.625;
+    member.box.max.y = 14.875;
+    network.proposedOpenings = [{ ...site.openings[0], id: "bracketed-hole", status: "proposed", diameterIn: 3.2 }];
+    network.modifications = [{ id: "metal-bracket", kind: "bracketed-enlarge-hole", tier: 1, amountIn: 0.7,
+      cost: 25, memberId: member.id, openingId: "bracketed-hole", replacesOpeningId: site.openings[0].id,
+      yellowLabel: "metal-bracket" }];
+    const checked = checkPortNetwork(network, site);
+    expect(checked.violations).toEqual([]);
+    expect(checked.needsReview.some((finding) => finding.rule === "yellow metal-bracket hole")).toBe(true);
+
+    network.modifications[0].kind = "enlarge-hole";
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole diameter")).toBe(true);
+  });
+
+  it("checks the 3.5-inch yellow wall-bump-out allowance", () => {
+    const network = dryVentNetwork();
+    const site = { ...crossingSite(), members: [] };
+    network.modifications = [{ id: "wall-chase", kind: "bump-out", tier: 1, amountIn: 3.5, cost: 30,
+      from: { x: 0, y: 0, z: -1.75 }, to: { x: 40, y: 40, z: 7 }, yellowLabel: "wall-bump-out" }];
+    const checked = checkPortNetwork(network, site);
+    expect(checked.violations).toEqual([]);
+    expect(checked.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
+    network.modifications[0].amountIn = 3.51;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "bump-out geometry")).toBe(true);
+  });
+
   it("accepts a priced existing-hole relocation within joist edge limits and rejects an out-of-bounds move", () => {
     const network = dryVentNetwork();
     const pipe = network.pipes.find((item) => item.id === "lav-drain")!;

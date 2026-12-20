@@ -515,11 +515,15 @@ function checkSiteOpenings(
   for (const modification of bumpOuts) {
     if (!modification.from || !modification.to || !finitePoint(modification.from) || !finitePoint(modification.to) ||
         (["x", "y", "z"] as const).some((axis) => modification.from![axis] > modification.to![axis] + EPS) ||
-        modification.amountIn <= 0 || modification.tier !== 1) {
+        modification.amountIn <= 0 || modification.tier !== 1 ||
+        (modification.yellowLabel === "wall-bump-out" && modification.amountIn > 3.5 + EPS)) {
       fail("bump-out geometry", "A yellow bump-out needs finite ordered bounds and a positive Tier 1 extent.", modification.id);
       continue;
     }
     warn("bump-out requires field review", "The route uses a sized yellow soffit/chase envelope; verify its construction and concealed-service clearances in the field.", modification.id);
+    if (modification.yellowLabel === "wall-bump-out") {
+      review("yellow wall bump-out", "The route uses a wall chase within the declared 3.5-inch allowance; verify framing and finish details in the field.", modification.id);
+    }
   }
   const floor = site.members.find((member) => member.kind === "subfloor");
   const joists = site.members.filter((member) => member.kind === "joist");
@@ -675,7 +679,7 @@ function checkSiteOpenings(
         const modification = modificationByOpening.get(opening.id);
         const sisteredMember = modification?.kind === "stud-sister" && modification.memberId && modification.sisterSide
           ? sisterId(modification.memberId, modification.sisterSide) : undefined;
-        const permitted = modification?.kind === "enlarge-hole" ||
+        const permitted = modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole" ||
           (modification?.kind === "move-hole" && member.kind === "joist") ||
           (modification?.kind === "stud-sister" && member.kind === "stud" &&
             (member.id === modification.memberId || member.id === sisteredMember) &&
@@ -709,7 +713,7 @@ function checkSiteOpenings(
         fail("opening too small", "The opening is smaller than the pipe outside diameter.", opening.id, opening.diameterIn, radius * 2);
       }
       const modification = modificationByOpening.get(opening.id);
-      if (modification?.kind === "enlarge-hole") {
+      if (modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole") {
         const original = site.openings.find((candidate) => candidate.id === modification.replacesOpeningId);
         const axes = (["x", "y", "z"] as const).filter((candidate) => candidate !== opening.axis);
         const centerShift = original ? Math.hypot(opening.center[axes[0]] - original.center[axes[0]],
@@ -764,8 +768,10 @@ function checkSiteOpenings(
       }
       if (member.kind === "joist") {
         const maxDiameter = member.depthIn / 3;
-        if (opening.diameterIn > maxDiameter + EPS) {
+        if (opening.diameterIn > maxDiameter + EPS && modification?.kind !== "bracketed-enlarge-hole") {
           fail("joist hole diameter", "Joist opening exceeds one-third of the member depth.", opening.id, opening.diameterIn, maxDiameter);
+        } else if (opening.diameterIn > maxDiameter + EPS && modification?.kind === "bracketed-enlarge-hole") {
+          review("yellow metal-bracket hole", "This enlarged joist opening exceeds depth/3 and requires a designed metal reinforcement bracket.", opening.id);
         }
         const fromBottom = opening.center.y - member.box.min.y;
         const edgeClearance = Math.min(fromBottom, member.depthIn - fromBottom) - opening.diameterIn / 2;
