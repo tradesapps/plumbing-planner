@@ -35,19 +35,19 @@ The sidecar framing report is `as-built-estimated-route-report.json`; the baseli
 
 | Framing used | Status | Violations | Needs review | Unsupported | Warnings |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Estimated medicine-cabinet framing | rejected | 33 | 0 | 0 | 18 |
-| Baseline measured JobInput framing | rejected | 36 | 0 | 0 | 16 |
+| Estimated medicine-cabinet framing | rejected | 32 | 0 | 0 | 18 |
+| Baseline measured JobInput framing | rejected | 35 | 0 | 0 | 16 |
 
-For the estimated medicine-cabinet sidecar, the current 33 violations split into:
+For the estimated medicine-cabinet sidecar, the current 32 violations split into:
 
 | Finding | Count | Interpretation |
 | --- | ---: | --- |
 | pipe clearance | 12 | Possible physical conflicts between non-connected pipes in the guessed underfloor layout |
-| fitting clearance | 7 | Possible physical conflicts between guessed fitting envelopes and non-connected pipes |
+| fitting clearance | 6 | Possible physical conflicts between guessed fitting envelopes and non-connected pipes |
 | framing collision | 6 | Four shower/joist crossings and two schematic vent-lateral/stud crossings |
 | framing clearance | 8 | Close clearances in the estimated wall/floor geometry |
 
-The 19 pipe/fitting clearance findings are overlaps in guessed geometry, not missing declarations. The washer and lavatory now have separate drops and separate underfloor runs; those two runs no longer collide with each other. The remaining 12 pipe findings are the lavatory's long underfloor segment against four main segments and several toilet branch segments, plus one washer/lavatory approach overlap. The seven fitting findings are the same guessed lavatory path near toilet/shower wyes and branch elbows. The checker reports each exact pair and measured clearance in the report JSON. These are possible physical conflicts of the estimate, not network-writing defects. The existing floor-outlet drops, wall drops, plate bores, and both dry-rise subfloor penetrations are declared in the network.
+The 18 pipe/fitting clearance findings are overlaps in guessed geometry, not missing declarations. The washer and lavatory now have separate drops and underfloor routes, but their paths still overlap near the wye approach: `drain.fixture-3.segment-8` vs `drain.fixture-1.segment-6` measures -0.870 in. The 12 pipe findings also include the lavatory's long underfloor segment against four main segments and several toilet branch segments. The six fitting findings are the guessed lavatory path near toilet/shower wyes and branch elbows. The checker reports each exact pair and measured clearance in the report JSON. These are possible physical conflicts of the estimate, not network-writing defects. The existing floor-outlet drops, wall drops, plate bores, and both dry-rise subfloor penetrations are declared in the network.
 
 The four shower joist crossings are at joist-6 near (y=-3.54, z=46.07), joist-5 near (y=-4.85, z=78.06), and joist-4 near y=-6.85 in around z=115; the current bent route yields two findings at joist-4. They are away from the existing z=30 holes and remain possible real conflicts for this estimate. The other two framing collisions are the diagonal `vent-lateral.fixture-3` at `stud-3` and `vent-lateral.fixture-1` at the estimated vanity opening. Those long diagonal laterals are schematic placeholders for an unknown in-wall header route. They are not claimed to be installed bores, so no penetration is declared for them; their route must be replaced with measured header geometry. The eight close-clearance findings are around the estimated washer/lavatory wall drops, subfloor path, and the estimated vanity opening. The baseline run adds two stud-5 hits on the vanity outlet path plus sister/opening-reference findings because it does not include the estimated cabinet framing.
 

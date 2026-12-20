@@ -23,9 +23,9 @@
 <rect x="188.99707174231332" y="71.81818181818176" width="877.0717423133236" height="10.090909090909122" fill="#c5a46d" fill-opacity="0.48" stroke="#555"/>
 <rect x="188.99707174231332" y="61.72727272727275" width="877.0717423133236" height="10.090909090909008" fill="#c5a46d" fill-opacity="0.48" stroke="#555"/>
 <line x1="517.8989751098097" y1="747.9090909090909" x2="517.8989751098097" y2="750.4318181818181" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
-<line x1="517.8989751098097" y1="750.4318181818181" x2="517.8989751098097" y2="753.2348484848485" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<line x1="517.8989751098097" y1="753.2348484848485" x2="517.8989751098097" y2="755.3371212121212" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
-<line x1="517.8989751098097" y1="755.3371212121212" x2="517.8989751098097" y2="757.439393939394" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
+<line x1="517.8989751098097" y1="750.4318181818181" x2="517.8989751098097" y2="752.5340909090909" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
+<line x1="517.8989751098097" y1="752.5340909090909" x2="517.8989751098097" y2="753.2348484848485" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
+<line x1="517.8989751098097" y1="753.2348484848485" x2="517.8989751098097" y2="757.439393939394" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
 <line x1="517.8989751098097" y1="757.439393939394" x2="517.8989751098097" y2="768.0909090909091" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
 <line x1="517.8989751098097" y1="707.5454545454545" x2="517.8989751098097" y2="727.7272727272727" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="517.8989751098097" y1="727.7272727272727" x2="517.8989751098097" y2="731.0909090909091" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
@@ -35,6 +35,14 @@
 <line x1="481.3543191800879" y1="737.8181818181818" x2="481.3543191800879" y2="743.1441636363636" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="481.3543191800879" y1="743.1441636363636" x2="492.06360954466265" y2="749.5909090909091" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="492.06360954466265" y1="749.5909090909091" x2="504.9812923272362" y2="750.0113636363636" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="335.1756954612006" y1="546.0909090909091" x2="335.1756954612006" y2="626.8181818181818" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="335.1756954612006" y1="626.8181818181818" x2="396.0834553440703" y2="631.0227272727273" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="396.0834553440703" y1="631.0227272727273" x2="420.4465592972182" y2="632.7045454545455" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="420.4465592972182" y1="632.7045454545455" x2="463.08199121522694" y2="635.6477272727273" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="463.08199121522694" y1="635.6477272727273" x2="463.08199121522694" y2="721" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="463.08199121522694" y1="721" x2="463.08199121522694" y2="742.5272727272727" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="463.08199121522694" y1="742.5272727272727" x2="492.06360954466265" y2="751.6931818181819" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="492.06360954466265" y1="751.6931818181819" x2="504.9812923272362" y2="752.1136363636364" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="773.7115666178624" y1="707.5454545454545" x2="773.7115666178624" y2="727.7272727272727" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="773.7115666178624" y1="727.7272727272727" x2="688.4407027818448" y2="737.8181818181818" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="688.4407027818448" y1="737.8181818181818" x2="590.9882869692533" y2="743.2" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
@@ -43,14 +51,6 @@
 <text x="595.9882869692533" y="738.319090909091" font-family="sans-serif" font-size="11" fill="#a74700">shower branch</text>
 <line x1="590.9882869692533" y1="745.9581818181819" x2="543.7343406749567" y2="752.3939393939394" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="543.7343406749567" y1="752.3939393939394" x2="530.8166578923832" y2="752.814393939394" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<line x1="335.1756954612006" y1="546.0909090909091" x2="335.1756954612006" y2="626.8181818181818" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="335.1756954612006" y1="626.8181818181818" x2="396.0834553440703" y2="631.0227272727273" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="396.0834553440703" y1="631.0227272727273" x2="420.4465592972182" y2="632.7045454545455" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="420.4465592972182" y1="632.7045454545455" x2="463.08199121522694" y2="635.6477272727273" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="463.08199121522694" y1="635.6477272727273" x2="463.08199121522694" y2="721" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="463.08199121522694" y1="721" x2="463.08199121522694" y2="742.5272727272727" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="463.08199121522694" y1="742.5272727272727" x2="492.06360954466265" y2="754.4962121212121" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="492.06360954466265" y1="754.4962121212121" x2="504.9812923272362" y2="754.9166666666666" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="578.8067349926794" y1="546.0909090909091" x2="578.8067349926794" y2="657.0909090909091" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="578.8067349926794" y1="657.0909090909091" x2="554.4436310395315" y2="657.7636363636364" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="554.4436310395315" y1="657.7636363636364" x2="542.2620790629576" y2="658.1" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
@@ -66,21 +66,21 @@
 <line x1="79.36310395314788" y1="263.5454545454545" x2="79.36310395314788" y2="69.71590909090901" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="481.3543191800879" y1="736.1363636363636" x2="481.3543191800879" y2="364.45454545454544" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="481.3543191800879" y1="364.45454545454544" x2="79.36310395314788" y2="364.45454545454544" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
-<line x1="590.9882869692533" y1="742.9981818181818" x2="590.9882869692533" y2="330.8181818181818" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<line x1="590.9882869692533" y1="330.8181818181818" x2="79.36310395314788" y2="330.8181818181818" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="396.0834553440703" y1="629.3409090909091" x2="396.0834553440703" y2="297.1818181818182" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="396.0834553440703" y1="297.1818181818182" x2="79.36310395314788" y2="297.1818181818182" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
+<line x1="590.9882869692533" y1="742.9981818181818" x2="590.9882869692533" y2="330.8181818181818" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
+<line x1="590.9882869692533" y1="330.8181818181818" x2="79.36310395314788" y2="330.8181818181818" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="554.4436310395315" y1="656.0818181818182" x2="554.4436310395315" y2="263.5454545454545" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="554.4436310395315" y1="263.5454545454545" x2="79.36310395314788" y2="263.5454545454545" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <circle cx="517.8989751098097" cy="749.1704545454545" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="54" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-2/drain.fixture-1.segment-6</text>
-<circle cx="517.8989751098097" cy="751.8333333333334" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="72" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-4/drain.fixture-1.segment-6</text>
-<circle cx="517.8989751098097" cy="754.2859848484849" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="90" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-3/drain.fixture-1.segment-6</text>
-<circle cx="517.8989751098097" cy="756.3882575757576" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<circle cx="517.8989751098097" cy="751.4829545454545" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1230" y="72" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-3/drain.fixture-1.segment-6</text>
+<circle cx="517.8989751098097" cy="752.8844696969697" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1230" y="90" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-4/drain.fixture-1.segment-6</text>
+<circle cx="517.8989751098097" cy="755.3371212121212" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="108" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-1/drain.fixture-1.segment-6</text>
-<circle cx="517.8989751098097" cy="756.3882575757576" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<circle cx="517.8989751098097" cy="755.3371212121212" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="126" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @main.segment.fixture-1/drain.fixture-1.segment-7</text>
 <circle cx="517.8989751098097" cy="717.6363636363636" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="144" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drain.fixture-2.segment-1/drain.fixture-1.segment-6</text>
@@ -94,87 +94,85 @@
 <text x="1230" y="216" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drain.fixture-2.segment-7/drain.fixture-1.segment-6</text>
 <circle cx="498.52245093594934" cy="749.8011363636364" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="234" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drain.fixture-2.segment-8/drain.fixture-1.segment-6</text>
-<circle cx="498.52245093594934" cy="754.7064393939394" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<circle cx="498.52245093594934" cy="751.9034090909091" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="252" font-family="sans-serif" font-size="10" fill="#b00000">pipe clearance @drain.fixture-3.segment-8/drain.fixture-1.segment-6</text>
 <circle cx="513.5930808489518" cy="750.2916666666666" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="270" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wye.fixture-2/drain.fixture-1.segment-6</text>
+<circle cx="513.5930808489518" cy="752.3939393939394" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1230" y="288" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wye.fixture-3/drain.fixture-1.segment-6</text>
 <circle cx="522.2048693706674" cy="753.094696969697" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="288" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wye.fixture-4/drain.fixture-1.segment-6</text>
-<circle cx="513.5930808489518" cy="755.1969696969697" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="306" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wye.fixture-3/drain.fixture-1.segment-6</text>
+<text x="1230" y="306" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @wye.fixture-4/drain.fixture-1.segment-6</text>
 <circle cx="517.8989751098097" cy="734.4545454545455" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="324" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @elbow.drain.fixture-2.3/drain.fixture-1.segment-6</text>
 <circle cx="492.06360954466265" cy="749.5909090909091" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
 <text x="1230" y="342" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @elbow.drain.fixture-2.7/drain.fixture-1.segment-6</text>
-<circle cx="492.06360954466265" cy="754.4962121212121" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="360" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @elbow.drain.fixture-3.7/drain.fixture-1.segment-6</text>
 <circle cx="505.71742313323574" cy="747.2363636363636" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="378" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @elbow.drain.fixture-1.6/main.segment.fixture-1</text>
-<circle cx="731.0761346998536" cy="732.7727272727273" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="414" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-2/joist-6</text>
-<circle cx="639.714494875549" cy="740.5090909090909" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="432" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-3/joist-5</text>
-<circle cx="567.361313822105" cy="749.1760606060606" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="450" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-6/joist-4</text>
-<circle cx="537.27549928367" cy="752.6041666666666" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="468" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-7/joist-4</text>
+<text x="1230" y="360" font-family="sans-serif" font-size="10" fill="#b00000">fitting clearance @elbow.drain.fixture-1.6/main.segment.fixture-1</text>
 <circle cx="408.2650073206442" cy="631.8636363636364" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="486" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-3/stud-3</text>
+<text x="1230" y="396" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-3/stud-3</text>
 <circle cx="463.08199121522694" cy="678.3238636363636" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1230" y="504" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drop.fixture-3/joist-3</text>
+<text x="1230" y="414" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drop.fixture-3/joist-3</text>
 <circle cx="463.08199121522694" cy="731.7636363636364" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="54" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-6/joist-3</text>
+<text x="1230" y="432" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-6/joist-3</text>
 <circle cx="463.08199121522694" cy="731.7636363636364" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="72" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-6/subfloor</text>
-<circle cx="477.5728003799448" cy="748.5117424242425" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="90" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-7/joist-3</text>
-<circle cx="578.8067349926794" cy="601.5909090909091" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="108" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-1.segment-1/stud-5</text>
-<circle cx="566.6251830161054" cy="657.4272727272728" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="126" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-1.segment-2/stud-5</text>
-<circle cx="523.9897510980966" cy="658.6045454545455" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="144" font-family="sans-serif" font-size="10" fill="#b00000">opening reference @drain.fixture-1.segment-4/estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left</text>
-<circle cx="523.9897510980966" cy="658.6045454545455" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="162" font-family="sans-serif" font-size="10" fill="#b00000">opening reference @drain.fixture-1.segment-4/estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left:sister</text>
-<circle cx="505.71742313323574" cy="734.1181818181818" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="180" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-1.segment-6/subfloor</text>
-<circle cx="237.7232796486091" cy="297.1818181818182" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="198" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @vent-lateral.fixture-3/stud-3</text>
-<circle cx="237.7232796486091" cy="297.1818181818182" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="216" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @vent-lateral.fixture-3/stud-3:sister:negative</text>
-<circle cx="486.70896436237524" cy="746.3675363636363" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="234" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-2.segment-7</text>
+<text x="1230" y="450" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-6/subfloor</text>
+<circle cx="477.5728003799448" cy="747.1102272727272" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1230" y="468" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-3.segment-7/joist-3</text>
+<circle cx="731.0761346998536" cy="732.7727272727273" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1230" y="486" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-2/joist-6</text>
 <circle cx="639.714494875549" cy="740.5090909090909" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="252" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-4.segment-3</text>
+<text x="1230" y="504" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-3/joist-5</text>
 <circle cx="567.361313822105" cy="749.1760606060606" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="270" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-4.segment-6</text>
+<text x="1850" y="54" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-6/joist-4</text>
+<circle cx="537.27549928367" cy="752.6041666666666" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="72" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-4.segment-7/joist-4</text>
+<circle cx="578.8067349926794" cy="601.5909090909091" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="90" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-1.segment-1/stud-5</text>
+<circle cx="566.6251830161054" cy="657.4272727272728" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="108" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @drain.fixture-1.segment-2/stud-5</text>
+<circle cx="523.9897510980966" cy="658.6045454545455" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="126" font-family="sans-serif" font-size="10" fill="#b00000">opening reference @drain.fixture-1.segment-4/estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left</text>
+<circle cx="523.9897510980966" cy="658.6045454545455" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="144" font-family="sans-serif" font-size="10" fill="#b00000">opening reference @drain.fixture-1.segment-4/estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left:sister</text>
+<circle cx="505.71742313323574" cy="734.1181818181818" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="162" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @drain.fixture-1.segment-6/subfloor</text>
+<circle cx="237.7232796486091" cy="297.1818181818182" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="180" font-family="sans-serif" font-size="10" fill="#b00000">framing collision @vent-lateral.fixture-3/stud-3</text>
+<circle cx="237.7232796486091" cy="297.1818181818182" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="198" font-family="sans-serif" font-size="10" fill="#b00000">framing clearance @vent-lateral.fixture-3/stud-3:sister:negative</text>
+<circle cx="486.70896436237524" cy="746.3675363636363" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="216" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-2.segment-7</text>
 <circle cx="365.62957540263545" cy="628.9204545454545" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="288" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-2</text>
+<text x="1850" y="234" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-2</text>
 <circle cx="408.2650073206442" cy="631.8636363636364" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="306" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-3</text>
+<text x="1850" y="252" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-3</text>
 <circle cx="441.76427525622256" cy="634.1761363636364" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="324" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-4</text>
-<circle cx="477.5728003799448" cy="748.5117424242425" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="342" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-7</text>
+<text x="1850" y="270" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-4</text>
+<circle cx="477.5728003799448" cy="747.1102272727272" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="288" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-3.segment-7</text>
+<circle cx="639.714494875549" cy="740.5090909090909" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="306" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-4.segment-3</text>
+<circle cx="567.361313822105" cy="749.1760606060606" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
+<text x="1850" y="324" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-4.segment-6</text>
 <circle cx="498.89051633894917" cy="751.9174242424242" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="360" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-1.segment-7</text>
+<text x="1850" y="342" font-family="sans-serif" font-size="10" fill="#b00000">steep horizontal drain @drain.fixture-1.segment-7</text>
 <circle cx="383.90190336749635" cy="389.6818181818182" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="378" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:stud-sister-bore:drain.fixture-3.segment-2:stud-3</text>
+<text x="1850" y="360" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:stud-sister-bore:drain.fixture-3.segment-2:stud-3</text>
 <circle cx="383.90190336749635" cy="389.6818181818182" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="396" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:stud-sister-bore:drain.fixture-3.segment-2:stud-3:sister</text>
+<text x="1850" y="378" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:stud-sister-bore:drain.fixture-3.segment-2:stud-3:sister</text>
 <circle cx="645.8052708638361" cy="710.0681818181818" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="414" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:drop.fixture-3:subfloor</text>
+<text x="1850" y="396" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:drop.fixture-3:subfloor</text>
 <circle cx="627.5329428989751" cy="702.5" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="432" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:plate-bore:drop.fixture-3:plate-bottom</text>
+<text x="1850" y="414" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:plate-bore:drop.fixture-3:plate-bottom</text>
 <circle cx="645.8052708638361" cy="710.0681818181818" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="450" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:drop.fixture-1:subfloor</text>
+<text x="1850" y="432" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:drop.fixture-1:subfloor</text>
 <circle cx="627.5329428989751" cy="702.5" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="468" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:plate-bore:drop.fixture-1:plate-bottom</text>
+<text x="1850" y="450" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:plate-bore:drop.fixture-1:plate-bottom</text>
 <circle cx="645.8052708638361" cy="710.0681818181818" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="486" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:dry-rise.fixture-2:subfloor</text>
+<text x="1850" y="468" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:dry-rise.fixture-2:subfloor</text>
 <circle cx="645.8052708638361" cy="710.0681818181818" r="7" fill="none" stroke="#d00000" stroke-width="3"/>
-<text x="1850" y="504" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:dry-rise.fixture-4:subfloor</text>
+<text x="1850" y="486" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:subfloor-bore:dry-rise.fixture-4:subfloor</text>
 <circle cx="743.2576866764275" cy="742.8636363636364" r="7" fill="none" stroke="#555" stroke-dasharray="3 2"/><text x="752.2576866764275" y="735.8636363636364" font-family="sans-serif" font-size="11" fill="#444">hole-2 center (z=30.00)</text>
 <path d="M 736.2576866764275 724.3311688311688 L 750.2576866764275 738.3311688311688 M 736.2576866764275 738.3311688311688 L 750.2576866764275 724.3311688311688" stroke="#d00000" stroke-width="3"/>
 <text x="60" y="786" font-family="sans-serif" font-size="12" fill="#15508a">Shower crosses hole-2 joist plane at y=-3.536 in, z=46.07 in; estimated route does not use hole-2.</text>
-<text x="30" y="830" font-family="sans-serif" font-size="12" fill="#444">Estimated coordinates are noted in the JSON sidecar. Violations: 36; review: 0; unsupported: 0.</text></svg>
+<text x="30" y="830" font-family="sans-serif" font-size="12" fill="#444">Estimated coordinates are noted in the JSON sidecar. Violations: 35; review: 0; unsupported: 0.</text></svg>
