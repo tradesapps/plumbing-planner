@@ -35,6 +35,9 @@ export interface PortNetworkSearchInput {
    * not a minimum-change proof. A budget cutoff still stops.
    */
   exploreAfterUnresolved?: boolean;
+  /** Optional read-only hook for review diagnostics; it does not affect search decisions. */
+  onRejectedCandidate?: (network: PortNetwork, verification: ReturnType<typeof checkPortNetwork>,
+    context?: { tier: 0 | 1 | 2; stage: string; inputVariant?: string }) => void;
 }
 
 export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
@@ -50,6 +53,13 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   inputVariantsEvaluated?: number;
   /** Checker findings aggregated across every examined candidate in this run. */
   blockers?: SearchBlocker[];
+  /** Per-candidate rejection counts. A candidate counts once per rule even when several objects violate it. */
+  checkerRejectionSummary?: {
+    candidatesChecked: number;
+    candidatesRejected: number;
+    byRule: Array<{ rule: string; candidateCount: number }>;
+    directOrParallelApproachCandidates: number;
+  };
 };
 
 export interface SearchBlocker {
@@ -1039,6 +1049,81 @@ function candidateStations(
   return stations;
 }
 
+/** Build a generic existing-hole branch that crosses the joist chain, runs in the
+ * trunk bay beside the fixed main, then approaches a downstream wye at 45°.
+ * The main itself is never moved or re-threaded by this candidate family.
+ */
+export function planHoleChainParallelMainRoute(input: PortNetworkSearchInput, fixture: SharedFixtureInput,
+  startLocal: PortPoint, stationLocal: PortPoint): PortPoint[] | undefined {
+  const site = input.site;
+  if (!site || !input.mainDrainStart || fixture.outlet !== "floor") return undefined;
+  const layout = joistLayout(site, 0);
+  if (!layout) return undefined;
+  const start = toWorldPoint(startLocal, input.frame);
+  const station = toWorldPoint(stationLocal, input.frame);
+  const mainStart = toWorldPoint(input.mainDrainStart, input.frame);
+  const mainEnd = toWorldPoint(input.mainDrainTerminal.point, input.frame);
+  const { spacing, run } = layout;
+  const runSign = Math.sign(mainEnd[run] - mainStart[run]);
+  if (!runSign || Math.abs(mainEnd[spacing] - mainStart[spacing]) > 0.05) return undefined;
+  const branchOd = PIPE_OD[requiredDrainSize(fixture) as keyof typeof PIPE_OD] ?? requiredDrainSize(fixture);
+  const mainOd = PIPE_OD[input.mainDrainTerminal.sizeIn as keyof typeof PIPE_OD] ?? input.mainDrainTerminal.sizeIn;
+  const requiredGap = branchOd / 2 + mainOd / 2 + (site.pipeClearanceIn ?? 0);
+  const bay = layout.bays.find((item) => mainStart[spacing] >= item.min - EPS && mainStart[spacing] <= item.max + EPS);
+  if (!bay) return undefined;
+  const branchRadius = branchOd / 2 + (site.pipeClearanceIn ?? 0);
+  const laneValues = [-1, 1].map((side) => station[spacing] + side * requiredGap)
+    .filter((value) => value >= bay.min + branchRadius - EPS && value <= bay.max - branchRadius + EPS)
+    .sort((a, b) => Math.abs(a - start[spacing]) - Math.abs(b - start[spacing]));
+  for (const lane of laneValues) {
+    const offset = Math.abs(lane - station[spacing]);
+    const approachRun = station[run] - runSign * offset;
+    if ((approachRun - mainStart[run]) * runSign < offset - EPS ||
+        (station[run] - mainStart[run]) * runSign <= offset + EPS) continue;
+    const crossed = site.members.filter((member) => member.kind === "joist" &&
+      member.box.max[spacing] > Math.min(start[spacing], lane) + EPS &&
+      member.box.min[spacing] < Math.max(start[spacing], lane) - EPS)
+      .sort((a, b) => Math.abs(a.box.min[spacing] - start[spacing]) - Math.abs(b.box.min[spacing] - start[spacing]));
+    if (!crossed.length) continue;
+    const holes = crossed.map((member) => site.openings.filter((opening) => opening.status === "existing" &&
+      opening.memberId === member.id && opening.axis === spacing)
+      .sort((a, b) => Math.abs(a.center[run] - start[run]) - Math.abs(b.center[run] - start[run])));
+    if (holes.some((list) => !list.length)) continue;
+    const points: PortPoint[] = [{ ...start }];
+    let aligned = true;
+    for (let index = 0; index < crossed.length; index++) {
+      const member = crossed[index];
+      const opening = holes[index][0];
+      if (Math.abs(opening.center[run] - start[run]) > 0.25 + EPS) { aligned = false; break; }
+      const low = member.box.min[spacing];
+      const high = member.box.max[spacing];
+      const first = (lane - start[spacing]) < 0 ? high : low;
+      const second = (lane - start[spacing]) < 0 ? low : high;
+      points.push({ ...opening.center, [spacing]: first });
+      points.push({ ...opening.center, [spacing]: second });
+    }
+    if (!aligned) continue;
+    const laneStart: PortPoint = { ...start, [spacing]: lane };
+    const finalApproach: PortPoint = { ...station, [spacing]: lane, [run]: approachRun };
+    points.push(laneStart, finalApproach, station);
+    let horizontal = 0;
+    for (let index = 1; index < points.length; index++) {
+      horizontal += Math.hypot(points[index]["x"] - points[index - 1]["x"],
+        points[index]["z"] - points[index - 1]["z"]);
+    }
+    if (horizontal <= EPS || station.y + horizontal * MIN_GRADE >= fixture.drainOutlet.y - MIN_FLOOR_DROP_IN + EPS) continue;
+    let walked = 0;
+    points[0].y = station.y + horizontal * MIN_GRADE;
+    for (let index = 1; index < points.length; index++) {
+      walked += Math.hypot(points[index]["x"] - points[index - 1]["x"],
+        points[index]["z"] - points[index - 1]["z"]);
+      points[index].y = station.y + (horizontal - walked) * MIN_GRADE;
+    }
+    return points.map((point) => toLocalPoint(point, input.frame));
+  }
+  return undefined;
+}
+
 /** Keep the artificial upstream main inside the framed floor. The declared terminal may leave it. */
 function clampSourceToFramedFloor(input: PortNetworkSearchInput, source: PortPoint, station: PortPoint): PortPoint | undefined {
   const bounds = input.site ? framedRunBounds(input.site) : undefined;
@@ -1056,7 +1141,7 @@ function buildCandidate(
   input: PortNetworkSearchInput,
   topology: CandidateData,
   box: RangeBox,
-  options?: { escapeJoists?: boolean; allowBumpOutEndRun?: boolean },
+  options?: { escapeJoists?: boolean; allowBumpOutEndRun?: boolean; holeChainParallelMain?: boolean },
 ): PortNetwork | null {
   const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const stations = candidateStations(input, topology, box);
@@ -1124,6 +1209,14 @@ function buildCandidate(
       : needsVerticalDrop
         ? { x: dropPoint.x, y: point.y + branchHorizontal * MIN_GRADE, z: dropPoint.z }
         : dropPoint;
+    if (options?.holeChainParallelMain && fixture.outlet === "floor") {
+      const route = planHoleChainParallelMainRoute(input, fixture, branchStart, point);
+      if (route) {
+        branchStart = route[0];
+        planned = route;
+        branchRoutes.set(id, route);
+      }
+    }
     if (fixture.outlet === "wall" && wallOutletDrop) wallDropTops.set(id, wallRunEnd);
     const downstream = topology.junctionOrder.indexOf(id) + 1 < topology.junctionOrder.length
       ? stations.get(topology.junctionOrder[topology.junctionOrder.indexOf(id) + 1])!
@@ -2699,6 +2792,12 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     }
   }
   let bundleOpeningCount = 0;
+  let checkerCandidatesChecked = 0;
+  let checkerCandidatesRejected = 0;
+  let directOrParallelApproachCandidates = 0;
+  const rejectedCandidatesByRule = new Map<string, number>();
+  let activeTier: 0 | 1 | 2 = 0;
+  let activeStage = "default";
   const materializeCandidate = (box: RangeBox, topology: SearchTopology): PortNetwork | null => {
       const data = topologyData(topology);
       const candidate = data ? buildCandidate(input, data, box) : null;
@@ -2713,6 +2812,28 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         ...checked.violations.map((finding) => `${finding.rule}${finding.objectId ? `@${finding.objectId}` : ""}`),
         ...wetAirPath.map((finding) => `${finding.rule}${finding.objectId ? `@${finding.objectId}` : ""}`),
       ];
+      checkerCandidatesChecked++;
+      const rejectionRules = new Set([
+        ...checked.violations.map((finding) => finding.rule),
+        ...wetAirPath.map((finding) => finding.rule),
+        ...(checked.unsupportedRules.length ? ["unsupported rule"] : []),
+      ]);
+      const rejected = rejectionRules.size > 0;
+      if (rejected) {
+        checkerCandidatesRejected++;
+        for (const rule of rejectionRules) rejectedCandidatesByRule.set(rule,
+          (rejectedCandidatesByRule.get(rule) ?? 0) + 1);
+        input.onRejectedCandidate?.(network, checked, { tier: activeTier, stage: activeStage });
+      }
+      const angleFindings = checked.violations.filter((finding) => finding.rule === "wye branch angle");
+      if (angleFindings.length) {
+        const hasDirectOrParallelApproach = angleFindings.some((finding) => {
+          const fixtureId = finding.objectId?.match(/fixture-[^.:/]+/)?.[0];
+          return !fixtureId || !network.fittings.some((fitting) => fitting.id.startsWith("branch-elbow.") &&
+            (fitting.id.includes(`.${fixtureId}.`) || fitting.id.endsWith(`.${fixtureId}`)));
+        });
+        if (hasDirectOrParallelApproach) directOrParallelApproachCandidates++;
+      }
       return {
         accepted: checked.violations.length === 0 && checked.unsupportedRules.length === 0 && wetAirPath.length === 0,
         status: checked.status === "screened" || checked.status === "needs_review" ? checked.status : undefined,
@@ -2751,6 +2872,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
   const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "bundled-tier1-coarse" | "yellow-bump-out-coarse" | "bundled-tier1" | "joist-bore",
     sweep?: { maxBoxes?: number; coarseOnly?: boolean }):
     BoundedSearchResult<PortNetwork> => {
+    activeTier = tier;
+    activeStage = stage ?? "default";
     // A required wall drop with no existing bottom-plate opening is a complete
     // Tier 0 proof independent of trunk coordinates; later tiers may propose
     // the priced plate bore and are still searched normally.
@@ -2775,7 +2898,12 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         const built = buildCandidate(input, data, box, { escapeJoists: true });
         return built ? attachExistingOpenings(worldNetwork(built, input.frame), input.site) : null;
       })() : null;
-      const bases = [straight, escaped].filter((item): item is PortNetwork => item !== null);
+      const includeHoleChainFamily = stage === undefined || stage === "bundled-tier1-coarse" || stage === "bundled-tier1";
+      const holeChainRoute = data && includeHoleChainFamily ? (() => {
+        const built = buildCandidate(input, data, box, { holeChainParallelMain: true });
+        return built ? attachExistingOpenings(worldNetwork(built, input.frame), input.site) : null;
+      })() : null;
+      const bases = [straight, escaped, holeChainRoute].filter((item): item is PortNetwork => item !== null);
       if (!bases.length) return [];
       const geometries = bases.flatMap((geometry) => [geometry,
         ...holeThreadingVariants(geometry, input.site, !!input.mainDrainStart)]);
@@ -2836,6 +2964,13 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
       topologyEnumerationStatus: enumerationStatus,
       exploratory,
       blockers: blockerSummary(),
+      checkerRejectionSummary: {
+        candidatesChecked: checkerCandidatesChecked,
+        candidatesRejected: checkerCandidatesRejected,
+        byRule: [...rejectedCandidatesByRule].map(([rule, candidateCount]) => ({ rule, candidateCount }))
+          .sort((a, b) => b.candidateCount - a.candidateCount || a.rule.localeCompare(b.rule)),
+        directOrParallelApproachCandidates,
+      },
       searchTier: tier,
       tierSearchStats: [...tierSearchStats],
     } as PortNetworkSearchResult;
@@ -2955,7 +3090,10 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   const inputs = [{ input, label: "fixed outlets" },
     ...variants.map((variant) => ({ input: variant, label: label(variant) }))];
   const results = inputs.map(({ input: candidateInput, label: variantLabel }) =>
-    ({ label: variantLabel, result: searchPortNetworksFixed(candidateInput) }));
+    ({ label: variantLabel, result: searchPortNetworksFixed({ ...candidateInput,
+      ...(input.onRejectedCandidate ? { onRejectedCandidate: (network, checked, context) =>
+        input.onRejectedCandidate?.(network, checked, { ...(context ?? { tier: 0 as const, stage: "default" }),
+          inputVariant: variantLabel }) } : {}) }) }));
   const stats = results.reduce((sum, { result }) => ({
     boxesExamined: sum.boxesExamined + result.stats.boxesExamined,
     rangesPruned: sum.rangesPruned + result.stats.rangesPruned,
@@ -2994,6 +3132,19 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     exploratory: results.some(({ result }) => result.exploratory),
     tierSearchStats,
     blockers,
+    checkerRejectionSummary: {
+      candidatesChecked: results.reduce((sum, { result }) => sum + (result.checkerRejectionSummary?.candidatesChecked ?? 0), 0),
+      candidatesRejected: results.reduce((sum, { result }) => sum + (result.checkerRejectionSummary?.candidatesRejected ?? 0), 0),
+      byRule: [...results.reduce((counts, { result }) => {
+        for (const entry of result.checkerRejectionSummary?.byRule ?? []) {
+          counts.set(entry.rule, (counts.get(entry.rule) ?? 0) + entry.candidateCount);
+        }
+        return counts;
+      }, new Map<string, number>())].map(([rule, candidateCount]) => ({ rule, candidateCount }))
+        .sort((a, b) => b.candidateCount - a.candidateCount || a.rule.localeCompare(b.rule)),
+      directOrParallelApproachCandidates: results.reduce((sum, { result }) =>
+        sum + (result.checkerRejectionSummary?.directOrParallelApproachCandidates ?? 0), 0),
+    },
     inputVariantsEvaluated: inputs.length,
   };
   const feasible = results.filter((item) => item.result.status === "feasible");

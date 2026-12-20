@@ -6,13 +6,20 @@ import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { existingHoleChainGradeWitness, joistOpeningCapacity, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
-import { assignWallDrops, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { assignWallDrops, planHoleChainParallelMainRoute, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { PortPoint } from "../src/lane3/port-network-checker";
 
 function toWorld(point: PortPoint, frame: NonNullable<PortNetworkSearchInput["frame"]>): PortPoint {
   const side = { x: frame.axis.z, z: -frame.axis.x };
   return { x: frame.origin.x + frame.axis.x * point.x + side.x * point.z, y: point.y,
     z: frame.origin.z + frame.axis.z * point.x + side.z * point.z };
+}
+
+function toLocal(point: PortPoint, frame: NonNullable<PortNetworkSearchInput["frame"]>): PortPoint {
+  const dx = point.x - frame.origin.x;
+  const dz = point.z - frame.origin.z;
+  return { x: dx * frame.axis.x + dz * frame.axis.z, y: point.y,
+    z: dx * frame.axis.z - dz * frame.axis.x };
 }
 
 describe("lane3 Phase 5 measured bathroom", () => {
@@ -97,6 +104,53 @@ describe("lane3 Phase 5 measured bathroom", () => {
     expect(yellowDiameters[0]).toBeGreaterThan(witness!.legalMaximumDiameterIn);
   });
 
+  it("builds a shower hole-chain, in-bay continuation, and angled join to the fixed main", () => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
+      maxTopologies: 10000, maxBoxes: 1, coarseStepIn: 12,
+    });
+    expect(adapted.status).toBe("ready");
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    const fixture = adapted.input.fixtures.find((candidate) => candidate.id === "fixture-4")!;
+    const frame = adapted.input.frame!;
+    const stationWorld = { x: 54, y: -6 - (80 - 72) / 48, z: 80 };
+    const route = planHoleChainParallelMainRoute(adapted.input, fixture, fixture.drainOutlet,
+      toLocal(stationWorld, frame));
+    expect(route).toBeDefined();
+    if (!route) throw new Error("No existing-hole route was constructed for the shower.");
+    const points = route.map((point) => toWorld(point, frame));
+    expect(points.at(-1)).toEqual(stationWorld);
+    expect(points.length).toBeGreaterThan(8);
+    for (let index = 1; index < points.length; index++) {
+      const horizontal = Math.hypot(points[index].x - points[index - 1].x,
+        points[index].z - points[index - 1].z);
+      expect(points[index - 1].y - points[index].y + 1e-8).toBeGreaterThanOrEqual(horizontal / 48);
+    }
+    for (const id of ["hole-2", "hole-3", "hole-4"]) {
+      const hole = adapted.site.openings.find((opening) => opening.id === id)!;
+      const member = adapted.site.members.find((candidate) => candidate.id === hole.memberId)!;
+      const planeX = (member.box.min.x + member.box.max.x) / 2;
+      const crossing = points.slice(1).flatMap((to, index) => {
+        const from = points[index];
+        if (Math.min(from.x, to.x) > planeX || Math.max(from.x, to.x) < planeX || Math.abs(to.x - from.x) < 1e-8) return [];
+        const t = (planeX - from.x) / (to.x - from.x);
+        return [{ x: planeX, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t }];
+      })[0];
+      expect(crossing, `${id} crossing is materialized`).toBeDefined();
+      expect(crossing?.z).toBeCloseTo(30, 5);
+      expect(crossing!.y - 2.375 / 2).toBeGreaterThanOrEqual(member.box.min.y + 2 - 1e-6);
+      expect(crossing!.y + 2.375 / 2).toBeLessThanOrEqual(member.box.max.y - 2 + 1e-6);
+    }
+    const previous = points.at(-2)!;
+    const branchAxis = { x: previous.x - stationWorld.x, y: previous.y - stationWorld.y,
+      z: previous.z - stationWorld.z };
+    const mainAxis = { x: 0, y: -1 / Math.sqrt(48 ** 2 + 1), z: 48 / Math.sqrt(48 ** 2 + 1) };
+    const angle = Math.acos(Math.max(-1, Math.min(1,
+      -(branchAxis.x * mainAxis.x + branchAxis.y * mainAxis.y + branchAxis.z * mainAxis.z) /
+      Math.hypot(branchAxis.x, branchAxis.y, branchAxis.z)))) * 180 / Math.PI;
+    expect(angle).toBeGreaterThan(40);
+    expect(angle).toBeLessThan(50);
+  });
+
   it("surfaces the measured straight-through hole-chain bound without claiming global infeasibility", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000, maxBoxes: 1, coarseStepIn: 12,
@@ -126,7 +180,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
   it("reports the measured bathroom honestly across all five weight sets", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
       maxTopologies: 10000,
-      maxBoxes: 1000,
+      maxBoxes: 100000,
       coarseStepIn: 12,
     });
     expect(adapted.status).toBe("ready");
@@ -152,10 +206,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
       site.pipeClearanceIn ?? 0)).toBeUndefined();
 
     const results = weightSets().map(({ name, weights }) => {
-      // Keep this diagnostic budget intentionally small: it records the
-      // blocker/rejection shape without pretending an incomplete pass proves
-      // anything about the whole measured route space.
-      const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 1000 });
+      const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 100000 });
       expect(defaultResult.status, `${name}: default mode`).toBe("budget_exhausted");
       expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
@@ -175,6 +226,13 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
       expect(defaultResult.stats.boxesExamined, `${name}: search actually explored candidate domains`).toBeGreaterThan(0);
       expect(defaultResult.stats.candidateRoutes, `${name}: measured search materializes concrete candidates`).toBeGreaterThan(0);
+      expect(defaultResult.checkerRejectionSummary?.candidatesChecked, `${name}: checker candidate accounting`)
+        .toBeGreaterThan(0);
+      expect(defaultResult.checkerRejectionSummary?.candidatesRejected, `${name}: rejected candidate accounting`)
+        .toBeLessThanOrEqual(defaultResult.checkerRejectionSummary?.candidatesChecked ?? 0);
+      expect(defaultResult.checkerRejectionSummary?.byRule.length, `${name}: per-rule candidate counts`).toBeGreaterThan(0);
+      expect(defaultResult.checkerRejectionSummary?.candidatesChecked, `${name}: counted candidates match stage totals`)
+        .toBe(defaultResult.tierSearchStats?.reduce((sum, entry) => sum + entry.stats.candidateRoutes, 0));
       expect(defaultResult.status, `${name}: no incomplete search is labelled infeasible`).not.toBe("infeasible");
       const vanityStudBlocker = defaultResult.blockers?.find((blocker) => blocker.memberId === "stud-5" &&
         blocker.fixtureIds.includes("fixture-1") && blocker.affectedObjects.some((object) => object.includes("wall-run")));
@@ -211,14 +269,15 @@ describe("lane3 Phase 5 measured bathroom", () => {
 
   it("keeps a checker-accepted measured route inside the framed floor and on the existing holes", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, {
-      maxTopologies: 10000, maxBoxes: 1000, coarseStepIn: 12,
+      maxTopologies: 10000, maxBoxes: 100000, coarseStepIn: 12,
     });
     expect(adapted.status).toBe("ready");
     if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
     if (!adapted.input.frame) throw new Error("measured bathroom has no project frame");
     const result = searchPortNetworks(adapted.input);
     expect(result.status, JSON.stringify({ status: result.status, tier: result.searchTier,
-      stats: result.stats, tierSearchStats: result.tierSearchStats, blockers: result.blockers })).toBe("feasible");
+      stats: result.stats, checkerRejectionSummary: result.checkerRejectionSummary,
+      tierSearchStats: result.tierSearchStats, blockers: result.blockers })).toBe("feasible");
     if (result.status !== "feasible") throw new Error(`No checker-accepted measured route: ${result.status}`);
     const frame = adapted.input.frame;
     const subfloor = adapted.site.members.find((member) => member.kind === "subfloor")!;
