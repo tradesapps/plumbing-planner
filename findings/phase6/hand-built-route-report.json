@@ -1,281 +1,303 @@
 {
-  "input": "findings/phase6/as-built-estimated-route.json",
-  "title": "Estimated as-built topology trial from Thomas's photos (unverified)",
+  "input": "findings/phase6/hand-built-route.json",
+  "title": "Router-generated candidate 1835 — checker diagnostic, not an as-built reconstruction",
   "framingVariant": "baseline measured JobInput framing",
   "coordinateNotes": [
-    "All fixture outlet coordinates and the original framing layout come from the measured bathroom JobInput.",
-    "The fixed main is exactly (54,-6,72) to (54,-9,216); it is not estimated or moved.",
-    "The dry-fit top view suggests a branch assembly that runs beside the main then jogs into it; all new junction stations and fitting centers are estimates.",
-    "The framing photo plus Thomas's confirmation establish 16-in O.C. studs and joists. Thomas clarified that the wall was changed for a recessed medicine cabinet above the vanity, so no stud is centered on the vanity. The local estimated framing uses studs at x=56 and x=72 around the opening, replacing the modeled stud at x=64; the local positions and opening width are not measured.",
-    "The wall view shows low horizontal drain runs through studs. This trial declares priced proposed stud-sister bores, bottom-plate bores, wall-drop subfloor bores, and dry-rise subfloor bores where its authored route crosses those members. Their centers and prices are estimates, not confirmed as-built work; exact installed bore and reinforcement details are unknown.",
-    "The diagonal vent-lateral pipes are schematic placeholders connecting estimated takeoffs to estimated stack tees. They do not assert that the installed vents crossed the marked studs without bores; the real in-wall header route is unknown and needs measurement.",
-    "The toilet air branch is 2 in. Lavatory, shower, and washer air branches are 1.5 in per the measured input and Thomas's clarification.",
-    "The shower includes an estimated P-trap. The route is a review hypothesis, not a claim that the pictured fittings map to these fixture IDs or coordinates."
+    "This network is copied from router-generated candidate 1835 and is not a reconstruction of Thomas’s built installation.",
+    "It is retained only as a reproducible direct-checker diagnostic; its estimated coordinates must not be read as as-built measurements.",
+    "The fixed main remains (54, -6, 72) to (54, -9, 216).",
+    "The shower branch follows the candidate’s moved-hole chain; the unscaled photo does not establish that Thomas moved or used these holes.",
+    "The toilet air branch is 2 inches; washer and shower air branches are 1.5 inches."
   ],
   "status": "rejected",
   "violations": [
     {
+      "rule": "wye branch angle",
+      "objectId": "wye.fixture-2",
+      "message": "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.",
+      "measured": 8.537736462515939e-7,
+      "required": 45
+    },
+    {
+      "rule": "wye branch angle",
+      "objectId": "wye.fixture-1",
+      "message": "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.",
+      "measured": 24.64607103678926,
+      "required": 45
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.1",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.2",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.3",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.4",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.5",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.6",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "wye branch angle",
+      "objectId": "wye.fixture-3",
+      "message": "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.",
+      "measured": 19.835186514265946,
+      "required": 45
+    },
+    {
       "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-4/drain.fixture-1.segment-6",
+      "objectId": "drop.fixture-2/dry-rise.fixture-2",
       "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -1.1687476348388417,
+      "measured": -0.18182926729900428,
       "required": 0
     },
     {
       "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-7/drain.fixture-1.segment-7",
+      "objectId": "arm.fixture-2.downstream/arm.fixture-4.7",
       "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.2554896535967792,
+      "measured": -2.8436281147914317,
       "required": 0
     },
     {
       "rule": "pipe clearance",
-      "objectId": "drain.fixture-2.segment-8/drain.fixture-1.segment-7",
+      "objectId": "arm.fixture-2.downstream/main.upstream",
       "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
-      "measured": -0.4373405664907142,
+      "measured": -3.5,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "wall-run.fixture-1/wall-run.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -1.5874104826555886,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "wall-run.fixture-1/drop.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.375,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "wall-run.fixture-1/dry-rise.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -1.2249376005645756,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-1/wall-run.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -1.5872395833333321,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-1/drop.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.375,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-1/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.338193386525667,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-1.downstream/arm.fixture-4.8",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.3620067567898833,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-1.downstream/drop.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.3749999999999982,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-1.downstream/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.33820137147282,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-4.8/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -0.21874021790658116,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-4.9/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -0.21874021790658116,
       "required": 0
     },
     {
       "rule": "fitting clearance",
-      "objectId": "elbow.drain.fixture-2.6/drain.fixture-3.segment-6",
+      "objectId": "wall-drop-elbow.fixture-1/wall-run.fixture-3",
       "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -0.12349430621349455,
+      "measured": -1.8372395833333321,
       "required": 0
     },
     {
       "rule": "fitting clearance",
-      "objectId": "elbow.drain.fixture-2.7/drain.fixture-1.segment-7",
+      "objectId": "wall-drop-elbow.fixture-1/drop.fixture-3",
       "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
-      "measured": -0.5054896535967792,
+      "measured": -2.625,
       "required": 0
     },
     {
-      "rule": "stud sister geometry",
-      "objectId": "mod:estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left",
-      "message": "A stud-sister change must add a 1.5-inch sister beside a declared non-bearing stud."
-    },
-    {
-      "rule": "framing clearance",
-      "objectId": "drain.fixture-3.segment-3/stud-3",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.0625,
-      "required": 0.25
-    },
-    {
-      "rule": "framing clearance",
-      "objectId": "drop.fixture-3/joist-3",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.0625,
-      "required": 0.25
-    },
-    {
-      "rule": "framing clearance",
-      "objectId": "drain.fixture-3.segment-6/joist-3",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.0625,
-      "required": 0.25
-    },
-    {
-      "rule": "framing clearance",
-      "objectId": "drain.fixture-3.segment-6/subfloor",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.0625,
-      "required": 0.25
-    },
-    {
-      "rule": "framing clearance",
-      "objectId": "drain.fixture-3.segment-7/joist-3",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.0625,
-      "required": 0.25
-    },
-    {
-      "rule": "framing collision",
-      "objectId": "drain.fixture-4.segment-2/joist-6",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -1.1875,
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-1/drop.fixture-3",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.6249999999999982,
       "required": 0
     },
     {
-      "rule": "framing collision",
-      "objectId": "drain.fixture-4.segment-3/joist-5",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -1.1875,
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-1/arm.fixture-3.downstream",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.588193386525665,
       "required": 0
     },
     {
-      "rule": "framing collision",
-      "objectId": "drain.fixture-4.segment-6/joist-4",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -1.1875,
+      "rule": "fitting clearance",
+      "objectId": "branch-elbow.arm.fixture-4.8/arm.fixture-3.downstream",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -0.46874021790658116,
       "required": 0
     },
     {
-      "rule": "framing collision",
-      "objectId": "drain.fixture-4.segment-7/joist-4",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -1.1792198752392906,
+      "rule": "fitting clearance",
+      "objectId": "takeoff.fixture-3/wall-run.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.7957528552919186,
       "required": 0
     },
     {
-      "rule": "framing collision",
-      "objectId": "drain.fixture-1.segment-1/stud-5",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -1.1875,
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-3/wall-run.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.8374104826555886,
       "required": 0
     },
     {
-      "rule": "framing collision",
-      "objectId": "drain.fixture-1.segment-2/stud-5",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -1.1875,
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-3/drop.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.8372395833333321,
       "required": 0
     },
     {
-      "rule": "opening reference",
-      "objectId": "drain.fixture-1.segment-4/estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left",
-      "message": "A penetration must identify one existing opening in a declared member."
-    },
-    {
-      "rule": "opening reference",
-      "objectId": "drain.fixture-1.segment-4/estimated:stud-sister-bore:drain.fixture-1.segment-4:estimated-vanity-opening-left:sister",
-      "message": "A penetration must identify one existing opening in a declared member."
-    },
-    {
-      "rule": "framing clearance",
-      "objectId": "drain.fixture-1.segment-6/subfloor",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.0625,
-      "required": 0.25
-    },
-    {
-      "rule": "framing collision",
-      "objectId": "vent-lateral.fixture-3/stud-3",
-      "message": "Pipe intersects a structural member without a declared opening.",
-      "measured": -0.95,
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-3/drop.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.588193386525667,
       "required": 0
     },
     {
-      "rule": "framing clearance",
-      "objectId": "vent-lateral.fixture-3/stud-3:sister:negative",
-      "message": "Pipe is closer to framing than the requested clearance.",
-      "measured": 0.1768616033793744,
-      "required": 0.25
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-3/arm.fixture-1.downstream",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.58820137147282,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-1/wall-drop-elbow.fixture-3",
+      "message": "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
+      "measured": -2.087239583333332,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-1/drop-elbow.fixture-3",
+      "message": "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
+      "measured": -2.838193386525665,
+      "required": 0
+    },
+    {
+      "rule": "stud sister overlap",
+      "objectId": "mod:stud-sister-bore:stud-2:negative:wall-run.fixture-3",
+      "message": "A stud sister cannot overlap other framing members."
+    },
+    {
+      "rule": "site framing data",
+      "message": "Site members and openings need unique IDs and finite ordered geometry."
     }
   ],
-  "warnings": [
+  "warnings": [],
+  "needsReview": [
     {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-2.segment-7",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 2.1689738907403564,
-      "required": 0.5
+      "rule": "wet-vent eligibility",
+      "objectId": "wall-run.fixture-1",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
     },
     {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-3.segment-2",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 0.75,
-      "required": 0.5
+      "rule": "wet-vent eligibility",
+      "objectId": "drop.fixture-1",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
     },
     {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-3.segment-3",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 0.75,
-      "required": 0.5
+      "rule": "wet-vent eligibility",
+      "objectId": "arm.fixture-1.downstream",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
     },
     {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-3.segment-4",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 0.75,
-      "required": 0.5
+      "rule": "wet-vent eligibility",
+      "objectId": "main.fixture-1.downstream",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
     },
     {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-3.segment-7",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 2.05818671088142,
-      "required": 0.5
+      "rule": "wet-vent eligibility",
+      "objectId": "main.fixture-4.downstream",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
     },
     {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-4.segment-3",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 0.5496944009413134,
-      "required": 0.5
-    },
-    {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-4.segment-6",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 1.2613698516798992,
-      "required": 0.5
-    },
-    {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-1.segment-8",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 0.7885714285714289,
-      "required": 0.5
-    },
-    {
-      "rule": "steep horizontal drain",
-      "objectId": "drain.fixture-1.segment-9",
-      "message": "Horizontal drain slope exceeds 1/2 inch per foot.",
-      "measured": 2.1351655081226593,
-      "required": 0.5
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:stud-sister-bore:drain.fixture-3.segment-2:stud-3",
-      "message": "stud-sister is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:stud-sister-bore:drain.fixture-3.segment-2:stud-3:sister",
-      "message": "stud-sister is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:subfloor-bore:drop.fixture-3:subfloor",
-      "message": "subfloor-bore is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:plate-bore:drop.fixture-3:plate-bottom",
-      "message": "plate-bore is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:subfloor-bore:drop.fixture-1:subfloor",
-      "message": "subfloor-bore is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:plate-bore:drop.fixture-1:plate-bottom",
-      "message": "plate-bore is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:subfloor-bore:dry-rise.fixture-2:subfloor",
-      "message": "subfloor-bore is included at cost 16.",
-      "measured": 16
-    },
-    {
-      "rule": "physical modification",
-      "objectId": "estimated:subfloor-bore:dry-rise.fixture-4:subfloor",
-      "message": "subfloor-bore is included at cost 16.",
-      "measured": 16
+      "rule": "wet-vent eligibility",
+      "objectId": "fixture-4",
+      "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified."
     }
   ],
-  "needsReview": [],
   "unsupportedRules": []
 }

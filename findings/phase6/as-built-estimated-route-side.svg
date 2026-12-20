@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2500" height="850" viewBox="0 0 2500 850">
 <rect width="100%" height="100%" fill="#fff"/><text x="30" y="30" font-family="sans-serif" font-size="19" font-weight="bold">Estimated as-built topology trial from Thomas's photos (unverified) — rejected — Side (x / y)</text>
+<rect x="885" y="13" width="250" height="30" rx="4" fill="#fff" stroke="#e66a00"/><line x1="898" y1="28" x2="924" y2="28" stroke="#e66a00" stroke-width="4"/><text x="934" y="32" font-family="sans-serif" font-size="12" fill="#a74700">Shower branch (orange)</text>
 <rect x="251.42752562225476" y="712.5909090909091" width="9.136163982430475" height="62.22727272727275" fill="#969da3" fill-opacity="0.48" stroke="#555"/>
 <rect x="348.8799414348463" y="712.5909090909091" width="9.136163982430446" height="62.22727272727275" fill="#969da3" fill-opacity="0.48" stroke="#555"/>
 <rect x="446.3323572474378" y="712.5909090909091" width="9.136163982430446" height="62.22727272727275" fill="#969da3" fill-opacity="0.48" stroke="#555"/>
@@ -49,7 +50,6 @@
 <line x1="688.4407027818448" y1="737.8181818181818" x2="590.9882869692533" y2="743.2" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="590.9882869692533" y1="743.2" x2="590.9882869692533" y2="744.68" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="590.9882869692533" y1="744.68" x2="590.9882869692533" y2="745.9581818181819" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="595.9882869692533" y="738.319090909091" font-family="sans-serif" font-size="11" fill="#a74700">shower branch</text>
 <line x1="590.9882869692533" y1="745.9581818181819" x2="543.7343406749567" y2="752.3939393939394" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="543.7343406749567" y1="752.3939393939394" x2="530.8166578923832" y2="752.814393939394" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <line x1="578.8067349926794" y1="546.0909090909091" x2="578.8067349926794" y2="657.0909090909091" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
