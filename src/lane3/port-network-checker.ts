@@ -69,6 +69,12 @@ export interface PortNetwork {
   /** Proposed structural openings and priced physical changes used by search tiers. */
   proposedOpenings?: Lane3Site["openings"];
   modifications?: Lane3Modification[];
+  /** Drain-service pipes explicitly used as supplemental air paths by an attached dry vent. */
+  supplementalVentPipeIds?: string[];
+  /** Level dry-vent runs explicitly routed inside one existing joist bay. */
+  joistSpaceVentPipeIds?: string[];
+  /** Dry-vent segments using the labeled yellow 30-degree allowance below the flood rim. */
+  yellowVentPipeIds?: string[];
 }
 
 export interface PortNetworkFinding {
@@ -492,6 +498,7 @@ function checkSiteOpenings(
   ports: Map<string, NetworkPort>,
   fail: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void,
   warn: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void,
+  review: (rule: string, message: string, objectId?: string) => void,
 ): void {
   if (!site || !Array.isArray(site.members) || !Array.isArray(site.openings) ||
       (network.proposedOpenings !== undefined && !Array.isArray(network.proposedOpenings)) ||
@@ -679,12 +686,14 @@ function checkSiteOpenings(
             site.constraints.allowStudPenetrations) ||
           (modification?.kind === "subfloor-bore" && member.kind === "subfloor" && (() => {
             const fixtureId = pipe.id.startsWith("drop.") ? pipe.id.slice("drop.".length)
-              : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length) : "";
+              : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length)
+                : pipe.id.startsWith("joist-space-vent.") ? pipe.id.slice("joist-space-vent.".length) : "";
             // Wall-outlet drops may need a priced opening to reach the framed
-            // floor; floor-outlet dry rises may need one to enter the wall
+            // floor; dry-vent joist runs may need one to enter the wall
             // cavity. Keep the exception tied to the physical pipe and outlet.
             return !!fixtureId && (site.fixtureOutlets[fixtureId] === "wall" ||
-              (pipe.id.startsWith("dry-rise.") && site.fixtureOutlets[fixtureId] === "floor"));
+              ((pipe.id.startsWith("dry-rise.") || pipe.id.startsWith("joist-space-vent.")) &&
+                site.fixtureOutlets[fixtureId] === "floor"));
           })()) ||
           (modification?.kind === "joist-bore" && member.kind === "joist" && site.constraints.allowJoistPenetrations);
         if (!permitted || modification?.tier !== (modification.kind === "joist-bore" ? 2 : 1)) {
@@ -734,7 +743,12 @@ function checkSiteOpenings(
       const vector = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
       const magnitude = length(vector);
       const alignment = magnitude > EPS ? Math.abs(vector[opening.axis]) / magnitude : 0;
-      if (alignment < Math.cos(10 * Math.PI / 180)) {
+      const yellowDiagonalVent = pipe.service === "dry-vent" && (network.yellowVentPipeIds ?? []).includes(pipe.id) && member.kind === "subfloor" &&
+        alignment + EPS >= Math.cos(60 * Math.PI / 180);
+      if (yellowDiagonalVent) {
+        review("yellow subfloor vent opening", "A diagonal dry-vent subfloor crossing is part of a yellow alternative.", pipe.id);
+      }
+      if (alignment < Math.cos(10 * Math.PI / 180) && !yellowDiagonalVent) {
         fail("opening orientation", "The pipe must cross the structural member approximately along its opening axis.", pipe.id, alignment, Math.cos(10 * Math.PI / 180));
       } else if (Math.abs(vector[opening.axis]) > EPS) {
         const plane = (member.box.min[opening.axis] + member.box.max[opening.axis]) / 2;
@@ -881,7 +895,10 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
 
   if (!network || !Array.isArray(network.ports) || !Array.isArray(network.pipes) ||
       !Array.isArray(network.fittings) || !Array.isArray(network.connections) || !Array.isArray(network.fixtures) ||
-      !network.terminals) {
+      !network.terminals ||
+      (network.supplementalVentPipeIds !== undefined && !Array.isArray(network.supplementalVentPipeIds)) ||
+      (network.joistSpaceVentPipeIds !== undefined && !Array.isArray(network.joistSpaceVentPipeIds)) ||
+      (network.yellowVentPipeIds !== undefined && !Array.isArray(network.yellowVentPipeIds))) {
     fail("port network format", "A port network needs ports, pipes, fittings, physical connections, and fixtures.");
     return { status: "rejected", violations, warnings, needsReview, unsupportedRules, graphs: emptyGraphs };
   }
@@ -944,6 +961,9 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
   }
 
   const pipeIds = new Set<string>();
+  const supplementalVentPipeIds = new Set(network.supplementalVentPipeIds ?? []);
+  const joistSpaceVentPipeIds = new Set(network.joistSpaceVentPipeIds ?? []);
+  const yellowVentPipeIds = new Set(network.yellowVentPipeIds ?? []);
   const drain: Array<[string, string]> = [];
   const air: Array<[string, string]> = [];
   const drainGraph = new Map<string, Set<string>>();
@@ -1030,6 +1050,65 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
     if (pipe.service === "dry-vent") {
       addUndirected(air, airGraph, pipe.fromPortId, pipe.toPortId);
       addUndirected([], dryRiseGraph, pipe.fromPortId, pipe.toPortId);
+    }
+  }
+
+  for (const pipeId of supplementalVentPipeIds) {
+    const pipe = network.pipes.find((candidate) => candidate?.id === pipeId);
+    const attachedToTakeoff = !!pipe && network.fittings.some((fitting) => fitting?.type === "vent-takeoff" &&
+      fitting.ports.some((entry) => (entry.role === "drain-in" || entry.role === "drain-out") &&
+        [pipe.fromPortId, pipe.toPortId].some((portId) => root(portId) === root(entry.portId))));
+    if (!pipe || pipe.service !== "drain" || pipe.sizeIn + EPS < 2 || !attachedToTakeoff) {
+      fail("supplemental vent pipe", "A supplemental vent must be a 2-inch-or-larger drain pipe attached to a vent takeoff.", pipeId);
+      continue;
+    }
+    addUndirected(air, airGraph, pipe.fromPortId, pipe.toPortId);
+  }
+  for (const pipeId of yellowVentPipeIds) {
+    const pipe = network.pipes.find((candidate) => candidate?.id === pipeId);
+    if (!pipe || pipe.service !== "dry-vent") {
+      fail("yellow vent declaration", "A yellow vent declaration must name an existing dry-vent segment.", pipeId);
+      continue;
+    }
+    review("yellow dry vent angle", "This dry-vent segment uses the 30-degree yellow allowance and is not a clean code pass.", pipeId);
+  }
+  for (const pipeId of joistSpaceVentPipeIds) {
+    const pipe = network.pipes.find((candidate) => candidate?.id === pipeId);
+    const from = pipe ? ports.get(pipe.fromPortId)?.point : undefined;
+    const to = pipe ? ports.get(pipe.toPortId)?.point : undefined;
+    const joists = (site?.members ?? []).filter((member) => member.kind === "joist");
+    const spans = (member: Member) => ({ x: member.box.max.x - member.box.min.x,
+      y: member.box.max.y - member.box.min.y, z: member.box.max.z - member.box.min.z });
+    const spacingAxis = joists.length ? (["x", "y", "z"] as const).reduce((best, axis) =>
+      spans(joists[0])[axis] < spans(joists[0])[best] ? axis : best, "x" as const) : undefined;
+    const runAxis = spacingAxis === "x" ? "z" : "x";
+    const margins = pipe ? (pipeOutsideDiameter(pipe.sizeIn) / 2 + (site?.pipeClearanceIn ?? 0)) : Infinity;
+    const ordered = spacingAxis ? joists.map((member) => ({ min: member.box.min[spacingAxis], max: member.box.max[spacingAxis] }))
+      .sort((a, b) => a.min - b.min) : [];
+    const bayContains = spacingAxis && from && to && ordered.some((left, index) => {
+      const right = ordered[index + 1];
+      return !!right && Math.abs(from[spacingAxis] - to[spacingAxis]) <= EPS &&
+        from[spacingAxis] >= left.max + margins - EPS && from[spacingAxis] <= right.min - margins + EPS;
+    });
+    const runBounds = joists.length ? {
+      min: Math.min(...joists.map((member) => member.box.min[runAxis])),
+      max: Math.max(...joists.map((member) => member.box.max[runAxis])),
+    } : undefined;
+    const yBounds = joists.length ? {
+      min: Math.max(...joists.map((member) => member.box.min.y)),
+      max: Math.min(...joists.map((member) => member.box.max.y)),
+    } : undefined;
+    const joistSpaceFixture = pipeId.startsWith("joist-space-vent.")
+      ? network.fixtures.find((fixture) => fixture?.id === pipeId.slice("joist-space-vent.".length)) : undefined;
+    if (!pipe || pipe.service !== "dry-vent" || !from || !to || !spacingAxis || !bayContains ||
+        Math.abs(from[runAxis] - to[runAxis]) <= EPS || !runBounds || !yBounds ||
+        Math.min(from[runAxis], to[runAxis]) < runBounds.min - EPS || Math.max(from[runAxis], to[runAxis]) > runBounds.max + EPS ||
+        Math.min(from.y, to.y) < yBounds.min - EPS || Math.max(from.y, to.y) > yBounds.max + EPS ||
+        (yellowVentPipeIds.has(pipeId)
+          ? Math.atan2(Math.abs(to.y - from.y), Math.abs(to[runAxis] - from[runAxis])) + EPS < Math.PI / 6 ||
+            !joistSpaceFixture || Math.max(from.y, to.y) >= joistSpaceFixture.floodRimElevationIn + 6 - EPS
+          : to.y - from.y + EPS < Math.abs(to[runAxis] - from[runAxis]))) {
+      fail("joist-space vent run", "A declared joist-space vent must be a dry-vent pipe contained in one existing joist bay.", pipeId);
     }
   }
 
@@ -1145,7 +1224,11 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
       }
       const ventAxis = normalized(ports.get(vent)!.axis);
       const ventHorizontal = Math.hypot(ventAxis.x, ventAxis.z);
-      if (ventAxis.y <= EPS || ventAxis.y + EPS < ventHorizontal) {
+      const yellowTakeoff = network.pipes.some((pipe) => pipe.service === "dry-vent" && yellowVentPipeIds.has(pipe.id) &&
+        [pipe.fromPortId, pipe.toPortId].some((portId) => root(portId) === root(vent)) &&
+        network.fixtures.some((fixture) => fixture && root(fixture.airPortId) === root(vent) &&
+          ports.get(vent)!.point.y < fixture.floodRimElevationIn + 6 - EPS));
+      if (ventAxis.y <= EPS || (ventAxis.y + EPS < ventHorizontal && !(yellowTakeoff && ventAxis.y + EPS >= 0.5))) {
         fail("vent takeoff axis", "Vent takeoff port must point upward at 45 degrees or steeper.", fitting.id, ventAxis.y - ventHorizontal, 0);
       }
       const takeoffY = ports.get(vent)!.point.y;
@@ -1397,11 +1480,15 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
         const dryPipe = network.pipes.find((pipe) => pipe.service === "dry-vent" &&
           new Set([root(pipe.fromPortId), root(pipe.toPortId)]).has(at) &&
           new Set([root(pipe.fromPortId), root(pipe.toPortId)]).has(next));
-        if (representative && nextRepresentative && dryPipe && representative.point.y <= rim + EPS) {
+        if (representative && nextRepresentative && dryPipe &&
+            representative.point.y <= rim + EPS) {
           const rise = nextRepresentative.point.y - representative.point.y;
           const horizontal = Math.hypot(nextRepresentative.point.x - representative.point.x, nextRepresentative.point.z - representative.point.z);
-          if (rise < -EPS || rise + EPS < horizontal) {
-            fail("UPC 905 dry vent rise", "Dry vent segments must rise at 45 degrees or steeper until above the flood rim.", dryPipe.id, rise - horizontal, 0);
+          const yellowShallowRise = yellowVentPipeIds.has(dryPipe.id) &&
+            Math.max(representative.point.y, nextRepresentative.point.y) < fixture.floodRimElevationIn + 6 - EPS &&
+            rise > EPS && Math.atan2(rise, horizontal) + EPS >= Math.PI / 6;
+          if (rise < -EPS || (rise + EPS < horizontal && !yellowShallowRise)) {
+            fail("UPC 905 dry vent rise", "Dry vent segments must rise at 45 degrees or steeper until above the flood rim unless explicitly labeled as a yellow 30-degree alternative.", dryPipe.id, rise - horizontal, 0);
           }
         }
         pending.push(next);
@@ -1442,7 +1529,7 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
   }
 
   checkPipeAndFittingClearance(network, ports, fail);
-  if (site) checkSiteOpenings(site, network, ports, fail, warn);
+  if (site) checkSiteOpenings(site, network, ports, fail, warn, review);
 
   const status = violations.length ? "rejected" : unsupportedRules.length ? "unsupported" : needsReview.length ? "needs_review" : "screened";
   return { status, violations, warnings, needsReview, unsupportedRules, graphs: { drain, air } };

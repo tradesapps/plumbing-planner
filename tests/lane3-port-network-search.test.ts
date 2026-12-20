@@ -233,6 +233,54 @@ describe("lane3 generic shared-segment search", () => {
       modification.memberId === "plate-top-1")).toBe(true);
   });
 
+  it("builds a wall-outlet dry takeoff on the in-floor drain branch before the joist-space run", () => {
+    const input: PortNetworkSearchInput = {
+      fixtures: [{ ...fixture("lav", "lavatory", 14, 10, 12, { dryVentAllowed: true, wetVentAllowed: false }),
+        outlet: "wall", sizeIn: 2 }],
+      mainDrainTerminal: { point: { x: 80, y: -10, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 14, y: 40, z: 40 },
+      maxTopologies: 10, maxBoxes: 10000, coarseStepIn: 1, stationToleranceIn: 0,
+      site: {
+        members: [
+          { id: "plate-bottom", kind: "plate", label: "bottom plate", box: {
+            min: { x: 0, y: 0, z: 10 }, max: { x: 80, y: 1.5, z: 14 },
+          }, engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 1.5 },
+          { id: "subfloor", kind: "subfloor", label: "subfloor", box: {
+            min: { x: 0, y: -1, z: 10 }, max: { x: 80, y: 0, z: 14 },
+          }, engineered: false, bearing: false, depthIn: 1, thicknessIn: 1 },
+          ...[-100, 100].map((x, index) => ({ id: `joist-${index + 1}`, kind: "joist" as const,
+            label: `joist-${index + 1}`, box: { min: { x, y: -20, z: -100 }, max: { x: x + 1, y: 40, z: 100 } },
+            engineered: false, bearing: false, depthIn: 10, thicknessIn: 1 })),
+        ],
+        openings: [], fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints: defaultConstraints(),
+        pipeClearanceIn: 0.125, holeClearanceIn: 0.125,
+      },
+    };
+    const candidates: Array<{ network: PortNetwork; checked: ReturnType<typeof checkPortNetwork> }> = [];
+    input.onCandidateEvaluated = (network, checked, context) => {
+      if (context?.candidateFamily === "joist-space-vent") candidates.push({ network, checked });
+    };
+    searchPortNetworks(input);
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.some(({ network }) => network.fixtures[0].airPortId === "takeoff.lav.vent" &&
+      network.joistSpaceVentPipeIds?.some((id) => id === "joist-space-vent.lav"))).toBe(true);
+    expect(candidates.every(({ network }) => network.pipes.find((pipe) => pipe.id === "joist-space-vent.lav")?.service === "dry-vent"))
+      .toBe(true);
+    const generated = candidates[0].network;
+    const inBayPipe = generated.pipes.find((pipe) => pipe.id === "joist-space-vent.lav")!;
+    const ports = new Map(generated.ports.map((port) => [port.id, port]));
+    const from = ports.get(inBayPipe.fromPortId)!.point;
+    const to = ports.get(inBayPipe.toPortId)!.point;
+    expect(to.y - from.y).toBeGreaterThanOrEqual(Math.abs(to.x - from.x) - 1e-6);
+    expect(to.y - from.y).toBeGreaterThanOrEqual(Math.abs(to.z - from.z) - 1e-6);
+    expect(generated.supplementalVentPipeIds?.length).toBeGreaterThan(0);
+    for (const pipeId of generated.supplementalVentPipeIds ?? []) {
+      const supplement = generated.pipes.find((pipe) => pipe.id === pipeId)!;
+      expect(supplement.service).toBe("drain");
+      expect(supplement.sizeIn).toBeGreaterThanOrEqual(2);
+    }
+  });
+
   it("routes a wall outlet horizontally through a permitted stud bore before dropping into the target bay", () => {
     const constraints = defaultConstraints();
     constraints.allowStudPenetrations = true;
