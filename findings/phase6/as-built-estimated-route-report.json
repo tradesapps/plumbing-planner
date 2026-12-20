@@ -1,6 +1,7 @@
 {
   "input": "findings/phase6/as-built-estimated-route.json",
   "title": "Estimated as-built topology trial from Thomas's photos (unverified)",
+  "framingVariant": "estimated medicine-cabinet framing sidecar",
   "coordinateNotes": [
     "All fixture outlet coordinates and the original framing layout come from the measured bathroom JobInput.",
     "The fixed main is exactly (54,-6,72) to (54,-9,216); it is not estimated or moved.",
