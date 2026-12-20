@@ -113,12 +113,14 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
         const crossing = crossings[0];
         const hole2Move = (network.modifications ?? []).find((item) => item.kind === "move-hole" && item.replacesOpeningId === "hole-2");
         const usesHole2 = (network.pipes ?? []).some((pipe) => pipe.penetrations?.some((use) => use.openingId === "hole-2")) || !!hole2Move;
+        const routeKind = network.pipes.some((pipe) => pipe.id.startsWith("drain.fixture-4.segment-"))
+          ? "estimated route" : "candidate";
         const [hx,hy] = project(holeCenter);
         parts.push(`<circle cx="${hx}" cy="${hy}" r="7" fill="none" stroke="#555" stroke-dasharray="3 2"/><text x="${hx+9}" y="${hy-7}" font-family="sans-serif" font-size="11" fill="#444">hole-2 center (z=${holeCenter.z.toFixed(2)})</text>`);
         if (crossing) {
           const [cx,cy] = project(crossing);
           parts.push(`<path d="M ${cx-7} ${cy-7} L ${cx+7} ${cy+7} M ${cx-7} ${cy+7} L ${cx+7} ${cy-7}" stroke="#d00000" stroke-width="3"/>`);
-          const holeUse = usesHole2 ? "candidate uses hole-2" : "candidate does not use hole-2";
+          const holeUse = usesHole2 ? `${routeKind} uses hole-2` : `${routeKind} does not use hole-2`;
           parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">Shower crosses hole-2 joist plane at y=${crossing.y.toFixed(3)} in, z=${crossing.z.toFixed(2)} in; ${holeUse}.</text>`);
         } else {
           parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">Shower does not cross the hole-2 joist plane.</text>`);

@@ -190,5 +190,5 @@
 <text x="1850" y="576" font-family="sans-serif" font-size="10" fill="#b00000">physical modification @estimated:plate-bore:drop.fixture-1:plate-bottom</text>
 <circle cx="743.2576866764275" cy="742.8636363636364" r="7" fill="none" stroke="#555" stroke-dasharray="3 2"/><text x="752.2576866764275" y="735.8636363636364" font-family="sans-serif" font-size="11" fill="#444">hole-2 center (z=30.00)</text>
 <path d="M 736.2576866764275 724.3311688311688 L 750.2576866764275 738.3311688311688 M 736.2576866764275 738.3311688311688 L 750.2576866764275 724.3311688311688" stroke="#d00000" stroke-width="3"/>
-<text x="60" y="786" font-family="sans-serif" font-size="12" fill="#15508a">Shower crosses hole-2 joist plane at y=-3.536 in, z=46.07 in; candidate does not use hole-2.</text>
+<text x="60" y="786" font-family="sans-serif" font-size="12" fill="#15508a">Shower crosses hole-2 joist plane at y=-3.536 in, z=46.07 in; estimated route does not use hole-2.</text>
 <text x="30" y="830" font-family="sans-serif" font-size="12" fill="#444">Estimated coordinates are noted in the JSON sidecar. Violations: 47; review: 0; unsupported: 0.</text></svg>
