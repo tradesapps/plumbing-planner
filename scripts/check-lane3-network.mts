@@ -7,7 +7,8 @@ import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-ch
 import { drawNetworkViews } from "./lane3-svg";
 
 const file = process.argv[2];
-if (!file) throw new Error("Usage: npx vite-node scripts/check-lane3-network.mts <network.json> [output-prefix]");
+if (!file) throw new Error("Usage: npx vite-node scripts/check-lane3-network.mts <network.json> [output-prefix] [--baseline]");
+const baseline = process.argv.includes("--baseline");
 const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, { maxTopologies: 1, maxBoxes: 1, coarseStepIn: 12 });
 if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
 const parsed = JSON.parse(await readFile(file, "utf8")) as PortNetwork | {
@@ -17,11 +18,12 @@ const wrapped = "network" in parsed;
 const network = (wrapped ? parsed.network : parsed) as PortNetwork;
 const notes = wrapped ? parsed.coordinateNotes ?? [] : [];
 const title = wrapped ? parsed.title ?? file : file;
-const site = wrapped && parsed.siteOverride ? parsed.siteOverride : adapted.site;
+const site = !baseline && wrapped && parsed.siteOverride ? parsed.siteOverride : adapted.site;
 const checked = checkPortNetwork(network, site);
 const report = {
   input: file,
   title,
+  framingVariant: baseline ? "baseline measured JobInput framing" : wrapped && parsed.siteOverride ? "estimated medicine-cabinet framing sidecar" : "baseline measured JobInput framing",
   coordinateNotes: notes,
   status: checked.status,
   violations: checked.violations.map(({ rule, objectId, message, measured, required }) =>
@@ -33,7 +35,7 @@ const report = {
   unsupportedRules: checked.unsupportedRules,
 };
 console.log(JSON.stringify(report, null, 2));
-const prefix = process.argv[3] ?? "findings/phase6/hand-built-route";
+const prefix = process.argv.slice(3).find((argument) => !argument.startsWith("--")) ?? "findings/phase6/hand-built-route";
 await mkdir(prefix.slice(0, Math.max(0, prefix.lastIndexOf("/"))) || ".", { recursive: true });
 await drawNetworkViews(network, site,
   [...checked.violations, ...checked.needsReview, ...checked.warnings], prefix,

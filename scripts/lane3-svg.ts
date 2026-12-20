@@ -40,7 +40,8 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
   outputPrefix: string, title: string, footer = "Blue: main drain · orange: shower branch · red: checker findings."): Promise<void> {
   const points = [...network.ports.map((port) => port.point), ...site.members.flatMap((item) => [item.box.min, item.box.max])];
   for (const kind of ["top", "side"] as const) {
-    const width = 1600, height = 850, pad = 55, plotWidth = 1150;
+    const listRows = Math.ceil(findings.length / 2);
+    const width = 2500, height = Math.max(850, 55 + listRows * 18 + 80), pad = 55, plotWidth = 1150;
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y), zs = points.map((p) => p.z);
     const bounds = kind === "top"
       ? { minA: Math.min(0, ...xs)-4, maxA: Math.max(144, ...xs)+4, minB: Math.min(0, ...zs)-4, maxB: Math.max(216, ...zs)+4 }
@@ -82,15 +83,17 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
         if (kind === "side") showerPipeLabelDrawn = true;
       }
     }
-    findings.forEach((finding) => {
+    findings.forEach((finding, index) => {
       const p = markerPoint(network,site,finding.objectId); if (!p) return;
       const [x,y] = project(p);
       // Keep a precise marker at the object; the finding list lives in the right margin.
       // Long leaders cross the plan and obscure the pipe geometry.
       parts.push(`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#d00000" stroke-width="3"/>`);
-      const index = findings.indexOf(finding);
-      const rowY = 54+index*14;
-      parts.push(`<text x="1230" y="${rowY}" font-family="sans-serif" font-size="10" fill="#b00000">${esc(finding.rule)}${finding.objectId ? ` @${esc(finding.objectId)}` : ""}</text>`);
+      const column = Math.floor(index / listRows);
+      const row = index % listRows;
+      const rowY = 54 + row * 18;
+      const xText = 1230 + column * 620;
+      parts.push(`<text x="${xText}" y="${rowY}" font-family="sans-serif" font-size="10" fill="#b00000">${esc(finding.rule)}${finding.objectId ? ` @${esc(finding.objectId)}` : ""}</text>`);
     });
     if (kind === "side") {
       const hole2 = site.openings.find((item) => item.id === "hole-2");
@@ -98,7 +101,8 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
         const holeCenter = hole2.center;
         const member = site.members.find((item) => item.id === hole2.memberId);
         const planeX = member ? (member.box.min.x + member.box.max.x) / 2 : holeCenter.x;
-        const showerPipes = network.pipes.filter((pipe) => pipe.id === "arm.fixture-4" || pipe.id.startsWith("arm.fixture-4."));
+        const showerPipes = network.pipes.filter((pipe) => pipe.id === "arm.fixture-4" || pipe.id.startsWith("arm.fixture-4.") ||
+          pipe.id.startsWith("drain.fixture-4.segment-"));
         const crossings = showerPipes.flatMap((pipe) => {
           const a = network.ports.find((port) => port.id === pipe.fromPortId)?.point;
           const b = network.ports.find((port) => port.id === pipe.toPortId)?.point;
@@ -108,17 +112,20 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
         });
         const crossing = crossings[0];
         const hole2Move = (network.modifications ?? []).find((item) => item.kind === "move-hole" && item.replacesOpeningId === "hole-2");
+        const usesHole2 = (network.pipes ?? []).some((pipe) => pipe.penetrations?.some((use) => use.openingId === "hole-2")) || !!hole2Move;
         const [hx,hy] = project(holeCenter);
         parts.push(`<circle cx="${hx}" cy="${hy}" r="7" fill="none" stroke="#555" stroke-dasharray="3 2"/><text x="${hx+9}" y="${hy-7}" font-family="sans-serif" font-size="11" fill="#444">hole-2 center (z=${holeCenter.z.toFixed(2)})</text>`);
         if (crossing) {
           const [cx,cy] = project(crossing);
           parts.push(`<path d="M ${cx-7} ${cy-7} L ${cx+7} ${cy+7} M ${cx-7} ${cy+7} L ${cx+7} ${cy-7}" stroke="#d00000" stroke-width="3"/>`);
-          const holeUse = hole2Move ? "candidate uses moved hole-2" : "candidate does not use hole-2";
+          const holeUse = usesHole2 ? "candidate uses hole-2" : "candidate does not use hole-2";
           parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">Shower crosses hole-2 joist plane at y=${crossing.y.toFixed(3)} in, z=${crossing.z.toFixed(2)} in; ${holeUse}.</text>`);
         } else {
           parts.push(`<text x="60" y="${height-64}" font-family="sans-serif" font-size="12" fill="#15508a">Shower does not cross the hole-2 joist plane.</text>`);
         }
-        parts.push(`<text x="60" y="${height-46}" font-family="sans-serif" font-size="12" fill="#b00020">Separate straight-chain bound: required -4.45693 in, highest legal -4.60417 in; short by 0.14723 in.</text>`);
+        if (network.pipes.some((pipe) => pipe.id === "arm.fixture-4" || pipe.id.startsWith("arm.fixture-4."))) {
+          parts.push(`<text x="60" y="${height-46}" font-family="sans-serif" font-size="12" fill="#b00020">Separate straight-chain bound: required -4.45693 in, highest legal -4.60417 in; short by 0.14723 in.</text>`);
+        }
       }
     }
     parts.push(`<text x="30" y="${height-20}" font-family="sans-serif" font-size="12" fill="#444">${esc(footer)}</text></svg>`);

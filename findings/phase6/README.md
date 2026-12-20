@@ -23,21 +23,37 @@ The side view marks the shower pipe’s actual crossing of the hole-2 joist plan
 
 ## Estimated as-built trial
 
-`as-built-estimated-route.json` is an independent, photo-inspired network made from the measured fixture outlets, fixed main, and 16-inch framing. Its shower branch runs beside the main and jogs into an angled wye later; it does not use the hole-2/3/4 chain. It includes the low wall drain routes and a 2-inch toilet air branch. Every invented coordinate is marked in the JSON `estimates` section and described in `as-built-evidence.md`. It does not reuse candidate 1835 geometry.
+`as-built-estimated-route.json` is a separately authored, photo-inspired network using measured fixture outlets, the fixed main, and measured baseline framing. Its shower branch runs beside the main and jogs into a later angled wye. It keeps the shower and uses 2-inch air only on the toilet branch. It does not reuse candidate 1835 geometry.
 
-The direct checker report is `as-built-estimated-route-report.json`. It returns **rejected** with 71 violations, 0 `needsReview`, and 0 unsupported rules:
+The medicine-cabinet change comes from Thomas's clarification: the wall was modified so there is no stud centered over the vanity. The trial estimates studs at x=56 and x=72 around the opening; those local centers and the opening width are not measured. All invented positions are marked in the JSON `estimates` object and explained in `as-built-evidence.md`.
 
-| Finding group | Count | Classification |
+This rerun also fixes network-writing omissions from the first estimate. The WC and shower drops now reference their existing floor-outlet openings. Wall drain routes declare priced estimated stud-sister bores, subfloor bores, and bottom-plate bores. The washer and lavatory use separate wall runs and drops. These proposed openings and changes are estimates, not claims about what Thomas installed.
+
+### Checker breakdown
+
+The sidecar framing report is `as-built-estimated-route-report.json`; the baseline comparison is `as-built-estimated-route-baseline-report.json`. Both use the unchanged checker.
+
+| Framing used | Status | Violations | Needs review | Unsupported | Warnings |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Estimated medicine-cabinet framing | rejected | 44 | 0 | 0 | 16 |
+| Baseline measured JobInput framing | rejected | 47 | 0 | 0 | 14 |
+
+For the sidecar framing, the current 44 violations split into:
+
+| Finding | Count | Interpretation |
 | --- | ---: | --- |
-| pipe clearance | 23 | Possible physical pipe-to-pipe conflicts in the estimated layout |
-| fitting clearance | 18 | Possible fitting/pipe envelope conflicts in the estimated layout |
-| framing collision | 25 | Possible framing conflicts; several are wall runs with no declared bore centers |
-| framing clearance | 5 | Possible close framing clearances in estimated routes |
-| direct port/axis/wye/grade/vent validation findings | 0 | No network-writing defects of these kinds in this trial |
+| pipe clearance | 14 | Network-writing defects: non-connected pipes collide in the estimated geometry |
+| fitting clearance | 5 | Network-writing defects: estimated fitting envelopes collide with non-connected pipes |
+| framing collision | 18 | 16 are estimated joist/subfloor crossings; 2 are vent-lateral/stud crossings with no declared bore |
+| framing clearance | 7 | Possible close clearances in estimated wall/floor routes |
 
-There are no `out-of-floor route`, minimum-grade, port-axis, wye-angle, or dry-vent-rise findings. The pipe/fitting and framing findings are not confirmed defects in the actual bathroom: the route is estimated, and the wall photo shows low pipe runs through studs while the precise bore positions and diameters are not available. The checker is evaluating the supplied geometry as written; it does not infer hidden stud holes or exact local reframe dimensions.
+The 19 pipe/fitting clearance violations are defects of the authored estimate as written. Two more writing defects are the vent lateral pipes that cross stud framing without declared bores. The floor-outlet pipes and the two estimated wall-drop routes do now declare the openings they use.
 
-The remaining model uncertainty is concrete: exact junction/fitting centers, the shower trap and jog positions, wall drain/stud bore coordinates and sizes, local vanity opening/header/cripple geometry, and vent takeoff/header heights. The two photos do not identify every open branch by fixture. See `as-built-evidence.md` for the complete list.
+The remaining 16 framing-collision findings are joist/subfloor crossings in this estimated geometry. The shower branch crosses joist-6 at about y=-3.536 in, z=46.07 in, joist-5 near y=-4.85 in, z=78.06 in, and joist-4 near y=-6.85 in, z=115 in. These are away from the z=30 existing holes and would be physical conflicts for this route if the positions are right; new joist bores are denied. The 7 framing-clearance findings are possible close clearances in the estimated wall/floor routes. The baseline run adds two stud-5 hits on the vanity outlet path and opening-reference/sister-geometry findings because the estimated cabinet framing is absent there.
+
+This rerun has eight steep-horizontal-drain amber warnings (the previous draft had nine; separating the low wall routes removed one). The other sidecar warnings are eight priced physical-modification notices for proposed bores/sistering. There is no checker finding that establishes a rule disagreement with the built job; the remaining disagreements are geometric modeling assumptions, chiefly the guessed vent-header route and unmeasured openings. No minimum-grade, port-axis, wye-angle, dry-vent-rise, out-of-floor, `needsReview`, or unsupported finding remains. The estimated network still fails the independent checker; this is not a route pass or an infeasibility proof.
+
+The side and top drawings use two finding columns sized to fit the list. The side view marks the shower crossing of the hole-2 joist plane at y=-3.536 in, z=46.07 in. It no longer displays the unrelated straight-through-hole-chain bound.
 
 `hand-built-route.json` remains a different artifact: it is router-generated candidate 1835 retained as a reproducible checker diagnostic, not the as-built trial. Its checker findings must not be attributed to the installation.
 
