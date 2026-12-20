@@ -1,0 +1,302 @@
+{
+  "input": "findings/phase6/hand-built-route.json",
+  "title": "Estimated dry-fit-inspired measured bathroom route",
+  "coordinateNotes": [
+    "Static network reconstruction of the requested hole-chain route family for direct checker review; not an as-built survey.",
+    "Coordinates and moved-hole positions are estimates because the dry-fit photo has no scale.",
+    "The fixed main remains (54, -6, 72) to (54, -9, 216).",
+    "The shower branch crosses moved existing hole-2, hole-3, and hole-4, then runs beside the main and turns into a downstream wye.",
+    "The toilet air branch is 2 inches; washer and shower air branches are 1.5 inches."
+  ],
+  "status": "rejected",
+  "violations": [
+    {
+      "rule": "wye branch angle",
+      "objectId": "wye.fixture-2",
+      "message": "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.",
+      "measured": 8.537736462515939e-7,
+      "required": 45
+    },
+    {
+      "rule": "wye branch angle",
+      "objectId": "wye.fixture-1",
+      "message": "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.",
+      "measured": 24.64607103678926,
+      "required": 45
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.1",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.2",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.3",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.4",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.5",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "elbow port axes",
+      "objectId": "branch-elbow.arm.fixture-4.6",
+      "message": "Elbow port axes must describe a turn, not parallel or straight-through geometry.",
+      "measured": -0.9999999999999999,
+      "required": 0.99
+    },
+    {
+      "rule": "wye branch angle",
+      "objectId": "wye.fixture-3",
+      "message": "A wye branch must meet the run at approximately 45 degrees; tee-like geometry is unsupported.",
+      "measured": 19.835186514265946,
+      "required": 45
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-2/dry-rise.fixture-2",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -0.18182926729900428,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-2.downstream/arm.fixture-4.7",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.8436281147914317,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-2.downstream/main.upstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -3.5,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "wall-run.fixture-1/wall-run.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -1.5874104826555886,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "wall-run.fixture-1/drop.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.375,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "wall-run.fixture-1/dry-rise.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -1.2249376005645756,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-1/wall-run.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -1.5872395833333321,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-1/drop.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.375,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "drop.fixture-1/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.338193386525667,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-1.downstream/arm.fixture-4.8",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.3620067567898833,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-1.downstream/drop.fixture-3",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.3749999999999982,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-1.downstream/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -2.33820137147282,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-4.8/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -0.21874021790658116,
+      "required": 0
+    },
+    {
+      "rule": "pipe clearance",
+      "objectId": "arm.fixture-4.9/arm.fixture-3.downstream",
+      "message": "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+      "measured": -0.21874021790658116,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-1/wall-run.fixture-3",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.8372395833333321,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-1/drop.fixture-3",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.625,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-1/drop.fixture-3",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.6249999999999982,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-1/arm.fixture-3.downstream",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.588193386525665,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "branch-elbow.arm.fixture-4.8/arm.fixture-3.downstream",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -0.46874021790658116,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "takeoff.fixture-3/wall-run.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.7957528552919186,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-3/wall-run.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.8374104826555886,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-3/drop.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -1.8372395833333321,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-3/drop.fixture-1",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.588193386525667,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-3/arm.fixture-1.downstream",
+      "message": "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+      "measured": -2.58820137147282,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "wall-drop-elbow.fixture-1/wall-drop-elbow.fixture-3",
+      "message": "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
+      "measured": -2.087239583333332,
+      "required": 0
+    },
+    {
+      "rule": "fitting clearance",
+      "objectId": "drop-elbow.fixture-1/drop-elbow.fixture-3",
+      "message": "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
+      "measured": -2.838193386525665,
+      "required": 0
+    },
+    {
+      "rule": "stud sister overlap",
+      "objectId": "mod:stud-sister-bore:stud-2:negative:wall-run.fixture-3",
+      "message": "A stud sister cannot overlap other framing members."
+    },
+    {
+      "rule": "site framing data",
+      "message": "Site members and openings need unique IDs and finite ordered geometry."
+    }
+  ],
+  "warnings": [],
+  "needsReview": [
+    {
+      "rule": "wet-vent eligibility",
+      "objectId": "wall-run.fixture-1",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "objectId": "drop.fixture-1",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "objectId": "arm.fixture-1.downstream",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "objectId": "main.fixture-1.downstream",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "objectId": "main.fixture-4.downstream",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified."
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "objectId": "fixture-4",
+      "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified."
+    }
+  ],
+  "unsupportedRules": []
+}
