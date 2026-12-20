@@ -28,6 +28,15 @@ import { ANNOTATIONS_KEY, annotationsShown, Viewer } from "./scene";
 import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
+import { lane3ControlsHtml, renderLane3Panel, type Lane3PanelState } from "./lane3-panel";
+import { lane3ViewSvg } from "./lane3-views";
+import {
+  checkSavedLane3Network,
+  estimatedAsBuiltFile,
+  LANE3_PREVIEW_MAX_BOXES,
+  runLane3Preview,
+  type Lane3PreviewOutcome,
+} from "./lane3-preview";
 import "./style.css";
 
 const app = document.querySelector<HTMLElement>("#app");
@@ -46,6 +55,7 @@ app.innerHTML = `
       <button type="button" id="export">Export JSON</button>
       <button type="button" id="import">Import</button>
       <button type="button" id="remote">Save to server</button>
+      <button type="button" id="lane3-preview" aria-pressed="false">Lane 3 preview</button>
     </div>
   </header>
   <div class="layout">
@@ -64,8 +74,11 @@ app.innerHTML = `
         <button type="button" data-view="joists">Joist crossings</button>
         <button type="button" data-view="clash" data-angle="front">Clash check</button>
         <button type="button" data-view="clash" data-angle="side">Clash side</button>
+        <button type="button" data-view="lane3-top" class="lane3-only">Lane 3 top</button>
+        <button type="button" data-view="lane3-side" class="lane3-only">Lane 3 side</button>
         <label class="layouts">Alternatives <select id="layouts"><option value="">Router pick</option></select></label>
       </div>
+      <div class="lane3-drawing hidden" id="lane3-drawing"></div>
       <div class="legend">
         <span><i class="swatch pass"></i> Bore passes</span>
         <span><i class="swatch warn"></i> Tight</span>
@@ -106,6 +119,11 @@ let project: Project = opened.project;
 let panel = renderPanel(results, analyze(project), panelActions());
 let autosaveTimer = 0;
 let layouts: LayoutChoice[] = [];
+let lane3Enabled = new URLSearchParams(location.search).get("router") === "lane3";
+let lane3State: Lane3PanelState = { busy: false, stale: false, maxBoxes: LANE3_PREVIEW_MAX_BOXES };
+let lane3SearchId = 0;
+let lane3Worker: Worker | null = null;
+let lane3DrawingKind: "top" | "side" | null = null;
 
 controls.innerHTML = jobFormHtml(job);
 fillJobForm(controls, job);
@@ -139,15 +157,35 @@ function show(next: Project, extras: PlannerProblem[] = []): void {
   }
   const problems = collectProblems(project, analysis, [...extras, ...renderErrors]);
   renderProblems(controls, problems, project.routeMoves ?? []);
+  if (lane3Enabled) {
+    const host = controls.querySelector<HTMLElement>('[data-role="problems"]');
+    if (host) {
+      host.className = "problems warn";
+      host.replaceChildren();
+      const title = document.createElement("strong");
+      title.textContent = "Lane 3 preview is on.";
+      const note = document.createElement("p");
+      note.textContent = "The left-hand job inputs still drive the classic router in the background. The route and findings on the right, and the pipes in the 3D view, are Lane 3. Classic problem text is hidden here so it is not read as a Lane 3 result.";
+      host.append(title, note);
+    }
+  }
   showBumpOuts(controls, project.bumpOuts);
-  showFixtureNotes(controls, problems, analysis.built);
+  if (!lane3Enabled) showFixtureNotes(controls, problems, analysis.built);
   const tab = results.querySelector<HTMLButtonElement>('.tabs button[aria-pressed="true"]')?.textContent ?? "Overview";
   const dwv = evaluateDwv(project, analysis);
-  panel = renderPanel(results, analysis, panelActions(), { graph: dwv.graph, hits: dwv.hits });
-  panel.setTab(tab);
+  if (lane3Enabled) {
+    renderLane3Panel(results, lane3State);
+    applyLane3Overlay();
+    refreshLane3Drawing();
+  } else {
+    panel = renderPanel(results, analysis, panelActions(), { graph: dwv.graph, hits: dwv.hits });
+    panel.setTab(tab);
+    viewer.setLane3Preview(null);
+  }
+  mountLane3Controls();
   const marginHost = controls.querySelector<HTMLElement>('[data-role="problems"]');
   const margins = project.trapMargins ?? [];
-  if (marginHost && margins.length) {
+  if (!lane3Enabled && marginHost && margins.length) {
     const note = document.createElement("p");
     note.className = "moves";
     note.textContent = margins
@@ -242,6 +280,7 @@ function applyForm(): void {
   mode = "job";
   refreshFeetHints(controls);
   refreshSummaries(controls, next);
+  if (lane3Enabled && (lane3State.outcome || lane3State.saved)) lane3State = { ...lane3State, stale: true, saved: undefined };
   show(built.project, built.problems);
 }
 
@@ -385,7 +424,11 @@ viewport.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => 
     if (view === "joists") viewer.focusJoists();
     else if (view === "job") viewer.focusJob();
     else if (view === "clash") viewer.focusClash(button.dataset.angle === "side" ? "side" : "front");
-    else if (view === "room" || view === "under" || view === "side" || view === "front") viewer.setPreset(view);
+    else if (view === "lane3-top" || view === "lane3-side") showLane3Drawing(view === "lane3-side" ? "side" : "top");
+    else if (view === "room" || view === "under" || view === "side" || view === "front") {
+      hideLane3Drawing();
+      viewer.setPreset(view);
+    }
   });
 });
 
@@ -485,6 +528,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
     if (found) job = found.job;
   }
   applyRouterQuery(job);
+  if (lane3Requested()) lane3Enabled = true;
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);
   const loadedJob = openJob(job);
@@ -529,9 +573,15 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
     else if (view === "spot") viewer.focusSpot();
     else if (view === "clash") viewer.focusClash(params.get("angle") === "side" ? "side" : "front");
     else if (view === "room" || view === "under" || view === "side" || view === "front") viewer.setPreset(view);
-    if (tab) panel.setTab(tab);
+    if (tab && !lane3Enabled) panel.setTab(tab);
   };
   applyView();
+  if (lane3Enabled) {
+    document.querySelector("#lane3-preview")?.setAttribute("aria-pressed", "true");
+    document.body.classList.add("lane3-preview");
+    if (params.get("lane3") === "as-built" || params.get("view") === "as-built") showEstimatedAsBuilt();
+    else runLane3Search();
+  }
   if (params.get("alt")) {
     fillLayouts();
     const index = Number(params.get("alt"));
@@ -545,6 +595,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   const stored = loadLocal();
   if (stored) adopt(stored);
   else scheduleAutosave();
+  if (lane3Requested()) setLane3Enabled(true);
 }
 
 function syncKindChange(target: EventTarget | null): void {
@@ -569,9 +620,225 @@ function applyRouterQuery(input: JobInput): void {
   if (router === "lane" || router === "classic") input.router = router;
 }
 
+function lane3Requested(): boolean {
+  const params = new URLSearchParams(location.search);
+  return params.get("router") === "lane3" || params.get("lane3") === "1";
+}
+
+function setLane3Query(on: boolean): void {
+  const url = new URL(location.href);
+  if (on) url.searchParams.set("router", "lane3");
+  else if (url.searchParams.get("router") === "lane3") url.searchParams.delete("router");
+  if (!on) url.searchParams.delete("lane3");
+  history.replaceState(null, "", url);
+}
+
+function setLane3Enabled(on: boolean): void {
+  lane3Enabled = on;
+  setLane3Query(on);
+  document.querySelector("#lane3-preview")?.setAttribute("aria-pressed", on ? "true" : "false");
+  document.body.classList.toggle("lane3-preview", on);
+  if (!on) {
+    lane3State = { busy: false, stale: false, maxBoxes: lane3State.maxBoxes };
+    viewer.setLane3Preview(null);
+    hideLane3Drawing();
+  }
+  show(project);
+}
+
+function mountLane3Controls(): void {
+  const existing = controls.querySelector("[data-role='lane3-controls']");
+  if (!lane3Enabled) {
+    existing?.remove();
+    return;
+  }
+  if (!existing) controls.insertAdjacentHTML("afterbegin", lane3ControlsHtml());
+  const status = controls.querySelector<HTMLElement>("[data-role='lane3-status']");
+  if (status) {
+    status.textContent = lane3State.busy
+      ? (lane3State.message ?? "Lane 3 is searching.")
+      : lane3State.stale
+        ? "The job changed. Run Lane 3 again to refresh."
+        : lane3State.saved
+          ? "Showing the estimated as-built network and its checker findings."
+          : lane3State.outcome
+            ? "Lane 3 result is shown on the right, in the 3D view, and in the top and side drawings."
+            : "Lane 3 has not been run on this job yet.";
+  }
+  const budget = controls.querySelector<HTMLSelectElement>("#lane3-budget");
+  if (budget) budget.value = String(lane3State.maxBoxes);
+}
+
+function currentLane3Drawing(): { network: import("./lane3/port-network-checker").PortNetwork; site: import("./lane3/site").Lane3Site; check: import("./lane3/port-network-checker").PortNetworkCheck; title: string } | undefined {
+  if (lane3State.saved) {
+    return { network: lane3State.saved.network, site: lane3State.saved.site, check: lane3State.saved.check, title: lane3State.saved.title };
+  }
+  const displayed = lane3State.outcome?.kind === "search" ? lane3State.outcome.displayed : undefined;
+  const site = lane3State.outcome?.kind === "search" ? lane3State.outcome.site : undefined;
+  if (!displayed || !site) return undefined;
+  return {
+    network: displayed.network,
+    site,
+    check: displayed.check,
+    title: displayed.accepted ? "Accepted Lane 3 route" : "Closest rejected candidate",
+  };
+}
+
+function hideLane3Drawing(): void {
+  lane3DrawingKind = null;
+  document.querySelector("#lane3-drawing")?.classList.add("hidden");
+}
+
+function showLane3Drawing(kind: "top" | "side"): void {
+  const host = document.querySelector<HTMLElement>("#lane3-drawing");
+  const drawing = currentLane3Drawing();
+  if (!host || !drawing) return;
+  lane3DrawingKind = kind;
+  host.classList.remove("hidden");
+  host.replaceChildren();
+  const close = document.createElement("button");
+  close.type = "button";
+  close.id = "lane3-drawing-close";
+  close.textContent = "Close drawing";
+  close.addEventListener("click", hideLane3Drawing);
+  host.append(close);
+  host.insertAdjacentHTML("beforeend", lane3ViewSvg(drawing.network, drawing.site, [...drawing.check.violations, ...drawing.check.needsReview, ...drawing.check.warnings], kind, drawing.title));
+}
+
+function refreshLane3Drawing(): void {
+  if (lane3DrawingKind) showLane3Drawing(lane3DrawingKind);
+}
+
+function applyLane3Overlay(): void {
+  if (lane3State.saved) {
+    viewer.setLane3Preview(lane3State.saved.network, [
+      ...lane3State.saved.check.violations,
+      ...lane3State.saved.check.warnings,
+      ...lane3State.saved.check.needsReview,
+    ], lane3State.saved.check.status === "screened");
+    return;
+  }
+  const displayed = lane3State.outcome?.kind === "search" ? lane3State.outcome.displayed : undefined;
+  if (!displayed) {
+    viewer.setLane3Preview(null);
+    return;
+  }
+  viewer.setLane3Preview(displayed.network, [
+    ...displayed.check.violations,
+    ...displayed.check.warnings,
+    ...displayed.check.needsReview,
+  ], displayed.accepted);
+}
+
+function currentLane3Job(): JobInput {
+  return absorb(readJobForm(controls));
+}
+
+async function loadMeasuredBathroom(): Promise<void> {
+  const response = await fetch("/fixtures/thomas-bathroom-2026-12-08.json");
+  const loaded = (await response.json()) as JobInput & { job?: JobInput };
+  job = loaded.job ?? loaded;
+  applyRouterQuery(job);
+  mode = "job";
+  controls.innerHTML = jobFormHtml(job);
+  fillJobForm(controls, job);
+  const loadedJob = openJob(job);
+  lane3State = { ...lane3State, stale: false, outcome: undefined, saved: undefined, message: undefined };
+  show(loadedJob.project, loadedJob.problems);
+}
+
+function lane3WorkerInstance(): Worker {
+  if (!lane3Worker) {
+    lane3Worker = new Worker(new URL("./lane3-preview.worker.ts", import.meta.url), { type: "module" });
+  }
+  return lane3Worker;
+}
+
+function runLane3Search(): void {
+  const next = currentLane3Job();
+  job = next;
+  const built = buildJobProject(next);
+  if (!built.ok) {
+    showFieldErrors(controls, built.errors);
+    return;
+  }
+  const budget = Number(controls.querySelector<HTMLSelectElement>("#lane3-budget")?.value ?? lane3State.maxBoxes);
+  lane3State = { busy: true, stale: false, maxBoxes: budget, message: "Lane 3 is searching. Classic routing is unchanged." };
+  hideLane3Drawing();
+  show(built.project, built.problems);
+  const id = ++lane3SearchId;
+  const worker = lane3WorkerInstance();
+  const onMessage = (event: MessageEvent<{ id: number; ok: boolean; result?: Lane3PreviewOutcome; error?: string }>) => {
+    if (event.data.id !== id) return;
+    worker.removeEventListener("message", onMessage);
+    if (!event.data.ok || !event.data.result) {
+      lane3State = { busy: false, stale: false, maxBoxes: budget, message: event.data.error ?? "Lane 3 preview failed." };
+    } else {
+      lane3State = { busy: false, stale: false, maxBoxes: budget, outcome: event.data.result };
+    }
+    show(project);
+  };
+  worker.addEventListener("message", onMessage);
+  worker.addEventListener("error", () => {
+    worker.removeEventListener("message", onMessage);
+    try {
+      lane3State = { busy: false, stale: false, maxBoxes: budget, outcome: runLane3Preview(next, { maxBoxes: budget }) };
+    } catch (error) {
+      lane3State = { busy: false, stale: false, maxBoxes: budget, message: error instanceof Error ? error.message : "Lane 3 preview failed." };
+    }
+    show(project);
+  }, { once: true });
+  worker.postMessage({ id, job: next, maxBoxes: budget });
+}
+
+function showEstimatedAsBuilt(): void {
+  const next = currentLane3Job();
+  job = next;
+  const framing = controls.querySelector<HTMLSelectElement>("#lane3-asbuilt-framing")?.value === "current-job"
+    ? "current-job"
+    : "estimated-sidecar";
+  const checked = checkSavedLane3Network(next, estimatedAsBuiltFile(), framing);
+  if ("kind" in checked) {
+    lane3State = { busy: false, stale: false, maxBoxes: lane3State.maxBoxes, message: `Lane 3 is missing inputs: ${checked.missingInputs.join(", ")}.` };
+  } else {
+    lane3State = { busy: false, stale: false, maxBoxes: lane3State.maxBoxes, saved: checked };
+  }
+  const built = buildJobProject(next);
+  if (built.ok) show(built.project, built.problems);
+  else show(project);
+}
+
+document.querySelector("#lane3-preview")?.addEventListener("click", () => {
+  setLane3Enabled(!lane3Enabled);
+});
+
+controls.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.closest("#lane3-load-bath")) {
+    void loadMeasuredBathroom();
+    return;
+  }
+  if (target.closest("#lane3-run")) {
+    runLane3Search();
+    return;
+  }
+  if (target.closest("#lane3-asbuilt")) {
+    showEstimatedAsBuilt();
+  }
+});
+
+controls.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLSelectElement && target.id === "lane3-budget") {
+    lane3State = { ...lane3State, maxBoxes: Number(target.value) };
+  }
+});
+
 function adopt(save: PlannerSave): void {
   job = save.job;
   applyRouterQuery(job);
+  if (lane3Requested()) lane3Enabled = true;
   mode = save.mode;
   controls.innerHTML = jobFormHtml(job);
   fillJobForm(controls, job);

@@ -16,6 +16,8 @@ npm run dev
 
 Open the URL Vite prints. The sample project loads on its own.
 
+Lane 3 is an opt-in research preview. Classic remains the default router. Open `?fixture=bath&router=lane3` or click **Lane 3 preview**, then **Load measured bathroom** and **Run Lane 3**. The right-hand panel shows the independent checker findings. **Show estimated as-built** draws `findings/phase6/as-built-estimated-route.json` with those same findings. A capped search is labeled unresolved, not infeasible, and a rejected candidate is never shown as accepted.
+
 - **Save locally** writes the project to `localStorage`.
 - **Export JSON** / **Import** move a project between browsers.
 - The optional save server is separate. The app works with it turned off.

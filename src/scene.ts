@@ -4,8 +4,9 @@ import { PIPE_OD } from "./data/fittings";
 import { joistCenters, studCenters, wallThickness } from "./framing";
 import { add, mul, segmentProximity, v } from "./geom";
 import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
-import type { Analysis, BranchRoll, Project, Vec3 } from "./types";
+import type { Analysis, BranchRoll, Project, Nominal, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
+import type { PortNetwork, PortNetworkFinding } from "./lane3/port-network-checker";
 
 const WOOD = {
   joist: 0xc4a06a,
@@ -76,6 +77,9 @@ export class Viewer {
   private focusMode: "below" | "section" | "iso" | "joists" | "clash" | null = null;
   private showAnnotations = true;
   private highlightIds = new Set<string>();
+  private lane3Network: PortNetwork | null = null;
+  private lane3Findings: PortNetworkFinding[] = [];
+  private lane3Accepted = false;
 
   /** Light the runs that belong to the selected graph node. */
   highlight(runIds: string[]): void {
@@ -98,6 +102,14 @@ export class Viewer {
   /** Show or hide every helper overlay. Pipes, fittings, and framing stay up either way. */
   setAnnotations(shown: boolean): void {
     this.showAnnotations = shown;
+    if (this.analysis) this.setAnalysis(this.analysis);
+  }
+
+  /** Draw a Lane 3 port network over the current framing. Classic pipes stay, faded. */
+  setLane3Preview(network: PortNetwork | null, findings: PortNetworkFinding[] = [], accepted = false): void {
+    this.lane3Network = network;
+    this.lane3Findings = findings;
+    this.lane3Accepted = accepted;
     if (this.analysis) this.setAnalysis(this.analysis);
   }
 
@@ -476,7 +488,7 @@ export class Viewer {
 
     const keep = this.focusRuns(analysis);
     if (this.showJoists && this.showAnnotations) addJoistNumbers(this.root, analysis, this.labelZ, this.labelX);
-    for (const run of analysis.built) {
+    if (!this.lane3Network) for (const run of analysis.built) {
       try {
         const radius = PIPE_OD[run.spec.size] / 2;
         const vent = run.spec.service === "vent" || run.spec.id === "air-stack";
@@ -515,7 +527,7 @@ export class Viewer {
 
     drawNailPlates(this.root, analysis);
 
-    if (this.showAnnotations && this.focusMode === "joists" && this.focusId === "joists") {
+    if (!this.lane3Network && this.showAnnotations && this.focusMode === "joists" && this.focusId === "joists") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
         const existing = hole.notes.some((note) => note.startsWith("Existing"));
@@ -526,7 +538,7 @@ export class Viewer {
       }
     }
 
-    if (this.showAnnotations) for (const hole of analysis.holes) {
+    if (!this.lane3Network && this.showAnnotations) for (const hole of analysis.holes) {
       if (hole.memberKind === "subfloor") continue;
       const segment = analysis.built.flatMap((run) => run.segments).find((item) => item.id === hole.segmentId);
       if (!segment) continue;
@@ -537,7 +549,7 @@ export class Viewer {
       this.root.add(mesh);
     }
 
-    if (this.showAnnotations && this.focusMode !== "section") {
+    if (!this.lane3Network && this.showAnnotations && this.focusMode !== "section") {
       for (const hole of analysis.holes) {
         if (hole.memberKind !== "joist") continue;
         const tone = hole.status === "fail" ? "#fecaca" : hole.status === "pass" ? "#bbf7d0" : "#fde68a";
@@ -573,8 +585,48 @@ export class Viewer {
       tag.position.z += 6;
       this.root.add(tag);
     }
+    if (this.lane3Network) this.drawLane3Network(this.lane3Network, this.lane3Findings, this.lane3Accepted);
     this.applyHighlight();
     return renderErrors;
+  }
+
+  private drawLane3Network(network: PortNetwork, findings: PortNetworkFinding[], accepted: boolean): void {
+    const ports = new Map(network.ports.map((port) => [port.id, port.point]));
+    for (const pipe of network.pipes) {
+      const a = ports.get(pipe.fromPortId);
+      const b = ports.get(pipe.toPortId);
+      if (!a || !b) continue;
+      const shower = pipe.id.includes("fixture-4");
+      const main = pipe.id.startsWith("main.");
+      const vent = pipe.service === "dry-vent";
+      const color = accepted
+        ? (shower ? 0xe66a00 : main ? 0x135eab : vent ? 0x3d6f8f : 0x2a2a2a)
+        : (shower ? 0xe66a00 : main ? 0x135eab : vent ? 0x3d6f8f : 0x9a3412);
+      const mesh = cylinder(a, b, pipeRadius(pipe.sizeIn), color, accepted ? 1 : 0.92);
+      mesh.userData.runId = pipe.id;
+      this.root.add(mesh);
+    }
+    for (const fitting of network.fittings) {
+      const points = fitting.ports.map((item) => ports.get(item.portId)).filter((point): point is NonNullable<typeof point> => !!point);
+      if (!points.length) continue;
+      const at = points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length, z: sum.z + point.z / points.length }), { x: 0, y: 0, z: 0 });
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.15, 14, 10),
+        new THREE.MeshStandardMaterial({ color: accepted ? 0x334155 : 0x9a3412, roughness: 0.4 }),
+      );
+      mesh.position.copy(disp(at));
+      this.root.add(mesh);
+    }
+    for (const finding of findings) {
+      const at = findingPoint(network, finding.objectId);
+      if (!at) continue;
+      const mark = new THREE.Mesh(
+        new THREE.SphereGeometry(1.5, 12, 10),
+        new THREE.MeshStandardMaterial({ color: finding.severity === "warning" ? 0xd89a14 : 0xd3453a, roughness: 0.35 }),
+      );
+      mark.position.copy(disp(at));
+      this.root.add(mark);
+    }
   }
 
   private focusRuns(analysis: Analysis): Set<string> {
@@ -1036,6 +1088,31 @@ function drawRolledWye(at: Vec3, roll: BranchRoll, radius: number, color: number
     group.add(tag);
   }
   return group;
+}
+
+function pipeRadius(sizeIn: number): number {
+  const nominal = ([1.25, 1.5, 2, 3, 4] as Nominal[]).find((size) => Math.abs(size - sizeIn) < 1e-6);
+  return (nominal ? PIPE_OD[nominal] : Math.max(sizeIn, 1.25)) / 2;
+}
+
+function findingPoint(network: PortNetwork, objectId?: string): Vec3 | undefined {
+  if (!objectId) return undefined;
+  const pipe = network.pipes.find((item) => objectId === item.id || objectId.startsWith(`${item.id}/`) || objectId.includes(`${item.id}/`));
+  if (pipe) {
+    const a = network.ports.find((port) => port.id === pipe.fromPortId)?.point;
+    const b = network.ports.find((port) => port.id === pipe.toPortId)?.point;
+    if (a && b) return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+  }
+  const fitting = network.fittings.find((item) => objectId === item.id || objectId.startsWith(`${item.id}/`) || objectId.includes(item.id));
+  if (!fitting) return undefined;
+  const points = fitting.ports.map((item) => network.ports.find((port) => port.id === item.portId)?.point)
+    .filter((point): point is NonNullable<typeof point> => !!point);
+  if (!points.length) return undefined;
+  return points.reduce((sum, point) => ({
+    x: sum.x + point.x / points.length,
+    y: sum.y + point.y / points.length,
+    z: sum.z + point.z / points.length,
+  }), { x: 0, y: 0, z: 0 });
 }
 
 function cylinder(a: Vec3, b: Vec3, radius: number, color: number, opacity: number): THREE.Mesh {

@@ -11,7 +11,8 @@
     "useDefineForClassFields": true,
     "isolatedModules": true,
     "noUnusedLocals": true,
-    "noUnusedParameters": true
+    "noUnusedParameters": true,
+    "resolveJsonModule": true
   },
-  "include": ["src"]
+  "include": ["src", "findings/phase6/as-built-estimated-route.json"]
 }
