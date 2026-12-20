@@ -138,7 +138,8 @@ function insideFramedRun(site: Lane3Site, point: PortPoint): boolean {
  * main's declared terminal may leave the floor, a branch may not.
  */
 export function planJoistBayEscape(site: Lane3Site, drop: PortPoint, station: PortPoint,
-  terminal: PortPoint, sizeIn: number, laneIndex: number, clearanceIn: number): JoistEscapePlan | undefined {
+  terminal: PortPoint, sizeIn: number, laneIndex: number, clearanceIn: number,
+  allowBumpOutEndRun = false): JoistEscapePlan | undefined {
   const radius = pipeRadius(sizeIn);
   const margin = radius + Math.max(0, clearanceIn);
   const layout = joistLayout(site, margin);
@@ -164,7 +165,7 @@ export function planJoistBayEscape(site: Lane3Site, drop: PortPoint, station: Po
   pushPoint(waypoints, exitBay);
   pushPoint(waypoints, approach);
   pushPoint(waypoints, destination);
-  if (waypoints.length < 2 || waypoints.some((point) => !insideFramedRun(site, point))) return undefined;
+  if (waypoints.length < 2 || (!allowBumpOutEndRun && waypoints.some((point) => !insideFramedRun(site, point)))) return undefined;
   let horizontalIn = 0;
   for (let index = 1; index < waypoints.length; index++) {
     horizontalIn += Math.hypot(waypoints[index].x - waypoints[index - 1].x, waypoints[index].z - waypoints[index - 1].z);

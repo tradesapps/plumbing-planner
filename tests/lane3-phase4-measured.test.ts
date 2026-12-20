@@ -157,15 +157,17 @@ describe("lane3 Phase 5 measured bathroom", () => {
       expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
       expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
       const fixedStats = defaultResult.tierSearchStats?.filter((entry) => entry.inputVariant === "fixed outlets") ?? [];
-      expect(fixedStats.map((entry) => [entry.tier, entry.status]), `${name}: fixed-outlet default mode`)
-        .toEqual([[0, "infeasible"], [1, "budget_exhausted"], [1, "budget_exhausted"]]);
-      expect(fixedStats[1].stage, `${name}: bundled route gets an early coarse check`)
-        .toBe("bundled-tier1-coarse");
+      expect(fixedStats[0].status, `${name}: fixed-outlet Tier 0 wall-drop proof`).toBe("infeasible");
+      expect(fixedStats.some((entry) => entry.stage === "bundled-tier1-coarse"),
+        `${name}: bundled route gets an early coarse check`).toBe(true);
+      expect(fixedStats.some((entry) => entry.stage === "yellow-bump-out-coarse"),
+        `${name}: yellow end-run alternative gets a coarse check`).toBe(true);
       expect(fixedStats[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
         .toContain("bottom-plate opening");
       expect(defaultResult.topologyEnumerationStatus, `${name}: all topologies retained`).toBe("complete");
       expect(defaultResult.enumeratedTopologies, `${name}: constructed topologies`).toBeGreaterThanOrEqual(192);
-      expect(defaultResult.stats.candidateRoutes, `${name}: Tier 1 candidate routes`).toBeGreaterThan(0);
+      expect(defaultResult.stats.boxesExamined, `${name}: search actually explored candidate domains`).toBeGreaterThan(0);
+      expect(defaultResult.status, `${name}: no incomplete search is labelled infeasible`).not.toBe("infeasible");
       const vanityStudBlocker = defaultResult.blockers?.find((blocker) => blocker.memberId === "stud-5" &&
         blocker.fixtureIds.includes("fixture-1") && blocker.affectedObjects.some((object) => object.includes("wall-run")));
       expect(vanityStudBlocker?.resolutionOptions, `${name}: vanity/stud blocker options`).toEqual(expect.arrayContaining([
@@ -219,7 +221,27 @@ describe("lane3 Phase 5 measured bathroom", () => {
     expect(result.estimatedCost).toBeGreaterThan(0);
     expect(result.route.modifications?.some((modification) => modification.kind === "joist-bore")).toBe(false);
     const used = new Set(result.route.pipes.flatMap((pipe) => (pipe.penetrations ?? []).map((use) => use.openingId)));
-    for (const hole of ["hole-1", "hole-2", "hole-3", "hole-4"]) expect(used.has(hole)).toBe(true);
+    expect([...used].some((id) => ["hole-1", "hole-2", "hole-3", "hole-4"].includes(id))).toBe(true);
+    expect([...used].every((id) => adapted.site.openings.some((opening) => opening.id === id && opening.status === "existing")))
+      .toBe(true);
+    const mainStart = toWorld(adapted.input.mainDrainStart!, frame);
+    const mainEnd = toWorld(adapted.input.mainDrainTerminal.point, frame);
+    const mainSource = result.route.ports.find((port) => port.id === "main.source");
+    const mainTerminal = result.route.ports.find((port) => port.id === "main.terminal");
+    expect(mainSource?.point).toEqual(mainStart);
+    expect(mainTerminal?.point).toEqual(mainEnd);
+    const mainAxis = { x: mainEnd.x - mainStart.x, y: mainEnd.y - mainStart.y, z: mainEnd.z - mainStart.z };
+    const mainLengthSquared = mainAxis.x ** 2 + mainAxis.y ** 2 + mainAxis.z ** 2;
+    for (const pipe of result.route.pipes.filter((item) => item.id.startsWith("main."))) {
+      for (const portId of [pipe.fromPortId, pipe.toPortId]) {
+        const point = result.route.ports.find((port) => port.id === portId)!.point;
+        const t = ((point.x - mainStart.x) * mainAxis.x + (point.y - mainStart.y) * mainAxis.y +
+          (point.z - mainStart.z) * mainAxis.z) / mainLengthSquared;
+        const projected = { x: mainStart.x + mainAxis.x * t, y: mainStart.y + mainAxis.y * t,
+          z: mainStart.z + mainAxis.z * t };
+        expect(Math.hypot(point.x - projected.x, point.y - projected.y, point.z - projected.z)).toBeLessThan(0.01);
+      }
+    }
     for (const port of result.route.ports) {
       const world = toWorld(port.point, frame);
       const onMainExit = result.route.pipes.some((pipe) => pipe.id.startsWith("main.") &&

@@ -504,6 +504,64 @@ function checkSiteOpenings(
   const allOpenings = [...site.openings.filter((opening) => !opening || !replacedOpeningIds.has(opening.id)),
     ...(network.proposedOpenings ?? [])];
   const modifications = network.modifications ?? [];
+  const bumpOuts = modifications.filter((modification) => modification.kind === "bump-out");
+  for (const modification of bumpOuts) {
+    if (!modification.from || !modification.to || !finitePoint(modification.from) || !finitePoint(modification.to) ||
+        (["x", "y", "z"] as const).some((axis) => modification.from![axis] > modification.to![axis] + EPS) ||
+        modification.amountIn <= 0 || modification.tier !== 1) {
+      fail("bump-out geometry", "A yellow bump-out needs finite ordered bounds and a positive Tier 1 extent.", modification.id);
+      continue;
+    }
+    warn("bump-out requires field review", "The route uses a sized yellow soffit/chase envelope; verify its construction and concealed-service clearances in the field.", modification.id);
+  }
+  const floor = site.members.find((member) => member.kind === "subfloor");
+  const joists = site.members.filter((member) => member.kind === "joist");
+  if (floor && joists.length) {
+    const extents = (member: Lane3Site["members"][number]) => [
+      member.box.max.x - member.box.min.x, member.box.max.y - member.box.min.y,
+      member.box.max.z - member.box.min.z,
+    ];
+    const firstExtents = extents(joists[0]);
+    const thinIndex = firstExtents.indexOf(Math.min(...firstExtents));
+    const spacingAxis = (["x", "y", "z"] as const)[thinIndex];
+    const runAxis = spacingAxis === "x" ? "z" : "x";
+    const portById = new Map(network.ports.map((port) => [port.id, port]));
+    const floorMin = floor.box.min[runAxis];
+    const floorMax = floor.box.max[runAxis];
+    for (const pipe of network.pipes.filter((item) => !item.id.startsWith("main."))) {
+      const from = portById.get(pipe.fromPortId)?.point;
+      const to = portById.get(pipe.toPortId)?.point;
+      if (!from || !to) continue;
+      const segments: Array<[PortPoint, PortPoint]> = [];
+      const a = from[runAxis];
+      const b = to[runAxis];
+      const interpolate = (at: number): PortPoint => {
+        const t = (at - a) / (b - a);
+        return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
+          z: from.z + (to.z - from.z) * t };
+      };
+      if (a < floorMin - EPS || b < floorMin - EPS) {
+        segments.push(a < floorMin - EPS && b < floorMin - EPS ? [from, to]
+          : a < floorMin - EPS ? [from, interpolate(floorMin)] : [interpolate(floorMin), to]);
+      }
+      if (a > floorMax + EPS || b > floorMax + EPS) {
+        segments.push(a > floorMax + EPS && b > floorMax + EPS ? [from, to]
+          : a > floorMax + EPS ? [from, interpolate(floorMax)] : [interpolate(floorMax), to]);
+      }
+      if (!segments.length) continue;
+      const radius = (PIPE_OD[pipe.sizeIn as keyof typeof PIPE_OD] ?? pipe.sizeIn) / 2 + site.pipeClearanceIn;
+      for (const [start, end] of segments) {
+        const min = { x: Math.min(start.x, end.x) - radius, y: Math.min(start.y, end.y) - radius,
+          z: Math.min(start.z, end.z) - radius };
+        const max = { x: Math.max(start.x, end.x) + radius, y: Math.max(start.y, end.y) + radius,
+          z: Math.max(start.z, end.z) + radius };
+        const covered = bumpOuts.some((modification) => modification.from && modification.to &&
+          ["x", "y", "z"].every((axis) => modification.from![axis as keyof PortPoint] <= min[axis as keyof PortPoint] + EPS &&
+            modification.to![axis as keyof PortPoint] >= max[axis as keyof PortPoint] - EPS));
+        if (!covered) fail("out-of-floor route", "A non-main pipe leaves the framed floor without a containing declared bump-out envelope.", pipe.id);
+      }
+    }
+  }
   const sisters: Member[] = [];
   for (const modification of modifications) {
     if (modification?.kind !== "stud-sister") continue;
