@@ -1,4 +1,5 @@
 import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { weightSets } from "../src/cost";
 import { defaultConstraints } from "../src/job";
@@ -149,6 +150,27 @@ describe("lane3 Phase 5 measured bathroom", () => {
       Math.hypot(branchAxis.x, branchAxis.y, branchAxis.z)))) * 180 / Math.PI;
     expect(angle).toBeGreaterThan(40);
     expect(angle).toBeLessThan(50);
+  });
+
+  it("checks the saved estimated hole-chain reconstruction without moving the main", () => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, { maxTopologies: 1, maxBoxes: 1, coarseStepIn: 12 });
+    expect(adapted.status).toBe("ready");
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    const saved = JSON.parse(readFileSync("findings/phase6/hand-built-route.json", "utf8")) as { network: Parameters<typeof checkPortNetwork>[0] };
+    const network = saved.network;
+    const mainStart = network.ports.find((port) => port.id === "main.source")?.point;
+    const mainEnd = network.ports.find((port) => port.id === "main.terminal")?.point;
+    expect(mainStart).toEqual({ x: 54, y: -6, z: 72 });
+    expect(mainEnd).toEqual({ x: 54, y: -9, z: 216 });
+    expect(network.pipes.filter((pipe) => pipe.id.startsWith("arm.fixture-4.")).length).toBeGreaterThanOrEqual(8);
+    expect(network.modifications?.filter((item) => item.kind === "move-hole").map((item) => item.replacesOpeningId))
+      .toEqual(expect.arrayContaining(["hole-2", "hole-3", "hole-4"]));
+    const checked = checkPortNetwork(network, adapted.site);
+    expect(checked.status).toBe("rejected");
+    expect(checked.violations.map((finding) => finding.rule)).toEqual(expect.arrayContaining([
+      "wye branch angle", "pipe clearance", "fitting clearance", "elbow port axes",
+    ]));
+    expect(checked.unsupportedRules).toEqual([]);
   });
 
   it("surfaces the measured straight-through hole-chain bound without claiming global infeasibility", () => {

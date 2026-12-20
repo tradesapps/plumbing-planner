@@ -37,7 +37,10 @@ export interface PortNetworkSearchInput {
   exploreAfterUnresolved?: boolean;
   /** Optional read-only hook for review diagnostics; it does not affect search decisions. */
   onRejectedCandidate?: (network: PortNetwork, verification: ReturnType<typeof checkPortNetwork>,
-    context?: { tier: 0 | 1 | 2; stage: string; inputVariant?: string }) => void;
+    context?: { tier: 0 | 1 | 2; stage: string; inputVariant?: string; candidateFamily?: string }) => void;
+  /** Optional observer for all materialized networks after the independent checker runs. */
+  onCandidateEvaluated?: (network: PortNetwork, verification: ReturnType<typeof checkPortNetwork>,
+    context?: { tier: 0 | 1 | 2; stage: string; inputVariant?: string; candidateFamily?: string }) => void;
 }
 
 export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
@@ -1094,13 +1097,14 @@ export function planHoleChainParallelMainRoute(input: PortNetworkSearchInput, fi
     for (let index = 0; index < crossed.length; index++) {
       const member = crossed[index];
       const opening = holes[index][0];
-      if (Math.abs(opening.center[run] - start[run]) > 0.25 + EPS) { aligned = false; break; }
       const low = member.box.min[spacing];
       const high = member.box.max[spacing];
       const first = (lane - start[spacing]) < 0 ? high : low;
       const second = (lane - start[spacing]) < 0 ? low : high;
-      points.push({ ...opening.center, [spacing]: first });
-      points.push({ ...opening.center, [spacing]: second });
+      // Keep this candidate on the branch's selected line. Tier 1 can move an
+      // existing off-line hole to the actual member-plane crossing.
+      points.push({ ...opening.center, [run]: start[run], [spacing]: first });
+      points.push({ ...opening.center, [run]: start[run], [spacing]: second });
     }
     if (!aligned) continue;
     const laneStart: PortPoint = { ...start, [spacing]: lane };
@@ -1260,7 +1264,8 @@ function buildCandidate(
         // A vertical drop may provide grade reserve before the angled approach.
         // Try that physical slack in quarter-inch increments; never move a
         // horizontal fixture outlet or the fixed main to manufacture it.
-        const starts = [branchStart];
+        const lastWaypoint = planned && planned.length >= 2 ? planned[planned.length - 2] : branchStart;
+        const starts = [lastWaypoint];
         if (!planned?.length && needsVerticalDrop) {
           let maximumStartY = fixture.outlet === "floor"
             ? fixture.drainOutlet.y - MIN_FLOOR_DROP_IN : fixture.drainOutlet.y;
@@ -1300,7 +1305,7 @@ function buildCandidate(
       if (validApproach) {
         branchStart = validApproach.start;
         const { elbowPoint } = validApproach;
-        planned = [branchStart, elbowPoint, point];
+        planned = [...(planned?.length ? planned.slice(0, -2) : []), branchStart, elbowPoint, point];
         branchRoutes.set(id, planned);
         approach = elbowPoint;
         segments = planned;
@@ -2683,6 +2688,13 @@ function proveCandidateBoxImpossible(box: RangeBox, topology: SearchTopology, in
 }
 
 /** Search the ordered trunk candidate family; the final oracle is the independent port checker. */
+/** The exact full-network materializer used by the search's hole-chain family. */
+export function materializeHoleChainCandidate(input: PortNetworkSearchInput, topology: CandidateData,
+  box: RangeBox): PortNetwork | null {
+  const candidate = buildCandidate(input, topology, box, { holeChainParallelMain: true });
+  return candidate ? attachExistingOpenings(worldNetwork(candidate, input.frame), input.site) : null;
+}
+
 function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSearchResult {
   const enumeration = enumerateSharedSegmentTopologies(input.fixtures, input.maxTopologies);
   const stationTolerance = input.stationToleranceIn ?? input.coarseStepIn / 2;
@@ -2796,6 +2808,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
   let checkerCandidatesRejected = 0;
   let directOrParallelApproachCandidates = 0;
   const rejectedCandidatesByRule = new Map<string, number>();
+  const candidateFamilies = new WeakMap<PortNetwork, string>();
   let activeTier: 0 | 1 | 2 = 0;
   let activeStage = "default";
   const materializeCandidate = (box: RangeBox, topology: SearchTopology): PortNetwork | null => {
@@ -2805,6 +2818,9 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
   };
   const verify = (network: PortNetwork) => {
       const checked = checkPortNetwork(network, input.site);
+      const context = { tier: activeTier, stage: activeStage,
+        candidateFamily: candidateFamilies.get(network) ?? "unclassified" };
+      input.onCandidateEvaluated?.(network, checked, context);
       const wetAirPath = checked.needsReview.filter((finding) => finding.rule === "wet-vent air path");
       for (const finding of [...checked.violations, ...wetAirPath]) addBlocker(finding.rule, finding.objectId);
       for (const unsupported of checked.unsupportedRules) addBlocker("unsupported rule", unsupported);
@@ -2823,7 +2839,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         checkerCandidatesRejected++;
         for (const rule of rejectionRules) rejectedCandidatesByRule.set(rule,
           (rejectedCandidatesByRule.get(rule) ?? 0) + 1);
-        input.onRejectedCandidate?.(network, checked, { tier: activeTier, stage: activeStage });
+        input.onRejectedCandidate?.(network, checked, context);
       }
       const angleFindings = checked.violations.filter((finding) => finding.rule === "wye branch angle");
       if (angleFindings.length) {
@@ -2898,15 +2914,20 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         const built = buildCandidate(input, data, box, { escapeJoists: true });
         return built ? attachExistingOpenings(worldNetwork(built, input.frame), input.site) : null;
       })() : null;
-      const includeHoleChainFamily = stage === undefined || stage === "bundled-tier1-coarse" || stage === "bundled-tier1";
-      const holeChainRoute = data && includeHoleChainFamily ? (() => {
-        const built = buildCandidate(input, data, box, { holeChainParallelMain: true });
-        return built ? attachExistingOpenings(worldNetwork(built, input.frame), input.site) : null;
+      const holeChainRoute = data ? (() => {
+        return materializeHoleChainCandidate(input, data, box);
       })() : null;
-      const bases = [straight, escaped, holeChainRoute].filter((item): item is PortNetwork => item !== null);
+      const bases = [
+        ...(straight ? [{ network: straight, family: "straight" }] : []),
+        ...(escaped ? [{ network: escaped, family: "joist-escape" }] : []),
+        ...(holeChainRoute ? [{ network: holeChainRoute, family: "hole-chain-parallel-main" }] : []),
+      ];
       if (!bases.length) return [];
-      const geometries = bases.flatMap((geometry) => [geometry,
-        ...holeThreadingVariants(geometry, input.site, !!input.mainDrainStart)]);
+      const geometries = bases.flatMap(({ network, family }) => [network,
+        ...holeThreadingVariants(network, input.site, !!input.mainDrainStart)].map((candidate) => {
+        candidateFamilies.set(candidate, family);
+        return candidate;
+      }));
       if (tier === 0) return geometries;
       if (tier === 1 && stage === "single-change" &&
           geometries.some((geometry) => geometry.modifications?.some((modification) =>
@@ -2916,13 +2937,20 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
           const bundle = bundleTier1Openings(geometry, input.site, weights);
           if (!bundle) return [];
           bundleOpeningCount = Math.max(bundleOpeningCount, bundle.modifications?.length ?? 0);
+          candidateFamilies.set(bundle, candidateFamilies.get(geometry) ?? "unclassified");
           return [bundle];
         });
       }
       if (tier === 1 && stage === "two-change") {
-        return geometries.flatMap((geometry) => twoModificationVariants(geometry, input.site, weights));
+        return geometries.flatMap((geometry) => twoModificationVariants(geometry, input.site, weights).map((candidate) => {
+          candidateFamilies.set(candidate, candidateFamilies.get(geometry) ?? "unclassified");
+          return candidate;
+        }));
       }
-      return geometries.flatMap((geometry) => proposedOpeningVariants(geometry, input.site, tier, weights));
+      return geometries.flatMap((geometry) => proposedOpeningVariants(geometry, input.site, tier, weights).map((candidate) => {
+        candidateFamilies.set(candidate, candidateFamilies.get(geometry) ?? "unclassified");
+        return candidate;
+      }));
     },
       verify,
     }));
@@ -3093,6 +3121,9 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     ({ label: variantLabel, result: searchPortNetworksFixed({ ...candidateInput,
       ...(input.onRejectedCandidate ? { onRejectedCandidate: (network, checked, context) =>
         input.onRejectedCandidate?.(network, checked, { ...(context ?? { tier: 0 as const, stage: "default" }),
+          inputVariant: variantLabel }) } : {}),
+      ...(input.onCandidateEvaluated ? { onCandidateEvaluated: (network, checked, context) =>
+        input.onCandidateEvaluated?.(network, checked, { ...(context ?? { tier: 0 as const, stage: "default" }),
           inputVariant: variantLabel }) } : {}) }) }));
   const stats = results.reduce((sum, { result }) => ({
     boxesExamined: sum.boxesExamined + result.stats.boxesExamined,
