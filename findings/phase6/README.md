@@ -21,19 +21,25 @@ The side view marks the shower pipe’s actual crossing of the hole-2 joist plan
 
 `new-family-best-top.svg` and `new-family-best-side.svg` show new-family candidate 1835, a separate visual diagnostic. The `hole-chain-parallel-main` family generated 820 rejected candidates under this run’s cap: 36 fixed-outlet bundled Tier 1 coarse, 640 fixed-outlet single-change, and 72 for each of the two shifted-vanity variants (36 bundled plus 36 single-change). Candidate 1835 came from this family and is not an as-built route.
 
-## As-built photo evidence and limits
+## Estimated as-built trial
 
-The shared dry-fit image is a portrait top-down view of a loose DWV assembly. It shows a floor-drain fitting with several connected branches and a larger run continuing away. It has no scale, labels, framing reference, or visible elevations. It supports a qualitative topology discussion only. It does not establish which open connection belongs to the shower, washer, lavatory, or toilet, nor fitting centers, pipe sizes at every branch, exact slopes, or where the assembly ties into the fixed main.
+`as-built-estimated-route.json` is an independent, photo-inspired network made from the measured fixture outlets, fixed main, and 16-inch framing. Its shower branch runs beside the main and jogs into an angled wye later; it does not use the hole-2/3/4 chain. It includes the low wall drain routes and a 2-inch toilet air branch. Every invented coordinate is marked in the JSON `estimates` section and described in `as-built-evidence.md`. It does not reuse candidate 1835 geometry.
 
-Therefore `hand-built-route.json` is explicitly **not** the installation reconstruction: it is candidate 1835 retained for a reproducible checker diagnostic. We cannot honestly pass a separate as-built `PortNetwork` to the checker from the available evidence. To create that network, the missing inputs are:
+The direct checker report is `as-built-estimated-route-report.json`. It returns **rejected** with 71 violations, 0 `needsReview`, and 0 unsupported rules:
 
-- an annotated photo identifying every fixture branch and the direction of flow, plus which fitting/open end is the shower;
-- a scale reference or measured center-to-center distances for the visible fittings and pipe segments;
-- elevations (or measured slopes and horizontal run lengths) for each drain segment and the toilet’s 2-inch air branch;
-- the x/y/z location of each fitting center and the transition into the fixed main `(54,-6,72)` to `(54,-9,216)`;
-- confirmation of the installed sizes and fitting types (wye/combo, 45, 22.5, and any closet bend) along each branch.
+| Finding group | Count | Classification |
+| --- | ---: | --- |
+| pipe clearance | 23 | Possible physical pipe-to-pipe conflicts in the estimated layout |
+| fitting clearance | 18 | Possible fitting/pipe envelope conflicts in the estimated layout |
+| framing collision | 25 | Possible framing conflicts; several are wall runs with no declared bore centers |
+| framing clearance | 5 | Possible close framing clearances in estimated routes |
+| direct port/axis/wye/grade/vent validation findings | 0 | No network-writing defects of these kinds in this trial |
 
-No missing location is filled from candidate 1835. The existing direct checker report below applies only to that generated candidate.
+There are no `out-of-floor route`, minimum-grade, port-axis, wye-angle, or dry-vent-rise findings. The pipe/fitting and framing findings are not confirmed defects in the actual bathroom: the route is estimated, and the wall photo shows low pipe runs through studs while the precise bore positions and diameters are not available. The checker is evaluating the supplied geometry as written; it does not infer hidden stud holes or exact local reframe dimensions.
+
+The remaining model uncertainty is concrete: exact junction/fitting centers, the shower trap and jog positions, wall drain/stud bore coordinates and sizes, local vanity opening/header/cripple geometry, and vent takeoff/header heights. The two photos do not identify every open branch by fixture. See `as-built-evidence.md` for the complete list.
+
+`hand-built-route.json` remains a different artifact: it is router-generated candidate 1835 retained as a reproducible checker diagnostic, not the as-built trial. Its checker findings must not be attributed to the installation.
 
 ## Direct checker result for candidate 1835
 

@@ -67,13 +67,20 @@ export async function drawNetworkViews(network: PortNetwork, site: Lane3Site, fi
       const [fx,fy] = project(modification.from); const [tx,ty] = project(modification.to);
       parts.push(`<circle cx="${fx}" cy="${fy}" r="5" fill="none" stroke="#555" stroke-dasharray="3 2"/><circle cx="${tx}" cy="${ty}" r="6" fill="#f0bd27" stroke="#8a6100"/><path d="M ${fx} ${fy} L ${tx} ${ty}" stroke="#8a6100" stroke-width="2"/>`);
     }
+    let showerPipeLabelDrawn = false;
     for (const pipe of network.pipes) {
       const a = network.ports.find((port) => port.id === pipe.fromPortId)?.point;
       const b = network.ports.find((port) => port.id === pipe.toPortId)?.point;
       if (!a || !b) continue;
       const color = pipe.id.includes("fixture-4") ? "#e66a00" : pipe.id.startsWith("main.") ? "#135eab" : "#4a8878";
       parts.push(line(a,b,project,color,pipe.id.includes("fixture-4") ? 4 : pipe.id.startsWith("main.") ? 5 : 2));
-      if (pipe.id.includes("fixture-4")) { const [x,y] = project(a); parts.push(`<text x="${x+4}" y="${y-5}" font-family="sans-serif" font-size="11" fill="#a74700">${esc(pipe.id)}</text>`); }
+      if (pipe.id.includes("fixture-4")) {
+        if (kind === "top" || !showerPipeLabelDrawn) {
+          const [x,y] = project(a);
+          parts.push(`<text x="${x+4}" y="${y-5}" font-family="sans-serif" font-size="11" fill="#a74700">${esc(pipe.id)}</text>`);
+        }
+        if (kind === "side") showerPipeLabelDrawn = true;
+      }
     }
     findings.forEach((finding) => {
       const p = markerPoint(network,site,finding.objectId); if (!p) return;

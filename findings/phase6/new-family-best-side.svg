@@ -34,23 +34,14 @@
 <line x1="737.6058631921825" y1="707.5851885506588" x2="737.6058631921825" y2="735.5316189155975" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
 <text x="741.6058631921825" y="702.5851885506588" font-family="sans-serif" font-size="11" fill="#a74700">drop.fixture-4</text>
 <line x1="737.6058631921825" y1="735.5316189155975" x2="708.8110749185668" y2="736.1269922307573" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="741.6058631921825" y="730.5316189155975" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.1</text>
 <line x1="708.8110749185668" y1="736.1269922307573" x2="698.6482084690554" y2="736.337123989049" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="712.8110749185668" y="731.1269922307573" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.2</text>
 <line x1="698.6482084690554" y1="736.337123989049" x2="600.4071661237786" y2="738.3683976525354" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="702.6482084690554" y="731.337123989049" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.3</text>
 <line x1="600.4071661237786" y1="738.3683976525354" x2="590.2442996742672" y2="738.578529410827" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="604.4071661237786" y="733.3683976525354" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.4</text>
 <line x1="590.2442996742672" y1="738.578529410827" x2="492.00325732899023" y2="740.6098030743133" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="594.2442996742672" y="733.578529410827" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.5</text>
 <line x1="492.00325732899023" y1="740.6098030743133" x2="481.84039087947883" y2="740.819934832605" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="496.00325732899023" y="735.6098030743133" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.6</text>
 <line x1="481.84039087947883" y1="740.819934832605" x2="431.4495114006515" y2="741.8618381341346" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="485.84039087947883" y="735.819934832605" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.7</text>
 <line x1="431.4495114006515" y1="741.8618381341346" x2="431.4495114006515" y2="751.5016325457657" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="435.4495114006515" y="736.8618381341346" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.8</text>
 <line x1="431.4495114006515" y1="751.5016325457657" x2="453.0456026058632" y2="752.1331213084961" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="435.4495114006515" y="746.5016325457657" font-family="sans-serif" font-size="11" fill="#a74700">arm.fixture-4.9</text>
 <line x1="249.78827361563518" y1="546.2039981826442" x2="178.64820846905536" y2="547.6749204906861" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="178.64820846905536" y1="547.6749204906861" x2="178.64820846905536" y2="737.0971040503882" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="178.64820846905536" y1="737.0971040503882" x2="453.0456026058632" y2="753.8141753748296" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
@@ -58,7 +49,6 @@
 <line x1="453.0456026058632" y1="748.7710131758291" x2="453.0456026058632" y2="750.4520672421627" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
 <line x1="453.0456026058632" y1="750.4520672421627" x2="453.0456026058632" y2="752.1331213084961" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
 <line x1="453.0456026058632" y1="752.1331213084961" x2="453.0456026058632" y2="753.8141753748296" stroke="#e66a00" stroke-width="4" stroke-linecap="round"/>
-<text x="457.0456026058632" y="747.1331213084961" font-family="sans-serif" font-size="11" fill="#a74700">main.fixture-4.downstream</text>
 <line x1="453.0456026058632" y1="753.8141753748296" x2="453.0456026058632" y2="768.1031349386642" stroke="#135eab" stroke-width="5" stroke-linecap="round"/>
 <line x1="453.0456026058632" y1="739.9367238376495" x2="453.0456026058632" y2="423.48705134029984" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>
 <line x1="505.97719869706845" y1="545.3634711494775" x2="505.97719869706845" y2="423.48705134029984" stroke="#4a8878" stroke-width="2" stroke-linecap="round"/>

@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import bathroom from "../tests/fixtures/thomas-bathroom-2026-12-08.json";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
+import type { Lane3Site } from "../src/lane3/site";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
 import { drawNetworkViews } from "./lane3-svg";
 
@@ -9,12 +10,15 @@ const file = process.argv[2];
 if (!file) throw new Error("Usage: npx vite-node scripts/check-lane3-network.mts <network.json> [output-prefix]");
 const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, { maxTopologies: 1, maxBoxes: 1, coarseStepIn: 12 });
 if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
-const parsed = JSON.parse(await readFile(file, "utf8")) as PortNetwork | { network: PortNetwork; coordinateNotes?: string[]; title?: string };
+const parsed = JSON.parse(await readFile(file, "utf8")) as PortNetwork | {
+  network: PortNetwork; coordinateNotes?: string[]; title?: string; siteOverride?: Lane3Site;
+};
 const wrapped = "network" in parsed;
 const network = (wrapped ? parsed.network : parsed) as PortNetwork;
 const notes = wrapped ? parsed.coordinateNotes ?? [] : [];
 const title = wrapped ? parsed.title ?? file : file;
-const checked = checkPortNetwork(network, adapted.site);
+const site = wrapped && parsed.siteOverride ? parsed.siteOverride : adapted.site;
+const checked = checkPortNetwork(network, site);
 const report = {
   input: file,
   title,
@@ -31,7 +35,7 @@ const report = {
 console.log(JSON.stringify(report, null, 2));
 const prefix = process.argv[3] ?? "findings/phase6/hand-built-route";
 await mkdir(prefix.slice(0, Math.max(0, prefix.lastIndexOf("/"))) || ".", { recursive: true });
-await drawNetworkViews(network, adapted.site,
+await drawNetworkViews(network, site,
   [...checked.violations, ...checked.needsReview, ...checked.warnings], prefix,
   `${title} — ${checked.status}`,
   `Estimated coordinates are noted in the JSON sidecar. Violations: ${checked.violations.length}; review: ${checked.needsReview.length}; unsupported: ${checked.unsupportedRules.length}.`);
