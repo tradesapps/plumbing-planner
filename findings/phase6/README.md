@@ -35,25 +35,27 @@ The sidecar framing report is `as-built-estimated-route-report.json`; the baseli
 
 | Framing used | Status | Violations | Needs review | Unsupported | Warnings |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Estimated medicine-cabinet framing | rejected | 44 | 0 | 0 | 16 |
-| Baseline measured JobInput framing | rejected | 47 | 0 | 0 | 14 |
+| Estimated medicine-cabinet framing | rejected | 33 | 0 | 0 | 18 |
+| Baseline measured JobInput framing | rejected | 36 | 0 | 0 | 16 |
 
-For the sidecar framing, the current 44 violations split into:
+For the estimated medicine-cabinet sidecar, the current 33 violations split into:
 
 | Finding | Count | Interpretation |
 | --- | ---: | --- |
-| pipe clearance | 14 | Network-writing defects: non-connected pipes collide in the estimated geometry |
-| fitting clearance | 5 | Network-writing defects: estimated fitting envelopes collide with non-connected pipes |
-| framing collision | 18 | 16 are estimated joist/subfloor crossings; 2 are vent-lateral/stud crossings with no declared bore |
-| framing clearance | 7 | Possible close clearances in estimated wall/floor routes |
+| pipe clearance | 12 | Possible physical conflicts between non-connected pipes in the guessed underfloor layout |
+| fitting clearance | 7 | Possible physical conflicts between guessed fitting envelopes and non-connected pipes |
+| framing collision | 6 | Four shower/joist crossings and two schematic vent-lateral/stud crossings |
+| framing clearance | 8 | Close clearances in the estimated wall/floor geometry |
 
-The 19 pipe/fitting clearance violations are defects of the authored estimate as written. Two more writing defects are the vent lateral pipes that cross stud framing without declared bores. The floor-outlet pipes and the two estimated wall-drop routes do now declare the openings they use.
+The 19 pipe/fitting clearance findings are overlaps in guessed geometry, not missing declarations. The washer and lavatory now have separate drops and separate underfloor runs; those two runs no longer collide with each other. The remaining 12 pipe findings are the lavatory's long underfloor segment against four main segments and several toilet branch segments, plus one washer/lavatory approach overlap. The seven fitting findings are the same guessed lavatory path near toilet/shower wyes and branch elbows. The checker reports each exact pair and measured clearance in the report JSON. These are possible physical conflicts of the estimate, not network-writing defects. The existing floor-outlet drops, wall drops, plate bores, and both dry-rise subfloor penetrations are declared in the network.
 
-The remaining 16 framing-collision findings are joist/subfloor crossings in this estimated geometry. The shower branch crosses joist-6 at about y=-3.536 in, z=46.07 in, joist-5 near y=-4.85 in, z=78.06 in, and joist-4 near y=-6.85 in, z=115 in. These are away from the z=30 existing holes and would be physical conflicts for this route if the positions are right; new joist bores are denied. The 7 framing-clearance findings are possible close clearances in the estimated wall/floor routes. The baseline run adds two stud-5 hits on the vanity outlet path and opening-reference/sister-geometry findings because the estimated cabinet framing is absent there.
+The four shower joist crossings are at joist-6 near (y=-3.54, z=46.07), joist-5 near (y=-4.85, z=78.06), and joist-4 near y=-6.85 in around z=115; the current bent route yields two findings at joist-4. They are away from the existing z=30 holes and remain possible real conflicts for this estimate. The other two framing collisions are the diagonal `vent-lateral.fixture-3` at `stud-3` and `vent-lateral.fixture-1` at the estimated vanity opening. Those long diagonal laterals are schematic placeholders for an unknown in-wall header route. They are not claimed to be installed bores, so no penetration is declared for them; their route must be replaced with measured header geometry. The eight close-clearance findings are around the estimated washer/lavatory wall drops, subfloor path, and the estimated vanity opening. The baseline run adds two stud-5 hits on the vanity outlet path plus sister/opening-reference findings because it does not include the estimated cabinet framing.
 
-This rerun has eight steep-horizontal-drain amber warnings (the previous draft had nine; separating the low wall routes removed one). The other sidecar warnings are eight priced physical-modification notices for proposed bores/sistering. There is no checker finding that establishes a rule disagreement with the built job; the remaining disagreements are geometric modeling assumptions, chiefly the guessed vent-header route and unmeasured openings. No minimum-grade, port-axis, wye-angle, dry-vent-rise, out-of-floor, `needsReview`, or unsupported finding remains. The estimated network still fails the independent checker; this is not a route pass or an infeasibility proof.
+The sidecar run has eight steep-horizontal-drain amber warnings and ten priced physical-modification notices: two stud-sister openings, two wall-drop subfloor bores, two plate bores, and two dry-rise subfloor openings (the sister openings are counted individually). The baseline run has eight physical-modification notices because it lacks the estimated vanity sister. There is no checker finding that establishes a code-rule disagreement with the built job. The vent header, underfloor routing, and openings remain modeling assumptions. No minimum-grade, port-axis, wye-angle, dry-vent-rise, out-of-floor, `needsReview`, or unsupported finding remains. The estimated network still fails the independent checker; this is not a route pass or an infeasibility proof.
 
-The side and top drawings use two finding columns sized to fit the list. The side view marks the shower crossing of the hole-2 joist plane at y=-3.536 in, z=46.07 in. It no longer displays the unrelated straight-through-hole-chain bound.
+This artifact has no yellow change modeled. The shower crossings remain in the estimate, and the route still has no verified clearance solution. The reports do not show that a soffit, wall bump-out, reinforced oversized hole, or other field change would fix the installation; that needs a separate sized proposal and checker run.
+
+The side and top drawings use two finding columns sized to fit the list. The side view marks the shower crossing of the hole-2 joist plane at y=-3.536 in, z=46.07 in. The top view uses the orange shower route and legend without adding overlapping duplicate pipe labels. It no longer displays the unrelated straight-through-hole-chain bound.
 
 `hand-built-route.json` remains a different artifact: it is router-generated candidate 1835 retained as a reproducible checker diagnostic, not the as-built trial. Its checker findings must not be attributed to the installation.
 

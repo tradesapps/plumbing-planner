@@ -103,14 +103,19 @@ const branchAxis=unit({x:branchHorizontal,y:1/48,z:-branchHorizontal});
 // Estimated layout is based on the photo's qualitative topology: a side run parallels the main, then angles into it later.
 const stations=[
   {fixtureId:"fixture-2",z:90,riserY:51},
-  {fixtureId:"fixture-4",z:120,riserY:56},
-  {fixtureId:"fixture-3",z:128,riserY:61},
+  {fixtureId:"fixture-4",z:110,riserY:56},
+  {fixtureId:"fixture-3",z:125,riserY:61},
   {fixtureId:"fixture-1",z:140,riserY:66},
 ];
 const mainStart={x:54,y:-6,z:72}; const mainEnd={x:54,y:-9,z:216};
 const mainPoint=(z:number):PortPoint=>({x:54,y:-6-(z-72)/48,z});
-const branchApproach=(center:PortPoint):PortPoint=>plus(center,scale(branchAxis,18));
-const wyes=stations.map(s=>{const c=mainPoint(s.z);return {...s,center:c,...addWye(`wye.${s.fixtureId}`,c,tangent,branchAxis)}});
+const wallBranchAxis=unit({x:-branchHorizontal,y:1/48,z:-branchHorizontal});
+const branchApproach=(center:PortPoint,axis:PortPoint=branchAxis,distance=18):PortPoint=>plus(center,scale(axis,distance));
+const wyes=stations.map(s=>{
+  const c=mainPoint(s.z);
+  const axis=s.fixtureId==="fixture-1"||s.fixtureId==="fixture-2"||s.fixtureId==="fixture-3"?wallBranchAxis:branchAxis;
+  return {...s,center:c,axis,...addWye(`wye.${s.fixtureId}`,c,tangent,axis)};
+});
 const mainSource=port("main.source","main.source","drain",mainStart,tangent);
 let previous=mainSource; let previousPoint=mainStart;
 for(const wye of wyes) {
@@ -123,11 +128,11 @@ const finalMain=addPipe("main.segment.outlet",previousPoint,mainEnd,3,"drain");
 connect(previous,finalMain.fromPortId); connect(finalMain.toPortId,mainTerminal);
 
 const routeDefinitions:Record<string,{points:PortPoint[];takeoff:number}>={
-  "fixture-2":{points:[{x:54,y:0,z:16},{x:54,y:-3,z:16},{x:60,y:-4,z:45},branchApproach(wyes[0].center),wyes[0].branchPoint],takeoff:2},
+  "fixture-2":{points:[{x:54,y:0,z:16},{x:54,y:-3,z:16},{x:54,y:-3.5,z:16},{x:54,y:-4,z:16},{x:48,y:-4.125,z:16},{x:48,y:-4.5,z:34},{x:48,y:-5.2917,z:72},branchApproach(wyes[0].center,wallBranchAxis,6),wyes[0].branchPoint],takeoff:5},
   "fixture-4":{points:[{x:96,y:0,z:30},{x:96,y:-3,z:30},{x:82,y:-4.5,z:75},{x:66,y:-5.3,z:82},
-    {x:66,y:-5.52,z:92},{x:66,y:-5.71,z:101},branchApproach(wyes[1].center),wyes[1].branchPoint],takeoff:4},
-  "fixture-3":{points:[{x:24,y:24,z:1.75},{x:24,y:12,z:1.75},{x:34,y:11.375,z:1.75},{x:38,y:11.125,z:1.75},{x:40,y:11,z:1.75},{x:40,y:-2,z:1.75},{x:60,y:-4.5,z:82},branchApproach(wyes[2].center),wyes[2].branchPoint],takeoff:2},
-  "fixture-1":{points:[{x:64,y:24,z:1.75},{x:64,y:7.5,z:1.75},{x:60,y:7.4,z:1.75},{x:58,y:7.35,z:1.75},{x:50,y:7.15,z:1.75},{x:50,y:-2,z:1.75},{x:60,y:-4.5,z:94},branchApproach(wyes[3].center),wyes[3].branchPoint],takeoff:2},
+    {x:66,y:-5.52,z:92},{x:66,y:-5.71,z:101},branchApproach(wyes[1].center,branchAxis,6),wyes[1].branchPoint],takeoff:4},
+  "fixture-3":{points:[{x:24,y:24,z:1.75},{x:24,y:12,z:1.75},{x:34,y:11.375,z:1.75},{x:38,y:11.125,z:1.75},{x:45,y:10.6875,z:1.75},{x:45,y:-2,z:1.75},{x:45,y:-5.2,z:112},branchApproach(wyes[2].center,wyes[2].axis,6),wyes[2].branchPoint],takeoff:2},
+  "fixture-1":{points:[{x:64,y:24,z:1.75},{x:64,y:7.5,z:1.75},{x:60,y:7.4,z:1.75},{x:58,y:7.35,z:1.75},{x:52,y:7.2,z:1.75},{x:52,y:-2,z:1.75},{x:52,y:-5.9,z:128},branchApproach(wyes[3].center,wyes[3].axis,6),wyes[3].branchPoint],takeoff:2},
 };
 const routeInfo=new Map<string,{airPortId:string;ventPoint:PortPoint;ventSizeIn:number}>();
 for(const station of wyes) {
@@ -226,11 +231,13 @@ declarePipeUse("drain.fixture-2.segment-1","subfloor","floor-outlet-fixture-2");
 declarePipeUse("drain.fixture-4.segment-1","subfloor","floor-outlet-fixture-4");
 proposeSisterBore("drain.fixture-3.segment-2","stud-3",-1,{x:32,y:11.5,z:1.75});
 proposeSisterBore("drain.fixture-1.segment-4","estimated-vanity-opening-left",-1,{x:56,y:7.3,z:1.75});
-for(const [fixtureId,x] of [["fixture-3",40],["fixture-1",50]] as const) {
+for(const [fixtureId,x] of [["fixture-3",45],["fixture-1",52]] as const) {
   const dropId=`drop.${fixtureId}`;
   proposeSimpleBore(dropId,"subfloor",{x,y:-0.375,z:1.75},"subfloor-bore");
   proposeSimpleBore(dropId,"plate-bottom",{x,y:0.75,z:1.75},"plate-bore");
 }
+proposeSimpleBore("dry-rise.fixture-2","subfloor",{x:48,y:-0.375,z:34},"subfloor-bore");
+proposeSimpleBore("dry-rise.fixture-4","subfloor",{x:66,y:-0.375,z:92},"subfloor-bore");
 
 const network:PortNetwork={ports:[...points.values()],pipes,fittings,connections,fixtures,
   terminals:{drainPortId:mainTerminal,airPortId:stackTerminal},proposedOpenings,modifications};
@@ -242,6 +249,8 @@ const estimates={
   ventTakeoffs:stations.map(s=>{const p=routeDefinitions[s.fixtureId].points[routeDefinitions[s.fixtureId].takeoff];
     return {estimate:"estimated takeoff position on the drain route; vent port is 0.25 in above drain centerline",fixture:s.fixtureId,
       drainTakeoff:p,airPort:{x:p.x,y:p.y+0.25,z:p.z},riseTop:{x:p.x,y:s.riserY,z:p.z}};}),
+  ventLaterals:stations.map(s=>({estimate:"schematic placeholder only; no installed path or framing bore is asserted",fixture:s.fixtureId,
+    from:routeInfo.get(s.fixtureId)!.ventPoint,to:stackPoint(s.riserY)})),
   stackTerminal:{estimate:"project input, transformed to world coordinates",point:stackTerminalPoint},
   vanityReframe:[{estimate:"estimated local cabinet opening framing, not surveyed",studId:"estimated-vanity-opening-left",centerXIn:56},
     {estimate:"estimated local cabinet opening framing, not surveyed",studId:"estimated-vanity-opening-right",centerXIn:72}],
@@ -257,7 +266,8 @@ const document={
     "The fixed main is exactly (54,-6,72) to (54,-9,216); it is not estimated or moved.",
     "The dry-fit top view suggests a branch assembly that runs beside the main then jogs into it; all new junction stations and fitting centers are estimates.",
     "The framing photo plus Thomas's confirmation establish 16-in O.C. studs and joists. Thomas clarified that the wall was changed for a recessed medicine cabinet above the vanity, so no stud is centered on the vanity. The local estimated framing uses studs at x=56 and x=72 around the opening, replacing the modeled stud at x=64; the local positions and opening width are not measured.",
-    "The wall view shows low horizontal drain runs through studs. This trial explicitly declares priced proposed stud-sister bores, bottom-plate bores, and wall-drop subfloor bores where its authored route crosses those members. Their centers and prices are estimates, not confirmed as-built work; exact installed bore and reinforcement details are unknown.",
+    "The wall view shows low horizontal drain runs through studs. This trial declares priced proposed stud-sister bores, bottom-plate bores, wall-drop subfloor bores, and dry-rise subfloor bores where its authored route crosses those members. Their centers and prices are estimates, not confirmed as-built work; exact installed bore and reinforcement details are unknown.",
+    "The diagonal vent-lateral pipes are schematic placeholders connecting estimated takeoffs to estimated stack tees. They do not assert that the installed vents crossed the marked studs without bores; the real in-wall header route is unknown and needs measurement.",
     "The toilet air branch is 2 in. Lavatory, shower, and washer air branches are 1.5 in per the measured input and Thomas's clarification.",
     "The shower includes an estimated P-trap. The route is a review hypothesis, not a claim that the pictured fittings map to these fixture IDs or coordinates."
   ],
