@@ -290,13 +290,24 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
       if (leftRoot !== rightRoot) fittingParent.set(leftRoot, rightRoot);
     }
   }
+  // All fitting unions are complete. Reuse the endpoint sets for this
+  // network only. The earlier union pass must always read live roots.
+  const endpointCache = new Map<string, Set<string>>();
+  const endpointFits = (portId: string) => {
+    let result = endpointCache.get(portId);
+    if (!result) {
+      result = fittingAssembliesAtPipeEndpoint(portId);
+      endpointCache.set(portId, result);
+    }
+    return result;
+  };
   const relatedPort = (a: string, b: string): boolean => {
     if (!ports.has(a) || !ports.has(b)) return false;
     if (directlyConnected(a, b)) return true;
     const leftFit = portFit.get(a);
     const rightFit = portFit.get(b);
     if (leftFit && rightFit && fittingRoot(leftFit) === fittingRoot(rightFit)) return true;
-    return [...fittingAssembliesAtPipeEndpoint(a)].some((fitId) => fittingAssembliesAtPipeEndpoint(b).has(fitId));
+    return [...endpointFits(a)].some((fitId) => endpointFits(b).has(fitId));
   };
   // pipeClearanceIn is the configured gap to framing members. The pipe/fitting
   // rule rejects physical outside-diameter overlap; it does not invent an
@@ -356,9 +367,8 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
       const bTo = ports.get(b.toPortId)?.point;
       if (!bFrom || !bTo) continue;
       const closest = segmentSegmentDistance(aFrom, aTo, bFrom, bTo);
-      if (joinedAtClosestPoint(a, b, closest)) continue;
       const clearance = closest.distance - aRadius - pipeOutsideDiameter(b.sizeIn) / 2;
-      if (clearance < requiredGap - EPS) {
+      if (clearance < requiredGap - EPS && !joinedAtClosestPoint(a, b, closest)) {
         fail("pipe clearance", "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
           `${a.id}/${b.id}`, clearance, requiredGap);
       }
@@ -375,6 +385,8 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
   const fittingRadius = (fitting: NetworkFitting): number => Math.max(0, ...network.pipes
     .filter((pipe) => endpoints(pipe).some((id) => fitting.ports.some((entry) => relatedPort(id, entry.portId))))
     .map((pipe) => hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) / 2));
+  // A fitting's radius is invariant across the pairwise clearance checks.
+  const radii = new Map(network.fittings.map((fit) => [fit, fittingRadius(fit)]));
   const fittingPipeJoints = new Set<string>();
   const fittingPairKey = (left: string, right: string) => [left, right].sort().join("\u0000");
   for (const pipe of network.pipes) {
@@ -388,7 +400,7 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
   for (const fitting of network.fittings) {
     const center = fittingCenter(fitting);
     if (!center) continue;
-    const radius = fittingRadius(fitting);
+    const radius = radii.get(fitting)!;
     for (const pipe of network.pipes) {
       const from = ports.get(pipe.fromPortId)?.point;
       const to = ports.get(pipe.toPortId)?.point;
@@ -423,7 +435,7 @@ function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, N
       const bCenter = fittingCenter(b);
       if (!bCenter) continue;
       const clearance = length({ x: aCenter.x - bCenter.x, y: aCenter.y - bCenter.y, z: aCenter.z - bCenter.z }) -
-        fittingRadius(a) - fittingRadius(b);
+        radii.get(a)! - radii.get(b)!;
       if (clearance < requiredGap - EPS) {
         fail("fitting clearance", "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
           `${a.id}/${b.id}`, clearance, requiredGap);

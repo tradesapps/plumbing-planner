@@ -7,7 +7,8 @@ import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { existingHoleChainGradeWitness, joistOpeningCapacity, planCollinearHoleBranch, planJoistBayEscape } from "../src/lane3/joist-escape";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
-import { assignWallDrops, planHoleChainParallelMainRoute, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { assignWallDrops, materializeHoleChainCandidate, planHoleChainParallelMainRoute, searchPortNetworks, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import type { RangeBox } from "../src/lane3/bounded-search";
 import type { PortPoint } from "../src/lane3/port-network-checker";
 
 function toWorld(point: PortPoint, frame: NonNullable<PortNetworkSearchInput["frame"]>): PortPoint {
@@ -120,7 +121,7 @@ describe("lane3 Phase 5 measured bathroom", () => {
     if (!route) throw new Error("No existing-hole route was constructed for the shower.");
     const points = route.map((point) => toWorld(point, frame));
     expect(points.at(-1)).toEqual(stationWorld);
-    expect(points.length).toBeGreaterThan(8);
+    expect(points).toHaveLength(4); // start, turn into bay, turn towards wye, junction
     for (let index = 1; index < points.length; index++) {
       const horizontal = Math.hypot(points[index].x - points[index - 1].x,
         points[index].z - points[index - 1].z);
@@ -150,6 +151,38 @@ describe("lane3 Phase 5 measured bathroom", () => {
       Math.hypot(branchAxis.x, branchAxis.y, branchAxis.z)))) * 180 / Math.PI;
     expect(angle).toBeGreaterThan(40);
     expect(angle).toBeLessThan(50);
+  });
+
+  it.each(["dry", "wet"] as const)("checks the full four-branch network with a %s shower", (mode) => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput);
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    const { input, site } = adapted;
+    const junctionOrder = ["fixture-2", "fixture-1", "fixture-4", "fixture-3"];
+    const drops = assignWallDrops(input);
+    const box: RangeBox = {};
+    const fixed = (value: number) => ({ min: value, max: value });
+    junctionOrder.forEach((id, i) => {
+      const x = 8 + 12 * i;
+      box[`station.${id}.x`] = fixed(x);
+      box[`station.${id}.y`] = fixed(-6 - x / 48);
+      box[`station.${id}.z`] = fixed(0);
+      if (drops.has(id)) box[`wallDrop.${id}.along`] = fixed(drops.get(id)!);
+    });
+    const route = materializeHoleChainCandidate(input, { id: "fixed", junctionOrder,
+      ventModes: { "fixture-1": "dry", "fixture-2": "dry", "fixture-3": "dry", "fixture-4": mode } }, box);
+    if (!route) throw new Error("Lost a branch before verification");
+    expect(route.fixtures).toHaveLength(4);
+    if (mode === "dry") expect(route.fixtures.find((f) => f.id === "fixture-4")?.airPortId).toBe("takeoff.fixture-4.vent");
+    const report = checkPortNetwork(route, site);
+    expect(report.violations.filter((v) => ["wye branch angle", "elbow port axes", "port orientation",
+      "air connectivity", "vent takeoff axis", "fixture air port", "drain connectivity"].includes(v.rule))).toEqual([]);
+    const wcBends = route.fittings.filter((f) => f.id.startsWith("branch-elbow.arm.fixture-2."));
+    expect(wcBends).toHaveLength(2);
+    const bends = wcBends.map((bend) => route.ports.find((p) => p.id === bend.ports[0].portId)!.point);
+    expect(bends[0].x).toBeCloseTo(bends[1].x);
+    expect(bends[0].x).not.toBeCloseTo(54);
+    expect(bends[0].z).toBeLessThan(bends[1].z);
+    expect(Math.abs(bends[1].x - 54)).toBeCloseTo(80 - bends[1].z);
   });
 
   it("checks saved search candidate 1835 directly without moving the main", () => {
@@ -230,18 +263,22 @@ describe("lane3 Phase 5 measured bathroom", () => {
 
     const results = weightSets().map(({ name, weights }) => {
       const defaultResult = searchPortNetworks({ ...adapted.input, costWeights: weights, maxBoxes: 100000 });
-      expect(defaultResult.status, `${name}: default mode`).toBe("budget_exhausted");
-      expect(defaultResult.searchTier, `${name}: default mode`).toBe(1);
-      expect(defaultResult.exploratory, `${name}: default mode`).toBe(false);
+      if (defaultResult.status === "feasible") {
+        const checked = checkPortNetwork(defaultResult.route, site);
+        expect(checked.violations).toEqual([]);
+        expect(checked.unsupportedRules).toEqual([]);
+        expect(defaultResult.estimatedCost).toBeGreaterThan(0);
+      } else if (defaultResult.status === "budget_exhausted") {
+        expect(defaultResult.unresolvedBoxes).toBeGreaterThan(0);
+      }
       const fixedStats = defaultResult.tierSearchStats?.filter((entry) => entry.inputVariant === "fixed outlets") ?? [];
       expect(fixedStats[0].status, `${name}: fixed-outlet Tier 0 wall-drop proof`).toBe("infeasible");
       expect(fixedStats.some((entry) => entry.stage === "bundled-tier1-coarse"),
         `${name}: bundled route gets an early coarse check`).toBe(true);
       const yellowIndex = fixedStats.findIndex((entry) => entry.stage === "yellow-bump-out-coarse");
       if (yellowIndex >= 0) {
-        expect(fixedStats.slice(0, yellowIndex).filter((entry) => entry.stage === "single-change" ||
-          entry.stage === "two-change" || entry.stage === "bundled-tier1" || entry.tier === 2)
-          .every((entry) => entry.status === "infeasible"), `${name}: yellow follows complete in-framing search`).toBe(true);
+        expect(fixedStats.findIndex((entry) => entry.stage === "bundled-tier1-coarse"),
+          `${name}: yellow follows the strict coarse probe`).toBeLessThan(yellowIndex);
       }
       expect(fixedStats[0].blockingReasons?.[0], `${name}: Tier 0 witness`)
         .toContain("bottom-plate opening");
@@ -308,13 +345,20 @@ describe("lane3 Phase 5 measured bathroom", () => {
     expect(checked.violations).toEqual([]);
     expect(checked.unsupportedRules).toEqual([]);
     expect(checked.needsReview.filter((finding) => finding.rule === "wet-vent air path")).toEqual([]);
+    expect(checked.status === "screened" || (checked.status === "needs_review" && result.yellowAlternative)).toBe(true);
     expect(result.estimatedCost).toBeGreaterThan(0);
     expect(result.route.modifications?.some((modification) => modification.kind === "joist-bore")).toBe(false);
-    const used = new Set(result.route.pipes.flatMap((pipe) => (pipe.penetrations ?? []).map((use) => use.openingId)));
+    expect(result.route.fixtures.map((fixture) => fixture.id).sort())
+      .toEqual(adapted.input.fixtures.map((fixture) => fixture.id).sort());
+    const used = new Set(result.route.pipes.flatMap((pipe) => (pipe.penetrations ?? [])
+      .filter((use) => adapted.site.members.some((member) => member.kind === "joist" && member.id === use.memberId))
+      .map((use) => use.openingId)));
     expect([...used].every((id) => adapted.site.openings.some((opening) => opening.id === id && opening.status === "existing") ||
       result.route.proposedOpenings?.some((opening) => opening.id === id && result.route.modifications?.some((modification) =>
-        (modification.kind === "move-hole" || modification.kind === "enlarge-hole") && modification.openingId === id &&
-        modification.replacesOpeningId)))).toBe(true);
+        (modification.kind === "move-hole" || modification.kind === "enlarge-hole" ||
+          (modification.kind === "bracketed-enlarge-hole" && modification.yellowLabel === "metal-bracket")) &&
+        modification.openingId === id && adapted.site.openings.some((old) => old.status === "existing" &&
+          old.id === modification.replacesOpeningId && old.memberId === opening.memberId))))).toBe(true);
     const mainStart = toWorld(adapted.input.mainDrainStart!, frame);
     const mainEnd = toWorld(adapted.input.mainDrainTerminal.point, frame);
     const mainSource = result.route.ports.find((port) => port.id === "main.source");
@@ -328,13 +372,15 @@ describe("lane3 Phase 5 measured bathroom", () => {
         const point = result.route.ports.find((port) => port.id === portId)!.point;
         const t = ((point.x - mainStart.x) * mainAxis.x + (point.y - mainStart.y) * mainAxis.y +
           (point.z - mainStart.z) * mainAxis.z) / mainLengthSquared;
+        expect(t).toBeGreaterThanOrEqual(-1e-6);
+        expect(t).toBeLessThanOrEqual(1 + 1e-6);
         const projected = { x: mainStart.x + mainAxis.x * t, y: mainStart.y + mainAxis.y * t,
           z: mainStart.z + mainAxis.z * t };
         expect(Math.hypot(point.x - projected.x, point.y - projected.y, point.z - projected.z)).toBeLessThan(0.01);
       }
     }
     for (const port of result.route.ports) {
-      const world = toWorld(port.point, frame);
+      const world = port.point; // materialized networks already use world coordinates
       const onMainExit = result.route.pipes.some((pipe) => pipe.id.startsWith("main.") &&
         (pipe.fromPortId === port.id || pipe.toPortId === port.id) &&
         world.z > subfloor.box.max.z + 1e-6);

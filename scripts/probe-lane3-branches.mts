@@ -1,0 +1,86 @@
+// npx vite-node scripts/probe-lane3-branches.mts                      (192 fixed-station networks)
+// npx vite-node scripts/probe-lane3-branches.mts --default            (full measured search)
+// Append --stop-after=5000 for a reproducible prefix. This interrupts the observer
+// without changing search budgets and never reports a terminal search status.
+import bathroom from "../tests/fixtures/thomas-bathroom-2026-12-08.json";
+import type { JobInput } from "../src/job";
+import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
+import { checkPortNetwork } from "../src/lane3/port-network-checker";
+import { assignWallDrops, materializeHoleChainCandidate, searchPortNetworks } from "../src/lane3/port-network-search";
+import { enumerateSharedSegmentTopologies } from "../src/lane3/shared-segment-topologies";
+import type { RangeBox } from "../src/lane3/bounded-search";
+
+const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput);
+if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+const { input, site } = adapted;
+const started = performance.now();
+const elapsed = () => Math.round((performance.now() - started) / 1000);
+const summary = () => ({ built: 0, rejected: 0, unsupported: 0, screened: 0, needs_review: 0,
+  min: Infinity, max: 0, totalViolations: 0, candidatesByRule: {} as Record<string, number> });
+
+function tally(stats: ReturnType<typeof summary>, check: ReturnType<typeof checkPortNetwork>) {
+  stats.built++;
+  stats[check.status]++;
+  stats.totalViolations += check.violations.length;
+  stats.min = Math.min(stats.min, check.violations.length);
+  stats.max = Math.max(stats.max, check.violations.length);
+  for (const rule of new Set(check.violations.map((item) => item.rule))) {
+    stats.candidatesByRule[rule] = (stats.candidatesByRule[rule] ?? 0) + 1;
+  }
+}
+
+if (process.argv.includes("--default")) {
+  const stats = summary();
+  const cutoff = Number(process.argv.find((arg) => arg.startsWith("--stop-after="))?.split("=")[1] ?? Infinity);
+  if (!(cutoff > 0)) throw new Error("Use a positive diagnostic candidate count.");
+  const stopped = new Error("Diagnostic stopped before search completion");
+  let best: unknown;
+  let bestSupported: unknown;
+  let supportedMin = Infinity;
+  try {
+    const result = searchPortNetworks({ ...input, onCandidateEvaluated(network, check, context) {
+      const supported = check.unsupportedRules.length === 0;
+      if (check.violations.length < stats.min || (supported && check.violations.length < supportedMin)) {
+        const detail = { ...context, status: check.status, violations: check.violations.length,
+          findings: check.violations.map((v) => [v.rule, v.objectId, v.measured]),
+          review: check.needsReview.length, unsupported: check.unsupportedRules,
+          modifications: network.modifications?.map((m) => m.id),
+          yellowLabels: network.modifications?.flatMap((m) => m.yellowLabel ? [m.yellowLabel] : []) ?? [],
+          yellowVents: network.yellowVentPipeIds ?? [] };
+        if (check.violations.length < stats.min) best = detail;
+        if (supported && check.violations.length < supportedMin) {
+          supportedMin = check.violations.length;
+          bestSupported = detail;
+        }
+      }
+      tally(stats, check);
+      if (stats.built % 10000 === 0) console.log(JSON.stringify({ seconds: elapsed(), context, stats, best, bestSupported }));
+      if (stats.built >= cutoff) throw stopped;
+    } });
+    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, stats, best, bestSupported, boxes: result.stats,
+      stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));
+  } catch (error) {
+    if (error !== stopped) throw error;
+    console.log(JSON.stringify({ seconds: elapsed(), complete: false, stats, best, bestSupported }));
+  }
+} else {
+  // Fixed-station diagnostic from the PR #17 review. No search pruning or opening proposals.
+  const drops = assignWallDrops(input);
+  const counts = { dry: { tried: 0, ...summary() }, wet: { tried: 0, ...summary() } };
+  const fixed = (value: number) => ({ min: value, max: value });
+  for (const topology of enumerateSharedSegmentTopologies(input.fixtures, input.maxTopologies).topologies) {
+    const stats = counts[topology.ventModes["fixture-4"]];
+    stats.tried++;
+    const box: RangeBox = {};
+    topology.junctionOrder.forEach((id, i) => {
+      const x = [80, 92, 104, 116][i] - 72;
+      box[`station.${id}.x`] = fixed(x);
+      box[`station.${id}.y`] = fixed(-6 - x / 48);
+      box[`station.${id}.z`] = fixed(0);
+      if (drops.has(id)) box[`wallDrop.${id}.along`] = fixed(drops.get(id)!);
+    });
+    const network = materializeHoleChainCandidate(input, topology, box);
+    if (network) tally(stats, checkPortNetwork(network, site));
+  }
+  console.log(JSON.stringify({ seconds: elapsed(), counts }, null, 2));
+}
