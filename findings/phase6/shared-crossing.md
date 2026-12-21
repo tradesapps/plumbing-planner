@@ -1,5 +1,7 @@
 # Shared joist crossing on the measured bathroom
 
+> Historical result at `e69f6f9`. The [revised collector](bathroom-collector.md) replaces this layout after fitting and vent checks found conflicts.
+
 The default Lane 3 search found a **Tier 1** route for all four fixtures in `tests/fixtures/thomas-bathroom-2026-12-08.json`. The independent checker returned `screened` with 0 violations, 0 review findings, 0 unsupported rules and 19 warnings for physical modifications. The fixed vanity won at 700.70 cost units. The coarse search stopped with an incumbent and `optimizationComplete: false`. Lower-cost routes may exist.
 
 ![Drain plan with the common hole and three height adjustments](shared-crossing.svg)

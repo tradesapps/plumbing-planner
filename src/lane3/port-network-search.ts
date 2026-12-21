@@ -1,7 +1,8 @@
+import { auditFittingSpace, insideWall, wyeRow } from "./fitting-space";
 import { searchBoundedRanges, type BoundedSearchResult, type RangeBox, type SearchDimension, type SearchTopology } from "./bounded-search";
 import { BASE_WEIGHTS, type CostWeights } from "../cost";
 import { dfuFor } from "../rules";
-import { hubOutsideDiameter, PIPE_OD } from "../data/fittings";
+import { catalogTrap, sizeRow, hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import { existingHoleChainGradeWitness, framedRunBounds, joistLayout, legalOpeningDiameter, planCollinearHoleBranch, planJoistBayEscape, studBoreLimit, type JoistEscapePlan } from "./joist-escape";
 import { checkPortNetwork, type NetworkFitting, type NetworkPipeService, type NetworkPort, type PortNetwork, type PortPoint } from "./port-network-checker";
 import { enumerateSharedSegmentTopologies, type SharedFixtureInput, type SharedSegmentTopology } from "./shared-segment-topologies";
@@ -15,6 +16,7 @@ const EPS = 1e-7;
 
 export interface PortNetworkSearchInput {
   fixtures: SharedFixtureInput[];
+  material?: "ABS" | "PVC";
   /** Upstream endpoint of the existing main run, when supplied by the job adapter. */
   mainDrainStart?: PortPoint;
   mainDrainTerminal: { point: PortPoint; sizeIn: number };
@@ -47,6 +49,8 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   enumeratedTopologies: number;
   topologyEnumerationStatus: "complete" | "budget_exhausted" | "incomplete";
   estimatedCost?: number;
+  /** Independent of the graph verdict. Neither status grants construction approval. */
+  construction?: ReturnType<typeof auditFittingSpace>;
   searchTier?: 0 | 1 | 2;
   /** True when a later tier ran after an unresolved tier. That route is not a minimum-change result. */
   exploratory: boolean;
@@ -1587,7 +1591,8 @@ function clampSourceToFramedFloor(input: PortNetworkSearchInput, source: PortPoi
 }
 
 /** Try a recessed wall drop in the outlet's own bay and merge into an
- * existing transverse hole chain. Reuse only enumerated dry orders.
+ * existing transverse hole chain. A downstream floor drain may also
+ * receive the combined branch before returning to the main.
  * The remaining wall drains cross the wall above the floor and drop in
  * the main bay, so no new joist opening is needed to reach the main. */
 function sharedCrossingSeeds(input: PortNetworkSearchInput, orders: CandidateData[]): SearchTopology[] {
@@ -1606,8 +1611,15 @@ function sharedCrossingSeeds(input: PortNetworkSearchInput, orders: CandidateDat
   return orders.flatMap((order) => {
     const [wallId, floorId, ...others] = order.junctionOrder;
     const wall = fixtures.get(wallId), floor = fixtures.get(floorId);
-    if (wall?.outlet !== "wall" || floor?.outlet !== "floor" ||
-        order.junctionOrder.some((id) => order.ventModes[id] !== "dry")) return [];
+    if (wall?.outlet !== "wall" || floor?.outlet !== "floor") return [];
+    const receiver = fixtures.get(others[0]);
+    const collector = wall.kind === "lavatory" && floor.kind === "shower" &&
+      receiver?.kind === "water-closet" && receiver.outlet === "floor" &&
+      order.ventModes[floorId] === "wet" && order.ventModes[receiver.id] === "wet" &&
+      order.ventModes[wallId] === "dry" && others.slice(1).every(id => order.ventModes[id] === "dry");
+    if (!collector && order.junctionOrder.some((id) => order.ventModes[id] !== "dry")) return [];
+    // A horizontal wet vent still needs an actual wall for its dry source.
+    if (collector && !insideWall(toWorldPoint(wall.drainOutlet, input.frame), PIPE_OD[1.5] / 2, site)) return [];
     const outlet = toWorldPoint(wall.drainOutlet, input.frame)[spacing];
     const source = toWorldPoint(floor.drainOutlet, input.frame)[spacing];
     const bay = bayFor(outlet);
@@ -1621,41 +1633,58 @@ function sharedCrossingSeeds(input: PortNetworkSearchInput, orders: CandidateDat
       if (drop === undefined || bayFor(drop) !== mainBay) return [];
       pin(`wallDrop.${id}.along`, drop);
     }
-    // Put the first return just ahead of the main source, with its wye
-    // on the fixed run. Subsequent stations retain room for their returns.
-    const size = requiredDrainSize(floor);
-    const first = (PIPE_OD[size as keyof typeof PIPE_OD] ?? size) / 2 + site.pipeClearanceIn;
-    for (const [index, id] of [floorId, ...others].entries()) {
-      const x = start.x + first + index * pitch;
-      if (x >= terminal.point.x - EPS) return [];
+    // Reserve hub faces before pinning each station. Socket insertion adds
+    // to cut length, never to the space available between fitting bodies.
+    const mainSize = terminal.sizeIn;
+    let x = start.x, downstream = 0;
+    for (const id of collector ? others : [floorId, ...others]) {
+      const wye = wyeRow(mainSize, requiredDrainSize(fixtures.get(id)!), input.material);
+      if (!wye?.runUp || !wye.runDown) return [];
+      x += Math.max(downstream ? pitch : 0, downstream + wye.runUp + FINAL_STEP_IN);
+      downstream = wye.runDown;
+      if (x + downstream >= terminal.point.x - EPS) return [];
       const t = (x - start.x) / (terminal.point.x - start.x);
       pin(`station.${id}.x`, x);
       pin(`station.${id}.y`, start.y + t * (terminal.point.y - start.y));
       pin(`station.${id}.z`, start.z);
     }
     return wallDropAlongRanges(input, wall).flatMap(({ min, max }) => {
-      const drop = (min + max) / 2;
+      // Leave room for the drop hub as well as the barrel.
+      const inset = (hubOutsideDiameter(requiredDrainSize(wall) as keyof typeof PIPE_OD) -
+        PIPE_OD[requiredDrainSize(wall) as keyof typeof PIPE_OD]) / 2;
+      if (collector && max - min < 2 * inset) return [];
+      const drop = collector ? (source > main[spacing] ? max - inset : min + inset) : (min + max) / 2;
       if (bayFor(drop) !== bay) return [];
       const dropDimension: SearchDimension = { id: `wallDrop.${wallId}.along`, phase: "branch",
         ranges: [{ min: drop, max: drop }] };
-      return [{ id: `${order.id}:shared-crossing:${drop}`, dimensions: [...dimensions, dropDimension], data: order }];
+      const family = collector ? "bathroom-collector" : "shared-crossing";
+      return [{ id: `${order.id}:${family}:${drop}`, dimensions: [...dimensions, dropDimension], data: order }];
     });
   });
 }
 
+/** Minimum lateral span for a 45-degree hub bend feeding a wye branch. */
+function returnOffset(run: number, branch: number, material: "ABS" | "PVC" = "ABS") {
+  const leg = wyeRow(run, branch, material)?.branch;
+  const bend = sizeRow("eighth-bend", String(branch), material)?.centerToEnd;
+  if (!leg || !bend) return Infinity;
+  return Math.ceil((leg + bend) / Math.SQRT2 / FINAL_STEP_IN) * FINAL_STEP_IN;
+}
+
 /** A wall drain can join the transverse floor arm before the last joist.
  * One graded barrel then uses the last opening. The two upstream drains
- * have separate dry takeoffs. Only the floor arm gets a wye on the main. */
+ * can have separate dry takeoffs or share a wet vent via a WC collector. */
 interface SharedCrossing {
   wall: string;
   floor: string;
   wallRoute: PortPoint[];
   floorRoute: PortPoint[];
   junction: PortPoint;
+  collector?: { id: string; inlet: PortPoint[]; outlet: PortPoint[]; trapTurns: PortPoint[] };
 }
 
 function sharedCrossing(input: PortNetworkSearchInput, order: string[], stations: Map<string, PortPoint>,
-  box: RangeBox): SharedCrossing | undefined {
+  box: RangeBox, receiverId?: string): SharedCrossing | undefined {
   const [wall, floor] = order;
   const site = input.site;
   const layout = joistLayout(site);
@@ -1669,21 +1698,69 @@ function sharedCrossing(input: PortNetworkSearchInput, order: string[], stations
   const outlet = toWorldPoint(host.drainOutlet, input.frame);
   const top = toWorldPoint(guest.drainOutlet, input.frame);
   const landing = { ...top, [spacing]: (drop.min + drop.max) / 2 };
-  const station = stations.get(floor)!;
-  const floorRoute = planHoleChainParallelMainRoute(input, host, host.drainOutlet, station, true);
+  let collector: SharedCrossing["collector"];
+  let floorRoute: PortPoint[] | undefined;
+  if (receiverId) {
+    // In local plan the fixed main runs along +x. Put the WC collector
+    // opposite the approaching transverse drain and solve all rises backwards.
+    const receiver = input.fixtures.find(f => f.id === receiverId)!;
+    const wc = receiver.drainOutlet, shower = host.drainOutlet;
+    const wye = stations.get(receiverId)!;
+    const side = Math.sign(shower.z - wye.z);
+    if (!side || Math.abs(wc.z - wye.z) > EPS ||
+        Math.abs(toWorldPoint(input.mainDrainStart, input.frame)[spacing] -
+          toWorldPoint(wye, input.frame)[spacing]) > EPS) return;
+    const size = requiredDrainSize(receiver);
+    const offset = returnOffset(input.mainDrainTerminal.sizeIn, size, input.material);
+    const cross = returnOffset(size, requiredDrainSize(host), input.material);
+    const lane = wye.z - side * offset;
+    const last = { x: wye.x - offset, z: lane, y: wye.y + Math.SQRT2 * offset * MIN_GRADE };
+    const onLane = (x: number) => ({ x, z: lane, y: last.y + (last.x - x) * MIN_GRADE });
+    // A trap whose outlet hub would be inside the first joist cannot
+    // point at that joist. Turn along the bay before crossing instead.
+    const nominal = requiredDrainSize(host) as keyof typeof PIPE_OD;
+    const trap = catalogTrap(nominal, input.material ?? "ABS");
+    const bend = sizeRow("eighth-bend", String(nominal), input.material ?? "ABS")?.centerToEnd;
+    const sourceBay = layout.bays.find(b => outlet[spacing] > b.min && outlet[spacing] < b.max);
+    if (!sourceBay || !trap || !bend) return;
+    const room = outlet[spacing] > top[spacing] ? outlet[spacing] - sourceBay.min : sourceBay.max - outlet[spacing];
+    const roundUp = (n: number) => Math.ceil(n / FINAL_STEP_IN) * FINAL_STEP_IN;
+    // The horizontal turn uses two catalog eighth bends, not a vertical sweep.
+    const jog = room >= trap.inletToOutletFace + site.pipeClearanceIn ? 0 : roundUp(2 * bend / Math.SQRT2);
+    const leadIn = jog ? roundUp(trap.inletToOutletFace + bend + site.pipeClearanceIn) : 0;
+    const turnRun = leadIn + jog;
+    if (jog && room < jog + bend + site.pipeClearanceIn) return;
+    const join = onLane(shower.x + turnRun + cross);
+    // A 22.5 degree approach saves developed length and keeps the WC
+    // sweep hub below the subfloor. The final wye still receives a 45.
+    const advance = offset / Math.tan(Math.PI / 8);
+    const first = onLane(wc.x + advance);
+    if (![offset, cross].every(Number.isFinite) || !(first.x < join.x && join.x < last.x)) return;
+    const elbow = { x: shower.x + turnRun, z: lane + side * cross, y: join.y + Math.SQRT2 * cross * MIN_GRADE };
+    if ((shower.z - elbow.z) * side <= 0) return;
+    const wcStart = { ...wc, y: first.y + Math.hypot(advance, offset) * MIN_GRADE };
+    const end = { x: elbow.x, z: shower.z - side * jog,
+      y: elbow.y + (Math.abs(shower.z - elbow.z) - jog) * MIN_GRADE };
+    const begin = { ...shower, x: shower.x + leadIn, y: end.y + Math.SQRT2 * jog * MIN_GRADE };
+    collector = { id: receiverId, inlet: [wcStart, first, join], outlet: [join, last, wye],
+      trapTurns: jog ? [begin, end] : [] };
+    floorRoute = [{ ...shower, y: begin.y + leadIn * MIN_GRADE }, elbow, join];
+  } else {
+    floorRoute = planHoleChainParallelMainRoute(input, host, host.drainOutlet, stations.get(floor)!);
+  }
   if (!floorRoute) return;
   const turn = toWorldPoint(floorRoute[1], input.frame);
   const direction = Math.sign(turn[spacing] - outlet[spacing]);
   const lead = Math.sign(turn[run] - top[run]);
-  if (!direction || !lead || Math.abs(turn[run] - outlet[run]) > EPS) return;
+  if (!direction || !lead || (!collector?.trapTurns.length && Math.abs(turn[run] - outlet[run]) > EPS)) return;
   const guestSize = requiredDrainSize(guest);
   const diameter = PIPE_OD[guestSize as keyof typeof PIPE_OD] ?? guestSize;
-  const offset = 1.5 * diameter;
+  const offset = returnOffset(requiredDrainSize(host), guestSize, input.material);
   // A perpendicular run and equal plan offsets make a 45-degree branch.
   const join = { ...turn, [spacing]: landing[spacing] + direction * offset };
   const joinBay = layout.bays.find((bay) => landing[spacing] > bay.min && landing[spacing] < bay.max);
   const margin = diameter / 2 + site.pipeClearanceIn;
-  if (!joinBay || join[spacing] < joinBay.min + margin || join[spacing] > joinBay.max - margin ||
+  if (!Number.isFinite(offset) || !joinBay || join[spacing] < joinBay.min + margin || join[spacing] > joinBay.max - margin ||
       (join[spacing] - outlet[spacing]) * direction <= offset ||
       (turn[spacing] - join[spacing]) * direction <= offset ||
       Math.abs(turn[run] - top[run]) <= offset) return;
@@ -1692,7 +1769,7 @@ function sharedCrossing(input: PortNetworkSearchInput, order: string[], stations
     y: join.y + Math.SQRT2 * offset * MIN_GRADE };
   landing.y = elbow.y + horizontalDistance(landing, elbow) * MIN_GRADE;
   const local = (point: PortPoint) => toLocalPoint(point, input.frame);
-  return { wall, floor, wallRoute: [landing, elbow, join].map(local), floorRoute, junction: local(join) };
+  return { wall, floor, wallRoute: [landing, elbow, join].map(local), floorRoute, junction: local(join), collector };
 }
 
 function buildCandidate(
@@ -1703,10 +1780,12 @@ function buildCandidate(
     joistSpaceTakeoffFixtureId?: string; sharedCrossing?: boolean },
 ): PortNetwork | null {
   const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
-  const mainOrder = options?.sharedCrossing ? topology.junctionOrder.slice(1) : topology.junctionOrder;
+  const [, hostId, receiverId] = topology.junctionOrder;
+  const useCollector = options?.sharedCrossing && topology.ventModes[hostId] === "wet";
+  const mainOrder = options?.sharedCrossing ? topology.junctionOrder.slice(useCollector ? 2 : 1) : topology.junctionOrder;
   const stations = candidateStations(input, { ...topology, junctionOrder: mainOrder }, box);
   if (!stations) return null;
-  const shared = options?.sharedCrossing ? sharedCrossing(input, topology.junctionOrder, stations, box) : undefined;
+  const shared = options?.sharedCrossing ? sharedCrossing(input, topology.junctionOrder, stations, box, useCollector ? receiverId : undefined) : undefined;
   if (options?.sharedCrossing && !shared) return null;
   const branchRoutes = new Map<string, PortPoint[]>();
   if (options?.escapeJoists && !applyJoistEscapes(input, topology, box, stations, branchRoutes,
@@ -1752,7 +1831,16 @@ function buildCandidate(
     stations.set(shared.wall, shared.junction);
     branchRoutes.set(shared.wall, shared.wallRoute);
     branchRoutes.set(shared.floor, shared.floorRoute);
+    if (shared.collector) {
+      stations.set(shared.floor, shared.collector.outlet[0]);
+      branchRoutes.set(shared.collector.id, [...shared.collector.inlet, ...shared.collector.outlet.slice(1)]);
+    }
   }
+  const sharedDirection = (id: string) => {
+    if (shared?.wall === id) return unit(vector(shared.junction, shared.floorRoute[1]));
+    if (shared?.collector && shared.floor === id) return unit(vector(shared.collector.outlet[0], shared.collector.outlet[1]));
+    return undefined;
+  };
   const branchStarts = new Map<string, PortPoint>();
   const wallDropTops = new Map<string, PortPoint>();
   for (const id of topology.junctionOrder) {
@@ -1800,9 +1888,8 @@ function buildCandidate(
     const downstream = topology.junctionOrder.indexOf(id) + 1 < topology.junctionOrder.length
       ? stations.get(topology.junctionOrder[topology.junctionOrder.indexOf(id) + 1])!
       : input.mainDrainTerminal.point;
-    const runDirection = shared?.wall === id ? unit(vector(shared.junction, shared.floorRoute[1]))
-      : topology.junctionOrder.indexOf(id) === topology.junctionOrder.length - 1
-      ? orderedMainAxis : unit(vector(point, downstream));
+    const runDirection = sharedDirection(id) ?? (topology.junctionOrder.indexOf(id) === topology.junctionOrder.length - 1
+      ? orderedMainAxis : unit(vector(point, downstream)));
     const approach = planned && planned.length >= 2 ? planned[planned.length - 2] : branchStart;
     const branchFlow = unit(vector(approach, point));
     const angle = Math.acos(Math.max(-1, Math.min(1, dot(branchFlow, runDirection)))) * 180 / Math.PI;
@@ -1991,8 +2078,8 @@ function buildCandidate(
       ? stations.get(topology.junctionOrder[fixtureIndex + 1])!
       : input.mainDrainTerminal.point;
     const actualDownstreamDirection = unit(vector(point, downstreamPoint));
-    const runDirection = shared?.wall === id ? unit(vector(shared.junction, shared.floorRoute[1]))
-      : fixtureIndex === topology.junctionOrder.length - 1 ? orderedMainAxis : actualDownstreamDirection;
+    const runDirection = sharedDirection(id) ??
+      (fixtureIndex === topology.junctionOrder.length - 1 ? orderedMainAxis : actualDownstreamDirection);
     const previousPoint = fixtureIndex > 0
       ? stations.get(topology.junctionOrder[fixtureIndex - 1])!
       : sourcePoint;
@@ -2005,7 +2092,7 @@ function buildCandidate(
       { portId: runIn.id, role: "run-in" }, { portId: runOut.id, role: "run-out" }, { portId: branchPort.id, role: "branch-in" },
     ] });
     wyePorts.set(id, { runIn, runOut, branch: branchPort });
-    if (shared?.wall !== id && shared?.floor !== id && Math.abs(dot(incomingDirection, runDirection)) < 0.99) {
+    if (shared?.wall !== id && shared?.floor !== id && shared?.collector?.id !== id && Math.abs(dot(incomingDirection, runDirection)) < 0.99) {
       const elbowId = `main-elbow.${id}`;
       const elbowIn = put(pointPort(`${elbowId}.in`, elbowId, "in", point, opposite(incomingDirection)));
       const elbowOut = put(pointPort(`${elbowId}.out`, elbowId, "out", point, runDirection));
@@ -2056,7 +2143,7 @@ function buildCandidate(
         let runFrom = fixture.drainOutlet;
         let runFromPort = dropInputPort;
         if (takeoffShift && wallRunDirection) {
-          const approach = addPipe(`wall-run.${id}`, fixture.drainOutlet, takeoffShift, sharedVentService,
+          const approach = addPipe(`wall-run.${id}`, fixture.drainOutlet, takeoffShift, "drain",
             wallSegmentSize(input, fixture, fixture.drainOutlet, takeoffShift));
           if (!approach) return null;
           connect(outlet, approach.fromPort);
@@ -2096,7 +2183,8 @@ function buildCandidate(
       }
     }
     if (branchStart.y < fixture.drainOutlet.y - EPS) {
-      if (fixture.outlet === "floor" && fixture.kind === "shower") {
+      const horizontalTrap = shared?.collector && shared.floor === id;
+      if (fixture.outlet === "floor" && fixture.kind === "shower" && !horizontalTrap) {
         const trapId = `p-trap.${id}`;
         const trapIn = put(pointPort(`${trapId}.in`, trapId, "in", fixture.drainOutlet, { x: 0, y: 1, z: 0 }));
         const trapOut = put(pointPort(`${trapId}.out`, trapId, "out", fixture.drainOutlet, { x: 0, y: -1, z: 0 }));
@@ -2111,12 +2199,12 @@ function buildCandidate(
       const drop = addPipe(`drop.${id}`, dropFrom, branchStart, dropService, fixtureSize);
       if (!drop) return null;
       connect(dropInputPort, drop.fromPort);
-      const elbowId = `drop-elbow.${id}`;
+      const elbowId = horizontalTrap ? `p-trap.${id}` : `drop-elbow.${id}`;
       const elbowIn = put(pointPort(`${elbowId}.in`, elbowId, "in", branchStart, { x: 0, y: 1, z: 0 }));
-      const elbowAim = waypoints.length >= 2 ? waypoints[1] : point;
+      const elbowAim = horizontalTrap ? shared.collector!.trapTurns[0] ?? shared.junction : waypoints[1] ?? point;
       const elbowOut = put(pointPort(`${elbowId}.out`, elbowId, "out", branchStart,
         unit(vector(branchStart, elbowAim))));
-      fittings.push({ id: elbowId, type: "elbow", ports: [
+      fittings.push({ id: elbowId, type: horizontalTrap ? "p-trap" : "elbow", ports: [
         { portId: elbowIn.id, role: "in" }, { portId: elbowOut.id, role: "out" },
       ] });
       connect(drop.toPort, elbowIn);
@@ -2212,6 +2300,18 @@ function buildCandidate(
         } else connect(downstream, branchPort);
         airPortId = vent.id;
       }
+    } else if (shared?.collector && (id === shared.floor || id === shared.collector.id)) {
+      const transverse = id === shared.floor;
+      const joint = wyePorts.get(transverse ? shared.wall : shared.floor)!;
+      const inlet = transverse ? [branchStart, ...shared.collector.trapTurns,
+        shared.junction] : shared.collector.inlet;
+      const outlet = transverse ? [shared.junction, ...shared.floorRoute.slice(1)] : shared.collector.outlet;
+      const arm = layBranch(`arm.${id}`, branchStartPort, inlet, "drain", fixtureSize);
+      const combined = layBranch(`shared.${id}`, joint.runOut, outlet, transverse ? "wet-vent" : "drain", fixtureSize);
+      if (!arm || !combined) return null;
+      connect(arm, joint.runIn);
+      connect(combined, branchPort);
+      airPortId = joint.runIn.id;
     } else {
       const armService: NetworkPipeService = wallOutletDrop ? sharedVentService : "drain";
       const armEnd = layBranch(`arm.${id}`, branchStartPort, waypoints, armService, fixtureSize);
@@ -2324,7 +2424,10 @@ function buildCandidate(
         { id: "stack", kind: "stack" as const, point: { ...stackPoint, y: headerY, [perp]: center } },
       ].sort((left, right) => left.point[along] - right.point[along]);
       if (nodes.some((node, index) => index > 0 && node.point[along] - nodes[index - 1].point[along] <= 0.5)) return "skip";
-      const stackLeavesVertically = Math.abs(stackPoint[perp] - center) <= 0.3;
+      if (shared?.collector && dryIds.some(id =>
+        !insideWall(toWorldPoint(takeoffs.get(id)!.point, input.frame), PIPE_OD[1.5] / 2, site))) return "fail";
+      const offsetStack = shared?.collector && Math.abs(stackPoint[perp] - center) > 0.3;
+      const stackLeavesVertically = offsetStack || Math.abs(stackPoint[perp] - center) <= 0.3;
       const stackBranchAxis = stackLeavesVertically
         ? { x: 0, y: 1, z: 0 }
         : { x: 0, y: 0, z: 0, [perp]: Math.sign(stackPoint[perp] - center) || 1 };
@@ -2388,12 +2491,32 @@ function buildCandidate(
       let riseFrom = stackNode.point;
       let riseFromPort = stackJunction.branch ?? stackJunction.inlet!;
       if (Math.abs(stackPoint[perp] - center) > 0.3) {
-        const jogPoint = { ...stackPoint, y: headerY };
-        const jog = addPipe("air-stack-jog", stackNode.point, jogPoint, "dry-vent", 1.5);
+        if (offsetStack) {
+          // Rise off the tee before a pair of 45s. A short perpendicular
+          // jog inside a shallow cavity can leave the two hubs overlapping.
+          const bend = sizeRow("eighth-bend", "1.5", input.material ?? "ABS")?.centerToEnd;
+          const tee = sizeRow("san-tee", "1.5", input.material ?? "ABS")?.branch;
+          if (!bend || !tee || Math.SQRT2 * Math.abs(stackPoint[perp] - center) < 2 * bend) return "fail";
+          riseFrom = { ...riseFrom, y: headerY + tee + bend + FINAL_STEP_IN };
+          const lead = addPipe("air-stack-lead", stackNode.point, riseFrom, "dry-vent", 1.5);
+          if (!lead) return "fail";
+          connect(riseFromPort, lead.fromPort);
+          const id = "air-stack-offset";
+          const inlet = put(pointPort(id + ".in", id, "in", riseFrom, { x: 0, y: -1, z: 0 }));
+          riseFromPort = put(pointPort(id + ".out", id, "out", riseFrom,
+            { x: 0, y: 1, z: 0, [perp]: Math.sign(stackPoint[perp] - center) }));
+          fittings.push({ id, type: "elbow", ports: [
+            { portId: inlet.id, role: "in" }, { portId: riseFromPort.id, role: "out" },
+          ] });
+          connect(lead.toPort, inlet);
+        }
+        const jogPoint = { ...stackPoint, y: riseFrom.y + (offsetStack ? Math.abs(stackPoint[perp] - center) : 0) };
+        if (jogPoint.y >= stackPoint.y) return "fail";
+        const jog = addPipe("air-stack-jog", riseFrom, jogPoint, "dry-vent", 1.5);
         if (!jog) return "fail";
         connect(riseFromPort, jog.fromPort);
         const elbowId = "air-stack-elbow";
-        const elbowIn = put(pointPort(`${elbowId}.in`, elbowId, "in", jogPoint, opposite(unit(vector(stackNode.point, jogPoint)))));
+        const elbowIn = put(pointPort(`${elbowId}.in`, elbowId, "in", jogPoint, opposite(unit(vector(riseFrom, jogPoint)))));
         const elbowOut = put(pointPort(`${elbowId}.out`, elbowId, "out", jogPoint, { x: 0, y: 1, z: 0 }));
         fittings.push({ id: elbowId, type: "elbow", ports: [
           { portId: elbowIn.id, role: "in" }, { portId: elbowOut.id, role: "out" },
@@ -3601,7 +3724,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         const base = attachExistingOpenings(worldNetwork(built, input.frame), input.site);
         // Evaluate the raw geometry as well, so blockers addressed by the
         // proposed openings (including wall stud hits) stay observable.
-        candidateFamilies.set(base, "shared-crossing");
+        const family = data.ventModes[data.junctionOrder[1]] === "wet" ? "bathroom-collector" : "shared-crossing";
+        candidateFamilies.set(base, family);
         let vented = base;
         for (const f of input.fixtures.filter((item) => item.outlet === "floor")) {
           const variant = joistSpaceVentVariants(vented, input, false)
@@ -3610,7 +3734,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         }
         const bundle = bundleTier1Openings(vented, input.site, weights, 1);
         if (!bundle) return [base];
-        candidateFamilies.set(bundle, "shared-crossing");
+        candidateFamilies.set(bundle, family);
         return [base, bundle];
       }
       if (stage === "yellow-bump-out-coarse") {
@@ -3770,8 +3894,10 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         (enumeration.status === "budget_exhausted" && result.status !== "feasible")
       ? toBudgetExhausted(result) : result;
     return { ...finalResult,
-      ...(finalResult.status === "feasible" ? { estimatedCost: estimatePortNetworkCost(finalResult.route, weights) } : {}),
-      ...(finalResult.status === "feasible" && (!!finalResult.route.yellowVentPipeIds?.length ||
+      ...(finalResult.status === "feasible" ? { estimatedCost: estimatePortNetworkCost(finalResult.route, weights),
+        construction: auditFittingSpace(finalResult.route, input.site, input.material) } : {}),
+      ...(finalResult.status === "feasible" && (finalResult.verification.warnings?.some(w => w.startsWith("wet-vent eligibility")) ||
+        !!finalResult.route.yellowVentPipeIds?.length ||
         finalResult.route.modifications?.some((modification) => modification.yellowLabel ||
           modification.kind === "bracketed-enlarge-hole") || false) ? { yellowAlternative: true } : {}),
       enumeratedTopologies: constructedTopologies,
@@ -3928,9 +4054,10 @@ function vanityShiftInputs(input: PortNetworkSearchInput): PortNetworkSearchInpu
 }
 
 /** Compare feasible results across outlet positions, including the unshifted job. */
-export function compareOutletRoutes(a: Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost">,
-  b: Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost">): number {
-  return Number(!!a.yellowAlternative) - Number(!!b.yellowAlternative) ||
+export function compareOutletRoutes(a: Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost" | "construction">,
+  b: Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost" | "construction">): number {
+  return Number(a.construction?.status === "blocked") - Number(b.construction?.status === "blocked") ||
+    Number(!!a.yellowAlternative) - Number(!!b.yellowAlternative) ||
     (a.estimatedCost ?? Infinity) - (b.estimatedCost ?? Infinity);
 }
 

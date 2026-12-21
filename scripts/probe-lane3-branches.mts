@@ -75,6 +75,7 @@ if (process.argv.includes("--default")) {
     }
     const selected = result.status === "feasible" ? { topology: result.topologyId, tier: result.searchTier,
       status: checkPortNetwork(result.route, site).status, estimatedCost: result.estimatedCost,
+      yellow: !!result.yellowAlternative, construction: result.construction,
       optimizationComplete: result.optimizationComplete, unresolvedBoxes: result.unresolvedBoxes } : undefined;
     console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, stats, wallChecks, best, bestSupported, boxes: result.stats,
       stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));

@@ -1,0 +1,144 @@
+import { catalogHubOutsideDiameter, catalogTrap, PIPE_OD, sizeRow, socketDepth } from "../data/fittings";
+import type { Material, Nominal } from "../types";
+import type { PortNetwork, PortPoint } from "./port-network-checker";
+import type { Lane3Site } from "./site";
+
+const EPS = 1e-6;
+
+export function wyeRow(run: number, branch: number, material: Material = "ABS") {
+  return run === branch ? sizeRow("wye", String(run), material)
+    : sizeRow("wye-reducing", `${run}x${branch}`, material);
+}
+
+export function insideWall(point: PortPoint, radius: number, site: Lane3Site) {
+  return site.members.some(m => m.kind === "plate" && m.id === "plate-bottom" &&
+    (["x", "z"] as const).every(k => point[k] >= m.box.min[k] + radius - EPS &&
+      point[k] <= m.box.max[k] - radius + EPS));
+}
+
+function angle(a: PortPoint, b: PortPoint, plan: boolean) {
+  const ay = plan ? 0 : a.y, by = plan ? 0 : b.y;
+  const cosine = -(a.x * b.x + ay * by + a.z * b.z) /
+    (Math.hypot(a.x, ay, a.z) * Math.hypot(b.x, by, b.z));
+  return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
+}
+
+/** Dimensional review of a connected network, separate from code screening.
+ * All-hub parts only. A positive gap is exposed pipe, not the cut length.
+ * This cannot approve a layout or establish wet-vent eligibility. */
+export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, material: Material = "ABS") {
+  const ports = new Map(network.ports.map(p => [p.id, p]));
+  const mate = new Map<string, string>();
+  for (const { aPortId: a, bPortId: b } of network.connections) {
+    mate.set(a, b);
+    mate.set(b, a);
+  }
+  const pipes = new Map(network.pipes.flatMap(p => [p.fromPortId, p.toPortId].map(k => [k, p] as const)));
+  const faces = new Map<string, number | undefined>();
+  const blockers: string[] = [], review: string[] = [];
+  // A bore allows a pipe to cross a stud, not a fixture connection inside it.
+  for (const f of network.fixtures) {
+    if (site?.fixtureOutlets[f.id] !== "wall") continue;
+    const p = ports.get(f.drainPortId)!.point;
+    const stud = site.members.find(m => m.kind === "stud" && (["x", "y", "z"] as const)
+      .every(k => p[k] >= m.box.min[k] && p[k] <= m.box.max[k]));
+    if (stud) blockers.push(`${f.id} outlet lies inside ${stud.id}`);
+  }
+  const turns: { id: string; degrees: number; nominalDegrees: number; part?: string }[] = [];
+  for (const fitting of network.fittings) {
+    const { id, type } = fitting;
+    const ends = fitting.ports.map(({ role, portId }) => {
+      faces.set(portId, undefined);
+      return { role, portId, axis: ports.get(portId)!.axis, pipe: pipes.get(mate.get(portId)!) };
+    });
+    const at = (role: string) => ends.find(e => e.role === role);
+    const size = ends.find(e => e.pipe)?.pipe?.sizeIn;
+    if (!size) continue;
+    if (type === "elbow") {
+      const a = at("in")!, b = at("out")!;
+      const air = ends.some(e => e.pipe?.service === "dry-vent");
+      const degrees = angle(a.axis, b.axis, false);
+      // Grade changes the spatial angle. Only project graded drains onto plan.
+      const graded = (p: PortPoint) => Math.abs(p.y) <= 1 / 48 + EPS;
+      const vertical = (p: PortPoint) => Math.hypot(p.x, p.z) < EPS;
+      const nominalDegrees = air ? degrees : graded(a.axis) && graded(b.axis) ? angle(a.axis, b.axis, true)
+        : (vertical(a.axis) && graded(b.axis)) || (vertical(b.axis) && graded(a.axis)) ? 90 : degrees;
+      const part = Math.abs(nominalDegrees - 22.5) < EPS ? "sixteenth-bend"
+        : Math.abs(nominalDegrees - 45) < EPS ? "eighth-bend"
+        : Math.abs(nominalDegrees - 90) < EPS ? air ? "vent-ell"
+        : vertical(b.axis) ? "quarter-bend" : vertical(a.axis) ? "long-sweep" : undefined : undefined;
+      turns.push({ id, degrees, nominalDegrees, part });
+      if (!part) blockers.push(`${id} has no matching catalog bend`);
+      else for (const end of ends) faces.set(end.portId, sizeRow(part, String(size), material)?.centerToEnd);
+    } else if (type === "p-trap") {
+      const trap = catalogTrap(size as Nominal, material);
+      if (!trap || Math.abs(at("out")!.axis.y) > 1 / 48 + EPS) {
+        blockers.push(`${id} needs a catalog trap with a horizontal outlet`);
+        continue;
+      }
+      faces.set(at("in")!.portId, trap.inletToBottom - trap.outletToBottom);
+      faces.set(at("out")!.portId, trap.inletToOutletFace);
+    } else {
+      const takeoff = type === "vent-takeoff";
+      const upstream = at(takeoff ? "drain-in" : "run-in")!;
+      const downstream = at(takeoff ? "drain-out" : "run-out")!;
+      const branch = at(takeoff ? "vent" : "branch-in")!;
+      const run = downstream.pipe?.sizeIn ?? upstream.pipe?.sizeIn;
+      const side = branch.pipe?.sizeIn;
+      if (!run || !side) continue;
+      const row = type === "wye" ? wyeRow(run, side, material)
+        : run === side ? sizeRow("san-tee", String(run), material)
+        : sizeRow("san-tee-reducing", `${run}x${side}`, material);
+      if (takeoff) review.push(`${id} uses a tee envelope pending actual takeoff selection`);
+      if (type === "wye" && !(Math.abs(angle(branch.axis, downstream.axis, true) - 45) <= EPS))
+        blockers.push(`${id} requires a 45 degree wye in plan`);
+      faces.set(upstream.portId, row?.runUp ?? row?.run);
+      faces.set(downstream.portId, row?.runDown ?? row?.run);
+      faces.set(branch.portId, row?.branch);
+    }
+  }
+  for (const joint of network.connections) {
+    if (faces.has(joint.aPortId) && faces.has(joint.bPortId))
+      blockers.push(`${joint.aPortId} and ${joint.bPortId} have no hub spacing`);
+  }
+  const pieces = network.pipes.map(pipe => {
+    const a = ports.get(pipe.fromPortId)!.point, b = ports.get(pipe.toPortId)!.point;
+    const lengthIn = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const size = pipe.sizeIn as Nominal;
+    if (site && pipe.service === "dry-vent" && Math.min(a.y, b.y) < 0 && Math.max(a.y, b.y) >= 0) {
+      const t = -a.y / (b.y - a.y);
+      const crossing = { x: a.x + t * (b.x - a.x), y: 0, z: a.z + t * (b.z - a.z) };
+      if (!insideWall(crossing, PIPE_OD[size] / 2, site))
+        blockers.push(`${pipe.id} rises outside the modeled wall without a verified enclosure`);
+    }
+    const from = mate.get(pipe.fromPortId)!, to = mate.get(pipe.toPortId)!;
+    const fromFaceIn = faces.has(from) ? faces.get(from) : 0;
+    const toFaceIn = faces.has(to) ? faces.get(to) : 0;
+    const piece = { pipeId: pipe.id, lengthIn, fromFaceIn, toFaceIn };
+    if (fromFaceIn === undefined || toFaceIn === undefined || !sizeRow("coupling", String(size), material)) {
+      review.push(`${pipe.id} has incomplete fitting dimensions`);
+      return { ...piece, gapIn: null, cutIn: null };
+    }
+    // A bore sized for the pipe cannot also contain a larger fitting hub.
+    const hub = catalogHubOutsideDiameter(size, material);
+    if (site && hub) for (const use of pipe.penetrations ?? []) {
+      const hole = network.proposedOpenings?.find(o => o.id === use.openingId) ??
+        site.openings.find(o => o.id === use.openingId);
+      const member = site.members.find(m => m.id === use.memberId);
+      if (!hole || !member || hole.diameterIn >= hub) continue;
+      const k = hole.axis, span = b[k] - a[k];
+      if (Math.abs(span) <= EPS) continue;
+      const entry = ((span > 0 ? member.box.min : member.box.max)[k] - a[k]) / span;
+      const exit = ((span > 0 ? member.box.max : member.box.min)[k] - a[k]) / span;
+      if ((fromFaceIn && fromFaceIn > entry * lengthIn + EPS) ||
+          (toFaceIn && toFaceIn > (1 - exit) * lengthIn + EPS))
+        blockers.push(`${pipe.id} fitting reaches undersized ${hole.id}`);
+    }
+    const gapIn = lengthIn - fromFaceIn - toFaceIn;
+    if (gapIn < -EPS) blockers.push(`${pipe.id} has overlapping hubs`);
+    const cutIn = gapIn < -EPS ? null : gapIn + (Number(faces.has(from)) + Number(faces.has(to))) * socketDepth(size, material);
+    return { ...piece, gapIn, cutIn };
+  });
+  return { status: blockers.length ? "blocked" as const : "needs_review" as const,
+    material, blockers, review, pieces, turns };
+}

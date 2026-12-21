@@ -210,6 +210,7 @@ export function adaptJobToLane3(job: JobInput, options: Lane3AdapterOptions = {}
   };
   const input: PortNetworkSearchInput = {
     fixtures: fixtureInputs,
+    material: project.material,
     mainDrainStart: toLocal(mainStart),
     mainDrainTerminal: { point: toLocal(mainDrainTerminal), sizeIn: drainRun.size },
     ventStackTerminal: toLocal(ventStackTerminal),

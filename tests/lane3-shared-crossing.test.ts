@@ -5,7 +5,7 @@ import { checkPortNetwork } from "../src/lane3/port-network-checker";
 import { searchPortNetworks } from "../src/lane3/port-network-search";
 import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
 
-it.each([30, 34.5])("joins two dry arms before the last hole at z = %s", (z) => {
+it.each([30, 34.5])("tries dry arms and selects the wall-vented collector for shower z = %s", (z) => {
   const job = structuredClone(bathroom.job);
   const shower = job.fixtures.find((fixture) => fixture.kind === "shower")!;
   shower.y = `${z}"`;
@@ -17,16 +17,28 @@ it.each([30, 34.5])("joins two dry arms before the last hole at z = %s", (z) => 
   if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
   const { input, site } = adapted;
   const before = structuredClone(site.openings);
-  const result = searchPortNetworks(input);
+  let dryCrossings = 0;
+  const result = searchPortNetworks({ ...input, onCandidateEvaluated(network, _check, context) {
+    if (context?.candidateFamily === "shared-crossing" && network.fixtures.every(f => f.ventMode === "dry"))
+      dryCrossings++;
+  } });
+  expect(dryCrossings).toBeGreaterThan(0);
   expect(result.status).toBe("feasible");
   if (result.status !== "feasible") throw new Error(result.status);
   expect(result.searchTier).toBe(1);
   expect(result.optimizationComplete).toBe(false);
   expect(result.unresolvedBoxes).toBeGreaterThan(0);
   const { route } = result;
-  expect(checkPortNetwork(route, site).status).toBe("screened");
+  const check = checkPortNetwork(route, site);
+  expect(check.status).toBe("needs_review");
+  expect(check.violations).toEqual([]);
+  expect(check.unsupportedRules).toEqual([]);
+  expect([...new Set(check.needsReview.map(f => f.rule))]).toEqual(["wet-vent eligibility"]);
+  expect(result.yellowAlternative).toBe(true);
+  expect(result.construction?.blockers).toEqual([]);
   expect(route.fixtures).toHaveLength(4);
-  expect(route.fixtures.every((f) => f.ventMode === "dry")).toBe(true);
+  expect(route.fixtures.filter(f => f.ventMode === "dry").map(f => f.kind).sort())
+    .toEqual(["clothes-washer", "lavatory"]);
   expect(site.openings).toEqual(before);
   expect(route.modifications?.some((m) => m.kind === "joist-bore")).toBe(false);
   const moves = route.modifications!.filter((m) => m.kind === "move-hole");
@@ -35,7 +47,7 @@ it.each([30, 34.5])("joins two dry arms before the last hole at z = %s", (z) => 
     const hole = before.find((o) => o.id === m.replacesOpeningId)!;
     expect(m.from).toEqual(hole.center);
     expect(m.to!.x).toBe(hole.center.x);
-    expect(m.to!.z).toBeCloseTo(z);
+    expect(m.to!.z).toBeCloseTo(z + 10.75);
     expect(m.cost).toBeGreaterThan(0);
     const uses = route.pipes.filter((p) => p.penetrations?.some((u) => u.openingId === m.openingId));
     expect(uses).toHaveLength(1);
@@ -43,7 +55,7 @@ it.each([30, 34.5])("joins two dry arms before the last hole at z = %s", (z) => 
   }
   const ports = new Map(route.ports.map((p) => [p.id, p.point]));
   const join = ports.get("wye.lavatory.branch")!;
-  expect(join.z).toBeCloseTo(z);
+  expect(join.z).toBeCloseTo(z + 10.75);
   expect(join.x).toBeGreaterThan(moves.find((m) => m.replacesOpeningId === "existing-4")!.to!.x);
   expect(join.x).toBeLessThan(moves.find((m) => m.replacesOpeningId === "existing-5")!.to!.x);
   const joist = site.members.find((m) => m.id === "joist-3")!;
