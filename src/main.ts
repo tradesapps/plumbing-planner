@@ -25,7 +25,8 @@ import { blankFixture, buildJobProject, defaultJob, type ExistingHoleInput, type
 import { defaultOutlet } from "./openings";
 import { createSampleProject } from "./sample";
 import { ANNOTATIONS_KEY, annotationsShown, Viewer } from "./scene";
-import { exportJson, importJson, loadLocal, saveLocal, saveRemote, type PlannerSave } from "./storage";
+import { bundledExampleIds, listExampleChoices, openExample } from "./examples";
+import { deleteExample, exportJson, importJson, loadLocal, saveExample, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
 import "./style.css";
@@ -39,13 +40,24 @@ app.innerHTML = `
       <h1>DWV framing planner</h1>
       <p>Lay out fixtures in feet. Z is up, and the grid sits on the subfloor. Guidance, not a code ruling.</p>
     </div>
-    <div class="row">
-      <button type="button" id="sample">Load sample</button>
-      <button type="button" id="save">Save locally</button>
-      <button type="button" id="load">Load</button>
-      <button type="button" id="export">Export JSON</button>
-      <button type="button" id="import">Import</button>
-      <button type="button" id="remote">Save to server</button>
+    <div class="header-actions">
+      <div class="row">
+        <button type="button" id="sample">Load sample</button>
+        <button type="button" id="save">Save locally</button>
+        <button type="button" id="load">Load</button>
+        <button type="button" id="export">Export JSON</button>
+        <button type="button" id="import">Import</button>
+        <button type="button" id="remote">Save to server</button>
+      </div>
+      <div class="row examples-row">
+        <label for="examples">Examples</label>
+        <select id="examples"></select>
+        <button type="button" id="load-example">Load example</button>
+        <input id="example-name" type="text" placeholder="Example name" aria-label="Example name" autocomplete="off" />
+        <button type="button" id="save-example">Save example</button>
+        <button type="button" id="delete-example" title="Remove the copy saved in this browser. A file in examples/ stays.">Remove saved</button>
+      </div>
+      <p id="example-status" class="example-status" role="status"></p>
     </div>
   </header>
   <div class="layout">
@@ -335,6 +347,7 @@ document.querySelector("#sample")?.addEventListener("click", () => {
   mode = "sample";
   setBanner(controls, "Showing the sample hall bath. Change any job input to design your own.");
   show(createSampleProject());
+  setExampleStatus("");
 });
 
 document.querySelector("#save")?.addEventListener("click", () => {
@@ -343,12 +356,25 @@ document.querySelector("#save")?.addEventListener("click", () => {
     if (built.ok) project = built.project;
   }
   saveLocal(currentSave());
+  setExampleStatus("");
 });
+
+document.querySelector("#save-example")?.addEventListener("click", () => saveNamedExample());
+document.querySelector("#load-example")?.addEventListener("click", () => loadSelectedExample());
+document.querySelector("#delete-example")?.addEventListener("click", () => removeSelectedExample());
+document.querySelector("#examples")?.addEventListener("change", () => syncExampleButtons());
+document.querySelector("#example-name")?.addEventListener("keydown", (event) => {
+  if (!(event instanceof KeyboardEvent) || event.key !== "Enter") return;
+  event.preventDefault();
+  saveNamedExample();
+});
+refreshExamples();
 
 document.querySelector("#load")?.addEventListener("click", () => {
   const stored = loadLocal();
   if (!stored) return;
   adopt(stored);
+  setExampleStatus("");
 });
 
 document.querySelector("#export")?.addEventListener("click", () => {
@@ -369,6 +395,7 @@ document.querySelector("#import")?.addEventListener("click", () => {
     const file = input.files?.[0];
     if (!file) return;
     adopt(importJson(await file.text()));
+    setExampleStatus("");
   });
   input.click();
 });
@@ -545,6 +572,92 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   const stored = loadLocal();
   if (stored) adopt(stored);
   else scheduleAutosave();
+}
+
+function setExampleStatus(message: string): void {
+  const status = document.querySelector("#example-status");
+  if (status) status.textContent = message;
+}
+
+function refreshExamples(prefer?: string): void {
+  const select = document.querySelector<HTMLSelectElement>("#examples");
+  if (!select) return;
+  try {
+    const choices = listExampleChoices();
+    const current = prefer ?? select.value;
+    select.replaceChildren();
+    for (const choice of choices) {
+      const option = document.createElement("option");
+      option.value = choice.id;
+      option.textContent = choice.id;
+      option.dataset.source = choice.source;
+      option.title = choice.source === "saved" ? "Saved in this browser" : "File in examples/";
+      select.append(option);
+    }
+    if (Array.from(select.options).some((option) => option.value === current)) select.value = current;
+  } catch (error) {
+    setExampleStatus(error instanceof Error ? error.message : "Examples could not be listed.");
+  }
+  syncExampleButtons();
+}
+
+function syncExampleButtons(): void {
+  const select = document.querySelector<HTMLSelectElement>("#examples");
+  const remove = document.querySelector<HTMLButtonElement>("#delete-example");
+  const load = document.querySelector<HTMLButtonElement>("#load-example");
+  const source = select?.selectedOptions[0]?.dataset.source;
+  if (remove) remove.disabled = source !== "saved";
+  if (load) load.disabled = !select?.value;
+}
+
+function saveNamedExample(): void {
+  const input = document.querySelector<HTMLInputElement>("#example-name");
+  const raw = input?.value ?? "";
+  if (!raw.trim()) {
+    setExampleStatus("Name the example first.");
+    return;
+  }
+  if (mode === "job") {
+    const built = buildJobProject(readJobForm(controls));
+    if (built.ok) project = built.project;
+  }
+  try {
+    const key = saveExample(raw, currentSave());
+    if (input) input.value = "";
+    refreshExamples(key);
+    setExampleStatus(`Saved ${key}.`);
+  } catch (error) {
+    setExampleStatus(error instanceof Error ? error.message : "Could not save that example.");
+  }
+}
+
+function loadSelectedExample(): void {
+  const id = document.querySelector<HTMLSelectElement>("#examples")?.value;
+  if (!id) {
+    setExampleStatus("No example selected.");
+    return;
+  }
+  try {
+    const opened = openExample(id);
+    adopt(opened.save);
+    const where = opened.source === "saved" ? " from this browser" : "";
+    setExampleStatus(`Loaded ${id}${where}.`);
+  } catch (error) {
+    setExampleStatus(error instanceof Error ? error.message : "Could not load that example.");
+  }
+}
+
+function removeSelectedExample(): void {
+  const id = document.querySelector<HTMLSelectElement>("#examples")?.value;
+  if (!id) return;
+  try {
+    deleteExample(id);
+    refreshExamples();
+    const fileRemains = bundledExampleIds().includes(id);
+    setExampleStatus(fileRemains ? `Removed the saved copy of ${id}. The file in examples/ is still listed.` : `Removed ${id}.`);
+  } catch (error) {
+    setExampleStatus(error instanceof Error ? error.message : "Could not remove that example.");
+  }
 }
 
 function syncKindChange(target: EventTarget | null): void {
