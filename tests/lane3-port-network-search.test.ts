@@ -283,24 +283,24 @@ describe("lane3 generic shared-segment search", () => {
       expect(supplement.sizeIn).toBeGreaterThanOrEqual(2);
     }
 
-    // Feed the search-built vent header into the same wall-chase generator
-    // used by the yellow stage. Keep the synthetic wall face away from the
-    // route so this isolates the yellow geometry/status contract.
+    // Check the oblique header against a wall the pipe actually intersects.
+    // A chase on either exterior side would send one return leg back through
+    // the wall, so the builder must decline this geometry instead of labeling
+    // a colliding route needs_review.
     const chaseSite: Lane3Site = { ...input.site!, wallAlong: "x", members: [...input.site!.members,
       { id: "wall-face-reference", kind: "plate", label: "wall face reference", box: {
-        min: { x: -50, y: 100, z: 8 }, max: { x: 50, y: 101.5, z: 12 },
+        min: { x: -50, y: 18, z: 8 }, max: { x: 50, y: 22, z: 12 },
       }, engineered: false, bearing: true, depthIn: 4, thicknessIn: 1.5 }],
     };
-    const chaseVariants = candidates.flatMap(({ network }) =>
+    const collidingHeaders = candidates.filter(({ network }) => {
+      const report = checkPortNetwork(network, chaseSite);
+      return report.violations.some((finding) => finding.rule === "framing collision" &&
+        finding.objectId?.includes("wall-face-reference") && finding.objectId.includes("air-header."));
+    });
+    expect(collidingHeaders.length).toBeGreaterThan(0);
+    const chaseVariants = collidingHeaders.flatMap(({ network }) =>
       wallBumpOutVentVariants(network, { ...input, site: chaseSite }, weightSets()[0].weights));
-    expect(chaseVariants.length).toBeGreaterThan(0);
-    const chaseReport = checkPortNetwork(chaseVariants[0], chaseSite);
-    expect(chaseReport.violations).toEqual([]);
-    expect(chaseReport.unsupportedRules).toEqual([]);
-    expect(chaseReport.status).toBe("needs_review");
-    expect(chaseReport.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
-    expect(chaseVariants[0].modifications?.some((modification) => modification.yellowLabel === "wall-bump-out"))
-      .toBe(true);
+    expect(chaseVariants).toEqual([]);
   });
 
   it("routes a wall outlet horizontally through a permitted stud bore before dropping into the target bay", () => {

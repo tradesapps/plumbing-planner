@@ -755,6 +755,15 @@ export function wallBumpOutVentVariants(network: PortNetwork, input: PortNetwork
       (site.pipeClearanceIn ?? 0);
     for (const side of [-1, 1] as const) {
       const face = side < 0 ? faceMin : faceMax;
+      // The chase and its endpoint elbows must remain on the same exterior
+      // side of the wall. If either endpoint is inside or beyond the wall,
+      // connecting it to one exterior lane would send a return segment back
+      // through wall framing. This family has no modeled wall opening for
+      // such a crossing, so leave that candidate to another route family.
+      const endpointsClear = [from.point, to.point].every((point) => side < 0
+        ? point[wallPerp] + radius <= faceMin + EPS
+        : point[wallPerp] - radius >= faceMax - EPS);
+      if (!endpointsClear) continue;
       const offsetDistance = 3.5 - radius;
       if (offsetDistance <= EPS) continue;
       const outboardPerp = face + side * offsetDistance;
