@@ -1,0 +1,1466 @@
+{
+  "version": 3,
+  "mode": "job",
+  "autosaveSeconds": 30,
+  "job": {
+    "name": "New job",
+    "router": "lane",
+    "wallLength": "12",
+    "studKind": "2x4",
+    "studSpacingIn": 16,
+    "studOffset": "0",
+    "bearing": false,
+    "wallHeight": "8",
+    "joistRun": "perpendicular",
+    "joistKind": "2x10",
+    "joistSpacingIn": 16,
+    "joistOffset": "-1\"",
+    "joistExtent": "12",
+    "subfloorLayers": 1,
+    "subfloorLayerIn": 0.75,
+    "drainSize": 3,
+    "drainOrientation": "horizontal",
+    "drainX": "4.5",
+    "drainY": "6",
+    "drainTopZ": "",
+    "drainBottomZ": "",
+    "drainFromJoist": "-5.25\"",
+    "drainBottomFromJoist": "-17.25\"",
+    "drainTopFromJoist": "96.75\"",
+    "drainZ": "",
+    "obstacles": [],
+    "drainDir": "+Y",
+    "drainLength": "12",
+    "ventX": "55\"",
+    "ventY": "0",
+    "ventSize": 2,
+    "ventBaseFromJoist": "72\"",
+    "ventTopFromJoist": "",
+    "ventThroughRoof": true,
+    "ventOrientation": "vertical",
+    "ventLength": "",
+    "ventDir": "+X",
+    "fixtures": [
+      {
+        "id": "fixture-1",
+        "kind": "lavatory",
+        "outlet": "wall",
+        "joistPenetrations": "deny",
+        "shareRiser": "auto",
+        "x": "68\"",
+        "y": "0",
+        "z": "24\"",
+        "open": true
+      },
+      {
+        "id": "fixture-2",
+        "kind": "water-closet",
+        "outlet": "floor",
+        "joistPenetrations": "allow",
+        "shareRiser": "auto",
+        "x": "4.5",
+        "y": "16\"",
+        "z": "0",
+        "open": true
+      },
+      {
+        "id": "fixture-3",
+        "kind": "clothes-washer",
+        "outlet": "wall",
+        "joistPenetrations": "deny",
+        "shareRiser": "auto",
+        "x": "2",
+        "y": "2",
+        "z": "24\"",
+        "open": true
+      },
+      {
+        "id": "fixture-4",
+        "kind": "shower",
+        "outlet": "floor",
+        "joistPenetrations": "default",
+        "shareRiser": "auto",
+        "x": "8",
+        "y": "2.5",
+        "z": "0",
+        "open": true
+      }
+    ],
+    "sections": {
+      "job": true,
+      "wall": true,
+      "joists": true,
+      "drain": true,
+      "vent": true,
+      "constraints": true,
+      "openings": true,
+      "fixtures": true,
+      "code": true,
+      "autosave": true
+    },
+    "material": "ABS",
+    "catalogFittings": false,
+    "profile": "upc-wa",
+    "slopeInPerFt": 0.25,
+    "autosaveSeconds": 30,
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "strictUpc": false,
+      "minHoleClearanceAbovePlateIn": 2,
+      "floorOutletEdgeIn": 2,
+      "trapBottomClearanceIn": 0,
+      "cleanoutAccessIn": 36
+    },
+    "holes": [
+      {
+        "id": "hole-1",
+        "member": "joist",
+        "which": "4",
+        "x": "4",
+        "y": "30\"",
+        "z": "-4.5\"",
+        "diameter": "2.5",
+        "open": true
+      },
+      {
+        "id": "hole-2",
+        "member": "joist",
+        "which": "6",
+        "x": "4",
+        "y": "30\"",
+        "z": "-4.\"",
+        "diameter": "2.5",
+        "open": true
+      },
+      {
+        "id": "hole-3",
+        "member": "joist",
+        "which": "5",
+        "x": "4\"",
+        "y": "30\"",
+        "z": "-4.5\"",
+        "diameter": "2.5",
+        "open": false
+      },
+      {
+        "id": "frozen-fixture-4-drain-1",
+        "member": "joist",
+        "which": "6",
+        "x": "7.666666666666667",
+        "y": "30\"",
+        "z": "-3.726\"",
+        "diameter": "2.5",
+        "open": true
+      },
+      {
+        "id": "frozen-fixture-4-drain-2",
+        "member": "joist",
+        "which": "5",
+        "x": "6.333333333333333",
+        "y": "30\"",
+        "z": "-3.999\"",
+        "diameter": "2.5",
+        "open": true
+      },
+      {
+        "id": "frozen-fixture-4-drain-3",
+        "member": "joist",
+        "which": "4",
+        "x": "5",
+        "y": "30\"",
+        "z": "-4.272\"",
+        "diameter": "2.5",
+        "open": true
+      },
+      {
+        "id": "frozen-fixture-3-drain-1",
+        "member": "joist",
+        "which": "3",
+        "x": "3.6666666666666665",
+        "y": "6\"",
+        "z": "-3.789\"",
+        "diameter": "2.5",
+        "open": true
+      }
+    ],
+    "frozenRuns": [
+      {
+        "id": "fixture-2-drain",
+        "name": "1.6 gpf gravity water closet drain",
+        "service": "drain",
+        "size": 3,
+        "points": [
+          {
+            "x": 54,
+            "y": 0,
+            "z": 16
+          },
+          {
+            "x": 54,
+            "y": -4.833333333333333,
+            "z": 16
+          },
+          {
+            "x": 54,
+            "y": -5.125,
+            "z": 30
+          },
+          {
+            "x": 54,
+            "y": -6,
+            "z": 72
+          }
+        ]
+      },
+      {
+        "id": "fixture-1-vent",
+        "name": "lavatory vent",
+        "service": "vent",
+        "size": 1.5,
+        "points": [
+          {
+            "x": 60.8,
+            "y": 23.875,
+            "z": 1.75
+          },
+          {
+            "x": 60.8,
+            "y": 37,
+            "z": 1.75
+          },
+          {
+            "x": 58.47512626584709,
+            "y": 37,
+            "z": 1.75
+          },
+          {
+            "x": 55.7,
+            "y": 37,
+            "z": 0
+          },
+          {
+            "x": 55,
+            "y": 37,
+            "z": 0
+          }
+        ]
+      },
+      {
+        "id": "fixture-4-drain",
+        "name": "shower drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 98.95,
+            "y": 0,
+            "z": 30
+          },
+          {
+            "x": 98.95,
+            "y": -4.357104166666667,
+            "z": 30
+          },
+          {
+            "x": 94.65,
+            "y": -4.4305625,
+            "z": 30
+          },
+          {
+            "x": 89.35,
+            "y": -4.5211041666666665,
+            "z": 30
+          },
+          {
+            "x": 88,
+            "y": -4.5441666666666665,
+            "z": 30
+          },
+          {
+            "x": 82.95,
+            "y": -4.6304375,
+            "z": 30
+          },
+          {
+            "x": 78.65,
+            "y": -4.703895833333333,
+            "z": 30
+          },
+          {
+            "x": 73.35,
+            "y": -4.7944375,
+            "z": 30
+          },
+          {
+            "x": 72,
+            "y": -4.8175,
+            "z": 30
+          },
+          {
+            "x": 66.95,
+            "y": -4.903770833333334,
+            "z": 30
+          },
+          {
+            "x": 62.65,
+            "y": -4.977229166666667,
+            "z": 30
+          },
+          {
+            "x": 54,
+            "y": -5.125,
+            "z": 30
+          }
+        ]
+      },
+      {
+        "id": "fixture-3-drain",
+        "name": "domestic clothes washer drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 22,
+            "y": 42,
+            "z": 6.25
+          },
+          {
+            "x": 22,
+            "y": 42,
+            "z": 1.75
+          },
+          {
+            "x": 22,
+            "y": 13.25,
+            "z": 1.75
+          },
+          {
+            "x": 28.59375,
+            "y": 13.25,
+            "z": 1.75
+          },
+          {
+            "x": 28.59375,
+            "y": 15.5,
+            "z": 1.75
+          },
+          {
+            "x": 35.09375,
+            "y": 15.364583333333334,
+            "z": 1.75
+          },
+          {
+            "x": 35.09375,
+            "y": -4.31343250264118,
+            "z": 1.75
+          },
+          {
+            "x": 40,
+            "y": -4.415646044307847,
+            "z": 1.75
+          },
+          {
+            "x": 42.29756013165088,
+            "y": -4.488546892194272,
+            "z": 4.297560131650883
+          },
+          {
+            "x": 54,
+            "y": -4.833333333333333,
+            "z": 16
+          }
+        ]
+      },
+      {
+        "id": "fixture-3-vent",
+        "name": "domestic clothes washer vent",
+        "service": "vent",
+        "size": 2,
+        "points": [
+          {
+            "x": 35.09375,
+            "y": 15.364583333333334,
+            "z": 1.75
+          },
+          {
+            "x": 35.09375,
+            "y": 48,
+            "z": 1.75
+          },
+          {
+            "x": 51.23583433700192,
+            "y": 48,
+            "z": 1.75
+          },
+          {
+            "x": 54.010960602849,
+            "y": 48,
+            "z": 0
+          },
+          {
+            "x": 55,
+            "y": 48,
+            "z": 0
+          }
+        ]
+      },
+      {
+        "id": "fixture-1-drain",
+        "name": "lavatory drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 68,
+            "y": 24,
+            "z": 6.25
+          },
+          {
+            "x": 68,
+            "y": 24,
+            "z": 4.65
+          },
+          {
+            "x": 65.38249007478751,
+            "y": 23.94546854322474,
+            "z": 2.031922100401915
+          },
+          {
+            "x": 62,
+            "y": 23.875,
+            "z": 1.75
+          },
+          {
+            "x": 62,
+            "y": 5.05,
+            "z": 1.75
+          },
+          {
+            "x": 66.95,
+            "y": 4.9468749999999995,
+            "z": 1.75
+          },
+          {
+            "x": 66.95,
+            "y": -4.315229166666667,
+            "z": 1.75
+          },
+          {
+            "x": 66.95,
+            "y": -4.612104166666667,
+            "z": 16
+          },
+          {
+            "x": 66.95,
+            "y": -4.903770833333334,
+            "z": 30
+          }
+        ]
+      }
+    ],
+    "cleanoutByRun": {
+      "fixture-2-drain": "none"
+    }
+  },
+  "project": {
+    "name": "New job",
+    "material": "ABS",
+    "profile": "upc-wa",
+    "slopeInPerFt": 0.25,
+    "holeClearanceIn": 0.125,
+    "pipeClearanceIn": 0.25,
+    "catalogFittings": false,
+    "subfloorIn": 0.75,
+    "floor": {
+      "joistKind": "2x10",
+      "iJoistDepthIn": 11.875,
+      "iJoistFlangeIn": 2.5,
+      "spacingIn": 16,
+      "runAxis": "z",
+      "firstCenterIn": 15,
+      "count": 9,
+      "runStartIn": 0,
+      "runEndIn": 144,
+      "topIn": -0.75
+    },
+    "wall": {
+      "studKind": "2x4",
+      "spacingIn": 16,
+      "along": "x",
+      "startIn": 0,
+      "lengthIn": 144,
+      "faceIn": 0,
+      "bearing": false,
+      "studHeightIn": 91.5,
+      "firstCenterIn": 0
+    },
+    "stack": {
+      "size": 2,
+      "alongIn": 55,
+      "perpIn": 0,
+      "bottomIn": 37,
+      "topIn": 94.8125
+    },
+    "blocking": [],
+    "runs": [
+      {
+        "id": "main-drain",
+        "name": "3\" horizontal drain",
+        "service": "drain",
+        "size": 3,
+        "points": [
+          {
+            "x": 54,
+            "y": -6,
+            "z": 72
+          },
+          {
+            "x": 54,
+            "y": -9,
+            "z": 216
+          }
+        ]
+      },
+      {
+        "id": "air-stack",
+        "name": "2\" air stack",
+        "service": "vent",
+        "size": 2,
+        "points": [
+          {
+            "x": 55,
+            "y": 37,
+            "z": 0
+          },
+          {
+            "x": 55,
+            "y": 94.8125,
+            "z": 0
+          }
+        ],
+        "existing": true
+      },
+      {
+        "id": "fixture-2-drain",
+        "name": "1.6 gpf gravity water closet drain",
+        "service": "drain",
+        "size": 3,
+        "points": [
+          {
+            "x": 54,
+            "y": 0,
+            "z": 16
+          },
+          {
+            "x": 54,
+            "y": -4.833333333333333,
+            "z": 16
+          },
+          {
+            "x": 54,
+            "y": -5.125,
+            "z": 30
+          },
+          {
+            "x": 54,
+            "y": -6,
+            "z": 72
+          }
+        ],
+        "existing": true,
+        "omitTrap": true,
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 54,
+            "y": 0,
+            "z": 16
+          },
+          "joinY": -6,
+          "target": {
+            "x": 54,
+            "y": -6,
+            "z": 72
+          },
+          "locked": true
+        }
+      },
+      {
+        "id": "fixture-1-vent",
+        "name": "lavatory vent",
+        "service": "vent",
+        "size": 1.5,
+        "points": [
+          {
+            "x": 60.8,
+            "y": 23.875,
+            "z": 1.75
+          },
+          {
+            "x": 60.8,
+            "y": 37,
+            "z": 1.75
+          },
+          {
+            "x": 58.47512626584709,
+            "y": 37,
+            "z": 1.75
+          },
+          {
+            "x": 55.7,
+            "y": 37,
+            "z": 0
+          },
+          {
+            "x": 55,
+            "y": 37,
+            "z": 0
+          }
+        ],
+        "existing": true,
+        "omitTrap": true,
+        "search": {
+          "mode": "vent-to-stack",
+          "from": {
+            "x": 60.8,
+            "y": 23.875,
+            "z": 1.75
+          },
+          "joinY": 37,
+          "target": {
+            "x": 55,
+            "y": 37,
+            "z": 0
+          },
+          "locked": true
+        }
+      },
+      {
+        "id": "fixture-4-drain",
+        "name": "shower drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 98.95,
+            "y": 0,
+            "z": 30
+          },
+          {
+            "x": 98.95,
+            "y": -4.357104166666667,
+            "z": 30
+          },
+          {
+            "x": 94.65,
+            "y": -4.4305625,
+            "z": 30
+          },
+          {
+            "x": 89.35,
+            "y": -4.5211041666666665,
+            "z": 30
+          },
+          {
+            "x": 88,
+            "y": -4.5441666666666665,
+            "z": 30
+          },
+          {
+            "x": 82.95,
+            "y": -4.6304375,
+            "z": 30
+          },
+          {
+            "x": 78.65,
+            "y": -4.703895833333333,
+            "z": 30
+          },
+          {
+            "x": 73.35,
+            "y": -4.7944375,
+            "z": 30
+          },
+          {
+            "x": 72,
+            "y": -4.8175,
+            "z": 30
+          },
+          {
+            "x": 66.95,
+            "y": -4.903770833333334,
+            "z": 30
+          },
+          {
+            "x": 62.65,
+            "y": -4.977229166666667,
+            "z": 30
+          },
+          {
+            "x": 54,
+            "y": -5.125,
+            "z": 30
+          }
+        ],
+        "existing": true,
+        "omitTrap": true,
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 98.95,
+            "y": 0,
+            "z": 30
+          },
+          "joinY": -5.125,
+          "target": {
+            "x": 54,
+            "y": -5.125,
+            "z": 30
+          },
+          "locked": true
+        }
+      },
+      {
+        "id": "fixture-3-drain",
+        "name": "domestic clothes washer drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 22,
+            "y": 42,
+            "z": 6.25
+          },
+          {
+            "x": 22,
+            "y": 42,
+            "z": 1.75
+          },
+          {
+            "x": 22,
+            "y": 13.25,
+            "z": 1.75
+          },
+          {
+            "x": 28.59375,
+            "y": 13.25,
+            "z": 1.75
+          },
+          {
+            "x": 28.59375,
+            "y": 15.5,
+            "z": 1.75
+          },
+          {
+            "x": 35.09375,
+            "y": 15.364583333333334,
+            "z": 1.75
+          },
+          {
+            "x": 35.09375,
+            "y": -4.31343250264118,
+            "z": 1.75
+          },
+          {
+            "x": 40,
+            "y": -4.415646044307847,
+            "z": 1.75
+          },
+          {
+            "x": 42.29756013165088,
+            "y": -4.488546892194272,
+            "z": 4.297560131650883
+          },
+          {
+            "x": 54,
+            "y": -4.833333333333333,
+            "z": 16
+          }
+        ],
+        "existing": true,
+        "omitTrap": true,
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 22,
+            "y": 42,
+            "z": 6.25
+          },
+          "joinY": -4.833333333333333,
+          "target": {
+            "x": 54,
+            "y": -4.833333333333333,
+            "z": 16
+          },
+          "locked": true
+        }
+      },
+      {
+        "id": "fixture-3-vent",
+        "name": "domestic clothes washer vent",
+        "service": "vent",
+        "size": 2,
+        "points": [
+          {
+            "x": 35.09375,
+            "y": 15.364583333333334,
+            "z": 1.75
+          },
+          {
+            "x": 35.09375,
+            "y": 48,
+            "z": 1.75
+          },
+          {
+            "x": 51.23583433700192,
+            "y": 48,
+            "z": 1.75
+          },
+          {
+            "x": 54.010960602849,
+            "y": 48,
+            "z": 0
+          },
+          {
+            "x": 55,
+            "y": 48,
+            "z": 0
+          }
+        ],
+        "existing": true,
+        "omitTrap": true,
+        "search": {
+          "mode": "vent-to-stack",
+          "from": {
+            "x": 35.09375,
+            "y": 15.364583333333334,
+            "z": 1.75
+          },
+          "joinY": 48,
+          "target": {
+            "x": 55,
+            "y": 48,
+            "z": 0
+          },
+          "locked": true
+        }
+      },
+      {
+        "id": "fixture-1-drain",
+        "name": "lavatory drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 68,
+            "y": 24,
+            "z": 6.25
+          },
+          {
+            "x": 68,
+            "y": 24,
+            "z": 4.65
+          },
+          {
+            "x": 65.38249007478751,
+            "y": 23.94546854322474,
+            "z": 2.031922100401915
+          },
+          {
+            "x": 62,
+            "y": 23.875,
+            "z": 1.75
+          },
+          {
+            "x": 62,
+            "y": 5.05,
+            "z": 1.75
+          },
+          {
+            "x": 66.95,
+            "y": 4.9468749999999995,
+            "z": 1.75
+          },
+          {
+            "x": 66.95,
+            "y": -4.315229166666667,
+            "z": 1.75
+          },
+          {
+            "x": 66.95,
+            "y": -4.612104166666667,
+            "z": 16
+          },
+          {
+            "x": 66.95,
+            "y": -4.903770833333334,
+            "z": 30
+          }
+        ],
+        "existing": true,
+        "omitTrap": true,
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 68,
+            "y": 24,
+            "z": 6.25
+          },
+          "joinY": -4.903770833333334,
+          "target": {
+            "x": 66.95,
+            "y": -4.903770833333334,
+            "z": 30
+          },
+          "locked": true
+        }
+      },
+      {
+        "id": "fixture-2-drain",
+        "name": "1.6 gpf gravity water closet drain",
+        "service": "drain",
+        "size": 3,
+        "points": [
+          {
+            "x": 54,
+            "y": 0,
+            "z": 16
+          },
+          {
+            "x": 54,
+            "y": -5.416666666666667,
+            "z": 16
+          },
+          {
+            "x": 54,
+            "y": -5.5625,
+            "z": 30
+          },
+          {
+            "x": 54,
+            "y": -5.66345148057186,
+            "z": 71.1875
+          },
+          {
+            "x": 54,
+            "y": -6,
+            "z": 72
+          }
+        ],
+        "armFrom": {
+          "x": 54,
+          "y": 0,
+          "z": 16
+        },
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 54,
+            "y": 0,
+            "z": 16
+          },
+          "joinY": -6,
+          "target": {
+            "x": 54,
+            "y": -6,
+            "z": 72
+          },
+          "locked": true
+        },
+        "entryLimit": "The host is 0.44\" below this pipe. A 45° leg needs 1.15\" of fall, so the branch is rolled 22.5°."
+      },
+      {
+        "id": "fixture-4-drain",
+        "name": "shower drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 99.35,
+            "y": 0,
+            "z": 30
+          },
+          {
+            "x": 99.35,
+            "y": -4.476,
+            "z": 30
+          },
+          {
+            "x": 90.65,
+            "y": -4.521215625,
+            "z": 30
+          },
+          {
+            "x": 87,
+            "y": -4.6125,
+            "z": 30
+          },
+          {
+            "x": 83.35,
+            "y": -4.703784375,
+            "z": 30
+          },
+          {
+            "x": 80,
+            "y": -4.923963870410453,
+            "z": 30
+          },
+          {
+            "x": 78,
+            "y": -4.992058004589546,
+            "z": 30
+          },
+          {
+            "x": 74.65,
+            "y": -5.2122375,
+            "z": 30
+          },
+          {
+            "x": 71,
+            "y": -5.136,
+            "z": 30
+          },
+          {
+            "x": 67.35,
+            "y": -5.059762500000001,
+            "z": 30
+          },
+          {
+            "x": 58.65,
+            "y": -5.25,
+            "z": 30
+          },
+          {
+            "x": 54.5,
+            "y": -5.355393218813452,
+            "z": 30
+          },
+          {
+            "x": 54,
+            "y": -5.5625,
+            "z": 30
+          }
+        ],
+        "armFrom": {
+          "x": 99.35,
+          "y": 0,
+          "z": 30
+        },
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 99.35,
+            "y": 0,
+            "z": 30
+          },
+          "joinY": -5.5625,
+          "target": {
+            "x": 54,
+            "y": -5.5625,
+            "z": 30
+          },
+          "locked": true
+        },
+        "entryLimit": "The host is 0.50\" below this pipe. A 45° leg needs 1.15\" of fall, so the branch is rolled 22.5°."
+      },
+      {
+        "id": "fixture-1-drain",
+        "name": "lavatory drain",
+        "service": "drain",
+        "size": 2,
+        "points": [
+          {
+            "x": 68,
+            "y": 24,
+            "z": 6.25
+          },
+          {
+            "x": 68,
+            "y": 24,
+            "z": 1.75
+          },
+          {
+            "x": 57.75,
+            "y": 23.786458333333332,
+            "z": 1.75
+          },
+          {
+            "x": 57.75,
+            "y": -3.5154491411008935,
+            "z": 1.75
+          },
+          {
+            "x": 57.75,
+            "y": -3.7654491411008935,
+            "z": 13.75
+          },
+          {
+            "x": 57.75,
+            "y": -3.9144074744342268,
+            "z": 20.9
+          },
+          {
+            "x": 54,
+            "y": -5.467708333333333,
+            "z": 20.9
+          }
+        ],
+        "armFrom": {
+          "x": 68,
+          "y": 24,
+          "z": 6.25
+        },
+        "search": {
+          "mode": "drain-to-stack",
+          "from": {
+            "x": 68,
+            "y": 24,
+            "z": 6.25
+          },
+          "joinY": -5.467708333333333,
+          "target": {
+            "x": 54,
+            "y": -5.467708333333333,
+            "z": 20.9
+          },
+          "locked": true
+        },
+        "entryLimit": "A 45° roll does not fit in this bay, so the branch is rolled 22.5°."
+      },
+      {
+        "id": "fixture-1-vent",
+        "name": "lavatory vent",
+        "service": "vent",
+        "size": 1.5,
+        "points": [
+          {
+            "x": 57.75,
+            "y": 23.786458333333332,
+            "z": 1.75
+          },
+          {
+            "x": 57.75,
+            "y": 35.0625,
+            "z": 1.75
+          },
+          {
+            "x": 57.75,
+            "y": 37,
+            "z": 1.75
+          },
+          {
+            "x": 55,
+            "y": 37,
+            "z": 1.75
+          },
+          {
+            "x": 55,
+            "y": 37,
+            "z": 0
+          }
+        ],
+        "search": {
+          "mode": "vent-to-stack",
+          "from": {
+            "x": 57.75,
+            "y": 23.786458333333332,
+            "z": 1.75
+          },
+          "joinY": 37,
+          "target": {
+            "x": 55,
+            "y": 37,
+            "z": 0
+          },
+          "locked": true
+        }
+      }
+    ],
+    "fixtures": [
+      {
+        "id": "fixture-2",
+        "name": "1.6 gpf gravity water closet",
+        "kind": "water-closet",
+        "occupancy": "private",
+        "drainRunId": "fixture-2-drain",
+        "ventTie": {
+          "x": 54,
+          "y": 0,
+          "z": 16
+        },
+        "floodRimIn": 15,
+        "outlet": "floor",
+        "allowJoist": true
+      },
+      {
+        "id": "fixture-4",
+        "name": "shower",
+        "kind": "shower",
+        "occupancy": "private",
+        "drainRunId": "fixture-4-drain",
+        "ventTie": {
+          "x": 99.35,
+          "y": 0,
+          "z": 30
+        },
+        "floodRimIn": 6,
+        "outlet": "floor",
+        "allowJoist": false
+      },
+      {
+        "id": "fixture-3",
+        "name": "domestic clothes washer",
+        "kind": "clothes-washer",
+        "occupancy": "private",
+        "drainRunId": "fixture-3-drain",
+        "ventTie": {
+          "x": 24,
+          "y": 24,
+          "z": 24
+        },
+        "floodRimIn": 42,
+        "outlet": "wall",
+        "allowJoist": false
+      },
+      {
+        "id": "fixture-1",
+        "name": "lavatory",
+        "kind": "lavatory",
+        "occupancy": "private",
+        "drainRunId": "fixture-1-drain",
+        "ventRunId": "fixture-1-vent",
+        "ventTie": {
+          "x": 57.75,
+          "y": 23.786458333333332,
+          "z": 1.75
+        },
+        "floodRimIn": 31,
+        "outlet": "wall",
+        "allowJoist": false
+      }
+    ],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "strictUpc": false,
+      "minHoleClearanceAbovePlateIn": 2,
+      "floorOutletEdgeIn": 2,
+      "trapBottomClearanceIn": 0,
+      "cleanoutAccessIn": 36
+    },
+    "existingHoles": [
+      {
+        "id": "hole-1",
+        "member": "joist",
+        "index": 4,
+        "center": {
+          "x": 63,
+          "y": -5.25,
+          "z": 30
+        },
+        "diameterIn": 2.5
+      },
+      {
+        "id": "hole-3",
+        "member": "joist",
+        "index": 5,
+        "center": {
+          "x": 79,
+          "y": -5.25,
+          "z": 30
+        },
+        "diameterIn": 2.5
+      },
+      {
+        "id": "frozen-fixture-4-drain-1",
+        "member": "joist",
+        "index": 6,
+        "center": {
+          "x": 95,
+          "y": -4.476,
+          "z": 30
+        },
+        "diameterIn": 2.5
+      },
+      {
+        "id": "frozen-fixture-4-drain-2",
+        "member": "joist",
+        "index": 5,
+        "center": {
+          "x": 79,
+          "y": -4.749,
+          "z": 30
+        },
+        "diameterIn": 2.5
+      },
+      {
+        "id": "frozen-fixture-4-drain-3",
+        "member": "joist",
+        "index": 4,
+        "center": {
+          "x": 63,
+          "y": -5.022,
+          "z": 30
+        },
+        "diameterIn": 2.5
+      },
+      {
+        "id": "frozen-fixture-3-drain-1",
+        "member": "joist",
+        "index": 3,
+        "center": {
+          "x": 47,
+          "y": -4.539000000000001,
+          "z": 6
+        },
+        "diameterIn": 2.5
+      }
+    ],
+    "markers": [
+      {
+        "fixtureId": "fixture-3",
+        "at": {
+          "x": 24,
+          "y": 24,
+          "z": 24
+        }
+      }
+    ],
+    "obstacles": [],
+    "guides": [
+      {
+        "label": "stub-out (trap later)",
+        "points": [
+          {
+            "x": 24,
+            "y": 24,
+            "z": 24
+          },
+          {
+            "x": 24,
+            "y": 24,
+            "z": 24
+          }
+        ]
+      },
+      {
+        "label": "stub-out (trap later)",
+        "points": [
+          {
+            "x": 68,
+            "y": 24,
+            "z": 0
+          },
+          {
+            "x": 68,
+            "y": 24,
+            "z": 6.25
+          }
+        ]
+      }
+    ],
+    "routeMoves": [
+      {
+        "id": "lane",
+        "label": "Lane router",
+        "why": "2 negotiation passes. domestic clothes washer has no valid route. A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; 1.6 gpf gravity water closet has no valid route. The wall run cannot reach an existing drain without a new joist bore or sharing a lane.; shower has no valid route. A grade through joist 6 (frozen-fixture-4-drain-1 is 4.48\" off the tie grade) would have to climb toward the tie. The holes stay, and a new joist bore is not allowed.; lavatory has no valid route. A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist."
+      }
+    ],
+    "lane": {
+      "iterations": 2,
+      "ripups": [
+        "domestic clothes washer has no valid route. A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 45° roll into 1.6 gpf gravity water closet drain does not fit in the joist.; A 22.5° roll into 1.6 gpf gravity water closet drain does not fit in the joist.",
+        "1.6 gpf gravity water closet has no valid route. The wall run cannot reach an existing drain without a new joist bore or sharing a lane.",
+        "shower has no valid route. A grade through joist 6 (frozen-fixture-4-drain-1 is 4.48\" off the tie grade) would have to climb toward the tie. The holes stay, and a new joist bore is not allowed.",
+        "lavatory has no valid route. A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist."
+      ],
+      "holes": [
+        "hole-1",
+        "hole-3",
+        "frozen-fixture-4-drain-1",
+        "frozen-fixture-4-drain-2",
+        "frozen-fixture-4-drain-3"
+      ],
+      "ties": [
+        {
+          "name": "lavatory vent",
+          "heightIn": 37,
+          "bay": "the bay between stud 4 @ 48\" and stud 5 @ 64\""
+        }
+      ],
+      "wyes": [
+        {
+          "host": "main drain",
+          "branch": "1.6 gpf gravity water closet drain",
+          "x": 54,
+          "y": -6,
+          "z": 72,
+          "rollDeg": 22.5,
+          "hostAxis": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "branchDir": {
+            "x": 0,
+            "y": 0.3826834323650902,
+            "z": -0.9238795325112867
+          }
+        },
+        {
+          "host": "1.6 gpf gravity water closet drain",
+          "branch": "shower drain",
+          "x": 54,
+          "y": -5.6,
+          "z": 30,
+          "rollDeg": 22.5,
+          "hostAxis": {
+            "x": 0,
+            "y": -0.10653312363426524,
+            "z": 0.994309153919809
+          },
+          "branchDir": {
+            "x": 0.9238795325112865,
+            "y": 0.3826834323650904,
+            "z": 0
+          }
+        },
+        {
+          "host": "1.6 gpf gravity water closet drain",
+          "branch": "lavatory drain",
+          "x": 54,
+          "y": -5.5,
+          "z": 20.9,
+          "rollDeg": 22.5,
+          "hostAxis": {
+            "x": 0,
+            "y": -0.10653312363426524,
+            "z": 0.994309153919809
+          },
+          "branchDir": {
+            "x": 0.9238795325112868,
+            "y": 0.3826834323650899,
+            "z": 0
+          }
+        }
+      ],
+      "broken": [
+        "1.6 gpf gravity water closet crosses a pipe already placed",
+        "shower crosses a pipe already placed",
+        "1.6 gpf gravity water closet has no valid route. The wall run cannot reach an existing drain without a new joist bore or sharing a lane.",
+        "shower has no valid route. A grade through joist 6 (frozen-fixture-4-drain-1 is 4.48\" off the tie grade) would have to climb toward the tie. The holes stay, and a new joist bore is not allowed.",
+        "lavatory has no valid route. A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist.; A 45° roll into domestic clothes washer drain would leave the joist.; A 22.5° roll into domestic clothes washer drain would leave the joist."
+      ]
+    },
+    "routeChoices": {
+      "square": [
+        "shower drain crosses 2x10 joist 5 on a square bore. The bends sit in the bay."
+      ]
+    }
+  }
+}
