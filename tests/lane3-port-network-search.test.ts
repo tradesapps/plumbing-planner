@@ -301,6 +301,47 @@ describe("lane3 generic shared-segment search", () => {
     const chaseVariants = collidingHeaders.flatMap(({ network }) =>
       wallBumpOutVentVariants(network, { ...input, site: chaseSite }, weightSets()[0].weights));
     expect(chaseVariants).toEqual([]);
+
+    // With finite wall ends, the same oblique header can leave the wall at
+    // endpoints beyond those ends, run outside its face, and return without
+    // crossing framing. The checker must verify that complete geometry.
+    const wallEndVariants = collidingHeaders.flatMap(({ network }) => {
+      const header = network.pipes.find((pipe) => pipe.id.startsWith("air-header."));
+      if (!header) return [];
+      const headerPorts = new Map(network.ports.map((port) => [port.id, port]));
+      const endpoints = [headerPorts.get(header.fromPortId)?.point, headerPorts.get(header.toPortId)?.point]
+        .filter((point): point is NonNullable<typeof point> => !!point);
+      if (endpoints.length !== 2) return [];
+      const along = endpoints.map((point) => point.x);
+      const wallEndSite: Lane3Site = { ...chaseSite, members: [...input.site!.members,
+        { id: "wall-face-reference", kind: "plate", label: "wall face reference", box: {
+          min: { x: Math.min(...along) + 1.5, y: 18, z: 8 },
+          max: { x: Math.max(...along) - 1.5, y: 22, z: 12 },
+        }, engineered: false, bearing: true, depthIn: 4, thicknessIn: 1.5 }],
+      };
+      const report = checkPortNetwork(network, wallEndSite);
+      expect(report.violations.some((finding) => finding.rule === "framing collision" &&
+        finding.objectId?.endsWith("/wall-face-reference"))).toBe(true);
+      return wallBumpOutVentVariants(network, { ...input, site: wallEndSite }, weightSets()[0].weights)
+        .map((candidate) => ({ candidate, site: wallEndSite }));
+    });
+    expect(wallEndVariants.length).toBeGreaterThan(0);
+    const clearWallEnd = wallEndVariants.find(({ candidate, site }) => {
+      const report = checkPortNetwork(candidate, site);
+      return ![...report.violations, ...report.warnings].some((finding) =>
+        (finding.rule === "framing collision" || finding.rule === "framing clearance") &&
+        finding.objectId?.endsWith("/wall-face-reference"));
+    });
+    expect(clearWallEnd).toBeDefined();
+    if (clearWallEnd) {
+      const report = checkPortNetwork(clearWallEnd.candidate, clearWallEnd.site);
+      expect(report.status).toBe("needs_review");
+      expect(report.violations).toEqual([]);
+      expect(report.unsupportedRules).toEqual([]);
+      expect(report.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
+      expect(clearWallEnd.candidate.modifications?.some((modification) => modification.yellowLabel === "wall-bump-out"))
+        .toBe(true);
+    }
   });
 
   it("routes a wall outlet horizontally through a permitted stud bore before dropping into the target bay", () => {

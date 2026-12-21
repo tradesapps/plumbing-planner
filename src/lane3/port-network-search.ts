@@ -755,15 +755,6 @@ export function wallBumpOutVentVariants(network: PortNetwork, input: PortNetwork
       (site.pipeClearanceIn ?? 0);
     for (const side of [-1, 1] as const) {
       const face = side < 0 ? faceMin : faceMax;
-      // The chase and its endpoint elbows must remain on the same exterior
-      // side of the wall. If either endpoint is inside or beyond the wall,
-      // connecting it to one exterior lane would send a return segment back
-      // through wall framing. This family has no modeled wall opening for
-      // such a crossing, so leave that candidate to another route family.
-      const endpointsClear = [from.point, to.point].every((point) => side < 0
-        ? point[wallPerp] + radius <= faceMin + EPS
-        : point[wallPerp] - radius >= faceMax - EPS);
-      if (!endpointsClear) continue;
       const offsetDistance = 3.5 - radius;
       if (offsetDistance <= EPS) continue;
       const outboardPerp = face + side * offsetDistance;
@@ -827,8 +818,50 @@ export function wallBumpOutVentVariants(network: PortNetwork, input: PortNetwork
         z: Math.max(...segmentPoints.map((point) => point.z)) + margin };
       const modification: Lane3Modification = { id: `yellow-wall-chase:${pipe.id}:${side}`, kind: "bump-out", tier: 1,
         amountIn: 3.5, cost: weights.bump, from: min, to: max, yellowLabel: "wall-bump-out" };
-      variants.push({ ...network, ports, pipes, fittings, connections,
-        modifications: [...(network.modifications ?? []), modification] });
+      const allPorts = new Map([...network.ports, ...ports].map((candidate) => [candidate.id, candidate]));
+      const pipesWithWallOpenings = pipes.map((candidate) => {
+        const start = allPorts.get(candidate.fromPortId)?.point;
+        const end = allPorts.get(candidate.toPortId)?.point;
+        if (!start || !end) return candidate;
+        const delta = vector(start, end);
+        const pipeDiameter = PIPE_OD[candidate.sizeIn as keyof typeof PIPE_OD] ?? candidate.sizeIn;
+        const pipeRadius = pipeDiameter / 2;
+        const magnitude = length(delta);
+        const references = [...(candidate.penetrations ?? [])];
+        for (const member of wallMembers) {
+          const extents = { x: member.box.max.x - member.box.min.x,
+            y: member.box.max.y - member.box.min.y, z: member.box.max.z - member.box.min.z };
+          const axis = (Object.keys(extents) as Array<keyof typeof extents>)
+            .reduce((best, current) => extents[best] <= extents[current] ? best : current);
+          if (Math.abs(delta[axis]) <= EPS || magnitude <= EPS ||
+              Math.abs(delta[axis]) / magnitude < Math.cos(10 * Math.PI / 180)) continue;
+          const plane = (member.box.min[axis] + member.box.max[axis]) / 2;
+          const t = (plane - start[axis]) / delta[axis];
+          if (t < -EPS || t > 1 + EPS) continue;
+          const hit = { x: start.x + delta.x * t, y: start.y + delta.y * t, z: start.z + delta.z * t };
+          const crossAxes = (["x", "y", "z"] as const).filter((coordinate) => coordinate !== axis);
+          if (crossAxes.some((coordinate) => hit[coordinate] < member.box.min[coordinate] - pipeRadius - EPS ||
+              hit[coordinate] > member.box.max[coordinate] + pipeRadius + EPS)) continue;
+          const opening = site.openings.find((candidateOpening) => candidateOpening.status === "existing" &&
+            candidateOpening.memberId === member.id && candidateOpening.memberKind === member.kind &&
+            candidateOpening.axis === axis && candidateOpening.diameterIn + EPS >= pipeDiameter &&
+            Math.hypot(hit[crossAxes[0]] - candidateOpening.center[crossAxes[0]],
+              hit[crossAxes[1]] - candidateOpening.center[crossAxes[1]]) <=
+              candidateOpening.diameterIn / 2 - pipeRadius + EPS);
+          if (opening && !references.some((reference) => reference.memberId === member.id)) {
+            references.push({ memberId: member.id, openingId: opening.id });
+          }
+        }
+        return references.length ? { ...candidate, penetrations: references } : candidate;
+      });
+      const candidate: PortNetwork = { ...network, ports, pipes: pipesWithWallOpenings, fittings, connections,
+        modifications: [...(network.modifications ?? []), modification] };
+      const wallMemberIds = new Set(wallMembers.map((member) => member.id));
+      const check = checkPortNetwork(candidate, site);
+      const wallConflicts = [...check.violations, ...check.warnings].some((finding) =>
+        (finding.rule === "framing collision" || finding.rule === "framing clearance") &&
+        [...wallMemberIds].some((memberId) => finding.objectId?.endsWith(`/${memberId}`)));
+      if (!wallConflicts) variants.push(candidate);
     }
   }
   return variants;
