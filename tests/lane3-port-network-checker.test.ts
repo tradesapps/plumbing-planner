@@ -746,6 +746,39 @@ describe("lane3 independent port-network checker", () => {
     expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole horizontal bounds")).toBe(true);
   });
 
+  it("allows a depth/3 exceedance only as a labeled metal-bracket alternative", () => {
+    const network = dryVentNetwork();
+    const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
+    pipe.penetrations = [{ memberId: "member-1", openingId: "bracketed-hole" }];
+    const site = crossingSite("joist");
+    const member = site.members[0];
+    member.depthIn = 9.25;
+    member.box.min.y = 5.625;
+    member.box.max.y = 14.875;
+    network.proposedOpenings = [{ ...site.openings[0], id: "bracketed-hole", status: "proposed", diameterIn: 3.2 }];
+    network.modifications = [{ id: "metal-bracket", kind: "bracketed-enlarge-hole", tier: 1, amountIn: 0.7,
+      cost: 25, memberId: member.id, openingId: "bracketed-hole", replacesOpeningId: site.openings[0].id,
+      yellowLabel: "metal-bracket" }];
+    const checked = checkPortNetwork(network, site);
+    expect(checked.violations).toEqual([]);
+    expect(checked.needsReview.some((finding) => finding.rule === "yellow metal-bracket hole")).toBe(true);
+
+    network.modifications[0].kind = "enlarge-hole";
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "joist hole diameter")).toBe(true);
+  });
+
+  it("checks the 3.5-inch yellow wall-bump-out allowance", () => {
+    const network = dryVentNetwork();
+    const site = { ...crossingSite(), members: [] };
+    network.modifications = [{ id: "wall-chase", kind: "bump-out", tier: 1, amountIn: 3.5, cost: 30,
+      from: { x: 0, y: 0, z: -1.75 }, to: { x: 40, y: 40, z: 7 }, yellowLabel: "wall-bump-out" }];
+    const checked = checkPortNetwork(network, site);
+    expect(checked.violations).toEqual([]);
+    expect(checked.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
+    network.modifications[0].amountIn = 3.51;
+    expect(checkPortNetwork(network, site).violations.some((finding) => finding.rule === "bump-out geometry")).toBe(true);
+  });
+
   it("accepts a priced existing-hole relocation within joist edge limits and rejects an out-of-bounds move", () => {
     const network = dryVentNetwork();
     const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
@@ -806,6 +839,169 @@ describe("lane3 independent port-network checker", () => {
     expect(report.graphs.drain.some(([a, b]) => a.includes("dry-rise") || b.includes("dry-rise"))).toBe(false);
     expect(report.graphs.air.some(([a, b]) => a.includes("dry-rise") || b.includes("dry-rise"))).toBe(true);
     expect(report.warnings.some((finding) => finding.rule === "steep horizontal drain")).toBe(false);
+  });
+
+  it("adds an explicitly declared 2-inch drain as supplemental air without changing its drain service", () => {
+    const network = dryVentNetwork();
+    network.supplementalVentPipeIds = ["lav-drain"];
+    const report = checkPortNetwork(network);
+    expect(network.pipes.find((pipe) => pipe.id === "lav-drain")?.service).toBe("drain");
+    expect(report.violations).toEqual([]);
+    expect(report.graphs.air).toContainEqual(["lav-drain.from", "tee.in"]);
+    expect(report.status).toBe("screened");
+  });
+
+  it("rejects supplemental air declarations for undersized or non-drain pipes", () => {
+    const undersized = dryVentNetwork();
+    undersized.pipes.find((pipe) => pipe.id === "lav-drain")!.sizeIn = 1.5;
+    undersized.supplementalVentPipeIds = ["lav-drain"];
+    expect(checkPortNetwork(undersized).violations.some((finding) => finding.rule === "supplemental vent pipe")).toBe(true);
+
+    const wrongService = dryVentNetwork();
+    wrongService.pipes.find((pipe) => pipe.id === "lav-drain")!.service = "dry-vent";
+    wrongService.pipes.find((pipe) => pipe.id === "lav-drain")!.drainFlow = undefined;
+    wrongService.supplementalVentPipeIds = ["lav-drain"];
+    expect(checkPortNetwork(wrongService).violations.some((finding) => finding.rule === "supplemental vent pipe")).toBe(true);
+  });
+
+  it("keeps an explicitly yellow 30-degree dry vent as needs-review and rejects sub-30-degree or unlabelled routes", () => {
+    const makeShallow = (angleDegrees: number, yellow: boolean): PortNetwork => {
+      const network = dryVentNetwork();
+      const start = network.ports.find((item) => item.id === "tee.vent")!;
+      const oldTop = network.ports.find((item) => item.id === "dry-rise.top")!;
+      const rise = network.pipes.find((pipe) => pipe.id === "dry-rise")!;
+      const angle = angleDegrees * Math.PI / 180;
+      const nearRim = { x: start.point.x + 14.75 / Math.tan(angle), y: 25, z: start.point.z };
+      oldTop.point = nearRim;
+      const direction = { x: Math.cos(angle), y: Math.sin(angle), z: 0 };
+      start.axis = direction;
+      network.ports.find((item) => item.id === "dry-rise.bottom")!.axis = { x: -direction.x, y: -direction.y, z: 0 };
+      oldTop.axis = direction;
+      const stack = network.ports.find((item) => item.id === "stack.terminal")!;
+      const final = { ...nearRim, y: 30 };
+      stack.point = final;
+      stack.axis = { x: 0, y: -1, z: 0 };
+      const elbowId = "yellow-test-elbow";
+      const upperId = "dry-rise.upper";
+      const elbowIn = port(`${elbowId}.in`, elbowId, "in", nearRim, { x: -direction.x, y: -direction.y, z: 0 });
+      const elbowOut = port(`${elbowId}.out`, elbowId, "out", nearRim, { x: 0, y: 1, z: 0 });
+      const upperFrom = port(`${upperId}.from`, upperId, "from", nearRim, { x: 0, y: -1, z: 0 });
+      const upperTo = port(`${upperId}.to`, upperId, "to", final, { x: 0, y: 1, z: 0 });
+      network.ports.push(elbowIn, elbowOut, upperFrom, upperTo);
+      network.fittings.push({ id: elbowId, type: "elbow", ports: [
+        { portId: elbowIn.id, role: "in" }, { portId: elbowOut.id, role: "out" },
+      ] });
+      network.pipes.push({ id: upperId, fromPortId: upperFrom.id, toPortId: upperTo.id, sizeIn: 1.5, service: "dry-vent" });
+      network.connections = network.connections.filter((connection) =>
+        ![connection.aPortId, connection.bPortId].includes(oldTop.id));
+      network.connections.push({ aPortId: oldTop.id, bPortId: elbowIn.id },
+        { aPortId: elbowOut.id, bPortId: upperFrom.id }, { aPortId: upperTo.id, bPortId: stack.id });
+      if (yellow) network.yellowVentPipeIds = [rise.id];
+      return network;
+    };
+    const yellow = checkPortNetwork(makeShallow(30, true));
+    expect(yellow.violations.filter((finding) => finding.rule === "UPC 905 dry vent rise")).toEqual([]);
+    expect(yellow.needsReview.some((finding) => finding.rule === "yellow dry vent angle")).toBe(true);
+    expect(yellow.status).toBe("needs_review");
+
+    const tooShallow = checkPortNetwork(makeShallow(29, true));
+    expect(tooShallow.violations.some((finding) => finding.rule === "UPC 905 dry vent rise")).toBe(true);
+    const unlabelled = checkPortNetwork(makeShallow(30, false));
+    expect(unlabelled.violations.some((finding) => finding.rule === "UPC 905 dry vent rise")).toBe(true);
+  });
+
+  it("permits a diagonal subfloor opening only for a declared yellow dry vent and still checks its opening center", () => {
+    const network = dryVentNetwork();
+    const start = network.ports.find((item) => item.id === "tee.vent")!;
+    const firstTop = network.ports.find((item) => item.id === "dry-rise.top")!;
+    const rise = network.pipes.find((pipe) => pipe.id === "dry-rise")!;
+    const angle = Math.PI / 6;
+    firstTop.point = { x: start.point.x + 14.75 / Math.tan(angle), y: 25, z: start.point.z };
+    const direction = { x: Math.cos(angle), y: Math.sin(angle), z: 0 };
+    start.axis = direction;
+    network.ports.find((item) => item.id === "dry-rise.bottom")!.axis = { x: -direction.x, y: -direction.y, z: 0 };
+    firstTop.axis = direction;
+    const stack = network.ports.find((item) => item.id === "stack.terminal")!;
+    stack.point = { ...firstTop.point, y: 30 };
+    stack.axis = { x: 0, y: -1, z: 0 };
+    const elbowId = "subfloor-test-elbow";
+    const upperId = "dry-rise.upper";
+    const elbowIn = port(`${elbowId}.in`, elbowId, "in", firstTop.point, { x: -direction.x, y: -direction.y, z: 0 });
+    const elbowOut = port(`${elbowId}.out`, elbowId, "out", firstTop.point, { x: 0, y: 1, z: 0 });
+    const upperFrom = port(`${upperId}.from`, upperId, "from", firstTop.point, { x: 0, y: -1, z: 0 });
+    const upperTo = port(`${upperId}.to`, upperId, "to", stack.point, { x: 0, y: 1, z: 0 });
+    network.ports.push(elbowIn, elbowOut, upperFrom, upperTo);
+    network.fittings.push({ id: elbowId, type: "elbow", ports: [
+      { portId: elbowIn.id, role: "in" }, { portId: elbowOut.id, role: "out" },
+    ] });
+    network.pipes.push({ id: upperId, fromPortId: upperFrom.id, toPortId: upperTo.id, sizeIn: 1.5, service: "dry-vent" });
+    network.connections = network.connections.filter((connection) =>
+      ![connection.aPortId, connection.bPortId].includes(firstTop.id));
+    network.connections.push({ aPortId: firstTop.id, bPortId: elbowIn.id },
+      { aPortId: elbowOut.id, bPortId: upperFrom.id }, { aPortId: upperTo.id, bPortId: stack.id });
+    network.yellowVentPipeIds = [rise.id];
+    const crossingY = 15;
+    const crossingX = start.point.x + (crossingY - start.point.y) / direction.y * direction.x;
+    const site: Lane3Site = { members: [{ id: "subfloor", kind: "subfloor", label: "subfloor",
+      box: { min: { x: 0, y: 14.5, z: -10 }, max: { x: 100, y: 15.5, z: 10 } },
+      engineered: false, bearing: false, depthIn: 1, thicknessIn: 1 }],
+    openings: [
+      { id: "yellow-diagonal-opening", memberId: "subfloor", memberKind: "subfloor", memberIndex: 1,
+        center: { x: crossingX, y: crossingY, z: 0 }, diameterIn: 3, axis: "y", status: "existing" },
+    ], fixtureOutlets: { lav: "floor" }, washerBoxes: [], constraints: { allowJoistPenetrations: false,
+      allowStudPenetrations: true, allowSixteenthBends: false, allowBumpOut: false, minHoleClearanceAbovePlateIn: 2 },
+    pipeClearanceIn: 0, holeClearanceIn: 0 };
+    rise.penetrations = [{ memberId: "subfloor", openingId: "yellow-diagonal-opening" }];
+    const checked = checkPortNetwork(network, site);
+    expect(checked.violations.filter((finding) => finding.rule === "opening orientation")).toEqual([]);
+    expect(checked.needsReview.some((finding) => finding.rule === "yellow subfloor vent opening")).toBe(true);
+    expect(checked.status, JSON.stringify(checked.violations)).toBe("needs_review");
+
+    const miscentered = structuredClone(network);
+    const miscenteredSite = structuredClone(site);
+    miscenteredSite.openings[0].center.x += 10;
+    expect(checkPortNetwork(miscentered, miscenteredSite).violations.some((finding) => finding.rule === "hole center mismatch")).toBe(true);
+  });
+
+  it("checks joist-space dry vents at 45 degrees unless a below-rim run is tagged yellow at 30 degrees", () => {
+    const makeRun = (angleDegrees: number, yellow: boolean): { network: PortNetwork; site: Lane3Site } => {
+      const network = dryVentNetwork();
+      const start = network.ports.find((item) => item.id === "dry-rise.bottom")!;
+      const top = network.ports.find((item) => item.id === "dry-rise.top")!;
+      const stack = network.ports.find((item) => item.id === "stack.terminal")!;
+      const angle = angleDegrees * Math.PI / 180;
+      const horizontal = 15.65 / Math.tan(angle);
+      const direction = { x: Math.cos(angle), y: Math.sin(angle), z: 0 };
+      top.point = { x: start.point.x + horizontal, y: 25.9, z: start.point.z };
+      top.axis = direction;
+      network.pipes.find((pipe) => pipe.id === "dry-rise")!.id = "joist-space-vent.lav";
+      network.pipes.find((pipe) => pipe.id === "joist-space-vent.lav")!.toPortId = top.id;
+      start.axis = direction;
+      network.ports.find((item) => item.id === "dry-rise.bottom")!.axis = { x: -direction.x, y: -direction.y, z: 0 };
+      network.ports.find((item) => item.id === "tee.vent")!.axis = direction;
+      stack.point = top.point;
+      stack.axis = { x: -direction.x, y: -direction.y, z: 0 };
+      network.joistSpaceVentPipeIds = ["joist-space-vent.lav"];
+      if (yellow) network.yellowVentPipeIds = ["joist-space-vent.lav"];
+      const joist = (id: string, minZ: number): Lane3Site["members"][number] => ({ id, kind: "joist", label: id,
+        box: { min: { x: 0, y: 0, z: minZ }, max: { x: 60, y: 40, z: minZ + 1 } },
+        engineered: false, bearing: false, depthIn: 10, thicknessIn: 1 });
+      return { network, site: { members: [joist("joist-a", -10), joist("joist-b", 9)], openings: [],
+        fixtureOutlets: { lav: "floor" }, washerBoxes: [], constraints: { allowJoistPenetrations: false,
+          allowStudPenetrations: true, allowSixteenthBends: false, allowBumpOut: false, minHoleClearanceAbovePlateIn: 2 },
+        pipeClearanceIn: 0, holeClearanceIn: 0 } };
+    };
+    const strict = makeRun(45, false);
+    expect(checkPortNetwork(strict.network, strict.site).violations.filter((finding) =>
+      finding.rule === "joist-space vent run" || finding.rule === "UPC 905 dry vent rise")).toEqual([]);
+    const yellow = makeRun(30, true);
+    const yellowReport = checkPortNetwork(yellow.network, yellow.site);
+    expect(yellowReport.violations.filter((finding) =>
+      finding.rule === "joist-space vent run" || finding.rule === "UPC 905 dry vent rise")).toEqual([]);
+    expect(yellowReport.needsReview.some((finding) => finding.rule === "yellow dry vent angle")).toBe(true);
+    const unlabelled = makeRun(30, false);
+    expect(checkPortNetwork(unlabelled.network, unlabelled.site).violations.some((finding) =>
+      finding.rule === "joist-space vent run" || finding.rule === "UPC 905 dry vent rise")).toBe(true);
   });
 
   it("does not depend on the stored endpoint order of an undirected dry-vent pipe", () => {

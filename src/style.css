@@ -41,9 +41,18 @@ header {
   justify-content: space-between;
   gap: 16px;
   align-items: center;
+  flex-wrap: wrap;
   padding: 12px 18px;
   background: #2a2118;
   color: #f6f0e6;
+}
+
+.header-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
 }
 
 header h1 {
@@ -387,6 +396,36 @@ input, select {
   gap: 6px;
 }
 
+.examples-row {
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.examples-row label {
+  color: #f6f0e6;
+  font-size: 13px;
+}
+
+.examples-row input,
+.examples-row select {
+  width: auto;
+  background: #fff;
+  color: var(--ink);
+}
+
+.examples-row select { width: 22rem; }
+.examples-row input { width: 12rem; }
+
+.example-status {
+  margin: 0;
+  max-width: 52rem;
+  color: #d9cbb8;
+  font-size: 12px;
+  text-align: right;
+}
+
+.example-status:empty { display: none; }
+
 button {
   border: 1px solid #c8b8a2;
   background: #fff;
@@ -567,6 +606,18 @@ body.lane3-preview .lane3-only { display: inline-block; }
   width: 100%;
   height: auto;
   min-height: 520px;
+}
+
+input.import-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (max-width: 1100px) {

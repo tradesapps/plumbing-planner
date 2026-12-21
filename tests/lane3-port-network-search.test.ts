@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
-import { assignWallDrops, clearOfStuds, estimatePortNetworkCost, searchPortNetworks, shiftedWallTakeoff,
-  turnIsCatalogPlausible, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+import { assignWallDrops, clearOfStuds, compareOutletRoutes, estimatePortNetworkCost, searchPortNetworks, shiftedWallTakeoff,
+  turnIsCatalogPlausible, wallBumpOutVentVariants, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -185,7 +185,7 @@ describe("lane3 generic shared-segment search", () => {
       fixtures: [{ ...fixture("lav", "lavatory", 14, 10, 12, { dryVentAllowed: true, wetVentAllowed: false }),
         outlet: "wall", sizeIn: 1.5 }],
       mainDrainTerminal: { point: { x: 80, y: -10, z: 0 }, sizeIn: 3 },
-      ventStackTerminal: { x: 14, y: 40, z: 12 },
+      ventStackTerminal: { x: 14, y: 40, z: 40 },
       maxTopologies: 10, maxBoxes: 50000, coarseStepIn: 1, stationToleranceIn: 0,
       site: {
         members: [
@@ -229,8 +229,179 @@ describe("lane3 generic shared-segment search", () => {
     expect(withoutStackBore.status, JSON.stringify(withoutStackBore)).toBe("feasible");
     if (withoutStackBore.status !== "feasible") throw new Error(withoutStackBore.status);
     assertAccepted(withoutStackBore);
-    expect(withoutStackBore.route.modifications?.some((modification) => modification.kind === "plate-bore" &&
-      modification.memberId === "plate-top-1")).toBe(true);
+    expect((withoutStackBore.route.modifications ?? []).some((modification) => modification.kind === "plate-bore" &&
+      modification.memberId === "plate-top-1")).toBe(false);
+    expect(withoutStackBore.route.pipes.filter((pipe) => pipe.service === "dry-vent")
+      .every((pipe) => !(pipe.penetrations ?? []).some((use) => use.memberId === "plate-top-1"))).toBe(true);
+  });
+
+  it("builds and checker-accepts a wall-outlet takeoff with a joist-space vent", () => {
+    const input: PortNetworkSearchInput = {
+      fixtures: [{ ...fixture("lav", "lavatory", 14, 10, 12, { dryVentAllowed: true, wetVentAllowed: false }),
+        outlet: "wall", sizeIn: 2 }],
+      mainDrainTerminal: { point: { x: 80, y: -10, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 14, y: 40, z: 12 },
+      maxTopologies: 10, maxBoxes: 10000, coarseStepIn: 1, stationToleranceIn: 0,
+      site: {
+        members: [
+          ...[-100, 100].map((x, index) => ({ id: `joist-${index + 1}`, kind: "joist" as const,
+            label: `joist-${index + 1}`, box: { min: { x, y: -20, z: -100 }, max: { x: x + 1, y: 40, z: 100 } },
+            engineered: false, bearing: false, depthIn: 10, thicknessIn: 1 })),
+        ],
+        openings: [], fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints: defaultConstraints(),
+        pipeClearanceIn: 0.125, holeClearanceIn: 0.125,
+      },
+    };
+    const candidates: Array<{ network: PortNetwork; checked: ReturnType<typeof checkPortNetwork> }> = [];
+    input.onCandidateEvaluated = (network, checked, context) => {
+      if (context?.candidateFamily === "joist-space-vent") candidates.push({ network, checked });
+    };
+    searchPortNetworks(input);
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.some(({ checked }) => checked.violations.length === 0 && checked.unsupportedRules.length === 0),
+      JSON.stringify(candidates.map(({ checked }) => ({ status: checked.status,
+        violations: checked.violations.map((finding) => finding.rule), unsupported: checked.unsupportedRules })))).toBe(true);
+    expect(candidates.some(({ network }) => network.fixtures[0].airPortId === "takeoff.lav.vent" &&
+      network.joistSpaceVentPipeIds?.some((id) => id === "joist-space-vent.lav"))).toBe(true);
+    expect(candidates.every(({ network }) => network.pipes.find((pipe) => pipe.id === "joist-space-vent.lav")?.service === "dry-vent"))
+      .toBe(true);
+    const generated = candidates[0].network;
+    const inBayPipe = generated.pipes.find((pipe) => pipe.id === "joist-space-vent.lav")!;
+    const ports = new Map(generated.ports.map((port) => [port.id, port]));
+    const from = ports.get(inBayPipe.fromPortId)!.point;
+    const to = ports.get(inBayPipe.toPortId)!.point;
+    const fixtureDrain = ports.get(generated.fixtures[0].drainPortId)!.point;
+    const expectedRunDirection = Math.abs(from.z - fixtureDrain.z) > 1e-6
+      ? Math.sign(from.z - fixtureDrain.z) : Math.sign(input.ventStackTerminal.z - from.z);
+    expect(Math.sign(to.z - from.z)).toBe(expectedRunDirection);
+    expect(to.y - from.y).toBeGreaterThanOrEqual(Math.abs(to.x - from.x) - 1e-6);
+    expect(to.y - from.y).toBeGreaterThanOrEqual(Math.abs(to.z - from.z) - 1e-6);
+    expect(generated.supplementalVentPipeIds?.length).toBeGreaterThan(0);
+    for (const pipeId of generated.supplementalVentPipeIds ?? []) {
+      const supplement = generated.pipes.find((pipe) => pipe.id === pipeId)!;
+      expect(supplement.service).toBe("drain");
+      expect(supplement.sizeIn).toBeGreaterThanOrEqual(2);
+    }
+
+    // Check the oblique header against a wall the pipe actually intersects.
+    // A chase on either exterior side would send one return leg back through
+    // the wall, so the builder must decline this geometry instead of labeling
+    // a colliding route needs_review.
+    const chaseSite: Lane3Site = { ...input.site!, wallAlong: "x", members: [...input.site!.members,
+      { id: "wall-face-reference", kind: "plate", label: "wall face reference", box: {
+        min: { x: -50, y: 18, z: 8 }, max: { x: 50, y: 22, z: 12 },
+      }, engineered: false, bearing: true, depthIn: 4, thicknessIn: 1.5 }],
+    };
+    const collidingHeaders = candidates.filter(({ network }) => {
+      const report = checkPortNetwork(network, chaseSite);
+      return report.violations.some((finding) => finding.rule === "framing collision" &&
+        finding.objectId?.includes("wall-face-reference") && finding.objectId.includes("air-header."));
+    });
+    expect(collidingHeaders.length).toBeGreaterThan(0);
+    const chaseVariants = collidingHeaders.flatMap(({ network }) =>
+      wallBumpOutVentVariants(network, { ...input, site: chaseSite }, weightSets()[0].weights));
+    expect(chaseVariants).toEqual([]);
+
+    // With finite wall ends, the same oblique header can leave the wall at
+    // endpoints beyond those ends, run outside its face, and return without
+    // crossing framing. The checker must verify that complete geometry.
+    const wallEndVariants = collidingHeaders.flatMap(({ network }) => {
+      const header = network.pipes.find((pipe) => pipe.id.startsWith("air-header."));
+      if (!header) return [];
+      const headerPorts = new Map(network.ports.map((port) => [port.id, port]));
+      const endpoints = [headerPorts.get(header.fromPortId)?.point, headerPorts.get(header.toPortId)?.point]
+        .filter((point): point is NonNullable<typeof point> => !!point);
+      if (endpoints.length !== 2) return [];
+      const along = endpoints.map((point) => point.x);
+      const wallEndSite: Lane3Site = { ...chaseSite, members: [...input.site!.members,
+        { id: "wall-face-reference", kind: "plate", label: "wall face reference", box: {
+          min: { x: Math.min(...along) + 1.5, y: 18, z: 8 },
+          max: { x: Math.max(...along) - 1.5, y: 22, z: 12 },
+        }, engineered: false, bearing: true, depthIn: 4, thicknessIn: 1.5 }],
+      };
+      const report = checkPortNetwork(network, wallEndSite);
+      expect(report.violations.some((finding) => finding.rule === "framing collision" &&
+        finding.objectId?.endsWith("/wall-face-reference"))).toBe(true);
+      return wallBumpOutVentVariants(network, { ...input, site: wallEndSite }, weightSets()[0].weights)
+        .map((candidate) => ({ candidate, site: wallEndSite }));
+    });
+    expect(wallEndVariants.length).toBeGreaterThan(0);
+    const clearWallEnd = wallEndVariants.find(({ candidate, site }) => {
+      const report = checkPortNetwork(candidate, site);
+      return ![...report.violations, ...report.warnings].some((finding) =>
+        (finding.rule === "framing collision" || finding.rule === "framing clearance") &&
+        finding.objectId?.endsWith("/wall-face-reference"));
+    });
+    expect(clearWallEnd).toBeDefined();
+    if (clearWallEnd) {
+      const report = checkPortNetwork(clearWallEnd.candidate, clearWallEnd.site);
+      expect(report.status).toBe("needs_review");
+      expect(report.violations).toEqual([]);
+      expect(report.unsupportedRules).toEqual([]);
+      expect(report.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
+      expect(clearWallEnd.candidate.modifications?.some((modification) => modification.yellowLabel === "wall-bump-out"))
+        .toBe(true);
+    }
+  });
+
+  it("prefers a non-yellow outlet variant even when a yellow chase costs less", () => {
+    const yellow = { yellowAlternative: true, estimatedCost: 10 };
+    const shifted = { estimatedCost: 100 };
+    expect(compareOutletRoutes(shifted, yellow)).toBeLessThan(0);
+    expect(compareOutletRoutes(yellow, shifted)).toBeGreaterThan(0);
+    expect(compareOutletRoutes({ estimatedCost: 90 }, shifted)).toBeLessThan(0);
+    expect(compareOutletRoutes({ ...yellow, estimatedCost: 20 }, yellow)).toBeGreaterThan(0);
+  });
+
+  it("routes a wall lavatory and floor shower through a plate bore and around a stud", () => {
+    // The main runs in a 16-inch bay parallel to the wall. The lavatory
+    // needs a new plate bore and stud 1 blocks its header to the stack.
+    const site: Lane3Site = {
+      wallAlong: "x", fixtureOutlets: { lav: "wall", shower: "floor" }, pipeClearanceIn: 0.125,
+      holeClearanceIn: 0.125, constraints: defaultConstraints(), washerBoxes: [],
+      members: [
+        ...[-3, 13].map((z, i) => ({ id: `joist-${i}`, label: "2x10", kind: "joist" as const,
+          box: { min: { x: 0, y: -10, z: z - 0.75 }, max: { x: 96, y: -0.75, z: z + 0.75 } },
+          depthIn: 9.25, thicknessIn: 1.5, bearing: false, engineered: false })),
+        { id: "plate-bottom", label: "plate", kind: "plate", box: {
+          min: { x: 0, y: 0, z: 7.25 }, max: { x: 96, y: 1.5, z: 10.75 },
+        }, depthIn: 3.5, thicknessIn: 1.5, bearing: false, engineered: false },
+        { id: "subfloor", label: "floor", kind: "subfloor", box: {
+          min: { x: 0, y: -0.75, z: -3 }, max: { x: 96, y: 0, z: 13 },
+        }, depthIn: 0.75, thicknessIn: 0.75, bearing: false, engineered: false },
+        ...[6, 22, 38, 54, 70, 86].map((x, i) => ({ id: `stud-${i}`, label: "stud", kind: "stud" as const,
+          box: { min: { x: x - 0.75, y: 1.5, z: 7.25 }, max: { x: x + 0.75, y: 93, z: 10.75 } },
+          depthIn: 3.5, thicknessIn: 1.5, bearing: false, engineered: false })),
+      ],
+      openings: [14, 54].map((x, i) => ({ id: `floor-${i}`, memberId: "subfloor", memberKind: "subfloor",
+        memberIndex: 0, center: { x, y: -0.375, z: i ? 5 : 9 }, diameterIn: 2.75, axis: "y", status: "existing" })),
+    };
+    const input: PortNetworkSearchInput = {
+      fixtures: [
+        { ...fixture("lav", "lavatory", 14, 20, 9, { wetVentAllowed: false }),
+          outlet: "wall", floodRimElevationIn: 34, sizeIn: 2 },
+        { ...fixture("shower", "shower", 54, 0, 5, { dryVentAllowed: false }),
+          outlet: "floor", floodRimElevationIn: 3, sizeIn: 2 },
+      ],
+      mainDrainTerminal: { point: { x: 84, y: -8, z: 0 }, sizeIn: 3 },
+      ventStackTerminal: { x: 30, y: 84, z: 9 }, maxBoxes: 128, maxTopologies: 16, coarseStepIn: 12, site,
+    };
+    const result = searchPortNetworks(input);
+    assertAccepted(result);
+    expect(result.yellowAlternative).toBe(true);
+    expect(result.route.fixtures.map((f) => f.id).sort()).toEqual(["lav", "shower"]);
+    expect(result.route.fittings.some((f) => f.type === "p-trap")).toBe(true);
+    expect(result.route.fittings.filter((f) => f.id.startsWith("wall-chase-"))).toHaveLength(4);
+    expect(result.route.modifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "bump-out", yellowLabel: "wall-bump-out", amountIn: 3.5 }),
+      expect.objectContaining({ kind: "plate-bore", memberId: "plate-bottom" }),
+    ]));
+    const report = checkPortNetwork(result.route, site);
+    expect(report.status).toBe("needs_review");
+    expect(report.violations).toEqual([]);
+    expect(report.unsupportedRules).toEqual([]);
+    expect(report.needsReview.map((f) => f.rule)).toContain("yellow wall bump-out");
+    expect(report.needsReview.map((f) => f.rule)).not.toContain("wet-vent air path");
   });
 
   it("routes a wall outlet horizontally through a permitted stud bore before dropping into the target bay", () => {
