@@ -1,0 +1,14 @@
+{
+  "name": "Example new job",
+  "wallLength": "12",
+  "fixtures": [
+    {
+      "id": "fixture-1",
+      "kind": "lavatory",
+      "x": "4",
+      "y": "2",
+      "z": "2'7\"",
+      "open": true
+    }
+  ]
+}
