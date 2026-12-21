@@ -3,7 +3,7 @@ import { defaultConstraints } from "../src/job";
 import { weightSets } from "../src/cost";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
 import { assignWallDrops, clearOfStuds, estimatePortNetworkCost, searchPortNetworks, shiftedWallTakeoff,
-  turnIsCatalogPlausible, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
+  turnIsCatalogPlausible, wallBumpOutVentVariants, type PortNetworkSearchInput } from "../src/lane3/port-network-search";
 import type { SharedFixtureInput } from "../src/lane3/shared-segment-topologies";
 import type { Lane3Site } from "../src/lane3/site";
 
@@ -282,6 +282,25 @@ describe("lane3 generic shared-segment search", () => {
       expect(supplement.service).toBe("drain");
       expect(supplement.sizeIn).toBeGreaterThanOrEqual(2);
     }
+
+    // Feed the search-built vent header into the same wall-chase generator
+    // used by the yellow stage. Keep the synthetic wall face away from the
+    // route so this isolates the yellow geometry/status contract.
+    const chaseSite: Lane3Site = { ...input.site!, wallAlong: "x", members: [...input.site!.members,
+      { id: "wall-face-reference", kind: "plate", label: "wall face reference", box: {
+        min: { x: -50, y: 100, z: 8 }, max: { x: 50, y: 101.5, z: 12 },
+      }, engineered: false, bearing: true, depthIn: 4, thicknessIn: 1.5 }],
+    };
+    const chaseVariants = candidates.flatMap(({ network }) =>
+      wallBumpOutVentVariants(network, { ...input, site: chaseSite }, weightSets()[0].weights));
+    expect(chaseVariants.length).toBeGreaterThan(0);
+    const chaseReport = checkPortNetwork(chaseVariants[0], chaseSite);
+    expect(chaseReport.violations).toEqual([]);
+    expect(chaseReport.unsupportedRules).toEqual([]);
+    expect(chaseReport.status).toBe("needs_review");
+    expect(chaseReport.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
+    expect(chaseVariants[0].modifications?.some((modification) => modification.yellowLabel === "wall-bump-out"))
+      .toBe(true);
   });
 
   it("routes a wall outlet horizontally through a permitted stud bore before dropping into the target bay", () => {

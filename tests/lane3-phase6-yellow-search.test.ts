@@ -16,6 +16,11 @@ describe("lane3 Phase 6 yellow coarse fallbacks", () => {
     expect(result.tierSearchStats?.map((entry) => entry.stage)).toEqual(expect.arrayContaining([
       "yellow-vent-coarse", "yellow-bump-out-coarse", "yellow-bracketed-hole-coarse",
     ]));
+    const yellowStages = result.tierSearchStats?.filter((entry) => entry.stage?.startsWith("yellow")) ?? [];
+    expect(yellowStages.every((entry) => entry.stats.boxesExamined === entry.stats.rangesPruned &&
+      entry.stats.candidateRoutes === 0)).toBe(true);
+    expect(yellowStages.some((entry) => entry.blockingReasons.some((reason) =>
+      reason.includes("Main order fixture-2 to fixture-3 cannot advance downstream")))).toBe(true);
     expect(result.status).not.toBe("infeasible");
   });
 });

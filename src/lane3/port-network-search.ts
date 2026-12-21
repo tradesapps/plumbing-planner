@@ -723,7 +723,8 @@ function joistSpaceVentVariants(network: PortNetwork, input: PortNetworkSearchIn
 }
 
 /** Add a yellow 3.5-inch wall chase around one straight wall-parallel vent header using four real elbows. */
-function wallBumpOutVentVariants(network: PortNetwork, input: PortNetworkSearchInput, weights: CostWeights): PortNetwork[] {
+export function wallBumpOutVentVariants(network: PortNetwork, input: PortNetworkSearchInput,
+  weights: CostWeights): PortNetwork[] {
   const site = input.site;
   const wallAlong = site?.wallAlong;
   if (!site || !wallAlong) return [];
@@ -738,8 +739,8 @@ function wallBumpOutVentVariants(network: PortNetwork, input: PortNetworkSearchI
     (candidate.id.startsWith("air-header.") || candidate.id.startsWith("joist-space-header.")))) {
     const from = portMap.get(pipe.fromPortId);
     const to = portMap.get(pipe.toPortId);
-    if (!from || !to || Math.abs(from.point[wallPerp] - to.point[wallPerp]) > EPS ||
-        Math.abs(from.point.y - to.point.y) > EPS || Math.abs(from.point[wallAlong] - to.point[wallAlong]) <= EPS) continue;
+    if (!from || !to || Math.abs(from.point.y - to.point.y) > EPS ||
+        Math.abs(from.point[wallAlong] - to.point[wallAlong]) <= EPS) continue;
     const fromLink = network.connections.find((connection) => connection.aPortId === from.id || connection.bPortId === from.id);
     const toLink = network.connections.find((connection) => connection.aPortId === to.id || connection.bPortId === to.id);
     if (!fromLink || !toLink) continue;
@@ -759,6 +760,10 @@ function wallBumpOutVentVariants(network: PortNetwork, input: PortNetworkSearchI
       const outboardPerp = face + side * offsetDistance;
       const fromBend = { ...from.point, [wallPerp]: outboardPerp };
       const toBend = { ...to.point, [wallPerp]: outboardPerp };
+      // Skip degenerate elbows/pipes. The header may approach the wall at an
+      // angle, so its endpoints need not share a perpendicular coordinate.
+      if ([vector(from.point, fromBend), vector(fromBend, toBend), vector(toBend, to.point)]
+        .some((segment) => length(segment) <= EPS)) continue;
       const segmentPoints = [from.point, fromBend, toBend, to.point];
       if (segmentPoints.some((point) => point[wallPerp] < Math.min(faceMin, faceMax) - 3.5 - EPS ||
           point[wallPerp] > Math.max(faceMin, faceMax) + 3.5 + EPS)) continue;
@@ -3187,11 +3192,16 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     // the priced plate bore and are still searched normally.
     if (tier === 0 && wallDropBlocker) return { status: "infeasible", stats: { ...emptyStats },
       resolutionIn: FINAL_STEP_IN, blockingReasons: [wallDropBlocker] };
-    return asReported(searchBoundedRanges(topologies, {
+    const pruneReasons = new Set<string>();
+    const searched = searchBoundedRanges(topologies, {
       coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: sweep?.maxBoxes ?? input.maxBoxes,
       ...(sweep?.coarseOnly ? { coarseOnly: true } : {}),
     }, {
-    proveImpossible: (box, topology) => proveCandidateBoxImpossible(box, topology, input, tier),
+    proveImpossible: (box, topology) => {
+      const reason = proveCandidateBoxImpossible(box, topology, input, tier);
+      if (reason) pruneReasons.add(reason);
+      return reason;
+    },
     materialize: materializeCandidate,
     ...(analytical ? { cost: (route: PortNetwork) => estimatePortNetworkCost(route, weights) } : {}),
     materializeAlternatives: (box, topology) => {
@@ -3294,7 +3304,16 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
       }));
     },
       verify,
-    }));
+    });
+    const reported = asReported(searched);
+    if (stage?.startsWith("yellow") && searched.stats.boxesExamined > 0 &&
+        searched.stats.rangesPruned === searched.stats.boxesExamined && reported.status !== "feasible") {
+      const reasons = [...pruneReasons].slice(0, 4).map((reason) => `All yellow candidates were pruned before materialization: ${reason}`);
+      if (reported.status === "unresolved" || reported.status === "budget_exhausted") {
+        return { ...reported, checkerReasons: [...reported.checkerReasons, ...reasons] };
+      }
+    }
+    return reported;
   };
   // An unresolved or budget-capped tier is not a proof that the next tier is
   // the minimum change. Only a complete infeasible result escalates by
