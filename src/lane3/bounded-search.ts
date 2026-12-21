@@ -9,6 +9,8 @@ export interface SearchDimension {
   ranges: Interval[];
   /** Geometry-critical candidate coordinates, such as measured hole centers. */
   candidatePoints?: number[];
+  /** Preserve a common lattice across projected, off-grid fitting limits. */
+  gridOrigin?: number;
 }
 
 export type RangeBox = Record<string, Interval>;
@@ -30,6 +32,9 @@ export interface SearchPlan {
   maxBoxes: number;
   /** Stop after evaluating the coarse lattice; never claim fine-resolution infeasibility. */
   coarseOnly?: boolean;
+  /** After this many coarse probes and a witness, prioritize its cell and
+   * compare nearby final-grid points. Remaining work stays unresolved. */
+  refineWitnessAfter?: number;
 }
 
 export interface VerificationResult {
@@ -48,7 +53,7 @@ export interface BoundedSearchOracle<Route> {
   /**
    * Find a concrete candidate in the box. For a singleton final-grid box,
    * null means no route exists at that assignment in the declared candidate
-   * model; for a coarse box, null means only that its midpoint yielded none.
+   * model; for a coarse box, null means only that the sampled assignment yielded none.
    */
   materialize(box: RangeBox, topology: SearchTopology): Route | null;
   /** Optional ordered variants for the same geometry point, such as priced physical changes. */
@@ -61,6 +66,7 @@ export interface BoundedSearchOracle<Route> {
    * across the routes in this call.
    */
   cost?(route: Route): number;
+  preferAtEqualCost?(candidate: Route, incumbent: Route): boolean;
 }
 
 export interface SearchStats {
@@ -97,6 +103,7 @@ function orderedDimensions(dimensions: SearchDimension[]): SearchDimension[] {
     ids.add(dimension.id);
     const normalized = intervalUnion(dimension.ranges);
     if (!normalized.length) throw new Error(`Search dimension ${dimension.id} has no feasible range`);
+    if (dimension.gridOrigin !== undefined && !Number.isFinite(dimension.gridOrigin)) throw new Error("Invalid grid origin");
     if (dimension.candidatePoints?.some((value) => !Number.isFinite(value))) {
       throw new Error(`Search dimension ${dimension.id} has a non-finite candidate point`);
     }
@@ -109,24 +116,50 @@ function orderedDimensions(dimensions: SearchDimension[]): SearchDimension[] {
   });
 }
 
-function *boxesFor(
-  dimensions: SearchDimension[],
-  step: number,
-): Generator<RangeBox> {
+// On fixed mains, visit every one-station variation before the coupled
+// product. Interleave axes so a short budget can move more than one wye.
+// The index test below skips just those tuples in the remaining product.
+function *orderedProduct(dimensions: SearchDimension[], values: Interval[][]): Generator<RangeBox> {
+  if (values.some(v => !v.length)) return;
+  const axes = dimensions.flatMap((d, i) => d.gridOrigin === undefined ? [] : [i]);
   const box: RangeBox = {};
-  function *walk(index: number): Generator<RangeBox> {
+  if (axes.length) {
+    dimensions.forEach((d, i) => box[d.id] = values[i][0]);
+    yield { ...box };
+    for (let index = 1; axes.some(i => index < values[i].length); index++) {
+      for (const i of axes) {
+        if (index >= values[i].length) continue;
+        const id = dimensions[i].id;
+        box[id] = values[i][index];
+        yield { ...box };
+        box[id] = values[i][0];
+      }
+    }
+  }
+  function *walk(index: number, changes: number): Generator<RangeBox> {
     if (index === dimensions.length) {
-      yield { ...box };
+      if (!axes.length || changes > 1) yield { ...box };
       return;
     }
     const dimension = dimensions[index];
-    for (const cell of partitionIntervals(dimension.ranges, step)) {
-      box[dimension.id] = cell;
-      yield* walk(index + 1);
+    for (const [i, value] of values[index].entries()) {
+      box[dimension.id] = value;
+      yield* walk(index + 1, changes + (i === 0 ? 0 : dimension.gridOrigin === undefined ? 2 : 1));
     }
-    delete box[dimension.id];
   }
-  yield* walk(0);
+  yield* walk(0, 0);
+}
+
+function *boxesFor(dimensions: SearchDimension[], step: number): Generator<RangeBox> {
+  yield* orderedProduct(dimensions, dimensions.map(d => {
+    const cells = partitionIntervals(d.ranges, step);
+    const hint = d.candidatePoints?.[0];
+    if (d.gridOrigin !== undefined && hint !== undefined) {
+      const distance = (c: Interval) => Math.max(c.min - hint, hint - c.max, 0);
+      cells.sort((a, b) => distance(a) - distance(b));
+    }
+    return cells;
+  }));
 }
 
 function *valuesForDimension(
@@ -156,9 +189,12 @@ function *valuesForDimension(
       yield normalized;
     };
     yield* emit(range.min);
-    for (let index = 1; ; index++) {
-      const value = range.min + index * step;
-      if (value >= range.max - EPS) break;
+    const origin = dimension.gridOrigin ?? range.min;
+    const first = Math.ceil((Math.max(range.min, cell.min) - origin - EPS) / step);
+    for (let index = first; ; index++) {
+      const value = origin + index * step;
+      if (value >= range.max - EPS || value > cell.max + EPS) break;
+      if (value <= range.min + EPS) continue;
       yield* emit(value);
     }
     if (range.max > range.min + EPS) yield* emit(range.max);
@@ -171,22 +207,17 @@ function *pointBoxesFor(
   parent: RangeBox,
   step: number,
 ): Generator<RangeBox> {
-  const point: RangeBox = {};
-  function *walk(index: number): Generator<RangeBox> {
-    if (index === dimensions.length) {
-      yield { ...point };
-      return;
-    }
-    const dimension = dimensions[index];
-    const cell = parent[dimension.id];
-    if (!cell) throw new Error(`Parent range is missing search dimension ${dimension.id}`);
-    for (const value of valuesForDimension(dimension, cell, step)) {
-      point[dimension.id] = { min: value, max: value };
-      yield* walk(index + 1);
-    }
-    delete point[dimension.id];
-  }
-  yield* walk(0);
+  yield* orderedProduct(dimensions, dimensions.map(d => {
+    const values = [...valuesForDimension(d, parent[d.id], step)];
+    const hint = d.candidatePoints?.[0];
+    if (d.gridOrigin !== undefined && hint !== undefined)
+      values.sort((a, b) => Math.abs(a - hint) - Math.abs(b - hint));
+    return values.map(v => ({ min: v, max: v }));
+  }));
+}
+
+function axisSweepSize(dimensions: SearchDimension[], count: (d: SearchDimension) => number) {
+  return dimensions.reduce((n, d) => n + (d.gridOrigin === undefined ? 0 : Math.max(0, count(d) - 1)), 1);
 }
 
 function countCoarseCells(range: Interval, step: number): number {
@@ -279,6 +310,7 @@ export function searchBoundedRanges<Route>(
   });
   const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
   let coarseBoxesProcessed = 0;
+  let witnessCell: RangeBox | undefined;
   let best: { topologyId: string; route: Route; verification: VerificationResult; cost: number } | undefined;
   const feasibleBest = (optimizationComplete: boolean, unresolved = 0) => best
     ? { status: "feasible" as const, topologyId: best.topologyId, route: best.route, verification: best.verification, stats,
@@ -309,7 +341,10 @@ export function searchBoundedRanges<Route>(
       if (checked.accepted) {
         if (oracle.cost) {
           const cost = oracle.cost(candidate);
-          if (!best || cost < best.cost) best = { topologyId: topology.id, route: candidate, verification: checked, cost };
+          if (!best || cost < best.cost || (cost === best.cost && oracle.preferAtEqualCost?.(candidate, best.route))) {
+            best = { topologyId: topology.id, route: candidate, verification: checked, cost };
+            if (!refined) witnessCell = box;
+          }
           continue;
         }
         return { accepted: { route: candidate, verification: checked }, provenImpossible: false };
@@ -323,9 +358,11 @@ export function searchBoundedRanges<Route>(
     return { provenImpossible: false };
   };
 
-  const coarseCursors = prepared.map((entry) => ({ ...entry, boxes: boxesFor(entry.dimensions, plan.coarseStepIn), done: false }));
+  const coarseCursors = prepared.map((entry) => ({ ...entry, boxes: boxesFor(entry.dimensions, plan.coarseStepIn), visited: 0, done: false }));
   let activeCoarseTopologies = coarseCursors.length;
-  const coarseBudget = totalCoarseBoxes > plan.maxBoxes
+  const coarseBudget = plan.refineWitnessAfter !== undefined
+    ? Math.max(plan.refineWitnessAfter, Math.floor(plan.maxBoxes / 2))
+    : totalCoarseBoxes > plan.maxBoxes
     ? Math.min(plan.maxBoxes, Math.max(coarseCursors.length, Math.floor(plan.maxBoxes / 2))) : plan.maxBoxes;
   let coarseBudgetLimited = false;
   while (activeCoarseTopologies > 0 && !coarseBudgetLimited) {
@@ -348,18 +385,39 @@ export function searchBoundedRanges<Route>(
       }
       const outcome = visit(topology, box, false);
       coarseBoxesProcessed++;
+      cursor.visited++;
       if (outcome.accepted) {
         return { status: "feasible", topologyId: topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }
       if (!outcome.provenImpossible && Object.values(box).some((cell) => cell.max - cell.min > EPS)) {
         refinementQueue.push({ topology, dimensions, box });
       }
-      if (coarseBoxesProcessed >= coarseBudget && coarseBoxesProcessed < totalCoarseBoxes &&
+      const refineWitness = best && plan.refineWitnessAfter !== undefined && coarseBoxesProcessed >= plan.refineWitnessAfter;
+      if ((refineWitness || coarseBoxesProcessed >= coarseBudget) && coarseBoxesProcessed < totalCoarseBoxes &&
           refinementQueue.length > 0) {
         coarseBudgetLimited = true;
         break;
       }
     }
+  }
+
+  // With a witness, sample the rest of its station axes across the full
+  // main before refining the best cell. Preserve half the budget for points.
+  if (best && plan.refineWitnessAfter !== undefined && coarseBoxesProcessed < coarseBudget) {
+    const cursor = coarseCursors.find(c => c.topology.id === best!.topologyId)!;
+    const limit = axisSweepSize(cursor.dimensions, d => partitionIntervals(d.ranges, plan.coarseStepIn).length);
+    while (cursor.visited < limit && stats.boxesExamined < coarseBudget) {
+      const next = cursor.boxes.next();
+      if (next.done) break;
+      const box = next.value;
+      const { topology, dimensions } = cursor;
+      const outcome = visit(topology, box, false);
+      coarseBoxesProcessed++;
+      cursor.visited++;
+      if (!outcome.provenImpossible && Object.values(box).some(c => c.max - c.min > EPS))
+        refinementQueue.push({ topology, dimensions, box });
+    }
+    coarseBudgetLimited = coarseBoxesProcessed < totalCoarseBoxes;
   }
 
   // Refine boxes containing geometry-critical coordinates first. The final
@@ -380,14 +438,19 @@ export function searchBoundedRanges<Route>(
     }
     return [hintedDimensions, pointCount];
   };
+  const priorities = new Map(refinementQueue.map(q => [q, refinementPriority(q)]));
   refinementQueue.sort((left, right) => {
-    const a = refinementPriority(left);
-    const b = refinementPriority(right);
+    if (plan.refineWitnessAfter !== undefined && left.box !== right.box) {
+      if (left.box === witnessCell) return -1;
+      if (right.box === witnessCell) return 1;
+    }
+    const a = priorities.get(left)!;
+    const b = priorities.get(right)!;
     return b[0] - a[0] || a[1] - b[1];
   });
 
   const totalRefinementPoints = refinementQueue.reduce(
-    (sum, queued) => sum + countPointBoxes(queued.dimensions, queued.box, plan.finalStepIn), 0);
+    (sum, queued) => sum + priorities.get(queued)![1], 0);
   if (plan.coarseOnly) {
     unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints;
     return feasibleBest(false, unresolvedBoxes) ?? { status: "unresolved", stats,
@@ -396,6 +459,8 @@ export function searchBoundedRanges<Route>(
   }
   let refinementPointsProcessed = 0;
   for (const queued of refinementQueue) {
+    const axisPoints = axisSweepSize(queued.dimensions, d => countPointValues(d, queued.box[d.id], plan.finalStepIn));
+    let inCell = 0;
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
@@ -403,6 +468,11 @@ export function searchBoundedRanges<Route>(
       }
       const outcome = visit(queued.topology, box, true);
       refinementPointsProcessed++;
+      inCell++;
+      if (best && plan.refineWitnessAfter !== undefined && inCell >= axisPoints) {
+        const pending = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
+        if (pending > 0) return feasibleBest(false, pending)!;
+      }
       if (outcome.accepted) {
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }

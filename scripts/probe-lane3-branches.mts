@@ -8,7 +8,8 @@ import bathroom from "../tests/fixtures/thomas-bathroom-2026-12-08.json";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { checkPortNetwork } from "../src/lane3/port-network-checker";
-import { assignWallDrops, materializeHoleChainCandidate, searchPortNetworks } from "../src/lane3/port-network-search";
+import { auditFittingSpace } from "../src/lane3/fitting-space";
+import { estimatePortNetworkCost, assignWallDrops, materializeHoleChainCandidate, searchPortNetworks } from "../src/lane3/port-network-search";
 import { enumerateSharedSegmentTopologies } from "../src/lane3/shared-segment-topologies";
 import type { RangeBox } from "../src/lane3/bounded-search";
 
@@ -38,12 +39,22 @@ if (process.argv.includes("--default")) {
   const cutoff = Number(process.argv.find((arg) => arg.startsWith("--stop-after="))?.split("=")[1] ?? Infinity);
   if (!(cutoff > 0)) throw new Error("Use a positive diagnostic candidate count.");
   const stopped = new Error("Diagnostic stopped before search completion");
+  let roomiest: { gapIn: number; cost: number; status: string; wyes: ReturnType<typeof auditFittingSpace>["wyes"] } | undefined;
   let best: unknown;
   let bestSupported: unknown;
   let supportedMin = Infinity;
   try {
     const result = searchPortNetworks({ ...input, onCandidateEvaluated(network, check, context) {
       const supported = check.unsupportedRules.length === 0;
+      if (supported && !check.violations.length && !check.needsReview.some(f => f.rule === "wet-vent air path")) {
+        const audit = auditFittingSpace(network, site, input.material);
+        const gapIn = Math.min(...audit.pieces.map(p => p.gapIn ?? -Infinity));
+        const cost = estimatePortNetworkCost(network, input.costWeights);
+        if (!audit.blockers.length && Number.isFinite(gapIn) && (!roomiest || gapIn > roomiest.gapIn + 1e-7 ||
+            (Math.abs(gapIn - roomiest.gapIn) < 1e-7 && cost < roomiest.cost))) {
+          roomiest = { gapIn, cost, status: check.status, wyes: audit.wyes };
+        }
+      }
       if (supported) wallChecks.supportedMin = Math.min(wallChecks.supportedMin, check.violations.length);
       if (check.unsupportedRules.some((rule) => rule.includes("clothes-washer"))) wallChecks.washerUnsupported++;
       if (check.violations.some((v) => v.rule === "pipe clearance" &&
@@ -75,9 +86,10 @@ if (process.argv.includes("--default")) {
     }
     const selected = result.status === "feasible" ? { topology: result.topologyId, tier: result.searchTier,
       status: checkPortNetwork(result.route, site).status, estimatedCost: result.estimatedCost,
-      yellow: !!result.yellowAlternative, construction: result.construction,
+      yellow: !!result.yellowAlternative, stationSweepStatus: result.stationSweepStatus,
+      mainStations: result.mainStations, construction: result.construction,
       optimizationComplete: result.optimizationComplete, unresolvedBoxes: result.unresolvedBoxes } : undefined;
-    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, stats, wallChecks, best, bestSupported, boxes: result.stats,
+    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, roomiest, stats, wallChecks, best, bestSupported, boxes: result.stats,
       stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));
   } catch (error) {
     if (error !== stopped) throw error;

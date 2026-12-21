@@ -23,6 +23,28 @@ function angle(a: PortPoint, b: PortPoint, plan: boolean) {
   return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
 }
 
+/** Geometric clocking, looking downstream. Project the branch onto the
+ * plane normal to the run, then measure upward from the horizontal on
+ * that side. Includes grade; this is not a specified catalog assembly. */
+export function wyeOrientation(run: PortPoint, branch: PortPoint) {
+  const h = Math.hypot(run.x, run.z);
+  if (h < EPS) return { side: "vertical run", rollDegrees: null };
+  const right = (run.x * branch.z - run.z * branch.x) / h;
+  const up = (h * branch.y - run.y * (run.x * branch.x + run.z * branch.z) / h) /
+    Math.hypot(h, run.y);
+  return { side: Math.abs(right) < EPS ? "inline" : right > 0 ? "right" : "left",
+    rollDegrees: Math.atan2(up, Math.abs(right)) * 180 / Math.PI };
+}
+
+// Review bands on exposed pipe, not plumbing-code limits or field tolerances.
+export function fitDifficulty(gapIn: number | null) {
+  if (gapIn === null) return "unknown";
+  if (gapIn < -EPS) return "overlap";
+  if (gapIn < 1 / 16) return "near contact";
+  if (gapIn < 0.25) return "tight";
+  return gapIn < 0.5 ? "close" : "more room";
+}
+
 /** Dimensional review of a connected network, separate from code screening.
  * All-hub parts only. A positive gap is exposed pipe, not the cut length.
  * This cannot approve a layout or establish wet-vent eligibility. */
@@ -44,6 +66,7 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
       .every(k => p[k] >= m.box.min[k] && p[k] <= m.box.max[k]));
     if (stud) blockers.push(`${f.id} outlet lies inside ${stud.id}`);
   }
+  const wyes: ({ id: string; point: PortPoint; onMain: boolean } & ReturnType<typeof wyeOrientation>)[] = [];
   const turns: { id: string; degrees: number; nominalDegrees: number; part?: string }[] = [];
   for (const fitting of network.fittings) {
     const { id, type } = fitting;
@@ -86,6 +109,8 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
       const run = downstream.pipe?.sizeIn ?? upstream.pipe?.sizeIn;
       const side = branch.pipe?.sizeIn;
       if (!run || !side) continue;
+      if (type === "wye") wyes.push({ id, point: ports.get(downstream.portId)!.point,
+        onMain: !!downstream.pipe?.id.startsWith("main."), ...wyeOrientation(downstream.axis, branch.axis) });
       const row = type === "wye" ? wyeRow(run, side, material)
         : run === side ? sizeRow("san-tee", String(run), material)
         : sizeRow("san-tee-reducing", `${run}x${side}`, material);
@@ -117,7 +142,7 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
     const piece = { pipeId: pipe.id, lengthIn, fromFaceIn, toFaceIn };
     if (fromFaceIn === undefined || toFaceIn === undefined || !sizeRow("coupling", String(size), material)) {
       review.push(`${pipe.id} has incomplete fitting dimensions`);
-      return { ...piece, gapIn: null, cutIn: null };
+      return { ...piece, gapIn: null, cutIn: null, difficulty: fitDifficulty(null) };
     }
     // A bore sized for the pipe cannot also contain a larger fitting hub.
     const hub = catalogHubOutsideDiameter(size, material);
@@ -137,8 +162,8 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
     const gapIn = lengthIn - fromFaceIn - toFaceIn;
     if (gapIn < -EPS) blockers.push(`${pipe.id} has overlapping hubs`);
     const cutIn = gapIn < -EPS ? null : gapIn + (Number(faces.has(from)) + Number(faces.has(to))) * socketDepth(size, material);
-    return { ...piece, gapIn, cutIn };
+    return { ...piece, gapIn, cutIn, difficulty: fitDifficulty(gapIn) };
   });
   return { status: blockers.length ? "blocked" as const : "needs_review" as const,
-    material, blockers, review, pieces, turns };
+    material, blockers, review, pieces, turns, wyes };
 }
