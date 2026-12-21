@@ -175,7 +175,7 @@ function wallDropPoint(input: PortNetworkSearchInput, fixture: SharedFixtureInpu
 }
 
 export function shiftedWallTakeoff(input: PortNetworkSearchInput, outlet: PortPoint, wallRunEnd: PortPoint,
-  clearanceIn: number): PortPoint | undefined {
+  clearanceIn: number, drainSizeIn?: number): PortPoint | undefined {
   const outletWorld = toWorldPoint(outlet, input.frame);
   const wallAlong = input.site?.wallAlong;
   if (!wallAlong) return undefined;
@@ -188,11 +188,26 @@ export function shiftedWallTakeoff(input: PortNetworkSearchInput, outlet: PortPo
     point[wallAlong] >= member.box.min[wallAlong] - clearanceIn - EPS &&
     point[wallAlong] <= member.box.max[wallAlong] + clearanceIn + EPS);
   if (!blocked(outletWorld)) return undefined;
+  // If the outlet begins in a stud, leave room on the outgoing side for
+  // the full sister and fitting before the dry rise. The proposal must
+  // still actually declare the pair, with the checker deciding clearance.
+  const drainOd = drainSizeIn && (PIPE_OD[drainSizeIn as keyof typeof PIPE_OD] ?? drainSizeIn);
+  const sistered = drainOd && input.site?.constraints.allowStudPenetrations
+    ? input.site.members.filter((member) => member.kind === "stud" && !member.bearing &&
+      outletWorld[wallAlong] >= member.box.min[wallAlong] && outletWorld[wallAlong] <= member.box.max[wallAlong] &&
+      outletWorld[wallPerp] >= member.box.min[wallPerp] && outletWorld[wallPerp] <= member.box.max[wallPerp] &&
+      outletWorld.y >= member.box.min.y && outletWorld.y <= member.box.max.y &&
+      drainOd > studBoreLimit(member.depthIn, false) + EPS) : [];
   if (Math.abs(span) <= 0.5) return undefined;
   for (let inches = 0.25; inches < Math.abs(span) - EPS; inches += 0.25) {
     const along = outletWorld[wallAlong] + Math.sign(span) * inches;
     const fraction = Math.abs((along - outletWorld[wallAlong]) / span);
     const world: PortPoint = { ...endWorld, [wallAlong]: along, y: outlet.y + (wallRunEnd.y - outlet.y) * fraction };
+    if (sistered.some((member) => {
+      const face = span < 0 ? member.box.min[wallAlong] : member.box.max[wallAlong];
+      return (along - face) * Math.sign(span) < 1.5 + Math.max(clearanceIn,
+        (drainOd ?? 0) / 2 + (input.site?.pipeClearanceIn ?? 0)) - EPS;
+    })) continue;
     if (!blocked(world)) return toLocalPoint(world, input.frame);
   }
   return undefined;
@@ -419,6 +434,31 @@ export function assignWallDrops(input: PortNetworkSearchInput): Map<string, numb
     drops.set(fixture.id, along);
   }
   return drops;
+}
+
+/** Test the concrete run endpoints only. An overlap at a sampled drop
+ * must not exclude other drop positions in the enclosing search box. */
+function wallRunsOverlap(input: PortNetworkSearchInput, tops: Map<string, PortPoint>): boolean {
+  const along = input.site?.wallAlong;
+  if (!along || tops.size < 2) return false;
+  const across = along === "x" ? "z" : "x";
+  const runs = input.fixtures.filter((f) => tops.has(f.id)).map((f) => {
+    const start = toWorldPoint(f.drainOutlet, input.frame);
+    const end = toWorldPoint(tops.get(f.id)!, input.frame);
+    const size = requiredDrainSize(f);
+    return { min: Math.min(start[along], end[along]), max: Math.max(start[along], end[along]),
+      across: start[across], radius: (PIPE_OD[size as keyof typeof PIPE_OD] ?? size) / 2,
+      elevation: (at: number) => start.y - Math.abs(at - start[along]) * MIN_GRADE };
+  });
+  return runs.some((a, i) => runs.slice(i + 1).some((b) => {
+    // Compare two actual centerline points at the nearest plan positions.
+    // If the intervals overlap, also check the opposite end of the overlap.
+    const left = Math.max(a.min, b.min), right = Math.min(a.max, b.max);
+    const clashes = (atA: number, atB: number) => Math.hypot(atA - atB, a.across - b.across,
+      a.elevation(atA) - b.elevation(atB)) < a.radius + b.radius - EPS;
+    if (left <= right) return clashes(left, left) || clashes(right, right);
+    return a.max < b.min ? clashes(a.max, b.min) : clashes(a.min, b.max);
+  }));
 }
 
 function floorOffsetSign(input: PortNetworkSearchInput): number {
@@ -1022,7 +1062,12 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
         if (unclamped === undefined) continue;
         if (sized === undefined && !member.bearing && site.wallAlong === axis) {
           const along = site.wallAlong;
-          for (const side of [-1, 1] as const) {
+          // Prefer the side with more room to the nearest turn or drop.
+          // Keep both legal choices for the single and paired-change passes.
+          const leftRoom = member.box.min[along] - Math.min(from[along], to[along]);
+          const rightRoom = Math.max(from[along], to[along]) - member.box.max[along];
+          const sides = leftRoom >= rightRoom ? [-1, 1] as const : [1, -1] as const;
+          for (const side of sides) {
             const sisterId = `${member.id}:sister:${side < 0 ? "negative" : "positive"}`;
             const sisterMinAlong = side < 0 ? member.box.min[along] - 1.5 : member.box.max[along];
             const sisterMaxAlong = side < 0 ? member.box.min[along] : member.box.max[along] + 1.5;
@@ -1150,6 +1195,60 @@ function proposedOpeningVariants(network: PortNetwork, site: Lane3Site | undefin
   return variants;
 }
 
+/** A sister is framing shared by the whole network. A drain and an air
+ * header may require separate, differently sized bores in the same pair.
+ * Charge per bore run, and attach every pair to one physical modification. */
+function allocateStudSisters(network: PortNetwork, site: Lane3Site): PortNetwork {
+  const changes = network.modifications ?? [];
+  const axis = site.wallAlong;
+  if (!axis || !changes.some((change) => change.kind === "stud-sister")) return network;
+  const allocated = new Map<string, Lane3Modification>();
+  const openings = [...(network.proposedOpenings ?? [])];
+  const extraUses = new Map<string, { memberId: string; openingId: string }[]>();
+  const absorbed = new Set<Lane3Modification>();
+  for (const change of changes) {
+    if (change.kind !== "stud-sister" || !change.memberId || !change.sisterSide) continue;
+    const sibling = `${change.memberId}:sister:${change.sisterSide < 0 ? "negative" : "positive"}`;
+    const existing = allocated.get(sibling);
+    if (!existing) {
+      allocated.set(sibling, { ...change, openingIds: [...(change.openingIds ?? [])] });
+    } else {
+      existing.openingIds!.push(...(change.openingIds ?? []));
+      existing.cost += change.cost;
+    }
+    absorbed.add(change);
+  }
+  for (const [sibling, sister] of allocated) {
+    const member = site.members.find((item) => item.id === sister.memberId)!;
+    const face = sister.sisterSide === -1 ? member.box.min[axis] : member.box.max[axis];
+    const plane = face + sister.sisterSide! * 0.75;
+    for (const bore of changes) {
+      if (bore.kind !== "stud-bore" || bore.memberId !== member.id || absorbed.has(bore)) continue;
+      const opening = openings.find((item) => item.id === bore.openingId);
+      const pipe = network.pipes.find((item) => item.penetrations?.some((use) => use.openingId === bore.openingId));
+      if (!pipe || !opening || opening.axis !== axis) continue;
+      const from = network.ports.find((port) => port.id === pipe.fromPortId)!.point;
+      const to = network.ports.find((port) => port.id === pipe.toPortId)!.point;
+      // Never claim a crossing for a pipe ending in the added wood.
+      if (Math.min(from[axis], to[axis]) > plane - 0.75 + EPS ||
+          Math.max(from[axis], to[axis]) < plane + 0.75 - EPS) continue;
+      const t = (plane - from[axis]) / (to[axis] - from[axis]);
+      const center = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
+        z: from.z + (to.z - from.z) * t };
+      const openingId = `${opening.id}:sister`;
+      openings.push({ ...opening, id: openingId, memberId: sibling, center });
+      extraUses.set(pipe.id, [...(extraUses.get(pipe.id) ?? []), { memberId: sibling, openingId }]);
+      sister.openingIds!.push(opening.id, openingId);
+      sister.cost += bore.cost;
+      absorbed.add(bore);
+    }
+  }
+  return { ...network, proposedOpenings: openings,
+    modifications: [...changes.filter((change) => !absorbed.has(change)), ...allocated.values()],
+    pipes: network.pipes.map((pipe) => extraUses.has(pipe.id)
+      ? { ...pipe, penetrations: [...(pipe.penetrations ?? []), ...extraUses.get(pipe.id)!] } : pipe) };
+}
+
 /** Combine two distinct Tier 1 opening changes for one route geometry. */
 function twoModificationVariants(base: PortNetwork, site: Lane3Site | undefined,
   weights: CostWeights): PortNetwork[] {
@@ -1202,7 +1301,7 @@ function twoModificationVariants(base: PortNetwork, site: Lane3Site | undefined,
         modifications,
       };
       const signature = modifications.map((item) => item.id).sort().join("|");
-      result.set(signature, candidate);
+      result.set(signature, allocateStudSisters(candidate, site));
     }
   }
   return [...result.values()].sort((left, right) =>
@@ -1260,7 +1359,8 @@ function bundleTier1Openings(network: PortNetwork, site: Lane3Site | undefined, 
       modifications: [...(merged.modifications ?? []), modification],
     };
   }
-  return (merged.modifications?.length ?? 0) >= (network.modifications?.length ?? 0) + minimumChanges ? merged : undefined;
+  return (merged.modifications?.length ?? 0) >= (network.modifications?.length ?? 0) + minimumChanges
+    ? allocateStudSisters(merged, site) : undefined;
 }
 
 function applyJoistEscapes(input: PortNetworkSearchInput, topology: CandidateData, box: RangeBox,
@@ -1669,6 +1769,7 @@ function buildCandidate(
     // candidate accounting. Only checker-accepted geometry is returned.
     branchStarts.set(id, branchStart);
   }
+  if (wallRunsOverlap(input, wallDropTops)) return null;
   const firstFixture = fixtures.get(topology.junctionOrder[0])!;
   const sourceRun = Math.hypot(orderedStations[0].x - firstFixture.drainOutlet.x,
     orderedStations[0].z - firstFixture.drainOutlet.z);
@@ -1787,7 +1888,7 @@ function buildCandidate(
     const joistSpaceTakeoff = options?.joistSpaceTakeoffFixtureId === id;
     const takeoffShift = wallOutletDrop && mode === "dry" && wallDropTop && !joistSpaceTakeoff
       ? shiftedWallTakeoff(input, fixture.drainOutlet, wallDropTop,
-        (PIPE_OD[1.5] ?? 1.5) / 2 + (input.site?.pipeClearanceIn ?? 0)) : undefined;
+        (PIPE_OD[1.5] ?? 1.5) / 2 + (input.site?.pipeClearanceIn ?? 0), fixtureSize) : undefined;
     let wallOutletTakeoff: { drainIn: NetworkPort; drainOut: NetworkPort; vent: NetworkPort } | undefined;
     if (wallOutletDrop && mode === "dry" && !takeoffShift && !joistSpaceTakeoff) {
       const takeoffId = `takeoff.${id}`;
@@ -2611,6 +2712,23 @@ function makeSearchTopologies(input: PortNetworkSearchInput, topology: Candidate
     }
   }
   const seeded: SearchTopology[] = [base];
+  // The analytical solver can miss every station on a fixed main. Carry
+  // its coordinated drops into the bounded fallback as a separate seed.
+  // Keep the complete independent ranges for refinement and other bays.
+  if (input.mainDrainStart && input.site?.wallAlong) {
+    const drops = assignWallDrops(input);
+    const positions = new Map([...drops].map(([id, value]) => [`wallDrop.${id}.along`, value]));
+    let pinned = 0;
+    const dimensions = base.dimensions.map((dimension) => {
+      const along = positions.get(dimension.id);
+      if (along === undefined || !dimension.ranges.some((r) => along >= r.min && along <= r.max)) return dimension;
+      pinned++;
+      return { ...dimension, ranges: [{ min: along, max: along }], candidatePoints: [along] };
+    });
+    if (pinned >= 2 && pinned === positions.size) {
+      seeded.push({ id: `${topology.id}:wall-drops`, data: topology, dimensions });
+    }
+  }
   const terminal = input.mainDrainTerminal.point;
   const floorFixtures = input.fixtures.filter((fixture) => fixture.outlet === "floor");
   const laneOffsets = [...new Set(floorFixtures.flatMap((fixture) => {
@@ -3098,7 +3216,22 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     const dryCount = Object.values(data.ventModes).filter((mode) => mode === "dry").length;
     return inversions * 100 - dryCount;
   };
-  topologies.sort((left, right) => alignmentScore(left) - alignmentScore(right) || left.id.localeCompare(right.id));
+  // A washer can be dry-vented and still discharge through a later wet
+  // section. Prefer orders with no such path before spending a box. Retain
+  // the rest so the independent checker can report unsupported before cost.
+  const washerOnWetPath = (topology: SearchTopology): boolean => {
+    const data = topologyData(topology);
+    if (!data) return false;
+    let washerUpstream = false;
+    for (const id of data.junctionOrder) {
+      if (fixtureById.get(id)?.kind === "clothes-washer") washerUpstream = true;
+      if (washerUpstream && data.ventModes[id] === "wet") return true;
+    }
+    return false;
+  };
+  topologies.sort((left, right) => Number(washerOnWetPath(left)) - Number(washerOnWetPath(right)) ||
+    Number(right.id.endsWith(":wall-drops")) - Number(left.id.endsWith(":wall-drops")) ||
+    alignmentScore(left) - alignmentScore(right) || left.id.localeCompare(right.id));
   const analytical = usesAnalyticalModel(input);
   const skippedTopologies = enumeration.topologies.length - constructedTopologies;
   const enumerationStatus: PortNetworkSearchResult["topologyEnumerationStatus"] =
@@ -3270,7 +3403,12 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     if (tier === 0 && wallDropBlocker) return { status: "infeasible", stats: { ...emptyStats },
       resolutionIn: FINAL_STEP_IN, blockingReasons: [wallDropBlocker] };
     const pruneReasons = new Set<string>();
-    const searched = searchBoundedRanges(topologies, {
+    // Only the supplemental early probe can defer known unsupported orders.
+    // The regular tiers must still distinguish unsupported-only solutions
+    // from geometric failures, and check every candidate before costing it.
+    const preferred = stage === "bundled-tier1-coarse" ? topologies.filter((t) => !washerOnWetPath(t)) : [];
+    const tierTopologies = preferred.length ? preferred : topologies;
+    const searched = searchBoundedRanges(tierTopologies, {
       coarseStepIn: input.coarseStepIn, finalStepIn: 0.25, maxBoxes: sweep?.maxBoxes ?? input.maxBoxes,
       ...(sweep?.coarseOnly ? { coarseOnly: true } : {}),
     }, {
@@ -3394,6 +3532,10 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     },
       verify,
     });
+    if (tierTopologies.length < topologies.length && searched.status === "infeasible") {
+      return { status: "unresolved", stats: searched.stats, unresolvedBoxes: topologies.length - tierTopologies.length,
+        checkerReasons: [...searched.blockingReasons, "The early probe deferred washer discharges through wet vents."] };
+    }
     const reported = asReported(searched);
     if (stage?.startsWith("yellow") && searched.stats.boxesExamined > 0 &&
         searched.stats.rangesPruned === searched.stats.boxesExamined && reported.status !== "feasible") {

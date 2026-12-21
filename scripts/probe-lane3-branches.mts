@@ -31,6 +31,8 @@ function tally(stats: ReturnType<typeof summary>, check: ReturnType<typeof check
 
 if (process.argv.includes("--default")) {
   const stats = summary();
+  const wallChecks = { overlappingRuns: 0, duplicateSisters: 0, pairedBoreFailures: 0,
+    washerUnsupported: 0, supportedMin: Infinity };
   const cutoff = Number(process.argv.find((arg) => arg.startsWith("--stop-after="))?.split("=")[1] ?? Infinity);
   if (!(cutoff > 0)) throw new Error("Use a positive diagnostic candidate count.");
   const stopped = new Error("Diagnostic stopped before search completion");
@@ -40,6 +42,14 @@ if (process.argv.includes("--default")) {
   try {
     const result = searchPortNetworks({ ...input, onCandidateEvaluated(network, check, context) {
       const supported = check.unsupportedRules.length === 0;
+      if (supported) wallChecks.supportedMin = Math.min(wallChecks.supportedMin, check.violations.length);
+      if (check.unsupportedRules.some((rule) => rule.includes("clothes-washer"))) wallChecks.washerUnsupported++;
+      if (check.violations.some((v) => v.rule === "pipe clearance" &&
+        v.objectId?.split("/").every((id) => id.startsWith("wall-run.")))) wallChecks.overlappingRuns++;
+      const sisters = network.modifications?.filter((m) => m.kind === "stud-sister")
+        .map((m) => `${m.memberId}:${m.sisterSide}`) ?? [];
+      if (sisters.length !== new Set(sisters).size) wallChecks.duplicateSisters++;
+      if (check.violations.some((v) => v.rule === "stud sister paired bore")) wallChecks.pairedBoreFailures++;
       if (check.violations.length < stats.min || (supported && check.violations.length < supportedMin)) {
         const detail = { ...context, status: check.status, violations: check.violations.length,
           findings: check.violations.map((v) => [v.rule, v.objectId, v.measured]),
@@ -54,14 +64,14 @@ if (process.argv.includes("--default")) {
         }
       }
       tally(stats, check);
-      if (stats.built % 10000 === 0) console.log(JSON.stringify({ seconds: elapsed(), context, stats, best, bestSupported }));
+      if (stats.built % 10000 === 0) console.log(JSON.stringify({ seconds: elapsed(), context, stats, wallChecks, best, bestSupported }));
       if (stats.built >= cutoff) throw stopped;
     } });
-    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, stats, best, bestSupported, boxes: result.stats,
+    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, stats, wallChecks, best, bestSupported, boxes: result.stats,
       stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));
   } catch (error) {
     if (error !== stopped) throw error;
-    console.log(JSON.stringify({ seconds: elapsed(), complete: false, stats, best, bestSupported }));
+    console.log(JSON.stringify({ seconds: elapsed(), complete: false, stats, wallChecks, best, bestSupported }));
   }
 } else {
   // Fixed-station diagnostic from the PR #17 review. No search pruning or opening proposals.
