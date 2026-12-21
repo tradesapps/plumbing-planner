@@ -2,6 +2,8 @@
 // npx vite-node scripts/probe-lane3-branches.mts --default            (full measured search)
 // Append --stop-after=5000 for a reproducible prefix. This interrupts the observer
 // without changing search budgets and never reports a terminal search status.
+// --default --save-route=path.json writes the selected network for check-lane3-network.mts.
+import { writeFileSync } from "node:fs";
 import bathroom from "../tests/fixtures/thomas-bathroom-2026-12-08.json";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
@@ -67,7 +69,14 @@ if (process.argv.includes("--default")) {
       if (stats.built % 10000 === 0) console.log(JSON.stringify({ seconds: elapsed(), context, stats, wallChecks, best, bestSupported }));
       if (stats.built >= cutoff) throw stopped;
     } });
-    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, stats, wallChecks, best, bestSupported, boxes: result.stats,
+    const save = process.argv.find((arg) => arg.startsWith("--save-route="))?.slice("--save-route=".length);
+    if (save && result.status === "feasible") {
+      writeFileSync(save, JSON.stringify(result.route, null, 2) + "\n", { flag: "wx" });
+    }
+    const selected = result.status === "feasible" ? { topology: result.topologyId, tier: result.searchTier,
+      status: checkPortNetwork(result.route, site).status, estimatedCost: result.estimatedCost,
+      optimizationComplete: result.optimizationComplete, unresolvedBoxes: result.unresolvedBoxes } : undefined;
+    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, stats, wallChecks, best, bestSupported, boxes: result.stats,
       stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));
   } catch (error) {
     if (error !== stopped) throw error;
