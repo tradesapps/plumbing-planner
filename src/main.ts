@@ -26,7 +26,8 @@ import { defaultOutlet } from "./openings";
 import { createSampleProject } from "./sample";
 import { ANNOTATIONS_KEY, annotationsShown, Viewer } from "./scene";
 import { bundledExampleIds, listExampleChoices, openExample } from "./examples";
-import { deleteExample, exportJson, importJson, loadLocal, saveExample, saveLocal, saveRemote, type PlannerSave } from "./storage";
+import { ensureImportInput, importFailureMessage, readImportedProject } from "./import-file";
+import { deleteExample, exportJson, loadLocal, saveExample, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
 import "./style.css";
@@ -387,17 +388,22 @@ document.querySelector("#export")?.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+const importFile = ensureImportInput();
 document.querySelector("#import")?.addEventListener("click", () => {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = "application/json";
-  input.addEventListener("change", async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    adopt(importJson(await file.text()));
+  importFile.value = "";
+  importFile.click();
+});
+importFile.addEventListener("change", async () => {
+  const file = importFile.files?.[0];
+  if (!file) return;
+  try {
+    adopt(await readImportedProject(file));
     setExampleStatus("");
-  });
-  input.click();
+  } catch (error) {
+    const message = `Import failed. ${importFailureMessage(error)}`;
+    setBanner(controls, message);
+    window.alert(message);
+  }
 });
 
 document.querySelector("#remote")?.addEventListener("click", async () => {
