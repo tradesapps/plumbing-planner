@@ -59,6 +59,43 @@ describe("fixed main station domains", () => {
       optimizationComplete: true, stats: { refinedBoxes: 25, coupledBoxes: 16 } });
   });
 
+  it("finds an interior winner in a different pair of station intervals and counts unsampled points", () => {
+    const dimensions = ["a", "b"].map(id => ({ id, phase: "backbone" as const,
+      ranges: [{ min: 0, max: 3 }], gridOrigin: 0, candidatePoints: [0] }));
+    const run = (maxBoxes: number, continueAfterWitness = false) => {
+      const points = new Set<string>();
+      const result = searchBoundedRanges([{ id: "paired", dimensions }],
+        { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes, refineWitnessAfter: 1, continueAfterWitness }, {
+          proveImpossible: () => undefined,
+          materialize: ({ a, b }) => {
+            if (a.min !== a.max || b.min !== b.max) return "coarse";
+            const key = [a.min, b.min].join(",");
+            expect(points.has(key)).toBe(false);
+            points.add(key);
+            return key;
+          },
+          verify: () => ({ accepted: true }),
+          cost: key => key === "1.25,1.75" ? 2 : key === "2.25,2.75" ? 1 : 9,
+        });
+      return { result, points };
+    };
+    // The nearest diagonal cell contains a cheaper fit absent from both axes.
+    // Two full 4x4 cells plus seven 3x3 samples leave 74 of 169 pairs open.
+    const local = run(200);
+    expect(local.result).toMatchObject({ status: "feasible", route: "1.25,1.75",
+      optimizationComplete: false, unresolvedBoxes: 74,
+      stats: { stationCellsStarted: 9, stationCellsCompleted: 2, otherCellCoupledBoxes: 37,
+        otherCellNetworks: 79, refinedBoxes: 95, coarseBoxes: 9 } });
+    expect(local.points.has("2.5,2.5")).toBe(true);
+    expect(local.points.has("2.25,2.75")).toBe(false);
+    expect(run(36).result).toMatchObject({ status: "feasible", optimizationComplete: false,
+      unresolvedBoxes: 142, stats: { boxesExamined: 36, stationCellsCompleted: 1, stationCellsStarted: 2 } });
+    const extended = run(200, true);
+    expect(extended.points.size).toBe(169);
+    expect(extended.result).toMatchObject({ route: "2.25,2.75", optimizationComplete: true,
+      stats: { stationCellsStarted: 9, stationCellsCompleted: 9 } });
+  });
+
   it("finds a quarter-inch-only fit beyond the old 24-inch window after coarse rejection and retains cutoffs", () => {
     const slots = stationWindows(start, end, legs.slice(0, 1), [6.875])!;
     const run = (maxBoxes: number) => searchBoundedRanges([{ id: "one", dimensions: stationDimensions(slots, 0) }],
@@ -146,6 +183,6 @@ describe("fixed main station domains", () => {
     expect(result.construction?.pieces.find(p => p.pipeId === "main.fixture-2.downstream")?.gapIn)
       .toBeCloseTo(0.25149, 5);
     expect(result.stats.coupledBoxes).toBeGreaterThan(0);
-    expect(result).toMatchObject({ optimizationComplete: false, stationSweepStatus: "budget_exhausted" });
+    expect(result).toMatchObject({ optimizationComplete: false, stationSweepScope: "local", stationSweepStatus: "budget_exhausted" });
   }, 120000);
 });

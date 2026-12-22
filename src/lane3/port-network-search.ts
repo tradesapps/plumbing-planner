@@ -56,6 +56,7 @@ export type PortNetworkSearchResult = BoundedSearchResult<PortNetwork> & {
   construction?: ReturnType<typeof auditFittingSpace>;
   mainStations?: ReturnType<typeof describeMainStations>;
   /** A witness can be feasible while the station sweep is incomplete. */
+  stationSweepScope?: "local" | "extended";
   stationSweepStatus?: "complete" | "unresolved" | "budget_exhausted";
   searchTier?: 0 | 1 | 2;
   /** True when a later tier ran after an unresolved tier. That route is not a minimum-change result. */
@@ -3798,8 +3799,24 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
       ...(sweep?.coarseOnly ? { coarseOnly: true } : {}),
     }, {
     proveImpossible: (box, topology) => {
-      // The wall wye is on a branch, outside the ordered main proof's domain.
-      if (sharedSeeds.has(topology)) return undefined;
+      // Only the wyes actually on the main participate in the ordered
+      // interval proof. The other junctions are on the transverse branch.
+      if (sharedSeeds.has(topology)) {
+        const data = topologyData(topology)!;
+        const order = data.junctionOrder.slice(data.ventModes[data.junctionOrder[1]] === "wet" ? 2 : 1);
+        const slots = fixedMainWindows(input, order, box);
+        if (!slots) return "The main wye run legs cannot fit in station order.";
+        const bounds = input.site && framedRunBounds(input.site);
+        if (bounds && input.mainDrainStart) {
+          // World position is affine along the fixed main, including rotated frames.
+          const run = (x: number) => toWorldPoint(mainPoint(input.mainDrainStart!,
+            input.mainDrainTerminal.point, x), input.frame)[bounds.axis];
+          if (slots.some(slot => Math.min(run(slot.min), run(slot.max)) > bounds.max + EPS ||
+              Math.max(run(slot.min), run(slot.max)) < bounds.min - EPS))
+            return "A main junction lies outside the framed run throughout the cell.";
+        }
+        return undefined;
+      }
       const reason = proveCandidateBoxImpossible(box, topology, input, tier);
       if (reason) pruneReasons.add(reason);
       return reason;
@@ -3992,7 +4009,9 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     return { ...finalResult,
       ...(finalResult.status === "feasible" ? { estimatedCost: estimatePortNetworkCost(finalResult.route, weights),
         construction, mainStations: construction && describeMainStations(input, construction),
-        ...(input.mainDrainStart ? { stationSweepStatus: finalResult.optimizationComplete ? "complete"
+        ...(input.mainDrainStart ? {
+          stationSweepScope: input.optimizeMainStations ? "extended" : "local",
+          stationSweepStatus: finalResult.optimizationComplete ? "complete"
           : finalResult.stats.boxesExamined >= input.maxBoxes ? "budget_exhausted" : "unresolved" } : {}) } : {}),
       ...(finalResult.status === "feasible" && yellowRoutes.has(finalResult.route) ? { yellowAlternative: true } : {}),
       enumeratedTopologies: constructedTopologies,
@@ -4206,7 +4225,12 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     coarseBoxes: sum.coarseBoxes + result.stats.coarseBoxes,
     refinedBoxes: sum.refinedBoxes + result.stats.refinedBoxes,
     coupledBoxes: sum.coupledBoxes + (result.stats.coupledBoxes ?? 0),
-  }), { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0, coupledBoxes: 0 });
+    stationCellsStarted: sum.stationCellsStarted + (result.stats.stationCellsStarted ?? 0),
+    stationCellsCompleted: sum.stationCellsCompleted + (result.stats.stationCellsCompleted ?? 0),
+    otherCellCoupledBoxes: sum.otherCellCoupledBoxes + (result.stats.otherCellCoupledBoxes ?? 0),
+    otherCellNetworks: sum.otherCellNetworks + (result.stats.otherCellNetworks ?? 0),
+  }), { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0,
+    coupledBoxes: 0, stationCellsStarted: 0, stationCellsCompleted: 0, otherCellCoupledBoxes: 0, otherCellNetworks: 0 });
   const tierSearchStats = results.flatMap(({ label: variantLabel, result }) =>
     (result.tierSearchStats ?? []).map((entry) => ({ ...entry, inputVariant: variantLabel })));
   const blockerMap = new Map<string, SearchBlocker>();

@@ -79,8 +79,14 @@ export interface SearchStats {
   checkerRejected: number;
   coarseBoxes: number;
   refinedBoxes: number;
-  /** Refined tuples varying at least two main stations from their cell seeds. */
+  /** Tuples varying at least two stations from the first point visited in their cell. */
   coupledBoxes?: number;
+  /** Station cells with at least one visited tuple, including completed cells. */
+  stationCellsStarted?: number;
+  stationCellsCompleted?: number;
+  /** Coupled points and all refined networks outside the winning cell of its topology. */
+  otherCellCoupledBoxes?: number;
+  otherCellNetworks?: number;
 }
 
 export type BoundedSearchResult<Route> =
@@ -211,12 +217,21 @@ function *pointBoxesFor(
   dimensions: SearchDimension[],
   parent: RangeBox,
   step: number,
+  sample = false,
 ): Generator<RangeBox> {
   yield* orderedProduct(dimensions, dimensions.map(d => {
     const values = [...valuesForDimension(d, parent[d.id], step)];
     const hint = d.candidatePoints?.[0];
     if (d.gridOrigin !== undefined && hint !== undefined)
       values.sort((a, b) => Math.abs(a - hint) - Math.abs(b - hint));
+    // Take one actual lattice point from each third of both station lists.
+    // The seed order follows the fitting hint, including any off-grid endpoint.
+    if (sample && values.length > 3) {
+      return [0, 1, 2].map(i => {
+        const v = values[Math.floor((i + 0.5) * values.length / 3)];
+        return { min: v, max: v };
+      });
+    }
     return values.map(v => ({ min: v, max: v }));
   }));
 }
@@ -406,11 +421,19 @@ export function searchBoundedRanges<Route>(
     }
   }
 
-  // With a witness, sample the rest of its station axes across the full
-  // main before refining the best cell. Preserve half the budget for points.
+  // Two free stations and otherwise fixed geometry form a small 2-D
+  // product. Open cells where both stations move as well as the axes.
+  // Reserve room for the original witness grid under a small box cap.
+  let pairTopology: SearchTopology | undefined;
   if (best && plan.refineWitnessAfter !== undefined && coarseBoxesProcessed < coarseBudget) {
     const cursor = coarseCursors.find(c => c.topology.id === best!.topologyId)!;
-    const limit = axisSweepSize(cursor.dimensions, d => partitionIntervals(d.ranges, plan.coarseStepIn).length);
+    let limit = axisSweepSize(cursor.dimensions, d => partitionIntervals(d.ranges, plan.coarseStepIn).length);
+    const free = cursor.dimensions.filter(d => d.ranges.length > 1 || d.ranges[0].max > d.ranges[0].min + EPS);
+    if (witnessCell && free.length === 2 && free.every(d => d.gridOrigin !== undefined)) {
+      pairTopology = cursor.topology;
+      const reserved = countPointBoxes(cursor.dimensions, witnessCell, plan.finalStepIn);
+      limit = Math.max(limit, Math.min(cursor.coarseTotal, cursor.visited + plan.maxBoxes - stats.boxesExamined - reserved));
+    }
     while (cursor.visited < limit && stats.boxesExamined < coarseBudget) {
       const next = cursor.boxes.next();
       if (next.done) break;
@@ -459,30 +482,65 @@ export function searchBoundedRanges<Route>(
       unresolvedBoxes: Math.max(1, unresolvedBoxes),
       checkerReasons: [...checkerReasons, `Coarse pass ended before the exhaustive ${plan.finalStepIn}-inch point sweep.`] };
   }
+  // In the local two-station pass fully sweep the closest cell that
+  // changes both intervals, then sample the remaining cells of this
+  // topology. Other topologies and all skipped points stay pending.
+  const local = plan.refineWitnessAfter !== undefined && !plan.continueAfterWitness;
+  const anchor = witnessCell;
+  const expandPairs = local && !!pairTopology && !!anchor;
+  const work = expandPairs ? refinementQueue.filter(q => q.topology === pairTopology) : refinementQueue;
+  let neighbor: typeof work[number] | undefined;
+  if (expandPairs) {
+    let nearest = Infinity;
+    for (const cell of work) {
+      const moves = cell.dimensions.filter(d => d.gridOrigin !== undefined)
+        .map(d => Math.abs(cell.box[d.id].min - anchor[d.id].min)).filter(delta => delta > EPS);
+      const distance = Math.hypot(...moves);
+      if (moves.length === 2 && distance < nearest) {
+        nearest = distance;
+        neighbor = cell;
+      }
+    }
+    if (neighbor) {
+      work.splice(work.indexOf(neighbor), 1);
+      work.splice(1, 0, neighbor);
+    }
+  }
+  const anchorId = best?.topologyId;
   let refinementPointsProcessed = 0;
-  for (const queued of refinementQueue) {
+  for (const queued of work) {
+    const sample = expandPairs && queued.box !== anchor && queued !== neighbor;
+    const outside = !!anchor && queued.box !== anchor && queued.topology.id === anchorId;
+    let visited = 0;
     const axes = queued.dimensions.filter(d => d.gridOrigin !== undefined);
     let seed: RangeBox | undefined;
-    for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
+    for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn, sample)) {
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
         return feasibleBest(false, unresolvedBoxes) ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
+      if (axes.length && !visited) stats.stationCellsStarted = (stats.stationCellsStarted ?? 0) + 1;
       seed ??= box;
-      if (axes.filter(d => box[d.id].min !== seed![d.id].min).length >= 2)
+      if (axes.filter(d => box[d.id].min !== seed![d.id].min).length >= 2) {
         stats.coupledBoxes = (stats.coupledBoxes ?? 0) + 1;
+        if (outside) stats.otherCellCoupledBoxes = (stats.otherCellCoupledBoxes ?? 0) + 1;
+      }
+      const before = stats.candidateRoutes;
       const outcome = visit(queued.topology, box, true);
+      if (outside) stats.otherCellNetworks = (stats.otherCellNetworks ?? 0) + stats.candidateRoutes - before;
+      visited++;
       refinementPointsProcessed++;
       if (outcome.accepted) {
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }
     }
-    // A witness earns a complete Cartesian cell, including simultaneous
-    // station changes. Only the explicit box cap may interrupt that cell.
-    if (best && plan.refineWitnessAfter !== undefined && !plan.continueAfterWitness) {
-      const pending = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
-      if (pending > 0) return feasibleBest(false, pending)!;
-    }
+    if (axes.length && visited === priorities.get(queued)![1])
+      stats.stationCellsCompleted = (stats.stationCellsCompleted ?? 0) + 1;
+    if (best && local && !expandPairs) break;
+  }
+  if (best && local) {
+    const pending = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
+    if (pending > 0) return feasibleBest(false, pending)!;
   }
 
   if (coarseBudgetLimited) {

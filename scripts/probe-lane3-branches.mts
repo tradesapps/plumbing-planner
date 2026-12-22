@@ -93,7 +93,7 @@ if (process.argv.includes("--default")) {
     }
     const selected = result.status === "feasible" ? { topology: result.topologyId, tier: result.searchTier,
       status: checkPortNetwork(result.route, site).status, estimatedCost: result.estimatedCost,
-      yellow: !!result.yellowAlternative, stationSweepStatus: result.stationSweepStatus,
+      yellow: !!result.yellowAlternative, stationSweepScope: result.stationSweepScope, stationSweepStatus: result.stationSweepStatus,
       mainStations: result.mainStations, construction: result.construction,
       optimizationComplete: result.optimizationComplete, unresolvedBoxes: result.unresolvedBoxes } : undefined;
     // Compare the selection to the cheapest near-contact neighbor one grid step away.

@@ -1,6 +1,6 @@
 # Main wye ranges and fit review
 
-**Hold merge. Both options are yellow and need review.** The default search now returns the washer wye at z = 85.75. Moving it ¼ inch downstream from the lowest-cost sample gives the two wye hubs 0.25149 inches of separation instead of 0.00144. The cost score increases by 0.00750. Neither option establishes field fit or wet-vent eligibility.
+**Hold merge. Both options are yellow and need review.** The wider default search retains the washer wye at z = 85.75. Moving it ¼ inch downstream from the near-contact sample gives the two wye hubs 0.25149 inches of separation instead of 0.00144. The cost score increases by 0.00750. Neither option establishes field fit or wet-vent eligibility.
 
 ## Measured four-fixture search
 
@@ -41,13 +41,34 @@ The [previous collector](bathroom-collector.md) shows the same branch arrangemen
 
 ## Coverage and reproduction
 
-The default search evaluated 81 coarse and 7,500 refined boxes over three vanity positions. In 7,203 refined boxes both wyes moved from their cell seeds. The independent checker evaluated 7,758 networks, rejected 3,933 and returned 3,825 yellow review outcomes. None screened unconditionally. Rechecking the saved selection produced 0 violations, 0 unsupported rules, 11 wet-vent eligibility advisories and 13 physical-modification warnings.
+**Local result, unresolved.** The default two-station pass evaluated 381 coarse boxes and 14,871 refined points. The selected four-fixture network was byte-for-byte identical to the saved selection at `45a94c4`. Independent recheck returned 0 violations, 0 unsupported rules, 11 wet-vent eligibility advisories and 13 physical-modification warnings.
 
-The stage name `bundled-tier1-coarse` is retained for existing diagnostics. The branch builder can propose multiple stations inside a cell, including off-grid fits. Each upstream choice changes the available interval for the next wye. A coarse proposal leaves the rest of that cell pending.
+| Across three vanity positions | At `45a94c4` | Wider local pass |
+| --- | ---: | ---: |
+| Station cells fully refined | 3 | 6 |
+| Additional cells sampled on the final grid | 0 | 51 |
+| Coupled grid points visited | 7,203 | 14,034 |
+| Coupled points outside each initial winning cell | 0 | 6,831 |
+| Networks checked | 7,758 | 15,372 |
+| Rejected | 3,933 | 7,740 |
+| Yellow review outcomes | 3,825 | 7,632 |
+| Screened unconditionally | 0 | 0 |
 
-For each outlet position the default search samples the station axes along the main, then sweeps the full Cartesian grid within the best coarse cell. Each selected cell has 50 values on each axis, including grid points, fitting endpoints and hints. The 2,500 tuples include 99 seed and single-axis trials plus 2,401 trials moving both wyes together. A box can be pruned or produce multiple networks.
+For each vanity position, the winning topology has two free main stations. The search opened all 11 × 11 coarse station combinations for that topology, including cells where both wyes move. Six other coarse probes brought the count to 127 per position. For a shared crossing, only the wyes on the main enter the ordered run-leg calculation. A whole cell can be ruled out if those legs cannot fit or a junction lies beyond the framed run for its entire projected interval. The latter check uses both world-space endpoints of the interval along the fixed main.
 
-The remaining search is **unresolved**. The reported 388,599,261 pending boxes count unopened cells and unswept lattice points in opened cells across outlet variants. The count measures outstanding work. It does not estimate the number of legal routes. Set `optimizeMainStations: true` for a broader sweep up to the configured budget. A cutoff preserves a witness if present and reports incomplete optimization.
+The historical stage name `bundled-tier1-coarse` includes these refinements per vanity position.
+
+| Cell | WC station interval | Washer station interval | Refined points |
+| --- | --- | --- | ---: |
+| Best coarse cell | 6.62356–18.62356 | 13.24713–25.24713 | 50 × 50 = 2,500 |
+| Nearest surviving cell changing both intervals | 18.62356–30.62356 | 25.24713–37.24713 | 48 × 48 = 2,304 |
+| Other sampled cells | 17 cells | Up to three values per station | 17 × 9 = 153 |
+
+The first two cells include every assigned ¼″ point and applicable off-grid hints or endpoints. Shared boundaries belong to the cell on their right. Each remaining sample takes a point from each third of the station list ordered by distance from the fitting hint, then checks the pairs. A coupled point changes both stations relative to the first point visited in that cell. Point counts include pruned assignments. An assignment can produce zero or multiple networks. Outside the initial winning cells, refinement sent 7,362 networks to the checker.
+
+The default reports `stationSweepScope: local`, `stationSweepStatus: unresolved` and `optimizationComplete: false`. The 388,575,546 pending boxes count unopened cells and unvisited points in opened cells across outlet variants. This is a work count. It gives no bound on the number of legal routes. Use `optimizeMainStations: true` for a broader sweep up to the configured budget. A cutoff retains any feasible incumbent.
+
+A regression in `tests/lane3-main-stations.test.ts` compares local and extended sweeps on a 13 × 13 grid. The local pass improves on the first cell, visits 95 distinct points and leaves 74 pending. The extended pass visits all 169 and finds a still cheaper pair outside the local samples. The measured search makes no global optimality claim.
 
 Run the following with unused output paths. The first command reports the selected option, its near-contact neighbor and the roomiest observed option. The second checks the saved selection independently.
 
