@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { searchBoundedRanges, type RangeBox } from "../src/lane3/bounded-search";
 import { fitDifficulty, wyeOrientation } from "../src/lane3/fitting-space";
-import { fitStations, mainPoint, stationDimensions, stationWindows } from "../src/lane3/main-stations";
+import { fitStations, mainPoint, stationDimensions, stationFits, stationWindows } from "../src/lane3/main-stations";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
-import { searchPortNetworks } from "../src/lane3/port-network-search";
+import { compareOutletRoutes, searchPortNetworks } from "../src/lane3/port-network-search";
 import type { JobInput } from "../src/job";
 import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
 
@@ -28,6 +28,35 @@ describe("fixed main station domains", () => {
     expect(stationWindows(start, end, legs, [7, 19], box)![0].max).toBeCloseTo(50 - 6.625 * scale);
     expect(stationWindows(start, end, legs, [7, 19], { ...box,
       "station.b.x": { min: 43, max: 48 } })).toBeUndefined();
+  });
+
+  it("lets the fitter retry inside a live cell and repositions the next wye", () => {
+    const slots = stationWindows(start, end, legs, [7, 14], {
+      "station.a.x": { min: 7, max: 19 }, "station.b.x": { min: 14, max: 26 },
+    })!;
+    const choices = stationFits(slots, slot => slot.id === "a"
+      ? [slot.preferred, slot.min + 3.125, slot.max + 1] : [slot.min]);
+    const [seed, alternative, extra] = [...choices];
+    expect(seed.get("b")).toBe(14);
+    expect(alternative.get("a")).toBe(10.125);
+    expect(alternative.get("b")).toBeCloseTo(10.125 + slots[1].separation, 8);
+    expect(extra).toBeUndefined();
+  });
+
+  it("refines a witness beyond its axes and counts unswept pairs at a cutoff", () => {
+    const dimensions = ["a", "b"].map(id => ({ id, phase: "backbone" as const,
+      ranges: [{ min: 0, max: 1 }], gridOrigin: 0, candidatePoints: [0] }));
+    const run = (maxBoxes: number) => searchBoundedRanges([{ id: "both", dimensions }],
+      { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes, refineWitnessAfter: 1 }, {
+        proveImpossible: () => undefined,
+        materialize: box => [box.a.min, box.b.min],
+        verify: () => ({ accepted: true }),
+        cost: ([a, b]) => a === 0.5 && b === 0.75 ? 1 : 9,
+      });
+    expect(run(10)).toMatchObject({ status: "feasible", route: [0, 0],
+      optimizationComplete: false, unresolvedBoxes: 16 });
+    expect(run(26)).toMatchObject({ status: "feasible", route: [0.5, 0.75],
+      optimizationComplete: true, stats: { refinedBoxes: 25, coupledBoxes: 16 } });
   });
 
   it("finds a quarter-inch-only fit beyond the old 24-inch window after coarse rejection and retains cutoffs", () => {
@@ -76,12 +105,23 @@ describe("fixed main station domains", () => {
       .toEqual(["unknown", "overlap", "near contact", "tight", "close", "more room"]);
   });
 
+  it("prefers a usable minimum gap, then stops paying for extra space at a quarter inch", () => {
+    const route = (gapIn: number, estimatedCost: number) => ({ estimatedCost, construction: {
+      status: "needs_review" as const, material: "ABS" as const, blockers: [], review: [], turns: [], wyes: [],
+      pieces: [{ pipeId: "lead", gapIn, cutIn: gapIn + 3, difficulty: fitDifficulty(gapIn),
+        lengthIn: gapIn + 5, fromFaceIn: 2, toFaceIn: 3 }],
+    } });
+    expect(compareOutletRoutes(route(0.25, 11), route(0.001, 10))).toBeLessThan(0);
+    expect(compareOutletRoutes(route(0.25, 11), route(0.5, 12))).toBeLessThan(0);
+    expect(compareOutletRoutes({ ...route(0.5, 9), yellowAlternative: true }, route(0.18, 10)))
+      .toBeGreaterThan(0);
+  });
+
   it("actually moves both measured collector wyes, including downstream, without changing grade", () => {
     const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, { maxBoxes: 150 });
     if (adapted.status !== "ready") throw new Error("missing fixture");
     const wc = new Set<number>(), washer = new Set<number>();
     const result = searchPortNetworks({ ...adapted.input,
-      fixtures: adapted.input.fixtures.map(f => ({ ...f, flexIn: undefined })),
       onCandidateEvaluated(network, checked, context) {
         if (context?.candidateFamily !== "bathroom-collector" || checked.violations.length) return;
         for (const [id, seen] of [["fixture-2", wc], ["fixture-3", washer]] as const) {
@@ -100,6 +140,12 @@ describe("fixed main station domains", () => {
     expect(result.mainStations?.map(s => s.id)).toEqual(["wye.fixture-2", "wye.fixture-3"]);
     expect(result.mainStations![0].mainRangeIn!.max).toBeGreaterThan(120);
     expect(result.mainStations![1].rollDegrees).toBeCloseTo(0.49431);
-    expect(result).toMatchObject({ optimizationComplete: false, stationSweepStatus: "unresolved" });
+    expect(washer.has(85.5)).toBe(true);
+    expect(washer.has(85.75)).toBe(true);
+    expect(result.mainStations![1].point.z).toBeCloseTo(85.75);
+    expect(result.construction?.pieces.find(p => p.pipeId === "main.fixture-2.downstream")?.gapIn)
+      .toBeCloseTo(0.25149, 5);
+    expect(result.stats.coupledBoxes).toBeGreaterThan(0);
+    expect(result).toMatchObject({ optimizationComplete: false, stationSweepStatus: "budget_exhausted" });
   }, 120000);
 });

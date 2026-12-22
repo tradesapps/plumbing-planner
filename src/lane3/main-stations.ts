@@ -60,19 +60,34 @@ export function stationDimensions(slots: StationWindow[], origin: number): Searc
   }));
 }
 
-/** The branch fitter sees its full remaining interval, including in a
- * coarse cell. Choosing one station restricts the next, never the reverse
- * projection for other cells. A rejected choice proves nothing about them. */
-export function fitStations(slots: StationWindow[], choose: (slot: StationWindow) => number) {
+/** The fitter receives the live interval after every preceding choice.
+ * Try each alternative assembly in turn and re-fit its downstream neighbors.
+ * Coarse proposals vary one fitting at a time to avoid an unbudgeted product.
+ * Coupled grid tuples are charged separately by the bounded search. */
+export function* stationFits(slots: StationWindow[],
+  propose: (slot: StationWindow) => Iterable<number>): Generator<Map<string, number>> {
   const selected = new Map<string, number>();
-  let previous = -Infinity;
-  for (const slot of slots) {
+  function* walk(index: number, previous: number, varied: boolean): Generator<Map<string, number>> {
+    if (index === slots.length) {
+      yield new Map(selected);
+      return;
+    }
+    const slot = slots[index];
     const min = Math.max(slot.min, previous + slot.separation);
     if (min > slot.max + EPS) return;
-    const x = choose({ ...slot, min: Math.min(min, slot.max) });
-    if (!Number.isFinite(x) || x < min - EPS || x > slot.max + EPS) return;
-    selected.set(slot.id, x);
-    previous = x;
+    const seen = new Set<number>();
+    for (const x of propose({ ...slot, min: Math.min(min, slot.max) })) {
+      if (!Number.isFinite(x) || x < min - EPS || x > slot.max + EPS || seen.has(x)) continue;
+      seen.add(x);
+      selected.set(slot.id, x);
+      yield* walk(index + 1, x, varied || seen.size > 1);
+      if (varied) break;
+    }
+    selected.delete(slot.id);
   }
-  return selected;
+  yield* walk(0, -Infinity, false);
+}
+
+export function fitStations(slots: StationWindow[], choose: (slot: StationWindow) => number) {
+  return stationFits(slots, slot => [choose(slot)]).next().value as Map<string, number> | undefined;
 }

@@ -1,6 +1,6 @@
 # Main wye ranges and fit review
 
-**Hold merge. Both options are yellow and need review.** For review I would use the washer wye at z = 85.75. Moving it ¼ inch downstream from the lowest-cost sample gives the two wye hubs 0.25149 inches of separation instead of 0.00144. The cost score increases by 0.00750. Neither option establishes field fit or wet-vent eligibility.
+**Hold merge. Both options are yellow and need review.** The default search now returns the washer wye at z = 85.75. Moving it ¼ inch downstream from the lowest-cost sample gives the two wye hubs 0.25149 inches of separation instead of 0.00144. The cost score increases by 0.00750. Neither option establishes field fit or wet-vent eligibility.
 
 ## Measured four-fixture search
 
@@ -8,15 +8,17 @@ The fixed main runs from (54, −6, 72) to (54, −9, 216). Stations below are h
 
 | Option | WC station | Washer station | Washer world y / z | Gap between wye hubs | Minimum known gap across pipes | Score |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Selected by cost | 6.875 | 13.50 | −6.28125 / 85.50 | 0.00144 | 0.00144 | 3141.81189 |
-| Largest minimum gap observed without audit blockers, cheapest tie | 6.875 | 13.75 | −6.28646 / 85.75 | 0.25149 | 0.17945 | 3141.81939 |
+| Near-contact neighbor | 6.875 | 13.50 | −6.28125 / 85.50 | 0.00144 | 0.00144 | 3141.81189 |
+| Returned for review | 6.875 | 13.75 | −6.28646 / 85.75 | 0.25149 | 0.17945 | 3141.81939 |
 
-The selected center-to-center span is 6.62644 along the grade. Subtracting the WC wye downstream leg (1.625) and the washer wye upstream leg (5) leaves practically no working space. Socket insertion brings the cut length to 3.00144 but does not increase the gap. The limiting piece in the roomier layout is the lavatory return.
+Within the same construction and yellow review status, the search favors the largest minimum gap across straight pieces until that minimum reaches ¼ inch. Cost breaks ties. This is a ranking preference. It leaves prices, the checker and the wet-vent decision unchanged. A missing fitting dimension cannot establish a usable gap.
+
+The selected center-to-center span is 6.87649 along the grade. Subtracting the WC wye downstream leg (1.625) and the washer wye upstream leg (5) leaves 0.25149 between the hubs. Socket insertion brings the cut length to 3.25149. In the cheaper sample the cut length is 3.00144 but only 0.00144 is exposed. The lavatory return now limits the selected layout at 0.17945.
 
 | Main wye | Ordered main range | Range with other selected wye fixed | Selected world point |
 | --- | --- | --- | --- |
-| WC | 6.62356–136.56411 | 6.62356–6.87644 | (54, −6.14323, 78.875) |
-| Washer | 13.24713–143.18768 | 13.49856–143.18768 | (54, −6.28125, 85.5) |
+| WC | 6.62356–136.56411 | 6.62356–7.12644 | (54, −6.14323, 78.875) |
+| Washer | 13.24713–143.18768 | 13.49856–143.18768 | (54, −6.28646, 85.75) |
 
 These ranges reserve only the fitting run legs and the order on the main. The limits are correlated. For example, the washer cannot sit at 13.25 while the WC stays at 6.875. A branch still needs a valid approach, sufficient grade, an allowed floor crossing and an independent check. The ordinary in-floor builder declines junctions beyond the framed floor even though the existing main continues past z = 144.
 
@@ -39,11 +41,15 @@ The [previous collector](bathroom-collector.md) shows the same branch arrangemen
 
 ## Coverage and reproduction
 
-The default search evaluated 81 coarse and 297 refined boxes over three outlet positions. It checked 510 networks, rejected 276 and returned 234 yellow checker outcomes. None screened unconditionally. Rechecking the saved selection produced 0 violations, 0 unsupported rules, 11 wet-vent eligibility advisories and 13 physical-modification warnings.
+The default search evaluated 81 coarse and 7,500 refined boxes over three vanity positions. In 7,203 refined boxes both wyes moved from their cell seeds. The independent checker evaluated 7,758 networks, rejected 3,933 and returned 3,825 yellow review outcomes. None screened unconditionally. Rechecking the saved selection produced 0 violations, 0 unsupported rules, 11 wet-vent eligibility advisories and 13 physical-modification warnings.
 
-The stage name `bundled-tier1-coarse` is retained for existing diagnostics. It now includes refinement. The default search compares initial seeds, sweeps each station across coarse cells of the selected topology, then varies each station on the quarter-inch grid in the best cell. It keeps exact fitting endpoints and off-grid hints. The remaining coupled search is **unresolved**. The reported 388,606,464 pending boxes count unopened cells and unswept lattice points in opened cells across outlet variants. This is a work count, not a count of legal routes. Set `optimizeMainStations: true` to continue the coupled search up to the configured budget instead of stopping after the local comparison. A cutoff preserves a witness if present and reports incomplete optimization.
+The stage name `bundled-tier1-coarse` is retained for existing diagnostics. The branch builder can propose multiple stations inside a cell, including off-grid fits. Each upstream choice changes the available interval for the next wye. A coarse proposal leaves the rest of that cell pending.
 
-Run the following with unused output paths. The first command reports the selected and roomiest observed options. The second checks the saved cost winner independently.
+For each outlet position the default search samples the station axes along the main, then sweeps the full Cartesian grid within the best coarse cell. Each selected cell has 50 values on each axis, including grid points, fitting endpoints and hints. The 2,500 tuples include 99 seed and single-axis trials plus 2,401 trials moving both wyes together. A box can be pruned or produce multiple networks.
+
+The remaining search is **unresolved**. The reported 388,599,261 pending boxes count unopened cells and unswept lattice points in opened cells across outlet variants. The count measures outstanding work. It does not estimate the number of legal routes. Set `optimizeMainStations: true` for a broader sweep up to the configured budget. A cutoff preserves a witness if present and reports incomplete optimization.
+
+Run the following with unused output paths. The first command reports the selected option, its near-contact neighbor and the roomiest observed option. The second checks the saved selection independently.
 
 ```sh
 npx vite-node scripts/probe-lane3-branches.mts --default --save-route=/tmp/collector-ranges.json

@@ -40,6 +40,8 @@ if (process.argv.includes("--default")) {
   if (!(cutoff > 0)) throw new Error("Use a positive diagnostic candidate count.");
   const stopped = new Error("Diagnostic stopped before search completion");
   let roomiest: { gapIn: number; cost: number; status: string; wyes: ReturnType<typeof auditFittingSpace>["wyes"] } | undefined;
+  const nearContacts: { gapIn: number; cost: number; status: string; pipeId: string;
+    wyes: ReturnType<typeof auditFittingSpace>["wyes"] }[] = [];
   let best: unknown;
   let bestSupported: unknown;
   let supportedMin = Infinity;
@@ -50,6 +52,11 @@ if (process.argv.includes("--default")) {
         const audit = auditFittingSpace(network, site, input.material);
         const gapIn = Math.min(...audit.pieces.map(p => p.gapIn ?? -Infinity));
         const cost = estimatePortNetworkCost(network, input.costWeights);
+        const tight = audit.pieces.find(p => p.pipeId.startsWith("main.") && p.difficulty === "near contact");
+        if (!audit.blockers.length && tight?.gapIn != null) {
+          nearContacts.push({ gapIn: tight.gapIn, cost, status: check.status, pipeId: tight.pipeId,
+            wyes: audit.wyes.filter(w => w.onMain) });
+        }
         if (!audit.blockers.length && Number.isFinite(gapIn) && (!roomiest || gapIn > roomiest.gapIn + 1e-7 ||
             (Math.abs(gapIn - roomiest.gapIn) < 1e-7 && cost < roomiest.cost))) {
           roomiest = { gapIn, cost, status: check.status, wyes: audit.wyes };
@@ -89,7 +96,17 @@ if (process.argv.includes("--default")) {
       yellow: !!result.yellowAlternative, stationSweepStatus: result.stationSweepStatus,
       mainStations: result.mainStations, construction: result.construction,
       optimizationComplete: result.optimizationComplete, unresolvedBoxes: result.unresolvedBoxes } : undefined;
-    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, roomiest, stats, wallChecks, best, bestSupported, boxes: result.stats,
+    // Compare the selection to the cheapest near-contact neighbor one grid step away.
+    const chosen = selected?.construction?.wyes.filter(w => w.onMain) ?? [];
+    const nearContact = nearContacts.filter(({ wyes }) => {
+      if (wyes.length !== chosen.length) return false;
+      const deltas = chosen.map(w => {
+        const match = wyes.find(v => v.id === w.id);
+        return match ? Math.hypot(match.point.x - w.point.x, match.point.z - w.point.z) : Infinity;
+      }).filter(d => d > 1e-6);
+      return deltas.length === 1 && Math.abs(deltas[0] - 0.25) < 1e-6;
+    }).sort((a, b) => a.cost - b.cost)[0];
+    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, nearContact, roomiest, stats, wallChecks, best, bestSupported, boxes: result.stats,
       stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));
   } catch (error) {
     if (error !== stopped) throw error;

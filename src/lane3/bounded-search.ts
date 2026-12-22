@@ -33,8 +33,10 @@ export interface SearchPlan {
   /** Stop after evaluating the coarse lattice; never claim fine-resolution infeasibility. */
   coarseOnly?: boolean;
   /** After this many coarse probes and a witness, prioritize its cell and
-   * compare nearby final-grid points. Remaining work stays unresolved. */
+   * sweep its coupled station grid. Remaining work stays unresolved. */
   refineWitnessAfter?: number;
+  /** Continue past the witness grid into the rest of the queued product. */
+  continueAfterWitness?: boolean;
 }
 
 export interface VerificationResult {
@@ -62,11 +64,12 @@ export interface BoundedSearchOracle<Route> {
   verify(route: Route): VerificationResult;
   /**
    * When supplied, the search keeps every accepted route and returns the
-   * lowest cost instead of stopping at the first one. Costs must be comparable
+   * best ranked route instead of stopping at the first one. Costs must be comparable
    * across the routes in this call.
    */
   cost?(route: Route): number;
-  preferAtEqualCost?(candidate: Route, incumbent: Route): boolean;
+  /** Optional engineering priorities ahead of price, applied to verified witnesses. */
+  compare?(candidate: Route, incumbent: Route): number;
 }
 
 export interface SearchStats {
@@ -76,6 +79,8 @@ export interface SearchStats {
   checkerRejected: number;
   coarseBoxes: number;
   refinedBoxes: number;
+  /** Refined tuples varying at least two main stations from their cell seeds. */
+  coupledBoxes?: number;
 }
 
 export type BoundedSearchResult<Route> =
@@ -341,7 +346,7 @@ export function searchBoundedRanges<Route>(
       if (checked.accepted) {
         if (oracle.cost) {
           const cost = oracle.cost(candidate);
-          if (!best || cost < best.cost || (cost === best.cost && oracle.preferAtEqualCost?.(candidate, best.route))) {
+          if (!best || (oracle.compare?.(candidate, best.route) ?? cost - best.cost) < 0) {
             best = { topologyId: topology.id, route: candidate, verification: checked, cost };
             if (!refined) witnessCell = box;
           }
@@ -361,7 +366,7 @@ export function searchBoundedRanges<Route>(
   const coarseCursors = prepared.map((entry) => ({ ...entry, boxes: boxesFor(entry.dimensions, plan.coarseStepIn), visited: 0, done: false }));
   let activeCoarseTopologies = coarseCursors.length;
   const coarseBudget = plan.refineWitnessAfter !== undefined
-    ? Math.max(plan.refineWitnessAfter, Math.floor(plan.maxBoxes / 2))
+    ? Math.min(plan.maxBoxes, Math.max(plan.refineWitnessAfter, Math.floor(plan.maxBoxes / 2)))
     : totalCoarseBoxes > plan.maxBoxes
     ? Math.min(plan.maxBoxes, Math.max(coarseCursors.length, Math.floor(plan.maxBoxes / 2))) : plan.maxBoxes;
   let coarseBudgetLimited = false;
@@ -392,7 +397,7 @@ export function searchBoundedRanges<Route>(
       if (!outcome.provenImpossible && Object.values(box).some((cell) => cell.max - cell.min > EPS)) {
         refinementQueue.push({ topology, dimensions, box });
       }
-      const refineWitness = best && plan.refineWitnessAfter !== undefined && coarseBoxesProcessed >= plan.refineWitnessAfter;
+      const refineWitness = best && !plan.continueAfterWitness && plan.refineWitnessAfter !== undefined && coarseBoxesProcessed >= plan.refineWitnessAfter;
       if ((refineWitness || coarseBoxesProcessed >= coarseBudget) && coarseBoxesProcessed < totalCoarseBoxes &&
           refinementQueue.length > 0) {
         coarseBudgetLimited = true;
@@ -420,11 +425,8 @@ export function searchBoundedRanges<Route>(
     coarseBudgetLimited = coarseBoxesProcessed < totalCoarseBoxes;
   }
 
-  // Refine boxes containing geometry-critical coordinates first. The final
-  // sweep still visits every unpruned point unless the explicit budget ends;
-  // this is only an ordering choice. It keeps a useful hole center or an
-  // analytically derived branch station from sitting behind a huge Cartesian
-  // prefix of ordinary quarter-inch points.
+  // Refine the witness first, then favor geometry-critical coordinates.
+  // Count every remaining cell and point even when returning a witness early.
   const refinementPriority = (queued: typeof refinementQueue[number]): [number, number] => {
     let hintedDimensions = 0;
     let pointCount = 1;
@@ -459,23 +461,27 @@ export function searchBoundedRanges<Route>(
   }
   let refinementPointsProcessed = 0;
   for (const queued of refinementQueue) {
-    const axisPoints = axisSweepSize(queued.dimensions, d => countPointValues(d, queued.box[d.id], plan.finalStepIn));
-    let inCell = 0;
+    const axes = queued.dimensions.filter(d => d.gridOrigin !== undefined);
+    let seed: RangeBox | undefined;
     for (const box of pointBoxesFor(queued.dimensions, queued.box, plan.finalStepIn)) {
       if (stats.boxesExamined >= plan.maxBoxes) {
         unresolvedBoxes = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
         return feasibleBest(false, unresolvedBoxes) ?? { status: "budget_exhausted", stats, unresolvedBoxes, checkerReasons: [...checkerReasons] };
       }
+      seed ??= box;
+      if (axes.filter(d => box[d.id].min !== seed![d.id].min).length >= 2)
+        stats.coupledBoxes = (stats.coupledBoxes ?? 0) + 1;
       const outcome = visit(queued.topology, box, true);
       refinementPointsProcessed++;
-      inCell++;
-      if (best && plan.refineWitnessAfter !== undefined && inCell >= axisPoints) {
-        const pending = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
-        if (pending > 0) return feasibleBest(false, pending)!;
-      }
       if (outcome.accepted) {
         return { status: "feasible", topologyId: queued.topology.id, ...outcome.accepted, stats, optimizationComplete: true };
       }
+    }
+    // A witness earns a complete Cartesian cell, including simultaneous
+    // station changes. Only the explicit box cap may interrupt that cell.
+    if (best && plan.refineWitnessAfter !== undefined && !plan.continueAfterWitness) {
+      const pending = totalCoarseBoxes - coarseBoxesProcessed + totalRefinementPoints - refinementPointsProcessed;
+      if (pending > 0) return feasibleBest(false, pending)!;
     }
   }
 

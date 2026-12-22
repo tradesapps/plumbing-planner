@@ -1,4 +1,4 @@
-import { fitStations, mainPoint, stationDimensions, stationWindows, type StationWindow } from "./main-stations";
+import { stationFits, mainPoint, stationDimensions, stationWindows, type StationWindow } from "./main-stations";
 import { auditFittingSpace, insideWall, wyeRow } from "./fitting-space";
 import { searchBoundedRanges, type BoundedSearchResult, type RangeBox, type SearchDimension, type SearchTopology } from "./bounded-search";
 import { BASE_WEIGHTS, type CostWeights } from "../cost";
@@ -33,7 +33,7 @@ export interface PortNetworkSearchInput {
   site?: Lane3Site;
   /** Maps the trunk's local +X/+Z search plane back into project coordinates. */
   frame?: { origin: { x: number; z: number }; axis: { x: number; z: number } };
-  /** Lane scoring weights. The search returns the lowest positive cost among accepted routes. */
+  /** Compare costs within the same construction, review and fit priorities. */
   costWeights?: CostWeights;
   /**
    * Continue after an unresolved tier. The result is labeled exploratory and is
@@ -1459,32 +1459,38 @@ function fixedMainWindows(input: PortNetworkSearchInput, order: string[], box?: 
   return stationWindows(start, end.point, legs, hints, box);
 }
 
-// A branch may select an exact fit anywhere in its remaining interval.
-// The first preference for a simple branch is a straight 45-degree entry.
-// An offset or shared approach starts with a catalog-spaced seed instead.
-function chooseBranchStation(input: PortNetworkSearchInput, fixture: SharedFixtureInput,
+// Fitting proposals are separate from the quarter-inch lattice. A direct
+// entry may be off-grid. The offset option reserves working space within
+// the current interval, including when a neighbor moved during this fit.
+function* branchStationChoices(input: PortNetworkSearchInput, fixture: SharedFixtureInput,
   slot: StationWindow, box: RangeBox, shared: boolean) {
   const { min, max, preferred } = slot;
+  if (max - min <= EPS) {
+    yield min;
+    return;
+  }
+  const start = input.mainDrainStart!;
   if (!shared) {
     const along = interval(box, `wallDrop.${fixture.id}.along`);
-    const drop = wallDropPoint(input, fixture, mainPoint(input.mainDrainStart!, input.mainDrainTerminal.point, min),
+    const drop = wallDropPoint(input, fixture, mainPoint(start, input.mainDrainTerminal.point, min),
       along && (along.min + along.max) / 2);
-    const direct = drop.x + Math.abs(drop.z - input.mainDrainStart!.z);
-    if (direct >= min && direct <= max) return direct;
+    const direct = drop.x + Math.abs(drop.z - start.z);
+    if (direct >= min && direct <= max) yield direct;
   }
-  return Math.max(min, Math.min(max, preferred));
+  yield Math.max(min, Math.min(max, preferred));
+  const target = min + Math.min(FINAL_STEP_IN, (max - min) / 2);
+  const aligned = start.x + Math.ceil((target - start.x - EPS) / FINAL_STEP_IN) * FINAL_STEP_IN;
+  yield aligned < max - EPS ? aligned : target;
 }
 
 function candidateStations(
   input: PortNetworkSearchInput,
   topology: CandidateData,
   box: RangeBox,
-  choose: (slot: StationWindow) => number,
+  selected?: Map<string, number>,
 ): Map<string, PortPoint> | undefined {
   const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
   const stations = new Map<string, PortPoint>();
-  const slots = fixedMainWindows(input, topology.junctionOrder, box);
-  const selected = slots && fitStations(slots, choose);
   if (input.mainDrainStart && !selected) return;
   for (let index = topology.junctionOrder.length - 1; index >= 0; index--) {
     const id = topology.junctionOrder[index];
@@ -1790,32 +1796,55 @@ function sharedCrossing(input: PortNetworkSearchInput, order: string[], station:
   return { wall, floor, wallRoute: [landing, elbow, join].map(local), floorRoute, junction: local(join), collector };
 }
 
-function buildCandidate(
-  input: PortNetworkSearchInput,
-  topology: CandidateData,
-  box: RangeBox,
-  options?: { escapeJoists?: boolean; allowBumpOutEndRun?: boolean; holeChainParallelMain?: boolean;
-    joistSpaceTakeoffFixtureId?: string; sharedCrossing?: boolean },
-): PortNetwork | null {
-  const fixtures = new Map(input.fixtures.map((fixture) => [fixture.id, fixture]));
+interface BranchOptions {
+  escapeJoists?: boolean;
+  allowBumpOutEndRun?: boolean;
+  holeChainParallelMain?: boolean;
+  joistSpaceTakeoffFixtureId?: string;
+  sharedCrossing?: boolean;
+}
+
+function buildCandidate(input: PortNetworkSearchInput, topology: CandidateData, box: RangeBox,
+  options?: BranchOptions): PortNetwork | null {
+  return buildCandidates(input, topology, box, options).next().value ?? null;
+}
+
+function* buildCandidates(input: PortNetworkSearchInput, topology: CandidateData,
+  box: RangeBox, options?: BranchOptions): Generator<PortNetwork> {
+  const fixtures = new Map(input.fixtures.map(f => [f.id, f]));
   const [, hostId, receiverId] = topology.junctionOrder;
   const useCollector = options?.sharedCrossing && topology.ventModes[hostId] === "wet";
   const mainOrder = options?.sharedCrossing ? topology.junctionOrder.slice(useCollector ? 2 : 1) : topology.junctionOrder;
-  // Fit the crossing inside its available window *before* committing the
-  // first station. Its actual selection constrains the remaining branches.
-  const fit: { crossing?: SharedCrossing } = {};
-  const stations = candidateStations(input, { ...topology, junctionOrder: mainOrder }, box, slot => {
-    const seed = chooseBranchStation(input, fixtures.get(slot.id)!, slot, box, !!options?.sharedCrossing);
-    if (!options?.sharedCrossing || slot.id !== mainOrder[0]) return seed;
-    for (const x of new Set([seed, slot.max, slot.min])) {
-      const point = mainPoint(input.mainDrainStart!, input.mainDrainTerminal.point, x);
-      fit.crossing = sharedCrossing(input, topology.junctionOrder, point, box, useCollector ? receiverId : undefined);
-      if (fit.crossing) return x;
+  const slots = fixedMainWindows(input, mainOrder, box);
+  if (input.mainDrainStart && !slots) return;
+  const crossings = new Map<number, SharedCrossing>();
+  function* proposals(slot: StationWindow) {
+    const choices = branchStationChoices(input, fixtures.get(slot.id)!, slot, box, !!options?.sharedCrossing);
+    if (!options?.sharedCrossing || slot.id !== mainOrder[0]) {
+      yield* choices;
+      return;
     }
-    return NaN;
-  });
-  const shared = fit.crossing;
-  if (!stations || (options?.sharedCrossing && !shared)) return null;
+    for (const x of new Set([...choices, slot.max, slot.min])) {
+      const point = mainPoint(input.mainDrainStart!, input.mainDrainTerminal.point, x);
+      const crossing = sharedCrossing(input, topology.junctionOrder, point, box, useCollector ? receiverId : undefined);
+      if (!crossing) continue;
+      crossings.set(x, crossing);
+      yield x;
+    }
+  }
+  for (const selection of slots ? stationFits(slots, proposals) : [undefined]) {
+    const stations = candidateStations(input, { ...topology, junctionOrder: mainOrder }, box, selection);
+    const shared = selection && crossings.get(selection.get(mainOrder[0])!);
+    if (!stations || (options?.sharedCrossing && !shared)) continue;
+    const network = assembleCandidate(input, topology, box, mainOrder, stations, options, shared);
+    if (network) yield network;
+  }
+}
+
+function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateData, box: RangeBox,
+  mainOrder: string[], stations: Map<string, PortPoint>, options?: BranchOptions,
+  shared?: SharedCrossing): PortNetwork | null {
+  const fixtures = new Map(input.fixtures.map(f => [f.id, f]));
   const branchRoutes = new Map<string, PortPoint[]>();
   if (options?.escapeJoists && !applyJoistEscapes(input, topology, box, stations, branchRoutes,
       options.allowBumpOutEndRun)) return null;
@@ -3658,6 +3687,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
       return candidate ? attachExistingOpenings(worldNetwork(candidate, input.frame), input.site) : null;
   };
   const chaseChecks = new WeakMap<PortNetwork, ReturnType<typeof checkPortNetwork>>();
+  const yellowRoutes = new WeakSet<PortNetwork>();
   const verify = (network: PortNetwork) => {
       const checked = chaseChecks.get(network) ?? checkPortNetwork(network, input.site);
       const context = { tier: activeTier, stage: activeStage,
@@ -3677,6 +3707,9 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         ...(checked.unsupportedRules.length ? ["unsupported rule"] : []),
       ]);
       const rejected = rejectionRules.size > 0;
+      if (!rejected && (checked.needsReview.some(f => f.rule === "wet-vent eligibility") ||
+          network.yellowVentPipeIds?.length || network.modifications?.some(m =>
+            m.yellowLabel || m.kind === "bracketed-enlarge-hole"))) yellowRoutes.add(network);
       if (rejected) {
         checkerCandidatesRejected++;
         for (const rule of rejectionRules) rejectedCandidatesByRule.set(rule,
@@ -3727,9 +3760,16 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         ? `${skippedTopologies} enumerated topologies were not constructed, so this result is not an infeasibility proof.`
         : "A single constructed station per topology is not an exhaustive proof, so this tier is unresolved rather than infeasible."] };
   };
-  const fitMargin = (network: PortNetwork) => {
-    const audit = auditFittingSpace(network, input.site, input.material);
-    return audit.blockers.length ? -Infinity : Math.min(...audit.pieces.map(p => p.gapIn ?? -Infinity));
+  const rankings = new WeakMap<PortNetwork, RouteRanking>();
+  const rank = (route: PortNetwork) => {
+    let entry = rankings.get(route);
+    if (!entry) {
+      entry = { estimatedCost: estimatePortNetworkCost(route, weights),
+        construction: auditFittingSpace(route, input.site, input.material),
+        yellowAlternative: yellowRoutes.has(route) };
+      rankings.set(route, entry);
+    }
+    return entry;
   };
   const runTier = (tier: 0 | 1 | 2, stage?: "single-change" | "two-change" | "bundled-tier1-coarse" | "yellow-vent-coarse" | "yellow-bump-out-coarse" | "yellow-bracketed-hole-coarse" | "bundled-tier1" | "joist-bore",
     sweep?: { maxBoxes?: number; coarseOnly?: boolean; crossings?: SearchTopology[] }):
@@ -3753,7 +3793,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     const searched = searchBoundedRanges(tierTopologies, {
       coarseStepIn: input.mainDrainStart ? Math.min(12, input.coarseStepIn) : input.coarseStepIn,
       finalStepIn: FINAL_STEP_IN, maxBoxes: sweep?.maxBoxes ?? input.maxBoxes,
-      ...(input.mainDrainStart && !input.optimizeMainStations && !sweep?.coarseOnly ? { refineWitnessAfter: sharedSeeds.size + 1 } : {}),
+      ...(input.mainDrainStart && !sweep?.coarseOnly ? { refineWitnessAfter: sharedSeeds.size + 1,
+        continueAfterWitness: input.optimizeMainStations } : {}),
       ...(sweep?.coarseOnly ? { coarseOnly: true } : {}),
     }, {
     proveImpossible: (box, topology) => {
@@ -3765,30 +3806,29 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     },
     materialize: materializeCandidate,
     ...(input.mainDrainStart ? {
-      cost: (route: PortNetwork) => Math.round(100 * estimatePortNetworkCost(route, weights)),
-      preferAtEqualCost: (candidate: PortNetwork, incumbent: PortNetwork) =>
-        fitMargin(candidate) > fitMargin(incumbent) + EPS,
+      cost: (route: PortNetwork) => rank(route).estimatedCost!,
+      compare: (a: PortNetwork, b: PortNetwork) => compareOutletRoutes(rank(a), rank(b)),
     } : analytical ? { cost: (route: PortNetwork) => estimatePortNetworkCost(route, weights) } : {}),
     materializeAlternatives: (box, topology) => {
       const data = topologyData(topology);
       if (data && sharedSeeds.has(topology)) {
-        const built = buildCandidate(input, data, box, { sharedCrossing: true });
-        if (!built) return [];
-        const base = attachExistingOpenings(worldNetwork(built, input.frame), input.site);
-        // Evaluate the raw geometry as well, so blockers addressed by the
-        // proposed openings (including wall stud hits) stay observable.
-        const family = data.ventModes[data.junctionOrder[1]] === "wet" ? "bathroom-collector" : "shared-crossing";
-        candidateFamilies.set(base, family);
-        let vented = base;
-        for (const f of input.fixtures.filter((item) => item.outlet === "floor")) {
-          const variant = joistSpaceVentVariants(vented, input, false)
-            .find((v) => v.joistSpaceVentPipeIds?.includes(`joist-space-vent.${f.id}`));
-          if (variant) vented = variant;
-        }
-        const bundle = bundleTier1Openings(vented, input.site, weights, 1);
-        if (!bundle) return [base];
-        candidateFamilies.set(bundle, family);
-        return [base, bundle];
+        return [...buildCandidates(input, data, box, { sharedCrossing: true })].flatMap(built => {
+          const base = attachExistingOpenings(worldNetwork(built, input.frame), input.site);
+          // Evaluate the raw geometry as well, so blockers addressed by the
+          // proposed openings (including wall stud hits) stay observable.
+          const family = data.ventModes[data.junctionOrder[1]] === "wet" ? "bathroom-collector" : "shared-crossing";
+          candidateFamilies.set(base, family);
+          let vented = base;
+          for (const f of input.fixtures.filter((item) => item.outlet === "floor")) {
+            const variant = joistSpaceVentVariants(vented, input, false)
+              .find((v) => v.joistSpaceVentPipeIds?.includes(`joist-space-vent.${f.id}`));
+            if (variant) vented = variant;
+          }
+          const bundle = bundleTier1Openings(vented, input.site, weights, 1);
+          if (!bundle) return [base];
+          candidateFamilies.set(bundle, family);
+          return [base, bundle];
+        });
       }
       if (stage === "yellow-bump-out-coarse") {
         if (!data) return [];
@@ -3849,7 +3889,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
             modification.kind === "bracketed-enlarge-hole"))
           .map((candidate) => { candidateFamilies.set(candidate, "yellow-bracketed-hole"); return candidate; }));
       }
-      const straight = materializeCandidate(box, topology);
+      const straight = data ? [...buildCandidates(input, data, box)]
+        .map(candidate => attachExistingOpenings(worldNetwork(candidate, input.frame), input.site)) : [];
       const escaped = data ? (() => {
         const built = buildCandidate(input, data, box, { escapeJoists: true });
         return built ? attachExistingOpenings(worldNetwork(built, input.frame), input.site) : null;
@@ -3858,7 +3899,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         return materializeHoleChainCandidate(input, data, box);
       })() : null;
       const bases = [
-        ...(straight ? [{ network: straight, family: "straight" }] : []),
+        ...straight.map(network => ({ network, family: "straight" })),
         ...(escaped ? [{ network: escaped, family: "joist-escape" }] : []),
         ...(holeChainRoute ? [{ network: holeChainRoute, family: "hole-chain-parallel-main" }] : []),
         ...(data ? data.junctionOrder.filter((id) => data.ventModes[id] === "dry" &&
@@ -3953,10 +3994,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
         construction, mainStations: construction && describeMainStations(input, construction),
         ...(input.mainDrainStart ? { stationSweepStatus: finalResult.optimizationComplete ? "complete"
           : finalResult.stats.boxesExamined >= input.maxBoxes ? "budget_exhausted" : "unresolved" } : {}) } : {}),
-      ...(finalResult.status === "feasible" && (finalResult.verification.warnings?.some(w => w.startsWith("wet-vent eligibility")) ||
-        !!finalResult.route.yellowVentPipeIds?.length ||
-        finalResult.route.modifications?.some((modification) => modification.yellowLabel ||
-          modification.kind === "bracketed-enlarge-hole") || false) ? { yellowAlternative: true } : {}),
+      ...(finalResult.status === "feasible" && yellowRoutes.has(finalResult.route) ? { yellowAlternative: true } : {}),
       enumeratedTopologies: constructedTopologies,
       topologyEnumerationStatus: enumerationStatus,
       exploratory,
@@ -3986,7 +4024,8 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
   const rememberYellow = (candidate: BoundedSearchResult<PortNetwork>) => {
     if (candidate.status !== "feasible") return;
     if (!yellowFallback || yellowFallback.status !== "feasible" ||
-        estimatePortNetworkCost(candidate.route, weights) < estimatePortNetworkCost(yellowFallback.route, weights)) {
+        (input.mainDrainStart ? compareOutletRoutes(rank(candidate.route), rank(yellowFallback.route)) < 0
+          : estimatePortNetworkCost(candidate.route, weights) < estimatePortNetworkCost(yellowFallback.route, weights))) {
       yellowFallback = candidate;
     }
   };
@@ -4116,11 +4155,22 @@ function vanityShiftInputs(input: PortNetworkSearchInput): PortNetworkSearchInpu
   return shifted;
 }
 
-/** Compare feasible results across outlet positions, including the unshifted job. */
-export function compareOutletRoutes(a: Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost" | "construction">,
-  b: Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost" | "construction">): number {
+type RouteRanking = Pick<PortNetworkSearchResult, "yellowAlternative" | "estimatedCost" | "construction">;
+
+// Prefer usable exposed pipe on the tightest connection. Cap the reward
+// at a quarter inch and ignore sub-micron numerical drift on graded runs.
+// This preference never rejects a checker witness or changes its price.
+function workingMargin(audit: RouteRanking["construction"]) {
+  if (!audit || !audit.pieces.length) return -1e6;
+  const gap = Math.min(...audit.pieces.map(p => p.gapIn ?? -1));
+  return Math.round(Math.min(0.25, gap) * 1e6);
+}
+
+/** Apply the same priorities within a cell and across outlet positions. */
+export function compareOutletRoutes(a: RouteRanking, b: RouteRanking): number {
   return Number(a.construction?.status === "blocked") - Number(b.construction?.status === "blocked") ||
     Number(!!a.yellowAlternative) - Number(!!b.yellowAlternative) ||
+    workingMargin(b.construction) - workingMargin(a.construction) ||
     (a.estimatedCost ?? Infinity) - (b.estimatedCost ?? Infinity);
 }
 
@@ -4155,7 +4205,8 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     checkerRejected: sum.checkerRejected + result.stats.checkerRejected,
     coarseBoxes: sum.coarseBoxes + result.stats.coarseBoxes,
     refinedBoxes: sum.refinedBoxes + result.stats.refinedBoxes,
-  }), { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0 });
+    coupledBoxes: sum.coupledBoxes + (result.stats.coupledBoxes ?? 0),
+  }), { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0, coupledBoxes: 0 });
   const tierSearchStats = results.flatMap(({ label: variantLabel, result }) =>
     (result.tierSearchStats ?? []).map((entry) => ({ ...entry, inputVariant: variantLabel })));
   const blockerMap = new Map<string, SearchBlocker>();
