@@ -4299,6 +4299,9 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   const stats = results.reduce((sum, { result }) => ({
     boxesExamined: sum.boxesExamined + result.stats.boxesExamined,
     rangesPruned: sum.rangesPruned + result.stats.rangesPruned,
+    coarseRangesPruned: sum.coarseRangesPruned + (result.stats.coarseRangesPruned ?? 0),
+    stationIntervalsPruned: sum.stationIntervalsPruned + (result.stats.stationIntervalsPruned ?? 0),
+    stationPointsPruned: sum.stationPointsPruned + (result.stats.stationPointsPruned ?? 0),
     candidateRoutes: sum.candidateRoutes + result.stats.candidateRoutes,
     checkerRejected: sum.checkerRejected + result.stats.checkerRejected,
     coarseBoxes: sum.coarseBoxes + result.stats.coarseBoxes,
@@ -4308,7 +4311,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     stationCellsCompleted: sum.stationCellsCompleted + (result.stats.stationCellsCompleted ?? 0),
     otherCellCoupledBoxes: sum.otherCellCoupledBoxes + (result.stats.otherCellCoupledBoxes ?? 0),
     otherCellNetworks: sum.otherCellNetworks + (result.stats.otherCellNetworks ?? 0),
-  }), { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0,
+  }), { boxesExamined: 0, rangesPruned: 0, coarseRangesPruned: 0, stationIntervalsPruned: 0, stationPointsPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0,
     coupledBoxes: 0, stationCellsStarted: 0, stationCellsCompleted: 0, otherCellCoupledBoxes: 0, otherCellNetworks: 0 });
   const tierSearchStats = results.flatMap(({ label: variantLabel, result }) =>
     (result.tierSearchStats ?? []).map((entry) => ({ ...entry, inputVariant: variantLabel })));

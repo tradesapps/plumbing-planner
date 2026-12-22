@@ -38,7 +38,7 @@ The 1½ in lavatory dry rise and header total 26.96875 in. The modeled path incl
 
 The 2 in option uses two 22½° bends to keep the header elbow out of stud 5. Its diagonal has 0.33393 in between hub faces. The header passes through paired 2.5 in openings at x = 62.5 and 64, y = 42.25, z = 1.75. The 1½ in option puts that header entirely on the stack side of stud 5. Both preserve the washer's separate dry vent and its downstream drain junction.
 
-The default sweep reproduced the first bounded network. It checked 15,372 candidates, with 7,740 rejected and 7,632 needing review. Six cells were fully refined and 51 sampled. The search leaves 388,575,546 points pending. The [earlier station comparison](main-station-ranges.md) predates the larger common vent.
+The default sweep at `d152a2c` reproduced the first bounded network. It checked 15,372 candidates, with 7,740 rejected and 7,632 needing review. Six cells were fully refined and 51 sampled. That run left 388,575,546 work units pending. The [wider station search](main-station-ranges.md) reproduced the same network and left 373,414,797 work units pending.
 
 ## Common stack geometry
 

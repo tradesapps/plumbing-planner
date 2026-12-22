@@ -54,8 +54,11 @@ export function stationWindows(start: PortPoint, end: PortPoint, legs: StationLe
 }
 
 export function stationDimensions(slots: StationWindow[], origin: number): SearchDimension[] {
-  return slots.map(({ id, min, max, preferred }) => ({
+  return slots.map(({ id, min, max, preferred, separation }, index) => ({
     id: `station.${id}.x`, phase: "backbone", ranges: [{ min, max }],
+    // Singleton stationWindows can round one endpoint up by EPS. Leave
+    // tolerance on both faces so this prefilter is never stricter.
+    station: { index, minGap: Math.max(0, separation - 2 * EPS) },
     gridOrigin: origin, candidatePoints: [Math.max(min, Math.min(max, preferred))],
   }));
 }

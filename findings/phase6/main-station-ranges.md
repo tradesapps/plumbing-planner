@@ -1,5 +1,45 @@
 # Main wye ranges and fit review
 
+## Fixed-main interval pruning
+
+**Hold merge. Yellow Tier 1, local and unresolved.** The wider search chose the same [four-fixture route](shared-drain-route.json) as `d152a2c`, byte for byte. It scored 3141.80500 with the WC at z = 78.875 and washer at z = 85.75. The tightest known gap remains 0.17945 inches at the lavatory return. Independent recheck returned `needs_review` with 0 violations, 0 unsupported rules, 11 wet-vent eligibility findings and 14 modification warnings. All six shared 2″ segments remain drains with `supplementalVent: true`. See [vent sizing and field checks](vent-sizing.md).
+
+| Default across three vanity positions | d152a2c | With interval pruning |
+| --- | ---: | ---: |
+| rangesPruned (visited boxes) | 7,749 | 852 |
+| coarseBoxes | 381 | 381 |
+| refinedBoxes | 14,871 | 14,178 |
+| coupledBoxes | 14,034 | 13,383 |
+| Coupled points outside initial cells | 6,831 | 9,852 |
+| Fully refined / sampled cells | 6 / 51 | 12 / 33 |
+| candidateRoutes | 15,372 | 27,780 |
+| Rejected / needs_review | 7,740 / 7,632 | 13,944 / 13,836 |
+| unresolvedBoxes | 388,575,546 | 373,414,797 |
+| Elapsed seconds | 192 | 414 |
+
+The baseline log already counted 7,749 proof rejections across the three outlet positions. The zero count applied to Tier 0. The new `rangesPruned` includes 306 whole coarse cells and 546 individual points. Separately, the station prefilter excluded 2,904 predecessor intervals covering 15,161,442 grid combinations **before** visits. That includes queued cells beyond the winning topology. The work totals reconcile exactly. Adding the 14,178 visits, 373,414,797 pending units and 15,161,442 exclusions gives the previous 14,871 visits plus 388,575,546 pending units.
+
+The search now checks 12,408 more networks with 693 fewer point visits. The elapsed time increased. The new run overlapped with tests, which limits the timing comparison. The search returns `stationSweepScope: local`, `stationSweepStatus: unresolved` and `optimizationComplete: false`. Other positions may still yield a better route.
+
+### How the interval proof works
+
+For consecutive fixed-main wyes, let `g` be the sum of the upstream wye’s downstream run leg and the downstream wye’s upstream run leg, projected onto the main’s horizontal axis. The measured pair requires 6.62356 inches. A downstream station `v` can only follow an upstream station `u` if `v ≥ u + g`, subject to the builder’s tolerance. The prefilter subtracts twice the station tolerance from the gap and retains equality. Missing fitting dimensions contribute zero. It applies only to the ordered main wyes, leaving the branch fittings and the coarse builder’s off-grid choices intact.
+
+For each downstream coordinate, the counter sums the reachable upstream prefixes that satisfy the gap. It multiplies the final sum by the independent drop choices. This counts a tuple with multiple hub overlaps only once in the excluded total. During enumeration, the builder skips directly to the first downstream position that fits. Both passes use the same lattice, hints and endpoint ownership. No rejection at a midpoint eliminates a range.
+
+For each vanity position, the first two cells previously used 2,500 and 2,304 point visits. The surviving grids require 1,249 and 1,128, freeing 2,427 visits. The search spends 2,256 on two farther cells, 1,128 each. The intervals below use horizontal inches from world z = 72. Every surviving point in each listed cell received the remaining checks.
+
+| Newly completed cell | WC station | Washer station |
+| --- | ---: | ---: |
+| Fourth diagonal cell | 42.62356–54.62356 | 49.24713–61.24713 |
+| Fifth diagonal cell | 54.62356–66.62356 | 61.24713–73.24713 |
+
+Four additional cells per position have no ordered grid pair after boundary ownership. They contribute no visited points. The remaining eleven cells per position are sampled. Unopened cells count once each in `unresolvedBoxes`, while opened cells contribute their unvisited, unproved lattice tuples. This mixed work count cannot establish the number of possible routes.
+
+The regression tests in `tests/lane3-station-pruning.test.ts` compare surviving pairs and three-wye tuples with exhaustive enumeration, including exact contact, off-grid hints and an independent drop. A separate budget case checks both unopened cells and a cheaper pair outside the original two cells.
+
+## Earlier comparison at 62c5578 before common vent resizing
+
 **Hold merge. Both options are yellow and need review.** The wider default search retains the washer wye at z = 85.75. Moving it ¼ inch downstream from the near-contact sample gives the two wye hubs 0.25149 inches of separation instead of 0.00144. The cost score increases by 0.00750. Neither option establishes field fit or wet-vent eligibility.
 
 ## Measured four-fixture search
@@ -39,7 +79,7 @@ The review bands flag overlap below zero, near contact below 1/16, tight below �
 
 The [previous collector](bathroom-collector.md) shows the same branch arrangement but its washer joined at z = 90.875. The new selection keeps the vanity shift of +2.1875, the plate and subfloor openings, stud work and three moved existing holes. At x = 91, 75 and 59, holes 2, 3 and 4 move from (y, z) = (−5.25, 30) to (−4.48573, 40.75), (−4.81906, 40.75) and (−5.15240, 40.75) respectively. No new joist bore is proposed. The WC and shower still depend on the wet path via the lavatory, with the washer downstream.
 
-## Coverage and reproduction
+## Earlier coverage and reproduction
 
 **Local result, unresolved.** The default two-station pass evaluated 381 coarse boxes and 14,871 refined points. The selected four-fixture network was byte-for-byte identical to the saved selection at `45a94c4`. Independent recheck returned 0 violations, 0 unsupported rules, 11 wet-vent eligibility advisories and 13 physical-modification warnings.
 
