@@ -4349,6 +4349,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
   };
   const stats = results.reduce((sum, { result }) => ({
     coarseExcluded: sum.coarseExcluded, refinedExcluded: sum.refinedExcluded,
+    coarseStationOrderPruned: sum.coarseStationOrderPruned + (result.stats.coarseStationOrderPruned ?? 0),
     boxesExamined: sum.boxesExamined + result.stats.boxesExamined,
     rangesPruned: sum.rangesPruned + result.stats.rangesPruned,
     coarseRangesPruned: sum.coarseRangesPruned + (result.stats.coarseRangesPruned ?? 0),
@@ -4363,7 +4364,7 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     stationCellsCompleted: sum.stationCellsCompleted + (result.stats.stationCellsCompleted ?? 0),
     otherCellCoupledBoxes: sum.otherCellCoupledBoxes + (result.stats.otherCellCoupledBoxes ?? 0),
     otherCellNetworks: sum.otherCellNetworks + (result.stats.otherCellNetworks ?? 0),
-  }), { coarseExcluded: exclusions("coarseExcluded"), refinedExcluded: exclusions("refinedExcluded"),
+  }), { coarseStationOrderPruned: 0, coarseExcluded: exclusions("coarseExcluded"), refinedExcluded: exclusions("refinedExcluded"),
     boxesExamined: 0, rangesPruned: 0, coarseRangesPruned: 0, stationIntervalsPruned: 0, stationPointsPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0,
     coupledBoxes: 0, stationCellsStarted: 0, stationCellsCompleted: 0, otherCellCoupledBoxes: 0, otherCellNetworks: 0 });
   const tierSearchStats = results.flatMap(({ label: variantLabel, result }) =>

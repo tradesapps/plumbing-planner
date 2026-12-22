@@ -40,6 +40,7 @@ if (process.argv.includes("--default")) {
   const cutoff = Number(process.argv.find((arg) => arg.startsWith("--stop-after="))?.split("=")[1] ?? Infinity);
   if (!(cutoff > 0)) throw new Error("Use a positive diagnostic candidate count.");
   const stopped = new Error("Diagnostic stopped before search completion");
+  const comparison = { fitCandidates: 0, minModifications: Infinity, minCost: Infinity, cheapestGapIn: 0 };
   let roomiest: { gapIn: number; cost: number; status: string; wyes: ReturnType<typeof auditFittingSpace>["wyes"] } | undefined;
   const nearContacts: { gapIn: number; cost: number; status: string; pipeId: string;
     wyes: ReturnType<typeof auditFittingSpace>["wyes"] }[] = [];
@@ -53,6 +54,14 @@ if (process.argv.includes("--default")) {
         const audit = auditFittingSpace(network, site, input.material);
         const gapIn = Math.min(...audit.pieces.map(p => p.gapIn ?? -Infinity));
         const cost = estimatePortNetworkCost(network, input.costWeights);
+        if (!audit.blockers.length && Number.isFinite(gapIn)) {
+          comparison.fitCandidates++;
+          comparison.minModifications = Math.min(comparison.minModifications, network.modifications?.length ?? 0);
+          if (cost < comparison.minCost) {
+            comparison.minCost = cost;
+            comparison.cheapestGapIn = gapIn;
+          }
+        }
         const tight = audit.pieces.find(p => p.pipeId.startsWith("main.") && p.difficulty === "near contact");
         if (!audit.blockers.length && tight?.gapIn != null) {
           nearContacts.push({ gapIn: tight.gapIn, cost, status: check.status, pipeId: tight.pipeId,
@@ -107,7 +116,7 @@ if (process.argv.includes("--default")) {
       }).filter(d => d > 1e-6);
       return deltas.length === 1 && Math.abs(deltas[0] - 0.25) < 1e-6;
     }).sort((a, b) => a.cost - b.cost)[0];
-    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, nearContact, roomiest, stats, wallChecks, best, bestSupported, boxes: result.stats,
+    console.log(JSON.stringify({ seconds: elapsed(), status: result.status, selected, nearContact, roomiest, comparison, stats, wallChecks, best, bestSupported, boxes: result.stats,
       stages: result.tierSearchStats?.map(({ inputVariant, stage, status, stats }) => ({ inputVariant, stage, status, stats })) }));
   } catch (error) {
     if (error !== stopped) throw error;

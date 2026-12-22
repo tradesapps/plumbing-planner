@@ -1,6 +1,51 @@
 # Main wye ranges and fit review
 
-## Framed-floor and branch reach bounds
+## Ordered coarse intervals and coupled coverage
+
+**Hold merge.** The default measured job across three vanity positions went from 27,367,095 to 7,156,095 pending units (−73.85%). A pending unit is one unopened coarse combination or one unvisited point in an opened cell. An unopened combination can represent many points. The reduction does not measure runtime or establish a global optimum.
+
+### Where the remaining work is
+
+| Main stations and wall drops | Unopened at 297cb32 | Unopened now | Pending points at 297cb32 | Pending points now |
+| --- | ---: | ---: | ---: | ---: |
+| Four wyes, two independent wall drops | 23,961,600 | 3,833,856 | 0 | 0 |
+| Four wyes, both drops pinned | 93,597 | 14,973 | 2,998,800 | 2,998,800 |
+| Three wyes, shared crossing | 1,968 | 744 | 242,556 | 242,556 |
+| Two wyes, bathroom collector | 87 | 54 | 68,487 | 65,112 |
+| **Total** | **24,057,252** | **3,849,627** | **3,309,843** | **3,306,468** |
+
+For each vanity position, 48 four-wye topologies carry independent lavatory and washer drop ranges. After the original floor filter, 28 have 6 × 5 × 5 × 4 station cells and 20 have 6 × 6 × 5 × 4. Each is multiplied by 16 × 16 drop choices. The two new checks leave 104 combinations of station cells per topology before the drops. Another 48 topologies have pinned drops, so the same 104 combinations occur only once each. The first pinned cell alone still has 999,600 outstanding point tuples per vanity position.
+
+### Proof and accounting
+
+Follow flow order. For each station, take the larger of its cell minimum and the preceding earliest position plus the projected minimum gap. If that lower bound exceeds the cell maximum, no placement of the upstream fittings can help. Otherwise repeat the floor and fall tests on the remaining interval. The first failure accounts for every possible suffix and every independent wall drop exactly once. Prefixes that reach the same lower bound have identical continuations, so the counter can combine them. The fitter still receives the original intervals, including exact contact and off-grid choices.
+
+| Coarse proof, first failure | Combinations excluded |
+| --- | ---: |
+| Original floor test on each axis | 346,039,338 |
+| Ordered wye spacing | 18,418,860 |
+| Floor after propagating upstream gaps | 1,788,798 |
+| Branch fall or wall-drop clearance | 0 |
+
+The two floor rows sum to `coarseExcluded.framedFloor` (347,828,136). Spacing appears in `coarseStationOrderPruned`. Looking at spacing alone would remove 19,282,404 combinations. Of these, 863,544 now fail an earlier floor check in flow order. Rechecking the floor therefore removes another 925,254 beyond spacing alone. A takeoff can precede the main wye, so the entire branch length cannot be used as a trap-arm cutoff.
+
+Of 20,207,658 newly excluded combinations, 33 were already pruned on visits at 297cb32. The search now visits 75 coarse boxes instead of 108. The 15,164,316 refined exclusions are unchanged (2,904 floor and 15,161,412 spacing). The additional 3,375 refined visits reconcile the pending count exactly.
+
+### Wider quarter-inch comparison
+
+Each vanity position retains the old completed cells before spending up to one additional 48 × 48 grid of spacing savings. The additional cell spans WC stations 30.62356–42.62356″ and washer stations 37.24713–49.24713″ from z = 72″. All 1,128 compatible pairs were checked per position, up from three samples. Across the three positions, 18 cells were completed and 27 sampled, compared with 15 and 30. Refined visits rose from 19,941 to 23,316, including 22,140 coupled visits.
+
+### Selection and next step
+
+The default probe checked 47,148 networks in 810 seconds with concurrent tests. The independent checker rejected 23,628 and returned `needs_review` for 23,520. Of the 15,680 candidates with no fitting blockers and finite gaps, the best minimum gap was 0.17945″ and the fewest recorded modifications was 11. The selected route achieved both. A lower score of 3141.78236 left effectively zero gap (1.76 × 10⁻¹⁰″). The nearby z = 85.50″ washer option scored 3141.79750 with only 0.00144″ between hubs. Neither improves the fit-first ranking.
+
+The [saved network](shared-drain-route.json) matched byte for byte. It remains **yellow Tier 1**, score 3141.80500, with the WC at z = 78.875″ and washer at z = 85.75″. Independent reload returned `needs_review`, 0 violations, 0 unsupported rules, 11 wet-vent eligibility findings and 14 modification warnings. The six shared 2″ pipes remain drains with supplemental vent markers. The 11 modification records and 14 warnings count different things. Construction approval remains open.
+
+**Recommendation — start Priority 3 for the alternatives actually checked.** The four-wye families account for 6,847,629 pending units. Another pass on wye spacing alone cannot resolve the interaction between wall drops, takeoffs and framing. Compare distinct options by margin, cost and physical changes with `stationSweepScope: local`, `stationSweepStatus: unresolved` and `optimizationComplete: false` visible. Keep the remaining positions available for future work. The 27 sampled cells still contain unswept pairs. The rolled wye, provisional lavatory dry leg, field checks and Thomas’s terminal decision remain open.
+
+Use the probe and reload commands below with fresh output paths. The probe reports the minimum modification count and cheapest gap in `comparison`, plus `roomiest` and `nearContact`. A separate comparison with unfiltered enumeration on 240 seeded two-to-four-wye chains retained all 13,789 eligible points with no duplicates.
+
+## Earlier framed-floor and branch reach bounds at 297cb32
 
 **Hold merge. Yellow Tier 1, local and unresolved.** The wider search reduced pending work by 92.67% and retained the [same four-fixture route](shared-drain-route.json) byte for byte. Its score remains 3141.80500. The WC wye is at z = 78.875″ and the washer at z = 85.75″. The tightest known gap is 0.17945″ at the lavatory return. Reloading independently returned `needs_review`, 0 violations, 0 unsupported rules, 11 wet-vent eligibility findings and 14 modification warnings. The six shared 2″ pipes still save as drains with `supplementalVent: true`.
 

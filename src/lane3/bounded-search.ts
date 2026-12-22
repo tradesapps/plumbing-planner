@@ -85,9 +85,11 @@ export interface SearchStats {
   stationIntervalsPruned?: number;
   /** Disjoint full-grid tuples excluded by those intervals. */
   stationPointsPruned?: number;
-  /** Axis exclusions before visiting Cartesian products. Each tuple
-   * counts against the first failing axis only, in dimension order. */
+  /** Axis exclusions before visiting products. Count the first failing
+   * axis, then any newly unreachable suffix in station order. */
   coarseExcluded?: Exclusions;
+  /** Whole products excluded by chain spacing after the individual axes. */
+  coarseStationOrderPruned?: number;
   refinedExcluded?: Exclusions;
   candidateRoutes: number;
   checkerRejected: number;
@@ -144,6 +146,44 @@ function orderedDimensions(dimensions: SearchDimension[]): SearchDimension[] {
   });
 }
 
+// The earliest reachable wye is sufficient for all downstream fits. Later
+// choices can only increase the required position. Never narrow the box
+// passed to the fitter, which can still choose any compatible interior point.
+function earliestStation(previous: number, d: SearchDimension, cell: Interval) {
+  const x = Math.max(cell.min, previous + d.station!.minGap);
+  if (x > cell.max) return undefined;
+  // The full cell passed the axis filter. Spacing may have removed
+  // every position within the framed floor or available branch fall.
+  return x > cell.min ? d.station!.exclude?.({ min: x, max: cell.max }) ?? x : x;
+}
+
+// Prefixes with the same earliest station have identical continuations.
+// Each value comes from a cell minimum plus a suffix of the chain gaps.
+// Count them before expanding independent wall drops, even under a cutoff.
+function coarseProductSize(dimensions: SearchDimension[], lists: Interval[][], stats: SearchStats) {
+  const independent = dimensions.reduce((n, d, i) => d.station ? n : n * lists[i].length, 1);
+  const chain = stationChain(dimensions);
+  const cells = chain.map(d => lists[dimensions.indexOf(d)]);
+  let prefixes = new Map([[-Infinity, 1]]);
+  for (const [i, d] of chain.entries()) {
+    // A failing prefix rules out every downstream choice and wall drop.
+    // Only surviving prefixes contribute to the next step.
+    const weight = cells.slice(i + 1).reduce((n, v) => n * v.length, independent);
+    const next = new Map<number, number>();
+    for (const cell of cells[i]) {
+      for (const [previous, count] of prefixes) {
+        const x = earliestStation(previous, d, cell);
+        if (typeof x === "number") next.set(x, (next.get(x) ?? 0) + count);
+        else if (x === undefined)
+          stats.coarseStationOrderPruned = (stats.coarseStationOrderPruned ?? 0) + weight * count;
+        else stats.coarseExcluded![x] += weight * count;
+      }
+    }
+    prefixes = next;
+  }
+  return independent * [...prefixes.values()].reduce((n, count) => n + count, 0);
+}
+
 // On fixed mains, visit every one-station variation before the coupled
 // product. Interleave axes so a short budget can move more than one wye.
 // The index test below skips just those tuples in the remaining product.
@@ -151,20 +191,25 @@ function *orderedProduct(dimensions: SearchDimension[], values: Interval[][], re
   if (values.some(v => !v.length)) return;
   const axes = dimensions.flatMap((d, i) => d.gridOrigin === undefined ? [] : [i]);
   const box: RangeBox = {};
-  // Only apply point relations to singleton lattice coordinates. Coarse
-  // intervals keep all their off-grid fitting choices and use the oracle.
-  const chain = refine ? stationChain(dimensions) : [];
-  const follows = (d: SearchDimension) => !d.station?.index ||
-    box[d.id].min >= box[chain[d.station.index - 1].id].min + d.station.minGap;
+  const chain = stationChain(dimensions);
+  function fitsChain() {
+    let earliest = -Infinity;
+    for (const d of chain) {
+      const x = earliestStation(earliest, d, box[d.id]);
+      if (typeof x !== "number") return false;
+      earliest = x;
+    }
+    return true;
+  }
   if (axes.length) {
     dimensions.forEach((d, i) => box[d.id] = values[i][0]);
-    if (chain.every(follows)) yield { ...box };
+    if (fitsChain()) yield { ...box };
     for (let index = 1; axes.some(i => index < values[i].length); index++) {
       for (const i of axes) {
         if (index >= values[i].length) continue;
         const id = dimensions[i].id;
         box[id] = values[i][index];
-        if (chain.every(follows)) yield { ...box };
+        if (fitsChain()) yield { ...box };
         box[id] = values[i][0];
       }
     }
@@ -177,9 +222,9 @@ function *orderedProduct(dimensions: SearchDimension[], values: Interval[][], re
   // Retain hint-first axis visits above. In the coupled walk, seek directly
   // to the first fitting downstream value. Keep the original seed identity
   // when counting changed coordinates, even when that seed was off-grid.
-  const sorted = values.map((list, i) => chain.length && dimensions[i].station?.index
+  const sorted = values.map((list, i) => refine && dimensions[i].station?.index
     ? [...list].sort((a, b) => a.min - b.min) : list);
-  function *walk(index: number, changes: number): Generator<RangeBox> {
+  function *walk(index: number, changes: number, previous: number): Generator<RangeBox> {
     if (index === dimensions.length) {
       if (!axes.length || changes > 1) yield { ...box };
       return;
@@ -189,8 +234,8 @@ function *orderedProduct(dimensions: SearchDimension[], values: Interval[][], re
     const list = sorted[axis];
     const station = dimension.station;
     let first = 0;
-    if (chain.length && station?.index) {
-      const min = box[chain[station.index - 1].id].min + station.minGap;
+    if (refine && station?.index) {
+      const min = previous + station.minGap;
       let end = list.length;
       while (first < end) {
         const mid = Math.floor((first + end) / 2);
@@ -199,12 +244,14 @@ function *orderedProduct(dimensions: SearchDimension[], values: Interval[][], re
       }
     }
     for (let i = first; i < list.length; i++) {
+      const earliest = station ? earliestStation(previous, dimension, list[i]) : previous;
+      if (typeof earliest !== "number") continue;
       box[dimension.id] = list[i];
       const changed = list[i] === values[axis][0] ? 0 : dimension.gridOrigin === undefined ? 2 : 1;
-      yield* walk(index + 1, changes + changed);
+      yield* walk(index + 1, changes + changed, earliest);
     }
   }
-  yield* walk(0, 0);
+  yield* walk(0, 0, -Infinity);
 }
 
 export type Exclusions = Record<StationExclusion, number>;
@@ -421,8 +468,11 @@ export function searchBoundedRanges<Route>(
       }
     }
     const lists = coarseAxes(dimensions, plan.coarseStepIn, stats.coarseExcluded ??= emptyExclusions());
-    return { topology, dimensions, lists, coarseTotal: lists.reduce((n, v) => n * v.length, 1) };
+    const coarseTotal = coarseProductSize(dimensions, lists, stats);
+    return { topology, dimensions, lists, coarseTotal };
   });
+  if (stats.coarseStationOrderPruned)
+    blockingReasons.add("Fixed-main station intervals cannot fit the ordered wye run legs.");
   const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
   let coarseBoxesProcessed = 0;
   let witnessCell: RangeBox | undefined;
@@ -605,9 +655,10 @@ export function searchBoundedRanges<Route>(
         neighbor = cell;
       }
     }
-    // Reinvest point savings and at most one additional grid of eliminated coarse work.
+    // Cap reinvestment at one grid per coarse proof pass plus saved points.
     // Prefer distant coupled cells to test different stretches of the main.
-    let saved = Math.min(coarseSavings, Math.floor(plan.coarseStepIn / plan.finalStepIn) ** 2);
+    const grid = Math.floor(plan.coarseStepIn / plan.finalStepIn) ** 2;
+    let saved = Math.min(coarseSavings, grid);
     for (const cell of work) if (cell.box === anchor || cell === neighbor) {
       full.add(cell);
       const { raw, points } = priorities.get(cell)!;
@@ -617,11 +668,17 @@ export function searchBoundedRanges<Route>(
       .filter(d => d.gridOrigin !== undefined).map(d => Math.abs(cell.box[d.id].min - anchor[d.id].min)));
     const coupled = work.filter(cell => !full.has(cell) && distance(cell) > EPS);
     coupled.sort((a, b) => distance(b) - distance(a) || priorities.get(a)!.points - priorities.get(b)!.points);
-    for (const cell of coupled) {
-      const { points } = priorities.get(cell)!;
-      if (points > saved) continue;
-      saved -= points;
-      full.add(cell);
+    // Commit the original choices first. Pooling both budgets up front
+    // can displace a cheaper completed cell with a more distant one.
+    for (const extra of [0, Math.min(stats.coarseStationOrderPruned ?? 0, grid)]) {
+      saved += extra;
+      for (const cell of coupled) {
+        if (full.has(cell)) continue;
+        const { points } = priorities.get(cell)!;
+        if (points > saved) continue;
+        saved -= points;
+        full.add(cell);
+      }
     }
     work.sort((a, b) => Number(full.has(b)) - Number(full.has(a)));
     if (neighbor) {
