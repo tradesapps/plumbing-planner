@@ -1,0 +1,3234 @@
+{
+  "selection": {
+    "searchTier": 1,
+    "yellowAlternative": true,
+    "stationSweepScope": "local",
+    "stationSweepStatus": "unresolved",
+    "optimizationComplete": false
+  },
+  "ports": [
+    {
+      "id": "wye.fixture-1.run-in",
+      "componentId": "wye.fixture-1",
+      "role": "run-in",
+      "point": {
+        "x": 68.8125,
+        "y": -4.947968149113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": 0.020828813681835687,
+        "z": 0
+      }
+    },
+    {
+      "id": "wye.fixture-1.run-out",
+      "componentId": "wye.fixture-1",
+      "role": "run-out",
+      "point": {
+        "x": 68.8125,
+        "y": -4.947968149113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": -0.020828813681835687,
+        "z": 0
+      }
+    },
+    {
+      "id": "wye.fixture-1.branch",
+      "componentId": "wye.fixture-1",
+      "role": "branch-in",
+      "point": {
+        "x": 68.8125,
+        "y": -4.947968149113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": 0.020828813681835673,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "fixture-1.outlet",
+      "componentId": "fixture-1",
+      "role": "drain",
+      "point": {
+        "x": 61.0625,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": -0.020828813681835565,
+        "z": 0
+      }
+    },
+    {
+      "id": "takeoff.fixture-1.drain-in",
+      "componentId": "takeoff.fixture-1",
+      "role": "drain-in",
+      "point": {
+        "x": 61.0625,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": 0.020828813681835565,
+        "z": 0
+      }
+    },
+    {
+      "id": "takeoff.fixture-1.drain-out",
+      "componentId": "takeoff.fixture-1",
+      "role": "drain-out",
+      "point": {
+        "x": 61.0625,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": -0.020828813681835565,
+        "z": 0
+      }
+    },
+    {
+      "id": "takeoff.fixture-1.vent",
+      "componentId": "takeoff.fixture-1",
+      "role": "vent",
+      "point": {
+        "x": 61.0625,
+        "y": 24.125,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-run.fixture-1.from",
+      "componentId": "wall-run.fixture-1",
+      "role": "from",
+      "point": {
+        "x": 61.0625,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": 0.020828813681835565,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-run.fixture-1.to",
+      "componentId": "wall-run.fixture-1",
+      "role": "to",
+      "point": {
+        "x": 72.5625,
+        "y": 23.760416666666668,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": -0.020828813681835565,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-drop-elbow.fixture-1.in",
+      "componentId": "wall-drop-elbow.fixture-1",
+      "role": "in",
+      "point": {
+        "x": 72.5625,
+        "y": 23.760416666666668,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": 0.020828813681835565,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-drop-elbow.fixture-1.out",
+      "componentId": "wall-drop-elbow.fixture-1",
+      "role": "out",
+      "point": {
+        "x": 72.5625,
+        "y": 23.760416666666668,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-1.from",
+      "componentId": "drop.fixture-1",
+      "role": "from",
+      "point": {
+        "x": 72.5625,
+        "y": 23.760416666666668,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-1.to",
+      "componentId": "drop.fixture-1",
+      "role": "to",
+      "point": {
+        "x": 72.5625,
+        "y": -4.10310771455326,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop-elbow.fixture-1.in",
+      "componentId": "drop-elbow.fixture-1",
+      "role": "in",
+      "point": {
+        "x": 72.5625,
+        "y": -4.10310771455326,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop-elbow.fixture-1.out",
+      "componentId": "drop-elbow.fixture-1",
+      "role": "out",
+      "point": {
+        "x": 72.5625,
+        "y": -4.10310771455326,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.02082881368183567,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-1.downstream.1.from",
+      "componentId": "arm.fixture-1.downstream.1",
+      "role": "from",
+      "point": {
+        "x": 72.5625,
+        "y": -4.10310771455326,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.02082881368183567,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-1.downstream.1.to",
+      "componentId": "arm.fixture-1.downstream.1",
+      "role": "to",
+      "point": {
+        "x": 72.5625,
+        "y": -4.83748271455326,
+        "z": 37
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.02082881368183567,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-1.downstream.1.in",
+      "componentId": "branch-elbow.arm.fixture-1.downstream.1",
+      "role": "in",
+      "point": {
+        "x": 72.5625,
+        "y": -4.83748271455326,
+        "z": 37
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.02082881368183567,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-1.downstream.1.out",
+      "componentId": "branch-elbow.arm.fixture-1.downstream.1",
+      "role": "out",
+      "point": {
+        "x": 72.5625,
+        "y": -4.83748271455326,
+        "z": 37
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": -0.020828813681835673,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "arm.fixture-1.downstream.2.from",
+      "componentId": "arm.fixture-1.downstream.2",
+      "role": "from",
+      "point": {
+        "x": 72.5625,
+        "y": -4.83748271455326,
+        "z": 37
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": 0.020828813681835673,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "arm.fixture-1.downstream.2.to",
+      "componentId": "arm.fixture-1.downstream.2",
+      "role": "to",
+      "point": {
+        "x": 68.8125,
+        "y": -4.947968149113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": -0.020828813681835673,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "wye.fixture-4.run-in",
+      "componentId": "wye.fixture-4",
+      "role": "run-in",
+      "point": {
+        "x": 49,
+        "y": -5.399561087252803,
+        "z": 45.25
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835676,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "wye.fixture-4.run-out",
+      "componentId": "wye.fixture-4",
+      "role": "run-out",
+      "point": {
+        "x": 49,
+        "y": -5.399561087252803,
+        "z": 45.25
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835676,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "wye.fixture-4.branch",
+      "componentId": "wye.fixture-4",
+      "role": "branch-in",
+      "point": {
+        "x": 49,
+        "y": -5.399561087252803,
+        "z": 45.25
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": 0.020828813681835697,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "fixture-4.outlet",
+      "componentId": "fixture-4",
+      "role": "drain",
+      "point": {
+        "x": 96,
+        "y": 0,
+        "z": 30
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-4.from",
+      "componentId": "drop.fixture-4",
+      "role": "from",
+      "point": {
+        "x": 96,
+        "y": 0,
+        "z": 30
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-4.to",
+      "componentId": "drop.fixture-4",
+      "role": "to",
+      "point": {
+        "x": 96,
+        "y": -4.185062305044086,
+        "z": 30
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "p-trap.fixture-4.in",
+      "componentId": "p-trap.fixture-4",
+      "role": "in",
+      "point": {
+        "x": 96,
+        "y": -4.185062305044086,
+        "z": 30
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "p-trap.fixture-4.out",
+      "componentId": "p-trap.fixture-4",
+      "role": "out",
+      "point": {
+        "x": 96,
+        "y": -4.185062305044086,
+        "z": 30
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835635,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-4.1.from",
+      "componentId": "arm.fixture-4.1",
+      "role": "from",
+      "point": {
+        "x": 96,
+        "y": -4.185062305044086,
+        "z": 30
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835635,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-4.1.to",
+      "componentId": "arm.fixture-4.1",
+      "role": "to",
+      "point": {
+        "x": 96,
+        "y": -4.362145638377419,
+        "z": 38.5
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835635,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-4.1.in",
+      "componentId": "branch-elbow.arm.fixture-4.1",
+      "role": "in",
+      "point": {
+        "x": 96,
+        "y": -4.362145638377419,
+        "z": 38.5
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835635,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-4.1.out",
+      "componentId": "branch-elbow.arm.fixture-4.1",
+      "role": "out",
+      "point": {
+        "x": 96,
+        "y": -4.362145638377419,
+        "z": 38.5
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": -0.02082881368183556,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "arm.fixture-4.2.from",
+      "componentId": "arm.fixture-4.2",
+      "role": "from",
+      "point": {
+        "x": 96,
+        "y": -4.362145638377419,
+        "z": 38.5
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": 0.02082881368183556,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "arm.fixture-4.2.to",
+      "componentId": "arm.fixture-4.2",
+      "role": "to",
+      "point": {
+        "x": 93.75,
+        "y": -4.428436899113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": -0.02082881368183556,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-4.2.in",
+      "componentId": "branch-elbow.arm.fixture-4.2",
+      "role": "in",
+      "point": {
+        "x": 93.75,
+        "y": -4.428436899113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": 0.02082881368183556,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-4.2.out",
+      "componentId": "branch-elbow.arm.fixture-4.2",
+      "role": "out",
+      "point": {
+        "x": 93.75,
+        "y": -4.428436899113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": -0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "arm.fixture-4.3.from",
+      "componentId": "arm.fixture-4.3",
+      "role": "from",
+      "point": {
+        "x": 93.75,
+        "y": -4.428436899113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": 0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "arm.fixture-4.3.to",
+      "componentId": "arm.fixture-4.3",
+      "role": "to",
+      "point": {
+        "x": 68.8125,
+        "y": -4.947968149113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": -0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "shared.fixture-4.1.from",
+      "componentId": "shared.fixture-4.1",
+      "role": "from",
+      "point": {
+        "x": 68.8125,
+        "y": -4.947968149113658,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": 0.020828813681835687,
+        "z": 0
+      }
+    },
+    {
+      "id": "shared.fixture-4.1.to",
+      "componentId": "shared.fixture-4.1",
+      "role": "to",
+      "point": {
+        "x": 53.5,
+        "y": -5.266978565780325,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": -0.020828813681835687,
+        "z": 0
+      }
+    },
+    {
+      "id": "branch-elbow.shared.fixture-4.1.in",
+      "componentId": "branch-elbow.shared.fixture-4.1",
+      "role": "in",
+      "point": {
+        "x": 53.5,
+        "y": -5.266978565780325,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": 0.020828813681835687,
+        "z": 0
+      }
+    },
+    {
+      "id": "branch-elbow.shared.fixture-4.1.out",
+      "componentId": "branch-elbow.shared.fixture-4.1",
+      "role": "out",
+      "point": {
+        "x": 53.5,
+        "y": -5.266978565780325,
+        "z": 40.75
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": -0.020828813681835697,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "shared.fixture-4.2.from",
+      "componentId": "shared.fixture-4.2",
+      "role": "from",
+      "point": {
+        "x": 53.5,
+        "y": -5.266978565780325,
+        "z": 40.75
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": 0.020828813681835697,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "shared.fixture-4.2.to",
+      "componentId": "shared.fixture-4.2",
+      "role": "to",
+      "point": {
+        "x": 49,
+        "y": -5.399561087252803,
+        "z": 45.25
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": -0.020828813681835697,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "wye.fixture-2.run-in",
+      "componentId": "wye.fixture-2",
+      "role": "run-in",
+      "point": {
+        "x": 54,
+        "y": -6.143229166666667,
+        "z": 78.875
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835583,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "wye.fixture-2.run-out",
+      "componentId": "wye.fixture-2",
+      "role": "run-out",
+      "point": {
+        "x": 54,
+        "y": -6.143229166666667,
+        "z": 78.875
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835583,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "wye.fixture-2.branch",
+      "componentId": "wye.fixture-2",
+      "role": "branch-in",
+      "point": {
+        "x": 54,
+        "y": -6.143229166666667,
+        "z": 78.875
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": 0.020828813681835673,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "fixture-2.outlet",
+      "componentId": "fixture-2",
+      "role": "drain",
+      "point": {
+        "x": 54,
+        "y": 0,
+        "z": 16
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-2.from",
+      "componentId": "drop.fixture-2",
+      "role": "from",
+      "point": {
+        "x": 54,
+        "y": 0,
+        "z": 16
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-2.to",
+      "componentId": "drop.fixture-2",
+      "role": "to",
+      "point": {
+        "x": 54,
+        "y": -4.769466048984088,
+        "z": 16
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop-elbow.fixture-2.in",
+      "componentId": "drop-elbow.fixture-2",
+      "role": "in",
+      "point": {
+        "x": 54,
+        "y": -4.769466048984088,
+        "z": 16
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop-elbow.fixture-2.out",
+      "componentId": "drop-elbow.fixture-2",
+      "role": "out",
+      "point": {
+        "x": 54,
+        "y": -4.769466048984088,
+        "z": 16
+      },
+      "axis": {
+        "x": -0.38260041176917525,
+        "y": -0.020828813681835687,
+        "z": 0.9236791030626736
+      }
+    },
+    {
+      "id": "arm.fixture-2.1.from",
+      "componentId": "arm.fixture-2.1",
+      "role": "from",
+      "point": {
+        "x": 54,
+        "y": -4.769466048984088,
+        "z": 16
+      },
+      "axis": {
+        "x": 0.38260041176917525,
+        "y": 0.020828813681835687,
+        "z": -0.9236791030626736
+      }
+    },
+    {
+      "id": "arm.fixture-2.1.to",
+      "componentId": "arm.fixture-2.1",
+      "role": "to",
+      "point": {
+        "x": 49,
+        "y": -5.041666666666667,
+        "z": 28.071067811865476
+      },
+      "axis": {
+        "x": -0.38260041176917525,
+        "y": -0.020828813681835687,
+        "z": 0.9236791030626736
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-2.1.in",
+      "componentId": "branch-elbow.arm.fixture-2.1",
+      "role": "in",
+      "point": {
+        "x": 49,
+        "y": -5.041666666666667,
+        "z": 28.071067811865476
+      },
+      "axis": {
+        "x": 0.38260041176917525,
+        "y": 0.020828813681835687,
+        "z": -0.9236791030626736
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-2.1.out",
+      "componentId": "branch-elbow.arm.fixture-2.1",
+      "role": "out",
+      "point": {
+        "x": 49,
+        "y": -5.041666666666667,
+        "z": 28.071067811865476
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835652,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-2.2.from",
+      "componentId": "arm.fixture-2.2",
+      "role": "from",
+      "point": {
+        "x": 49,
+        "y": -5.041666666666667,
+        "z": 28.071067811865476
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835652,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-2.2.to",
+      "componentId": "arm.fixture-2.2",
+      "role": "to",
+      "point": {
+        "x": 49,
+        "y": -5.399561087252803,
+        "z": 45.25
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835652,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "shared.fixture-2.1.from",
+      "componentId": "shared.fixture-2.1",
+      "role": "from",
+      "point": {
+        "x": 49,
+        "y": -5.399561087252803,
+        "z": 45.25
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835676,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "shared.fixture-2.1.to",
+      "componentId": "shared.fixture-2.1",
+      "role": "to",
+      "point": {
+        "x": 49,
+        "y": -5.99591525391947,
+        "z": 73.875
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835676,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.shared.fixture-2.1.in",
+      "componentId": "branch-elbow.shared.fixture-2.1",
+      "role": "in",
+      "point": {
+        "x": 49,
+        "y": -5.99591525391947,
+        "z": 73.875
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835676,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.shared.fixture-2.1.out",
+      "componentId": "branch-elbow.shared.fixture-2.1",
+      "role": "out",
+      "point": {
+        "x": 49,
+        "y": -5.99591525391947,
+        "z": 73.875
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": -0.020828813681835673,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "shared.fixture-2.2.from",
+      "componentId": "shared.fixture-2.2",
+      "role": "from",
+      "point": {
+        "x": 49,
+        "y": -5.99591525391947,
+        "z": 73.875
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": 0.020828813681835673,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "shared.fixture-2.2.to",
+      "componentId": "shared.fixture-2.2",
+      "role": "to",
+      "point": {
+        "x": 54,
+        "y": -6.143229166666667,
+        "z": 78.875
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": -0.020828813681835673,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "wye.fixture-3.run-in",
+      "componentId": "wye.fixture-3",
+      "role": "run-in",
+      "point": {
+        "x": 54,
+        "y": -6.286458333333333,
+        "z": 85.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835666,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "wye.fixture-3.run-out",
+      "componentId": "wye.fixture-3",
+      "role": "run-out",
+      "point": {
+        "x": 54,
+        "y": -6.286458333333333,
+        "z": 85.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835666,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "wye.fixture-3.branch",
+      "componentId": "wye.fixture-3",
+      "role": "branch-in",
+      "point": {
+        "x": 54,
+        "y": -6.286458333333333,
+        "z": 85.75
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": 0.020828813681835683,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "fixture-3.outlet",
+      "componentId": "fixture-3",
+      "role": "drain",
+      "point": {
+        "x": 24,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": -0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "takeoff.fixture-3.drain-in",
+      "componentId": "takeoff.fixture-3",
+      "role": "drain-in",
+      "point": {
+        "x": 24,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": 0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "takeoff.fixture-3.drain-out",
+      "componentId": "takeoff.fixture-3",
+      "role": "drain-out",
+      "point": {
+        "x": 24,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": -0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "takeoff.fixture-3.vent",
+      "componentId": "takeoff.fixture-3",
+      "role": "vent",
+      "point": {
+        "x": 24,
+        "y": 24.125,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-run.fixture-3.from",
+      "componentId": "wall-run.fixture-3",
+      "role": "from",
+      "point": {
+        "x": 24,
+        "y": 24,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": 0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-run.fixture-3.to",
+      "componentId": "wall-run.fixture-3",
+      "role": "to",
+      "point": {
+        "x": 45.75,
+        "y": 23.546875,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.9997830567281121,
+        "y": -0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-drop-elbow.fixture-3.in",
+      "componentId": "wall-drop-elbow.fixture-3",
+      "role": "in",
+      "point": {
+        "x": 45.75,
+        "y": 23.546875,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.9997830567281121,
+        "y": 0.02082881368183567,
+        "z": 0
+      }
+    },
+    {
+      "id": "wall-drop-elbow.fixture-3.out",
+      "componentId": "wall-drop-elbow.fixture-3",
+      "role": "out",
+      "point": {
+        "x": 45.75,
+        "y": 23.546875,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-3.from",
+      "componentId": "drop.fixture-3",
+      "role": "from",
+      "point": {
+        "x": 45.75,
+        "y": 23.546875,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop.fixture-3.to",
+      "componentId": "drop.fixture-3",
+      "role": "to",
+      "point": {
+        "x": 45.75,
+        "y": -4.465265377300457,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop-elbow.fixture-3.in",
+      "componentId": "drop-elbow.fixture-3",
+      "role": "in",
+      "point": {
+        "x": 45.75,
+        "y": -4.465265377300457,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "drop-elbow.fixture-3.out",
+      "componentId": "drop-elbow.fixture-3",
+      "role": "out",
+      "point": {
+        "x": 45.75,
+        "y": -4.465265377300457,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.02082881368183567,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-3.downstream.1.from",
+      "componentId": "arm.fixture-3.downstream.1",
+      "role": "from",
+      "point": {
+        "x": 45.75,
+        "y": -4.465265377300457,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.02082881368183567,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "arm.fixture-3.downstream.1.to",
+      "componentId": "arm.fixture-3.downstream.1",
+      "role": "to",
+      "point": {
+        "x": 45.75,
+        "y": -6.043390377300457,
+        "z": 77.5
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.02082881368183567,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-3.downstream.1.in",
+      "componentId": "branch-elbow.arm.fixture-3.downstream.1",
+      "role": "in",
+      "point": {
+        "x": 45.75,
+        "y": -6.043390377300457,
+        "z": 77.5
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.02082881368183567,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "branch-elbow.arm.fixture-3.downstream.1.out",
+      "componentId": "branch-elbow.arm.fixture-3.downstream.1",
+      "role": "out",
+      "point": {
+        "x": 45.75,
+        "y": -6.043390377300457,
+        "z": 77.5
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": -0.020828813681835683,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "arm.fixture-3.downstream.2.from",
+      "componentId": "arm.fixture-3.downstream.2",
+      "role": "from",
+      "point": {
+        "x": 45.75,
+        "y": -6.043390377300457,
+        "z": 77.5
+      },
+      "axis": {
+        "x": -0.7069533791278628,
+        "y": 0.020828813681835683,
+        "z": -0.7069533791278628
+      }
+    },
+    {
+      "id": "arm.fixture-3.downstream.2.to",
+      "componentId": "arm.fixture-3.downstream.2",
+      "role": "to",
+      "point": {
+        "x": 54,
+        "y": -6.286458333333333,
+        "z": 85.75
+      },
+      "axis": {
+        "x": 0.7069533791278628,
+        "y": -0.020828813681835683,
+        "z": 0.7069533791278628
+      }
+    },
+    {
+      "id": "main.source",
+      "componentId": "main-source",
+      "role": "drain",
+      "point": {
+        "x": 54,
+        "y": -6,
+        "z": 72
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835714,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "main.upstream.from",
+      "componentId": "main.upstream",
+      "role": "from",
+      "point": {
+        "x": 54,
+        "y": -6,
+        "z": 72
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835714,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "main.upstream.to",
+      "componentId": "main.upstream",
+      "role": "to",
+      "point": {
+        "x": 54,
+        "y": -6.143229166666667,
+        "z": 78.875
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835714,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "main.fixture-2.downstream.from",
+      "componentId": "main.fixture-2.downstream",
+      "role": "from",
+      "point": {
+        "x": 54,
+        "y": -6.143229166666667,
+        "z": 78.875
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.020828813681835583,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "main.fixture-2.downstream.to",
+      "componentId": "main.fixture-2.downstream",
+      "role": "to",
+      "point": {
+        "x": 54,
+        "y": -6.286458333333333,
+        "z": 85.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.020828813681835583,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "main.fixture-3.downstream.from",
+      "componentId": "main.fixture-3.downstream",
+      "role": "from",
+      "point": {
+        "x": 54,
+        "y": -6.286458333333333,
+        "z": 85.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.02082881368183567,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "main.fixture-3.downstream.to",
+      "componentId": "main.fixture-3.downstream",
+      "role": "to",
+      "point": {
+        "x": 54,
+        "y": -9,
+        "z": 216
+      },
+      "axis": {
+        "x": 0,
+        "y": -0.02082881368183567,
+        "z": 0.9997830567281121
+      }
+    },
+    {
+      "id": "main.terminal",
+      "componentId": "main-terminal",
+      "role": "drain",
+      "point": {
+        "x": 54,
+        "y": -9,
+        "z": 216
+      },
+      "axis": {
+        "x": 0,
+        "y": 0.02082881368183567,
+        "z": -0.9997830567281121
+      }
+    },
+    {
+      "id": "air-end.fixture-3.header",
+      "componentId": "air-end.fixture-3",
+      "role": "out",
+      "point": {
+        "x": 24,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-end.fixture-3.rise",
+      "componentId": "air-end.fixture-3",
+      "role": "in",
+      "point": {
+        "x": 24,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-tee.stack.run-in",
+      "componentId": "air-tee.stack",
+      "role": "run-in",
+      "point": {
+        "x": 52.21875,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-tee.stack.run-out",
+      "componentId": "air-tee.stack",
+      "role": "run-out",
+      "point": {
+        "x": 52.21875,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-tee.stack.branch",
+      "componentId": "air-tee.stack",
+      "role": "branch-in",
+      "point": {
+        "x": 52.21875,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-end.fixture-1.header",
+      "componentId": "air-end.fixture-1",
+      "role": "in",
+      "point": {
+        "x": 61.0625,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-end.fixture-1.rise",
+      "componentId": "air-end.fixture-1",
+      "role": "out",
+      "point": {
+        "x": 61.0625,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "dry-rise.fixture-1.from",
+      "componentId": "dry-rise.fixture-1",
+      "role": "from",
+      "point": {
+        "x": 61.0625,
+        "y": 24.125,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "dry-rise.fixture-1.to",
+      "componentId": "dry-rise.fixture-1",
+      "role": "to",
+      "point": {
+        "x": 61.0625,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "dry-rise.fixture-3.from",
+      "componentId": "dry-rise.fixture-3",
+      "role": "from",
+      "point": {
+        "x": 24,
+        "y": 24.125,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "dry-rise.fixture-3.to",
+      "componentId": "dry-rise.fixture-3",
+      "role": "to",
+      "point": {
+        "x": 24,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-header.1.from",
+      "componentId": "air-header.1",
+      "role": "from",
+      "point": {
+        "x": 24,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-header.1.to",
+      "componentId": "air-header.1",
+      "role": "to",
+      "point": {
+        "x": 52.21875,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-header.2.from",
+      "componentId": "air-header.2",
+      "role": "from",
+      "point": {
+        "x": 52.21875,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-header.2.to",
+      "componentId": "air-header.2",
+      "role": "to",
+      "point": {
+        "x": 61.0625,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-stack-lead.from",
+      "componentId": "air-stack-lead",
+      "role": "from",
+      "point": {
+        "x": 52.21875,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-stack-lead.to",
+      "componentId": "air-stack-lead",
+      "role": "to",
+      "point": {
+        "x": 52.21875,
+        "y": 47,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-stack-offset.in",
+      "componentId": "air-stack-offset",
+      "role": "in",
+      "point": {
+        "x": 52.21875,
+        "y": 47,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-stack-offset.out",
+      "componentId": "air-stack-offset",
+      "role": "out",
+      "point": {
+        "x": 52.21875,
+        "y": 47,
+        "z": 1.75
+      },
+      "axis": {
+        "x": -0.04746603796509121,
+        "y": 0.9238795325112866,
+        "z": -0.3797283037207297
+      }
+    },
+    {
+      "id": "air-stack-jog.from",
+      "componentId": "air-stack-jog",
+      "role": "from",
+      "point": {
+        "x": 52.21875,
+        "y": 47,
+        "z": 1.75
+      },
+      "axis": {
+        "x": 0.04746603796509124,
+        "y": -0.9238795325112867,
+        "z": 0.3797283037207299
+      }
+    },
+    {
+      "id": "air-stack-jog.to",
+      "componentId": "air-stack-jog",
+      "role": "to",
+      "point": {
+        "x": 52,
+        "y": 51.25775262484467,
+        "z": 0
+      },
+      "axis": {
+        "x": -0.04746603796509124,
+        "y": 0.9238795325112867,
+        "z": -0.3797283037207299
+      }
+    },
+    {
+      "id": "air-stack-elbow.in",
+      "componentId": "air-stack-elbow",
+      "role": "in",
+      "point": {
+        "x": 52,
+        "y": 51.25775262484467,
+        "z": 0
+      },
+      "axis": {
+        "x": 0.04746603796509124,
+        "y": -0.9238795325112867,
+        "z": 0.3797283037207299
+      }
+    },
+    {
+      "id": "air-stack-elbow.out",
+      "componentId": "air-stack-elbow",
+      "role": "out",
+      "point": {
+        "x": 52,
+        "y": 51.25775262484467,
+        "z": 0
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "id": "stack.terminal",
+      "componentId": "stack-terminal",
+      "role": "air",
+      "point": {
+        "x": 52,
+        "y": 96.05,
+        "z": 0
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-stack-rise.from",
+      "componentId": "air-stack-rise",
+      "role": "from",
+      "point": {
+        "x": 52,
+        "y": 51.25775262484467,
+        "z": 0
+      },
+      "axis": {
+        "x": 0,
+        "y": -1,
+        "z": 0
+      }
+    },
+    {
+      "id": "air-stack-rise.to",
+      "componentId": "air-stack-rise",
+      "role": "to",
+      "point": {
+        "x": 52,
+        "y": 96.05,
+        "z": 0
+      },
+      "axis": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "wall-run.fixture-1",
+      "fromPortId": "wall-run.fixture-1.from",
+      "toPortId": "wall-run.fixture-1.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "wall-run.fixture-1.from",
+        "wall-run.fixture-1.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "stud-5",
+          "openingId": "stud-sister-bore:stud-5:positive:wall-run.fixture-1"
+        },
+        {
+          "memberId": "stud-5:sister:positive",
+          "openingId": "stud-sister-bore:stud-5:positive:wall-run.fixture-1:sister"
+        }
+      ],
+      "supplementalVent": true
+    },
+    {
+      "id": "drop.fixture-1",
+      "fromPortId": "drop.fixture-1.from",
+      "toPortId": "drop.fixture-1.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "drop.fixture-1.from",
+        "drop.fixture-1.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "subfloor",
+          "openingId": "subfloor-bore:subfloor:drop.fixture-1"
+        },
+        {
+          "memberId": "plate-bottom",
+          "openingId": "plate-bore:plate-bottom:drop.fixture-1"
+        }
+      ],
+      "supplementalVent": true
+    },
+    {
+      "id": "arm.fixture-1.downstream.1",
+      "fromPortId": "arm.fixture-1.downstream.1.from",
+      "toPortId": "arm.fixture-1.downstream.1.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-1.downstream.1.from",
+        "arm.fixture-1.downstream.1.to"
+      ],
+      "penetrations": [],
+      "supplementalVent": true
+    },
+    {
+      "id": "arm.fixture-1.downstream.2",
+      "fromPortId": "arm.fixture-1.downstream.2.from",
+      "toPortId": "arm.fixture-1.downstream.2.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-1.downstream.2.from",
+        "arm.fixture-1.downstream.2.to"
+      ],
+      "penetrations": [],
+      "supplementalVent": true
+    },
+    {
+      "id": "drop.fixture-4",
+      "fromPortId": "drop.fixture-4.from",
+      "toPortId": "drop.fixture-4.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "drop.fixture-4.from",
+        "drop.fixture-4.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "subfloor",
+          "openingId": "floor-outlet-fixture-4"
+        }
+      ]
+    },
+    {
+      "id": "arm.fixture-4.1",
+      "fromPortId": "arm.fixture-4.1.from",
+      "toPortId": "arm.fixture-4.1.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-4.1.from",
+        "arm.fixture-4.1.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "arm.fixture-4.2",
+      "fromPortId": "arm.fixture-4.2.from",
+      "toPortId": "arm.fixture-4.2.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-4.2.from",
+        "arm.fixture-4.2.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "arm.fixture-4.3",
+      "fromPortId": "arm.fixture-4.3.from",
+      "toPortId": "arm.fixture-4.3.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-4.3.from",
+        "arm.fixture-4.3.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "joist-5",
+          "openingId": "moved:hole-3:arm.fixture-4.3"
+        },
+        {
+          "memberId": "joist-6",
+          "openingId": "moved:hole-2:arm.fixture-4.3"
+        }
+      ]
+    },
+    {
+      "id": "shared.fixture-4.1",
+      "fromPortId": "shared.fixture-4.1.from",
+      "toPortId": "shared.fixture-4.1.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "shared.fixture-4.1.from",
+        "shared.fixture-4.1.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "joist-4",
+          "openingId": "moved:hole-4:shared.fixture-4.1"
+        }
+      ],
+      "supplementalVent": true
+    },
+    {
+      "id": "shared.fixture-4.2",
+      "fromPortId": "shared.fixture-4.2.from",
+      "toPortId": "shared.fixture-4.2.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "shared.fixture-4.2.from",
+        "shared.fixture-4.2.to"
+      ],
+      "penetrations": [],
+      "supplementalVent": true
+    },
+    {
+      "id": "drop.fixture-2",
+      "fromPortId": "drop.fixture-2.from",
+      "toPortId": "drop.fixture-2.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "drop.fixture-2.from",
+        "drop.fixture-2.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "subfloor",
+          "openingId": "floor-outlet-fixture-2"
+        }
+      ]
+    },
+    {
+      "id": "arm.fixture-2.1",
+      "fromPortId": "arm.fixture-2.1.from",
+      "toPortId": "arm.fixture-2.1.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-2.1.from",
+        "arm.fixture-2.1.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "arm.fixture-2.2",
+      "fromPortId": "arm.fixture-2.2.from",
+      "toPortId": "arm.fixture-2.2.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-2.2.from",
+        "arm.fixture-2.2.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "shared.fixture-2.1",
+      "fromPortId": "shared.fixture-2.1.from",
+      "toPortId": "shared.fixture-2.1.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "shared.fixture-2.1.from",
+        "shared.fixture-2.1.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "shared.fixture-2.2",
+      "fromPortId": "shared.fixture-2.2.from",
+      "toPortId": "shared.fixture-2.2.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "shared.fixture-2.2.from",
+        "shared.fixture-2.2.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "wall-run.fixture-3",
+      "fromPortId": "wall-run.fixture-3.from",
+      "toPortId": "wall-run.fixture-3.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "wall-run.fixture-3.from",
+        "wall-run.fixture-3.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "stud-3",
+          "openingId": "stud-sister-bore:stud-3:positive:wall-run.fixture-3"
+        },
+        {
+          "memberId": "stud-3:sister:positive",
+          "openingId": "stud-sister-bore:stud-3:positive:wall-run.fixture-3:sister"
+        }
+      ]
+    },
+    {
+      "id": "drop.fixture-3",
+      "fromPortId": "drop.fixture-3.from",
+      "toPortId": "drop.fixture-3.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "drop.fixture-3.from",
+        "drop.fixture-3.to"
+      ],
+      "penetrations": [
+        {
+          "memberId": "subfloor",
+          "openingId": "subfloor-bore:subfloor:drop.fixture-3"
+        },
+        {
+          "memberId": "plate-bottom",
+          "openingId": "plate-bore:plate-bottom:drop.fixture-3"
+        }
+      ]
+    },
+    {
+      "id": "arm.fixture-3.downstream.1",
+      "fromPortId": "arm.fixture-3.downstream.1.from",
+      "toPortId": "arm.fixture-3.downstream.1.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-3.downstream.1.from",
+        "arm.fixture-3.downstream.1.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "arm.fixture-3.downstream.2",
+      "fromPortId": "arm.fixture-3.downstream.2.from",
+      "toPortId": "arm.fixture-3.downstream.2.to",
+      "sizeIn": 2,
+      "service": "drain",
+      "drainFlow": [
+        "arm.fixture-3.downstream.2.from",
+        "arm.fixture-3.downstream.2.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "main.upstream",
+      "fromPortId": "main.upstream.from",
+      "toPortId": "main.upstream.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "main.upstream.from",
+        "main.upstream.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "main.fixture-2.downstream",
+      "fromPortId": "main.fixture-2.downstream.from",
+      "toPortId": "main.fixture-2.downstream.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "main.fixture-2.downstream.from",
+        "main.fixture-2.downstream.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "main.fixture-3.downstream",
+      "fromPortId": "main.fixture-3.downstream.from",
+      "toPortId": "main.fixture-3.downstream.to",
+      "sizeIn": 3,
+      "service": "drain",
+      "drainFlow": [
+        "main.fixture-3.downstream.from",
+        "main.fixture-3.downstream.to"
+      ],
+      "penetrations": []
+    },
+    {
+      "id": "dry-rise.fixture-1",
+      "fromPortId": "dry-rise.fixture-1.from",
+      "toPortId": "dry-rise.fixture-1.to",
+      "sizeIn": 1.5,
+      "service": "dry-vent",
+      "penetrations": []
+    },
+    {
+      "id": "dry-rise.fixture-3",
+      "fromPortId": "dry-rise.fixture-3.from",
+      "toPortId": "dry-rise.fixture-3.to",
+      "sizeIn": 1.5,
+      "service": "dry-vent",
+      "penetrations": []
+    },
+    {
+      "id": "air-header.1",
+      "fromPortId": "air-header.1.from",
+      "toPortId": "air-header.1.to",
+      "sizeIn": 1.5,
+      "service": "dry-vent",
+      "penetrations": [
+        {
+          "memberId": "stud-3",
+          "openingId": "stud-bore:stud-3:air-header.1"
+        },
+        {
+          "memberId": "stud-4",
+          "openingId": "stud-bore:stud-4:air-header.1"
+        },
+        {
+          "memberId": "stud-3:sister:positive",
+          "openingId": "stud-bore:stud-3:air-header.1:sister"
+        }
+      ]
+    },
+    {
+      "id": "air-header.2",
+      "fromPortId": "air-header.2.from",
+      "toPortId": "air-header.2.to",
+      "sizeIn": 1.5,
+      "service": "dry-vent",
+      "penetrations": []
+    },
+    {
+      "id": "air-stack-lead",
+      "fromPortId": "air-stack-lead.from",
+      "toPortId": "air-stack-lead.to",
+      "sizeIn": 2,
+      "service": "dry-vent",
+      "penetrations": []
+    },
+    {
+      "id": "air-stack-jog",
+      "fromPortId": "air-stack-jog.from",
+      "toPortId": "air-stack-jog.to",
+      "sizeIn": 2,
+      "service": "dry-vent",
+      "penetrations": []
+    },
+    {
+      "id": "air-stack-rise",
+      "fromPortId": "air-stack-rise.from",
+      "toPortId": "air-stack-rise.to",
+      "sizeIn": 2,
+      "service": "dry-vent",
+      "penetrations": [
+        {
+          "memberId": "plate-top-1",
+          "openingId": "existing-stack:plate-top-1"
+        },
+        {
+          "memberId": "plate-top-2",
+          "openingId": "existing-stack:plate-top-2"
+        }
+      ]
+    }
+  ],
+  "fittings": [
+    {
+      "id": "wye.fixture-1",
+      "type": "wye",
+      "ports": [
+        {
+          "portId": "wye.fixture-1.run-in",
+          "role": "run-in"
+        },
+        {
+          "portId": "wye.fixture-1.run-out",
+          "role": "run-out"
+        },
+        {
+          "portId": "wye.fixture-1.branch",
+          "role": "branch-in"
+        }
+      ]
+    },
+    {
+      "id": "takeoff.fixture-1",
+      "type": "vent-takeoff",
+      "ports": [
+        {
+          "portId": "takeoff.fixture-1.drain-in",
+          "role": "drain-in"
+        },
+        {
+          "portId": "takeoff.fixture-1.drain-out",
+          "role": "drain-out"
+        },
+        {
+          "portId": "takeoff.fixture-1.vent",
+          "role": "vent"
+        }
+      ]
+    },
+    {
+      "id": "wall-drop-elbow.fixture-1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "wall-drop-elbow.fixture-1.in",
+          "role": "in"
+        },
+        {
+          "portId": "wall-drop-elbow.fixture-1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "drop-elbow.fixture-1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "drop-elbow.fixture-1.in",
+          "role": "in"
+        },
+        {
+          "portId": "drop-elbow.fixture-1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.arm.fixture-1.downstream.1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.arm.fixture-1.downstream.1.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.arm.fixture-1.downstream.1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "wye.fixture-4",
+      "type": "wye",
+      "ports": [
+        {
+          "portId": "wye.fixture-4.run-in",
+          "role": "run-in"
+        },
+        {
+          "portId": "wye.fixture-4.run-out",
+          "role": "run-out"
+        },
+        {
+          "portId": "wye.fixture-4.branch",
+          "role": "branch-in"
+        }
+      ]
+    },
+    {
+      "id": "p-trap.fixture-4",
+      "type": "p-trap",
+      "ports": [
+        {
+          "portId": "p-trap.fixture-4.in",
+          "role": "in"
+        },
+        {
+          "portId": "p-trap.fixture-4.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.arm.fixture-4.1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.arm.fixture-4.1.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.arm.fixture-4.1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.arm.fixture-4.2",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.arm.fixture-4.2.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.arm.fixture-4.2.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.shared.fixture-4.1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.shared.fixture-4.1.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.shared.fixture-4.1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "wye.fixture-2",
+      "type": "wye",
+      "ports": [
+        {
+          "portId": "wye.fixture-2.run-in",
+          "role": "run-in"
+        },
+        {
+          "portId": "wye.fixture-2.run-out",
+          "role": "run-out"
+        },
+        {
+          "portId": "wye.fixture-2.branch",
+          "role": "branch-in"
+        }
+      ]
+    },
+    {
+      "id": "drop-elbow.fixture-2",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "drop-elbow.fixture-2.in",
+          "role": "in"
+        },
+        {
+          "portId": "drop-elbow.fixture-2.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.arm.fixture-2.1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.arm.fixture-2.1.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.arm.fixture-2.1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.shared.fixture-2.1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.shared.fixture-2.1.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.shared.fixture-2.1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "wye.fixture-3",
+      "type": "wye",
+      "ports": [
+        {
+          "portId": "wye.fixture-3.run-in",
+          "role": "run-in"
+        },
+        {
+          "portId": "wye.fixture-3.run-out",
+          "role": "run-out"
+        },
+        {
+          "portId": "wye.fixture-3.branch",
+          "role": "branch-in"
+        }
+      ]
+    },
+    {
+      "id": "takeoff.fixture-3",
+      "type": "vent-takeoff",
+      "ports": [
+        {
+          "portId": "takeoff.fixture-3.drain-in",
+          "role": "drain-in"
+        },
+        {
+          "portId": "takeoff.fixture-3.drain-out",
+          "role": "drain-out"
+        },
+        {
+          "portId": "takeoff.fixture-3.vent",
+          "role": "vent"
+        }
+      ]
+    },
+    {
+      "id": "wall-drop-elbow.fixture-3",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "wall-drop-elbow.fixture-3.in",
+          "role": "in"
+        },
+        {
+          "portId": "wall-drop-elbow.fixture-3.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "drop-elbow.fixture-3",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "drop-elbow.fixture-3.in",
+          "role": "in"
+        },
+        {
+          "portId": "drop-elbow.fixture-3.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "branch-elbow.arm.fixture-3.downstream.1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "branch-elbow.arm.fixture-3.downstream.1.in",
+          "role": "in"
+        },
+        {
+          "portId": "branch-elbow.arm.fixture-3.downstream.1.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "air-end.fixture-3",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "air-end.fixture-3.header",
+          "role": "out"
+        },
+        {
+          "portId": "air-end.fixture-3.rise",
+          "role": "in"
+        }
+      ]
+    },
+    {
+      "id": "air-tee.stack",
+      "type": "tee",
+      "ports": [
+        {
+          "portId": "air-tee.stack.run-in",
+          "role": "run-in"
+        },
+        {
+          "portId": "air-tee.stack.run-out",
+          "role": "run-out"
+        },
+        {
+          "portId": "air-tee.stack.branch",
+          "role": "branch-in"
+        }
+      ]
+    },
+    {
+      "id": "air-end.fixture-1",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "air-end.fixture-1.header",
+          "role": "in"
+        },
+        {
+          "portId": "air-end.fixture-1.rise",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "air-stack-offset",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "air-stack-offset.in",
+          "role": "in"
+        },
+        {
+          "portId": "air-stack-offset.out",
+          "role": "out"
+        }
+      ]
+    },
+    {
+      "id": "air-stack-elbow",
+      "type": "elbow",
+      "ports": [
+        {
+          "portId": "air-stack-elbow.in",
+          "role": "in"
+        },
+        {
+          "portId": "air-stack-elbow.out",
+          "role": "out"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "aPortId": "fixture-1.outlet",
+      "bPortId": "takeoff.fixture-1.drain-in"
+    },
+    {
+      "aPortId": "takeoff.fixture-1.drain-out",
+      "bPortId": "wall-run.fixture-1.from"
+    },
+    {
+      "aPortId": "wall-run.fixture-1.to",
+      "bPortId": "wall-drop-elbow.fixture-1.in"
+    },
+    {
+      "aPortId": "wall-drop-elbow.fixture-1.out",
+      "bPortId": "drop.fixture-1.from"
+    },
+    {
+      "aPortId": "drop.fixture-1.to",
+      "bPortId": "drop-elbow.fixture-1.in"
+    },
+    {
+      "aPortId": "drop-elbow.fixture-1.out",
+      "bPortId": "arm.fixture-1.downstream.1.from"
+    },
+    {
+      "aPortId": "arm.fixture-1.downstream.1.to",
+      "bPortId": "branch-elbow.arm.fixture-1.downstream.1.in"
+    },
+    {
+      "aPortId": "branch-elbow.arm.fixture-1.downstream.1.out",
+      "bPortId": "arm.fixture-1.downstream.2.from"
+    },
+    {
+      "aPortId": "arm.fixture-1.downstream.2.to",
+      "bPortId": "wye.fixture-1.branch"
+    },
+    {
+      "aPortId": "fixture-4.outlet",
+      "bPortId": "drop.fixture-4.from"
+    },
+    {
+      "aPortId": "drop.fixture-4.to",
+      "bPortId": "p-trap.fixture-4.in"
+    },
+    {
+      "aPortId": "p-trap.fixture-4.out",
+      "bPortId": "arm.fixture-4.1.from"
+    },
+    {
+      "aPortId": "arm.fixture-4.1.to",
+      "bPortId": "branch-elbow.arm.fixture-4.1.in"
+    },
+    {
+      "aPortId": "branch-elbow.arm.fixture-4.1.out",
+      "bPortId": "arm.fixture-4.2.from"
+    },
+    {
+      "aPortId": "arm.fixture-4.2.to",
+      "bPortId": "branch-elbow.arm.fixture-4.2.in"
+    },
+    {
+      "aPortId": "branch-elbow.arm.fixture-4.2.out",
+      "bPortId": "arm.fixture-4.3.from"
+    },
+    {
+      "aPortId": "wye.fixture-1.run-out",
+      "bPortId": "shared.fixture-4.1.from"
+    },
+    {
+      "aPortId": "shared.fixture-4.1.to",
+      "bPortId": "branch-elbow.shared.fixture-4.1.in"
+    },
+    {
+      "aPortId": "branch-elbow.shared.fixture-4.1.out",
+      "bPortId": "shared.fixture-4.2.from"
+    },
+    {
+      "aPortId": "arm.fixture-4.3.to",
+      "bPortId": "wye.fixture-1.run-in"
+    },
+    {
+      "aPortId": "shared.fixture-4.2.to",
+      "bPortId": "wye.fixture-4.branch"
+    },
+    {
+      "aPortId": "fixture-2.outlet",
+      "bPortId": "drop.fixture-2.from"
+    },
+    {
+      "aPortId": "drop.fixture-2.to",
+      "bPortId": "drop-elbow.fixture-2.in"
+    },
+    {
+      "aPortId": "drop-elbow.fixture-2.out",
+      "bPortId": "arm.fixture-2.1.from"
+    },
+    {
+      "aPortId": "arm.fixture-2.1.to",
+      "bPortId": "branch-elbow.arm.fixture-2.1.in"
+    },
+    {
+      "aPortId": "branch-elbow.arm.fixture-2.1.out",
+      "bPortId": "arm.fixture-2.2.from"
+    },
+    {
+      "aPortId": "wye.fixture-4.run-out",
+      "bPortId": "shared.fixture-2.1.from"
+    },
+    {
+      "aPortId": "shared.fixture-2.1.to",
+      "bPortId": "branch-elbow.shared.fixture-2.1.in"
+    },
+    {
+      "aPortId": "branch-elbow.shared.fixture-2.1.out",
+      "bPortId": "shared.fixture-2.2.from"
+    },
+    {
+      "aPortId": "arm.fixture-2.2.to",
+      "bPortId": "wye.fixture-4.run-in"
+    },
+    {
+      "aPortId": "shared.fixture-2.2.to",
+      "bPortId": "wye.fixture-2.branch"
+    },
+    {
+      "aPortId": "fixture-3.outlet",
+      "bPortId": "takeoff.fixture-3.drain-in"
+    },
+    {
+      "aPortId": "takeoff.fixture-3.drain-out",
+      "bPortId": "wall-run.fixture-3.from"
+    },
+    {
+      "aPortId": "wall-run.fixture-3.to",
+      "bPortId": "wall-drop-elbow.fixture-3.in"
+    },
+    {
+      "aPortId": "wall-drop-elbow.fixture-3.out",
+      "bPortId": "drop.fixture-3.from"
+    },
+    {
+      "aPortId": "drop.fixture-3.to",
+      "bPortId": "drop-elbow.fixture-3.in"
+    },
+    {
+      "aPortId": "drop-elbow.fixture-3.out",
+      "bPortId": "arm.fixture-3.downstream.1.from"
+    },
+    {
+      "aPortId": "arm.fixture-3.downstream.1.to",
+      "bPortId": "branch-elbow.arm.fixture-3.downstream.1.in"
+    },
+    {
+      "aPortId": "branch-elbow.arm.fixture-3.downstream.1.out",
+      "bPortId": "arm.fixture-3.downstream.2.from"
+    },
+    {
+      "aPortId": "arm.fixture-3.downstream.2.to",
+      "bPortId": "wye.fixture-3.branch"
+    },
+    {
+      "aPortId": "main.source",
+      "bPortId": "main.upstream.from"
+    },
+    {
+      "aPortId": "main.upstream.to",
+      "bPortId": "wye.fixture-2.run-in"
+    },
+    {
+      "aPortId": "wye.fixture-2.run-out",
+      "bPortId": "main.fixture-2.downstream.from"
+    },
+    {
+      "aPortId": "main.fixture-2.downstream.to",
+      "bPortId": "wye.fixture-3.run-in"
+    },
+    {
+      "aPortId": "wye.fixture-3.run-out",
+      "bPortId": "main.fixture-3.downstream.from"
+    },
+    {
+      "aPortId": "main.fixture-3.downstream.to",
+      "bPortId": "main.terminal"
+    },
+    {
+      "aPortId": "takeoff.fixture-1.vent",
+      "bPortId": "dry-rise.fixture-1.from"
+    },
+    {
+      "aPortId": "dry-rise.fixture-1.to",
+      "bPortId": "air-end.fixture-1.rise"
+    },
+    {
+      "aPortId": "takeoff.fixture-3.vent",
+      "bPortId": "dry-rise.fixture-3.from"
+    },
+    {
+      "aPortId": "dry-rise.fixture-3.to",
+      "bPortId": "air-end.fixture-3.rise"
+    },
+    {
+      "aPortId": "air-end.fixture-3.header",
+      "bPortId": "air-header.1.from"
+    },
+    {
+      "aPortId": "air-header.1.to",
+      "bPortId": "air-tee.stack.run-in"
+    },
+    {
+      "aPortId": "air-tee.stack.run-out",
+      "bPortId": "air-header.2.from"
+    },
+    {
+      "aPortId": "air-header.2.to",
+      "bPortId": "air-end.fixture-1.header"
+    },
+    {
+      "aPortId": "air-tee.stack.branch",
+      "bPortId": "air-stack-lead.from"
+    },
+    {
+      "aPortId": "air-stack-lead.to",
+      "bPortId": "air-stack-offset.in"
+    },
+    {
+      "aPortId": "air-stack-offset.out",
+      "bPortId": "air-stack-jog.from"
+    },
+    {
+      "aPortId": "air-stack-jog.to",
+      "bPortId": "air-stack-elbow.in"
+    },
+    {
+      "aPortId": "air-stack-elbow.out",
+      "bPortId": "air-stack-rise.from"
+    },
+    {
+      "aPortId": "air-stack-rise.to",
+      "bPortId": "stack.terminal"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "fixture-1",
+      "type": "lavatory",
+      "kind": "lavatory",
+      "drainPortId": "fixture-1.outlet",
+      "airPortId": "takeoff.fixture-1.vent",
+      "ventMode": "dry",
+      "floodRimElevationIn": 31,
+      "flexIn": 3,
+      "originalDrainPoint": {
+        "x": 64,
+        "y": 24,
+        "z": 1.75
+      }
+    },
+    {
+      "id": "fixture-4",
+      "type": "shower",
+      "kind": "shower",
+      "drainPortId": "fixture-4.outlet",
+      "airPortId": "wye.fixture-1.run-in",
+      "ventMode": "wet",
+      "floodRimElevationIn": 6,
+      "flexIn": 0
+    },
+    {
+      "id": "fixture-2",
+      "type": "water-closet",
+      "kind": "water-closet",
+      "drainPortId": "fixture-2.outlet",
+      "airPortId": "wye.fixture-4.run-in",
+      "ventMode": "wet",
+      "floodRimElevationIn": 15,
+      "flexIn": 0
+    },
+    {
+      "id": "fixture-3",
+      "type": "clothes-washer",
+      "kind": "clothes-washer",
+      "drainPortId": "fixture-3.outlet",
+      "airPortId": "takeoff.fixture-3.vent",
+      "ventMode": "dry",
+      "floodRimElevationIn": 42,
+      "flexIn": 0
+    }
+  ],
+  "modifications": [
+    {
+      "id": "move-outlet:fixture-1",
+      "kind": "move-outlet",
+      "tier": 1,
+      "amountIn": 2.9375,
+      "cost": 450,
+      "fixtureId": "fixture-1",
+      "from": {
+        "x": 64,
+        "y": 24,
+        "z": 1.75
+      },
+      "to": {
+        "x": 61.0625,
+        "y": 24,
+        "z": 1.75
+      }
+    },
+    {
+      "id": "mod:subfloor-bore:subfloor:drop.fixture-1",
+      "kind": "subfloor-bore",
+      "tier": 1,
+      "amountIn": 2.5,
+      "cost": 16,
+      "memberId": "subfloor",
+      "openingId": "subfloor-bore:subfloor:drop.fixture-1"
+    },
+    {
+      "id": "mod:plate-bore:plate-bottom:drop.fixture-1",
+      "kind": "plate-bore",
+      "tier": 1,
+      "amountIn": 2.5,
+      "cost": 16,
+      "memberId": "plate-bottom",
+      "openingId": "plate-bore:plate-bottom:drop.fixture-1"
+    },
+    {
+      "id": "mod:moved:hole-3:arm.fixture-4.3",
+      "kind": "move-hole",
+      "tier": 1,
+      "amountIn": 10.758634097635047,
+      "cost": 774.6216550297235,
+      "memberId": "joist-5",
+      "openingId": "moved:hole-3:arm.fixture-4.3",
+      "replacesOpeningId": "hole-3",
+      "from": {
+        "x": 75,
+        "y": -5.25,
+        "z": 30
+      },
+      "to": {
+        "x": 75,
+        "y": -4.819061899113658,
+        "z": 40.75
+      }
+    },
+    {
+      "id": "mod:moved:hole-2:arm.fixture-4.3",
+      "kind": "move-hole",
+      "tier": 1,
+      "amountIn": 10.777133701739263,
+      "cost": 775.9536265252269,
+      "memberId": "joist-6",
+      "openingId": "moved:hole-2:arm.fixture-4.3",
+      "replacesOpeningId": "hole-2",
+      "from": {
+        "x": 91,
+        "y": -5.25,
+        "z": 30
+      },
+      "to": {
+        "x": 91,
+        "y": -4.485728565780325,
+        "z": 40.75
+      }
+    },
+    {
+      "id": "mod:moved:hole-4:shared.fixture-4.1",
+      "kind": "move-hole",
+      "tier": 1,
+      "amountIn": 10.750443092758973,
+      "cost": 774.031902678646,
+      "memberId": "joist-4",
+      "openingId": "moved:hole-4:shared.fixture-4.1",
+      "replacesOpeningId": "hole-4",
+      "from": {
+        "x": 59,
+        "y": -5.25,
+        "z": 30
+      },
+      "to": {
+        "x": 59,
+        "y": -5.152395232446992,
+        "z": 40.75
+      }
+    },
+    {
+      "id": "mod:subfloor-bore:subfloor:drop.fixture-3",
+      "kind": "subfloor-bore",
+      "tier": 1,
+      "amountIn": 2.5,
+      "cost": 16,
+      "memberId": "subfloor",
+      "openingId": "subfloor-bore:subfloor:drop.fixture-3"
+    },
+    {
+      "id": "mod:plate-bore:plate-bottom:drop.fixture-3",
+      "kind": "plate-bore",
+      "tier": 1,
+      "amountIn": 2.5,
+      "cost": 16,
+      "memberId": "plate-bottom",
+      "openingId": "plate-bore:plate-bottom:drop.fixture-3"
+    },
+    {
+      "id": "mod:stud-bore:stud-4:air-header.1",
+      "kind": "stud-bore",
+      "tier": 1,
+      "amountIn": 2,
+      "cost": 16,
+      "memberId": "stud-4",
+      "openingId": "stud-bore:stud-4:air-header.1"
+    },
+    {
+      "id": "mod:stud-sister-bore:stud-5:positive:wall-run.fixture-1",
+      "kind": "stud-sister",
+      "tier": 1,
+      "amountIn": 1.5,
+      "cost": 16,
+      "memberId": "stud-5",
+      "sisterSide": 1,
+      "openingId": "stud-sister-bore:stud-5:positive:wall-run.fixture-1",
+      "openingIds": [
+        "stud-sister-bore:stud-5:positive:wall-run.fixture-1",
+        "stud-sister-bore:stud-5:positive:wall-run.fixture-1:sister"
+      ]
+    },
+    {
+      "id": "mod:stud-sister-bore:stud-3:positive:wall-run.fixture-3",
+      "kind": "stud-sister",
+      "tier": 1,
+      "amountIn": 1.5,
+      "cost": 32,
+      "memberId": "stud-3",
+      "sisterSide": 1,
+      "openingId": "stud-sister-bore:stud-3:positive:wall-run.fixture-3",
+      "openingIds": [
+        "stud-sister-bore:stud-3:positive:wall-run.fixture-3",
+        "stud-sister-bore:stud-3:positive:wall-run.fixture-3:sister",
+        "stud-bore:stud-3:air-header.1",
+        "stud-bore:stud-3:air-header.1:sister"
+      ]
+    }
+  ],
+  "terminals": {
+    "drainPortId": "main.terminal",
+    "airPortId": "stack.terminal",
+    "upstreamDrainPortId": "main.source"
+  },
+  "proposedOpenings": [
+    {
+      "id": "stud-sister-bore:stud-5:positive:wall-run.fixture-1",
+      "memberId": "stud-5",
+      "memberKind": "stud",
+      "memberIndex": 5,
+      "center": {
+        "x": 64,
+        "y": 23.938802083333332,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "stud-sister-bore:stud-5:positive:wall-run.fixture-1:sister",
+      "memberId": "stud-5:sister:positive",
+      "memberKind": "stud",
+      "memberIndex": 5,
+      "center": {
+        "x": 65.5,
+        "y": 23.907552083333332,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "subfloor-bore:subfloor:drop.fixture-1",
+      "memberId": "subfloor",
+      "memberKind": "subfloor",
+      "memberIndex": 0,
+      "center": {
+        "x": 72.5625,
+        "y": -0.375,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "y",
+      "status": "proposed"
+    },
+    {
+      "id": "plate-bore:plate-bottom:drop.fixture-1",
+      "memberId": "plate-bottom",
+      "memberKind": "plate",
+      "memberIndex": 0,
+      "center": {
+        "x": 72.5625,
+        "y": 0.75,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "y",
+      "status": "proposed"
+    },
+    {
+      "id": "moved:hole-3:arm.fixture-4.3",
+      "memberId": "joist-5",
+      "memberKind": "joist",
+      "memberIndex": 5,
+      "center": {
+        "x": 75,
+        "y": -4.819061899113658,
+        "z": 40.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "moved:hole-2:arm.fixture-4.3",
+      "memberId": "joist-6",
+      "memberKind": "joist",
+      "memberIndex": 6,
+      "center": {
+        "x": 91,
+        "y": -4.485728565780325,
+        "z": 40.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "moved:hole-4:shared.fixture-4.1",
+      "memberId": "joist-4",
+      "memberKind": "joist",
+      "memberIndex": 4,
+      "center": {
+        "x": 59,
+        "y": -5.152395232446992,
+        "z": 40.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "stud-sister-bore:stud-3:positive:wall-run.fixture-3",
+      "memberId": "stud-3",
+      "memberKind": "stud",
+      "memberIndex": 3,
+      "center": {
+        "x": 32,
+        "y": 23.833333333333332,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "stud-sister-bore:stud-3:positive:wall-run.fixture-3:sister",
+      "memberId": "stud-3:sister:positive",
+      "memberKind": "stud",
+      "memberIndex": 3,
+      "center": {
+        "x": 33.5,
+        "y": 23.802083333333332,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "subfloor-bore:subfloor:drop.fixture-3",
+      "memberId": "subfloor",
+      "memberKind": "subfloor",
+      "memberIndex": 0,
+      "center": {
+        "x": 45.75,
+        "y": -0.375,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "y",
+      "status": "proposed"
+    },
+    {
+      "id": "plate-bore:plate-bottom:drop.fixture-3",
+      "memberId": "plate-bottom",
+      "memberKind": "plate",
+      "memberIndex": 0,
+      "center": {
+        "x": 45.75,
+        "y": 0.75,
+        "z": 1.75
+      },
+      "diameterIn": 2.5,
+      "axis": "y",
+      "status": "proposed"
+    },
+    {
+      "id": "stud-bore:stud-3:air-header.1",
+      "memberId": "stud-3",
+      "memberKind": "stud",
+      "memberIndex": 3,
+      "center": {
+        "x": 32,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "diameterIn": 2,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "stud-bore:stud-4:air-header.1",
+      "memberId": "stud-4",
+      "memberKind": "stud",
+      "memberIndex": 4,
+      "center": {
+        "x": 48,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "diameterIn": 2,
+      "axis": "x",
+      "status": "proposed"
+    },
+    {
+      "id": "stud-bore:stud-3:air-header.1:sister",
+      "memberId": "stud-3:sister:positive",
+      "memberKind": "stud",
+      "memberIndex": 3,
+      "center": {
+        "x": 33.5,
+        "y": 42.25,
+        "z": 1.75
+      },
+      "diameterIn": 2,
+      "axis": "x",
+      "status": "proposed"
+    }
+  ]
+}

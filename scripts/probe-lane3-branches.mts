@@ -3,6 +3,7 @@
 // Append --stop-after=5000 for a reproducible prefix. This interrupts the observer
 // without changing search budgets and never reports a terminal search status.
 // --default --save-route=path.json writes the selected network for check-lane3-network.mts.
+import { toSavedRoute } from "../src/lane3/saved-route";
 import { writeFileSync } from "node:fs";
 import bathroom from "../tests/fixtures/thomas-bathroom-2026-12-08.json";
 import type { JobInput } from "../src/job";
@@ -89,7 +90,7 @@ if (process.argv.includes("--default")) {
     } });
     const save = process.argv.find((arg) => arg.startsWith("--save-route="))?.slice("--save-route=".length);
     if (save && result.status === "feasible") {
-      writeFileSync(save, JSON.stringify(result.route, null, 2) + "\n", { flag: "wx" });
+      writeFileSync(save, JSON.stringify(toSavedRoute(result), null, 2) + "\n", { flag: "wx" });
     }
     const selected = result.status === "feasible" ? { topology: result.topologyId, tier: result.searchTier,
       status: checkPortNetwork(result.route, site).status, estimatedCost: result.estimatedCost,
