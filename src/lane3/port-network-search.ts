@@ -1,5 +1,6 @@
+import { ventSizes } from "./vent-sizing";
 import { stationFits, mainPoint, stationDimensions, stationWindows, type StationWindow } from "./main-stations";
-import { auditFittingSpace, insideWall, wyeRow } from "./fitting-space";
+import { auditFittingSpace, insideWall, ventBendFace, ventTeeFace, wyeRow } from "./fitting-space";
 import { searchBoundedRanges, type BoundedSearchResult, type RangeBox, type SearchDimension, type SearchTopology } from "./bounded-search";
 import { BASE_WEIGHTS, type CostWeights } from "../cost";
 import { dfuFor } from "../rules";
@@ -196,8 +197,8 @@ export function shiftedWallTakeoff(input: PortNetworkSearchInput, outlet: PortPo
   const blocked = (point: PortPoint) => (input.site?.members ?? []).some((member) => member.kind === "stud" &&
     point[wallPerp] >= member.box.min[wallPerp] - clearanceIn - EPS &&
     point[wallPerp] <= member.box.max[wallPerp] + clearanceIn + EPS &&
-    point[wallAlong] >= member.box.min[wallAlong] - clearanceIn - EPS &&
-    point[wallAlong] <= member.box.max[wallAlong] + clearanceIn + EPS);
+    point[wallAlong] > member.box.min[wallAlong] - clearanceIn + EPS &&
+    point[wallAlong] < member.box.max[wallAlong] + clearanceIn - EPS);
   if (!blocked(outletWorld)) return undefined;
   // If the outlet begins in a stud, leave room on the outgoing side for
   // the full sister and fitting before the dry rise. The proposal must
@@ -642,14 +643,14 @@ function joistSpaceVentVariants(network: PortNetwork, input: PortNetworkSearchIn
   const variants: PortNetwork[] = [];
   for (const fixture of network.fixtures) {
     if (fixture.ventMode !== "dry") continue;
-    const fixtureInput = input.fixtures.find((candidate) => candidate.id === fixture.id);
-    const ventSizeIn = fixtureInput?.ventSizeIn ?? 1.5;
+    const oldRise = network.pipes.find((pipe) => pipe.id === `dry-rise.${fixture.id}` && pipe.service === "dry-vent");
+    if (!oldRise) continue;
+    const ventSizeIn = oldRise.sizeIn;
     const clearance = (site.pipeClearanceIn ?? 0) + (PIPE_OD[ventSizeIn as keyof typeof PIPE_OD] ?? ventSizeIn) / 2;
     const bayFor = (point: PortPoint) => layout.bays.find((bay) =>
       point[layout.spacing] >= bay.min + clearance - EPS && point[layout.spacing] <= bay.max - clearance + EPS);
-    const oldRise = network.pipes.find((pipe) => pipe.id === `dry-rise.${fixture.id}` && pipe.service === "dry-vent");
     const takeoff = network.ports.find((port) => port.id === fixture.airPortId);
-    if (!oldRise || !takeoff || !bayFor(takeoff.point)) continue;
+    if (!takeoff || !bayFor(takeoff.point)) continue;
     const oldFrom = network.ports.find((port) => port.id === oldRise.fromPortId);
     const oldTo = network.ports.find((port) => port.id === oldRise.toPortId);
     if (!oldFrom || !oldTo) continue;
@@ -2122,6 +2123,9 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
     return null;
   };
 
+  const vents = ventSizes(fixtures, topology);
+  if (!vents) return null;
+  const { stack: stackSize, rises: dryVentSize } = vents;
   const wyePorts = new Map<string, { runIn: NetworkPort; runOut: NetworkPort; branch: NetworkPort }>();
   const wyeInletElbows = new Map<string, { inlet: NetworkPort; outlet: NetworkPort }>();
   for (let fixtureIndex = 0; fixtureIndex < topology.junctionOrder.length; fixtureIndex++) {
@@ -2177,7 +2181,7 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
     const joistSpaceTakeoff = options?.joistSpaceTakeoffFixtureId === id;
     const takeoffShift = wallOutletDrop && mode === "dry" && wallDropTop && !joistSpaceTakeoff
       ? shiftedWallTakeoff(input, fixture.drainOutlet, wallDropTop,
-        (PIPE_OD[1.5] ?? 1.5) / 2 + (input.site?.pipeClearanceIn ?? 0), fixtureSize) : undefined;
+        PIPE_OD[dryVentSize.get(id)!] / 2 + (input.site?.pipeClearanceIn ?? 0), fixtureSize) : undefined;
     let wallOutletTakeoff: { drainIn: NetworkPort; drainOut: NetworkPort; vent: NetworkPort } | undefined;
     if (wallOutletDrop && mode === "dry" && !takeoffShift && !joistSpaceTakeoff) {
       const takeoffId = `takeoff.${id}`;
@@ -2298,7 +2302,7 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
         // Split a real drain leg. Its axis can differ from the final wye approach.
         const isFloorDrop = fixture.outlet === "floor" && branchStart.y < fixture.drainOutlet.y - EPS;
         const drainOd = PIPE_OD[fixtureSize as keyof typeof PIPE_OD] ?? fixtureSize;
-        const ventSize = fixture.ventSizeIn ?? 1.5;
+        const ventSize = dryVentSize.get(id) ?? 1.5;
         const ventOd = PIPE_OD[ventSize as keyof typeof PIPE_OD] ?? ventSize;
         const clearance = (drainOd + ventOd + Math.max(drainOd, ventOd)) / 2 + (input.site?.pipeClearanceIn ?? 0);
         const transverse = shared?.floor === id ? wyePorts.get(shared.wall) : undefined;
@@ -2428,8 +2432,7 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
     }
   }
 
-    const dryIds = topology.junctionOrder.filter((id) => topology.ventModes[id] === "dry");
-    const dryVentSize = new Map(dryIds.map((id) => [id, input.fixtures.find((fixture) => fixture.id === id)?.ventSizeIn ?? 1.5]));
+  const dryIds = [...dryVentSize.keys()];
   if (dryIds.length) {
     const takeoffList = dryIds.map((id) => ports.find((port) => port.id === `takeoff.${id}.vent`));
     if (takeoffList.some((port) => !port)) return null;
@@ -2438,7 +2441,7 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
       .filter((member) => member.kind === "plate" && member.id.startsWith("plate-top-") &&
         Number.isFinite(member.box.min.y))
       .map((member) => member.box.min.y), Number.POSITIVE_INFINITY);
-    const highestCavityHeader = topPlateBottom - (PIPE_OD[1.5] ?? 1.5) / 2 -
+    const highestCavityHeader = topPlateBottom - PIPE_OD[stackSize] / 2 -
       (input.site?.pipeClearanceIn ?? 0);
     const headerY = Math.max(
       ...input.fixtures.map((fixture) => fixture.floodRimElevationIn + FINAL_STEP_IN),
@@ -2484,8 +2487,59 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
       ].sort((left, right) => left.point[along] - right.point[along]);
       if (nodes.some((node, index) => index > 0 && node.point[along] - nodes[index - 1].point[along] <= 0.5)) return "skip";
       if (shared?.collector && dryIds.some(id =>
-        !insideWall(toWorldPoint(takeoffs.get(id)!.point, input.frame), PIPE_OD[1.5] / 2, site))) return "fail";
-      const offsetStack = shared?.collector && Math.abs(stackPoint[perp] - center) > 0.3;
+        !insideWall(toWorldPoint(takeoffs.get(id)!.point, input.frame), PIPE_OD[dryVentSize.get(id)!] / 2, site))) return "fail";
+      // When a header end would put an elbow hub inside a stud, move
+      // only the upper rise away from it using two 22.5 degree bends.
+      const riseOffsets = new Map<string, PortPoint[]>();
+      if (shared?.collector) for (const end of [nodes[0], nodes.at(-1)!]) {
+        if (end.kind !== "fixture") continue;
+        const bottom = takeoffs.get(end.id)!.point;
+        if (Math.abs(bottom[perp] - center) > EPS) continue;
+        const size = dryVentSize.get(end.id)!;
+        const material = input.material ?? "ABS";
+        const ell = ventBendFace("vent-ell", size, material);
+        const bend = ventBendFace("sixteenth-bend", size, material);
+        if (!ell || !bend) continue;
+        const away = end === nodes[0] ? -1 : 1;
+        const angle = Math.PI / 8;
+        for (const member of site.members) {
+          if (member.kind !== "stud") continue;
+          const box = localMemberBox(member.box);
+          if (center < box.min[perp] || center > box.max[perp] || headerY < box.min.y || headerY > box.max.y) continue;
+          const space = away * (bottom[along] - (away > 0 ? box.max[along] : box.min[along]));
+          if (space <= EPS || space >= ell + site.pipeClearanceIn - EPS) continue;
+          const run = Math.max(ell + site.pipeClearanceIn - space, (2 * bend + FINAL_STEP_IN) * Math.sin(angle));
+          const rise = run / Math.tan(angle);
+          const lead = (headerY - bottom.y - rise) / 2;
+          if (lead < ell + bend) continue;
+          end.point[along] = bottom[along] + away * run;
+          riseOffsets.set(end.id, [bottom, { ...bottom, y: bottom.y + lead },
+            { ...end.point, y: headerY - lead }, end.point]);
+          break;
+        }
+      }
+      const stackIndex = nodes.findIndex(node => node.kind === "stack");
+      const stackNode = nodes[stackIndex];
+      if (shared?.collector && stackIndex > 0 && stackIndex < nodes.length - 1) {
+        // Keep both header hubs out of the adjacent studs. Only the tee
+        // slides along the wall. The existing plate openings stay fixed.
+        const face = (i: number) => ventTeeFace(stackSize, vents.header(nodes, i), "run", input.material ?? "ABS");
+        const left = face(stackIndex - 1), right = face(stackIndex);
+        if (!left || !right) return "fail";
+        let min = nodes[stackIndex - 1].point[along] + left;
+        let max = nodes[stackIndex + 1].point[along] - right;
+        for (const member of site.members) {
+          if (member.kind !== "stud") continue;
+          const box = localMemberBox(member.box);
+          if (center < box.min[perp] || center > box.max[perp] || headerY < box.min.y || headerY > box.max.y) continue;
+          if (box.max[along] <= stackPoint[along]) min = Math.max(min, box.max[along] + left + site.pipeClearanceIn);
+          if (box.min[along] >= stackPoint[along]) max = Math.min(max, box.min[along] - right - site.pipeClearanceIn);
+        }
+        if (max < min) return "fail";
+        stackNode.point[along] = Math.max(min, Math.min(max, stackPoint[along]));
+      }
+      const offset = horizontalDistance(stackNode.point, stackPoint);
+      const offsetStack = shared?.collector && offset > 0.3;
       const stackLeavesVertically = offsetStack || Math.abs(stackPoint[perp] - center) <= 0.3;
       const stackBranchAxis = stackLeavesVertically
         ? { x: 0, y: 1, z: 0 }
@@ -2497,7 +2551,8 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
         const node = nodes[index];
         const endDirection = index === 0 ? forward : opposite(forward);
         const fixtureTakeoff = node.kind === "fixture" ? takeoffs.get(node.id) : undefined;
-        const fixtureRiseDirection = fixtureTakeoff ? unit(vector(fixtureTakeoff.point, node.point)) : undefined;
+        const fixtureRiseDirection = fixtureTakeoff
+          ? unit(vector(riseOffsets.get(node.id)?.at(-2) ?? fixtureTakeoff.point, node.point)) : undefined;
         if (index === 0 || index === nodes.length - 1) {
           const fittingId = `air-end.${node.id}`;
           const vertical = node.kind === "stack" ? stackBranchAxis
@@ -2525,6 +2580,13 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
         }
       }
       for (const id of dryIds) {
+        const offsetPoints = riseOffsets.get(id);
+        if (offsetPoints) {
+          const end = layBranch(`dry-rise.${id}`, takeoffs.get(id)!, offsetPoints, "dry-vent", dryVentSize.get(id)!);
+          if (!end) return "fail";
+          connect(end, junction.get(id)!.inlet!);
+          continue;
+        }
         const top = { ...takeoffs.get(id)!.point, y: headerY, [perp]: center };
         const riseDirection = unit(vector(takeoffs.get(id)!.point, top));
         // The header endpoint can be displaced across the cavity. The vent
@@ -2540,38 +2602,49 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
       for (let index = 0; index + 1 < nodes.length; index++) {
         const left = junction.get(nodes[index].id)!;
         const right = junction.get(nodes[index + 1].id)!;
-        const header = addPipe(`air-header.${index + 1}`, nodes[index].point, nodes[index + 1].point, "dry-vent", 1.5);
+        const header = addPipe(`air-header.${index + 1}`, nodes[index].point, nodes[index + 1].point, "dry-vent", vents.header(nodes, index));
         if (!header) return "fail";
         connect(left.runOut ?? left.outlet!, header.fromPort);
         connect(header.toPort, right.runIn ?? right.inlet!);
       }
-      const stackNode = nodes.find((node) => node.kind === "stack")!;
       const stackJunction = junction.get("stack")!;
       let riseFrom = stackNode.point;
       let riseFromPort = stackJunction.branch ?? stackJunction.inlet!;
-      if (Math.abs(stackPoint[perp] - center) > 0.3) {
+      if (offset > 0.3) {
+        let jogRise = 0;
         if (offsetStack) {
-          // Rise off the tee before a pair of 45s. A short perpendicular
-          // jog inside a shallow cavity can leave the two hubs overlapping.
-          const bend = sizeRow("eighth-bend", "1.5", input.material ?? "ABS")?.centerToEnd;
-          const tee = sizeRow("san-tee", "1.5", input.material ?? "ABS")?.branch;
-          if (!bend || !tee || Math.SQRT2 * Math.abs(stackPoint[perp] - center) < 2 * bend) return "fail";
-          riseFrom = { ...riseFrom, y: headerY + tee + bend + FINAL_STEP_IN };
-          const lead = addPipe("air-stack-lead", stackNode.point, riseFrom, "dry-vent", 1.5);
+          // Try the compact 45 pair first. For a shallow offset the hubs
+          // may overlap. A 22.5 pair trades more rise for a longer jog.
+          const material = input.material ?? "ABS";
+          const tee = stackIndex > 0 && stackIndex < nodes.length - 1
+            ? ventTeeFace(stackSize, stackSize, "branch", material) : ventBendFace("vent-ell", stackSize, material);
+          if (!tee) return "fail";
+          for (const [part, angle] of [["eighth-bend", Math.PI / 4], ["sixteenth-bend", Math.PI / 8]] as const) {
+            const bend = ventBendFace(part, stackSize, material);
+            if (!bend || offset / Math.sin(angle) + EPS < 2 * bend) continue;
+            const leadY = headerY + tee + bend + FINAL_STEP_IN;
+            const rise = offset / Math.tan(angle);
+            if (leadY + rise + bend >= Math.min(stackPoint.y, topPlateBottom)) continue;
+            riseFrom = { ...riseFrom, y: leadY };
+            jogRise = rise;
+            break;
+          }
+          if (!jogRise) return "fail";
+          const lead = addPipe("air-stack-lead", stackNode.point, riseFrom, "dry-vent", stackSize);
           if (!lead) return "fail";
           connect(riseFromPort, lead.fromPort);
           const id = "air-stack-offset";
           const inlet = put(pointPort(id + ".in", id, "in", riseFrom, { x: 0, y: -1, z: 0 }));
           riseFromPort = put(pointPort(id + ".out", id, "out", riseFrom,
-            { x: 0, y: 1, z: 0, [perp]: Math.sign(stackPoint[perp] - center) }));
+            { x: stackPoint.x - riseFrom.x, y: jogRise, z: stackPoint.z - riseFrom.z }));
           fittings.push({ id, type: "elbow", ports: [
             { portId: inlet.id, role: "in" }, { portId: riseFromPort.id, role: "out" },
           ] });
           connect(lead.toPort, inlet);
         }
-        const jogPoint = { ...stackPoint, y: riseFrom.y + (offsetStack ? Math.abs(stackPoint[perp] - center) : 0) };
+        const jogPoint = { ...stackPoint, y: riseFrom.y + jogRise };
         if (jogPoint.y >= stackPoint.y) return "fail";
-        const jog = addPipe("air-stack-jog", riseFrom, jogPoint, "dry-vent", 1.5);
+        const jog = addPipe("air-stack-jog", riseFrom, jogPoint, "dry-vent", stackSize);
         if (!jog) return "fail";
         connect(riseFromPort, jog.fromPort);
         const elbowId = "air-stack-elbow";
@@ -2585,7 +2658,7 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
         riseFromPort = elbowOut;
       }
       const stackTerminal = put(pointPort("stack.terminal", "stack-terminal", "air", stackPoint, { x: 0, y: -1, z: 0 }));
-      const rise = addPipe("air-stack-rise", riseFrom, stackPoint, "dry-vent", 1.5);
+      const rise = addPipe("air-stack-rise", riseFrom, stackPoint, "dry-vent", stackSize);
       if (!rise) return "fail";
       connect(riseFromPort, rise.fromPort);
       connect(rise.toPort, stackTerminal);
@@ -2725,12 +2798,12 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
     const stackTerminal = put(pointPort("stack.terminal", "stack-terminal", "air", input.ventStackTerminal, terminalAxis));
     if (!samePoint(input.ventStackTerminal, stackNode.point)) {
       if (input.ventStackTerminal.y < headerY) {
-        const rise = addPipe("air-stack-rise", input.ventStackTerminal, stackNode.point, "dry-vent", 1.5);
+        const rise = addPipe("air-stack-rise", input.ventStackTerminal, stackNode.point, "dry-vent", stackSize);
         if (!rise) return null;
         connect(stackTerminal, rise.fromPort);
         connect(rise.toPort, stackJunction.branch ?? stackJunction.inlet!);
       } else {
-        const rise = addPipe("air-stack-rise", stackNode.point, input.ventStackTerminal, "dry-vent", 1.5);
+        const rise = addPipe("air-stack-rise", stackNode.point, input.ventStackTerminal, "dry-vent", stackSize);
         if (!rise) return null;
         connect(stackJunction.branch ?? stackJunction.inlet!, rise.fromPort);
         connect(rise.toPort, stackTerminal);
@@ -2742,7 +2815,7 @@ function assembleCandidate(input: PortNetworkSearchInput, topology: CandidateDat
     for (let index = 0; index + 1 < nodes.length; index++) {
       const left = junctionPorts.get(nodes[index].id)!;
       const right = junctionPorts.get(nodes[index + 1].id)!;
-      const header = addPipe(`air-header.${index + 1}`, nodes[index].point, nodes[index + 1].point, "dry-vent", 1.5);
+      const header = addPipe(`air-header.${index + 1}`, nodes[index].point, nodes[index + 1].point, "dry-vent", vents.header(nodes, index));
       if (!header) return null;
       connect(left.runOut ?? left.outlet!, header.fromPort);
       connect(header.toPort, right.runIn ?? right.outlet!);
@@ -4150,9 +4223,15 @@ function vanityShiftInputs(input: PortNetworkSearchInput): PortNetworkSearchInpu
       point[wallAlong] <= member.box.max[wallAlong] + radius + EPS);
     if (!crossingStuds.length) continue;
     const deltas = new Set<number>();
+    // Keep the header elbow hub outside the bore as well as clearing the drain.
+    const ell = ventBendFace("vent-ell", fixture.ventSizeIn ?? 1.5, input.material ?? "ABS");
+    const reserve = Math.max(radius, (ell ?? 0) + site.pipeClearanceIn);
     for (const stud of crossingStuds) {
-      deltas.add(stud.box.min[wallAlong] - radius - point[wallAlong]);
-      deltas.add(stud.box.max[wallAlong] + radius - point[wallAlong]);
+      for (const side of [-1, 1]) {
+        const edge = side < 0 ? stud.box.min[wallAlong] : stud.box.max[wallAlong];
+        const shift = edge + side * reserve - point[wallAlong];
+        deltas.add(Math.abs(shift) <= fixture.flexIn + EPS ? shift : edge + side * radius - point[wallAlong]);
+      }
     }
     const candidates = [...deltas].filter((delta) => Math.abs(delta) > EPS && Math.abs(delta) <= fixture.flexIn! + EPS)
       .map((delta) => ({ delta, along: point[wallAlong] + delta }))

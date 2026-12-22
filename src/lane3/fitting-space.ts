@@ -10,6 +10,25 @@ export function wyeRow(run: number, branch: number, material: Material = "ABS") 
     : sizeRow("wye-reducing", `${run}x${branch}`, material);
 }
 
+// Charlotte DC-DWV pp.32–35 dimension the vent bends to the socket
+// shoulder. Include insertion depth once to reserve the outside face.
+export function ventBendFace(part: string, size: number, material: Material) {
+  const stop = sizeRow(part, String(size), material)?.centerToEnd;
+  return stop === undefined ? undefined : stop + socketDepth(size as Nominal, material);
+}
+
+/** Part 400, p.36. A is the branch stop and longer run leg. B spans
+ * both run stops. Reserve the larger leg on both sides and account for
+ * any flush bushing (107, p.18). Confirm the selected fitting in field. */
+export function ventTeeFace(body: number, pipe: number, leg: "run" | "branch", material: Material) {
+  const row = sizeRow("san-tee", String(body), material);
+  if (!row?.run || !row.branch) return undefined;
+  const stop = leg === "branch" ? row.branch : Math.max(row.branch, row.run - row.branch);
+  const extra = pipe < body ? sizeRow("bushing", `${body}x${pipe}`, material)?.letters?.c : 0;
+  if (extra === undefined) return undefined;
+  return stop + Math.max(socketDepth(body as Nominal, material), extra + socketDepth(pipe as Nominal, material));
+}
+
 export function insideWall(point: PortPoint, radius: number, site: Lane3Site) {
   return site.members.some(m => m.kind === "plate" && m.id === "plate-bottom" &&
     (["x", "z"] as const).every(k => point[k] >= m.box.min[k] + radius - EPS &&
@@ -92,7 +111,8 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
         : vertical(b.axis) ? "quarter-bend" : vertical(a.axis) ? "long-sweep" : undefined : undefined;
       turns.push({ id, degrees, nominalDegrees, part });
       if (!part) blockers.push(`${id} has no matching catalog bend`);
-      else for (const end of ends) faces.set(end.portId, sizeRow(part, String(size), material)?.centerToEnd);
+      else for (const end of ends) faces.set(end.portId, air
+        ? ventBendFace(part, size, material) : sizeRow(part, String(size), material)?.centerToEnd);
     } else if (type === "p-trap") {
       const trap = catalogTrap(size as Nominal, material);
       if (!trap || Math.abs(at("out")!.axis.y) > 1 / 48 + EPS) {
@@ -111,6 +131,17 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
       if (!run || !side) continue;
       if (type === "wye") wyes.push({ id, point: ports.get(downstream.portId)!.point,
         onMain: !!downstream.pipe?.id.startsWith("main."), ...wyeOrientation(downstream.axis, branch.axis) });
+      // An air tee may combine smaller headers into a larger stack.
+      // Reserve the large tee body and a flush bushing on each smaller
+      // inlet. A reducing sanitary tee has the opposite size arrangement.
+      if (type === "tee") {
+        const body = Math.max(...ends.map(end => end.pipe?.sizeIn ?? 0));
+        for (const end of ends) {
+          if (end.pipe) faces.set(end.portId, ventTeeFace(body, end.pipe.sizeIn, end === branch ? "branch" : "run", material));
+        }
+        if (ends.some(end => end.pipe && end.pipe.sizeIn !== body)) review.push(`${id} reserves a ${body} in tee and flush bushing envelopes pending vent fitting selection`);
+        continue;
+      }
       const row = type === "wye" ? wyeRow(run, side, material)
         : run === side ? sizeRow("san-tee", String(run), material)
         : sizeRow("san-tee-reducing", `${run}x${side}`, material);
@@ -139,7 +170,10 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
     const from = mate.get(pipe.fromPortId)!, to = mate.get(pipe.toPortId)!;
     const fromFaceIn = faces.has(from) ? faces.get(from) : 0;
     const toFaceIn = faces.has(to) ? faces.get(to) : 0;
-    const piece = { pipeId: pipe.id, lengthIn, fromFaceIn, toFaceIn };
+    // "wet-vent" is the checker graph tag for a drain that also carries air.
+    const piece = { pipeId: pipe.id, sizeIn: pipe.sizeIn, lengthIn, fromFaceIn, toFaceIn,
+      service: pipe.drainFlow ? "drain" : pipe.service,
+      supplementalVent: pipe.service === "wet-vent" || !!network.supplementalVentPipeIds?.includes(pipe.id) };
     if (fromFaceIn === undefined || toFaceIn === undefined || !sizeRow("coupling", String(size), material)) {
       review.push(`${pipe.id} has incomplete fitting dimensions`);
       return { ...piece, gapIn: null, cutIn: null, difficulty: fitDifficulty(null) };
