@@ -1,6 +1,55 @@
 # Main wye ranges and fit review
 
-## Fixed-main interval pruning
+## Framed-floor and branch reach bounds
+
+**Hold merge. Yellow Tier 1, local and unresolved.** The wider search reduced pending work by 92.67% and retained the [same four-fixture route](shared-drain-route.json) byte for byte. Its score remains 3141.80500. The WC wye is at z = 78.875″ and the washer at z = 85.75″. The tightest known gap is 0.17945″ at the lavatory return. Reloading independently returned `needs_review`, 0 violations, 0 unsupported rules, 11 wet-vent eligibility findings and 14 modification warnings. The six shared 2″ pipes still save as drains with `supplementalVent: true`.
+
+| Measured default, three vanity positions | 925e65e | Wider search |
+| --- | ---: | ---: |
+| Coarse combinations excluded before visits | 0 | 346,039,338 |
+| coarseBoxes | 381 | 108 |
+| rangesPruned during visits | 852 | 33 |
+| stationIntervalsPruned | 2,904 | 2,892 |
+| stationPointsPruned | 15,161,442 | 15,164,316 |
+| refinedBoxes | 14,178 | 19,941 |
+| coupledBoxes | 13,383 | 18,900 |
+| Fully refined / sampled cells | 12 / 33 | 15 / 30 |
+| candidateRoutes | 27,780 | 40,398 |
+| Rejected / needs_review | 13,944 / 13,836 | 20,253 / 20,145 |
+| unresolvedBoxes | 373,414,797 | 27,367,095 |
+| Elapsed seconds | 414 | 566 |
+
+Both measured probes overlapped with other tests. The wider run sent 12,618 more networks to the checker and took 152 more seconds. No better route was found in the expanded comparison. The result remains `stationSweepScope: local`, `stationSweepStatus: unresolved`, `optimizationComplete: false`.
+
+### Where the work went
+
+* The floor proof excluded 346,039,338 whole coarse combinations and 2,904 refined tuples before visits. The grade and wall-clearance proofs each excluded zero additional combinations on this job. The tests exercise each separately. Each exclusion is attributed to the first failing axis.
+* Wye spacing then excluded 15,161,412 refined tuples across 2,892 predecessor intervals. Adding the 2,904 floor exclusions gives `stationPointsPruned`. Thirty tuples previously counted under spacing now fail the floor proof first. All 33 remaining visited prunes are coarse. The smaller `rangesPruned` count reflects work skipped before visits.
+* Pending units mix unopened coarse combinations and unresolved points in opened cells. The decrease of 346,047,702 equals 346,039,338 coarse exclusions plus 2,874 additional refined exclusions plus 5,490 additional visits across both resolutions.
+* For each vanity position, the search spent up to one additional 48 × 48 grid of coarse savings on coupled refinement. It completed the cell spanning WC stations 42.62356–54.62356″ and washer stations 61.24713–73.24713″, measured from z = 72″. The washer is limited to station 72″ by the floor. That leaves 48 × 44 = 2,112 pairs in this cell, previously sampled at nine points. Each position now has five completed cells and ten sampled cells.
+
+### Why these intervals can be skipped
+
+The filter runs on each original coarse station interval before taking the product of stations and wall drops. In a surviving cell it repeats the same tests on each assigned ¼″ coordinate, endpoint and off-grid hint. The filter leaves the original grid origin and boundary ownership intact.
+
+* **Framed floor.** A station’s world coordinate along the joists is affine in the station on the fixed main. Both extremes must lie beyond the same floor edge to reject a cell. Here the main continues to z = 216″ but an in-floor wye must lie at or before z = 144″. The terminal stays fixed. The yellow bump-out stage retains end runs. When the floor extends past a joist end, a regular floor escape can change its station, so the filter defers that floor check to the builder.
+* **Available fall.** Start at the highest permitted branch elevation. For floor outlets, reserve the builder’s minimum vertical drop. Use the distance between the plan rectangles enclosing the source and the entire station interval as a lower bound on horizontal travel. Even the lowest main elevation must be reachable at ¼″ per foot. Combining independently favorable extremes may admit extra candidates. It cannot exclude an actual fit.
+* **Wall drop clearance.** When the wall drop has to clear the subfloor, its centerline can be no higher than the underside less the pipe radius and specified clearance. Use the full span of the declared wall-drop ranges for the distance bound. Without explicit limits on a station-dependent drop, defer to the builder.
+
+The proof allows 0.00001″ of slack on the station endpoints and comparisons. It preserves exact contact. A vent takeoff can precede the main junction, so a distance to the wye cannot by itself prove a trap-arm length failure.
+
+### Reproduce the comparison
+
+Use fresh paths for the generated files. The first command reports per-proof exclusions in the aggregate and per-stage stats. The second reloads the saved network independently.
+
+```sh
+npx vite-node scripts/probe-lane3-branches.mts --default --save-route=/tmp/reach-route.json
+npx vite-node scripts/check-lane3-network.mts /tmp/reach-route.json /tmp/reach-check
+cmp /tmp/reach-route.json findings/phase6/shared-drain-route.json
+npx vitest run tests/lane3-station-reach.test.ts tests/lane3-station-pruning.test.ts
+```
+
+## Earlier fixed-main interval pruning at 925e65e
 
 **Hold merge. Yellow Tier 1, local and unresolved.** The wider search chose the same [four-fixture route](shared-drain-route.json) as `d152a2c`, byte for byte. It scored 3141.80500 with the WC at z = 78.875 and washer at z = 85.75. The tightest known gap remains 0.17945 inches at the lavatory return. Independent recheck returned `needs_review` with 0 violations, 0 unsupported rules, 11 wet-vent eligibility findings and 14 modification warnings. All six shared 2″ segments remain drains with `supplementalVent: true`. See [vent sizing and field checks](vent-sizing.md).
 

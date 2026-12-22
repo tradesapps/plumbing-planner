@@ -1,7 +1,8 @@
 import { ventSizes } from "./vent-sizing";
 import { stationFits, mainPoint, stationDimensions, stationWindows, type StationWindow } from "./main-stations";
 import { auditFittingSpace, insideWall, ventBendFace, ventTeeFace, wyeRow } from "./fitting-space";
-import { searchBoundedRanges, type BoundedSearchResult, type RangeBox, type SearchDimension, type SearchTopology } from "./bounded-search";
+import { stationExclusion, type StationReach } from "./station-reach";
+import { emptyExclusions, searchBoundedRanges, type BoundedSearchResult, type RangeBox, type SearchDimension, type SearchTopology } from "./bounded-search";
 import { BASE_WEIGHTS, type CostWeights } from "../cost";
 import { dfuFor } from "../rules";
 import { catalogTrap, sizeRow, hubOutsideDiameter, PIPE_OD } from "../data/fittings";
@@ -1443,6 +1444,47 @@ function applyJoistEscapes(input: PortNetworkSearchInput, topology: CandidateDat
     routes.set(id, local);
   }
   return true;
+}
+
+/** Build necessary conditions from the same pre-escape station and
+ * drop ceilings as candidateStations. Never assume the whole drain is an
+ * unvented trap arm. A takeoff may occur before the junction. */
+function withStationProofs(input: PortNetworkSearchInput, topology: SearchTopology,
+  shared: boolean, allowEndRun: boolean): SearchTopology {
+  const { mainDrainStart: start, site } = input;
+  if (!start) return topology;
+  const end = input.mainDrainTerminal.point;
+  const bounds = site && framedRunBounds(site);
+  const layout = joistLayout(site, 0);
+  // A regular floor branch may be re-stationed beyond a joist end before
+  // the floor check. If there is room there, keep its original station.
+  const canRelocate = layout && bounds && (layout.pastMin > bounds.min || layout.pastMax < bounds.max);
+  const dimensions = topology.dimensions.map(d => {
+    if (!d.station) return d;
+    const f = input.fixtures.find(f => d.id === `station.${f.id}.x`);
+    if (!f) return d;
+    const reach: StationReach = { start, end };
+    if (bounds && !allowEndRun && (shared || f.outlet === "wall" || !canRelocate))
+      reach.floor = { ...bounds, worldRun: p => toWorldPoint(p, input.frame)[bounds.axis] };
+    const bottom = site?.members.find(m => m.kind === "subfloor")?.box.min.y;
+    const clearanceLimited = f.outlet === "wall" && site?.fixtureOutlets[f.id] === "wall" && bottom !== undefined;
+    const size = requiredDrainSize(f);
+    const ceiling = clearanceLimited
+      ? bottom - (PIPE_OD[size as keyof typeof PIPE_OD] ?? size) / 2 - (site?.pipeClearanceIn ?? 0)
+      : f.drainOutlet.y - (f.outlet === "floor" ? MIN_FLOOR_DROP_IN : 0);
+    // A variable wall drop lies between the affine images of its extreme
+    // coordinates. Without explicit limits its position can depend on the
+    // station, so leave that case to the full builder.
+    const drops = topology.dimensions.find(v => v.id === `wallDrop.${f.id}.along`);
+    const points = f.outlet !== "wall" || !site?.wallAlong ? [f.drainOutlet]
+      : drops?.ranges.flatMap(r => [r.min, r.max].map(x => wallDropPoint(input, f, start, x))) ?? [];
+    if (points.length) {
+      const span = (k: "x" | "z") => ({ min: Math.min(...points.map(p => p[k])), max: Math.max(...points.map(p => p[k])) });
+      reach.source = { x: span("x"), z: span("z"), ceiling, clearanceLimited };
+    }
+    return { ...d, station: { ...d.station, exclude: (cell: { min: number; max: number }) => stationExclusion(reach, cell) } };
+  });
+  return { ...topology, dimensions };
 }
 
 function fixedMainWindows(input: PortNetworkSearchInput, order: string[], box?: RangeBox) {
@@ -3860,8 +3902,9 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
     // The regular tiers must still distinguish unsupported-only solutions
     // from geometric failures, and check every candidate before costing it.
     const preferred = stage === "bundled-tier1-coarse" ? topologies.filter((t) => !washerOnWetPath(t)) : [];
-    const regular = preferred.length ? preferred : topologies;
-    const sharedSeeds = new Set(sweep?.crossings);
+    const regular = (preferred.length ? preferred : topologies)
+      .map(t => withStationProofs(input, t, false, stage === "yellow-bump-out-coarse"));
+    const sharedSeeds = new Set(sweep?.crossings?.map(t => withStationProofs(input, t, true, false)));
     const tierTopologies = sharedSeeds.size
       ? [regular[0], ...sharedSeeds, ...regular.slice(1)] : regular;
     const searched = searchBoundedRanges(tierTopologies, {
@@ -4296,7 +4339,16 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
       ...(input.onCandidateEvaluated ? { onCandidateEvaluated: (network, checked, context) =>
         input.onCandidateEvaluated?.(network, checked, { ...(context ?? { tier: 0 as const, stage: "default" }),
           inputVariant: variantLabel }) } : {}) }) }));
+  const exclusions = (key: "coarseExcluded" | "refinedExcluded") => {
+    const counts = emptyExclusions();
+    for (const { result } of results) {
+      const part = result.stats[key];
+      if (part) for (const reason of Object.keys(counts) as (keyof typeof counts)[]) counts[reason] += part[reason];
+    }
+    return counts;
+  };
   const stats = results.reduce((sum, { result }) => ({
+    coarseExcluded: sum.coarseExcluded, refinedExcluded: sum.refinedExcluded,
     boxesExamined: sum.boxesExamined + result.stats.boxesExamined,
     rangesPruned: sum.rangesPruned + result.stats.rangesPruned,
     coarseRangesPruned: sum.coarseRangesPruned + (result.stats.coarseRangesPruned ?? 0),
@@ -4311,7 +4363,8 @@ export function searchPortNetworks(input: PortNetworkSearchInput): PortNetworkSe
     stationCellsCompleted: sum.stationCellsCompleted + (result.stats.stationCellsCompleted ?? 0),
     otherCellCoupledBoxes: sum.otherCellCoupledBoxes + (result.stats.otherCellCoupledBoxes ?? 0),
     otherCellNetworks: sum.otherCellNetworks + (result.stats.otherCellNetworks ?? 0),
-  }), { boxesExamined: 0, rangesPruned: 0, coarseRangesPruned: 0, stationIntervalsPruned: 0, stationPointsPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0,
+  }), { coarseExcluded: exclusions("coarseExcluded"), refinedExcluded: exclusions("refinedExcluded"),
+    boxesExamined: 0, rangesPruned: 0, coarseRangesPruned: 0, stationIntervalsPruned: 0, stationPointsPruned: 0, candidateRoutes: 0, checkerRejected: 0, coarseBoxes: 0, refinedBoxes: 0,
     coupledBoxes: 0, stationCellsStarted: 0, stationCellsCompleted: 0, otherCellCoupledBoxes: 0, otherCellNetworks: 0 });
   const tierSearchStats = results.flatMap(({ label: variantLabel, result }) =>
     (result.tierSearchStats ?? []).map((entry) => ({ ...entry, inputVariant: variantLabel })));

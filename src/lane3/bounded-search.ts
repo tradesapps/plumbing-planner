@@ -1,3 +1,4 @@
+import type { StationExclusion } from "./station-reach";
 import { intervalUnion, partitionIntervals, type Interval } from "./ranges";
 import { proveMainSlopeImpossible, type MainSlopeConstraint } from "./main-slope-proof";
 
@@ -12,7 +13,7 @@ export interface SearchDimension {
   /** Preserve a common lattice across projected, off-grid fitting limits. */
   gridOrigin?: number;
   /** Fixed-main chain in flow order. The first gap is already in its domain. */
-  station?: { index: number; minGap: number };
+  station?: { index: number; minGap: number; exclude?: (cell: Interval) => StationExclusion | undefined };
 }
 
 export type RangeBox = Record<string, Interval>;
@@ -84,6 +85,10 @@ export interface SearchStats {
   stationIntervalsPruned?: number;
   /** Disjoint full-grid tuples excluded by those intervals. */
   stationPointsPruned?: number;
+  /** Axis exclusions before visiting Cartesian products. Each tuple
+   * counts against the first failing axis only, in dimension order. */
+  coarseExcluded?: Exclusions;
+  refinedExcluded?: Exclusions;
   candidateRoutes: number;
   checkerRejected: number;
   coarseBoxes: number;
@@ -202,8 +207,35 @@ function *orderedProduct(dimensions: SearchDimension[], values: Interval[][], re
   yield* walk(0, 0);
 }
 
-function *boxesFor(dimensions: SearchDimension[], step: number): Generator<RangeBox> {
-  yield* orderedProduct(dimensions, dimensions.map(d => {
+export type Exclusions = Record<StationExclusion, number>;
+
+export function emptyExclusions(): Exclusions {
+  return { framedFloor: 0, branchGrade: 0, dropClearance: 0 };
+}
+
+// Disjoint attribution: preceding axes already passed, following axes are
+// unconstrained. Keep the original cells so boundaries, hints and the common
+// lattice never move when a neighboring cell is removed.
+function filterAxes(dimensions: SearchDimension[], lists: Interval[][], counts: Exclusions) {
+  let prefix = 1;
+  return lists.map((list, i) => {
+    const exclude = dimensions[i].station?.exclude;
+    if (exclude) {
+      const weight = lists.slice(i + 1).reduce((n, v) => n * v.length, prefix);
+      list = list.filter(cell => {
+        const reason = exclude(cell);
+        if (!reason) return true;
+        counts[reason] += weight;
+        return false;
+      });
+    }
+    prefix *= list.length;
+    return list;
+  });
+}
+
+function coarseAxes(dimensions: SearchDimension[], step: number, counts: Exclusions) {
+  const lists = dimensions.map(d => {
     const cells = partitionIntervals(d.ranges, step);
     const hint = d.candidatePoints?.[0];
     if (d.gridOrigin !== undefined && hint !== undefined) {
@@ -211,7 +243,8 @@ function *boxesFor(dimensions: SearchDimension[], step: number): Generator<Range
       cells.sort((a, b) => distance(a) - distance(b));
     }
     return cells;
-  }));
+  });
+  return filterAxes(dimensions, lists, counts);
 }
 
 function *valuesForDimension(
@@ -261,7 +294,8 @@ function *pointBoxesFor(
   sample = false,
 ): Generator<RangeBox> {
   yield* orderedProduct(dimensions, dimensions.map(d => {
-    const values = [...valuesForDimension(d, parent[d.id], step)];
+    const values = [...valuesForDimension(d, parent[d.id], step)]
+      .filter(x => !d.station?.exclude?.({ min: x, max: x }));
     const hint = d.candidatePoints?.[0];
     if (d.gridOrigin !== undefined && hint !== undefined)
       values.sort((a, b) => Math.abs(a - hint) - Math.abs(b - hint));
@@ -277,17 +311,8 @@ function *pointBoxesFor(
   }), true);
 }
 
-function axisSweepSize(dimensions: SearchDimension[], count: (d: SearchDimension) => number) {
-  return dimensions.reduce((n, d) => n + (d.gridOrigin === undefined ? 0 : Math.max(0, count(d) - 1)), 1);
-}
-
-function countCoarseCells(range: Interval, step: number): number {
-  return partitionIntervals([range], step).length;
-}
-
-function countCoarseBoxes(dimensions: SearchDimension[], step: number): number {
-  return dimensions.reduce((product, dimension) => product *
-    dimension.ranges.reduce((sum, range) => sum + countCoarseCells(range, step), 0), 1);
+function axisSweepSize(dimensions: SearchDimension[], lists: Interval[][]) {
+  return dimensions.reduce((n, d, i) => n + (d.gridOrigin === undefined ? 0 : Math.max(0, lists[i].length - 1)), 1);
 }
 
 function countPointValues(dimension: SearchDimension, cell: Interval, step: number): number {
@@ -302,17 +327,21 @@ function stationChain(dimensions: SearchDimension[]) {
  * station x, all predecessors above x - minGap form one impossible interval.
  * Sum only the reachable upstream prefixes. Since each prefix is counted
  * once, overlapping exclusions in a longer chain never double-subtract. */
-function refinementSize(dimensions: SearchDimension[], box: RangeBox, step: number) {
+function refinementSize(dimensions: SearchDimension[], box: RangeBox, step: number, counts = emptyExclusions()) {
   const independent = dimensions.reduce((product, d) =>
     d.station ? product : product * countPointValues(d, box[d.id], step), 1);
   const chain = stationChain(dimensions);
   if (!chain.length) return { raw: independent, points: independent, intervals: 0 };
-  let raw = independent, intervals = 0;
+  const lists = chain.map(d => [...valuesForDimension(d, box[d.id], step)].map(x => ({ min: x, max: x })));
+  const raw = lists.reduce((n, v) => n * v.length, independent);
+  const excluded = emptyExclusions();
+  const filtered = filterAxes(chain, lists, excluded);
+  for (const key of Object.keys(excluded) as StationExclusion[]) counts[key] += independent * excluded[key];
+  let intervals = 0;
   let previous: { x: number; count: number }[] = [];
   for (const d of chain) {
     const { index, minGap } = d.station!;
-    const values = [...valuesForDimension(d, box[d.id], step)].sort((a, b) => a - b);
-    raw *= values.length;
+    const values = filtered[index].map(cell => cell.min).sort((a, b) => a - b);
     let limit = 0, count = index === 0 ? 1 : 0;
     const upstream = previous;
     previous = values.map(x => {
@@ -391,7 +420,8 @@ export function searchBoundedRanges<Route>(
         throw new Error(`Main slope constraint ${constraint.id} must have finite elevations and a positive minimum slope`);
       }
     }
-    return { topology, dimensions, coarseTotal: countCoarseBoxes(dimensions, plan.coarseStepIn) };
+    const lists = coarseAxes(dimensions, plan.coarseStepIn, stats.coarseExcluded ??= emptyExclusions());
+    return { topology, dimensions, lists, coarseTotal: lists.reduce((n, v) => n * v.length, 1) };
   });
   const totalCoarseBoxes = prepared.reduce((sum, entry) => sum + entry.coarseTotal, 0);
   let coarseBoxesProcessed = 0;
@@ -444,7 +474,7 @@ export function searchBoundedRanges<Route>(
     return { provenImpossible: false };
   };
 
-  const coarseCursors = prepared.map((entry) => ({ ...entry, boxes: boxesFor(entry.dimensions, plan.coarseStepIn), visited: 0, done: false }));
+  const coarseCursors = prepared.map((entry) => ({ ...entry, boxes: orderedProduct(entry.dimensions, entry.lists), visited: 0, done: false }));
   let activeCoarseTopologies = coarseCursors.length;
   const coarseBudget = plan.refineWitnessAfter !== undefined
     ? Math.min(plan.maxBoxes, Math.max(plan.refineWitnessAfter, Math.floor(plan.maxBoxes / 2)))
@@ -493,7 +523,7 @@ export function searchBoundedRanges<Route>(
   let pairTopology: SearchTopology | undefined;
   if (best && plan.refineWitnessAfter !== undefined && coarseBoxesProcessed < coarseBudget) {
     const cursor = coarseCursors.find(c => c.topology.id === best!.topologyId)!;
-    let limit = axisSweepSize(cursor.dimensions, d => partitionIntervals(d.ranges, plan.coarseStepIn).length);
+    let limit = axisSweepSize(cursor.dimensions, cursor.lists);
     const free = cursor.dimensions.filter(d => d.ranges.length > 1 || d.ranges[0].max > d.ranges[0].min + EPS);
     if (witnessCell && free.length === 2 && free.every(d => d.gridOrigin !== undefined)) {
       pairTopology = cursor.topology;
@@ -525,15 +555,19 @@ export function searchBoundedRanges<Route>(
         hintedDimensions++;
       }
     }
-    const size = refinementSize(queued.dimensions, queued.box, plan.finalStepIn);
+    const size = refinementSize(queued.dimensions, queued.box, plan.finalStepIn, stats.refinedExcluded ??= emptyExclusions());
+    if (size.raw > size.points)
+      stats.stationPointsPruned = (stats.stationPointsPruned ?? 0) + (size.raw - size.points);
     if (size.intervals) {
       stats.stationIntervalsPruned = (stats.stationIntervalsPruned ?? 0) + size.intervals;
-      stats.stationPointsPruned = (stats.stationPointsPruned ?? 0) + size.raw - size.points;
       blockingReasons.add("Fixed-main station pairs overlap the required wye run legs.");
     }
     return { hintedDimensions, ...size };
   };
   const priorities = new Map(refinementQueue.map(q => [q, refinementPriority(q)]));
+  const coarseSavings = Object.values(stats.coarseExcluded ?? {}).reduce((a, b) => a + b, 0);
+  if (coarseSavings || Object.values(stats.refinedExcluded ?? {}).some(n => n > 0))
+    blockingReasons.add("Some fixed-main stations exceed the framed run or available branch fall.");
   refinementQueue.sort((left, right) => {
     if (plan.refineWitnessAfter !== undefined && left.box !== right.box) {
       if (left.box === witnessCell) return -1;
@@ -571,9 +605,9 @@ export function searchBoundedRanges<Route>(
         neighbor = cell;
       }
     }
-    // Reinvest only the points eliminated in the original two full cells.
+    // Reinvest point savings and at most one additional grid of eliminated coarse work.
     // Prefer distant coupled cells to test different stretches of the main.
-    let saved = 0;
+    let saved = Math.min(coarseSavings, Math.floor(plan.coarseStepIn / plan.finalStepIn) ** 2);
     for (const cell of work) if (cell.box === anchor || cell === neighbor) {
       full.add(cell);
       const { raw, points } = priorities.get(cell)!;
