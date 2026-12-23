@@ -30,6 +30,12 @@ import { ensureImportInput, importFailureMessage, readImportedProject } from "./
 import { deleteExample, exportJson, loadLocal, saveExample, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
+import {
+  Lane3RouteViewer,
+  bindLane3ViewerChrome,
+  lane3ViewerRequested,
+  requestedLane3Preset,
+} from "./lane3-viewer";
 import "./style.css";
 
 const app = document.querySelector<HTMLElement>("#app");
@@ -49,6 +55,14 @@ app.innerHTML = `
         <button type="button" id="export">Export JSON</button>
         <button type="button" id="import">Import</button>
         <button type="button" id="remote">Save to server</button>
+        <button type="button" id="lane3-enter">Lane 3 viewer</button>
+        <button type="button" id="lane3-exit" hidden>Exit viewer</button>
+      </div>
+      <div class="row examples-row hidden" id="lane3-viewer-controls">
+        <label for="lane3-route">Lane 3 route</label>
+        <select id="lane3-route"></select>
+        <button type="button" id="lane3-bathroom">Load measured bathroom</button>
+        <button type="button" id="lane3-import">Import route JSON</button>
       </div>
       <div class="row examples-row">
         <label for="examples">Examples</label>
@@ -64,7 +78,7 @@ app.innerHTML = `
   <div class="layout">
     <aside class="controls" id="controls"></aside>
     <div class="viewport" id="viewport">
-      <div class="view-toolbar">
+      <div class="view-toolbar" id="lane3-editor-toolbar">
         <button type="button" data-view="job">Iso</button>
         <button type="button" data-view="front">Front</button>
         <button type="button" id="annotations" aria-pressed="true">Annotations</button>
@@ -79,6 +93,13 @@ app.innerHTML = `
         <button type="button" data-view="clash" data-angle="side">Clash side</button>
         <label class="layouts">Alternatives <select id="layouts"><option value="">Router pick</option></select></label>
       </div>
+      <div class="view-toolbar hidden" id="lane3-viewer-toolbar">
+        <button type="button" data-lane3-view="room">Iso</button>
+        <button type="button" data-lane3-view="front">Front</button>
+        <button type="button" data-lane3-view="side">Side</button>
+        <button type="button" data-lane3-view="under">Under joists</button>
+        <button type="button" data-lane3-view="wall">Wall / stack</button>
+      </div>
       <div class="legend">
         <span><i class="swatch pass"></i> Bore passes</span>
         <span><i class="swatch warn"></i> Tight</span>
@@ -86,7 +107,14 @@ app.innerHTML = `
         <span><i class="swatch cross"></i> Crossing</span>
         <span><i class="swatch stud-grid"></i> Stud centers on the subfloor</span>
         <span><i class="swatch joist-grid"></i> Joist centers</span>
-        <span><i class="swatch existing"></i> Existing</span>
+        <span class="editor-only"><i class="swatch existing"></i> Existing</span>
+        <span class="viewer-only"><i class="swatch drain"></i> Drain</span>
+        <span class="viewer-only"><i class="swatch dry-vent"></i> Dry vent</span>
+        <span class="viewer-only"><i class="swatch supplemental"></i> Shared drain / wet vent</span>
+        <span class="viewer-only"><i class="swatch existing"></i> Existing main / stack</span>
+        <span class="viewer-only"><i class="swatch existing"></i> Existing opening</span>
+        <span class="viewer-only"><i class="swatch proposed"></i> Proposed opening</span>
+        <span class="viewer-only"><i class="swatch moved"></i> Moved hole</span>
         <span>Grid is 1 ft. Arrows are +X +Y +Z.</span>
       </div>
     </div>
@@ -99,6 +127,7 @@ const viewport = document.querySelector<HTMLElement>("#viewport")!;
 const results = document.querySelector<HTMLElement>("#results")!;
 const viewer = new Viewer(viewport);
 const annotationsButton = document.querySelector<HTMLButtonElement>("#annotations");
+let lane3Viewer: Lane3RouteViewer | null = null;
 
 function applyAnnotations(shown: boolean): void {
   localStorage.setItem(ANNOTATIONS_KEY, shown ? "1" : "0");
@@ -136,6 +165,7 @@ function currentSave(): PlannerSave {
 }
 
 function show(next: Project, extras: PlannerProblem[] = []): void {
+  if (lane3Viewer?.isActive()) return;
   project = next;
   const analysis = analyze(project);
   const known = collectProblems(project, analysis, extras);
@@ -232,6 +262,7 @@ function panelActions() {
 }
 
 function applyForm(): void {
+  if (lane3Viewer?.isActive()) return;
   const next = absorb(readJobForm(controls));
   job = next;
   layouts = [];
@@ -345,6 +376,7 @@ controls.addEventListener("click", (event) => {
 });
 
 document.querySelector("#sample")?.addEventListener("click", () => {
+  if (lane3Viewer?.isActive()) lane3Viewer.exit();
   mode = "sample";
   setBanner(controls, "Showing the sample hall bath. Change any job input to design your own.");
   show(createSampleProject());
@@ -689,6 +721,7 @@ function applyRouterQuery(input: JobInput): void {
 }
 
 function adopt(save: PlannerSave): void {
+  if (lane3Viewer?.isActive()) lane3Viewer.exit();
   job = save.job;
   applyRouterQuery(job);
   mode = save.mode;
@@ -711,10 +744,51 @@ function scheduleAutosave(): void {
   window.clearInterval(autosaveTimer);
   if (job.autosaveSeconds === null || job.autosaveSeconds <= 0) return;
   autosaveTimer = window.setInterval(() => {
+    if (lane3Viewer?.isActive()) return;
     if (mode === "job") {
       const built = buildJobProject(job);
       if (built.ok) project = built.project;
     }
     saveLocal(currentSave());
   }, job.autosaveSeconds * 1000);
+}
+
+function setLane3Job(next: JobInput): void {
+  job = next;
+  applyRouterQuery(job);
+  mode = "job";
+  controls.innerHTML = jobFormHtml(job);
+  fillJobForm(controls, job);
+  renderProblems(controls, []);
+}
+
+lane3Viewer = new Lane3RouteViewer({
+  viewer,
+  results,
+  controls,
+  getJob: () => job,
+  setJob: setLane3Job,
+  restoreEditor: () => {
+    controls.classList.remove("watching");
+    const built = buildJobProject(job);
+    if (built.ok) show(built.project, built.problems);
+    else show(project);
+    viewer.setPreset("room");
+  },
+  setBanner: (message) => setBanner(controls, message),
+  syncEditorForm: () => {
+    controls.innerHTML = jobFormHtml(job);
+    fillJobForm(controls, job);
+    renderProblems(controls, []);
+  },
+});
+bindLane3ViewerChrome(lane3Viewer);
+
+if (lane3ViewerRequested()) {
+  await lane3Viewer.enter({
+    preset: requestedLane3Preset(),
+    loadBathroom: new URLSearchParams(location.search).get("fixture") !== "bath",
+  });
+  const view = new URLSearchParams(location.search).get("lane3view") ?? new URLSearchParams(location.search).get("view");
+  lane3Viewer.applyView(view);
 }
