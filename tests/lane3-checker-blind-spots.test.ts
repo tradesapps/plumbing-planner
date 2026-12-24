@@ -781,17 +781,31 @@ describe("lane3 checker blind spots", () => {
     expect(new Set(wallBreakoutKeys(reversed)).size).toBe(wallBreakoutKeys(reversed).length);
   });
 
-  function diagonalWallVent(startX: number, endX: number): PortNetwork {
+  function diagonalWallVent(startX: number, endX: number, endZ = 6): PortNetwork {
     const network = wallCavityVent(6);
     const shiftX = startX - 12;
     for (const item of network.ports) item.point = { ...item.point, x: item.point.x + shiftX };
-    const end = { x: endX, y: 10.25 + Math.hypot(120, 4.25), z: 6 };
+    const end = { x: endX, y: 10.25 + Math.hypot(120, endZ - 1.75), z: endZ };
     network.ports.find((item) => item.id === "dry-rise.top")!.point = { ...end };
     network.ports.find((item) => item.id === "stack.terminal")!.point = { ...end };
     alignPipeAxes(network, "dry-rise");
     alignPipeAxes(network, "lav-drain");
     alignPipeAxes(network, "main-drain");
     return network;
+  }
+
+  function swapWallAxes(site: Lane3Site, network: PortNetwork): void {
+    site.wallAlong = "z";
+    for (const member of site.members) {
+      member.box = {
+        min: { x: member.box.min.z, y: member.box.min.y, z: member.box.min.x },
+        max: { x: member.box.max.z, y: member.box.max.y, z: member.box.max.x },
+      };
+    }
+    for (const item of network.ports) {
+      item.point = { x: item.point.z, y: item.point.y, z: item.point.x };
+    }
+    for (const pipe of network.pipes) alignPipeAxes(network, pipe.id);
   }
 
   it("does not flag a diagonal vent that clears the end of the wall", () => {
@@ -813,6 +827,35 @@ describe("lane3 checker blind spots", () => {
       expect(report.status).toBe("rejected");
       expect(report.violations.some((finding) =>
         finding.rule === "wall face breakout" && finding.objectId === "dry-rise")).toBe(true);
+    }
+  });
+
+  it("clips wall depth contact to the common cavity interval", () => {
+    const cases = [
+      { startX: 152, endZ: 20, reject: false },
+      { startX: 92, endZ: 20, reject: true },
+      { startX: 24, endZ: 5, reject: false },
+      { startX: 24, endZ: 6, reject: true },
+    ] as const;
+    for (const mirrored of [false, true]) {
+      for (const sample of cases) {
+        const site = wallCavitySite();
+        const network = diagonalWallVent(sample.startX, sample.startX - 120, sample.endZ);
+        if (mirrored) swapWallAxes(site, network);
+        const reversed = structuredClone(network);
+        reversed.pipes = [...reversed.pipes].reverse();
+        for (const candidate of [network, reversed]) {
+          const report = checkPortNetwork(candidate, site);
+          if (sample.reject) {
+            expect(report.status).toBe("rejected");
+            expect(report.violations.some((finding) =>
+              finding.rule === "wall face breakout" && finding.objectId === "dry-rise")).toBe(true);
+          } else {
+            expect(report.status).toBe("screened");
+            expect(report.violations.filter((finding) => finding.rule === "wall face breakout")).toEqual([]);
+          }
+        }
+      }
     }
   });
 

@@ -1120,9 +1120,10 @@ function checkWallAndOpeningContainment(
     const to = ports.get(pipe.toPortId)?.point;
     if (!from || !to) continue;
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
-    if (pipeInWallCavity(from, to, radius, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax) &&
-        pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax) &&
-        pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) {
+    const cavity = pipeInWallCavity(from, to, radius, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax);
+    if (cavity &&
+        pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax, cavity[0], cavity[1]) &&
+        pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax, cavity[0], cavity[1])) {
       pending.push(pipe.id);
     }
   }
@@ -1174,25 +1175,38 @@ function checkWallAndOpeningContainment(
 function pipeInWallCavity(
   from: PortPoint, to: PortPoint, radius: number, wallYMin: number, wallYMax: number,
   wallAlong: "x" | "z", wallAlongMin: number, wallAlongMax: number,
-): boolean {
+): [number, number] | undefined {
   const height = clipUnitInterval(from.y, to.y, wallYMin - radius, wallYMax + radius);
   const run = clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin - radius, wallAlongMax + radius);
-  return !!height && !!run && !!intersectUnitIntervals(height, run);
+  if (!height || !run) return undefined;
+  return intersectUnitIntervals(height, run);
+}
+
+function pipeAcrossSpan(
+  from: PortPoint, to: PortPoint, across: "x" | "z", t0: number, t1: number,
+): [number, number] {
+  const start = from[across] + (to[across] - from[across]) * t0;
+  const end = from[across] + (to[across] - from[across]) * t1;
+  return [Math.min(start, end), Math.max(start, end)];
 }
 
 function pipeOverlapsWallSlab(
   from: PortPoint, to: PortPoint, radius: number, across: "x" | "z", wallMin: number, wallMax: number,
+  t0 = 0, t1 = 1,
 ): boolean {
-  const low = Math.min(from[across], to[across]) - radius;
-  const high = Math.max(from[across], to[across]) + radius;
+  const [centerLow, centerHigh] = pipeAcrossSpan(from, to, across, t0, t1);
+  const low = centerLow - radius;
+  const high = centerHigh + radius;
   return high >= wallMin - EPS && low <= wallMax + EPS;
 }
 
 function pipeProtrudesFromWall(
   from: PortPoint, to: PortPoint, radius: number, across: "x" | "z", wallMin: number, wallMax: number,
+  t0 = 0, t1 = 1,
 ): boolean {
-  const low = Math.min(from[across], to[across]) - radius;
-  const high = Math.max(from[across], to[across]) + radius;
+  const [centerLow, centerHigh] = pipeAcrossSpan(from, to, across, t0, t1);
+  const low = centerLow - radius;
+  const high = centerHigh + radius;
   return low < wallMin - EPS || high > wallMax + EPS;
 }
 
