@@ -4,7 +4,7 @@ import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { auditFittingSpace } from "../src/lane3/fitting-space";
 import { loadBuiltinLane3Route } from "../src/lane3/builtin-routes";
-import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
+import { checkPortNetwork, type NetworkPort, type PortNetwork } from "../src/lane3/port-network-checker";
 import { searchPortNetworks } from "../src/lane3/port-network-search";
 
 describe("catalog spacing on a shared bathroom drain", () => {
@@ -145,5 +145,90 @@ describe("catalog spacing on a shared bathroom drain", () => {
     const audit = auditFittingSpace(copy, site);
     expect(audit.blockers).toContain("air-stack-offset has no matching catalog bend");
     expect(audit.blockers).toContainEqual(expect.stringMatching(/dry-rise.fixture-1 rises outside/));
+  });
+
+  it("matches a graded 1.5-inch vent elbow to the catalog bend while keeping the spatial angle", () => {
+    const port = (id: string, componentId: string, role: string, point: NetworkPort["point"],
+      axis: NetworkPort["axis"]): NetworkPort => ({ id, componentId, role, point, axis });
+    const start = { x: 12, y: 10.25, z: 0 };
+    const riseTop = { x: 12, y: 30, z: 0 };
+    const headerEnd = { x: 24, y: 30.25, z: 0 };
+    const diagonal = { x: 1 / Math.sqrt(2), y: 1 / Math.sqrt(2), z: 0 };
+    const network: PortNetwork = {
+      ports: [
+        port("lav.out", "lav", "drain", { x: 0, y: 10.5, z: 0 }, { x: 1, y: 0, z: 0 }),
+        port("lav-drain.from", "lav-drain", "from", { x: 0, y: 10.5, z: 0 }, { x: -1, y: 0, z: 0 }),
+        port("lav-drain.tee", "lav-drain", "to", { x: 12, y: 10, z: 0 }, { x: 1, y: 0, z: 0 }),
+        port("tee.in", "tee", "drain-in", { x: 12, y: 10, z: 0 }, { x: -1, y: 0, z: 0 }),
+        port("tee.out", "tee", "drain-out", { x: 12, y: 10, z: 0 }, { x: 1, y: 0, z: 0 }),
+        port("main-drain.tee", "main-drain", "from", { x: 12, y: 10, z: 0 }, { x: -1, y: 0, z: 0 }),
+        port("main.end", "main-drain", "to", { x: 24, y: 9.75, z: 0 }, { x: 1, y: 0, z: 0 }),
+        port("main.terminal", "main-terminal", "drain", { x: 24, y: 9.75, z: 0 }, { x: -1, y: 0, z: 0 }),
+        port("tee.vent", "tee", "vent", start, diagonal),
+        port("dry-rise.bottom", "dry-rise", "from", start, { x: -diagonal.x, y: -diagonal.y, z: 0 }),
+        port("dry-rise.top", "dry-rise", "to", riseTop, { x: 0, y: 1, z: 0 }),
+        port("elbow.in", "vent-ell", "in", riseTop, { x: 0, y: -1, z: 0 }),
+        port("elbow.out", "vent-ell", "out", riseTop, { x: -1, y: 0, z: 0 }),
+        port("header.from", "air-header.1", "from", riseTop, { x: -1, y: 0, z: 0 }),
+        port("header.to", "air-header.1", "to", headerEnd, { x: 1, y: 0, z: 0 }),
+        port("stack.terminal", "stack-terminal", "air", headerEnd, { x: -1, y: 0, z: 0 }),
+      ],
+      pipes: [
+        { id: "lav-drain", fromPortId: "lav-drain.from", toPortId: "lav-drain.tee", sizeIn: 2, service: "drain",
+          drainFlow: ["lav-drain.from", "lav-drain.tee"] },
+        { id: "main-drain", fromPortId: "main-drain.tee", toPortId: "main.end", sizeIn: 2, service: "drain",
+          drainFlow: ["main-drain.tee", "main.end"] },
+        { id: "dry-rise", fromPortId: "dry-rise.bottom", toPortId: "dry-rise.top", sizeIn: 1.5, service: "dry-vent" },
+        { id: "air-header.1", fromPortId: "header.from", toPortId: "header.to", sizeIn: 1.5, service: "dry-vent" },
+      ],
+      fittings: [
+        { id: "tee", type: "vent-takeoff", ports: [
+          { portId: "tee.in", role: "drain-in" }, { portId: "tee.out", role: "drain-out" }, { portId: "tee.vent", role: "vent" },
+        ] },
+        { id: "vent-ell", type: "elbow", ports: [{ portId: "elbow.in", role: "in" }, { portId: "elbow.out", role: "out" }] },
+      ],
+      connections: [
+        { aPortId: "lav.out", bPortId: "lav-drain.from" },
+        { aPortId: "lav-drain.tee", bPortId: "tee.in" },
+        { aPortId: "tee.out", bPortId: "main-drain.tee" },
+        { aPortId: "main.end", bPortId: "main.terminal" },
+        { aPortId: "tee.vent", bPortId: "dry-rise.bottom" },
+        { aPortId: "dry-rise.top", bPortId: "elbow.in" },
+        { aPortId: "elbow.out", bPortId: "header.from" },
+        { aPortId: "header.to", bPortId: "stack.terminal" },
+      ],
+      fixtures: [{ id: "lav", type: "lavatory", kind: "lavatory", drainPortId: "lav.out", airPortId: "tee.vent",
+        ventMode: "dry", floodRimElevationIn: 20 }],
+      terminals: { drainPortId: "main.terminal", airPortId: "stack.terminal" },
+    };
+    const align = (pipeId: string) => {
+      const pipe = network.pipes.find((item) => item.id === pipeId)!;
+      const from = network.ports.find((item) => item.id === pipe.fromPortId)!;
+      const to = network.ports.find((item) => item.id === pipe.toPortId)!;
+      const vector = { x: to.point.x - from.point.x, y: to.point.y - from.point.y, z: to.point.z - from.point.z };
+      const magnitude = Math.hypot(vector.x, vector.y, vector.z);
+      from.axis = { x: -vector.x / magnitude, y: -vector.y / magnitude, z: -vector.z / magnitude };
+      to.axis = { x: vector.x / magnitude, y: vector.y / magnitude, z: vector.z / magnitude };
+      for (const endpoint of [from, to]) {
+        const mate = network.connections.find((connection) =>
+          connection.aPortId === endpoint.id || connection.bPortId === endpoint.id);
+        if (!mate) continue;
+        const otherId = mate.aPortId === endpoint.id ? mate.bPortId : mate.aPortId;
+        network.ports.find((item) => item.id === otherId)!.axis = { x: -endpoint.axis.x, y: -endpoint.axis.y, z: -endpoint.axis.z };
+      }
+    };
+    align("dry-rise");
+    align("air-header.1");
+    const checked = checkPortNetwork(network);
+    expect(checked.status).toBe("screened");
+    expect(checked.violations).toEqual([]);
+    const audit = auditFittingSpace(network);
+    expect(audit.status).not.toBe("blocked");
+    expect(audit.blockers).not.toContain("vent-ell has no matching catalog bend");
+    const turn = audit.turns.find((item) => item.id === "vent-ell")!;
+    expect(turn.part).toBe("vent-ell");
+    expect(turn.degrees).toBeCloseTo(88.8065, 4);
+    expect(turn.nominalDegrees).toBeCloseTo(90, 6);
+    expect(audit.pieces.find((piece) => piece.pipeId === "air-header.1")?.gapIn).toBeCloseTo(10.065, 3);
   });
 });

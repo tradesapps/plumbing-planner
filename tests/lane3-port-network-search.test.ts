@@ -1248,6 +1248,7 @@ describe("lane3 generic shared-segment search", () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 0x1_0000_0000;
     };
+    let constructed = 0;
     let feasible = 0;
     const fuzzStarted = performance.now();
     const fuzzStats = { boxesExamined: 0, rangesPruned: 0, candidateRoutes: 0, checkerRejected: 0 };
@@ -1262,7 +1263,8 @@ describe("lane3 generic shared-segment search", () => {
       input.ventStackTerminal.x += Math.round((random() - 0.5) * 8 * 4) / 4;
       input.ventStackTerminal.z += Math.round((random() - 0.5) * 16 * 4) / 4;
       const result = searchGeometry(input);
-      feasible++;
+      constructed++;
+      if (result.result.status === "feasible") feasible++;
       fuzzStats.boxesExamined += result.result.stats.boxesExamined;
       fuzzStats.rangesPruned += result.result.stats.rangesPruned;
       fuzzStats.candidateRoutes += result.result.stats.candidateRoutes;
@@ -1274,11 +1276,13 @@ describe("lane3 generic shared-segment search", () => {
       expect(result.route.fixtures.every((entry) => entry.ventMode === "dry")).toBe(true);
     }
     console.info("A5 randomized dry-layout SearchStats", {
-      scenarios: feasible,
+      constructed,
+      feasible,
       elapsedMs: Number((performance.now() - fuzzStarted).toFixed(3)),
       ...fuzzStats,
     });
-    expect(feasible).toBeGreaterThan(0);
+    expect(constructed).toBe(50);
+    expect(feasible).toBeLessThanOrEqual(constructed);
 
     const stackShifted = requireDryTopology(twoDryInput());
     stackShifted.ventStackTerminal.x += 1;
@@ -1296,6 +1300,7 @@ describe("lane3 generic shared-segment search", () => {
 
     const baseline = searchGeometry(twoDryInput());
     const witness = baseline.route;
+    const baselineChecked = checkPortNetwork(witness);
 
     const badSlope = structuredClone(witness);
     const mainPipe = badSlope.pipes.find((pipe) => pipe.id.startsWith("main."))!;
@@ -1306,7 +1311,12 @@ describe("lane3 generic shared-segment search", () => {
     const noStack = structuredClone(witness);
     noStack.connections = noStack.connections.filter((connection) =>
       ![connection.aPortId, connection.bPortId].includes("stack.terminal"));
-    expect(checkPortNetwork(noStack).violations.length).toBeGreaterThan(0);
+    const disconnected = checkPortNetwork(noStack);
+    expect(disconnected.violations.some((finding) =>
+      finding.rule === "air connectivity" &&
+      finding.message === "Fixture air port has no path to the declared stack terminal." &&
+      !baselineChecked.violations.some((base) =>
+        base.rule === finding.rule && base.objectId === finding.objectId && base.message === finding.message))).toBe(true);
 
     const lowVent = structuredClone(witness);
     const riseTop = { ...lowVent.ports.find((port) => port.id === "dry-rise.lav.to")!.point, y: 19 };

@@ -1,6 +1,6 @@
 import { catalogHubOutsideDiameter, PIPE_OD, sizeRow, socketDepth } from "../data/fittings";
 import type { Material, Nominal } from "../types";
-import { fittingHubFaces, measurePipeMakeups, ventBendFace, ventTeeFace, wyeRow } from "./fitting-hub-faces";
+import { fittingHubFaces, measurePipeMakeups, resolveCatalogElbowBend, ventBendFace, ventTeeFace, wyeRow } from "./fitting-hub-faces";
 import type { PortNetwork, PortPoint } from "./port-network-checker";
 import type { Lane3Site } from "./site";
 
@@ -72,16 +72,7 @@ export function auditFittingSpace(network: PortNetwork, site?: Lane3Site, materi
     if (type === "elbow") {
       const a = at("in")!, b = at("out")!;
       const air = ends.some(e => e.pipe?.service === "dry-vent");
-      const degrees = angle(a.axis, b.axis, false);
-      // Grade changes the spatial angle. Only project graded drains onto plan.
-      const graded = (p: PortPoint) => Math.abs(p.y) <= 1 / 48 + EPS;
-      const vertical = (p: PortPoint) => Math.hypot(p.x, p.z) < EPS;
-      const nominalDegrees = air ? degrees : graded(a.axis) && graded(b.axis) ? angle(a.axis, b.axis, true)
-        : (vertical(a.axis) && graded(b.axis)) || (vertical(b.axis) && graded(a.axis)) ? 90 : degrees;
-      const part = Math.abs(nominalDegrees - 22.5) < EPS ? "sixteenth-bend"
-        : Math.abs(nominalDegrees - 45) < EPS ? "eighth-bend"
-        : Math.abs(nominalDegrees - 90) < EPS ? air ? "vent-ell"
-        : vertical(b.axis) ? "quarter-bend" : vertical(a.axis) ? "long-sweep" : undefined : undefined;
+      const { degrees, nominalDegrees, part } = resolveCatalogElbowBend(a.axis, b.axis, air);
       turns.push({ id, degrees, nominalDegrees, part });
       if (!part || unmatchedElbows.includes(id)) blockers.push(`${id} has no matching catalog bend`);
     } else if (type === "p-trap") {

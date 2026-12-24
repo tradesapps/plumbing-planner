@@ -15,6 +15,8 @@ import type { Lane3Opening, Lane3Site } from "../src/lane3/site";
 import type { Member } from "../src/types";
 import { fittingHubFaces, measurePipeMakeups, MIN_PHYSICAL_STUB_IN } from "../src/lane3/fitting-hub-faces";
 import { minimumDrainSizeForLoad } from "../src/lane3/dwv-code";
+import { inspectLane3Route } from "../src/lane3/route-inspect";
+import type { LoadedLane3Route } from "../src/lane3/route-load";
 
 function port(id: string, componentId: string, role: string, point: NetworkPort["point"], axis: NetworkPort["axis"]): NetworkPort {
   return { id, componentId, role, point, axis };
@@ -598,6 +600,22 @@ describe("lane3 checker blind spots", () => {
     expect(forbiddenReport.status).toBe("rejected");
     expect(forbiddenReport.violations.some((finding) =>
       finding.rule === "bump-out permission" || finding.rule === "wall face breakout")).toBe(true);
+
+    const chase = {
+      id: "wall-chase", kind: "bump-out" as const, tier: 1 as const, amountIn: 3.5, cost: 30,
+      from: { x: 0, y: 0, z: 0 }, to: { x: 30, y: 35, z: 7 }, yellowLabel: "wall-bump-out" as const,
+    };
+    const beyondChase = wallCavityVent(9);
+    beyondChase.modifications = [chase];
+    const beyondReport = checkPortNetwork(beyondChase, site);
+    expect(beyondReport.status).toBe("rejected");
+    expect(beyondReport.violations.some((finding) =>
+      finding.rule === "wall face breakout" && finding.objectId === "dry-rise")).toBe(true);
+
+    const insideChase = wallCavityVent(6);
+    insideChase.modifications = [chase];
+    expect(checkPortNetwork(insideChase, site).violations.filter((finding) =>
+      finding.rule === "wall face breakout")).toEqual([]);
   });
 
   it("keeps an original joist hole until a unique containing enlargement is present", () => {
@@ -625,6 +643,20 @@ describe("lane3 checker blind spots", () => {
     expect(dangling.status).not.toBe("screened");
     expect(dangling.violations.some((finding) => finding.rule === "hole enlargement replacement")).toBe(true);
     expect(dangling.violations.some((finding) => finding.rule === "joist hole separation")).toBe(true);
+
+    const selfReplace = movedNetwork();
+    selfReplace.network.modifications = [{
+      id: "move-hole-mod", kind: "move-hole", tier: 1, amountIn: 3, cost: 3,
+      memberId: "member-1", openingId: selfReplace.moved.id, replacesOpeningId: site.openings[0].id,
+      from: { ...site.openings[0].center }, to: { ...selfReplace.moved.center },
+    }, {
+      id: "self-enlarge", kind: "enlarge-hole", tier: 1, amountIn: 0.5, cost: 12,
+      memberId: "member-1", openingId: site.openings[0].id, replacesOpeningId: site.openings[0].id,
+    }];
+    const selfReplaceReport = checkPortNetwork(selfReplace.network, site);
+    expect(selfReplaceReport.status).not.toBe("screened");
+    expect(selfReplaceReport.violations.some((finding) => finding.rule === "hole enlargement replacement")).toBe(true);
+    expect(selfReplaceReport.violations.some((finding) => finding.rule === "joist hole separation")).toBe(true);
 
     const competing = movedNetwork();
     competing.network.proposedOpenings!.push({
@@ -688,5 +720,47 @@ describe("lane3 checker blind spots", () => {
     }
     expect(checkPortNetwork(overflowDfu).violations.some((finding) =>
       finding.rule === "drain DFU size" && finding.message.includes("exceeds"))).toBe(true);
+  });
+
+  it("screens a short ABS main stub and rejects the same PVC makeup", () => {
+    const network = dryVentNetwork();
+    network.fixtures[0].kind = "water-closet";
+    network.fixtures[0].type = "water-closet";
+    for (const pipe of network.pipes.filter((item) => item.service === "drain")) pipe.sizeIn = 3;
+    const end = { x: 13.98, y: 10 - 1.98 / 48, z: 0 };
+    network.ports.find((item) => item.id === "main.end")!.point = { ...end };
+    network.ports.find((item) => item.id === "main.terminal")!.point = { ...end };
+    alignPipeAxes(network, "main-drain");
+    alignPipeAxes(network, "lav-drain");
+    alignPipeAxes(network, "dry-rise");
+    const emptySite: Lane3Site = {
+      members: [], openings: [], fixtureOutlets: { lav: "floor" }, washerBoxes: [],
+      constraints: { allowJoistPenetrations: false, allowStudPenetrations: true, allowSixteenthBends: false,
+        allowBumpOut: false, minHoleClearanceAbovePlateIn: 2 },
+      pipeClearanceIn: 0, holeClearanceIn: 0,
+    };
+    const absGap = measurePipeMakeups(network, "ABS").find((piece) => piece.pipeId === "main-drain")?.gapIn;
+    const pvcGap = measurePipeMakeups(network, "PVC").find((piece) => piece.pipeId === "main-drain")?.gapIn;
+    expect(absGap).toBeCloseTo(0.26168, 5);
+    expect(pvcGap).toBeCloseTo(0.23043, 5);
+    expect(absGap!).toBeGreaterThanOrEqual(MIN_PHYSICAL_STUB_IN);
+    expect(pvcGap!).toBeLessThan(MIN_PHYSICAL_STUB_IN);
+    expect(checkPortNetwork(network, emptySite, "ABS").status).toBe("screened");
+    const pvcCheck = checkPortNetwork(network, emptySite, "PVC");
+    expect(pvcCheck.status).toBe("rejected");
+    expect(pvcCheck.violations.some((finding) =>
+      finding.rule === "fitting space" && finding.objectId === "main-drain")).toBe(true);
+
+    const loaded = (materialSite: Lane3Site): LoadedLane3Route => ({
+      title: "short-main-stub", source: "test", saved: network, network, checkerNetwork: network,
+      conversionError: null, siteOverride: materialSite, coordinateNotes: [],
+    });
+    const absJob = { ...(bathroom.job as unknown as JobInput), material: "ABS" as const };
+    const pvcJob = { ...(bathroom.job as unknown as JobInput), material: "PVC" as const };
+    expect(inspectLane3Route(absJob, loaded(emptySite)).check?.status).toBe("screened");
+    const pvcInspect = inspectLane3Route(pvcJob, loaded(emptySite));
+    expect(pvcInspect.check?.status).toBe("rejected");
+    expect(pvcInspect.check?.violations.some((finding) =>
+      finding.rule === "fitting space" && finding.objectId === "main-drain")).toBe(true);
   });
 });

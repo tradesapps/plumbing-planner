@@ -29,11 +29,33 @@ export function ventTeeFace(body: number, pipe: number, leg: "run" | "branch", m
   return stop + Math.max(socketDepth(body as Nominal, material), extra + socketDepth(pipe as Nominal, material));
 }
 
-function angle(a: PortPoint, b: PortPoint, plan: boolean) {
+export function fittingTurnAngle(a: PortPoint, b: PortPoint, plan: boolean) {
   const ay = plan ? 0 : a.y, by = plan ? 0 : b.y;
   const cosine = -(a.x * b.x + ay * by + a.z * b.z) /
     (Math.hypot(a.x, ay, a.z) * Math.hypot(b.x, by, b.z));
   return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
+}
+
+export interface CatalogElbowBend {
+  degrees: number;
+  nominalDegrees: number;
+  part?: string;
+}
+
+/** Shared catalog-bend resolution for the checker and fitting-space audit.
+ * `degrees` stays the actual spatial angle; `nominalDegrees` absorbs grade. */
+export function resolveCatalogElbowBend(aAxis: PortPoint, bAxis: PortPoint, air: boolean): CatalogElbowBend {
+  const degrees = fittingTurnAngle(aAxis, bAxis, false);
+  const graded = (axis: PortPoint) => Math.abs(axis.y) <= GRADED_AXIS_Y + EPS;
+  const vertical = (axis: PortPoint) => Math.hypot(axis.x, axis.z) < 1e-3;
+  const nominalDegrees = graded(aAxis) && graded(bAxis) ? fittingTurnAngle(aAxis, bAxis, true)
+    : (vertical(aAxis) && graded(bAxis)) || (vertical(bAxis) && graded(aAxis)) ? 90 : degrees;
+  const near = (value: number, target: number) => Math.abs(value - target) <= CATALOG_ANGLE_TOL_DEG;
+  const part = near(nominalDegrees, 22.5) ? "sixteenth-bend"
+    : near(nominalDegrees, 45) ? "eighth-bend"
+    : near(nominalDegrees, 90) ? air ? "vent-ell"
+    : vertical(bAxis) ? "quarter-bend" : vertical(aAxis) ? "long-sweep" : undefined : undefined;
+  return { degrees, nominalDegrees, part };
 }
 
 export interface FittingFaceModel {
@@ -70,16 +92,7 @@ export function fittingHubFaces(network: PortNetwork, material: Material = "ABS"
       const b = at("out");
       if (!a?.axis || !b?.axis) continue;
       const air = ends.some((end) => end.pipe?.service === "dry-vent");
-      const degrees = angle(a.axis, b.axis, false);
-      const graded = (axis: PortPoint) => Math.abs(axis.y) <= GRADED_AXIS_Y + EPS;
-      const vertical = (axis: PortPoint) => Math.hypot(axis.x, axis.z) < 1e-3;
-      const nominalDegrees = graded(a.axis) && graded(b.axis) ? angle(a.axis, b.axis, true)
-        : (vertical(a.axis) && graded(b.axis)) || (vertical(b.axis) && graded(a.axis)) ? 90 : degrees;
-      const near = (value: number, target: number) => Math.abs(value - target) <= CATALOG_ANGLE_TOL_DEG;
-      const part = near(nominalDegrees, 22.5) ? "sixteenth-bend"
-        : near(nominalDegrees, 45) ? "eighth-bend"
-        : near(nominalDegrees, 90) ? air ? "vent-ell"
-        : vertical(b.axis) ? "quarter-bend" : vertical(a.axis) ? "long-sweep" : undefined : undefined;
+      const { part } = resolveCatalogElbowBend(a.axis, b.axis, air);
       if (!part) unmatchedElbows.push(id);
       else for (const end of ends) {
         faces.set(end.portId, air

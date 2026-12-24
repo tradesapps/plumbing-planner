@@ -3,7 +3,7 @@ import { hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import { asNominal, LANE3_DFU, minimumDrainSizeForLoad, UPC_TRAP_ARM } from "./dwv-code";
 import { fittingHubFaces, measurePipeMakeups, MIN_PHYSICAL_STUB_IN } from "./fitting-hub-faces";
 import type { Lane3Modification, Lane3Opening, Lane3Site } from "./site";
-import type { Member } from "../types";
+import type { Material, Member } from "../types";
 
 export interface PortPoint {
   x: number;
@@ -620,7 +620,6 @@ function checkSiteOpenings(
     return;
   }
   const proposedOpenings = network.proposedOpenings ?? [];
-  const openingCatalog = [...site.openings, ...proposedOpenings].filter(Boolean);
   const enlargeMods = (network.modifications ?? []).filter((modification) =>
     modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole");
   const enlargeByOriginal = new Map<string, Lane3Modification[]>();
@@ -642,11 +641,13 @@ function checkSiteOpenings(
       continue;
     }
     const modification = replacements[0];
-    const replacement = modification.openingId
-      ? openingCatalog.find((opening) => opening.id === modification.openingId) : undefined;
-    if (!original || !replacement) {
+    const replacementId = modification.openingId;
+    const replacement = replacementId
+      ? proposedOpenings.find((opening) => opening.id === replacementId && opening.status === "proposed")
+      : undefined;
+    if (!original || !replacementId || replacementId === originalId || !replacement) {
       fail("hole enlargement replacement",
-        "An enlarge-hole change must reference a present replacement opening that contains the original hole.",
+        "An enlarge-hole change must name a distinct proposed replacement opening that contains the original hole.",
         modification.id);
       continue;
     }
@@ -1089,15 +1090,15 @@ function checkWallAndOpeningContainment(
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
     const height = clipUnitInterval(from.y, to.y, wallYMin, wallYMax);
     const run = clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin, wallAlongMax);
-    const slab = clipUnitInterval(from[across], to[across], wallMin - radius, wallMax + radius);
-    if (!height || !run || !slab) continue;
-    const inWall = intersectUnitIntervals(height, run);
-    const swept = inWall ? intersectUnitIntervals(inWall, slab) : undefined;
-    if (!swept) continue;
-    const start = pointAlong(from, to, swept[0]);
-    const end = pointAlong(from, to, swept[1]);
+    if (!height || !run) continue;
+    const cavity = intersectUnitIntervals(height, run);
+    if (!cavity) continue;
+    const start = pointAlong(from, to, cavity[0]);
+    const end = pointAlong(from, to, cavity[1]);
     const low = Math.min(start[across], end[across]) - radius;
     const high = Math.max(start[across], end[across]) + radius;
+    const overlapsWallSlab = high >= wallMin - EPS && low <= wallMax + EPS;
+    if (!overlapsWallSlab) continue;
     const margin = Math.min(low - wallMin, wallMax - high);
     if (margin >= -EPS) continue;
     const bodyMin = {
@@ -1118,9 +1119,10 @@ const HORIZONTAL_VENT_SLOPE_IN_PER_FT = 0.25;
 
 function checkFittingMakeup(
   network: PortNetwork,
+  material: Material,
   fail: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void,
 ): void {
-  const hubs = fittingHubFaces(network);
+  const hubs = fittingHubFaces(network, material);
   for (const fittingId of hubs.unmatchedElbows) {
     fail("unresolved hub geometry",
       "An elbow could not be matched to a catalog bend, so hub faces cannot be measured.", fittingId);
@@ -1129,7 +1131,7 @@ function checkFittingMakeup(
     fail("unresolved hub geometry",
       "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.", fittingId);
   }
-  for (const piece of measurePipeMakeups(network)) {
+  for (const piece of measurePipeMakeups(network, material)) {
     if (piece.gapIn === null) {
       if (piece.fromFittingId || piece.toFittingId) {
         fail("unresolved hub geometry",
@@ -1458,7 +1460,7 @@ function checkTrapArmsAndDfu(
  * fitting passages. This module consumes serialized geometry only and imports
  * no candidate-generation or router code.
  */
-export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNetworkCheck {
+export function checkPortNetwork(network: PortNetwork, site?: Lane3Site, material: Material = "ABS"): PortNetworkCheck {
   const violations: PortNetworkFinding[] = [];
   const warnings: PortNetworkFinding[] = [];
   const needsReview: PortNetworkFinding[] = [];
@@ -2107,7 +2109,10 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
   }
 
   checkPipeAndFittingClearance(network, ports, fail);
-  checkFittingMakeup(network, fail);
+  if (material !== "ABS" && material !== "PVC") {
+    unsupportedRules.push(`Pipe material ${String(material)} is unsupported for catalog hub measurements.`);
+  }
+  checkFittingMakeup(network, material === "PVC" ? "PVC" : "ABS", fail);
   checkHorizontalDryVentSlope(network, ports, fail);
   checkTrapArmsAndDfu(network, ports, fail);
   if (site) checkSiteOpenings(site, network, ports, fail, warn, review);
