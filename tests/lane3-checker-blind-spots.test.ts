@@ -124,6 +124,42 @@ function rules(report: ReturnType<typeof checkPortNetwork>): string[] {
 }
 
 describe("lane3 checker blind spots", () => {
+  it("rejects a route-supplied existing hole and competing move or enlarge claims", () => {
+    const forgedSite = crossingJoistSite();
+    forgedSite.openings[0].center = { x: 6, y: 10.25, z: 10 };
+    const forged = dryVentNetwork();
+    forged.pipes.find((item) => item.id === "lav-drain")!.penetrations = [{ memberId: "member-1", openingId: "moved-hole" }];
+    forged.proposedOpenings = [{
+      ...forgedSite.openings[0], id: "moved-hole", center: { x: 6, y: 10.25, z: 0 }, status: "existing",
+    }];
+    const forgedReport = checkPortNetwork(forged, forgedSite);
+    expect(forgedReport.status).toBe("rejected");
+    expect(forgedReport.violations.some((finding) =>
+      finding.rule === "opening status" && finding.objectId === "moved-hole")).toBe(true);
+
+    const competeSite = crossingJoistSite();
+    competeSite.openings[0].center = { x: 6, y: 10.25, z: 10 };
+    competeSite.constraints.allowJoistPenetrations = true;
+    const compete = dryVentNetwork();
+    compete.pipes.find((item) => item.id === "lav-drain")!.penetrations = [{ memberId: "member-1", openingId: "moved-hole" }];
+    const moved = { ...competeSite.openings[0], id: "moved-hole", center: { x: 6, y: 10.25, z: 0 }, status: "proposed" as const };
+    compete.proposedOpenings = [
+      moved,
+      { ...competeSite.openings[0], id: "enlarged-hole", status: "proposed", diameterIn: 2.75 },
+    ];
+    compete.modifications = [{
+      id: "move-hole-mod", kind: "move-hole", tier: 1, amountIn: 10, cost: 3,
+      memberId: "member-1", openingId: moved.id, replacesOpeningId: competeSite.openings[0].id,
+      from: { ...competeSite.openings[0].center }, to: { ...moved.center },
+    }, {
+      id: "enlarge-mod", kind: "enlarge-hole", tier: 1, amountIn: 0.25, cost: 12,
+      memberId: "member-1", openingId: "enlarged-hole", replacesOpeningId: competeSite.openings[0].id,
+    }];
+    const competeReport = checkPortNetwork(compete, competeSite);
+    expect(competeReport.status).toBe("rejected");
+    expect(competeReport.violations.some((finding) => finding.rule === "hole replacement competition")).toBe(true);
+  });
+
   it("keeps an abandoned joist hole and rejects a 10-inch move when new joist holes are forbidden", () => {
     const network = dryVentNetwork();
     const pipe = network.pipes.find((item) => item.id === "lav-drain")!;
@@ -616,6 +652,48 @@ describe("lane3 checker blind spots", () => {
     insideChase.modifications = [chase];
     expect(checkPortNetwork(insideChase, site).violations.filter((finding) =>
       finding.rule === "wall face breakout")).toEqual([]);
+
+    const bentChase = {
+      id: "bent-chase", kind: "bump-out" as const, tier: 1 as const, amountIn: 3.5, cost: 30,
+      from: { x: 0, y: 0, z: 0 }, to: { x: 30, y: 45, z: 7 }, yellowLabel: "wall-bump-out" as const,
+    };
+    const bent = wallCavityVent(6);
+    const elbow = { x: 12, y: 30, z: 6 };
+    const stack = { x: 12, y: 40.960155, z: 22.970563 };
+    bent.ports.find((item) => item.id === "dry-rise.top")!.point = { ...elbow };
+    bent.ports.find((item) => item.id === "stack.terminal")!.point = { ...stack };
+    bent.ports.push(
+      port("elbow.in", "vent-ell", "in", elbow, { x: 0, y: -1, z: 0 }),
+      port("elbow.out", "vent-ell", "out", elbow, { x: 0, y: 1, z: 0 }),
+      port("air-header.from", "air-header.1", "from", elbow, { x: 0, y: -1, z: 0 }),
+      port("air-header.to", "air-header.1", "to", stack, { x: 0, y: 1, z: 0 }),
+    );
+    bent.fittings.push({
+      id: "vent-ell", type: "elbow",
+      ports: [{ portId: "elbow.in", role: "in" }, { portId: "elbow.out", role: "out" }],
+    });
+    bent.pipes.push({
+      id: "air-header.1", fromPortId: "air-header.from", toPortId: "air-header.to", sizeIn: 1.5, service: "dry-vent",
+    });
+    bent.connections = bent.connections.filter((connection) =>
+      ![connection.aPortId, connection.bPortId].includes("stack.terminal"));
+    bent.connections.push(
+      { aPortId: "dry-rise.top", bPortId: "elbow.in" },
+      { aPortId: "elbow.out", bPortId: "air-header.from" },
+      { aPortId: "air-header.to", bPortId: "stack.terminal" },
+    );
+    alignPipeAxes(bent, "dry-rise");
+    alignPipeAxes(bent, "air-header.1");
+    bent.modifications = [bentChase];
+    const bentReport = checkPortNetwork(bent, site);
+    expect(bentReport.status).toBe("rejected");
+    expect(bentReport.violations.some((finding) =>
+      finding.rule === "wall face breakout" && finding.objectId === "air-header.1")).toBe(true);
+
+    const tallControl = wallCavityVent(6);
+    tallControl.modifications = [bentChase];
+    expect(checkPortNetwork(tallControl, site).violations.filter((finding) =>
+      finding.rule === "wall face breakout")).toEqual([]);
   });
 
   it("keeps an original joist hole until a unique containing enlargement is present", () => {
@@ -641,7 +719,8 @@ describe("lane3 checker blind spots", () => {
     }];
     const dangling = checkPortNetwork(network, site);
     expect(dangling.status).not.toBe("screened");
-    expect(dangling.violations.some((finding) => finding.rule === "hole enlargement replacement")).toBe(true);
+    expect(dangling.violations.some((finding) =>
+      finding.rule === "hole enlargement replacement" || finding.rule === "hole replacement competition")).toBe(true);
     expect(dangling.violations.some((finding) => finding.rule === "joist hole separation")).toBe(true);
 
     const selfReplace = movedNetwork();
@@ -655,7 +734,8 @@ describe("lane3 checker blind spots", () => {
     }];
     const selfReplaceReport = checkPortNetwork(selfReplace.network, site);
     expect(selfReplaceReport.status).not.toBe("screened");
-    expect(selfReplaceReport.violations.some((finding) => finding.rule === "hole enlargement replacement")).toBe(true);
+    expect(selfReplaceReport.violations.some((finding) =>
+      finding.rule === "hole enlargement replacement" || finding.rule === "hole replacement competition")).toBe(true);
     expect(selfReplaceReport.violations.some((finding) => finding.rule === "joist hole separation")).toBe(true);
 
     const competing = movedNetwork();
@@ -677,7 +757,8 @@ describe("lane3 checker blind spots", () => {
     }];
     const competingReport = checkPortNetwork(competing.network, site);
     expect(competingReport.status).not.toBe("screened");
-    expect(competingReport.violations.some((finding) => finding.rule === "hole enlargement replacement")).toBe(true);
+    expect(competingReport.violations.some((finding) =>
+      finding.rule === "hole enlargement replacement" || finding.rule === "hole replacement competition")).toBe(true);
 
     const valid = dryVentNetwork();
     valid.pipes.find((item) => item.id === "lav-drain")!.penetrations = [{ memberId: "member-1", openingId: "enlarged-hole" }];

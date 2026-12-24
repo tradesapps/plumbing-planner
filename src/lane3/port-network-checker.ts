@@ -533,6 +533,21 @@ function openingContains(original: Lane3Opening, enlarged: Lane3Opening): boolea
   return centerShift <= (enlarged.diameterIn - original.diameterIn) / 2 + EPS;
 }
 
+function openingsMatch(a: Lane3Opening, b: Lane3Opening): boolean {
+  return a.id === b.id && a.memberId === b.memberId && a.memberKind === b.memberKind &&
+    a.axis === b.axis && a.status === b.status && Math.abs(a.diameterIn - b.diameterIn) <= EPS &&
+    pointDistance(a.center, b.center) <= EPS;
+}
+
+function holeClaimKinds(kind: Lane3Modification["kind"]): boolean {
+  return kind === "move-hole" || kind === "enlarge-hole" || kind === "bracketed-enlarge-hole";
+}
+
+function modificationForOpening(modifications: Lane3Modification[], openingId: string): Lane3Modification | undefined {
+  return modifications.find((modification) =>
+    modification.openingId === openingId || modification.openingIds?.includes(openingId));
+}
+
 function clipUnitInterval(start: number, end: number, min: number, max: number): [number, number] | undefined {
   const delta = end - start;
   if (Math.abs(delta) <= EPS) {
@@ -620,27 +635,46 @@ function checkSiteOpenings(
     return;
   }
   const proposedOpenings = network.proposedOpenings ?? [];
-  const enlargeMods = (network.modifications ?? []).filter((modification) =>
-    modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole");
-  const enlargeByOriginal = new Map<string, Lane3Modification[]>();
-  for (const modification of enlargeMods) {
+  const modifications = network.modifications ?? [];
+  for (const opening of proposedOpenings) {
+    if (!opening) continue;
+    const siteMatch = site.openings.find((candidate) => candidate && openingsMatch(candidate, opening));
+    if (siteMatch) continue;
+    if (opening.status !== "proposed") {
+      fail("opening status",
+        "Only the site may establish existing openings. A route-supplied opening must be proposed.",
+        opening.id);
+      continue;
+    }
+    if (!modificationForOpening(modifications, opening.id)) {
+      fail("proposed opening not allowed",
+        "A proposed opening needs an explicitly priced, permitted modification.", opening.id);
+    }
+  }
+  const holeClaims = modifications.filter((modification) => modification && holeClaimKinds(modification.kind));
+  const claimsByOriginal = new Map<string, Lane3Modification[]>();
+  for (const modification of holeClaims) {
     const originalId = modification.replacesOpeningId;
     if (!originalId) {
-      fail("hole enlargement replacement",
-        "An enlarge-hole change must name the original opening it replaces.", modification.id);
+      if (modification.kind === "enlarge-hole" || modification.kind === "bracketed-enlarge-hole") {
+        fail("hole enlargement replacement",
+          "An enlarge-hole change must name the original opening it replaces.", modification.id);
+      }
       continue;
     }
-    enlargeByOriginal.set(originalId, [...(enlargeByOriginal.get(originalId) ?? []), modification]);
+    claimsByOriginal.set(originalId, [...(claimsByOriginal.get(originalId) ?? []), modification]);
   }
   const enlargeReplacedOpeningIds = new Set<string>();
-  for (const [originalId, replacements] of enlargeByOriginal) {
+  for (const [originalId, claims] of claimsByOriginal) {
     const original = site.openings.find((opening) => opening.id === originalId);
-    if (replacements.length !== 1) {
-      fail("hole enlargement replacement",
-        "Competing enlarge-hole changes cannot replace the same original opening.", originalId, replacements.length, 1);
+    if (claims.length !== 1) {
+      fail("hole replacement competition",
+        "Competing move-hole or enlarge-hole changes cannot claim the same original opening.",
+        originalId, claims.length, 1);
       continue;
     }
-    const modification = replacements[0];
+    const modification = claims[0];
+    if (modification.kind === "move-hole") continue;
     const replacementId = modification.openingId;
     const replacement = replacementId
       ? proposedOpenings.find((opening) => opening.id === replacementId && opening.status === "proposed")
@@ -663,7 +697,6 @@ function checkSiteOpenings(
   // original only after a unique, present, containing replacement is validated.
   const allOpenings = [...site.openings.filter((opening) => !opening || !enlargeReplacedOpeningIds.has(opening.id)),
     ...proposedOpenings];
-  const modifications = network.modifications ?? [];
   const bumpOuts = modifications.filter((modification) => modification.kind === "bump-out");
   for (const modification of bumpOuts) {
     if (!modification.from || !modification.to || !finitePoint(modification.from) || !finitePoint(modification.to) ||
@@ -1113,6 +1146,110 @@ function checkWallAndOpeningContainment(
         pipe.id, margin, 0);
     }
   }
+
+  const neighbors = connectedPipeNeighbors(network);
+  const pending = network.pipes.filter((pipe) => {
+    const from = ports.get(pipe.fromPortId)?.point;
+    const to = ports.get(pipe.toPortId)?.point;
+    if (!from || !to) return false;
+    const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
+    return pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax) &&
+      pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax) &&
+      pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax);
+  }).map((pipe) => pipe.id);
+  const visited = new Set<string>();
+  while (pending.length) {
+    const pipeId = pending.pop()!;
+    if (visited.has(pipeId)) continue;
+    visited.add(pipeId);
+    const current = network.pipes.find((pipe) => pipe.id === pipeId);
+    for (const neighborId of neighbors.get(pipeId) ?? []) {
+      if (visited.has(neighborId)) continue;
+      const neighbor = network.pipes.find((pipe) => pipe.id === neighborId);
+      const from = neighbor ? ports.get(neighbor.fromPortId)?.point : undefined;
+      const to = neighbor ? ports.get(neighbor.toPortId)?.point : undefined;
+      if (!current || !neighbor || neighbor.service !== current.service || !from || !to) continue;
+      if (!pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax)) continue;
+      const radius = pipeOutsideDiameter(neighbor.sizeIn) / 2;
+      if (!pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) continue;
+      const bodyMin = {
+        x: Math.min(from.x, to.x) - radius, y: Math.min(from.y, to.y) - radius, z: Math.min(from.z, to.z) - radius,
+      };
+      const bodyMax = {
+        x: Math.max(from.x, to.x) + radius, y: Math.max(from.y, to.y) + radius, z: Math.max(from.z, to.z) + radius,
+      };
+      const low = Math.min(from[across], to[across]) - radius;
+      const high = Math.max(from[across], to[across]) + radius;
+      const depth = Math.max(wallMin - low, high - wallMax, 0);
+      if (!protrusionCovered(network, site, bodyMin, bodyMax, depth)) {
+        fail("wall face breakout",
+          "A connected exterior vent run leaves the wall chase or exceeds the declared bump-out depth.",
+          neighbor.id, -depth, 0);
+      }
+      pending.push(neighbor.id);
+    }
+  }
+}
+
+function pipeInWallCavity(
+  from: PortPoint, to: PortPoint, wallYMin: number, wallYMax: number,
+  wallAlong: "x" | "z", wallAlongMin: number, wallAlongMax: number,
+): boolean {
+  return !!clipUnitInterval(from.y, to.y, wallYMin, wallYMax) &&
+    !!clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin, wallAlongMax);
+}
+
+function pipeOverlapsWallSlab(
+  from: PortPoint, to: PortPoint, radius: number, across: "x" | "z", wallMin: number, wallMax: number,
+): boolean {
+  const low = Math.min(from[across], to[across]) - radius;
+  const high = Math.max(from[across], to[across]) + radius;
+  return high >= wallMin - EPS && low <= wallMax + EPS;
+}
+
+function pipeProtrudesFromWall(
+  from: PortPoint, to: PortPoint, radius: number, across: "x" | "z", wallMin: number, wallMax: number,
+): boolean {
+  const low = Math.min(from[across], to[across]) - radius;
+  const high = Math.max(from[across], to[across]) + radius;
+  return low < wallMin - EPS || high > wallMax + EPS;
+}
+
+function connectedPipeNeighbors(network: PortNetwork): Map<string, Set<string>> {
+  const pipeByPort = new Map<string, string>();
+  for (const pipe of network.pipes) {
+    pipeByPort.set(pipe.fromPortId, pipe.id);
+    pipeByPort.set(pipe.toPortId, pipe.id);
+  }
+  const mate = new Map<string, string>();
+  for (const connection of network.connections) {
+    mate.set(connection.aPortId, connection.bPortId);
+    mate.set(connection.bPortId, connection.aPortId);
+  }
+  const fittingByPort = new Map<string, NetworkFitting>();
+  for (const fitting of network.fittings) {
+    for (const entry of fitting.ports) fittingByPort.set(entry.portId, fitting);
+  }
+  const neighbors = new Map<string, Set<string>>();
+  const link = (a?: string, b?: string) => {
+    if (!a || !b || a === b) return;
+    const next = neighbors.get(a) ?? new Set<string>();
+    next.add(b);
+    neighbors.set(a, next);
+  };
+  for (const pipe of network.pipes) {
+    for (const portId of [pipe.fromPortId, pipe.toPortId]) {
+      const other = mate.get(portId);
+      if (!other) continue;
+      link(pipe.id, pipeByPort.get(other));
+      const fitting = fittingByPort.get(other);
+      if (!fitting) continue;
+      for (const entry of fitting.ports) {
+        link(pipe.id, pipeByPort.get(mate.get(entry.portId) ?? ""));
+      }
+    }
+  }
+  return neighbors;
 }
 
 const HORIZONTAL_VENT_SLOPE_IN_PER_FT = 0.25;
