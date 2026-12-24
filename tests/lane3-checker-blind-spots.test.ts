@@ -781,6 +781,41 @@ describe("lane3 checker blind spots", () => {
     expect(new Set(wallBreakoutKeys(reversed)).size).toBe(wallBreakoutKeys(reversed).length);
   });
 
+  function diagonalWallVent(startX: number, endX: number): PortNetwork {
+    const network = wallCavityVent(6);
+    const shiftX = startX - 12;
+    for (const item of network.ports) item.point = { ...item.point, x: item.point.x + shiftX };
+    const end = { x: endX, y: 10.25 + Math.hypot(120, 4.25), z: 6 };
+    network.ports.find((item) => item.id === "dry-rise.top")!.point = { ...end };
+    network.ports.find((item) => item.id === "stack.terminal")!.point = { ...end };
+    alignPipeAxes(network, "dry-rise");
+    alignPipeAxes(network, "lav-drain");
+    alignPipeAxes(network, "main-drain");
+    return network;
+  }
+
+  it("does not flag a diagonal vent that clears the end of the wall", () => {
+    const site = wallCavitySite();
+    const miss = diagonalWallVent(180, 60);
+    const missReversed = structuredClone(miss);
+    missReversed.pipes = [...missReversed.pipes].reverse();
+    for (const network of [miss, missReversed]) {
+      const report = checkPortNetwork(network, site);
+      expect(report.status).toBe("screened");
+      expect(report.violations.filter((finding) => finding.rule === "wall face breakout")).toEqual([]);
+    }
+
+    const overlap = diagonalWallVent(152, 32);
+    const overlapReversed = structuredClone(overlap);
+    overlapReversed.pipes = [...overlapReversed.pipes].reverse();
+    for (const network of [overlap, overlapReversed]) {
+      const report = checkPortNetwork(network, site);
+      expect(report.status).toBe("rejected");
+      expect(report.violations.some((finding) =>
+        finding.rule === "wall face breakout" && finding.objectId === "dry-rise")).toBe(true);
+    }
+  });
+
   it("keeps an original joist hole until a unique containing enlargement is present", () => {
     const movedNetwork = () => {
       const network = dryVentNetwork();

@@ -560,6 +560,12 @@ function clipUnitInterval(start: number, end: number, min: number, max: number):
   return t0 <= t1 + EPS ? [t0, t1] : undefined;
 }
 
+function intersectUnitIntervals(a: [number, number], b: [number, number]): [number, number] | undefined {
+  const t0 = Math.max(a[0], b[0]);
+  const t1 = Math.min(a[1], b[1]);
+  return t0 <= t1 + EPS ? [t0, t1] : undefined;
+}
+
 function joistStructuralLimits(
   opening: Lane3Opening,
   member: Member,
@@ -1114,7 +1120,7 @@ function checkWallAndOpeningContainment(
     const to = ports.get(pipe.toPortId)?.point;
     if (!from || !to) continue;
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
-    if (pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax) &&
+    if (pipeInWallCavity(from, to, radius, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax) &&
         pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax) &&
         pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) {
       pending.push(pipe.id);
@@ -1131,8 +1137,8 @@ function checkWallAndOpeningContainment(
     const from = pipe ? ports.get(pipe.fromPortId)?.point : undefined;
     const to = pipe ? ports.get(pipe.toPortId)?.point : undefined;
     if (!pipe || !from || !to) continue;
-    if (!pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax)) continue;
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
+    if (!pipeInWallCavity(from, to, radius, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax)) continue;
     if (!pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) continue;
     exteriorRun.add(pipeId);
     for (const neighborId of neighbors.get(pipeId) ?? []) {
@@ -1166,11 +1172,12 @@ function checkWallAndOpeningContainment(
 }
 
 function pipeInWallCavity(
-  from: PortPoint, to: PortPoint, wallYMin: number, wallYMax: number,
+  from: PortPoint, to: PortPoint, radius: number, wallYMin: number, wallYMax: number,
   wallAlong: "x" | "z", wallAlongMin: number, wallAlongMax: number,
 ): boolean {
-  return !!clipUnitInterval(from.y, to.y, wallYMin, wallYMax) &&
-    !!clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin, wallAlongMax);
+  const height = clipUnitInterval(from.y, to.y, wallYMin - radius, wallYMax + radius);
+  const run = clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin - radius, wallAlongMax + radius);
+  return !!height && !!run && !!intersectUnitIntervals(height, run);
 }
 
 function pipeOverlapsWallSlab(
