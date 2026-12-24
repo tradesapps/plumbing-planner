@@ -1,0 +1,14 @@
+{
+  "name": "Example short wall",
+  "wallLength": "8",
+  "fixtures": [
+    {
+      "id": "fixture-1",
+      "kind": "lavatory",
+      "x": "3",
+      "y": "2",
+      "z": "2'7\"",
+      "open": true
+    }
+  ]
+}

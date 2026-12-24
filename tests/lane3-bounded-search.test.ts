@@ -34,6 +34,37 @@ describe("lane3 bounded range search", () => {
     expect(visited[0]).toBe("backbone.mainY");
   });
 
+  it("round-robins the coarse budget so a broad first topology cannot starve the next one", () => {
+    const result = searchBoundedRanges([
+      { id: "broad-first", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 4 }] }] },
+      { id: "later", dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 1 }] }] },
+    ], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 2 }, {
+      proveImpossible: () => undefined,
+      materialize: (_box, topology) => topology.id === "later" ? { id: topology.id } : null,
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("feasible");
+    if (result.status === "feasible") expect(result.topologyId).toBe("later");
+    expect(result.stats.boxesExamined).toBe(2);
+  });
+
+  it("reserves budget to refine surviving coarse boxes before reporting a cap", () => {
+    const result = searchBoundedRanges([{
+      id: "broad",
+      dimensions: [{ id: "x", phase: "backbone", ranges: [{ min: 0, max: 10 }] }],
+    }], { coarseStepIn: 1, finalStepIn: 0.25, maxBoxes: 4 }, {
+      proveImpossible: () => undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    });
+
+    expect(result.status).toBe("budget_exhausted");
+    expect(result.stats.coarseBoxes).toBe(2);
+    expect(result.stats.refinedBoxes).toBe(2);
+    if (result.status === "budget_exhausted") expect(result.unresolvedBoxes).toBeGreaterThan(0);
+  });
+
   it("reports infeasible only after every final lattice point is checked or pruned", () => {
     const result = searchBoundedRanges(topologies, plan, {
       proveImpossible: (box) => box["backbone.mainY"].max - box["backbone.mainY"].min <= 0.25 ? "insufficient available fall" : undefined,
@@ -592,5 +623,27 @@ describe("lane3 bounded range search", () => {
       materialize: () => null,
       verify: () => ({ accepted: true }),
     })).toThrow("has no feasible range");
+  });
+
+  it("coarse-first sweep returns incumbents but never promotes coarse misses to infeasible", () => {
+    const accepted = searchBoundedRanges(topologies, { ...plan, coarseOnly: true }, {
+      proveImpossible: () => undefined,
+      materialize: (box) => ({ y: box["backbone.mainY"] }),
+      verify: () => ({ accepted: true }),
+      cost: () => 1,
+    });
+    expect(accepted.status).toBe("feasible");
+    if (accepted.status === "feasible") {
+      expect(accepted.optimizationComplete).toBe(false);
+      expect(accepted.unresolvedBoxes).toBeGreaterThan(0);
+    }
+    const noCoarseHit = searchBoundedRanges(topologies, { ...plan, coarseOnly: true }, {
+      proveImpossible: (box) => Object.values(box).every((range) => range.max - range.min <= 0.25)
+        ? "quarter-inch obstruction" : undefined,
+      materialize: () => null,
+      verify: () => ({ accepted: true }),
+    });
+    expect(noCoarseHit.status).toBe("unresolved");
+    if (noCoarseHit.status === "unresolved") expect(noCoarseHit.unresolvedBoxes).toBeGreaterThan(0);
   });
 });

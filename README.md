@@ -16,7 +16,8 @@ npm run dev
 
 Open the URL Vite prints. The sample project loads on its own.
 
-- **Save locally** writes the project to `localStorage`.
+- **Save locally** writes the project to one `localStorage` key. **Load** reads that same key. Autosave uses it too.
+- **Examples** saves the current job under a name. Each one is stored at the `localStorage` key `examples/<name>.json`, and files in `examples/` show up in the same list. Pick one and use **Load example**. See `examples/README.md`.
 - **Export JSON** / **Import** move a project between browsers.
 - The optional save server is separate. The app works with it turned off.
 

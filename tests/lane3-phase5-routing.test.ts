@@ -50,8 +50,9 @@ function bayInput(): PortNetworkSearchInput {
     maxBoxes: 200,
     coarseStepIn: 12,
     stationToleranceIn: 0,
-    // Tier 0 cannot price the plate and subfloor bores, and that single station
-    // is not an infeasibility proof. Exploration is requested explicitly.
+    // The stack penetration and distant floor opening are not fixture-drop
+    // bores. Tier 0 proves the missing bore; later Tier 1 candidate stages are
+    // explicitly exploratory because this synthetic range is not exhaustive.
     exploreAfterUnresolved: true,
     site,
   };
@@ -62,7 +63,8 @@ describe("lane3 phase 5 routing", () => {
     const result = searchPortNetworks(bayInput());
     expect(result.status, JSON.stringify(result.tierSearchStats)).toBe("feasible");
     expect(result.exploratory).toBe(true);
-    expect(result.tierSearchStats?.[0].status).toBe("unresolved");
+    expect(result.tierSearchStats?.[0].status).toBe("infeasible");
+    expect(result.tierSearchStats?.[0].blockingReasons?.[0]).toContain("bottom-plate opening");
     expect(result.tierSearchStats?.some((entry) => entry.exploratory)).toBe(true);
     if (result.status !== "feasible") return;
     const ports = new Map(result.route.ports.map((port) => [port.id, port]));

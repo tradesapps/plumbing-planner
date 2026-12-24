@@ -62,6 +62,8 @@ export interface FixtureInput {
    * default: 3 for a vanity lavatory, 0 for a wall-mount lavatory and everything else.
    */
   flexIn?: string;
+  /** Optional Lane 3 dry-air branch size in inches. Defaults to 2 for a WC, 1.5 otherwise. */
+  ventSizeIn?: number;
 }
 
 export interface ExistingHoleInput {

@@ -1,5 +1,5 @@
 import { checkUPC708Grade, type Grade708Context } from "./upc/grade-708";
-import { PIPE_OD } from "../data/fittings";
+import { hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import type { Lane3Modification, Lane3Site } from "./site";
 import type { Member } from "../types";
 
@@ -52,6 +52,8 @@ export interface NetworkFixture {
   airPortId: string;
   ventMode: "dry" | "wet";
   floodRimElevationIn: number;
+  flexIn?: number;
+  originalDrainPoint?: PortPoint;
 }
 
 export interface PortNetwork {
@@ -67,6 +69,12 @@ export interface PortNetwork {
   /** Proposed structural openings and priced physical changes used by search tiers. */
   proposedOpenings?: Lane3Site["openings"];
   modifications?: Lane3Modification[];
+  /** Drain-service pipes explicitly used as supplemental air paths by an attached dry vent. */
+  supplementalVentPipeIds?: string[];
+  /** Level dry-vent runs explicitly routed inside one existing joist bay. */
+  joistSpaceVentPipeIds?: string[];
+  /** Dry-vent segments using the labeled yellow 30-degree allowance below the flood rim. */
+  yellowVentPipeIds?: string[];
 }
 
 export interface PortNetworkFinding {
@@ -105,6 +113,10 @@ function length(vector: PortPoint): number {
   return Math.hypot(vector.x, vector.y, vector.z);
 }
 
+function pointDistance(a: PortPoint, b: PortPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
 function dot(a: PortPoint, b: PortPoint): number {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
@@ -134,6 +146,302 @@ function connected(graph: Map<string, Set<string>>, start: string, target: strin
 function pointBoxDistance(point: PortPoint, min: PortPoint, max: PortPoint): number {
   return Math.hypot(Math.max(min.x - point.x, 0, point.x - max.x),
     Math.max(min.y - point.y, 0, point.y - max.y), Math.max(min.z - point.z, 0, point.z - max.z));
+}
+
+function pointSegmentDistance(point: PortPoint, start: PortPoint, end: PortPoint): number {
+  const direction = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
+  const denominator = dot(direction, direction);
+  const t = denominator > EPS * EPS
+    ? Math.max(0, Math.min(1, dot({ x: point.x - start.x, y: point.y - start.y, z: point.z - start.z }, direction) / denominator))
+    : 0;
+  return length({ x: start.x + direction.x * t - point.x,
+    y: start.y + direction.y * t - point.y, z: start.z + direction.z * t - point.z });
+}
+
+/** Return the minimum distance and closest parameters on two finite pipe axes. */
+function segmentSegmentDistance(a0: PortPoint, a1: PortPoint, b0: PortPoint, b1: PortPoint):
+  { distance: number; a: number; b: number } {
+  const u = { x: a1.x - a0.x, y: a1.y - a0.y, z: a1.z - a0.z };
+  const v = { x: b1.x - b0.x, y: b1.y - b0.y, z: b1.z - b0.z };
+  const w = { x: a0.x - b0.x, y: a0.y - b0.y, z: a0.z - b0.z };
+  const aa = dot(u, u);
+  const bb = dot(u, v);
+  const cc = dot(v, v);
+  const dd = dot(u, w);
+  const ee = dot(v, w);
+  if (aa <= EPS * EPS) return { distance: pointSegmentDistance(a0, b0, b1), a: 0, b: cc > EPS * EPS ? Math.max(0, Math.min(1, ee / cc)) : 0 };
+  if (cc <= EPS * EPS) return { distance: pointSegmentDistance(b0, a0, a1), a: Math.max(0, Math.min(1, -dd / aa)), b: 0 };
+  const denominator = aa * cc - bb * bb;
+  let s = denominator > EPS * EPS ? Math.max(0, Math.min(1, (bb * ee - cc * dd) / denominator)) : 0;
+  let t = (bb * s + ee) / cc;
+  if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -dd / aa)); }
+  else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (bb - dd) / aa)); }
+  const pa = { x: a0.x + u.x * s, y: a0.y + u.y * s, z: a0.z + u.z * s };
+  const pb = { x: b0.x + v.x * t, y: b0.y + v.y * t, z: b0.z + v.z * t };
+  return { distance: length({ x: pa.x - pb.x, y: pa.y - pb.y, z: pa.z - pb.z }), a: s, b: t };
+}
+
+/**
+ * Independently checks clearance between non-connected pipe/fitting bodies.
+ * Fittings use a conservative spherical envelope based on the largest generic
+ * hub OD attached to the fitting. The model has no catalog-specific fitting
+ * body extents yet. Only an explicit port connection or shared fitting exempts
+ * the intended endpoint contact.
+ */
+function checkPipeAndFittingClearance(network: PortNetwork, ports: Map<string, NetworkPort>,
+  fail: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void): void {
+  const portFit = new Map<string, string>();
+  for (const fitting of network.fittings) for (const entry of fitting.ports) portFit.set(entry.portId, fitting.id);
+  const connectedPorts = new Map<string, Set<string>>();
+  for (const connection of network.connections) {
+    if (!ports.has(connection.aPortId) || !ports.has(connection.bPortId)) continue;
+    const a = connectedPorts.get(connection.aPortId) ?? new Set<string>();
+    const b = connectedPorts.get(connection.bPortId) ?? new Set<string>();
+    a.add(connection.bPortId);
+    b.add(connection.aPortId);
+    connectedPorts.set(connection.aPortId, a);
+    connectedPorts.set(connection.bPortId, b);
+  }
+  const directlyConnected = (a: string, b: string): boolean => connectedPorts.get(a)?.has(b) ?? false;
+  const pipeEndpointOwner = new Map<string, { pipeId: string; end: "from" | "to" }>();
+  const pipeById = new Map(network.pipes.map((pipe) => [pipe.id, pipe]));
+  for (const pipe of network.pipes) {
+    pipeEndpointOwner.set(pipe.fromPortId, { pipeId: pipe.id, end: "from" });
+    pipeEndpointOwner.set(pipe.toPortId, { pipeId: pipe.id, end: "to" });
+  }
+  const directPipeJoints = new Set<string>();
+  for (const connection of network.connections) {
+    const left = pipeEndpointOwner.get(connection.aPortId);
+    const right = pipeEndpointOwner.get(connection.bPortId);
+    if (left && right && left.pipeId !== right.pipeId) {
+      directPipeJoints.add([left.pipeId, right.pipeId].sort().join("\u0000"));
+    }
+  }
+  const fittingParent = new Map(network.fittings.map((fitting) => [fitting.id, fitting.id]));
+  const fittingRoot = (id: string): string => {
+    const parent = fittingParent.get(id);
+    if (parent === undefined || parent === id) return id;
+    const root = fittingRoot(parent);
+    fittingParent.set(id, root);
+    return root;
+  };
+  // Only fittings directly joined to other fittings belong to one assembly.
+  // Do not union through pipes: that would make every fitting in a whole DWV
+  // tree one clearance-exempt component and hide remote crossings.
+  for (const connection of network.connections) {
+    const a = portFit.get(connection.aPortId);
+    const b = portFit.get(connection.bPortId);
+    if (!a || !b) continue;
+    const left = fittingRoot(a);
+    const right = fittingRoot(b);
+    if (left !== right) fittingParent.set(left, right);
+  }
+  const fittingAssembliesAtPipeEndpoint = (portId: string, maxPipeRun = 0): Set<string> => {
+    const result = new Set<string>();
+    const distanceTo = new Map<string, number>([[portId, 0]]);
+    const queue = [portId];
+    for (let index = 0; index < queue.length; index++) {
+      const current = queue[index];
+      const distance = distanceTo.get(current) ?? Infinity;
+      const ownFitting = portFit.get(current);
+      if (ownFitting) result.add(fittingRoot(ownFitting));
+      for (const neighbor of connectedPorts.get(current) ?? []) {
+        const fitting = portFit.get(neighbor);
+        if (fitting) result.add(fittingRoot(fitting));
+        // Pipe-to-pipe joints carry a local fitting assembly across a short
+        // intervening pipe, but never through a long run or the whole network.
+        if (pipeEndpointOwner.has(neighbor) && distance < (distanceTo.get(neighbor) ?? Infinity) - EPS) {
+          distanceTo.set(neighbor, distance);
+          queue.push(neighbor);
+        }
+      }
+      const owner = pipeEndpointOwner.get(current);
+      const pipe = owner ? pipeById.get(owner.pipeId) : undefined;
+      if (!owner || !pipe) continue;
+      const nextDistance = distance + length({
+        x: (ports.get(pipe.fromPortId)?.point.x ?? 0) - (ports.get(pipe.toPortId)?.point.x ?? 0),
+        y: (ports.get(pipe.fromPortId)?.point.y ?? 0) - (ports.get(pipe.toPortId)?.point.y ?? 0),
+        z: (ports.get(pipe.fromPortId)?.point.z ?? 0) - (ports.get(pipe.toPortId)?.point.z ?? 0),
+      });
+      if (nextDistance > maxPipeRun + EPS) continue;
+      const opposite = owner.end === "from" ? pipe.toPortId : pipe.fromPortId;
+      if (nextDistance < (distanceTo.get(opposite) ?? Infinity) - EPS) {
+        distanceTo.set(opposite, nextDistance);
+        queue.push(opposite);
+      }
+    }
+    return result;
+  };
+  // Adjacent fittings joined by a nipple shorter than one generic hub OD form
+  // a local fitting assembly. This does not connect the rest of their pipe
+  // runs for clearance purposes; exemptions below are limited to the joint.
+  for (const pipe of network.pipes) {
+    const [from, to] = [pipe.fromPortId, pipe.toPortId];
+    const fromFits = fittingAssembliesAtPipeEndpoint(from);
+    const toFits = fittingAssembliesAtPipeEndpoint(to);
+    const a = ports.get(from)?.point;
+    const b = ports.get(to)?.point;
+    if (!fromFits.size || !toFits.size || !a || !b ||
+        length({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }) >
+          hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) + EPS) continue;
+    for (const left of fromFits) for (const right of toFits) {
+      const leftRoot = fittingRoot(left);
+      const rightRoot = fittingRoot(right);
+      if (leftRoot !== rightRoot) fittingParent.set(leftRoot, rightRoot);
+    }
+  }
+  // All fitting unions are complete. Reuse the endpoint sets for this
+  // network only. The earlier union pass must always read live roots.
+  const endpointCache = new Map<string, Set<string>>();
+  const endpointFits = (portId: string) => {
+    let result = endpointCache.get(portId);
+    if (!result) {
+      result = fittingAssembliesAtPipeEndpoint(portId);
+      endpointCache.set(portId, result);
+    }
+    return result;
+  };
+  const relatedPort = (a: string, b: string): boolean => {
+    if (!ports.has(a) || !ports.has(b)) return false;
+    if (directlyConnected(a, b)) return true;
+    const leftFit = portFit.get(a);
+    const rightFit = portFit.get(b);
+    if (leftFit && rightFit && fittingRoot(leftFit) === fittingRoot(rightFit)) return true;
+    return [...endpointFits(a)].some((fitId) => endpointFits(b).has(fitId));
+  };
+  // pipeClearanceIn is the configured gap to framing members. The pipe/fitting
+  // rule rejects physical outside-diameter overlap; it does not invent an
+  // additional spacing code between parallel services.
+  const requiredGap = 0;
+  const endpoints = (pipe: NetworkPipe) => [pipe.fromPortId, pipe.toPortId] as const;
+  const nearestEndpointAssemblies = (pipe: NetworkPipe, parameter: number): Set<string> => {
+    const from = ports.get(pipe.fromPortId)?.point;
+    const to = ports.get(pipe.toPortId)?.point;
+    if (!from || !to) return new Set();
+    const run = length({ x: to.x - from.x, y: to.y - from.y, z: to.z - from.z });
+    if (run <= EPS) return new Set();
+    // The generic fitting envelope extends one hub outside diameter along its
+    // connected pipe. A half-diameter window falsely reports collisions at
+    // elbows and wyes whose bodies are longer than their port-center radius.
+    const fromLimit = hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) / run;
+    const toLimit = fromLimit;
+    const result = new Set<string>();
+    if (parameter <= fromLimit + EPS) {
+      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.fromPortId,
+        hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD))) result.add(fit);
+    }
+    if (1 - parameter <= toLimit + EPS) {
+      for (const fit of fittingAssembliesAtPipeEndpoint(pipe.toPortId,
+        hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD))) result.add(fit);
+    }
+    return result;
+  };
+  const joinedAtClosestPoint = (a: NetworkPipe, b: NetworkPipe,
+    closest: { a: number; b: number }): boolean => {
+    const directPair = directPipeJoints.has([a.id, b.id].sort().join("\u0000"));
+    if (directPair) {
+      const aPort = closest.a <= EPS ? a.fromPortId : 1 - closest.a <= EPS ? a.toPortId : undefined;
+      const bPort = closest.b <= EPS ? b.fromPortId : 1 - closest.b <= EPS ? b.toPortId : undefined;
+      if ((closest.a <= EPS || 1 - closest.a <= EPS) && (closest.b <= EPS || 1 - closest.b <= EPS) && aPort && bPort &&
+          directlyConnected(aPort, bPort)) {
+        const aPoint = ports.get(aPort)?.point;
+        const bPoint = ports.get(bPort)?.point;
+        if (aPoint && bPoint && length({ x: aPoint.x - bPoint.x, y: aPoint.y - bPoint.y,
+          z: aPoint.z - bPoint.z }) <= EPS) return true;
+      }
+    }
+    const aFits = nearestEndpointAssemblies(a, closest.a);
+    const bFits = nearestEndpointAssemblies(b, closest.b);
+    return [...aFits].some((fit) => bFits.has(fit));
+  };
+
+  for (let first = 0; first < network.pipes.length; first++) {
+    const a = network.pipes[first];
+    const aFrom = ports.get(a.fromPortId)?.point;
+    const aTo = ports.get(a.toPortId)?.point;
+    if (!aFrom || !aTo) continue;
+    const aRadius = pipeOutsideDiameter(a.sizeIn) / 2;
+    for (let second = first + 1; second < network.pipes.length; second++) {
+      const b = network.pipes[second];
+      const bFrom = ports.get(b.fromPortId)?.point;
+      const bTo = ports.get(b.toPortId)?.point;
+      if (!bFrom || !bTo) continue;
+      const closest = segmentSegmentDistance(aFrom, aTo, bFrom, bTo);
+      const clearance = closest.distance - aRadius - pipeOutsideDiameter(b.sizeIn) / 2;
+      if (clearance < requiredGap - EPS && !joinedAtClosestPoint(a, b, closest)) {
+        fail("pipe clearance", "Non-connected pipe outside-diameter envelopes collide or violate the requested pipe clearance.",
+          `${a.id}/${b.id}`, clearance, requiredGap);
+      }
+    }
+  }
+
+  const fittingCenter = (fitting: NetworkFitting): PortPoint | undefined => {
+    const points = fitting.ports.map((entry) => ports.get(entry.portId)?.point)
+      .filter((point): point is PortPoint => !!point);
+    if (!points.length) return undefined;
+    return points.reduce((center, point) => ({ x: center.x + point.x / points.length,
+      y: center.y + point.y / points.length, z: center.z + point.z / points.length }), { x: 0, y: 0, z: 0 });
+  };
+  const fittingRadius = (fitting: NetworkFitting): number => Math.max(0, ...network.pipes
+    .filter((pipe) => endpoints(pipe).some((id) => fitting.ports.some((entry) => relatedPort(id, entry.portId))))
+    .map((pipe) => hubOutsideDiameter(pipe.sizeIn as keyof typeof PIPE_OD) / 2));
+  // A fitting's radius is invariant across the pairwise clearance checks.
+  const radii = new Map(network.fittings.map((fit) => [fit, fittingRadius(fit)]));
+  const fittingPipeJoints = new Set<string>();
+  const fittingPairKey = (left: string, right: string) => [left, right].sort().join("\u0000");
+  for (const pipe of network.pipes) {
+    const fromFits = fittingAssembliesAtPipeEndpoint(pipe.fromPortId);
+    const toFits = fittingAssembliesAtPipeEndpoint(pipe.toPortId);
+    for (const left of fromFits) for (const right of toFits) {
+      if (left === right) continue;
+      fittingPipeJoints.add(fittingPairKey(left, right));
+    }
+  }
+  for (const fitting of network.fittings) {
+    const center = fittingCenter(fitting);
+    if (!center) continue;
+    const radius = radii.get(fitting)!;
+    for (const pipe of network.pipes) {
+      const from = ports.get(pipe.fromPortId)?.point;
+      const to = ports.get(pipe.toPortId)?.point;
+      if (!from || !to) continue;
+      const delta = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+      const runSquared = dot(delta, delta);
+      if (runSquared <= EPS * EPS) continue;
+      const parameter = Math.max(0, Math.min(1, dot({ x: center.x - from.x, y: center.y - from.y,
+        z: center.z - from.z }, delta) / runSquared));
+      const fittingRootId = fittingRoot(fitting.id);
+      const localFits = nearestEndpointAssemblies(pipe, parameter);
+      if (localFits.has(fittingRootId)) continue;
+      if ([...localFits].some((localFit) => fittingPipeJoints.has(fittingPairKey(fittingRootId, localFit)))) continue;
+      const nearest = { x: from.x + delta.x * parameter, y: from.y + delta.y * parameter,
+        z: from.z + delta.z * parameter };
+      const clearance = length({ x: center.x - nearest.x, y: center.y - nearest.y, z: center.z - nearest.z }) - radius - pipeOutsideDiameter(pipe.sizeIn) / 2;
+      if (clearance < requiredGap - EPS) {
+        fail("fitting clearance", "A non-connected pipe intersects or violates clearance from a fitting envelope.",
+          `${fitting.id}/${pipe.id}`, clearance, requiredGap);
+      }
+    }
+  }
+  for (let first = 0; first < network.fittings.length; first++) {
+    const a = network.fittings[first];
+    const aCenter = fittingCenter(a);
+    if (!aCenter) continue;
+    for (let second = first + 1; second < network.fittings.length; second++) {
+      const b = network.fittings[second];
+      const shareJoint = fittingRoot(a.id) === fittingRoot(b.id) ||
+        fittingPipeJoints.has([fittingRoot(a.id), fittingRoot(b.id)].sort().join("\u0000"));
+      if (shareJoint) continue;
+      const bCenter = fittingCenter(b);
+      if (!bCenter) continue;
+      const clearance = length({ x: aCenter.x - bCenter.x, y: aCenter.y - bCenter.y, z: aCenter.z - bCenter.z }) -
+        radii.get(a)! - radii.get(b)!;
+      if (clearance < requiredGap - EPS) {
+        fail("fitting clearance", "Non-connected fitting envelopes collide or violate the requested fitting clearance.",
+          `${a.id}/${b.id}`, clearance, requiredGap);
+      }
+    }
+  }
 }
 
 /** Exact segment-to-AABB distance, duplicated here to keep the checker independent. */
@@ -202,6 +510,7 @@ function checkSiteOpenings(
   ports: Map<string, NetworkPort>,
   fail: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void,
   warn: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void,
+  review: (rule: string, message: string, objectId?: string) => void,
 ): void {
   if (!site || !Array.isArray(site.members) || !Array.isArray(site.openings) ||
       (network.proposedOpenings !== undefined && !Array.isArray(network.proposedOpenings)) ||
@@ -214,6 +523,68 @@ function checkSiteOpenings(
   const allOpenings = [...site.openings.filter((opening) => !opening || !replacedOpeningIds.has(opening.id)),
     ...(network.proposedOpenings ?? [])];
   const modifications = network.modifications ?? [];
+  const bumpOuts = modifications.filter((modification) => modification.kind === "bump-out");
+  for (const modification of bumpOuts) {
+    if (!modification.from || !modification.to || !finitePoint(modification.from) || !finitePoint(modification.to) ||
+        (["x", "y", "z"] as const).some((axis) => modification.from![axis] > modification.to![axis] + EPS) ||
+        modification.amountIn <= 0 || modification.tier !== 1 ||
+        (modification.yellowLabel === "wall-bump-out" && modification.amountIn > 3.5 + EPS)) {
+      fail("bump-out geometry", "A yellow bump-out needs finite ordered bounds and a positive Tier 1 extent.", modification.id);
+      continue;
+    }
+    warn("bump-out requires field review", "The route uses a sized yellow soffit/chase envelope; verify its construction and concealed-service clearances in the field.", modification.id);
+    if (modification.yellowLabel === "wall-bump-out") {
+      review("yellow wall bump-out", "The route uses a wall chase within the declared 3.5-inch allowance; verify framing and finish details in the field.", modification.id);
+    }
+  }
+  const floor = site.members.find((member) => member.kind === "subfloor");
+  const joists = site.members.filter((member) => member.kind === "joist");
+  if (floor && joists.length) {
+    const extents = (member: Lane3Site["members"][number]) => [
+      member.box.max.x - member.box.min.x, member.box.max.y - member.box.min.y,
+      member.box.max.z - member.box.min.z,
+    ];
+    const firstExtents = extents(joists[0]);
+    const thinIndex = firstExtents.indexOf(Math.min(...firstExtents));
+    const spacingAxis = (["x", "y", "z"] as const)[thinIndex];
+    const runAxis = spacingAxis === "x" ? "z" : "x";
+    const portById = new Map(network.ports.map((port) => [port.id, port]));
+    const floorMin = floor.box.min[runAxis];
+    const floorMax = floor.box.max[runAxis];
+    for (const pipe of network.pipes.filter((item) => !item.id.startsWith("main."))) {
+      const from = portById.get(pipe.fromPortId)?.point;
+      const to = portById.get(pipe.toPortId)?.point;
+      if (!from || !to) continue;
+      const segments: Array<[PortPoint, PortPoint]> = [];
+      const a = from[runAxis];
+      const b = to[runAxis];
+      const interpolate = (at: number): PortPoint => {
+        const t = (at - a) / (b - a);
+        return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
+          z: from.z + (to.z - from.z) * t };
+      };
+      if (a < floorMin - EPS || b < floorMin - EPS) {
+        segments.push(a < floorMin - EPS && b < floorMin - EPS ? [from, to]
+          : a < floorMin - EPS ? [from, interpolate(floorMin)] : [interpolate(floorMin), to]);
+      }
+      if (a > floorMax + EPS || b > floorMax + EPS) {
+        segments.push(a > floorMax + EPS && b > floorMax + EPS ? [from, to]
+          : a > floorMax + EPS ? [from, interpolate(floorMax)] : [interpolate(floorMax), to]);
+      }
+      if (!segments.length) continue;
+      const radius = (PIPE_OD[pipe.sizeIn as keyof typeof PIPE_OD] ?? pipe.sizeIn) / 2 + site.pipeClearanceIn;
+      for (const [start, end] of segments) {
+        const min = { x: Math.min(start.x, end.x) - radius, y: Math.min(start.y, end.y) - radius,
+          z: Math.min(start.z, end.z) - radius };
+        const max = { x: Math.max(start.x, end.x) + radius, y: Math.max(start.y, end.y) + radius,
+          z: Math.max(start.z, end.z) + radius };
+        const covered = bumpOuts.some((modification) => modification.from && modification.to &&
+          ["x", "y", "z"].every((axis) => modification.from![axis as keyof PortPoint] <= min[axis as keyof PortPoint] + EPS &&
+            modification.to![axis as keyof PortPoint] >= max[axis as keyof PortPoint] - EPS));
+        if (!covered) fail("out-of-floor route", "A non-main pipe leaves the framed floor without a containing declared bump-out envelope.", pipe.id);
+      }
+    }
+  }
   const sisters: Member[] = [];
   for (const modification of modifications) {
     if (modification?.kind !== "stud-sister") continue;
@@ -264,6 +635,40 @@ function checkSiteOpenings(
     return;
   }
 
+  for (const fixture of network.fixtures) {
+    const outlet = ports.get(fixture.drainPortId)?.point;
+    const moves = modifications.filter((modification) => modification.kind === "move-outlet" &&
+      modification.fixtureId === fixture.id);
+    if (!outlet) continue;
+    const originalPoint = site.fixtureOutletPoints?.[fixture.id] ?? fixture.originalDrainPoint;
+    const flexLimit = site.fixtureFlexIn?.[fixture.id] ?? fixture.flexIn;
+    if (!originalPoint) {
+      if (moves.length) fail("outlet movement", "A move-outlet change needs the original fixture outlet point.", fixture.id);
+      continue;
+    }
+    if (fixture.originalDrainPoint && site.fixtureOutletPoints?.[fixture.id] &&
+        pointDistance(fixture.originalDrainPoint, originalPoint) > EPS) {
+      fail("outlet movement", "The candidate's original outlet point differs from the trusted JobInput anchor.", fixture.id);
+    }
+    const moveDistance = pointDistance(originalPoint, outlet);
+    if (moveDistance <= EPS) {
+      if (moves.length) fail("outlet movement", "An unchanged fixture outlet must not carry a move-outlet change.", fixture.id);
+      continue;
+    }
+    if (moves.length !== 1 || !Number.isFinite(flexLimit) || flexLimit! <= 0) {
+      fail("outlet movement", "A shifted outlet needs one priced move within the declared fixture allowance.", fixture.id,
+        moveDistance, flexLimit);
+      continue;
+    }
+    const move = moves[0];
+    if (move.tier !== 1 || move.amountIn + EPS < moveDistance || moveDistance > flexLimit! + EPS ||
+        !move.from || !move.to || pointDistance(move.from, originalPoint) > EPS ||
+        pointDistance(move.to, outlet) > EPS || Math.abs(move.amountIn - moveDistance) > EPS || move.cost <= 0) {
+      fail("outlet movement", "A move-outlet change must match the declared points, allowance, and positive Tier 1 price.",
+        fixture.id, moveDistance, flexLimit);
+    }
+  }
+
   const openingUseCount = new Map<string, number>();
   for (const pipe of network.pipes) {
     const from = ports.get(pipe.fromPortId)?.point;
@@ -286,17 +691,25 @@ function checkSiteOpenings(
         const modification = modificationByOpening.get(opening.id);
         const sisteredMember = modification?.kind === "stud-sister" && modification.memberId && modification.sisterSide
           ? sisterId(modification.memberId, modification.sisterSide) : undefined;
-        const permitted = modification?.kind === "enlarge-hole" ||
+        const permitted = modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole" ||
+          (modification?.kind === "move-hole" && member.kind === "joist") ||
           (modification?.kind === "stud-sister" && member.kind === "stud" &&
             (member.id === modification.memberId || member.id === sisteredMember) &&
             site.constraints.allowStudPenetrations) ||
           (modification?.kind === "stud-bore" && member.kind === "stud" && site.constraints.allowStudPenetrations) ||
-          (modification?.kind === "plate-bore" && member.kind === "plate" && member.id === "plate-bottom" &&
+          (modification?.kind === "plate-bore" && member.kind === "plate" &&
+            (member.id === "plate-bottom" || (member.id.startsWith("plate-top-") && pipe.service === "dry-vent")) &&
             site.constraints.allowStudPenetrations) ||
           (modification?.kind === "subfloor-bore" && member.kind === "subfloor" && (() => {
             const fixtureId = pipe.id.startsWith("drop.") ? pipe.id.slice("drop.".length)
-              : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length) : "";
-            return !!fixtureId && site.fixtureOutlets[fixtureId] === "wall";
+              : pipe.id.startsWith("dry-rise.") ? pipe.id.slice("dry-rise.".length)
+                : pipe.id.startsWith("joist-space-vent.") ? pipe.id.slice("joist-space-vent.".length) : "";
+            // Wall-outlet drops may need a priced opening to reach the framed
+            // floor; dry-vent joist runs may need one to enter the wall
+            // cavity. Keep the exception tied to the physical pipe and outlet.
+            return !!fixtureId && (site.fixtureOutlets[fixtureId] === "wall" ||
+              ((pipe.id.startsWith("dry-rise.") || pipe.id.startsWith("joist-space-vent.")) &&
+                site.fixtureOutlets[fixtureId] === "floor"));
           })()) ||
           (modification?.kind === "joist-bore" && member.kind === "joist" && site.constraints.allowJoistPenetrations);
         if (!permitted || modification?.tier !== (modification.kind === "joist-bore" ? 2 : 1)) {
@@ -312,7 +725,7 @@ function checkSiteOpenings(
         fail("opening too small", "The opening is smaller than the pipe outside diameter.", opening.id, opening.diameterIn, radius * 2);
       }
       const modification = modificationByOpening.get(opening.id);
-      if (modification?.kind === "enlarge-hole") {
+      if (modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole") {
         const original = site.openings.find((candidate) => candidate.id === modification.replacesOpeningId);
         const axes = (["x", "y", "z"] as const).filter((candidate) => candidate !== opening.axis);
         const centerShift = original ? Math.hypot(opening.center[axes[0]] - original.center[axes[0]],
@@ -322,6 +735,18 @@ function checkSiteOpenings(
             opening.diameterIn + EPS < original.diameterIn || centerShift > containmentAllowance + EPS) {
           fail("hole enlargement containment", "An enlarged opening must contain the complete original hole.", opening.id,
             centerShift, containmentAllowance);
+        }
+      }
+      if (modification?.kind === "move-hole") {
+        const original = site.openings.find((candidate) => candidate.id === modification.replacesOpeningId);
+        const movedDistance = original ? pointDistance(original.center, opening.center) : Number.POSITIVE_INFINITY;
+        if (!original || member.kind !== "joist" || original.memberId !== member.id || original.axis !== opening.axis ||
+            Math.abs(original.diameterIn - opening.diameterIn) > EPS || movedDistance <= EPS ||
+            !modification.from || !modification.to || pointDistance(modification.from, original.center) > EPS ||
+            pointDistance(modification.to, opening.center) > EPS || Math.abs(modification.amountIn - movedDistance) > EPS ||
+            modification.cost <= 0 || network.pipes.some((candidate) => candidate.penetrations?.some((use) =>
+              use.openingId === original.id))) {
+          fail("hole relocation", "A moved joist hole must preserve its diameter, stay in the same member, and replace every use of its old location.", opening.id);
         }
       }
       const extents = [member.box.max.x - member.box.min.x, member.box.max.y - member.box.min.y,
@@ -334,7 +759,12 @@ function checkSiteOpenings(
       const vector = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
       const magnitude = length(vector);
       const alignment = magnitude > EPS ? Math.abs(vector[opening.axis]) / magnitude : 0;
-      if (alignment < Math.cos(10 * Math.PI / 180)) {
+      const yellowDiagonalVent = pipe.service === "dry-vent" && (network.yellowVentPipeIds ?? []).includes(pipe.id) && member.kind === "subfloor" &&
+        alignment + EPS >= Math.cos(60 * Math.PI / 180);
+      if (yellowDiagonalVent) {
+        review("yellow subfloor vent opening", "A diagonal dry-vent subfloor crossing is part of a yellow alternative.", pipe.id);
+      }
+      if (alignment < Math.cos(10 * Math.PI / 180) && !yellowDiagonalVent) {
         fail("opening orientation", "The pipe must cross the structural member approximately along its opening axis.", pipe.id, alignment, Math.cos(10 * Math.PI / 180));
       } else if (Math.abs(vector[opening.axis]) > EPS) {
         const plane = (member.box.min[opening.axis] + member.box.max[opening.axis]) / 2;
@@ -350,8 +780,10 @@ function checkSiteOpenings(
       }
       if (member.kind === "joist") {
         const maxDiameter = member.depthIn / 3;
-        if (opening.diameterIn > maxDiameter + EPS) {
+        if (opening.diameterIn > maxDiameter + EPS && modification?.kind !== "bracketed-enlarge-hole") {
           fail("joist hole diameter", "Joist opening exceeds one-third of the member depth.", opening.id, opening.diameterIn, maxDiameter);
+        } else if (opening.diameterIn > maxDiameter + EPS && modification?.kind === "bracketed-enlarge-hole") {
+          review("yellow metal-bracket hole", "This enlarged joist opening exceeds depth/3 and requires a designed metal reinforcement bracket.", opening.id);
         }
         const fromBottom = opening.center.y - member.box.min.y;
         const edgeClearance = Math.min(fromBottom, member.depthIn - fromBottom) - opening.diameterIn / 2;
@@ -481,7 +913,10 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
 
   if (!network || !Array.isArray(network.ports) || !Array.isArray(network.pipes) ||
       !Array.isArray(network.fittings) || !Array.isArray(network.connections) || !Array.isArray(network.fixtures) ||
-      !network.terminals) {
+      !network.terminals ||
+      (network.supplementalVentPipeIds !== undefined && !Array.isArray(network.supplementalVentPipeIds)) ||
+      (network.joistSpaceVentPipeIds !== undefined && !Array.isArray(network.joistSpaceVentPipeIds)) ||
+      (network.yellowVentPipeIds !== undefined && !Array.isArray(network.yellowVentPipeIds))) {
     fail("port network format", "A port network needs ports, pipes, fittings, physical connections, and fixtures.");
     return { status: "rejected", violations, warnings, needsReview, unsupportedRules, graphs: emptyGraphs };
   }
@@ -544,6 +979,9 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
   }
 
   const pipeIds = new Set<string>();
+  const supplementalVentPipeIds = new Set(network.supplementalVentPipeIds ?? []);
+  const joistSpaceVentPipeIds = new Set(network.joistSpaceVentPipeIds ?? []);
+  const yellowVentPipeIds = new Set(network.yellowVentPipeIds ?? []);
   const drain: Array<[string, string]> = [];
   const air: Array<[string, string]> = [];
   const drainGraph = new Map<string, Set<string>>();
@@ -630,6 +1068,65 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
     if (pipe.service === "dry-vent") {
       addUndirected(air, airGraph, pipe.fromPortId, pipe.toPortId);
       addUndirected([], dryRiseGraph, pipe.fromPortId, pipe.toPortId);
+    }
+  }
+
+  for (const pipeId of supplementalVentPipeIds) {
+    const pipe = network.pipes.find((candidate) => candidate?.id === pipeId);
+    const attachedToTakeoff = !!pipe && network.fittings.some((fitting) => fitting?.type === "vent-takeoff" &&
+      fitting.ports.some((entry) => (entry.role === "drain-in" || entry.role === "drain-out") &&
+        [pipe.fromPortId, pipe.toPortId].some((portId) => root(portId) === root(entry.portId))));
+    if (!pipe || pipe.service !== "drain" || pipe.sizeIn + EPS < 2 || !attachedToTakeoff) {
+      fail("supplemental vent pipe", "A supplemental vent must be a 2-inch-or-larger drain pipe attached to a vent takeoff.", pipeId);
+      continue;
+    }
+    addUndirected(air, airGraph, pipe.fromPortId, pipe.toPortId);
+  }
+  for (const pipeId of yellowVentPipeIds) {
+    const pipe = network.pipes.find((candidate) => candidate?.id === pipeId);
+    if (!pipe || pipe.service !== "dry-vent") {
+      fail("yellow vent declaration", "A yellow vent declaration must name an existing dry-vent segment.", pipeId);
+      continue;
+    }
+    review("yellow dry vent angle", "This dry-vent segment uses the 30-degree yellow allowance and is not a clean code pass.", pipeId);
+  }
+  for (const pipeId of joistSpaceVentPipeIds) {
+    const pipe = network.pipes.find((candidate) => candidate?.id === pipeId);
+    const from = pipe ? ports.get(pipe.fromPortId)?.point : undefined;
+    const to = pipe ? ports.get(pipe.toPortId)?.point : undefined;
+    const joists = (site?.members ?? []).filter((member) => member.kind === "joist");
+    const spans = (member: Member) => ({ x: member.box.max.x - member.box.min.x,
+      y: member.box.max.y - member.box.min.y, z: member.box.max.z - member.box.min.z });
+    const spacingAxis = joists.length ? (["x", "y", "z"] as const).reduce((best, axis) =>
+      spans(joists[0])[axis] < spans(joists[0])[best] ? axis : best, "x" as const) : undefined;
+    const runAxis = spacingAxis === "x" ? "z" : "x";
+    const margins = pipe ? (pipeOutsideDiameter(pipe.sizeIn) / 2 + (site?.pipeClearanceIn ?? 0)) : Infinity;
+    const ordered = spacingAxis ? joists.map((member) => ({ min: member.box.min[spacingAxis], max: member.box.max[spacingAxis] }))
+      .sort((a, b) => a.min - b.min) : [];
+    const bayContains = spacingAxis && from && to && ordered.some((left, index) => {
+      const right = ordered[index + 1];
+      return !!right && Math.abs(from[spacingAxis] - to[spacingAxis]) <= EPS &&
+        from[spacingAxis] >= left.max + margins - EPS && from[spacingAxis] <= right.min - margins + EPS;
+    });
+    const runBounds = joists.length ? {
+      min: Math.min(...joists.map((member) => member.box.min[runAxis])),
+      max: Math.max(...joists.map((member) => member.box.max[runAxis])),
+    } : undefined;
+    const yBounds = joists.length ? {
+      min: Math.max(...joists.map((member) => member.box.min.y)),
+      max: Math.min(...joists.map((member) => member.box.max.y)),
+    } : undefined;
+    const joistSpaceFixture = pipeId.startsWith("joist-space-vent.")
+      ? network.fixtures.find((fixture) => fixture?.id === pipeId.slice("joist-space-vent.".length)) : undefined;
+    if (!pipe || pipe.service !== "dry-vent" || !from || !to || !spacingAxis || !bayContains ||
+        Math.abs(from[runAxis] - to[runAxis]) <= EPS || !runBounds || !yBounds ||
+        Math.min(from[runAxis], to[runAxis]) < runBounds.min - EPS || Math.max(from[runAxis], to[runAxis]) > runBounds.max + EPS ||
+        Math.min(from.y, to.y) < yBounds.min - EPS || Math.max(from.y, to.y) > yBounds.max + EPS ||
+        (yellowVentPipeIds.has(pipeId)
+          ? Math.atan2(Math.abs(to.y - from.y), Math.abs(to[runAxis] - from[runAxis])) + EPS < Math.PI / 6 ||
+            !joistSpaceFixture || Math.max(from.y, to.y) >= joistSpaceFixture.floodRimElevationIn + 6 - EPS
+          : to.y - from.y + EPS < Math.abs(to[runAxis] - from[runAxis]))) {
+      fail("joist-space vent run", "A declared joist-space vent must be a dry-vent pipe contained in one existing joist bay.", pipeId);
     }
   }
 
@@ -745,7 +1242,11 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
       }
       const ventAxis = normalized(ports.get(vent)!.axis);
       const ventHorizontal = Math.hypot(ventAxis.x, ventAxis.z);
-      if (ventAxis.y <= EPS || ventAxis.y + EPS < ventHorizontal) {
+      const yellowTakeoff = network.pipes.some((pipe) => pipe.service === "dry-vent" && yellowVentPipeIds.has(pipe.id) &&
+        [pipe.fromPortId, pipe.toPortId].some((portId) => root(portId) === root(vent)) &&
+        network.fixtures.some((fixture) => fixture && root(fixture.airPortId) === root(vent) &&
+          ports.get(vent)!.point.y < fixture.floodRimElevationIn + 6 - EPS));
+      if (ventAxis.y <= EPS || (ventAxis.y + EPS < ventHorizontal && !(yellowTakeoff && ventAxis.y + EPS >= 0.5))) {
         fail("vent takeoff axis", "Vent takeoff port must point upward at 45 degrees or steeper.", fitting.id, ventAxis.y - ventHorizontal, 0);
       }
       const takeoffY = ports.get(vent)!.point.y;
@@ -997,11 +1498,15 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
         const dryPipe = network.pipes.find((pipe) => pipe.service === "dry-vent" &&
           new Set([root(pipe.fromPortId), root(pipe.toPortId)]).has(at) &&
           new Set([root(pipe.fromPortId), root(pipe.toPortId)]).has(next));
-        if (representative && nextRepresentative && dryPipe && representative.point.y <= rim + EPS) {
+        if (representative && nextRepresentative && dryPipe &&
+            representative.point.y <= rim + EPS) {
           const rise = nextRepresentative.point.y - representative.point.y;
           const horizontal = Math.hypot(nextRepresentative.point.x - representative.point.x, nextRepresentative.point.z - representative.point.z);
-          if (rise < -EPS || rise + EPS < horizontal) {
-            fail("UPC 905 dry vent rise", "Dry vent segments must rise at 45 degrees or steeper until above the flood rim.", dryPipe.id, rise - horizontal, 0);
+          const yellowShallowRise = yellowVentPipeIds.has(dryPipe.id) &&
+            Math.max(representative.point.y, nextRepresentative.point.y) < fixture.floodRimElevationIn + 6 - EPS &&
+            rise > EPS && Math.atan2(rise, horizontal) + EPS >= Math.PI / 6;
+          if (rise < -EPS || (rise + EPS < horizontal && !yellowShallowRise)) {
+            fail("UPC 905 dry vent rise", "Dry vent segments must rise at 45 degrees or steeper until above the flood rim unless explicitly labeled as a yellow 30-degree alternative.", dryPipe.id, rise - horizontal, 0);
           }
         }
         pending.push(next);
@@ -1041,7 +1546,8 @@ export function checkPortNetwork(network: PortNetwork, site?: Lane3Site): PortNe
     }
   }
 
-  if (site) checkSiteOpenings(site, network, ports, fail, warn);
+  checkPipeAndFittingClearance(network, ports, fail);
+  if (site) checkSiteOpenings(site, network, ports, fail, warn, review);
 
   const status = violations.length ? "rejected" : unsupportedRules.length ? "unsupported" : needsReview.length ? "needs_review" : "screened";
   return { status, violations, warnings, needsReview, unsupportedRules, graphs: { drain, air } };

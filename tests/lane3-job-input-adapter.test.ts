@@ -15,7 +15,11 @@ describe("lane3 JobInput adapter", () => {
       "clothes-washer", "lavatory", "shower", "water-closet",
     ]);
     expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-2")?.outlet).toBe("floor");
+    expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-2")?.ventSizeIn).toBe(2);
+    expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-3")?.ventSizeIn).toBe(1.5);
+    expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-4")?.ventSizeIn).toBe(1.5);
     expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-1")?.outlet).toBe("wall");
+    expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-1")?.flexIn).toBe(3);
     const washer = adapted.input.fixtures.find((fixture) => fixture.id === "fixture-3")!;
     expect(washer.planPosition).toBeDefined();
     expect(Math.hypot(washer.planPosition!.x - washer.drainOutlet.x,
@@ -33,6 +37,17 @@ describe("lane3 JobInput adapter", () => {
     expect(adapted.project.existingHoles).toHaveLength(4);
     expect(adapted.site.members).toEqual(expect.arrayContaining(buildMembers(adapted.project)));
     expect(adapted.site.constraints.allowJoistPenetrations).toBe(false);
+  });
+
+  it("uses an authored per-fixture vent size when supplied", () => {
+    const job = structuredClone(bathroom.job) as unknown as JobInput;
+    job.fixtures = job.fixtures.map((fixture) => fixture.id === "fixture-4"
+      ? { ...fixture, ventSizeIn: 2 } : fixture);
+    const adapted = adaptJobToLane3(job);
+    expect(adapted.status).toBe("ready");
+    if (adapted.status === "ready") {
+      expect(adapted.input.fixtures.find((fixture) => fixture.id === "fixture-4")?.ventSizeIn).toBe(2);
+    }
   });
 
   it.each([
