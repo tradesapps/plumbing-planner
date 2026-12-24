@@ -585,6 +585,50 @@ describe("Lane 3 viewport resize and staged imports", () => {
     expect(host.results.textContent).toContain("—");
   });
 
+  it.each(["resolve", "reject"] as const)("ignores a late %s of a pending file read after exit, re-enter, and Hand-built", async (settle) => {
+    stubBathroomFetch();
+    const host = mockHost(structuredClone(job));
+    const select = document.createElement("select");
+    select.id = "lane3-route";
+    document.body.append(select);
+    const alerts: string[] = [];
+    vi.stubGlobal("alert", (message: string) => {
+      alerts.push(String(message));
+    });
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: false });
+    const delayedText = readFileSync("findings/phase6/shared-drain-route.json", "utf8");
+    let release!: (value: string) => void;
+    let fail!: (reason: Error) => void;
+    const pendingRead = new Promise<string>((resolve, reject) => {
+      release = resolve;
+      fail = reject;
+    });
+    const blob = new Blob([delayedText]);
+    blob.text = () => pendingRead;
+    const pending = viewer.importFile(blob, "delayed.json");
+    viewer.exit();
+    await viewer.enter({ loadBathroom: false });
+    viewer.loadPreset("hand-built");
+    const priorTitle = viewer.currentLoaded()?.title;
+    const priorRows = host.results.querySelectorAll("tbody tr").length;
+    expect(priorTitle).toContain("candidate 1835");
+    expect(priorRows).toBeGreaterThan(0);
+    expect(select.value).toBe("hand-built");
+    expect(new URLSearchParams(location.search).get("route")).toBe("hand-built");
+    if (settle === "resolve") release(delayedText);
+    else fail(new Error("late read failed"));
+    await pending;
+    expect(viewer.currentLoaded()?.title).toBe(priorTitle);
+    expect(host.results.querySelectorAll("tbody tr")).toHaveLength(priorRows);
+    expect(host.results.textContent).toContain("candidate 1835");
+    expect(host.results.textContent).not.toContain("delayed.json");
+    expect(select.value).toBe("hand-built");
+    expect(new URLSearchParams(location.search).get("route")).toBe("hand-built");
+    expect(alerts).toEqual([]);
+    select.remove();
+  });
+
   it("keeps the prior filename, scene source, and openings table when inspector rendering throws", async () => {
     stubBathroomFetch();
     const host = mockHost(structuredClone(job));

@@ -30,7 +30,13 @@ import { ensureImportInput, importFailureMessage, readImportedProject } from "./
 import { deleteExample, exportJson, loadLocal, saveExample, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
-import { restoreEditorSession, snapshotEditorSession, type Lane3EditorSession } from "./lane3-editor-bridge";
+import {
+  restoreEditorFormValues,
+  restoreEditorHold,
+  restoreEditorValidationUi,
+  snapshotEditorHold,
+  type Lane3EditorHold,
+} from "./lane3-editor-bridge";
 import {
   Lane3RouteViewer,
   bindLane3ViewerChrome,
@@ -150,7 +156,7 @@ let project: Project = opened.project;
 let panel = renderPanel(results, analyze(project), panelActions());
 let autosaveTimer = 0;
 let layouts: LayoutChoice[] = [];
-let editorHold: Lane3EditorSession | null = null;
+let editorHold: Lane3EditorHold | null = null;
 
 controls.innerHTML = jobFormHtml(job);
 fillJobForm(controls, job);
@@ -791,21 +797,23 @@ async function bootstrapApp(): Promise<void> {
     controls,
     getJob: () => job,
     snapshotEditor: () => {
-      editorHold = snapshotEditorSession({ job, mode, project, layouts });
+      editorHold = snapshotEditorHold({ job, mode, project, layouts }, controls);
     },
     restoreEditor: () => {
-      if (editorHold) {
-        const restored = restoreEditorSession(editorHold);
-        job = restored.job;
-        mode = restored.mode;
-        project = restored.project;
-        layouts = restored.layouts;
+      const held = editorHold ? restoreEditorHold(editorHold) : null;
+      if (held) {
+        job = held.session.job;
+        mode = held.session.mode;
+        project = held.session.project;
+        layouts = held.session.layouts;
         editorHold = null;
       }
       controls.classList.toggle("watching", mode !== "job");
       controls.innerHTML = jobFormHtml(job);
       fillJobForm(controls, job);
+      if (held) restoreEditorFormValues(controls, held.ui);
       show(project);
+      if (held) restoreEditorValidationUi(controls, held.ui);
       viewer.setPreset("room");
       viewer.resize();
     },

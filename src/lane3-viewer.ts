@@ -38,6 +38,7 @@ export class Lane3RouteViewer {
   private inspectionSource: "editor" | "bathroom" = "editor";
   private preset: Lane3ViewerPresetId | "imported" = "shared-drain";
   private loadGeneration = 0;
+  private importGeneration = 0;
   private lastWallStack: WallStackView | null = null;
   private readonly importInput: HTMLInputElement;
 
@@ -109,13 +110,23 @@ export class Lane3RouteViewer {
 
   loadPreset(id: Lane3ViewerPresetId): void {
     if (!this.active) return;
+    this.loadGeneration += 1;
     this.commitLoaded(id, loadBuiltinLane3Route(id));
     this.writeUrl(true);
   }
 
   async importFile(file: Blob, name = "imported route"): Promise<void> {
-    const next = await readImportedLane3Route(file, name);
     if (!this.active) return;
+    const generation = ++this.loadGeneration;
+    this.importGeneration = generation;
+    let next: LoadedLane3Route;
+    try {
+      next = await readImportedLane3Route(file, name);
+    } catch (error) {
+      if (!this.stillCurrent(generation)) return;
+      throw error;
+    }
+    if (!this.stillCurrent(generation)) return;
     this.commitLoaded("imported", next);
     this.writeUrl(true);
   }
@@ -245,6 +256,7 @@ export class Lane3RouteViewer {
     try {
       await this.importFile(file, file.name);
     } catch (error) {
+      if (!this.active || this.importGeneration !== this.loadGeneration) return;
       const message = error instanceof Error ? error.message : "The Lane 3 route could not be imported.";
       this.host.setBanner(message);
       window.alert(message);
