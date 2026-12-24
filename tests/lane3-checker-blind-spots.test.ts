@@ -696,6 +696,91 @@ describe("lane3 checker blind spots", () => {
       finding.rule === "wall face breakout")).toEqual([]);
   });
 
+  function sortedFindings(report: ReturnType<typeof checkPortNetwork>) {
+    return [...report.violations, ...report.warnings, ...report.needsReview]
+      .map((finding) => ({
+        rule: finding.rule, objectId: finding.objectId, message: finding.message,
+        measured: finding.measured, required: finding.required, severity: finding.severity,
+      }))
+      .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+  }
+
+  function wallBreakoutKeys(report: ReturnType<typeof checkPortNetwork>): string[] {
+    return report.violations
+      .filter((finding) => finding.rule === "wall face breakout")
+      .map((finding) => `${finding.objectId}|${finding.measured}`);
+  }
+
+  it("rejects a 22.5° chase extension the same way after reversing pipe order", () => {
+    const site = wallPlateSite();
+    site.constraints.allowSixteenthBends = true;
+    site.members.push({
+      id: "plate-top", kind: "plate", label: "top plate",
+      box: { min: { x: 0, y: 91, z: 0 }, max: { x: 80, y: 92.5, z: 3.5 } },
+      engineered: false, bearing: false, depthIn: 3.5, thicknessIn: 1.5,
+    });
+    const network = wallCavityVent(6);
+    const riseTop = { x: 12, y: 90, z: 4.4 };
+    const stack = { x: 12, y: 103.65991183, z: 10.59732270 };
+    network.ports.find((item) => item.id === "dry-rise.top")!.point = { ...riseTop };
+    network.ports.find((item) => item.id === "stack.terminal")!.point = { ...stack };
+    network.ports.push(
+      port("elbow.in", "sixteenth", "in", riseTop, { x: 0, y: -1, z: 0 }),
+      port("elbow.out", "sixteenth", "out", riseTop, { x: 0, y: 1, z: 0 }),
+      port("extension.from", "extension", "from", riseTop, { x: 0, y: -1, z: 0 }),
+      port("extension.to", "extension", "to", stack, { x: 0, y: 1, z: 0 }),
+    );
+    network.fittings.push({
+      id: "sixteenth", type: "elbow",
+      ports: [{ portId: "elbow.in", role: "in" }, { portId: "elbow.out", role: "out" }],
+    });
+    network.pipes.push({
+      id: "extension", fromPortId: "extension.from", toPortId: "extension.to", sizeIn: 1.5, service: "dry-vent",
+    });
+    network.connections = network.connections.filter((connection) =>
+      ![connection.aPortId, connection.bPortId].includes("stack.terminal"));
+    network.connections.push(
+      { aPortId: "dry-rise.top", bPortId: "elbow.in" },
+      { aPortId: "elbow.out", bPortId: "extension.from" },
+      { aPortId: "extension.to", bPortId: "stack.terminal" },
+    );
+    alignPipeAxes(network, "dry-rise");
+    alignPipeAxes(network, "extension");
+    network.modifications = [{
+      id: "wall-chase", kind: "bump-out", tier: 1, amountIn: 3.5, cost: 30,
+      from: { x: 0, y: 0, z: 0 }, to: { x: 30, y: 94, z: 7 }, yellowLabel: "wall-bump-out",
+    }];
+
+    const forward = checkPortNetwork(network, site);
+    const reversedNetwork = structuredClone(network);
+    reversedNetwork.pipes = [...reversedNetwork.pipes].reverse();
+    const reversed = checkPortNetwork(reversedNetwork, site);
+
+    expect(forward.status).toBe("rejected");
+    expect(reversed.status).toBe(forward.status);
+    expect(sortedFindings(reversed)).toEqual(sortedFindings(forward));
+    expect(forward.violations.some((finding) =>
+      finding.rule === "wall face breakout" && finding.objectId === "extension")).toBe(true);
+    expect(reversed.violations.some((finding) =>
+      finding.rule === "wall face breakout" && finding.objectId === "extension")).toBe(true);
+  });
+
+  it("keeps shared-drain findings identical after reversing pipe order", () => {
+    const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput);
+    if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
+    const loaded = loadBuiltinLane3Route("shared-drain");
+    const network = loaded.checkerNetwork!;
+    const forward = checkPortNetwork(network, adapted.site);
+    const reversedNetwork = structuredClone(network);
+    reversedNetwork.pipes = [...reversedNetwork.pipes].reverse();
+    const reversed = checkPortNetwork(reversedNetwork, adapted.site);
+
+    expect(reversed.status).toBe(forward.status);
+    expect(sortedFindings(reversed)).toEqual(sortedFindings(forward));
+    expect(new Set(wallBreakoutKeys(forward)).size).toBe(wallBreakoutKeys(forward).length);
+    expect(new Set(wallBreakoutKeys(reversed)).size).toBe(wallBreakoutKeys(reversed).length);
+  });
+
   it("keeps an original joist hole until a unique containing enlargement is present", () => {
     const movedNetwork = () => {
       const network = dryVentNetwork();

@@ -560,16 +560,6 @@ function clipUnitInterval(start: number, end: number, min: number, max: number):
   return t0 <= t1 + EPS ? [t0, t1] : undefined;
 }
 
-function intersectUnitIntervals(a: [number, number], b: [number, number]): [number, number] | undefined {
-  const t0 = Math.max(a[0], b[0]);
-  const t1 = Math.min(a[1], b[1]);
-  return t0 <= t1 + EPS ? [t0, t1] : undefined;
-}
-
-function pointAlong(from: PortPoint, to: PortPoint, t: number): PortPoint {
-  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t };
-}
-
 function joistStructuralLimits(
   opening: Lane3Opening,
   member: Member,
@@ -1116,77 +1106,61 @@ function checkWallAndOpeningContainment(
   if (wallMin === undefined || wallMax === undefined || wallAlongMin === undefined ||
       wallAlongMax === undefined || wallYMin === undefined || wallYMax === undefined) return;
 
+  const pipeById = new Map(network.pipes.map((pipe) => [pipe.id, pipe]));
+  const neighbors = connectedPipeNeighbors(network);
+  const pending: string[] = [];
   for (const pipe of network.pipes) {
     const from = ports.get(pipe.fromPortId)?.point;
     const to = ports.get(pipe.toPortId)?.point;
     if (!from || !to) continue;
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
-    const height = clipUnitInterval(from.y, to.y, wallYMin, wallYMax);
-    const run = clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin, wallAlongMax);
-    if (!height || !run) continue;
-    const cavity = intersectUnitIntervals(height, run);
-    if (!cavity) continue;
-    const start = pointAlong(from, to, cavity[0]);
-    const end = pointAlong(from, to, cavity[1]);
-    const low = Math.min(start[across], end[across]) - radius;
-    const high = Math.max(start[across], end[across]) + radius;
-    const overlapsWallSlab = high >= wallMin - EPS && low <= wallMax + EPS;
-    if (!overlapsWallSlab) continue;
-    const margin = Math.min(low - wallMin, wallMax - high);
-    if (margin >= -EPS) continue;
-    const bodyMin = {
-      x: Math.min(start.x, end.x) - radius, y: Math.min(start.y, end.y) - radius, z: Math.min(start.z, end.z) - radius,
-    };
-    const bodyMax = {
-      x: Math.max(start.x, end.x) + radius, y: Math.max(start.y, end.y) + radius, z: Math.max(start.z, end.z) + radius,
-    };
-    if (!protrusionCovered(network, site, bodyMin, bodyMax, -margin)) {
-      fail("wall face breakout",
-        "Pipe outside diameter extends past the wall or plate face without a declared wall-bump-out covering the protrusion.",
-        pipe.id, margin, 0);
+    if (pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax) &&
+        pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax) &&
+        pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) {
+      pending.push(pipe.id);
     }
   }
 
-  const neighbors = connectedPipeNeighbors(network);
-  const pending = network.pipes.filter((pipe) => {
-    const from = ports.get(pipe.fromPortId)?.point;
-    const to = ports.get(pipe.toPortId)?.point;
-    if (!from || !to) return false;
-    const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
-    return pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax) &&
-      pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax) &&
-      pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax);
-  }).map((pipe) => pipe.id);
-  const visited = new Set<string>();
+  const seen = new Set<string>();
+  const exteriorRun = new Set<string>();
   while (pending.length) {
     const pipeId = pending.pop()!;
-    if (visited.has(pipeId)) continue;
-    visited.add(pipeId);
-    const current = network.pipes.find((pipe) => pipe.id === pipeId);
+    if (seen.has(pipeId)) continue;
+    seen.add(pipeId);
+    const pipe = pipeById.get(pipeId);
+    const from = pipe ? ports.get(pipe.fromPortId)?.point : undefined;
+    const to = pipe ? ports.get(pipe.toPortId)?.point : undefined;
+    if (!pipe || !from || !to) continue;
+    if (!pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax)) continue;
+    const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
+    if (!pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) continue;
+    exteriorRun.add(pipeId);
     for (const neighborId of neighbors.get(pipeId) ?? []) {
-      if (visited.has(neighborId)) continue;
-      const neighbor = network.pipes.find((pipe) => pipe.id === neighborId);
-      const from = neighbor ? ports.get(neighbor.fromPortId)?.point : undefined;
-      const to = neighbor ? ports.get(neighbor.toPortId)?.point : undefined;
-      if (!current || !neighbor || neighbor.service !== current.service || !from || !to) continue;
-      if (!pipeInWallCavity(from, to, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax)) continue;
-      const radius = pipeOutsideDiameter(neighbor.sizeIn) / 2;
-      if (!pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax)) continue;
-      const bodyMin = {
-        x: Math.min(from.x, to.x) - radius, y: Math.min(from.y, to.y) - radius, z: Math.min(from.z, to.z) - radius,
-      };
-      const bodyMax = {
-        x: Math.max(from.x, to.x) + radius, y: Math.max(from.y, to.y) + radius, z: Math.max(from.z, to.z) + radius,
-      };
-      const low = Math.min(from[across], to[across]) - radius;
-      const high = Math.max(from[across], to[across]) + radius;
-      const depth = Math.max(wallMin - low, high - wallMax, 0);
-      if (!protrusionCovered(network, site, bodyMin, bodyMax, depth)) {
-        fail("wall face breakout",
-          "A connected exterior vent run leaves the wall chase or exceeds the declared bump-out depth.",
-          neighbor.id, -depth, 0);
-      }
-      pending.push(neighbor.id);
+      if (seen.has(neighborId)) continue;
+      const neighbor = pipeById.get(neighborId);
+      if (!neighbor || neighbor.service !== pipe.service) continue;
+      pending.push(neighborId);
+    }
+  }
+
+  for (const pipeId of [...exteriorRun].sort()) {
+    const pipe = pipeById.get(pipeId)!;
+    const from = ports.get(pipe.fromPortId)!.point;
+    const to = ports.get(pipe.toPortId)!.point;
+    const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
+    const bodyMin = {
+      x: Math.min(from.x, to.x) - radius, y: Math.min(from.y, to.y) - radius, z: Math.min(from.z, to.z) - radius,
+    };
+    const bodyMax = {
+      x: Math.max(from.x, to.x) + radius, y: Math.max(from.y, to.y) + radius, z: Math.max(from.z, to.z) + radius,
+    };
+    const low = Math.min(from[across], to[across]) - radius;
+    const high = Math.max(from[across], to[across]) + radius;
+    const depth = Math.max(wallMin - low, high - wallMax, 0);
+    if (!protrusionCovered(network, site, bodyMin, bodyMax, depth)) {
+      fail("wall face breakout",
+        "Pipe outside diameter extends past the wall or plate face without a declared wall-bump-out covering the protrusion.",
+        pipe.id, -depth, 0);
     }
   }
 }
