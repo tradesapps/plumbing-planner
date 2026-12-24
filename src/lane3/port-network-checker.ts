@@ -1123,7 +1123,9 @@ function checkWallAndOpeningContainment(
     const cavity = pipeInWallCavity(from, to, radius, wallYMin, wallYMax, wallAlong, wallAlongMin, wallAlongMax);
     if (cavity &&
         pipeOverlapsWallSlab(from, to, radius, across, wallMin, wallMax, cavity[0], cavity[1]) &&
-        pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax, cavity[0], cavity[1])) {
+        pipeProtrudesFromWall(from, to, radius, across, wallMin, wallMax, cavity[0], cavity[1]) &&
+        pipeContactsFiniteWallFace(from, to, radius, across, wallMin, wallMax, wallAlong,
+          wallAlongMin, wallAlongMax, wallYMin, wallYMax)) {
       pending.push(pipe.id);
     }
   }
@@ -1208,6 +1210,21 @@ function pipeProtrudesFromWall(
   const low = centerLow - radius;
   const high = centerHigh + radius;
   return low < wallMin - EPS || high > wallMax + EPS;
+}
+
+function pipeContactsFiniteWallFace(
+  from: PortPoint, to: PortPoint, radius: number, across: "x" | "z", wallMin: number, wallMax: number,
+  wallAlong: "x" | "z", wallAlongMin: number, wallAlongMax: number, wallYMin: number, wallYMax: number,
+): boolean {
+  return [wallMin, wallMax].some((face) => {
+    const min: PortPoint = { x: 0, y: wallYMin, z: 0 };
+    const max: PortPoint = { x: 0, y: wallYMax, z: 0 };
+    min[across] = face;
+    max[across] = face;
+    min[wallAlong] = wallAlongMin;
+    max[wallAlong] = wallAlongMax;
+    return segmentBoxDistance(from, to, min, max) < radius - EPS;
+  });
 }
 
 function connectedPipeNeighbors(network: PortNetwork): Map<string, Set<string>> {

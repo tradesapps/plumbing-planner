@@ -794,6 +794,19 @@ describe("lane3 checker blind spots", () => {
     return network;
   }
 
+  function cornerWallVent(startX: number, endZ: number): PortNetwork {
+    const network = wallCavityVent(6);
+    const shiftX = startX - 12;
+    for (const item of network.ports) item.point = { ...item.point, x: item.point.x + shiftX };
+    const end = { x: startX - 20, y: 10.25 + Math.hypot(20, endZ - 1.75), z: endZ };
+    network.ports.find((item) => item.id === "dry-rise.top")!.point = { ...end };
+    network.ports.find((item) => item.id === "stack.terminal")!.point = { ...end };
+    alignPipeAxes(network, "dry-rise");
+    alignPipeAxes(network, "lav-drain");
+    alignPipeAxes(network, "main-drain");
+    return network;
+  }
+
   function swapWallAxes(site: Lane3Site, network: PortNetwork): void {
     site.wallAlong = "z";
     for (const member of site.members) {
@@ -841,6 +854,35 @@ describe("lane3 checker blind spots", () => {
       for (const sample of cases) {
         const site = wallCavitySite();
         const network = diagonalWallVent(sample.startX, sample.startX - 120, sample.endZ);
+        if (mirrored) swapWallAxes(site, network);
+        const reversed = structuredClone(network);
+        reversed.pipes = [...reversed.pipes].reverse();
+        for (const candidate of [network, reversed]) {
+          const report = checkPortNetwork(candidate, site);
+          if (sample.reject) {
+            expect(report.status).toBe("rejected");
+            expect(report.violations.some((finding) =>
+              finding.rule === "wall face breakout" && finding.objectId === "dry-rise")).toBe(true);
+          } else {
+            expect(report.status).toBe("screened");
+            expect(report.violations.filter((finding) => finding.rule === "wall face breakout")).toEqual([]);
+          }
+        }
+      }
+    }
+  });
+
+  it("requires finite wall-face contact before flagging a corner clearance", () => {
+    const cases = [
+      { startX: 83.5, endZ: 21.75, reject: false },
+      { startX: 83, endZ: 21.75, reject: true },
+      { startX: 12, endZ: 3, reject: false },
+      { startX: 13, endZ: 3, reject: true },
+    ] as const;
+    for (const mirrored of [false, true]) {
+      for (const sample of cases) {
+        const site = wallCavitySite();
+        const network = cornerWallVent(sample.startX, sample.endZ);
         if (mirrored) swapWallAxes(site, network);
         const reversed = structuredClone(network);
         reversed.pipes = [...reversed.pipes].reverse();
