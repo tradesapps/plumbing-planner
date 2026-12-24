@@ -11,7 +11,7 @@ export interface Lane3EditorSession {
 }
 
 export interface Lane3EditorFieldValue {
-  scope: "root" | "fixture" | "hole";
+  scope: "root" | "fixture" | "hole" | "obstacle";
   scopeId?: string;
   field: string;
   value: string;
@@ -56,12 +56,15 @@ function fieldScope(node: Element): Pick<Lane3EditorFieldValue, "scope" | "scope
   if (fixture?.dataset.fixture) return { scope: "fixture", scopeId: fixture.dataset.fixture };
   const hole = node.closest<HTMLElement>("[data-hole]");
   if (hole?.dataset.hole) return { scope: "hole", scopeId: hole.dataset.hole };
+  const obstacle = node.closest<HTMLElement>("[data-obstacle]");
+  if (obstacle?.dataset.obstacle) return { scope: "obstacle", scopeId: obstacle.dataset.obstacle };
   return { scope: "root" };
 }
 
 function fieldSelector(field: Lane3EditorFieldValue): string {
   if (field.scope === "fixture" && field.scopeId) return `[data-fixture="${field.scopeId}"] [data-field="${field.field}"]`;
   if (field.scope === "hole" && field.scopeId) return `[data-hole="${field.scopeId}"] [data-field="${field.field}"]`;
+  if (field.scope === "obstacle" && field.scopeId) return `[data-obstacle="${field.scopeId}"] [data-field="${field.field}"]`;
   return `[data-field="${field.field}"]`;
 }
 

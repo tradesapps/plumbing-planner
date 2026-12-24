@@ -145,7 +145,7 @@ function line(label: string, value: string | number): HTMLElement {
 
 function badge(label: string, value: string, tone: string): HTMLElement {
   const row = line(label, value);
-  row.querySelector("b")?.classList.add(tone);
+  if (tone.trim()) row.querySelector("b")?.classList.add(tone);
   return row;
 }
 

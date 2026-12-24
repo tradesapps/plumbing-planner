@@ -3,10 +3,13 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
-import { LOCAL_SAVE_KEY, loadLocal } from "../src/storage";
-import type { JobInput } from "../src/job";
+import realFixture from "../public/fixtures/thomas-job-real.json";
+import { buildJobProject, type JobInput } from "../src/job";
+import { LOCAL_SAVE_KEY, loadLocal, saveLocal } from "../src/storage";
+import type { ObstacleInput } from "../src/obstacles";
 
 const bathroomJob = bathroom.job as unknown as JobInput;
+const realJob = realFixture as unknown as JobInput;
 
 function mockCanvas(): void {
   HTMLCanvasElement.prototype.getContext = function getContext(kind?: string) {
@@ -127,6 +130,20 @@ function setField(field: string, value: string): void {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+function obstacleForm(id: string) {
+  const card = document.querySelector<HTMLElement>(`[data-obstacle="${id}"]`);
+  if (!card) throw new Error(`Missing obstacle ${id}`);
+  const text = (field: string) => card.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`)?.value ?? "";
+  return {
+    kind: text("kind"),
+    along: text("along"),
+    bays: text("bays"),
+    heightFromBottomIn: text("heightFromBottomIn"),
+    thicknessIn: text("thicknessIn"),
+    removable: card.querySelector<HTMLInputElement>('[data-field="removable"]')?.checked === true,
+  };
+}
+
 function validationState() {
   return {
     wallLength: document.querySelector<HTMLInputElement>('[data-field="wallLength"]')?.value ?? "",
@@ -229,5 +246,92 @@ describe("Lane 3 real app editor callbacks", () => {
     expect(after?.project.name).toBe("Hall bath wet wall");
     expect(after?.project.runs).toHaveLength(7);
     expect(after?.project.runs[0]?.id).toBe("stack");
+  });
+
+  it("keeps two framing obstacles distinct after Lane 3 enter, exit, and a name-only save", async () => {
+    const obstacles: ObstacleInput[] = [
+      {
+        id: "blocking-a",
+        kind: "blocking",
+        along: "36\"",
+        bays: [1, 2],
+        heightFromBottomIn: 1.5,
+        thicknessIn: 3.5,
+        removable: true,
+      },
+      {
+        id: "strongback-b",
+        kind: "strongback",
+        along: "84\"",
+        bays: [3],
+        heightFromBottomIn: 5.5,
+        thicknessIn: 1.5,
+        removable: false,
+      },
+    ];
+    const job = { ...structuredClone(realJob), name: "Two obstacle lane job", router: "lane" as const, obstacles };
+    const built = buildJobProject(job);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    saveLocal({
+      version: 3,
+      mode: "job",
+      autosaveSeconds: job.autosaveSeconds,
+      job,
+      project: built.project,
+    });
+    click("load");
+    await waitFor(() => !!document.querySelector('[data-obstacle="blocking-a"]') && !!document.querySelector('[data-obstacle="strongback-b"]'));
+    const beforeA = obstacleForm("blocking-a");
+    const beforeB = obstacleForm("strongback-b");
+    expect(beforeA.kind).toBe("blocking");
+    expect(beforeA.along.replace(/"$/, "")).toBe("36");
+    expect(beforeA.bays).toBe("1, 2");
+    expect(beforeA.heightFromBottomIn).toBe("1.5");
+    expect(beforeA.thicknessIn).toBe("3.5");
+    expect(beforeA.removable).toBe(true);
+    expect(beforeB.kind).toBe("strongback");
+    expect(beforeB.along.replace(/"$/, "")).toBe("84");
+    expect(beforeB.bays).toBe("3");
+    expect(beforeB.heightFromBottomIn).toBe("5.5");
+    expect(beforeB.thicknessIn).toBe("1.5");
+    expect(beforeB.removable).toBe(false);
+    expect(beforeA).not.toEqual(beforeB);
+
+    click("lane3-enter");
+    await waitFor(() => document.body.classList.contains("lane3-viewer"));
+    click("lane3-exit");
+    await waitFor(() => !document.body.classList.contains("lane3-viewer"));
+
+    expect(obstacleForm("blocking-a")).toEqual(beforeA);
+    expect(obstacleForm("strongback-b")).toEqual(beforeB);
+
+    setField("name", "Renamed two obstacle job");
+    click("save");
+    const saved = loadLocal();
+    expect(saved?.job.name).toBe("Renamed two obstacle job");
+    expect(saved?.job.obstacles).toHaveLength(2);
+    expect(saved?.job.obstacles?.[0]).toMatchObject({
+      id: "blocking-a",
+      kind: "blocking",
+      bays: [1, 2],
+      heightFromBottomIn: 1.5,
+      thicknessIn: 3.5,
+      removable: true,
+    });
+    expect(saved?.job.obstacles?.[1]).toMatchObject({
+      id: "strongback-b",
+      kind: "strongback",
+      bays: [3],
+      heightFromBottomIn: 5.5,
+      thicknessIn: 1.5,
+      removable: false,
+    });
+    expect(saved?.job.obstacles?.[0]?.along.replace(/"$/, "")).toBe("36");
+    expect(saved?.job.obstacles?.[1]?.along.replace(/"$/, "")).toBe("84");
+    expect(saved?.job.obstacles?.[0]).not.toMatchObject({
+      kind: saved?.job.obstacles?.[1]?.kind,
+      along: saved?.job.obstacles?.[1]?.along,
+    });
   });
 });

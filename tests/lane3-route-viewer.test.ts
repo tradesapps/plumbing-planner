@@ -629,6 +629,54 @@ describe("Lane 3 viewport resize and staged imports", () => {
     select.remove();
   });
 
+  it("imports a route while the measured bathroom fetch is pending and checks it against that bathroom", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    stubBathroomFetch(pending);
+    const editorJob = { ...defaultJob(), name: "Unfinished editor", router: "lane" as const, wallLength: "0" };
+    const host = mockHost(editorJob);
+    const viewer = new Lane3RouteViewer(host);
+    const entering = viewer.enter({ loadBathroom: true });
+    expect(viewer.isActive()).toBe(true);
+    await viewer.importFile(new Blob([readFileSync("findings/phase6/shared-drain-route.json")]), "shared-drain-route.json");
+    expect(viewer.currentLoaded()?.title).toBe("shared-drain-route.json");
+    expect(viewer.currentInspectionJob()).toBeNull();
+    expect(host.editorJob.wallLength).toBe("0");
+    release();
+    await entering;
+    expect(viewer.currentInspectionJob()?.name).toBe("New job");
+    expect(viewer.currentInspectionJob()?.holes.length).toBeGreaterThan(0);
+    expect(viewer.currentLoaded()?.title).toBe("shared-drain-route.json");
+    expect(viewer.currentInspection()?.jobReady).toBe(true);
+    expect(viewer.currentInspection()?.check).toBeTruthy();
+    expect(viewer.currentInspection()?.inspectError).toBeNull();
+    expect(viewer.currentInspection()?.conversionError).toBeNull();
+    expect(host.results.textContent).toContain("Lane 3 route viewer");
+    expect(host.results.textContent).toContain("shared-drain-route.json");
+    expect(host.results.textContent).not.toContain("Overview");
+    expect(host.editorJob.wallLength).toBe("0");
+    expect(host.editorJob.name).toBe("Unfinished editor");
+  });
+
+  it("shows the supplemental wet-vent diagnostic without a DOMTokenList error", async () => {
+    stubBathroomFetch();
+    const host = mockHost(structuredClone(job));
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: false });
+    const raw = JSON.parse(readFileSync("findings/phase6/shared-drain-route.json", "utf8")) as {
+      pipes: Array<{ id: string; service: string; supplementalVent?: true }>;
+    };
+    const pipe = raw.pipes.find((item) => item.supplementalVent);
+    expect(pipe).toBeTruthy();
+    pipe!.service = "dry-vent";
+    await expect(viewer.importFile(new Blob([JSON.stringify(raw)]), "shared-drain-dry-vent.json")).resolves.toBeUndefined();
+    expect(host.results.textContent).toContain(`Invalid supplemental wet vent on ${pipe!.id}: expected a drain with directed flow`);
+    expect(host.results.textContent).toContain("unavailable");
+    expect(host.results.querySelector(".fail")?.textContent).toContain("Invalid supplemental wet vent");
+  });
+
   it("keeps the prior filename, scene source, and openings table when inspector rendering throws", async () => {
     stubBathroomFetch();
     const host = mockHost(structuredClone(job));

@@ -37,7 +37,8 @@ export class Lane3RouteViewer {
   private inspectionJob: JobInput | null = null;
   private inspectionSource: "editor" | "bathroom" = "editor";
   private preset: Lane3ViewerPresetId | "imported" = "shared-drain";
-  private loadGeneration = 0;
+  private sessionGeneration = 0;
+  private routeGeneration = 0;
   private importGeneration = 0;
   private lastWallStack: WallStackView | null = null;
   private readonly importInput: HTMLInputElement;
@@ -71,21 +72,26 @@ export class Lane3RouteViewer {
 
   async enter(options: { preset?: Lane3ViewerPresetId; loadBathroom?: boolean } = {}): Promise<void> {
     this.host.snapshotEditor?.();
-    const generation = ++this.loadGeneration;
+    const session = ++this.sessionGeneration;
+    this.routeGeneration += 1;
     this.active = true;
+    this.loaded = null;
     document.body.classList.add("lane3-viewer");
     this.syncChrome(true);
     this.host.viewer.resize();
     try {
-      if (options.loadBathroom) await this.loadBathroomJob(generation);
-      else await this.ensureInspectableJob(generation);
-      if (!this.stillCurrent(generation)) return;
-      const preset = options.preset ?? (this.preset === "imported" ? "shared-drain" : this.preset);
-      this.loadPreset(preset);
+      if (options.loadBathroom) await this.loadBathroomJob(session);
+      else await this.ensureInspectableJob(session);
+      if (!this.sessionCurrent(session)) return;
+      if (this.loaded) this.paint();
+      else {
+        const preset = options.preset ?? (this.preset === "imported" ? "shared-drain" : this.preset);
+        this.loadPreset(preset);
+      }
       const view = new URLSearchParams(location.search).get("lane3view") ?? new URLSearchParams(location.search).get("view");
       if (view) this.applyView(view);
     } catch (error) {
-      if (!this.stillCurrent(generation)) return;
+      if (!this.sessionCurrent(session)) return;
       const message = error instanceof Error ? error.message : "The Lane 3 viewer could not start.";
       this.host.setBanner(message);
       throw error;
@@ -94,7 +100,8 @@ export class Lane3RouteViewer {
 
   exit(): void {
     if (!this.active) return;
-    this.loadGeneration += 1;
+    this.sessionGeneration += 1;
+    this.routeGeneration += 1;
     this.active = false;
     this.loaded = null;
     this.inspection = null;
@@ -110,23 +117,23 @@ export class Lane3RouteViewer {
 
   loadPreset(id: Lane3ViewerPresetId): void {
     if (!this.active) return;
-    this.loadGeneration += 1;
+    this.routeGeneration += 1;
     this.commitLoaded(id, loadBuiltinLane3Route(id));
     this.writeUrl(true);
   }
 
   async importFile(file: Blob, name = "imported route"): Promise<void> {
     if (!this.active) return;
-    const generation = ++this.loadGeneration;
+    const generation = ++this.routeGeneration;
     this.importGeneration = generation;
     let next: LoadedLane3Route;
     try {
       next = await readImportedLane3Route(file, name);
     } catch (error) {
-      if (!this.stillCurrent(generation)) return;
+      if (!this.routeCurrent(generation)) return;
       throw error;
     }
-    if (!this.stillCurrent(generation)) return;
+    if (!this.routeCurrent(generation)) return;
     this.commitLoaded("imported", next);
     this.writeUrl(true);
   }
@@ -134,9 +141,9 @@ export class Lane3RouteViewer {
   async useMeasuredBathroom(): Promise<void> {
     if (!this.active) await this.enter({ loadBathroom: true });
     else {
-      const generation = this.loadGeneration;
-      await this.loadBathroomJob(generation);
-      if (!this.stillCurrent(generation)) return;
+      const session = this.sessionGeneration;
+      await this.loadBathroomJob(session);
+      if (!this.sessionCurrent(session)) return;
       this.paint();
     }
   }
@@ -177,31 +184,43 @@ export class Lane3RouteViewer {
     return view;
   }
 
-  private stillCurrent(generation: number): boolean {
-    return this.active && generation === this.loadGeneration;
+  private sessionCurrent(generation: number): boolean {
+    return this.active && generation === this.sessionGeneration;
   }
 
-  private async ensureInspectableJob(generation: number): Promise<void> {
+  private routeCurrent(generation: number): boolean {
+    return this.active && generation === this.routeGeneration;
+  }
+
+  private async ensureInspectableJob(session: number): Promise<void> {
     const editor = cloneJob(this.host.getJob());
     if (jobCanInspectLane3(editor)) {
       this.inspectionJob = editor;
       this.inspectionSource = "editor";
       return;
     }
-    await this.loadBathroomJob(generation);
+    await this.loadBathroomJob(session);
   }
 
-  private async loadBathroomJob(generation: number): Promise<void> {
+  private async loadBathroomJob(session: number): Promise<void> {
     const response = await fetch(LANE3_BATHROOM_JOB_URL);
-    if (!this.stillCurrent(generation)) return;
+    if (!this.sessionCurrent(session)) return;
     if (!response.ok) throw new Error("The measured bathroom job could not be loaded.");
     const raw = (await response.json()) as JobInput & { job?: JobInput };
-    if (!this.stillCurrent(generation)) return;
+    if (!this.sessionCurrent(session)) return;
     this.inspectionJob = cloneJob(raw.job ?? raw);
     this.inspectionSource = "bathroom";
+    if (this.loaded) this.paint();
   }
 
   private commitLoaded(preset: Lane3ViewerPresetId | "imported", loaded: LoadedLane3Route): void {
+    if (!this.inspectionJob) {
+      this.preset = preset;
+      this.loaded = loaded;
+      this.host.setBanner("Lane 3 viewer is loading the measured bathroom framing.");
+      this.fillPresetSelect();
+      return;
+    }
     const staged = this.stageLoaded(loaded);
     this.preset = preset;
     this.loaded = loaded;
@@ -256,7 +275,7 @@ export class Lane3RouteViewer {
     try {
       await this.importFile(file, file.name);
     } catch (error) {
-      if (!this.active || this.importGeneration !== this.loadGeneration) return;
+      if (!this.active || this.importGeneration !== this.routeGeneration) return;
       const message = error instanceof Error ? error.message : "The Lane 3 route could not be imported.";
       this.host.setBanner(message);
       window.alert(message);
