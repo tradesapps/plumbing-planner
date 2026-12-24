@@ -115,6 +115,7 @@ app.innerHTML = `
         <span class="viewer-only"><i class="swatch existing"></i> Existing opening</span>
         <span class="viewer-only"><i class="swatch proposed"></i> Proposed opening</span>
         <span class="viewer-only"><i class="swatch moved"></i> Moved hole</span>
+        <span class="viewer-only"><i class="swatch proposed"></i> Schematic fitting marker</span>
         <span>Grid is 1 ft. Arrows are +X +Y +Z.</span>
       </div>
     </div>
@@ -164,8 +165,12 @@ function currentSave(): PlannerSave {
   return { version: 3, mode, autosaveSeconds: job.autosaveSeconds, job, project };
 }
 
+function editorLocked(): boolean {
+  return !!lane3Viewer?.isActive();
+}
+
 function show(next: Project, extras: PlannerProblem[] = []): void {
-  if (lane3Viewer?.isActive()) return;
+  if (editorLocked()) return;
   project = next;
   const analysis = analyze(project);
   const known = collectProblems(project, analysis, extras);
@@ -254,6 +259,7 @@ function panelActions() {
     onHighlight: (runIds: string[]) => viewer.highlight(runIds),
     onFreeze: (runId: string, done: boolean) => freezeRun(runId, done),
     onCleanout: (runId: string, mode: "auto" | "none" | "user") => {
+      if (editorLocked()) return;
       job.cleanoutByRun = { ...job.cleanoutByRun, [runId]: mode };
       const built = buildJobProject(job);
       if (built.ok) show(built.project, built.problems);
@@ -262,7 +268,7 @@ function panelActions() {
 }
 
 function applyForm(): void {
-  if (lane3Viewer?.isActive()) return;
+  if (editorLocked()) return;
   const next = absorb(readJobForm(controls));
   job = next;
   layouts = [];
@@ -290,16 +296,19 @@ function applyForm(): void {
 }
 
 controls.addEventListener("input", (event) => {
+  if (editorLocked()) return;
   syncKindChange(event.target);
   applyForm();
 });
 
 controls.addEventListener("change", (event) => {
+  if (editorLocked()) return;
   syncKindChange(event.target);
   applyForm();
 });
 
 controls.addEventListener("click", (event) => {
+  if (editorLocked()) return;
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
   const jump = target.closest<HTMLElement>("[data-jump]");
@@ -376,7 +385,7 @@ controls.addEventListener("click", (event) => {
 });
 
 document.querySelector("#sample")?.addEventListener("click", () => {
-  if (lane3Viewer?.isActive()) lane3Viewer.exit();
+  if (editorLocked()) return;
   mode = "sample";
   setBanner(controls, "Showing the sample hall bath. Change any job input to design your own.");
   show(createSampleProject());
@@ -384,6 +393,7 @@ document.querySelector("#sample")?.addEventListener("click", () => {
 });
 
 document.querySelector("#save")?.addEventListener("click", () => {
+  if (editorLocked()) return;
   if (mode === "job") {
     const built = buildJobProject(readJobForm(controls));
     if (built.ok) project = built.project;
@@ -392,18 +402,29 @@ document.querySelector("#save")?.addEventListener("click", () => {
   setExampleStatus("");
 });
 
-document.querySelector("#save-example")?.addEventListener("click", () => saveNamedExample());
-document.querySelector("#load-example")?.addEventListener("click", () => loadSelectedExample());
-document.querySelector("#delete-example")?.addEventListener("click", () => removeSelectedExample());
+document.querySelector("#save-example")?.addEventListener("click", () => {
+  if (editorLocked()) return;
+  saveNamedExample();
+});
+document.querySelector("#load-example")?.addEventListener("click", () => {
+  if (editorLocked()) return;
+  loadSelectedExample();
+});
+document.querySelector("#delete-example")?.addEventListener("click", () => {
+  if (editorLocked()) return;
+  removeSelectedExample();
+});
 document.querySelector("#examples")?.addEventListener("change", () => syncExampleButtons());
 document.querySelector("#example-name")?.addEventListener("keydown", (event) => {
   if (!(event instanceof KeyboardEvent) || event.key !== "Enter") return;
+  if (editorLocked()) return;
   event.preventDefault();
   saveNamedExample();
 });
 refreshExamples();
 
 document.querySelector("#load")?.addEventListener("click", () => {
+  if (editorLocked()) return;
   const stored = loadLocal();
   if (!stored) return;
   adopt(stored);
@@ -422,10 +443,12 @@ document.querySelector("#export")?.addEventListener("click", () => {
 
 const importFile = ensureImportInput();
 document.querySelector("#import")?.addEventListener("click", () => {
+  if (editorLocked()) return;
   importFile.value = "";
   importFile.click();
 });
 importFile.addEventListener("change", async () => {
+  if (editorLocked()) return;
   const file = importFile.files?.[0];
   if (!file) return;
   try {
@@ -439,6 +462,7 @@ importFile.addEventListener("change", async () => {
 });
 
 document.querySelector("#remote")?.addEventListener("click", async () => {
+  if (editorLocked()) return;
   const result = await saveRemote(project);
   const message = result.ok ? `Saved on the server as ${result.id}.` : `Server save did not run. ${result.reason ?? ""} Local save still works.`;
   window.alert(message);
@@ -480,6 +504,7 @@ window.addEventListener("resize", () => viewer.resize());
 requestAnimationFrame(() => viewer.resize());
 
 function freezeRun(runId: string, done: boolean): void {
+  if (editorLocked()) return;
   const run = project.runs.find((item) => item.id === runId);
   job.frozenRuns = job.frozenRuns ?? [];
   if (!done) {
@@ -520,6 +545,7 @@ function freezeRun(runId: string, done: boolean): void {
   panel.setTab("Runs");
 }
 
+async function loadStartupJob(): Promise<void> {
 const params = new URLSearchParams(location.search);
 const fixtureName = params.get("fixture");
 if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real-lower" || fixtureName === "bath") {
@@ -611,6 +637,7 @@ if (fixtureName === "real" || fixtureName === "real-30" || fixtureName === "real
   if (stored) adopt(stored);
   else scheduleAutosave();
 }
+}
 
 function setExampleStatus(message: string): void {
   const status = document.querySelector("#example-status");
@@ -649,6 +676,7 @@ function syncExampleButtons(): void {
 }
 
 function saveNamedExample(): void {
+  if (editorLocked()) return;
   const input = document.querySelector<HTMLInputElement>("#example-name");
   const raw = input?.value ?? "";
   if (!raw.trim()) {
@@ -721,7 +749,7 @@ function applyRouterQuery(input: JobInput): void {
 }
 
 function adopt(save: PlannerSave): void {
-  if (lane3Viewer?.isActive()) lane3Viewer.exit();
+  if (editorLocked()) return;
   job = save.job;
   applyRouterQuery(job);
   mode = save.mode;
@@ -744,7 +772,7 @@ function scheduleAutosave(): void {
   window.clearInterval(autosaveTimer);
   if (job.autosaveSeconds === null || job.autosaveSeconds <= 0) return;
   autosaveTimer = window.setInterval(() => {
-    if (lane3Viewer?.isActive()) return;
+    if (editorLocked()) return;
     if (mode === "job") {
       const built = buildJobProject(job);
       if (built.ok) project = built.project;
@@ -753,42 +781,37 @@ function scheduleAutosave(): void {
   }, job.autosaveSeconds * 1000);
 }
 
-function setLane3Job(next: JobInput): void {
-  job = next;
-  applyRouterQuery(job);
-  mode = "job";
-  controls.innerHTML = jobFormHtml(job);
-  fillJobForm(controls, job);
-  renderProblems(controls, []);
-}
-
-lane3Viewer = new Lane3RouteViewer({
-  viewer,
-  results,
-  controls,
-  getJob: () => job,
-  setJob: setLane3Job,
-  restoreEditor: () => {
-    controls.classList.remove("watching");
-    const built = buildJobProject(job);
-    if (built.ok) show(built.project, built.problems);
-    else show(project);
-    viewer.setPreset("room");
-  },
-  setBanner: (message) => setBanner(controls, message),
-  syncEditorForm: () => {
-    controls.innerHTML = jobFormHtml(job);
-    fillJobForm(controls, job);
-    renderProblems(controls, []);
-  },
-});
-bindLane3ViewerChrome(lane3Viewer);
-
-if (lane3ViewerRequested()) {
-  await lane3Viewer.enter({
-    preset: requestedLane3Preset(),
-    loadBathroom: new URLSearchParams(location.search).get("fixture") !== "bath",
+async function bootstrapApp(): Promise<void> {
+  await loadStartupJob();
+  lane3Viewer = new Lane3RouteViewer({
+    viewer,
+    results,
+    controls,
+    getJob: () => job,
+    snapshotEditor: () => {
+      if (mode === "job") job = absorb(readJobForm(controls));
+    },
+    restoreEditor: () => {
+      controls.classList.remove("watching");
+      controls.innerHTML = jobFormHtml(job);
+      fillJobForm(controls, job);
+      const built = buildJobProject(job);
+      if (built.ok) show(built.project, built.problems);
+      else show(project);
+      viewer.setPreset("room");
+    },
+    setBanner: (message) => setBanner(controls, message),
   });
-  const view = new URLSearchParams(location.search).get("lane3view") ?? new URLSearchParams(location.search).get("view");
-  lane3Viewer.applyView(view);
+  bindLane3ViewerChrome(lane3Viewer);
+
+  if (lane3ViewerRequested()) {
+    await lane3Viewer.enter({
+      preset: requestedLane3Preset(),
+      loadBathroom: new URLSearchParams(location.search).get("fixture") !== "bath",
+    });
+    const view = new URLSearchParams(location.search).get("lane3view") ?? new URLSearchParams(location.search).get("view");
+    lane3Viewer.applyView(view);
+  }
 }
+
+void bootstrapApp();

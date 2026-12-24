@@ -2,19 +2,26 @@
  * @vitest-environment jsdom
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
 import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
-import type { JobInput } from "../src/job";
+import realFixture from "../public/fixtures/thomas-job-real.json";
+import { defaultJob, type JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { loadBuiltinLane3Route } from "../src/lane3/builtin-routes";
 import { inspectLane3Route, inspectOpenings } from "../src/lane3/route-inspect";
 import { parseLane3RouteJson, parseLane3RouteText, readImportedLane3Route } from "../src/lane3/route-load";
+import { connectedPipeSizes, schematicFittingSizeIn, shiftNetworkX, stackLabelFromRoute, wallStackView } from "../src/lane3/route-view";
 import { lane3ToScene, sceneToLane3 } from "../src/lane3/viewer-coords";
 import { disp } from "../src/scene";
-import { ensureLane3ImportInput } from "../src/lane3-viewer";
+import { renderLane3Inspector } from "../src/lane3-inspector";
+import { Lane3RouteViewer, ensureLane3ImportInput, type Lane3ViewerHost } from "../src/lane3-viewer";
 import { IMPORT_FILE_ACCEPT } from "../src/import-file";
+import { loadLocal, saveLocal } from "../src/storage";
+import { buildJobProject } from "../src/job";
 
 const job = bathroom.job as unknown as JobInput;
+const realJob = realFixture as unknown as JobInput;
 
 describe("Lane 3 viewer coordinates", () => {
   it("maps Lane 3 world inches onto the same Three.js frame as scene.ts", () => {
@@ -82,7 +89,10 @@ describe("Lane 3 route loading", () => {
     const imported = await readImportedLane3Route(new Blob([raw], { type: "application/json" }), "shared-drain-route.json");
     expect(imported.checkerNetwork?.pipes.length).toBe(parsed.network.pipes.length);
     const wet = parseLane3RouteJson({
-      ports: [],
+      ports: [
+        { id: "a", componentId: "a", role: "out", point: { x: 0, y: 0, z: 0 }, axis: { x: 1, y: 0, z: 0 } },
+        { id: "b", componentId: "b", role: "in", point: { x: 12, y: 0, z: 0 }, axis: { x: -1, y: 0, z: 0 } },
+      ],
       pipes: [{ id: "p", fromPortId: "a", toPortId: "b", sizeIn: 2, service: "wet-vent" }],
       fittings: [],
       connections: [],
@@ -90,6 +100,23 @@ describe("Lane 3 route loading", () => {
       terminals: { drainPortId: "a", airPortId: "b" },
     });
     expect(wet.network.pipes[0].service).toBe("wet-vent");
+  });
+
+  it("keeps checker-rejected built-in networks inspectable after drawable validation", () => {
+    const hand = parseLane3RouteJson(JSON.parse(readFileSync("findings/phase6/hand-built-route.json", "utf8")));
+    const estimated = parseLane3RouteJson(JSON.parse(readFileSync("findings/phase6/as-built-estimated-route.json", "utf8")));
+    expect(hand.saved.ports.every((port) => port && Number.isFinite(port.point.x))).toBe(true);
+    expect(estimated.saved.fittings.every((fitting) => Array.isArray(fitting.ports))).toBe(true);
+  });
+
+  it("rejects undrawable imports before they can replace a route", () => {
+    expect(() => parseLane3RouteJson({ ports: [null], pipes: [], fittings: [] })).toThrow(/drawable|finite 3D point/i);
+    expect(() => parseLane3RouteJson({
+      ports: [{ id: "a", componentId: "a", role: "out", point: { x: 0, y: 0, z: 0 }, axis: { x: 1, y: 0, z: 0 } }],
+      pipes: [],
+      fittings: [{}],
+      connections: [],
+    })).toThrow(/fitting/i);
   });
 
   it("keeps a Safari-compatible Lane 3 file picker in the document", () => {
@@ -130,5 +157,207 @@ describe("Lane 3 live inspection", () => {
     expect(rows.some((row) => row.status === "existing" && row.id === "hole-1")).toBe(true);
     expect(rows.some((row) => row.status === "proposed")).toBe(true);
     expect(rows.every((row) => row.spareIn === null || Number.isFinite(row.spareIn))).toBe(true);
+    for (const id of ["existing-stack:plate-top-1", "existing-stack:plate-top-2"]) {
+      const row = rows.find((item) => item.id === id);
+      expect(row?.edgeMarginIn).toBeCloseTo(-1.1875, 6);
+      expect(row?.pipeClearanceIn).toBeCloseTo(0, 6);
+      expect(row?.breakout).toBe(true);
+    }
+  });
+});
+
+function mockHost(editorJob: JobInput): Lane3ViewerHost & { editorJob: JobInput; banners: string[] } {
+  const results = document.createElement("div");
+  const controls = document.createElement("div");
+  const banners: string[] = [];
+  const host: Lane3ViewerHost & { editorJob: JobInput; banners: string[] } = {
+    editorJob,
+    banners,
+    viewer: {
+      setLane3Scene(draw) {
+        const root = new THREE.Group();
+        draw(root);
+      },
+      clearLane3Scene() {},
+      setLane3Preset() {},
+      focusLane3() {},
+    },
+    results,
+    controls,
+    getJob: () => host.editorJob,
+    restoreEditor() {},
+    setBanner(message) {
+      if (message) banners.push(message);
+    },
+  };
+  return host;
+}
+
+function stubBathroomFetch(delay?: Promise<void>): void {
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (!url.includes("thomas-bathroom-2026-12-08.json")) throw new Error(`unexpected fetch ${url}`);
+    if (delay) await delay;
+    return {
+      ok: true,
+      json: async () => bathroom,
+    } as Response;
+  });
+}
+
+describe("Lane 3 viewer isolation and review fixes", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    document.body.classList.remove("lane3-viewer");
+  });
+
+  it.each([
+    ["lane", "real"],
+    ["classic", "real"],
+    ["lane", null],
+  ] as const)("keeps the live editor job through a ?router=%s fixture=%s round-trip", async (router, fixture) => {
+    stubBathroomFetch();
+    const search = fixture ? `?fixture=${fixture}&router=${router}` : `?router=${router}`;
+    history.replaceState(null, "", search);
+    const editorJob = { ...structuredClone(realJob), name: "Edited real job", router };
+    const host = mockHost(editorJob);
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: fixture !== "bath" });
+    expect(viewer.isActive()).toBe(true);
+    expect(host.editorJob.name).toBe("Edited real job");
+    expect(host.editorJob.router).toBe(router);
+    expect(viewer.currentInspectionJob()?.name).toBe("New job");
+    viewer.exit();
+    expect(viewer.isActive()).toBe(false);
+    expect(host.editorJob.name).toBe("Edited real job");
+    expect(host.editorJob.router).toBe(router);
+    expect(host.editorJob.holes).toEqual(realJob.holes);
+    expect(new URLSearchParams(location.search).get("router")).toBe(router);
+    if (fixture) expect(new URLSearchParams(location.search).get("fixture")).toBe(fixture);
+    const built = buildJobProject(host.editorJob);
+    saveLocal({
+      version: 3,
+      mode: "job",
+      autosaveSeconds: host.editorJob.autosaveSeconds,
+      job: host.editorJob,
+      project: built.ok ? built.project : ({ floor: {}, wall: {}, runs: [] } as never),
+    });
+    expect(loadLocal()?.job.name).toBe("Edited real job");
+    expect(loadLocal()?.job.router).toBe(router);
+  });
+
+  it("loads the measured bathroom into the inspection job only", async () => {
+    stubBathroomFetch();
+    const editorJob = { ...defaultJob(), name: "Edited classic job", router: "classic" as const };
+    const host = mockHost(editorJob);
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter();
+    await viewer.useMeasuredBathroom();
+    expect(host.editorJob.name).toBe("Edited classic job");
+    expect(host.editorJob.router).toBe("classic");
+    expect(viewer.currentInspectionJob()?.name).toBe("New job");
+    expect(viewer.currentInspectionJob()?.holes.length).toBeGreaterThan(0);
+    viewer.exit();
+    expect(host.editorJob.name).toBe("Edited classic job");
+  });
+
+  it("ignores a late bathroom fetch after exiting during the pending load", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    stubBathroomFetch(pending);
+    const editorJob = { ...structuredClone(realJob), name: "Edited real job", router: "lane" as const };
+    const host = mockHost(editorJob);
+    const viewer = new Lane3RouteViewer(host);
+    const entering = viewer.enter({ loadBathroom: true });
+    expect(viewer.isActive()).toBe(true);
+    viewer.exit();
+    expect(viewer.isActive()).toBe(false);
+    release();
+    await entering;
+    expect(viewer.isActive()).toBe(false);
+    expect(viewer.currentInspectionJob()).toBeNull();
+    expect(host.editorJob.name).toBe("Edited real job");
+    expect(host.editorJob.router).toBe("lane");
+  });
+
+  it("keeps the prior route interactive after undrawable imports", async () => {
+    stubBathroomFetch();
+    const host = mockHost(structuredClone(job));
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: false });
+    const prior = viewer.currentLoaded()?.title;
+    expect(prior).toBeTruthy();
+    await expect(viewer.importFile(new Blob([JSON.stringify({ ports: [null], pipes: [], fittings: [] })]), "bad-ports.json"))
+      .rejects.toThrow(/drawable|finite 3D point/i);
+    expect(viewer.currentLoaded()?.title).toBe(prior);
+    expect(() => viewer.focusWallStack()).not.toThrow();
+    expect(() => viewer.refresh()).not.toThrow();
+    await expect(viewer.importFile(new Blob([JSON.stringify({
+      ports: [{ id: "a", componentId: "a", role: "out", point: { x: 0, y: 0, z: 0 }, axis: { x: 1, y: 0, z: 0 } }],
+      pipes: [],
+      fittings: [{}],
+      connections: [],
+    })]), "bad-fitting.json")).rejects.toThrow(/fitting/i);
+    expect(viewer.currentLoaded()?.title).toBe(prior);
+    expect(() => viewer.focusWallStack()).not.toThrow();
+    expect(() => viewer.refresh()).not.toThrow();
+  });
+
+  it("resolves fitting sizes through connections on the three built-in routes", () => {
+    for (const preset of ["shared-drain", "hand-built", "as-built"] as const) {
+      const loaded = loadBuiltinLane3Route(preset);
+      expect(loaded.network.fittings.length).toBeGreaterThan(0);
+      for (const fitting of loaded.network.fittings) {
+        expect(connectedPipeSizes(loaded.network, fitting).length).toBeGreaterThan(0);
+        expect(schematicFittingSizeIn(loaded.network, fitting)).toBe(Math.max(...connectedPipeSizes(loaded.network, fitting)));
+      }
+    }
+    const hand = loadBuiltinLane3Route("hand-built");
+    expect(schematicFittingSizeIn(hand.network, hand.network.fittings.find((fitting) => fitting.id === "wye.fixture-2")!)).toBe(3);
+  });
+
+  it("derives the stack label and Wall / stack target from the loaded route", () => {
+    const hand = loadBuiltinLane3Route("hand-built");
+    const handLabel = stackLabelFromRoute(hand.network);
+    expect(handLabel.sizeIn).toBe(1.5);
+    expect(handLabel.label).toContain("1½");
+    expect(handLabel.zIn).toBeCloseTo(0, 6);
+    const handView = wallStackView(hand.network);
+    expect(handView.sizeIn).toBe(1.5);
+    expect(handView.target.x).toBeGreaterThan(40);
+    expect(handView.target.x).toBeLessThan(64);
+
+    const estimated = loadBuiltinLane3Route("as-built");
+    const estimatedView = wallStackView(estimated.network);
+    expect(estimatedView.target.x).toBeLessThan(40);
+    expect(Math.abs(estimatedView.target.z - 70)).toBeLessThan(8);
+
+    const shared = loadBuiltinLane3Route("shared-drain");
+    const shifted = shiftNetworkX(shared.network, 80);
+    const shiftedView = wallStackView(shifted);
+    expect(shiftedView.target.x).toBeGreaterThan(64);
+    expect(shiftedView.points.every((point) => point.x > 64)).toBe(true);
+  });
+
+  it("surfaces fitting-audit status and the three shared-drain review caveats", () => {
+    const loaded = loadBuiltinLane3Route("shared-drain");
+    const inspection = inspectLane3Route(job, loaded);
+    expect(inspection.fittingSpace?.status).toBe("needs_review");
+    expect(inspection.fittingSpace?.review).toEqual([
+      "takeoff.fixture-1 uses a tee envelope pending actual takeoff selection",
+      "takeoff.fixture-3 uses a tee envelope pending actual takeoff selection",
+      "air-tee.stack reserves a 2 in tee and flush bushing envelopes pending vent fitting selection",
+    ]);
+    const host = document.createElement("div");
+    renderLane3Inspector(host, loaded, inspection);
+    expect(host.textContent).toContain("Fitting-space audit");
+    expect(host.textContent).toContain("needs_review");
+    for (const item of inspection.fittingSpace!.review) expect(host.textContent).toContain(item);
+    expect(host.textContent).toContain('-1.1875"');
+    expect(host.textContent).toContain('0"');
+    expect(host.textContent).toContain("breakout");
   });
 });

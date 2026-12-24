@@ -14,8 +14,13 @@ export interface OpeningInspectRow {
   memberKind: string;
   diameterIn: number;
   center: { x: number; y: number; z: number };
+  /** Signed distance from the opening edge to the nearest member face. Negative means breakout. */
+  edgeMarginIn: number | null;
+  /** Opening diameter minus the outside diameter of the largest pipe through the bore. */
+  pipeClearanceIn: number | null;
   spareIn: number | null;
   zeroSpare: boolean;
+  breakout: boolean;
   moved: boolean;
   replacesOpeningId?: string;
   moveDistanceIn?: number;
@@ -71,23 +76,33 @@ export function membersWithModifications(site: Lane3Site, modifications: Lane3Mo
   return members;
 }
 
-export function openingSpareIn(opening: Lane3Opening, member: Member | undefined): number | null {
+const PLANE_AXES: Array<"x" | "y" | "z"> = ["x", "y", "z"];
+
+/** Signed edge margin from the actual opening center in the plane perpendicular to the bore. */
+export function openingEdgeMarginIn(opening: Lane3Opening, member: Member | undefined): number | null {
   if (!member) return null;
-  if (member.kind === "joist") {
-    const fromBottom = opening.center.y - member.box.min.y;
-    return Math.min(fromBottom, member.depthIn - fromBottom) - opening.diameterIn / 2;
+  const half = opening.diameterIn / 2;
+  let margin = Infinity;
+  for (const axis of PLANE_AXES) {
+    if (axis === opening.axis) continue;
+    const near = opening.center[axis] - member.box.min[axis] - half;
+    const far = member.box.max[axis] - opening.center[axis] - half;
+    margin = Math.min(margin, near, far);
   }
-  if (member.kind === "stud") {
-    const along: "x" | "z" = opening.axis === "x" ? "z" : "x";
-    const half = opening.diameterIn / 2;
-    const near = opening.center[along] - member.box.min[along] - half;
-    const far = member.box.max[along] - opening.center[along] - half;
-    return Math.min(near, far);
-  }
-  if (member.kind === "plate" || member.kind === "subfloor") {
-    return (Math.min(member.box.max.x - member.box.min.x, member.box.max.z - member.box.min.z) - opening.diameterIn) / 2;
-  }
-  return null;
+  return Number.isFinite(margin) ? margin : null;
+}
+
+export function openingSpareIn(opening: Lane3Opening, member: Member | undefined): number | null {
+  return openingEdgeMarginIn(opening, member);
+}
+
+export function openingPipeClearanceIn(opening: Lane3Opening, network: PortNetwork): number | null {
+  const pipes = (network.pipes ?? []).filter((pipe) =>
+    (pipe.penetrations ?? []).some((penetration) => penetration.openingId === opening.id),
+  );
+  if (!pipes.length) return null;
+  const pipeOdIn = Math.max(...pipes.map((pipe) => pipeOd(pipe.sizeIn)));
+  return opening.diameterIn - pipeOdIn;
 }
 
 function moveDistance(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): number {
@@ -103,7 +118,8 @@ export function inspectOpenings(site: Lane3Site, network: PortNetwork): OpeningI
   const rows: OpeningInspectRow[] = [];
   const push = (opening: Lane3Opening, status: "existing" | "proposed") => {
     const member = byId.get(opening.memberId);
-    const spareIn = openingSpareIn(opening, member);
+    const edgeMarginIn = openingEdgeMarginIn(opening, member);
+    const pipeClearanceIn = openingPipeClearanceIn(opening, network);
     const replacedBy = replaced.get(opening.id);
     const moved = movedTo.get(opening.id);
     const original = opening.id && moved?.replacesOpeningId
@@ -116,8 +132,11 @@ export function inspectOpenings(site: Lane3Site, network: PortNetwork): OpeningI
       memberKind: opening.memberKind,
       diameterIn: opening.diameterIn,
       center: { ...opening.center },
-      spareIn,
-      zeroSpare: spareIn !== null && spareIn <= 0.05,
+      edgeMarginIn,
+      pipeClearanceIn,
+      spareIn: edgeMarginIn,
+      zeroSpare: edgeMarginIn !== null && edgeMarginIn <= 0.05,
+      breakout: edgeMarginIn !== null && edgeMarginIn < 0,
       moved: !!replacedBy || !!moved,
       replacesOpeningId: moved?.replacesOpeningId,
       moveDistanceIn: original ? moveDistance(original.center, opening.center) : replacedBy?.amountIn,

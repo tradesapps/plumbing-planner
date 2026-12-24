@@ -1,12 +1,18 @@
 import type { Lane3Inspection } from "./lane3/route-inspect";
 import type { LoadedLane3Route } from "./lane3/route-load";
 
+export function formatInspectInches(value: number): string {
+  const rounded = Math.round(value * 10000) / 10000;
+  return `${rounded}"`;
+}
+
 export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route, inspection: Lane3Inspection): void {
   host.replaceChildren();
   host.append(card("Lane 3 route viewer", [
     line("Route", loaded.title),
     line("Source", loaded.source),
     line("Mode", "Read-only. Classic and lane editing stay unchanged until you exit."),
+    line("Fitting markers", "Schematic. Each marker uses the largest pipe joined through connections."),
   ]));
 
   if (loaded.coordinateNotes.length) {
@@ -42,7 +48,16 @@ export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route
     ))
     : [noteEl("None declared.")]));
 
-  const pieces = [...(inspection.fittingSpace?.pieces ?? [])]
+  const audit = inspection.fittingSpace;
+  host.append(card("Fitting-space audit", [
+    badge("Status", audit?.status ?? "unavailable", statusTone(audit?.status ?? "unavailable")),
+    noteEl("This audit is independent of the port-network checker."),
+    ...(audit?.review.length
+      ? audit.review.map((item) => noteEl(item, "warn"))
+      : [noteEl(audit ? "No fitting-selection review items." : "Fitting-space audit did not run.")]),
+  ]));
+
+  const pieces = [...(audit?.pieces ?? [])]
     .filter((piece) => piece.gapIn !== null)
     .sort((a, b) => (a.gapIn ?? 0) - (b.gapIn ?? 0))
     .slice(0, 8);
@@ -51,22 +66,24 @@ export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route
       piece.pipeId,
       `${piece.gapIn!.toFixed(3)}" exposed · ${piece.difficulty}${piece.supplementalVent ? " · supplemental vent" : ""}`,
     ))
-    : [noteEl(inspection.fittingSpace ? "No measured exposed-pipe gaps." : "Fitting-space audit did not run.")]));
-  if (inspection.fittingSpace?.blockers.length) {
-    host.append(card("Fitting-space blockers", inspection.fittingSpace.blockers.map((item) => noteEl(item, "fail"))));
+    : [noteEl(audit ? "No measured exposed-pipe gaps." : "Fitting-space audit did not run.")]));
+  if (audit?.blockers.length) {
+    host.append(card("Fitting-space blockers", audit.blockers.map((item) => noteEl(item, "fail"))));
   }
 
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Opening</th><th>Kind</th><th>Member</th><th>Center</th><th>Dia</th><th>Spare</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>Opening</th><th>Kind</th><th>Member</th><th>Center</th><th>Dia</th><th>Edge margin</th><th>Pipe clearance</th></tr></thead>";
   const body = document.createElement("tbody");
   for (const row of inspection.openings) {
     const tr = document.createElement("tr");
     if (row.moved) tr.classList.add("moved-hole");
     if (row.zeroSpare) tr.classList.add("zero-spare");
+    if (row.breakout) tr.classList.add("breakout");
     const flags = [
       row.status,
       row.moved ? "moved" : "",
-      row.zeroSpare ? "zero spare" : "",
+      row.breakout ? "breakout" : "",
+      row.zeroSpare && !row.breakout ? "zero spare" : "",
       row.replacesOpeningId ? `from ${row.replacesOpeningId}` : "",
     ].filter(Boolean).join(" · ");
     tr.append(
@@ -75,13 +92,14 @@ export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route
       cell(`${row.memberKind} ${row.memberId}`),
       cell(`${row.center.x.toFixed(2)}, ${row.center.y.toFixed(2)}, ${row.center.z.toFixed(2)}`),
       cell(`${row.diameterIn.toFixed(2)}"`),
-      cell(row.spareIn === null ? "—" : `${row.spareIn.toFixed(2)}"`),
+      cell(row.edgeMarginIn === null ? "—" : formatInspectInches(row.edgeMarginIn)),
+      cell(row.pipeClearanceIn === null ? "—" : formatInspectInches(row.pipeClearanceIn)),
     );
     body.append(tr);
   }
   table.append(body);
   const openings = card("Existing vs proposed openings", [
-    noteEl("Existing job openings stay visible even when a move-hole change replaces them. Moved rows and zero-spare bores are highlighted."),
+    noteEl("Edge margin is the signed distance from the opening edge to the member boundary. Pipe clearance is diametral: opening diameter minus pipe OD. A negative edge margin is flagged as breakout."),
   ]);
   openings.append(table);
   host.append(openings);
@@ -142,7 +160,7 @@ function cell(text: string): HTMLTableCellElement {
 
 function statusTone(status: string): string {
   if (status === "screened") return "pass";
-  if (status === "rejected") return "fail";
+  if (status === "rejected" || status === "blocked") return "fail";
   if (status === "needs_review" || status === "unsupported") return "warn";
   return "";
 }

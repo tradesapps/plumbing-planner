@@ -4,6 +4,7 @@ import type { Member, Vec3 } from "./types";
 import { pipeOutsideDiameter, membersWithModifications } from "./lane3/route-inspect";
 import type { PortNetwork } from "./lane3/port-network-checker";
 import type { LoadedLane3Route } from "./lane3/route-load";
+import { schematicFittingSizeIn, stackLabelFromRoute } from "./lane3/route-view";
 import type { Lane3Opening, Lane3Site } from "./lane3/site";
 import { isFinitePoint } from "./lane3/viewer-coords";
 
@@ -78,15 +79,17 @@ export function drawLane3Scene(root: THREE.Group, model: Lane3DrawModel): void {
   const slab = members.find((member) => member.kind === "subfloor");
   if (slab) addBox(root, slab, WOOD.subfloor, floorOpacity, true);
 
-  const ports = new Map(network.ports.map((port) => [port.id, port]));
+  const ports = new Map((network.ports ?? []).filter((port) => port && typeof port.id === "string").map((port) => [port.id, port]));
   const supplemental = new Set(network.supplementalVentPipeIds ?? []);
-  for (const pipe of model.route.saved.pipes) {
+  const stackLabel = stackLabelFromRoute(network);
+  for (const pipe of model.route.saved.pipes ?? []) {
+    if (!pipe) continue;
     const from = ports.get(pipe.fromPortId)?.point;
     const to = ports.get(pipe.toPortId)?.point;
     if (!isFinitePoint(from) || !isFinitePoint(to)) continue;
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
-    const existing = pipe.id.startsWith("main.") || pipe.id.startsWith("air-stack");
-    const stack = pipe.id.startsWith("air-stack");
+    const stack = pipe.id.startsWith("air-stack") || pipe.id.includes("vent-stack");
+    const existing = pipe.id.startsWith("main.") || stack;
     const shared = pipe.supplementalVent === true || pipe.service === "wet-vent" || supplemental.has(pipe.id);
     const color = stack
       ? 0x4b6b88
@@ -104,15 +107,17 @@ export function drawLane3Scene(root: THREE.Group, model: Lane3DrawModel): void {
       const sleeve = cylinder(from, to, radius + 0.18, 0x5eead4, 0.28);
       root.add(sleeve);
     }
-    if (stack && Math.abs((from.z + to.z) / 2) < 0.6) {
-      const tag = sprite('2" stack  z=0"', "#e5e7eb");
+    if (stack && Math.abs((from.z + to.z) / 2 - stackLabel.zIn) < 0.6) {
+      const tag = sprite(stackLabel.label, "#e5e7eb");
       tag.scale.multiplyScalar(1.35);
       tag.position.copy(disp({ x: (from.x + to.x) / 2 + 8, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 + 4 }));
+      tag.userData.stackLabel = stackLabel.label;
       root.add(tag);
     }
   }
 
-  for (const fitting of network.fittings) {
+  for (const fitting of network.fittings ?? []) {
+    if (!fitting || !Array.isArray(fitting.ports)) continue;
     const points = fitting.ports
       .map((port) => ports.get(port.portId)?.point)
       .filter((point): point is Vec3 => isFinitePoint(point));
@@ -122,9 +127,13 @@ export function drawLane3Scene(root: THREE.Group, model: Lane3DrawModel): void {
       y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
       z: points.reduce((sum, point) => sum + point.z, 0) / points.length,
     };
-    const host = model.route.saved.pipes.find((pipe) => fitting.ports.some((port) => port.portId === pipe.fromPortId || port.portId === pipe.toPortId));
-    const radius = pipeOutsideDiameter(host?.sizeIn ?? 2) / 2;
-    root.add(fittingMesh(fitting.type, at, radius));
+    const sizeIn = schematicFittingSizeIn(network, fitting);
+    const radius = pipeOutsideDiameter(sizeIn) / 2;
+    const marker = fittingMesh(fitting.type, at, radius);
+    marker.userData.fittingId = fitting.id;
+    marker.userData.sizeIn = sizeIn;
+    marker.userData.schematic = true;
+    root.add(marker);
   }
 
   const membersById = new Map(members.map((member) => [member.id, member]));
@@ -267,6 +276,7 @@ function fittingMesh(kind: string, at: Vec3, radius: number): THREE.Object3D {
   else mesh = new THREE.Mesh(new THREE.SphereGeometry(radius + 0.4, 14, 10), material);
   mesh.position.copy(disp(at));
   mesh.userData.fitting = kind;
+  mesh.userData.schematic = true;
   return mesh;
 }
 

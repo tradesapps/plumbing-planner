@@ -1,30 +1,44 @@
+import * as THREE from "three";
 import { IMPORT_FILE_ACCEPT } from "./import-file";
 import type { JobInput } from "./job";
 import { drawLane3Scene, lane3Frame } from "./lane3-scene";
 import { renderLane3Inspector } from "./lane3-inspector";
 import { isLane3ViewerPresetId, loadBuiltinLane3Route } from "./lane3/builtin-routes";
+import { adaptJobToLane3 } from "./lane3/job-input-adapter";
 import { inspectLane3Route, type Lane3Inspection } from "./lane3/route-inspect";
 import { LANE3_VIEWER_PRESETS, readImportedLane3Route, type Lane3ViewerPresetId, type LoadedLane3Route } from "./lane3/route-load";
+import { wallStackView, type WallStackView } from "./lane3/route-view";
 import type { Viewer } from "./scene";
 
 export const LANE3_BATHROOM_JOB_URL = "/fixtures/thomas-bathroom-2026-12-08.json";
 
 export interface Lane3ViewerHost {
-  viewer: Viewer;
+  viewer: Pick<Viewer, "setLane3Scene" | "clearLane3Scene" | "setLane3Preset" | "focusLane3">;
   results: HTMLElement;
   controls: HTMLElement;
   getJob: () => JobInput;
-  setJob: (job: JobInput) => void;
+  snapshotEditor?: () => void;
   restoreEditor: () => void;
   setBanner: (message: string | null) => void;
-  syncEditorForm: () => void;
+}
+
+export function cloneJob(job: JobInput): JobInput {
+  return structuredClone(job);
+}
+
+export function jobCanInspectLane3(job: JobInput): boolean {
+  return (job.holes ?? []).length > 0 && job.fixtures.length > 0 && adaptJobToLane3(job).status === "ready";
 }
 
 export class Lane3RouteViewer {
   private active = false;
   private loaded: LoadedLane3Route | null = null;
   private inspection: Lane3Inspection | null = null;
+  private inspectionJob: JobInput | null = null;
+  private inspectionSource: "editor" | "bathroom" = "editor";
   private preset: Lane3ViewerPresetId | "imported" = "shared-drain";
+  private loadGeneration = 0;
+  private lastWallStack: WallStackView | null = null;
   private readonly importInput: HTMLInputElement;
 
   constructor(private readonly host: Lane3ViewerHost) {
@@ -42,23 +56,48 @@ export class Lane3RouteViewer {
     return this.inspection;
   }
 
+  currentInspectionJob(): JobInput | null {
+    return this.inspectionJob;
+  }
+
+  currentLoaded(): LoadedLane3Route | null {
+    return this.loaded;
+  }
+
+  currentWallStack(): WallStackView | null {
+    return this.lastWallStack;
+  }
+
   async enter(options: { preset?: Lane3ViewerPresetId; loadBathroom?: boolean } = {}): Promise<void> {
+    this.host.snapshotEditor?.();
+    const generation = ++this.loadGeneration;
     this.active = true;
     document.body.classList.add("lane3-viewer");
     this.syncChrome(true);
-    if (options.loadBathroom) await this.loadBathroomJob();
-    else await this.ensureInspectableJob();
-    const preset = options.preset ?? (this.preset === "imported" ? "shared-drain" : this.preset);
-    this.loadPreset(preset);
-    const view = new URLSearchParams(location.search).get("lane3view") ?? new URLSearchParams(location.search).get("view");
-    if (view) this.applyView(view);
+    try {
+      if (options.loadBathroom) await this.loadBathroomJob(generation);
+      else await this.ensureInspectableJob(generation);
+      if (!this.stillCurrent(generation)) return;
+      const preset = options.preset ?? (this.preset === "imported" ? "shared-drain" : this.preset);
+      this.loadPreset(preset);
+      const view = new URLSearchParams(location.search).get("lane3view") ?? new URLSearchParams(location.search).get("view");
+      if (view) this.applyView(view);
+    } catch (error) {
+      if (!this.stillCurrent(generation)) return;
+      const message = error instanceof Error ? error.message : "The Lane 3 viewer could not start.";
+      this.host.setBanner(message);
+      throw error;
+    }
   }
 
   exit(): void {
     if (!this.active) return;
+    this.loadGeneration += 1;
     this.active = false;
     this.loaded = null;
     this.inspection = null;
+    this.inspectionJob = null;
+    this.lastWallStack = null;
     document.body.classList.remove("lane3-viewer");
     this.syncChrome(false);
     this.host.viewer.clearLane3Scene();
@@ -67,45 +106,30 @@ export class Lane3RouteViewer {
   }
 
   loadPreset(id: Lane3ViewerPresetId): void {
-    this.preset = id;
-    this.loaded = loadBuiltinLane3Route(id);
-    this.refresh();
+    if (!this.active) return;
+    this.commitLoaded(id, loadBuiltinLane3Route(id));
     this.writeUrl(true);
   }
 
   async importFile(file: Blob, name = "imported route"): Promise<void> {
-    this.preset = "imported";
-    this.loaded = await readImportedLane3Route(file, name);
-    this.refresh();
+    const next = await readImportedLane3Route(file, name);
+    if (!this.active) return;
+    this.commitLoaded("imported", next);
     this.writeUrl(true);
   }
 
   async useMeasuredBathroom(): Promise<void> {
     if (!this.active) await this.enter({ loadBathroom: true });
     else {
-      await this.loadBathroomJob();
-      this.refresh();
+      const generation = this.loadGeneration;
+      await this.loadBathroomJob(generation);
+      if (!this.stillCurrent(generation)) return;
+      this.paint();
     }
   }
 
   refresh(): void {
-    if (!this.active || !this.loaded) return;
-    const job = this.host.getJob();
-    this.host.syncEditorForm();
-    this.inspection = inspectLane3Route(job, this.loaded);
-    const site = this.inspection.site;
-    if (!site) {
-      this.host.setBanner(this.inspection.inspectError ?? "The Lane 3 site could not be built.");
-      return;
-    }
-    const frame = lane3Frame(site, this.loaded.network);
-    this.host.viewer.setLane3Scene((root) => {
-      drawLane3Scene(root, { site, route: this.loaded! });
-    }, frame);
-    renderLane3Inspector(this.host.results, this.loaded, this.inspection);
-    this.host.controls.classList.add("watching");
-    this.host.setBanner(`Lane 3 viewer: ${this.loaded.title}. Read-only inspection of the saved route.`);
-    this.fillPresetSelect();
+    this.paint();
   }
 
   applyView(view: string | null): void {
@@ -128,29 +152,75 @@ export class Lane3RouteViewer {
     this.writeUrl(true, "under");
   }
 
-  focusWallStack(): void {
-    const ports = this.loaded?.network.ports ?? [];
-    const stack = ports.filter((port) => Math.abs(port.point.z) < 1.2 && port.point.x > 40 && port.point.x < 64);
-    const points = stack.map((port) => port.point);
+  focusWallStack(): WallStackView {
+    const view = wallStackView(this.loaded?.network);
+    this.lastWallStack = view;
     this.host.viewer.focusLane3(
-      points.length ? points : [{ x: 52, y: 24, z: 0 }],
-      { x: 86, y: 38, z: 118 },
-      { x: 52, y: 50, z: 2 },
+      view.points.length ? view.points : [view.target],
+      view.eye,
+      view.target,
     );
     this.writeUrl(true, "wall");
+    return view;
   }
 
-  private async ensureInspectableJob(): Promise<void> {
-    const job = this.host.getJob();
-    if ((job.holes ?? []).length && job.fixtures.length) return;
-    await this.loadBathroomJob();
+  private stillCurrent(generation: number): boolean {
+    return this.active && generation === this.loadGeneration;
   }
 
-  private async loadBathroomJob(): Promise<void> {
+  private async ensureInspectableJob(generation: number): Promise<void> {
+    const editor = cloneJob(this.host.getJob());
+    if (jobCanInspectLane3(editor)) {
+      this.inspectionJob = editor;
+      this.inspectionSource = "editor";
+      return;
+    }
+    await this.loadBathroomJob(generation);
+  }
+
+  private async loadBathroomJob(generation: number): Promise<void> {
     const response = await fetch(LANE3_BATHROOM_JOB_URL);
+    if (!this.stillCurrent(generation)) return;
     if (!response.ok) throw new Error("The measured bathroom job could not be loaded.");
     const raw = (await response.json()) as JobInput & { job?: JobInput };
-    this.host.setJob(raw.job ?? raw);
+    if (!this.stillCurrent(generation)) return;
+    this.inspectionJob = cloneJob(raw.job ?? raw);
+    this.inspectionSource = "bathroom";
+  }
+
+  private commitLoaded(preset: Lane3ViewerPresetId | "imported", loaded: LoadedLane3Route): void {
+    const job = this.inspectionJob ?? cloneJob(this.host.getJob());
+    const inspection = inspectLane3Route(job, loaded);
+    if (inspection.site) {
+      const probe = new THREE.Group();
+      drawLane3Scene(probe, { site: inspection.site, route: loaded });
+    }
+    this.preset = preset;
+    this.loaded = loaded;
+    this.inspection = inspection;
+    this.paint();
+  }
+
+  private paint(): void {
+    if (!this.active || !this.loaded || !this.inspectionJob) return;
+    this.inspection = inspectLane3Route(this.inspectionJob, this.loaded);
+    const site = this.inspection.site;
+    if (!site) {
+      this.host.setBanner(this.inspection.inspectError ?? "The Lane 3 site could not be built.");
+      renderLane3Inspector(this.host.results, this.loaded, this.inspection);
+      return;
+    }
+    const frame = lane3Frame(site, this.loaded.network);
+    this.host.viewer.setLane3Scene((root) => {
+      drawLane3Scene(root, { site, route: this.loaded! });
+    }, frame);
+    renderLane3Inspector(this.host.results, this.loaded, this.inspection);
+    this.host.controls.classList.add("watching");
+    const framing = this.inspectionSource === "bathroom"
+      ? " Inspection framing uses the measured bathroom; the editor job is unchanged."
+      : "";
+    this.host.setBanner(`Lane 3 viewer: ${this.loaded.title}. Read-only inspection of the saved route.${framing}`);
+    this.fillPresetSelect();
   }
 
   private async importSelectedFile(): Promise<void> {
@@ -162,6 +232,7 @@ export class Lane3RouteViewer {
       const message = error instanceof Error ? error.message : "The Lane 3 route could not be imported.";
       this.host.setBanner(message);
       window.alert(message);
+      this.fillPresetSelect();
     }
   }
 
@@ -193,6 +264,13 @@ export class Lane3RouteViewer {
     if (exit) exit.hidden = !active;
     const legend = document.querySelector(".legend");
     if (legend) legend.classList.toggle("lane3-legend", active);
+    document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement | HTMLTextAreaElement>(
+      "#controls input, #controls select, #controls textarea, #controls button, .header-actions button, .header-actions input, .header-actions select",
+    ).forEach((el) => {
+      if (el.id === "lane3-enter" || el.id === "lane3-exit" || el.id === "lane3-import" || el.id === "lane3-bathroom" || el.id === "lane3-route") return;
+      if (el.closest("#lane3-viewer-controls") || el.closest("#lane3-viewer-toolbar")) return;
+      el.disabled = active;
+    });
   }
 
   private writeUrl(active: boolean, view?: string): void {
