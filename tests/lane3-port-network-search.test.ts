@@ -133,7 +133,8 @@ function assertAccepted(result: ReturnType<typeof searchPortNetworks>): asserts 
 
 const NEW_CHECKER_RULES = new Set([
   "fitting space", "horizontal dry vent slope", "trap arm fall", "trap arm length", "trap arm slope",
-  "drain DFU size", "wall face breakout", "move-hole new penetration",
+  "drain DFU size", "wall face breakout", "move-hole new penetration", "unresolved hub geometry",
+  "bump-out permission", "hole enlargement replacement",
 ]);
 
 function collectCandidates(input: PortNetworkSearchInput) {
@@ -149,14 +150,24 @@ function collectCandidates(input: PortNetworkSearchInput) {
   return { result, candidates };
 }
 
+function candidateFor(
+  candidates: Array<{ network: PortNetwork; checked: ReturnType<typeof checkPortNetwork> }>,
+  predicate: (network: PortNetwork) => boolean = () => true,
+) {
+  const found = candidates.find(({ network }) => predicate(network));
+  if (!found) throw new Error("Expected a constructed search candidate");
+  return found;
+}
+
 function expectTightenedCheckerRejection(
   result: ReturnType<typeof searchPortNetworks>,
-  candidates: Array<{ checked: ReturnType<typeof checkPortNetwork> }>,
+  candidates: Array<{ network: PortNetwork; checked: ReturnType<typeof checkPortNetwork> }>,
+  predicate: (network: PortNetwork) => boolean = () => true,
 ) {
   expect(result.status).not.toBe("feasible");
-  expect(candidates.length).toBeGreaterThan(0);
-  expect(candidates.some(({ checked }) =>
-    checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule)))).toBe(true);
+  const found = candidateFor(candidates, predicate);
+  expect(found.checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
+  return found;
 }
 
 function constructedRoute(
@@ -178,9 +189,9 @@ function searchGeometry(
     return { result, candidates, route: result.route };
   }
   expect(candidates.length, `search ${result.status} produced no candidates`).toBeGreaterThan(0);
-  expect(candidates.some(({ checked }) =>
-    checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule)))).toBe(true);
-  return { result, candidates, route: constructedRoute(candidates, predicate) };
+  const found = candidateFor(candidates, predicate);
+  expect(found.checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
+  return { result, candidates, route: found.network };
 }
 
 describe("lane3 generic shared-segment search", () => {
@@ -194,8 +205,9 @@ describe("lane3 generic shared-segment search", () => {
 
   it("A1 discovers screened dry-vented 2- and 3-fixture networks", () => {
     const two = collectCandidates(twoDryInput());
-    expectTightenedCheckerRejection(two.result, two.candidates);
-    expect(constructedRoute(two.candidates).pipes.find((pipe) => pipe.id === "dry-rise.wc")?.sizeIn).toBe(2);
+    const twoCandidate = expectTightenedCheckerRejection(two.result, two.candidates, (network) =>
+      network.pipes.find((pipe) => pipe.id === "dry-rise.wc")?.sizeIn === 2);
+    expect(twoCandidate.network.pipes.find((pipe) => pipe.id === "dry-rise.wc")?.sizeIn).toBe(2);
 
     const three = collectCandidates(threeDryInput());
     expectTightenedCheckerRejection(three.result, three.candidates);
@@ -215,10 +227,9 @@ describe("lane3 generic shared-segment search", () => {
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
     const { result, candidates } = collectCandidates(input);
-    expectTightenedCheckerRejection(result, candidates);
-    const route = constructedRoute(candidates, (network) =>
+    const route = expectTightenedCheckerRejection(result, candidates, (network) =>
       !!network.pipes.find((pipe) => pipe.id === "air-stack-rise")?.penetrations
-        ?.some((use) => use.memberId === "plate-top-1"));
+        ?.some((use) => use.memberId === "plate-top-1")).network;
     const ports = new Map(route.ports.map((port) => [port.id, port]));
     const headers = route.pipes.filter((pipe) => pipe.id.startsWith("air-header."));
     expect(headers.length).toBeGreaterThan(0);
@@ -371,6 +382,7 @@ describe("lane3 generic shared-segment search", () => {
           min: { x: Math.min(...along) + 1.5, y: 18, z: 8 },
           max: { x: Math.max(...along) - 1.5, y: 22, z: 12 },
         }, engineered: false, bearing: true, depthIn: 4, thicknessIn: 1.5 }],
+        constraints: { ...chaseSite.constraints, allowBumpOut: true },
       };
       const report = checkPortNetwork(network, wallEndSite);
       expect(report.violations.some((finding) => finding.rule === "framing collision" &&
@@ -455,7 +467,8 @@ describe("lane3 generic shared-segment search", () => {
     const report = checkPortNetwork(route, site);
     expect(report.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
     expect(report.unsupportedRules).toEqual([]);
-    expect(report.needsReview.map((f) => f.rule)).toContain("yellow wall bump-out");
+    expect(report.violations.some((finding) => finding.rule === "bump-out permission")).toBe(true);
+    expect(report.needsReview.map((f) => f.rule)).not.toContain("yellow wall bump-out");
     expect(report.needsReview.map((f) => f.rule)).not.toContain("wet-vent air path");
   });
 

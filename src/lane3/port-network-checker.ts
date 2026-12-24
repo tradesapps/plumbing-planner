@@ -1,7 +1,7 @@
 import { checkUPC708Grade, type Grade708Context } from "./upc/grade-708";
 import { hubOutsideDiameter, PIPE_OD } from "../data/fittings";
 import { asNominal, LANE3_DFU, minimumDrainSizeForLoad, UPC_TRAP_ARM } from "./dwv-code";
-import { measurePipeMakeups, MIN_PHYSICAL_STUB_IN } from "./fitting-hub-faces";
+import { fittingHubFaces, measurePipeMakeups, MIN_PHYSICAL_STUB_IN } from "./fitting-hub-faces";
 import type { Lane3Modification, Lane3Opening, Lane3Site } from "./site";
 import type { Member } from "../types";
 
@@ -512,8 +512,47 @@ function bumpOutCoversBox(modification: Lane3Modification, min: PortPoint, max: 
       modification.from![axis] <= min[axis] + EPS && modification.to![axis] >= max[axis] - EPS);
 }
 
-function protrusionCovered(network: PortNetwork, min: PortPoint, max: PortPoint): boolean {
-  return wallBumpOuts(network).some((modification) => bumpOutCoversBox(modification, min, max));
+function protrusionCovered(
+  network: PortNetwork,
+  site: Lane3Site,
+  min: PortPoint,
+  max: PortPoint,
+  breakoutDepthIn: number,
+): boolean {
+  if (!site.constraints.allowBumpOut) return false;
+  return wallBumpOuts(network).some((modification) =>
+    bumpOutCoversBox(modification, min, max) && modification.amountIn + EPS >= breakoutDepthIn);
+}
+
+function openingContains(original: Lane3Opening, enlarged: Lane3Opening): boolean {
+  if (original.memberId !== enlarged.memberId || original.axis !== enlarged.axis) return false;
+  if (enlarged.diameterIn + EPS < original.diameterIn) return false;
+  const axes = (["x", "y", "z"] as const).filter((axis) => axis !== original.axis);
+  const centerShift = Math.hypot(enlarged.center[axes[0]] - original.center[axes[0]],
+    enlarged.center[axes[1]] - original.center[axes[1]]);
+  return centerShift <= (enlarged.diameterIn - original.diameterIn) / 2 + EPS;
+}
+
+function clipUnitInterval(start: number, end: number, min: number, max: number): [number, number] | undefined {
+  const delta = end - start;
+  if (Math.abs(delta) <= EPS) {
+    return start >= min - EPS && start <= max + EPS ? [0, 1] : undefined;
+  }
+  const tMin = (min - start) / delta;
+  const tMax = (max - start) / delta;
+  const t0 = Math.max(0, Math.min(tMin, tMax));
+  const t1 = Math.min(1, Math.max(tMin, tMax));
+  return t0 <= t1 + EPS ? [t0, t1] : undefined;
+}
+
+function intersectUnitIntervals(a: [number, number], b: [number, number]): [number, number] | undefined {
+  const t0 = Math.max(a[0], b[0]);
+  const t1 = Math.min(a[1], b[1]);
+  return t0 <= t1 + EPS ? [t0, t1] : undefined;
+}
+
+function pointAlong(from: PortPoint, to: PortPoint, t: number): PortPoint {
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t };
 }
 
 function joistStructuralLimits(
@@ -580,14 +619,49 @@ function checkSiteOpenings(
     fail("site framing data", "Site members and openings must be arrays.");
     return;
   }
-  const enlargeReplacedOpeningIds = new Set((network.modifications ?? [])
-    .filter((modification) => modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole")
-    .map((modification) => modification?.replacesOpeningId).filter((id): id is string => !!id));
+  const proposedOpenings = network.proposedOpenings ?? [];
+  const openingCatalog = [...site.openings, ...proposedOpenings].filter(Boolean);
+  const enlargeMods = (network.modifications ?? []).filter((modification) =>
+    modification?.kind === "enlarge-hole" || modification?.kind === "bracketed-enlarge-hole");
+  const enlargeByOriginal = new Map<string, Lane3Modification[]>();
+  for (const modification of enlargeMods) {
+    const originalId = modification.replacesOpeningId;
+    if (!originalId) {
+      fail("hole enlargement replacement",
+        "An enlarge-hole change must name the original opening it replaces.", modification.id);
+      continue;
+    }
+    enlargeByOriginal.set(originalId, [...(enlargeByOriginal.get(originalId) ?? []), modification]);
+  }
+  const enlargeReplacedOpeningIds = new Set<string>();
+  for (const [originalId, replacements] of enlargeByOriginal) {
+    const original = site.openings.find((opening) => opening.id === originalId);
+    if (replacements.length !== 1) {
+      fail("hole enlargement replacement",
+        "Competing enlarge-hole changes cannot replace the same original opening.", originalId, replacements.length, 1);
+      continue;
+    }
+    const modification = replacements[0];
+    const replacement = modification.openingId
+      ? openingCatalog.find((opening) => opening.id === modification.openingId) : undefined;
+    if (!original || !replacement) {
+      fail("hole enlargement replacement",
+        "An enlarge-hole change must reference a present replacement opening that contains the original hole.",
+        modification.id);
+      continue;
+    }
+    if (!openingContains(original, replacement)) {
+      fail("hole enlargement containment", "An enlarged opening must contain the complete original hole.",
+        replacement.id);
+      continue;
+    }
+    enlargeReplacedOpeningIds.add(originalId);
+  }
   // A drilled hole stays in the joist after a move-hole. Keep the abandoned
-  // opening for spacing and structural checks. Enlargements still replace the
-  // original because the new bore contains that hole.
+  // opening for spacing and structural checks. Enlargements replace the
+  // original only after a unique, present, containing replacement is validated.
   const allOpenings = [...site.openings.filter((opening) => !opening || !enlargeReplacedOpeningIds.has(opening.id)),
-    ...(network.proposedOpenings ?? [])];
+    ...proposedOpenings];
   const modifications = network.modifications ?? [];
   const bumpOuts = modifications.filter((modification) => modification.kind === "bump-out");
   for (const modification of bumpOuts) {
@@ -596,6 +670,10 @@ function checkSiteOpenings(
         modification.amountIn <= 0 || modification.tier !== 1 ||
         (modification.yellowLabel === "wall-bump-out" && modification.amountIn > 3.5 + EPS)) {
       fail("bump-out geometry", "A yellow bump-out needs finite ordered bounds and a positive Tier 1 extent.", modification.id);
+      continue;
+    }
+    if (modification.yellowLabel === "wall-bump-out" && !site.constraints.allowBumpOut) {
+      fail("bump-out permission", "A wall bump-out is not permitted by the site constraints.", modification.id);
       continue;
     }
     warn("bump-out requires field review", "The route uses a sized yellow soffit/chase envelope; verify its construction and concealed-service clearances in the field.", modification.id);
@@ -994,7 +1072,7 @@ function checkWallAndOpeningContainment(
       protrudeMin[axis] = opening.center[axis] - radius;
       protrudeMax[axis] = opening.center[axis] + radius;
     }
-    if (!protrusionCovered(network, protrudeMin, protrudeMax)) {
+    if (!protrusionCovered(network, site, protrudeMin, protrudeMax, -margin)) {
       fail("wall face breakout",
         "An opening extends past the containing plate or stud face without a declared wall-bump-out covering the protrusion.",
         opening.id, margin, 0);
@@ -1009,30 +1087,29 @@ function checkWallAndOpeningContainment(
     const to = ports.get(pipe.toPortId)?.point;
     if (!from || !to) continue;
     const radius = pipeOutsideDiameter(pipe.sizeIn) / 2;
-    const samples = [from, to, {
-      x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2,
-    }];
-    for (const point of samples) {
-      const inWallHeight = point.y >= wallYMin - EPS && point.y <= wallYMax + EPS;
-      const inWallRun = point[wallAlong] >= wallAlongMin - EPS && point[wallAlong] <= wallAlongMax + EPS;
-      const overlapsWallSlab = point[across] + radius >= wallMin - EPS && point[across] - radius <= wallMax + EPS;
-      if (!inWallHeight || !inWallRun || !overlapsWallSlab) continue;
-      const low = point[across] - radius;
-      const high = point[across] + radius;
-      const margin = Math.min(low - wallMin, wallMax - high);
-      if (margin >= -EPS) continue;
-      const bodyMin = {
-        x: point.x - radius, y: point.y - radius, z: point.z - radius,
-      };
-      const bodyMax = {
-        x: point.x + radius, y: point.y + radius, z: point.z + radius,
-      };
-      if (!protrusionCovered(network, bodyMin, bodyMax)) {
-        fail("wall face breakout",
-          "Pipe outside diameter extends past the wall or plate face without a declared wall-bump-out covering the protrusion.",
-          pipe.id, margin, 0);
-        break;
-      }
+    const height = clipUnitInterval(from.y, to.y, wallYMin, wallYMax);
+    const run = clipUnitInterval(from[wallAlong], to[wallAlong], wallAlongMin, wallAlongMax);
+    const slab = clipUnitInterval(from[across], to[across], wallMin - radius, wallMax + radius);
+    if (!height || !run || !slab) continue;
+    const inWall = intersectUnitIntervals(height, run);
+    const swept = inWall ? intersectUnitIntervals(inWall, slab) : undefined;
+    if (!swept) continue;
+    const start = pointAlong(from, to, swept[0]);
+    const end = pointAlong(from, to, swept[1]);
+    const low = Math.min(start[across], end[across]) - radius;
+    const high = Math.max(start[across], end[across]) + radius;
+    const margin = Math.min(low - wallMin, wallMax - high);
+    if (margin >= -EPS) continue;
+    const bodyMin = {
+      x: Math.min(start.x, end.x) - radius, y: Math.min(start.y, end.y) - radius, z: Math.min(start.z, end.z) - radius,
+    };
+    const bodyMax = {
+      x: Math.max(start.x, end.x) + radius, y: Math.max(start.y, end.y) + radius, z: Math.max(start.z, end.z) + radius,
+    };
+    if (!protrusionCovered(network, site, bodyMin, bodyMax, -margin)) {
+      fail("wall face breakout",
+        "Pipe outside diameter extends past the wall or plate face without a declared wall-bump-out covering the protrusion.",
+        pipe.id, margin, 0);
     }
   }
 }
@@ -1043,8 +1120,24 @@ function checkFittingMakeup(
   network: PortNetwork,
   fail: (rule: string, message: string, objectId?: string, measured?: number, required?: number) => void,
 ): void {
+  const hubs = fittingHubFaces(network);
+  for (const fittingId of hubs.unmatchedElbows) {
+    fail("unresolved hub geometry",
+      "An elbow could not be matched to a catalog bend, so hub faces cannot be measured.", fittingId);
+  }
+  for (const fittingId of hubs.unmatchedTraps) {
+    fail("unresolved hub geometry",
+      "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.", fittingId);
+  }
   for (const piece of measurePipeMakeups(network)) {
-    if (piece.gapIn === null) continue;
+    if (piece.gapIn === null) {
+      if (piece.fromFittingId || piece.toFittingId) {
+        fail("unresolved hub geometry",
+          "Fitting hub faces could not be resolved, so the stub and makeup check cannot screen this pipe.",
+          piece.pipeId);
+      }
+      continue;
+    }
     const required = MIN_PHYSICAL_STUB_IN;
     if (piece.gapIn + EPS < required) {
       const fittings = [piece.fromFittingId, piece.toFittingId].filter(Boolean).join(" and ") || "its end connections";
@@ -1057,7 +1150,7 @@ function checkFittingMakeup(
   }
 }
 
-function dryVentDrainwardEnds(network: PortNetwork, ports: Map<string, NetworkPort>): Map<string, string> {
+function airGraphNeighbors(network: PortNetwork): Map<string, Set<string>> {
   const neighbors = new Map<string, Set<string>>();
   const add = (a: string, b: string) => {
     const next = neighbors.get(a) ?? new Set<string>();
@@ -1073,23 +1166,53 @@ function dryVentDrainwardEnds(network: PortNetwork, ports: Map<string, NetworkPo
     add(connection.aPortId, connection.bPortId);
     add(connection.bPortId, connection.aPortId);
   }
-  const drainward = new Map<string, string>();
-  for (const fixture of network.fixtures) {
-    if (!ports.has(fixture.airPortId)) continue;
-    const pending = [fixture.airPortId];
-    const seen = new Set<string>();
-    while (pending.length) {
-      const current = pending.pop()!;
-      if (seen.has(current)) continue;
-      seen.add(current);
-      for (const next of neighbors.get(current) ?? []) {
-        if (seen.has(next)) continue;
-        const pipe = network.pipes.find((candidate) => candidate.service === "dry-vent" &&
-          new Set([candidate.fromPortId, candidate.toPortId]).has(current) &&
-          new Set([candidate.fromPortId, candidate.toPortId]).has(next));
-        if (pipe && !drainward.has(pipe.id)) drainward.set(pipe.id, current);
-        pending.push(next);
+  for (const fitting of network.fittings) {
+    const ids = fitting.ports.map((entry) => entry.portId);
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        add(ids[i], ids[j]);
+        add(ids[j], ids[i]);
       }
+    }
+  }
+  return neighbors;
+}
+
+function airDistances(startIds: string[], neighbors: Map<string, Set<string>>): Map<string, number> {
+  const distance = new Map<string, number>();
+  const pending = [...startIds];
+  for (const id of startIds) distance.set(id, 0);
+  while (pending.length) {
+    const current = pending.shift()!;
+    const currentDistance = distance.get(current)!;
+    for (const next of neighbors.get(current) ?? []) {
+      if (distance.has(next)) continue;
+      distance.set(next, currentDistance + 1);
+      pending.push(next);
+    }
+  }
+  return distance;
+}
+
+function dryVentDrainwardEnds(network: PortNetwork, ports: Map<string, NetworkPort>): Map<string, string> {
+  const neighbors = airGraphNeighbors(network);
+  const stackDistance = ports.has(network.terminals.airPortId)
+    ? airDistances([network.terminals.airPortId], neighbors) : new Map<string, number>();
+  const fixtureDistance = airDistances(
+    network.fixtures.map((fixture) => fixture.airPortId).filter((id) => ports.has(id)), neighbors);
+  const drainward = new Map<string, string>();
+  for (const pipe of network.pipes) {
+    if (pipe.service !== "dry-vent") continue;
+    const fromStack = stackDistance.get(pipe.fromPortId);
+    const toStack = stackDistance.get(pipe.toPortId);
+    if (fromStack !== undefined && toStack !== undefined && fromStack !== toStack) {
+      drainward.set(pipe.id, fromStack > toStack ? pipe.fromPortId : pipe.toPortId);
+      continue;
+    }
+    const fromFixture = fixtureDistance.get(pipe.fromPortId);
+    const toFixture = fixtureDistance.get(pipe.toPortId);
+    if (fromFixture !== undefined && toFixture !== undefined && fromFixture !== toFixture) {
+      drainward.set(pipe.id, fromFixture < toFixture ? pipe.fromPortId : pipe.toPortId);
     }
   }
   return drainward;
@@ -1111,6 +1234,12 @@ function checkHorizontalDryVentSlope(
     const rise = Math.abs(to.y - from.y);
     if (rise + EPS >= horizontal) continue;
     const drainPortId = drainward.get(pipe.id);
+    if (!drainPortId) {
+      fail("horizontal dry vent slope",
+        "A horizontal dry vent must be traceable through fittings to the stack or vented fixture.",
+        pipe.id);
+      continue;
+    }
     const drainPoint = drainPortId === pipe.toPortId ? to : from;
     const stackPoint = drainPoint === from ? to : from;
     const slope = (stackPoint.y - drainPoint.y) / horizontal * 12;
@@ -1122,14 +1251,19 @@ function checkHorizontalDryVentSlope(
   }
 }
 
-function trapArmStartPort(network: PortNetwork, fixture: NetworkFixture): string {
-  const trap = network.fittings.find((fitting) => fitting.type === "p-trap" &&
-    fitting.ports.some((entry) => entry.portId === fixture.drainPortId ||
-      network.connections.some((connection) =>
-        (connection.aPortId === fixture.drainPortId && connection.bPortId === entry.portId) ||
-        (connection.bPortId === fixture.drainPortId && connection.aPortId === entry.portId))));
-  const outlet = trap?.ports.find((entry) => entry.role === "out")?.portId;
-  return outlet ?? fixture.drainPortId;
+function trapArmStartPort(network: PortNetwork, fixture: NetworkFixture, drainNext: Map<string, string[]>): string {
+  const pending = [fixture.drainPortId];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const current = pending.shift()!;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    const trap = network.fittings.find((fitting) => fitting.type === "p-trap" &&
+      fitting.ports.some((entry) => entry.portId === current));
+    if (trap) return trap.ports.find((entry) => entry.role === "out")?.portId ?? current;
+    for (const next of drainNext.get(current) ?? []) pending.push(next);
+  }
+  return fixture.drainPortId;
 }
 
 function trapArmEndPort(network: PortNetwork, fixture: NetworkFixture, startPortId: string,
@@ -1213,7 +1347,7 @@ function checkTrapArmsAndDfu(
 
   for (const fixture of network.fixtures) {
     if (!ports.has(fixture.drainPortId)) continue;
-    const startId = trapArmStartPort(network, fixture);
+    const startId = trapArmStartPort(network, fixture, drainNext);
     const endId = trapArmEndPort(network, fixture, startId, drainNext);
     if (!endId || !ports.has(startId) || !ports.has(endId)) continue;
     const pending: Array<{ portId: string; developed: number; fall: number; horizontal: number; sizeIn: number }> = [
@@ -1251,9 +1385,13 @@ function checkTrapArmsAndDfu(
     if (!reached) continue;
     const size = asNominal(reached.sizeIn) ?? asNominal(LANE3_DFU[fixture.kind].trap) ?? 1.5;
     const maxLength = fixture.kind === "water-closet" ? UPC_TRAP_ARM.waterClosetMaxIn : UPC_TRAP_ARM.maxIn[size];
+    const minLength = fixture.kind === "water-closet" ? 0 : 2 * size;
     if (reached.developed > maxLength + 0.5) {
       fail("trap arm length", "Trap-arm developed length exceeds the code maximum for this pipe size.",
         fixture.id, reached.developed, maxLength);
+    } else if (fixture.kind !== "water-closet" && reached.developed + 0.2 < minLength) {
+      fail("trap arm length", "Trap-arm developed length is shorter than twice the nominal pipe diameter.",
+        fixture.id, reached.developed, minLength);
     }
     if (reached.fall > size + EPS) {
       fail("trap arm fall", "Trap-arm vertical fall exceeds one nominal pipe diameter.",
@@ -1296,7 +1434,16 @@ function checkTrapArmsAndDfu(
     const from = ports.get(pipe.fromPortId)?.point;
     const to = ports.get(pipe.toPortId)?.point;
     const vertical = !!from && !!to && Math.hypot(to.x - from.x, to.z - from.z) <= EPS;
-    const required = Math.max(load.minDrain, minimumDrainSizeForLoad(load.dfu, load.waterClosets, vertical) ?? load.minDrain);
+    const tableSize = minimumDrainSizeForLoad(load.dfu, load.waterClosets, vertical);
+    if (tableSize === undefined) {
+      fail("drain DFU size",
+        `Drain load of ${load.dfu} DFU` +
+          (load.waterClosets ? ` and ${load.waterClosets} water closet(s)` : "") +
+          " exceeds UPC Table 703.2 capacity for the available pipe sizes.",
+        pipe.id, load.dfu, vertical ? 256 : 216);
+      continue;
+    }
+    const required = Math.max(load.minDrain, tableSize);
     if (pipe.sizeIn + EPS < required) {
       fail("drain DFU size",
         `Drain or wet-vent pipe is smaller than the minimum for its ${load.dfu} DFU load` +

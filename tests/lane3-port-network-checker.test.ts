@@ -199,11 +199,12 @@ function independentFramingCheck(network: PortNetwork, site: Lane3Site): ReturnT
 
 function threeElbowDryVentNetwork(): PortNetwork {
   const network = dryVentNetwork();
+  const headerRise = 8 * 0.25 / 12;
   const points = [
     { x: 16, y: 14.25, z: 0 },
-    { x: 16, y: 18.25, z: 4 },
-    { x: 12, y: 22.25, z: 4 },
-    { x: 12, y: 30, z: -3.75 },
+    { x: 16, y: 22.25, z: 0 },
+    { x: 16, y: 22.25 + headerRise, z: 8 },
+    { x: 16, y: 30, z: 8 },
   ];
   const oldTop = network.ports.find((item) => item.id === "dry-rise.top")!;
   oldTop.point = points[0];
@@ -254,11 +255,12 @@ function threeElbowDryVentNetwork(): PortNetwork {
 
 function mixedDirectElbowWetVentNetwork(): PortNetwork {
   const network = dryVentNetworkWithTwoDrains();
+  const headerRise = 8 * 0.25 / 12;
   const p0 = { x: 12, y: 18.25, z: 0 };
   const p1 = { x: 16, y: 22.25, z: 0 };
-  const p2 = { x: 16, y: 26.25, z: 4 };
-  const p3 = { x: 12, y: 30.25, z: 4 };
-  const p4 = { x: 8, y: 34.25, z: 4 };
+  const p2 = { x: 16, y: 22.25 + headerRise, z: 8 };
+  const p3 = { x: 16, y: 30.25, z: 8 };
+  const p4 = { x: 16, y: 34.25, z: 8 };
   const riseTop = network.ports.find((item) => item.id === "dry-rise.top")!;
   riseTop.point = p0;
   const stack = network.ports.find((item) => item.id === "stack.terminal")!;
@@ -271,15 +273,15 @@ function mixedDirectElbowWetVentNetwork(): PortNetwork {
     },
     {
       input: port("elbow-2.in", "elbow-2", "in", p1, { x: -a, y: -a, z: 0 }),
-      output: port("elbow-2.out", "elbow-2", "out", p2, { x: 0, y: a, z: a }),
+      output: port("elbow-2.out", "elbow-2", "out", p2, { x: 0, y: 0, z: 1 }),
     },
     {
-      input: port("elbow-3.in", "elbow-3", "in", p2, { x: 0, y: -a, z: -a }),
-      output: port("elbow-3.out", "elbow-3", "out", p3, { x: -a, y: a, z: 0 }),
+      input: port("elbow-3.in", "elbow-3", "in", p2, { x: 0, y: 0, z: -1 }),
+      output: port("elbow-3.out", "elbow-3", "out", p3, { x: 0, y: 1, z: 0 }),
     },
   ];
-  const finalFrom = port("dry-rise-final.from", "dry-rise-final", "from", p3, { x: a, y: -a, z: 0 });
-  const finalTo = port("dry-rise-final.to", "dry-rise-final", "to", p4, { x: -a, y: a, z: 0 });
+  const finalFrom = port("dry-rise-final.from", "dry-rise-final", "from", p3, { x: 0, y: -1, z: 0 });
+  const finalTo = port("dry-rise-final.to", "dry-rise-final", "to", p4, { x: 0, y: 1, z: 0 });
   const wetFixture = network.fixtures.find((fixture) => fixture.id === "second-fixture")!;
   wetFixture.ventMode = "wet";
   wetFixture.airPortId = "tee.out";
@@ -769,7 +771,8 @@ describe("lane3 independent port-network checker", () => {
 
   it("checks the 3.5-inch yellow wall-bump-out allowance", () => {
     const network = dryVentNetwork();
-    const site = { ...crossingSite(), members: [] };
+    const site = { ...crossingSite(), members: [],
+      constraints: { ...crossingSite().constraints, allowBumpOut: true } };
     network.modifications = [{ id: "wall-chase", kind: "bump-out", tier: 1, amountIn: 3.5, cost: 30,
       from: { x: 0, y: 0, z: -1.75 }, to: { x: 40, y: 40, z: 7 }, yellowLabel: "wall-bump-out" }];
     const checked = checkPortNetwork(network, site);
@@ -902,7 +905,8 @@ describe("lane3 independent port-network checker", () => {
     const yellow = checkPortNetwork(makeShallow(30, true));
     expect(yellow.violations.filter((finding) => finding.rule === "UPC 905 dry vent rise")).toEqual([]);
     expect(yellow.needsReview.some((finding) => finding.rule === "yellow dry vent angle")).toBe(true);
-    expect(yellow.status).toBe("needs_review");
+    expect(yellow.violations.some((finding) => finding.rule === "unresolved hub geometry")).toBe(true);
+    expect(yellow.status).toBe("rejected");
 
     const tooShallow = checkPortNetwork(makeShallow(29, true));
     expect(tooShallow.violations.some((finding) => finding.rule === "UPC 905 dry vent rise")).toBe(true);
@@ -955,7 +959,8 @@ describe("lane3 independent port-network checker", () => {
     const checked = checkPortNetwork(network, site);
     expect(checked.violations.filter((finding) => finding.rule === "opening orientation")).toEqual([]);
     expect(checked.needsReview.some((finding) => finding.rule === "yellow subfloor vent opening")).toBe(true);
-    expect(checked.status, JSON.stringify(checked.violations)).toBe("needs_review");
+    expect(checked.violations.some((finding) => finding.rule === "unresolved hub geometry")).toBe(true);
+    expect(checked.status, JSON.stringify(checked.violations)).toBe("rejected");
 
     const miscentered = structuredClone(network);
     const miscenteredSite = structuredClone(site);

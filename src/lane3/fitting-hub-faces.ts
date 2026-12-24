@@ -3,6 +3,9 @@ import type { Material, Nominal } from "../types";
 import type { NetworkFitting, NetworkPipe, PortNetwork, PortPoint } from "./port-network-checker";
 
 const EPS = 1e-6;
+/** Horizontal legs may carry a small drain/vent grade and still use a catalog bend. */
+const GRADED_AXIS_Y = 1 / 24;
+const CATALOG_ANGLE_TOL_DEG = 2.5;
 
 /** Minimum exposed pipe left between fitting hub faces after makeup. */
 export const MIN_PHYSICAL_STUB_IN = 0.25;
@@ -68,13 +71,14 @@ export function fittingHubFaces(network: PortNetwork, material: Material = "ABS"
       if (!a?.axis || !b?.axis) continue;
       const air = ends.some((end) => end.pipe?.service === "dry-vent");
       const degrees = angle(a.axis, b.axis, false);
-      const graded = (axis: PortPoint) => Math.abs(axis.y) <= 1 / 48 + EPS;
-      const vertical = (axis: PortPoint) => Math.hypot(axis.x, axis.z) < EPS;
-      const nominalDegrees = air ? degrees : graded(a.axis) && graded(b.axis) ? angle(a.axis, b.axis, true)
+      const graded = (axis: PortPoint) => Math.abs(axis.y) <= GRADED_AXIS_Y + EPS;
+      const vertical = (axis: PortPoint) => Math.hypot(axis.x, axis.z) < 1e-3;
+      const nominalDegrees = graded(a.axis) && graded(b.axis) ? angle(a.axis, b.axis, true)
         : (vertical(a.axis) && graded(b.axis)) || (vertical(b.axis) && graded(a.axis)) ? 90 : degrees;
-      const part = Math.abs(nominalDegrees - 22.5) < EPS ? "sixteenth-bend"
-        : Math.abs(nominalDegrees - 45) < EPS ? "eighth-bend"
-        : Math.abs(nominalDegrees - 90) < EPS ? air ? "vent-ell"
+      const near = (value: number, target: number) => Math.abs(value - target) <= CATALOG_ANGLE_TOL_DEG;
+      const part = near(nominalDegrees, 22.5) ? "sixteenth-bend"
+        : near(nominalDegrees, 45) ? "eighth-bend"
+        : near(nominalDegrees, 90) ? air ? "vent-ell"
         : vertical(b.axis) ? "quarter-bend" : vertical(a.axis) ? "long-sweep" : undefined : undefined;
       if (!part) unmatchedElbows.push(id);
       else for (const end of ends) {
