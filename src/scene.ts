@@ -6,6 +6,7 @@ import { add, mul, segmentProximity, v } from "./geom";
 import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
 import type { Analysis, BranchRoll, Project, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
+import { observeViewportResize, viewportCssSize } from "./viewport-resize";
 
 const WOOD = {
   joist: 0xc4a06a,
@@ -78,6 +79,7 @@ export class Viewer {
   private highlightIds = new Set<string>();
   private lane3Active = false;
   private lane3Redraw: (() => void) | null = null;
+  private stopObservingViewport: (() => void) | null = null;
 
   /** Light the runs that belong to the selected graph node. */
   highlight(runIds: string[]): void {
@@ -116,11 +118,13 @@ export class Viewer {
       draw(this.root);
     };
     this.lane3Redraw();
+    this.resize();
   }
 
   clearLane3Scene(): void {
     this.lane3Active = false;
     this.lane3Redraw = null;
+    this.resize();
   }
 
   /** Camera presets that use the current Lane 3 framing bounds. */
@@ -144,6 +148,7 @@ export class Viewer {
       this.controls.target.set(cx, cy * 0.45, 16);
     }
     this.controls.update();
+    this.resize();
   }
 
   /** Frame a Lane 3 subject in internal inches. */
@@ -168,6 +173,7 @@ export class Viewer {
     this.controls.target.copy(disp(mid));
     this.camera.lookAt(this.controls.target);
     this.controls.update();
+    this.resize();
   }
 
   constructor(private readonly host: HTMLElement) {
@@ -192,7 +198,9 @@ export class Viewer {
     fill.position.set(80, 40, 40);
     this.scene.add(fill);
     this.scene.add(this.root);
+    this.stopObservingViewport = observeViewportResize(host, () => this.resize());
     this.frame = requestAnimationFrame(() => this.tick());
+    this.resize();
   }
 
   /** Frame one fixture's drain-to-vent path. below looks up through the joists, section looks along the bay, iso ghosts the floor. */
@@ -696,15 +704,15 @@ export class Viewer {
   }
 
   resize(): void {
-    const rect = this.host.getBoundingClientRect();
-    const width = Math.max(1, rect.width);
-    const height = Math.max(1, rect.height);
+    const { width, height } = viewportCssSize(this.host);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
   }
 
   dispose(): void {
+    this.stopObservingViewport?.();
+    this.stopObservingViewport = null;
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
     this.renderer.dispose();

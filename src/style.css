@@ -557,6 +557,10 @@ input.import-file {
 }
 
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr; grid-template-rows: 280px auto auto; }
+  .layout,
+  body.lane3-viewer .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 28vh) minmax(280px, 1fr) minmax(180px, 32vh);
+  }
   .viewport { min-height: 280px; }
 }

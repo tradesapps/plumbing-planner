@@ -6,6 +6,10 @@ export function formatInspectInches(value: number): string {
   return `${rounded}"`;
 }
 
+export function formatOptionalFixed(value: unknown, digits: number, suffix = ""): string {
+  return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : "—";
+}
+
 export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route, inspection: Lane3Inspection): void {
   host.replaceChildren();
   host.append(card("Lane 3 route viewer", [
@@ -44,7 +48,7 @@ export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route
   host.append(card("Physical modifications", mods.length
     ? mods.map((change) => line(
       change.kind,
-      `${change.id} · ${change.amountIn.toFixed(2)}" · cost ${change.cost}${change.replacesOpeningId ? ` · replaces ${change.replacesOpeningId}` : ""}`,
+      `${change.id} · ${formatOptionalFixed(change.amountIn, 2, '"')} · cost ${typeof change.cost === "number" && Number.isFinite(change.cost) ? change.cost : "—"}${change.replacesOpeningId ? ` · replaces ${change.replacesOpeningId}` : ""}`,
     ))
     : [noteEl("None declared.")]));
 
@@ -64,7 +68,7 @@ export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route
   host.append(card("Tightest fitting-space gaps", pieces.length
     ? pieces.map((piece) => line(
       piece.pipeId,
-      `${piece.gapIn!.toFixed(3)}" exposed · ${piece.difficulty}${piece.supplementalVent ? " · supplemental vent" : ""}`,
+      `${formatOptionalFixed(piece.gapIn, 3, '"')} exposed · ${piece.difficulty}${piece.supplementalVent ? " · supplemental vent" : ""}`,
     ))
     : [noteEl(audit ? "No measured exposed-pipe gaps." : "Fitting-space audit did not run.")]));
   if (audit?.blockers.length) {
@@ -90,8 +94,8 @@ export function renderLane3Inspector(host: HTMLElement, loaded: LoadedLane3Route
       cell(row.id),
       cell(flags),
       cell(`${row.memberKind} ${row.memberId}`),
-      cell(`${row.center.x.toFixed(2)}, ${row.center.y.toFixed(2)}, ${row.center.z.toFixed(2)}`),
-      cell(`${row.diameterIn.toFixed(2)}"`),
+      cell(`${formatOptionalFixed(row.center?.x, 2)}, ${formatOptionalFixed(row.center?.y, 2)}, ${formatOptionalFixed(row.center?.z, 2)}`),
+      cell(formatOptionalFixed(row.diameterIn, 2, '"')),
       cell(row.edgeMarginIn === null ? "—" : formatInspectInches(row.edgeMarginIn)),
       cell(row.pipeClearanceIn === null ? "—" : formatInspectInches(row.pipeClearanceIn)),
     );
@@ -109,8 +113,8 @@ function findingsCard(title: string, findings: Array<{ rule: string; objectId?: 
   return card(title, findings.length
     ? findings.map((finding) => noteEl(
       `${finding.rule}${finding.objectId ? ` · ${finding.objectId}` : ""}: ${finding.message}${
-        finding.measured !== undefined ? ` (measured ${finding.measured.toFixed(3)}` : ""
-      }${finding.required !== undefined ? `, required ${finding.required.toFixed(3)}` : ""}${
+        finding.measured !== undefined ? ` (measured ${formatOptionalFixed(finding.measured, 3)}` : ""
+      }${finding.required !== undefined ? `, required ${formatOptionalFixed(finding.required, 3)}` : ""}${
         finding.measured !== undefined ? ")" : ""
       }`,
       tone,

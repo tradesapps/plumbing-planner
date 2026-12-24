@@ -260,7 +260,7 @@ function drawMoveConnector(root: THREE.Group, from: Vec3, to: Vec3, amountIn: nu
   const shaft = cylinder(from, to, 0.28, 0xdc2626, 1);
   root.add(shaft);
   root.add(new THREE.ArrowHelper(direction.clone().normalize(), start, length, 0xef4444, Math.min(3.6, length * 0.28), 2.2));
-  const tag = sprite(`moved ${amountIn.toFixed(2)}"`, "#fecaca");
+  const tag = sprite(`moved ${Number.isFinite(amountIn) ? amountIn.toFixed(2) : "—"}"`, "#fecaca");
   tag.position.copy(start).add(end).multiplyScalar(0.5);
   tag.position.x += 7;
   tag.position.y += 3;

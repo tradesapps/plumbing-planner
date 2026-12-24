@@ -13,7 +13,7 @@ import type { Viewer } from "./scene";
 export const LANE3_BATHROOM_JOB_URL = "/fixtures/thomas-bathroom-2026-12-08.json";
 
 export interface Lane3ViewerHost {
-  viewer: Pick<Viewer, "setLane3Scene" | "clearLane3Scene" | "setLane3Preset" | "focusLane3">;
+  viewer: Pick<Viewer, "setLane3Scene" | "clearLane3Scene" | "setLane3Preset" | "focusLane3" | "resize">;
   results: HTMLElement;
   controls: HTMLElement;
   getJob: () => JobInput;
@@ -74,6 +74,7 @@ export class Lane3RouteViewer {
     this.active = true;
     document.body.classList.add("lane3-viewer");
     this.syncChrome(true);
+    this.host.viewer.resize();
     try {
       if (options.loadBathroom) await this.loadBathroomJob(generation);
       else await this.ensureInspectableJob(generation);
@@ -102,6 +103,7 @@ export class Lane3RouteViewer {
     this.syncChrome(false);
     this.host.viewer.clearLane3Scene();
     this.host.restoreEditor();
+    this.host.viewer.resize();
     this.writeUrl(false);
   }
 
@@ -189,38 +191,52 @@ export class Lane3RouteViewer {
   }
 
   private commitLoaded(preset: Lane3ViewerPresetId | "imported", loaded: LoadedLane3Route): void {
+    const staged = this.stageLoaded(loaded);
+    this.preset = preset;
+    this.loaded = loaded;
+    this.inspection = staged.inspection;
+    this.presentStaged(staged);
+  }
+
+  private paint(): void {
+    if (!this.active || !this.loaded || !this.inspectionJob) return;
+    const staged = this.stageLoaded(this.loaded);
+    this.inspection = staged.inspection;
+    this.presentStaged(staged);
+  }
+
+  private stageLoaded(loaded: LoadedLane3Route): { inspection: Lane3Inspection; inspector: HTMLElement; frame: ReturnType<typeof lane3Frame> | null } {
     const job = this.inspectionJob ?? cloneJob(this.host.getJob());
     const inspection = inspectLane3Route(job, loaded);
     if (inspection.site) {
       const probe = new THREE.Group();
       drawLane3Scene(probe, { site: inspection.site, route: loaded });
     }
-    this.preset = preset;
-    this.loaded = loaded;
-    this.inspection = inspection;
-    this.paint();
+    const inspector = document.createElement("div");
+    renderLane3Inspector(inspector, loaded, inspection);
+    const frame = inspection.site ? lane3Frame(inspection.site, loaded.network) : null;
+    return { inspection, inspector, frame };
   }
 
-  private paint(): void {
-    if (!this.active || !this.loaded || !this.inspectionJob) return;
-    this.inspection = inspectLane3Route(this.inspectionJob, this.loaded);
-    const site = this.inspection.site;
-    if (!site) {
-      this.host.setBanner(this.inspection.inspectError ?? "The Lane 3 site could not be built.");
-      renderLane3Inspector(this.host.results, this.loaded, this.inspection);
+  private presentStaged(staged: { inspection: Lane3Inspection; inspector: HTMLElement; frame: ReturnType<typeof lane3Frame> | null }): void {
+    if (!this.active || !this.loaded) return;
+    const site = staged.inspection.site;
+    if (!site || !staged.frame) {
+      this.host.setBanner(staged.inspection.inspectError ?? "The Lane 3 site could not be built.");
+      this.host.results.replaceChildren(...Array.from(staged.inspector.childNodes));
       return;
     }
-    const frame = lane3Frame(site, this.loaded.network);
     this.host.viewer.setLane3Scene((root) => {
       drawLane3Scene(root, { site, route: this.loaded! });
-    }, frame);
-    renderLane3Inspector(this.host.results, this.loaded, this.inspection);
+    }, staged.frame);
+    this.host.results.replaceChildren(...Array.from(staged.inspector.childNodes));
     this.host.controls.classList.add("watching");
     const framing = this.inspectionSource === "bathroom"
       ? " Inspection framing uses the measured bathroom; the editor job is unchanged."
       : "";
     this.host.setBanner(`Lane 3 viewer: ${this.loaded.title}. Read-only inspection of the saved route.${framing}`);
     this.fillPresetSelect();
+    this.host.viewer.resize();
   }
 
   private async importSelectedFile(): Promise<void> {

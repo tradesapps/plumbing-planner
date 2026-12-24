@@ -17,8 +17,12 @@ import { disp } from "../src/scene";
 import { renderLane3Inspector } from "../src/lane3-inspector";
 import { Lane3RouteViewer, ensureLane3ImportInput, type Lane3ViewerHost } from "../src/lane3-viewer";
 import { IMPORT_FILE_ACCEPT } from "../src/import-file";
-import { loadLocal, saveLocal } from "../src/storage";
+import { coerceSave, loadLocal, saveLocal } from "../src/storage";
 import { buildJobProject } from "../src/job";
+import { createSampleProject } from "../src/sample";
+import { restoreEditorSession, snapshotEditorSession, type Lane3EditorSession } from "../src/lane3-editor-bridge";
+import { observeViewportResize, viewportCssSize } from "../src/viewport-resize";
+import * as inspectorModule from "../src/lane3-inspector";
 
 const job = bathroom.job as unknown as JobInput;
 const realJob = realFixture as unknown as JobInput;
@@ -181,6 +185,7 @@ function mockHost(editorJob: JobInput): Lane3ViewerHost & { editorJob: JobInput;
       clearLane3Scene() {},
       setLane3Preset() {},
       focusLane3() {},
+      resize() {},
     },
     results,
     controls,
@@ -359,5 +364,243 @@ describe("Lane 3 viewer isolation and review fixes", () => {
     expect(host.textContent).toContain('-1.1875"');
     expect(host.textContent).toContain('0"');
     expect(host.textContent).toContain("breakout");
+  });
+});
+
+function realEditorHost(session: Lane3EditorSession): Lane3ViewerHost & { session: Lane3EditorSession } {
+  let hold: Lane3EditorSession | null = null;
+  const results = document.createElement("div");
+  const controls = document.createElement("div");
+  return {
+    session,
+    viewer: {
+      setLane3Scene(draw) {
+        const root = new THREE.Group();
+        draw(root);
+      },
+      clearLane3Scene() {},
+      setLane3Preset() {},
+      focusLane3() {},
+      resize() {},
+    },
+    results,
+    controls,
+    getJob: () => session.job,
+    snapshotEditor() {
+      hold = snapshotEditorSession(session);
+    },
+    restoreEditor() {
+      if (!hold) return;
+      const restored = restoreEditorSession(hold);
+      session.job = restored.job;
+      session.mode = restored.mode;
+      session.project = restored.project;
+      session.layouts = restored.layouts;
+      hold = null;
+    },
+    setBanner() {},
+  };
+}
+
+describe("Lane 3 real editor host round-trips", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
+    document.body.classList.remove("lane3-viewer");
+  });
+
+  it("keeps the sample project, mode, and runs through enter, exit, and Save locally", async () => {
+    stubBathroomFetch();
+    const sample = createSampleProject();
+    const session: Lane3EditorSession = {
+      job: defaultJob(),
+      mode: "sample",
+      project: sample,
+      layouts: [],
+    };
+    const host = realEditorHost(session);
+    saveLocal({
+      version: 3,
+      mode: session.mode,
+      autosaveSeconds: session.job.autosaveSeconds,
+      job: session.job,
+      project: session.project,
+    });
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: true });
+    viewer.exit();
+    saveLocal({
+      version: 3,
+      mode: session.mode,
+      autosaveSeconds: session.job.autosaveSeconds,
+      job: session.job,
+      project: session.project,
+    });
+    const saved = loadLocal();
+    expect(saved?.mode).toBe("sample");
+    expect(saved?.project.name).toBe("Hall bath wet wall");
+    expect(saved?.project.runs).toHaveLength(7);
+    expect(saved?.project.runs[0]?.id).toBe("stack");
+  });
+
+  it("keeps a bare imported project through enter, exit, and Save locally", async () => {
+    stubBathroomFetch();
+    const imported = coerceSave(createSampleProject());
+    expect(imported.mode).toBe("imported");
+    const session: Lane3EditorSession = {
+      job: imported.job,
+      mode: imported.mode,
+      project: imported.project,
+      layouts: [],
+    };
+    const host = realEditorHost(session);
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: true });
+    viewer.exit();
+    saveLocal({
+      version: 3,
+      mode: session.mode,
+      autosaveSeconds: session.job.autosaveSeconds,
+      job: session.job,
+      project: session.project,
+    });
+    const saved = loadLocal();
+    expect(saved?.mode).toBe("imported");
+    expect(saved?.project.name).toBe("Hall bath wet wall");
+    expect(saved?.project.runs).toHaveLength(7);
+    expect(saved?.project.runs[0]?.id).toBe("stack");
+  });
+
+  it.each(["lane", "classic"] as const)("leaves the live ?fixture=real job identical after enter and exit with router=%s", async (router) => {
+    stubBathroomFetch();
+    const live = structuredClone(realJob);
+    live.router = router;
+    live.fixtures[0] = { ...live.fixtures[0], ventSizeIn: 2 };
+    const before = structuredClone(live);
+    const session: Lane3EditorSession = {
+      job: live,
+      mode: "job",
+      project: createSampleProject(),
+      layouts: [],
+    };
+    const host = realEditorHost(session);
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: true });
+    expect(session.job).toEqual(before);
+    viewer.exit();
+    expect(session.job).toEqual(before);
+    expect(session.job.fixtures[0]?.ventSizeIn).toBe(2);
+  });
+
+  it("keeps non-form job fields when exiting during a delayed bathroom load", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    stubBathroomFetch(pending);
+    const live = structuredClone(realJob);
+    live.fixtures[0] = { ...live.fixtures[0], ventSizeIn: 2 };
+    const before = structuredClone(live);
+    const session: Lane3EditorSession = {
+      job: live,
+      mode: "job",
+      project: createSampleProject(),
+      layouts: [],
+    };
+    const host = realEditorHost(session);
+    const viewer = new Lane3RouteViewer(host);
+    const entering = viewer.enter({ loadBathroom: true });
+    viewer.exit();
+    release();
+    await entering;
+    expect(session.job).toEqual(before);
+    expect(session.job.fixtures[0]?.ventSizeIn).toBe(2);
+    expect(viewer.isActive()).toBe(false);
+  });
+});
+
+describe("Lane 3 viewport resize and staged imports", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.classList.remove("lane3-viewer");
+  });
+
+  it("syncs viewport CSS size through ResizeObserver without a window resize event", () => {
+    const host = document.createElement("div");
+    let width = 640;
+    let height = 709;
+    host.getBoundingClientRect = () => ({
+      width,
+      height,
+      top: 0,
+      left: 0,
+      bottom: height,
+      right: width,
+      x: 0,
+      y: 0,
+      toJSON() { return {}; },
+    });
+    const seen: Array<{ width: number; height: number }> = [];
+    let notify: (() => void) | undefined;
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    const stop = observeViewportResize(host, () => seen.push(viewportCssSize(host)));
+    width = 560;
+    height = 668;
+    notify?.();
+    expect(seen.at(-1)).toEqual({ width: 560, height: 668 });
+    stop();
+  });
+
+  it("falls back safely when ResizeObserver is unavailable", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    const stop = observeViewportResize(document.createElement("div"), () => {
+      throw new Error("should not run");
+    });
+    expect(() => stop()).not.toThrow();
+  });
+
+  it("safely renders shared-drain after modifications[0].amountIn is removed", async () => {
+    stubBathroomFetch();
+    const host = mockHost(structuredClone(job));
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: false });
+    const priorRows = host.results.querySelectorAll("tbody tr").length;
+    expect(priorRows).toBeGreaterThan(0);
+    const raw = JSON.parse(readFileSync("findings/phase6/shared-drain-route.json", "utf8")) as {
+      modifications: Array<{ amountIn?: number }>;
+    };
+    delete raw.modifications[0].amountIn;
+    await viewer.importFile(new Blob([JSON.stringify(raw)]), "shared-drain-missing-amount.json");
+    expect(viewer.currentLoaded()?.title).toBe("shared-drain-missing-amount.json");
+    expect(host.results.querySelectorAll("tbody tr")).toHaveLength(priorRows);
+    expect(host.results.textContent).toContain("—");
+  });
+
+  it("keeps the prior filename, scene source, and openings table when inspector rendering throws", async () => {
+    stubBathroomFetch();
+    const host = mockHost(structuredClone(job));
+    const viewer = new Lane3RouteViewer(host);
+    await viewer.enter({ loadBathroom: false });
+    const priorTitle = viewer.currentLoaded()?.title;
+    const priorRows = host.results.querySelectorAll("tbody tr").length;
+    expect(priorRows).toBeGreaterThan(0);
+    const spy = vi.spyOn(inspectorModule, "renderLane3Inspector").mockImplementation(() => {
+      throw new Error("inspector boom");
+    });
+    await expect(viewer.importFile(new Blob([readFileSync("findings/phase6/hand-built-route.json")]), "hand-built-route.json"))
+      .rejects.toThrow(/inspector boom/);
+    spy.mockRestore();
+    expect(viewer.currentLoaded()?.title).toBe(priorTitle);
+    expect(host.results.querySelectorAll("tbody tr")).toHaveLength(priorRows);
+    expect(() => viewer.focusWallStack()).not.toThrow();
   });
 });

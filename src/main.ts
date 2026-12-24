@@ -30,6 +30,7 @@ import { ensureImportInput, importFailureMessage, readImportedProject } from "./
 import { deleteExample, exportJson, loadLocal, saveExample, saveLocal, saveRemote, type PlannerSave } from "./storage";
 import type { FixtureKind, PlannerProblem, Project } from "./types";
 import { renderPanel } from "./ui";
+import { restoreEditorSession, snapshotEditorSession, type Lane3EditorSession } from "./lane3-editor-bridge";
 import {
   Lane3RouteViewer,
   bindLane3ViewerChrome,
@@ -149,6 +150,7 @@ let project: Project = opened.project;
 let panel = renderPanel(results, analyze(project), panelActions());
 let autosaveTimer = 0;
 let layouts: LayoutChoice[] = [];
+let editorHold: Lane3EditorSession | null = null;
 
 controls.innerHTML = jobFormHtml(job);
 fillJobForm(controls, job);
@@ -789,16 +791,23 @@ async function bootstrapApp(): Promise<void> {
     controls,
     getJob: () => job,
     snapshotEditor: () => {
-      if (mode === "job") job = absorb(readJobForm(controls));
+      editorHold = snapshotEditorSession({ job, mode, project, layouts });
     },
     restoreEditor: () => {
-      controls.classList.remove("watching");
+      if (editorHold) {
+        const restored = restoreEditorSession(editorHold);
+        job = restored.job;
+        mode = restored.mode;
+        project = restored.project;
+        layouts = restored.layouts;
+        editorHold = null;
+      }
+      controls.classList.toggle("watching", mode !== "job");
       controls.innerHTML = jobFormHtml(job);
       fillJobForm(controls, job);
-      const built = buildJobProject(job);
-      if (built.ok) show(built.project, built.problems);
-      else show(project);
+      show(project);
       viewer.setPreset("room");
+      viewer.resize();
     },
     setBanner: (message) => setBanner(controls, message),
   });
