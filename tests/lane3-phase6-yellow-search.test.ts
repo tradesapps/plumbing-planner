@@ -17,10 +17,11 @@ describe("lane3 Phase 6 yellow coarse fallbacks", () => {
       "yellow-vent-coarse", "yellow-bump-out-coarse", "yellow-bracketed-hole-coarse",
     ]));
     const yellowStages = result.tierSearchStats?.filter((entry) => entry.stage?.startsWith("yellow")) ?? [];
-    expect(yellowStages.every((entry) => entry.stats.boxesExamined === entry.stats.rangesPruned &&
-      entry.stats.candidateRoutes === 0)).toBe(true);
-    expect(yellowStages.some((entry) => entry.blockingReasons.some((reason) =>
-      reason.includes("Main order fixture-2 to fixture-3 cannot advance downstream")))).toBe(true);
+    // The full fixed main now admits ordered stations in this topology.
+    // The old short-window order proof used to prune every yellow cell.
+    expect(yellowStages.every(entry => entry.stats.boxesExamined > entry.stats.rangesPruned)).toBe(true);
+    expect(yellowStages.some(entry => entry.stats.candidateRoutes > 0)).toBe(true);
+    expect(yellowStages.every(entry => (entry.unresolvedBoxes ?? 0) > 0)).toBe(true);
     expect(result.status).not.toBe("infeasible");
   });
 });

@@ -7,6 +7,7 @@ import { defaultOutlet, subfloorCrossings, underWall } from "./openings";
 import type { Analysis, BranchRoll, Project, Nominal, Vec3 } from "./types";
 import { subfloorTopIn } from "./units";
 import type { PortNetwork, PortNetworkFinding } from "./lane3/port-network-checker";
+import { observeViewportResize, viewportCssSize } from "./viewport-resize";
 
 const WOOD = {
   joist: 0xc4a06a,
@@ -16,7 +17,7 @@ const WOOD = {
   subfloor: 0xf4efe6,
 };
 
-interface Frame {
+export interface Frame {
   cx: number;
   cy: number;
   cz: number;
@@ -29,7 +30,7 @@ interface Frame {
 }
 
 /** Internal Y-up inches to on-screen Z-up inches. CAD Y is the plan depth. */
-function disp(point: Vec3): THREE.Vector3 {
+export function disp(point: Vec3): THREE.Vector3 {
   return new THREE.Vector3(point.x, point.z, point.y);
 }
 
@@ -80,6 +81,9 @@ export class Viewer {
   private lane3Network: PortNetwork | null = null;
   private lane3Findings: PortNetworkFinding[] = [];
   private lane3Accepted = false;
+  private lane3Active = false;
+  private lane3Redraw: (() => void) | null = null;
+  private stopObservingViewport: (() => void) | null = null;
 
   /** Light the runs that belong to the selected graph node. */
   highlight(runIds: string[]): void {
@@ -102,7 +106,78 @@ export class Viewer {
   /** Show or hide every helper overlay. Pipes, fittings, and framing stay up either way. */
   setAnnotations(shown: boolean): void {
     this.showAnnotations = shown;
-    if (this.analysis) this.setAnalysis(this.analysis);
+    if (this.lane3Active) this.lane3Redraw?.();
+    else if (this.analysis) this.setAnalysis(this.analysis);
+  }
+
+  /** Replace the classic/lane drawing with a read-only Lane 3 scene. */
+  setLane3Scene(draw: (root: THREE.Group) => void, bounds: Frame): void {
+    this.lane3Active = true;
+    this.analysis = null;
+    this.focusId = null;
+    this.focusMode = null;
+    this.bounds = bounds;
+    this.lane3Redraw = () => {
+      this.root.clear();
+      draw(this.root);
+    };
+    this.lane3Redraw();
+    this.resize();
+  }
+
+  clearLane3Scene(): void {
+    this.lane3Active = false;
+    this.lane3Redraw = null;
+    this.resize();
+  }
+
+  /** Camera presets that use the current Lane 3 framing bounds. */
+  setLane3Preset(preset: "room" | "under" | "side" | "front" | "wall"): void {
+    const { cx, cy, span, minY } = this.bounds;
+    this.camera.up.set(0, 0, 1);
+    if (preset === "room") {
+      this.camera.position.set(-span * 0.72, -span * 0.95, span * 0.62);
+      this.controls.target.set(span * 0.28, span * 0.22, 14);
+    } else if (preset === "under") {
+      this.camera.position.set(cx, cy + span * 0.08, -span * 0.58);
+      this.controls.target.set(cx, cy, -6);
+    } else if (preset === "front") {
+      this.camera.position.set(cx, Math.max(cy, 48) + span * 0.35, span * 0.42);
+      this.controls.target.set(cx, 4, span * 0.18);
+    } else if (preset === "wall") {
+      this.camera.position.set(cx + 8, 42, 28);
+      this.controls.target.set(cx, 2, 18);
+    } else {
+      this.camera.position.set(-span * 0.15, minY - span * 0.9, span * 0.42);
+      this.controls.target.set(cx, cy * 0.45, 16);
+    }
+    this.controls.update();
+    this.resize();
+  }
+
+  /** Frame a Lane 3 subject in internal inches. */
+  focusLane3(points: Vec3[], eye: Vec3, target?: Vec3): void {
+    const box = points.length
+      ? {
+          minX: Math.min(...points.map((point) => point.x)),
+          maxX: Math.max(...points.map((point) => point.x)),
+          minY: Math.min(...points.map((point) => point.y)),
+          maxY: Math.max(...points.map((point) => point.y)),
+          minZ: Math.min(...points.map((point) => point.z)),
+          maxZ: Math.max(...points.map((point) => point.z)),
+        }
+      : { minX: 0, maxX: 48, minY: -8, maxY: 0, minZ: 24, maxZ: 48 };
+    const mid = target ?? {
+      x: (box.minX + box.maxX) / 2,
+      y: (box.minY + box.maxY) / 2,
+      z: (box.minZ + box.maxZ) / 2,
+    };
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.copy(disp(eye));
+    this.controls.target.copy(disp(mid));
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+    this.resize();
   }
 
   /** Draw a Lane 3 port network over the current framing. Classic pipes stay, faded. */
@@ -135,7 +210,9 @@ export class Viewer {
     fill.position.set(80, 40, 40);
     this.scene.add(fill);
     this.scene.add(this.root);
+    this.stopObservingViewport = observeViewportResize(host, () => this.resize());
     this.frame = requestAnimationFrame(() => this.tick());
+    this.resize();
   }
 
   /** Frame one fixture's drain-to-vent path. below looks up through the joists, section looks along the bay, iso ghosts the floor. */
@@ -402,6 +479,7 @@ export class Viewer {
 
   setAnalysis(analysis: Analysis): string[] {
     const renderErrors: string[] = [];
+    this.clearLane3Scene();
     this.analysis = analysis;
     this.root.clear();
     this.bounds = frameOf(analysis);
@@ -678,15 +756,15 @@ export class Viewer {
   }
 
   resize(): void {
-    const rect = this.host.getBoundingClientRect();
-    const width = Math.max(1, rect.width);
-    const height = Math.max(1, rect.height);
+    const { width, height } = viewportCssSize(this.host);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
   }
 
   dispose(): void {
+    this.stopObservingViewport?.();
+    this.stopObservingViewport = null;
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
     this.renderer.dispose();

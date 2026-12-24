@@ -3,7 +3,8 @@ import bathroom from "../tests/fixtures/thomas-bathroom-2026-12-08.json";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import type { Lane3Site } from "../src/lane3/site";
-import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
+import { toCheckerNetwork, type SavedRoute } from "../src/lane3/saved-route";
+import { checkPortNetwork } from "../src/lane3/port-network-checker";
 import { drawNetworkViews } from "./lane3-svg";
 
 const file = process.argv[2];
@@ -11,11 +12,11 @@ if (!file) throw new Error("Usage: npx vite-node scripts/check-lane3-network.mts
 const baseline = process.argv.includes("--baseline");
 const adapted = adaptJobToLane3(bathroom.job as unknown as JobInput, { maxTopologies: 1, maxBoxes: 1, coarseStepIn: 12 });
 if (adapted.status !== "ready") throw new Error(adapted.missingInputs.join(", "));
-const parsed = JSON.parse(await readFile(file, "utf8")) as PortNetwork | {
-  network: PortNetwork; coordinateNotes?: string[]; title?: string; siteOverride?: Lane3Site;
+const parsed = JSON.parse(await readFile(file, "utf8")) as SavedRoute | {
+  network: SavedRoute; coordinateNotes?: string[]; title?: string; siteOverride?: Lane3Site;
 };
 const wrapped = "network" in parsed;
-const network = (wrapped ? parsed.network : parsed) as PortNetwork;
+const network = toCheckerNetwork(wrapped ? parsed.network : parsed);
 const notes = wrapped ? parsed.coordinateNotes ?? [] : [];
 const title = wrapped ? parsed.title ?? file : file;
 const site = !baseline && wrapped && parsed.siteOverride ? parsed.siteOverride : adapted.site;
