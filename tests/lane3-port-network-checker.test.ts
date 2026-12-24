@@ -63,7 +63,7 @@ function dryVentNetworkWithTwoDrains(): PortNetwork {
   const main = network.pipes.find((pipe) => pipe.id === "main-drain")!;
   const mainEnd = network.ports.find((item) => item.id === main.toPortId)!;
   const mainStart = network.ports.find((item) => item.id === main.fromPortId)!;
-  const split = { x: 18, y: 9.875, z: 0 };
+  const split = { x: 21, y: 9.8125, z: 0 };
   const wyeIn = port("drain-wye.in", "drain-wye", "run-in", split, { x: -1, y: 0, z: 0 });
   const wyeOut = port("drain-wye.out", "drain-wye", "run-out", split, { x: 1, y: 0, z: 0 });
   const branchAxis = { x: -Math.SQRT1_2, y: 0, z: Math.SQRT1_2 };

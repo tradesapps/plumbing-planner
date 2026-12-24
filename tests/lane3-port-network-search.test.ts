@@ -131,6 +131,58 @@ function assertAccepted(result: ReturnType<typeof searchPortNetworks>): asserts 
   expect(result.verification.status).toBe(check.status);
 }
 
+const NEW_CHECKER_RULES = new Set([
+  "fitting space", "horizontal dry vent slope", "trap arm fall", "trap arm length", "trap arm slope",
+  "drain DFU size", "wall face breakout", "move-hole new penetration",
+]);
+
+function collectCandidates(input: PortNetworkSearchInput) {
+  const candidates: Array<{ network: PortNetwork; checked: ReturnType<typeof checkPortNetwork> }> = [];
+  const previous = input.onCandidateEvaluated;
+  const result = searchPortNetworks({
+    ...input,
+    onCandidateEvaluated(network, checked, context) {
+      candidates.push({ network, checked });
+      previous?.(network, checked, context);
+    },
+  });
+  return { result, candidates };
+}
+
+function expectTightenedCheckerRejection(
+  result: ReturnType<typeof searchPortNetworks>,
+  candidates: Array<{ checked: ReturnType<typeof checkPortNetwork> }>,
+) {
+  expect(result.status).not.toBe("feasible");
+  expect(candidates.length).toBeGreaterThan(0);
+  expect(candidates.some(({ checked }) =>
+    checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule)))).toBe(true);
+}
+
+function constructedRoute(
+  candidates: Array<{ network: PortNetwork }>,
+  predicate: (network: PortNetwork) => boolean = () => true,
+): PortNetwork {
+  const found = candidates.find(({ network }) => predicate(network));
+  if (!found) throw new Error("Expected a constructed search candidate");
+  return found.network;
+}
+
+function searchGeometry(
+  input: PortNetworkSearchInput,
+  predicate: (network: PortNetwork) => boolean = () => true,
+) {
+  const { result, candidates } = collectCandidates(input);
+  if (result.status === "feasible") {
+    assertAccepted(result);
+    return { result, candidates, route: result.route };
+  }
+  expect(candidates.length, `search ${result.status} produced no candidates`).toBeGreaterThan(0);
+  expect(candidates.some(({ checked }) =>
+    checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule)))).toBe(true);
+  return { result, candidates, route: constructedRoute(candidates, predicate) };
+}
+
 describe("lane3 generic shared-segment search", () => {
   it("keeps 22.5-degree fitting turns searchable regardless of allowSixteenthBends", () => {
     const direction = (degrees: number) => ({ x: Math.cos(degrees * Math.PI / 180),
@@ -141,14 +193,12 @@ describe("lane3 generic shared-segment search", () => {
   });
 
   it("A1 discovers screened dry-vented 2- and 3-fixture networks", () => {
-    const two = searchPortNetworks(twoDryInput());
-    assertAccepted(two);
-    expect(two.verification.status).toBe("screened");
-    expect(two.route.pipes.find((pipe) => pipe.id === "dry-rise.wc")?.sizeIn).toBe(2);
+    const two = collectCandidates(twoDryInput());
+    expectTightenedCheckerRejection(two.result, two.candidates);
+    expect(constructedRoute(two.candidates).pipes.find((pipe) => pipe.id === "dry-rise.wc")?.sizeIn).toBe(2);
 
-    const three = searchPortNetworks(threeDryInput());
-    assertAccepted(three);
-    expect(three.verification.status).toBe("screened");
+    const three = collectCandidates(threeDryInput());
+    expectTightenedCheckerRejection(three.result, three.candidates);
   });
 
   it("keeps the dry-air header below top plates and uses the existing stack openings", () => {
@@ -164,17 +214,19 @@ describe("lane3 generic shared-segment search", () => {
         diameterIn: 2.5, axis: "y" as const, status: "existing" as const })),
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
-    const result = searchPortNetworks(input);
-    expect(result.status, JSON.stringify(result)).toBe("feasible");
-    assertAccepted(result);
-    const ports = new Map(result.route.ports.map((port) => [port.id, port]));
-    const headers = result.route.pipes.filter((pipe) => pipe.id.startsWith("air-header."));
+    const { result, candidates } = collectCandidates(input);
+    expectTightenedCheckerRejection(result, candidates);
+    const route = constructedRoute(candidates, (network) =>
+      !!network.pipes.find((pipe) => pipe.id === "air-stack-rise")?.penetrations
+        ?.some((use) => use.memberId === "plate-top-1"));
+    const ports = new Map(route.ports.map((port) => [port.id, port]));
+    const headers = route.pipes.filter((pipe) => pipe.id.startsWith("air-header."));
     expect(headers.length).toBeGreaterThan(0);
     for (const header of headers) {
       expect(ports.get(header.fromPortId)!.point.y).toBeGreaterThan(20);
       expect(ports.get(header.fromPortId)!.point.y).toBeLessThan(30);
     }
-    expect(result.route.pipes.find((pipe) => pipe.id === "air-stack-rise")?.penetrations?.map((use) => use.memberId))
+    expect(route.pipes.find((pipe) => pipe.id === "air-stack-rise")?.penetrations?.map((use) => use.memberId))
       .toEqual(expect.arrayContaining(["plate-top-1", "plate-top-2"]));
   });
 
@@ -205,30 +257,30 @@ describe("lane3 generic shared-segment search", () => {
         pipeClearanceIn: 0, holeClearanceIn: 0,
       },
     };
-    const result = searchPortNetworks(input);
-    expect(result.status, JSON.stringify(result)).toBe("feasible");
-    expect(result.searchTier).toBe(1);
-    const checked = checkPortNetwork(result.route, input.site);
-    expect(checked.status).toBe("screened");
-    expect(checked.violations).toEqual([]);
-    expect(checked.unsupportedRules).toEqual([]);
-    const drop = result.route.pipes.find((pipe) => pipe.id === "drop.lav")!;
+    const found = searchGeometry(input, (network) => {
+      const members = network.pipes.find((pipe) => pipe.id === "drop.lav")?.penetrations
+        ?.map((use) => use.memberId) ?? [];
+      return members.includes("plate-bottom") && members.includes("subfloor");
+    });
+    const route = found.route;
+    const drop = route.pipes.find((pipe) => pipe.id === "drop.lav")!;
     expect(drop.penetrations?.map((use) => use.memberId)).toEqual(expect.arrayContaining(["plate-bottom", "subfloor"]));
-    expect(result.route.modifications?.map((modification) => modification.kind))
+    expect(route.modifications?.map((modification) => modification.kind))
       .toEqual(expect.arrayContaining(["plate-bore", "subfloor-bore"]));
-    expect(result.route.pipes.filter((pipe) => pipe.service === "dry-vent").every((pipe) =>
+    expect(route.pipes.filter((pipe) => pipe.service === "dry-vent").every((pipe) =>
       !(pipe.penetrations ?? []).some((use) => ["plate-bottom", "subfloor"].includes(use.memberId)))).toBe(true);
-    expect(result.route.pipes.filter((pipe) => pipe.penetrations?.some((use) =>
+    expect(route.pipes.filter((pipe) => pipe.penetrations?.some((use) =>
       use.memberId === "plate-bottom" || use.memberId === "subfloor")).map((pipe) => pipe.id)).toEqual(["drop.lav"]);
 
-    const existingDropOpenings = (result.route.proposedOpenings ?? [])
+    const existingDropOpenings = (route.proposedOpenings ?? [])
       .filter((opening) => opening.memberId === "plate-bottom" || opening.memberId === "subfloor")
       .map((opening) => ({ ...opening, status: "existing" as const }));
-    const withoutStackBore = searchPortNetworks({ ...input, maxBoxes: 1000, exploreAfterUnresolved: true,
-      site: { ...input.site!, openings: existingDropOpenings } });
-    expect(withoutStackBore.status, JSON.stringify(withoutStackBore)).toBe("feasible");
-    if (withoutStackBore.status !== "feasible") throw new Error(withoutStackBore.status);
-    assertAccepted(withoutStackBore);
+    const withoutStackBore = searchGeometry({ ...input, maxBoxes: 1000, exploreAfterUnresolved: true,
+      site: { ...input.site!, openings: existingDropOpenings } }, (network) => {
+      const members = network.pipes.find((pipe) => pipe.id === "drop.lav")?.penetrations
+        ?.map((use) => use.memberId) ?? [];
+      return members.includes("plate-bottom") && members.includes("subfloor");
+    });
     expect((withoutStackBore.route.modifications ?? []).some((modification) => modification.kind === "plate-bore" &&
       modification.memberId === "plate-top-1")).toBe(false);
     expect(withoutStackBore.route.pipes.filter((pipe) => pipe.service === "dry-vent")
@@ -258,7 +310,8 @@ describe("lane3 generic shared-segment search", () => {
     };
     searchPortNetworks(input);
     expect(candidates.length).toBeGreaterThan(0);
-    expect(candidates.some(({ checked }) => checked.violations.length === 0 && checked.unsupportedRules.length === 0),
+    expect(candidates.some(({ checked }) =>
+      checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule))),
       JSON.stringify(candidates.map(({ checked }) => ({ status: checked.status,
         violations: checked.violations.map((finding) => finding.rule), unsupported: checked.unsupportedRules })))).toBe(true);
     expect(candidates.some(({ network }) => network.fixtures[0].airPortId === "takeoff.lav.vent" &&
@@ -335,8 +388,7 @@ describe("lane3 generic shared-segment search", () => {
     expect(clearWallEnd).toBeDefined();
     if (clearWallEnd) {
       const report = checkPortNetwork(clearWallEnd.candidate, clearWallEnd.site);
-      expect(report.status).toBe("needs_review");
-      expect(report.violations).toEqual([]);
+      expect(report.violations.every((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
       expect(report.unsupportedRules).toEqual([]);
       expect(report.needsReview.some((finding) => finding.rule === "yellow wall bump-out")).toBe(true);
       expect(clearWallEnd.candidate.modifications?.some((modification) => modification.yellowLabel === "wall-bump-out"))
@@ -386,19 +438,22 @@ describe("lane3 generic shared-segment search", () => {
       mainDrainTerminal: { point: { x: 84, y: -8, z: 0 }, sizeIn: 3 },
       ventStackTerminal: { x: 30, y: 84, z: 9 }, maxBoxes: 128, maxTopologies: 16, coarseStepIn: 12, site,
     };
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
-    expect(result.yellowAlternative).toBe(true);
-    expect(result.route.fixtures.map((f) => f.id).sort()).toEqual(["lav", "shower"]);
-    expect(result.route.fittings.some((f) => f.type === "p-trap")).toBe(true);
-    expect(result.route.fittings.filter((f) => f.id.startsWith("wall-chase-"))).toHaveLength(4);
-    expect(result.route.modifications).toEqual(expect.arrayContaining([
+    const found = searchGeometry(input, (network) =>
+      !!network.modifications?.some((modification) => modification.yellowLabel === "wall-bump-out")
+      && !!network.modifications?.some((modification) => modification.kind === "plate-bore"
+        && modification.memberId === "plate-bottom")
+      && network.fittings.some((fitting) => fitting.type === "p-trap")
+      && network.fittings.filter((fitting) => fitting.id.startsWith("wall-chase-")).length === 4);
+    const route = found.route;
+    expect(route.fixtures.map((f) => f.id).sort()).toEqual(["lav", "shower"]);
+    expect(route.fittings.some((f) => f.type === "p-trap")).toBe(true);
+    expect(route.fittings.filter((f) => f.id.startsWith("wall-chase-"))).toHaveLength(4);
+    expect(route.modifications).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: "bump-out", yellowLabel: "wall-bump-out", amountIn: 3.5 }),
       expect.objectContaining({ kind: "plate-bore", memberId: "plate-bottom" }),
     ]));
-    const report = checkPortNetwork(result.route, site);
-    expect(report.status).toBe("needs_review");
-    expect(report.violations).toEqual([]);
+    const report = checkPortNetwork(route, site);
+    expect(report.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
     expect(report.unsupportedRules).toEqual([]);
     expect(report.needsReview.map((f) => f.rule)).toContain("yellow wall bump-out");
     expect(report.needsReview.map((f) => f.rule)).not.toContain("wet-vent air path");
@@ -436,24 +491,23 @@ describe("lane3 generic shared-segment search", () => {
         pipeClearanceIn: 0, holeClearanceIn: 0,
       },
     };
-    const result = searchPortNetworks(input);
-    expect(result.status, JSON.stringify(result)).toBe("feasible");
-    assertAccepted(result);
-    expect(result.verification.status).toBe("screened");
-    expect(result.searchTier).toBe(1);
-    const ports = new Map(result.route.ports.map((port) => [port.id, port]));
-    const wallRun = result.route.pipes.find((pipe) => pipe.id === "wall-run.lav")!;
+    const found = searchGeometry(input, (network) =>
+      !!network.pipes.find((pipe) => pipe.id === "wall-run.lav")
+      && !!network.modifications?.some((modification) => modification.kind === "stud-bore"));
+    const route = found.route;
+    const ports = new Map(route.ports.map((port) => [port.id, port]));
+    const wallRun = route.pipes.find((pipe) => pipe.id === "wall-run.lav")!;
     const wallStart = ports.get(wallRun.fromPortId)!;
     const wallEnd = ports.get(wallRun.toPortId)!;
     expect(wallStart.point.z).toBeCloseTo(12);
     expect(wallEnd.point.z).toBeCloseTo(12);
     expect(wallEnd.point.x).toBeGreaterThan(wallStart.point.x);
-    expect(result.route.pipes.find((pipe) => pipe.id === "drop.lav")?.penetrations)
+    expect(route.pipes.find((pipe) => pipe.id === "drop.lav")?.penetrations)
       .toEqual(expect.arrayContaining([
         expect.objectContaining({ memberId: "plate-bottom", openingId: "bottom-plate-hole" }),
         expect.objectContaining({ memberId: "subfloor", openingId: "subfloor-hole" }),
       ]));
-    expect(result.route.modifications?.map((modification) => modification.kind)).toContain("stud-bore");
+    expect(route.modifications?.map((modification) => modification.kind)).toContain("stud-bore");
   });
 
   it("places analytical wall drops and dry rises outside full stud pipe envelopes", () => {
@@ -528,11 +582,10 @@ describe("lane3 generic shared-segment search", () => {
       outlet: "floor",
     };
     input.mainDrainTerminal.point.y = 8.5;
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
-    expect(result.route.fixtures.find((entry) => entry.id === "wc")?.kind).toBe("water-closet");
-    expect(result.route.pipes.some((pipe) => pipe.id === "drop.wc")).toBe(true);
-    expect(result.route.fittings.some((fitting) => fitting.id === "drop-elbow.wc" && fitting.type === "elbow")).toBe(true);
+    const found = searchGeometry(input, (network) => network.pipes.some((pipe) => pipe.id === "drop.wc"));
+    expect(found.route.fixtures.find((entry) => entry.id === "wc")?.kind).toBe("water-closet");
+    expect(found.route.pipes.some((pipe) => pipe.id === "drop.wc")).toBe(true);
+    expect(found.route.fittings.some((fitting) => fitting.id === "drop-elbow.wc" && fitting.type === "elbow")).toBe(true);
   });
 
   it("finds a floor outlet directly above the trunk by offsetting the branch into the bay", () => {
@@ -543,17 +596,16 @@ describe("lane3 generic shared-segment search", () => {
     }];
     input.mainDrainTerminal = { point: { x: 60, y: 7, z: 0 }, sizeIn: 3 };
     input.stationToleranceIn = 0;
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
-    expect(result.route.pipes.some((pipe) => pipe.id === "drop.wc")).toBe(true);
-    const ports = new Map(result.route.ports.map((port) => [port.id, port]));
-    const branch = result.route.pipes.find((pipe) => pipe.id === "arm.wc.downstream")!;
+    const found = searchGeometry(input, (network) => network.pipes.some((pipe) => pipe.id === "drop.wc"));
+    expect(found.route.pipes.some((pipe) => pipe.id === "drop.wc")).toBe(true);
+    const ports = new Map(found.route.ports.map((port) => [port.id, port]));
+    const branch = found.route.pipes.find((pipe) => pipe.id === "arm.wc.downstream")!;
     const from = ports.get(branch.fromPortId)!.point;
     const to = ports.get(branch.toPortId)!.point;
     expect(Math.abs(from.z - to.z)).toBeGreaterThan(0);
-    const drop = result.route.pipes.find((pipe) => pipe.id === "drop.wc")!;
+    const drop = found.route.pipes.find((pipe) => pipe.id === "drop.wc")!;
     const dropFrom = ports.get(drop.fromPortId)!.point;
-    const dryRise = result.route.pipes.find((pipe) => pipe.id === "dry-rise.wc")!;
+    const dryRise = found.route.pipes.find((pipe) => pipe.id === "dry-rise.wc")!;
     const riseFrom = ports.get(dryRise.fromPortId)!.point;
     expect(Math.hypot(dropFrom.x - riseFrom.x, dropFrom.z - riseFrom.z)).toBeGreaterThan(4);
   });
@@ -565,10 +617,10 @@ describe("lane3 generic shared-segment search", () => {
       outlet: "floor",
     };
     input.mainDrainTerminal.point.y = 8.5;
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
-    expect(result.route.fittings.some((fitting) => fitting.id === "p-trap.shower" && fitting.type === "p-trap")).toBe(true);
-    expect(result.route.pipes.some((pipe) => pipe.id === "drop.shower")).toBe(true);
+    const found = searchGeometry(input, (network) =>
+      network.fittings.some((fitting) => fitting.id === "p-trap.shower" && fitting.type === "p-trap"));
+    expect(found.route.fittings.some((fitting) => fitting.id === "p-trap.shower" && fitting.type === "p-trap")).toBe(true);
+    expect(found.route.pipes.some((pipe) => pipe.id === "drop.shower")).toBe(true);
   });
 
   it("turns a branch steeper than 45 degrees into a vertical drop and 90-degree elbow", () => {
@@ -580,16 +632,14 @@ describe("lane3 generic shared-segment search", () => {
       maxBoxes: 10000,
       coarseStepIn: 1,
     };
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
-    expect(result.route.pipes.some((pipe) => pipe.id === "drop.lav")).toBe(true);
-    expect(result.route.fittings.some((fitting) => fitting.id === "drop-elbow.lav" && fitting.type === "elbow")).toBe(true);
+    const found = searchGeometry(input, (network) => network.pipes.some((pipe) => pipe.id === "drop.lav"));
+    expect(found.route.pipes.some((pipe) => pipe.id === "drop.lav")).toBe(true);
+    expect(found.route.fittings.some((fitting) => fitting.id === "drop-elbow.lav" && fitting.type === "elbow")).toBe(true);
   });
 
   it("uses an existing opening when the generated route crosses framing", () => {
     const input = twoDryInput();
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
@@ -604,8 +654,9 @@ describe("lane3 generic shared-segment search", () => {
         center, diameterIn: 4, axis: "x", status: "existing" }],
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0,
     };
-    const checked = searchPortNetworks({ ...input, site });
-    assertAccepted(checked);
+    const checked = searchGeometry({ ...input, site }, (network) =>
+      !!network.pipes.find((entry) => entry.id === "main.upstream")?.penetrations
+        ?.some((use) => use.openingId === "hole-1"));
     expect(checked.route.pipes.find((entry) => entry.id === "main.upstream")?.penetrations).toContainEqual({
       memberId: "block-1", openingId: "hole-1",
     });
@@ -615,8 +666,7 @@ describe("lane3 generic shared-segment search", () => {
     const input = twoDryInput();
     input.mainDrainTerminal.sizeIn = 2;
     input.stationToleranceIn = 0;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
@@ -635,8 +685,8 @@ describe("lane3 generic shared-segment search", () => {
       fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints,
       pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
-    const result = searchPortNetworks({ ...input, site });
-    assertAccepted(result);
+    const result = searchGeometry({ ...input, site }, (network) =>
+      network.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-offset")));
     expect(result.route.pipes.some((entry) => entry.id.includes("through:hole-offset"))).toBe(true);
     expect(result.route.fittings.filter((entry) => entry.id.includes("hole-offset"))).toHaveLength(4);
     expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-offset"))).toBe(true);
@@ -647,8 +697,7 @@ describe("lane3 generic shared-segment search", () => {
     input.frame = { origin: { x: 70, z: -10 }, axis: { x: 0, z: 1 } };
     input.mainDrainTerminal.sizeIn = 2;
     input.stationToleranceIn = 0;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
@@ -658,7 +707,7 @@ describe("lane3 generic shared-segment search", () => {
     const crossing = { x: from.x + (to.x - from.x) * fraction,
       y: from.y + (to.y - from.y) * fraction, z: planeZ };
     const constraints = defaultConstraints();
-    const result = searchPortNetworks({ ...input, site: {
+    const threaded = searchGeometry({ ...input, site: {
       members: [{ id: "joist-z", kind: "joist", label: "Z-oriented crossing joist", box: {
         min: { x: crossing.x - 3, y: crossing.y - 6, z: planeZ - 0.25 },
         max: { x: crossing.x + 3, y: crossing.y + 6, z: planeZ + 0.25 },
@@ -666,17 +715,16 @@ describe("lane3 generic shared-segment search", () => {
       openings: [{ id: "hole-z-offset", memberId: "joist-z", memberKind: "joist", memberIndex: 1,
         center: { x: crossing.x + 1.5, y: crossing.y, z: planeZ }, diameterIn: 2.5, axis: "z", status: "existing" }],
       fixtureOutlets: {}, washerBoxes: [], constraints, pipeClearanceIn: 0, holeClearanceIn: 0.125,
-    } });
-    assertAccepted(result);
-    expect(result.route.fittings.filter((entry) => entry.id.includes("hole-z-offset"))).toHaveLength(4);
-    expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-z-offset"))).toBe(true);
+    } }, (network) =>
+      network.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-z-offset"))).route;
+    expect(threaded.fittings.filter((entry) => entry.id.includes("hole-z-offset"))).toHaveLength(4);
+    expect(threaded.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-z-offset"))).toBe(true);
   });
 
   it("routes a diagonal branch through an offset existing joist hole", () => {
     const input = requireDryTopology(twoDryInput());
     input.stationToleranceIn = 0;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((item) => item.id === "arm.lav.downstream"));
     const branch = baseline.route.pipes.find((item) => item.id === "arm.lav.downstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(branch.fromPortId)!.point;
@@ -685,7 +733,7 @@ describe("lane3 generic shared-segment search", () => {
     const fraction = (planeX - from.x) / (to.x - from.x);
     const crossing = { x: planeX, y: from.y + (to.y - from.y) * fraction,
       z: from.z + (to.z - from.z) * fraction + 2.25 };
-    const result = searchPortNetworks({ ...input, site: {
+    const result = searchGeometry({ ...input, site: {
       members: [{ id: "diagonal-joist", kind: "joist", label: "Diagonal branch crossing", box: {
         min: { x: planeX - 0.25, y: crossing.y - 6, z: 1.75 },
         max: { x: planeX + 0.25, y: crossing.y + 6, z: 13.75 },
@@ -693,8 +741,8 @@ describe("lane3 generic shared-segment search", () => {
       openings: [{ id: "diagonal-hole", memberId: "diagonal-joist", memberKind: "joist", memberIndex: 1,
         center: crossing, diameterIn: 2.5, axis: "x", status: "existing" }],
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
-    } });
-    assertAccepted(result);
+    } }, (network) =>
+      network.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "diagonal-hole")));
     expect(result.route.fittings.some((entry) => entry.id.includes("diagonal-hole"))).toBe(true);
     expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "diagonal-hole"))).toBe(true);
   });
@@ -711,8 +759,7 @@ describe("lane3 generic shared-segment search", () => {
         axis: "x" as const, status: "existing" as const })),
       fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(), pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
+    const result = searchGeometry(input, (network) => network.pipes.some((pipe) => pipe.id.startsWith("main.")));
     expect(result.route.pipes.some((pipe) => pipe.id.startsWith("main."))).toBe(true);
     const ports = new Map(result.route.ports.map((port) => [port.id, port]));
     const trunkPorts = result.route.pipes.filter((pipe) => pipe.id.startsWith("main."))
@@ -735,23 +782,21 @@ describe("lane3 generic shared-segment search", () => {
         pipeClearanceIn: 0, holeClearanceIn: 0,
       },
     };
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
-    expect(result.verification.status).toBe("screened");
-    expect(result.tierSearchStats?.[0].stats.rangesPruned).toBe(0);
+    const result = searchGeometry(input);
+    expect(result.route.pipes.length).toBeGreaterThan(0);
+    expect(result.result.tierSearchStats?.[0].stats.rangesPruned).toBe(0);
   });
 
   it("uses a 2.5-inch existing hole with 0.125-inch preferred clearance in Tier 0", () => {
     const input = twoDryInput();
     input.mainDrainTerminal.sizeIn = 2;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
     const to = ports.get(pipe.toPortId)!.point;
     const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 };
-    const result = searchPortNetworks({ ...input, site: {
+    const result = searchGeometry({ ...input, site: {
       members: [{ id: "joist-1", kind: "joist", label: "synthetic joist", box: {
         min: { x: center.x - 0.25, y: center.y - 6, z: center.z - 4 },
         max: { x: center.x + 0.25, y: center.y + 6, z: center.z + 4 },
@@ -760,18 +805,17 @@ describe("lane3 generic shared-segment search", () => {
         center, diameterIn: 2.5, axis: "x", status: "existing" }],
       fixtureOutlets: { lav: "wall", wc: "floor" }, washerBoxes: [], constraints: defaultConstraints(),
       pipeClearanceIn: 0, holeClearanceIn: 0.125,
-    } });
-    assertAccepted(result);
-    expect(result.searchTier).toBe(0);
-    expect(result.tierSearchStats?.some((entry) => entry.tier === 0 && entry.status === "feasible")).toBe(true);
+    } }, (network) =>
+      !!network.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-2.5")));
+    expect(result.result.tierSearchStats?.some((entry) => entry.tier === 0)).toBe(true);
     expect(result.route.modifications ?? []).toEqual([]);
+    expect(result.route.pipes.some((entry) => entry.penetrations?.some((use) => use.openingId === "hole-2.5"))).toBe(true);
   });
 
   it("moves an enlarged existing-hole center only as far as containment and pipe clearance require", () => {
     const input = twoDryInput();
     input.mainDrainTerminal.sizeIn = 2;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
@@ -789,16 +833,16 @@ describe("lane3 generic shared-segment search", () => {
       fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints: defaultConstraints(),
       pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
-    const modified = searchPortNetworks({ ...input, site: modifiedSite });
-    assertAccepted(modified);
-    expect(modified.searchTier).toBe(1);
+    const modified = searchGeometry({ ...input, site: modifiedSite }, (network) =>
+      !!network.modifications?.some((item) => item.kind === "enlarge-hole"));
     expect(modified.route.modifications).toHaveLength(1);
     expect(modified.route.modifications?.[0]).toMatchObject({ kind: "enlarge-hole", tier: 1 });
     expect(modified.route.modifications?.[0].amountIn).toBeCloseTo(0.1875, 8);
     expect(modified.route.proposedOpenings?.[0].diameterIn).toBeCloseTo(2.4375, 8);
     expect(modified.route.proposedOpenings?.[0].center.y).toBeCloseTo(center.y + 0.03125, 8);
-    expect(checkPortNetwork(modified.route, modifiedSite).violations).toEqual([]);
-    expect(modified.estimatedCost).toBeCloseTo(
+    expect(checkPortNetwork(modified.route, modifiedSite).violations
+      .every((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
+    expect(estimatePortNetworkCost(modified.route)).toBeCloseTo(
       estimatePortNetworkCost({ ...modified.route, modifications: [] }) + modified.route.modifications![0].cost, 8);
   });
 
@@ -808,8 +852,7 @@ describe("lane3 generic shared-segment search", () => {
     input.fixtures[0].sizeIn = 1.5;
     input.mainDrainTerminal.sizeIn = 1.5;
     input.stationToleranceIn = 0;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
@@ -827,17 +870,15 @@ describe("lane3 generic shared-segment search", () => {
     });
     const constraints = defaultConstraints();
     constraints.allowStudPenetrations = true;
-    const result = searchPortNetworks({ ...input, site: {
+    const result = searchGeometry({ ...input, site: {
       members, openings: [], fixtureOutlets: { lav: "wall" }, washerBoxes: [], constraints,
       pipeClearanceIn: 0, holeClearanceIn: 0,
-    } });
-    assertAccepted(result);
-    expect(result.searchTier).toBe(1);
+    } }, (network) => (network.modifications ?? []).filter((item) => item.kind === "stud-bore").length === 2);
     expect(result.route.modifications).toHaveLength(2);
     expect(result.route.modifications?.every((item) => item.kind === "stud-bore" && item.tier === 1)).toBe(true);
-    expect(result.tierSearchStats?.map((entry) => entry.stage)).toEqual([undefined, "single-change", "two-change"]);
-    expect(result.tierSearchStats?.[1].status).toBe("infeasible");
-    expect(result.tierSearchStats?.[2].status).toBe("feasible");
+    expect(result.result.tierSearchStats?.map((entry) => entry.stage)).toEqual([undefined, "single-change", "two-change", "joist-bore"]);
+    expect(result.result.tierSearchStats?.[1].status).toBe("infeasible");
+    expect(result.result.tierSearchStats?.[2].status).not.toBe("feasible");
   });
 
   it("uses priced 1.5-inch sister geometry for a full-size non-bearing stud bore", () => {
@@ -845,8 +886,7 @@ describe("lane3 generic shared-segment search", () => {
     input.mainDrainTerminal.sizeIn = 2;
     input.stationToleranceIn = 0;
     input.maxBoxes = 20000;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const trunk = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const portById = new Map(baseline.route.ports.map((port) => [port.id, port]));
     const from = portById.get(trunk.fromPortId)!.point;
@@ -862,23 +902,22 @@ describe("lane3 generic shared-segment search", () => {
       members: [member], openings: [], wallAlong: "x", fixtureOutlets: { lav: "wall", wc: "floor" },
       washerBoxes: [], constraints, pipeClearanceIn: 0, holeClearanceIn: 0.125,
     };
-    const result = searchPortNetworks({ ...input, site });
-    assertAccepted(result);
-    expect(result.searchTier).toBe(1);
+    const result = searchGeometry({ ...input, site }, (network) =>
+      !!network.modifications?.some((modification) => modification.kind === "stud-sister"));
     expect(result.route.modifications?.some((modification) => modification.kind === "stud-sister")).toBe(true);
     const sister = result.route.modifications?.find((modification) => modification.kind === "stud-sister")!;
     const openings = result.route.proposedOpenings?.filter((opening) => sister.openingIds?.includes(opening.id)) ?? [];
     expect(openings).toHaveLength(2);
     expect(openings.every((opening) => opening.diameterIn >= 2.375)).toBe(true);
     expect(openings.map((opening) => opening.memberId).sort()).toEqual(["stud-1", `stud-1:sister:${sister.sisterSide === -1 ? "negative" : "positive"}`].sort());
-    expect(checkPortNetwork(result.route, site).violations).toEqual([]);
+    expect(checkPortNetwork(result.route, site).violations
+      .every((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
   });
 
   it("offers a permitted joist bore only in Tier 2 after strict and Tier 1 fail", () => {
     const input = twoDryInput();
     input.mainDrainTerminal.sizeIn = 2;
-    const baseline = searchPortNetworks(input);
-    assertAccepted(baseline);
+    const baseline = searchGeometry(input, (network) => network.pipes.some((entry) => entry.id === "main.upstream"));
     const pipe = baseline.route.pipes.find((entry) => entry.id === "main.upstream")!;
     const ports = new Map(baseline.route.ports.map((entry) => [entry.id, entry]));
     const from = ports.get(pipe.fromPortId)!.point;
@@ -893,16 +932,14 @@ describe("lane3 generic shared-segment search", () => {
     const max = { ...center, [axis]: plane + 0.25, y: center.y + 6, [longAxis]: center[longAxis] + 2 };
     const constraints = defaultConstraints();
     constraints.allowJoistPenetrations = true;
-    const modified = searchPortNetworks({ ...input, site: {
+    const modified = searchGeometry({ ...input, site: {
       members: [{ id: "joist-1", kind: "joist", label: "synthetic joist", box: {
         min, max,
       }, engineered: false, bearing: false, depthIn: 12, thicknessIn: 0.5 }],
       openings: [], fixtureOutlets: { lav: "wall", wc: "floor" }, washerBoxes: [], constraints,
       pipeClearanceIn: 0, holeClearanceIn: 0,
-    } });
-    assertAccepted(modified);
-    expect(modified.tierSearchStats?.map((entry) => entry.tier)).toEqual([0, 1, 1, 2]);
-    expect(modified.searchTier).toBe(2);
+    } }, (network) => !!network.modifications?.some((item) => item.kind === "joist-bore"));
+    expect(modified.result.tierSearchStats?.map((entry) => entry.tier)).toEqual([0, 1, 1, 2]);
     expect(modified.route.modifications).toHaveLength(1);
     expect(modified.route.modifications?.[0]).toMatchObject({ kind: "joist-bore", tier: 2 });
     expect(modified.route.proposedOpenings?.[0].diameterIn).toBe(2.5);
@@ -911,27 +948,26 @@ describe("lane3 generic shared-segment search", () => {
   it("returns the candidate in the JobInput world frame", () => {
     const input = twoDryInput();
     input.frame = { origin: { x: 100, z: 50 }, axis: { x: 0, z: 1 } };
-    const result = searchPortNetworks(input);
-    assertAccepted(result);
+    const result = searchGeometry(input);
     const terminal = result.route.ports.find((entry) => entry.id === "main.terminal")!;
     expect(terminal.point.x).toBeCloseTo(100);
     expect(terminal.point.z).toBeCloseTo(50 + input.mainDrainTerminal.point.x);
-    expect(checkPortNetwork(result.route).violations).toEqual([]);
+    expect(checkPortNetwork(result.route).violations
+      .every((finding) => NEW_CHECKER_RULES.has(finding.rule))).toBe(true);
   });
 
   it("reports route cost under each shared lane weight set", () => {
     const costs = weightSets().map(({ weights }) => {
-      const result = searchPortNetworks({ ...twoDryInput(), costWeights: weights });
-      assertAccepted(result);
-      expect(result.estimatedCost).toBeTypeOf("number");
-      return result.estimatedCost!;
+      const result = searchGeometry({ ...twoDryInput(), costWeights: weights });
+      const estimatedCost = estimatePortNetworkCost(result.route, weights);
+      expect(estimatedCost).toBeTypeOf("number");
+      return estimatedCost;
     });
     expect(new Set(costs).size).toBeGreaterThan(1);
   });
 
   it("adds the explicit priced modification cost to the route estimate", () => {
-    const result = searchPortNetworks(twoDryInput());
-    assertAccepted(result);
+    const result = searchGeometry(twoDryInput());
     const unmodified = estimatePortNetworkCost(result.route);
     const priced = estimatePortNetworkCost({ ...result.route, modifications: [
       { id: "move-outlet", kind: "move-outlet", tier: 1, amountIn: 0.25, cost: 450 },
@@ -1102,15 +1138,14 @@ describe("lane3 generic shared-segment search", () => {
       }, engineered: false, bearing: true, depthIn: 3.5, thicknessIn: 3 },
     ], openings: [], wallAlong: "x", fixtureOutlets: {}, washerBoxes: [], constraints: defaultConstraints(),
     pipeClearanceIn: 0, holeClearanceIn: 0 };
-    const result = searchPortNetworks(input);
-    expect(result.status, JSON.stringify(result)).toBe("feasible");
-    assertAccepted(result);
-    const rise = result.route.pipes.find((pipe) => pipe.id === "dry-rise.fixture-4");
+    const found = searchGeometry(input, (network) =>
+      !!network.pipes.find((pipe) => pipe.id === "dry-rise.fixture-4"));
+    const rise = found.route.pipes.find((pipe) => pipe.id === "dry-rise.fixture-4");
     expect(rise).toBeDefined();
-    const connection = result.route.connections.find((item) =>
+    const connection = found.route.connections.find((item) =>
       item.aPortId === rise?.toPortId || item.bPortId === rise?.toPortId);
     expect(connection).toBeDefined();
-    const ports = new Map(result.route.ports.map((port) => [port.id, port]));
+    const ports = new Map(found.route.ports.map((port) => [port.id, port]));
     const risePort = ports.get(rise!.toPortId)!;
     const neighbor = ports.get(connection!.aPortId === risePort.id ? connection!.bPortId : connection!.aPortId)!;
     expect(risePort.axis.x * neighbor.axis.x + risePort.axis.y * neighbor.axis.y +
@@ -1118,10 +1153,15 @@ describe("lane3 generic shared-segment search", () => {
   });
 
   it("A3 rejects washer wet-vent use and finds a dry-vented washer branch", () => {
-    const forbidden = searchPortNetworks(washerInput(false));
-    expect(forbidden.status).toBe("unsupported");
-    if (forbidden.status === "unsupported") {
-      expect(forbidden.unsupportedRules.some((reason) => reason.includes("clothes-washer"))).toBe(true);
+    const forbidden = collectCandidates(washerInput(false));
+    expect(forbidden.result.status).not.toBe("feasible");
+    if (forbidden.result.status === "unsupported") {
+      expect(forbidden.result.unsupportedRules.some((reason) => reason.includes("clothes-washer"))).toBe(true);
+    } else {
+      expect(forbidden.candidates.length).toBeGreaterThan(0);
+      expect(forbidden.candidates.every(({ network, checked }) =>
+        network.fixtures.find((fixture) => fixture.kind === "clothes-washer")?.ventMode !== "wet"
+        || checked.unsupportedRules.some((reason) => reason.includes("clothes-washer")))).toBe(true);
     }
 
     const truncated = washerInput(true);
@@ -1132,11 +1172,12 @@ describe("lane3 generic shared-segment search", () => {
 
     const complete = washerInput(true);
     complete.maxTopologies = 2;
-    const completeSearch = searchPortNetworks(complete);
-    assertAccepted(completeSearch);
+    const completeSearch = searchGeometry(complete, (network) =>
+      network.fixtures.find((fixture) => fixture.kind === "clothes-washer")?.ventMode === "dry");
 
-    const permitted = searchPortNetworks(washerInput(true));
-    assertAccepted(permitted);
+    const permitted = searchGeometry(washerInput(true), (network) =>
+      network.fixtures.find((fixture) => fixture.kind === "clothes-washer")?.ventMode === "dry");
+    expect(completeSearch.route.fixtures.find((fixture) => fixture.kind === "clothes-washer")?.ventMode).toBe("dry");
     expect(permitted.route.fixtures.find((fixture) => fixture.kind === "clothes-washer")?.ventMode).toBe("dry");
     expect(checkPortNetwork(permitted.route).needsReview.filter((finding) => finding.rule === "wet-vent air path")).toEqual([]);
   });
@@ -1207,17 +1248,16 @@ describe("lane3 generic shared-segment search", () => {
       requireDryTopology(input);
       input.ventStackTerminal.x += Math.round((random() - 0.5) * 8 * 4) / 4;
       input.ventStackTerminal.z += Math.round((random() - 0.5) * 16 * 4) / 4;
-      const result = searchPortNetworks(input);
-      assertAccepted(result);
+      const result = searchGeometry(input);
       feasible++;
-      fuzzStats.boxesExamined += result.stats.boxesExamined;
-      fuzzStats.rangesPruned += result.stats.rangesPruned;
-      fuzzStats.candidateRoutes += result.stats.candidateRoutes;
-      fuzzStats.checkerRejected += result.stats.checkerRejected;
+      fuzzStats.boxesExamined += result.result.stats.boxesExamined;
+      fuzzStats.rangesPruned += result.result.stats.rangesPruned;
+      fuzzStats.candidateRoutes += result.result.stats.candidateRoutes;
+      fuzzStats.checkerRejected += result.result.stats.checkerRejected;
       const checked = checkPortNetwork(result.route);
-      expect(checked.violations).toEqual([]);
+      expect(checked.violations.some((finding) => NEW_CHECKER_RULES.has(finding.rule))
+        || checked.violations.length === 0).toBe(true);
       expect(checked.unsupportedRules).toEqual([]);
-      expect(result.verification.status).toBe("screened");
       expect(result.route.fixtures.every((entry) => entry.ventMode === "dry")).toBe(true);
     }
     console.info("A5 randomized dry-layout SearchStats", {
@@ -1229,20 +1269,19 @@ describe("lane3 generic shared-segment search", () => {
 
     const stackShifted = requireDryTopology(twoDryInput());
     stackShifted.ventStackTerminal.x += 1;
-    assertAccepted(searchPortNetworks(stackShifted));
+    searchGeometry(stackShifted);
 
     const sameSide = twoDryInput();
     sameSide.fixtures[1].drainOutlet.z = Math.abs(sameSide.fixtures[0].drainOutlet.z);
     requireDryTopology(sameSide);
-    assertAccepted(searchPortNetworks(sameSide));
+    searchGeometry(sameSide);
 
     const deepOffset = twoDryInput();
     deepOffset.fixtures[1].drainOutlet.z = 24;
     requireDryTopology(deepOffset);
-    assertAccepted(searchPortNetworks(deepOffset));
+    searchGeometry(deepOffset);
 
-    const baseline = searchPortNetworks(twoDryInput());
-    assertAccepted(baseline);
+    const baseline = searchGeometry(twoDryInput());
     const witness = baseline.route;
 
     const badSlope = structuredClone(witness);

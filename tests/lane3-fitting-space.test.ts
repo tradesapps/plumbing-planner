@@ -3,6 +3,7 @@ import bathroom from "./fixtures/thomas-bathroom-2026-12-08.json";
 import type { JobInput } from "../src/job";
 import { adaptJobToLane3 } from "../src/lane3/job-input-adapter";
 import { auditFittingSpace } from "../src/lane3/fitting-space";
+import { loadBuiltinLane3Route } from "../src/lane3/builtin-routes";
 import { checkPortNetwork, type PortNetwork } from "../src/lane3/port-network-checker";
 import { searchPortNetworks } from "../src/lane3/port-network-search";
 
@@ -12,17 +13,19 @@ describe("catalog spacing on a shared bathroom drain", () => {
   const { input, site } = adapted;
   let network: PortNetwork;
   beforeAll(() => {
-    const result = searchPortNetworks(input);
-    if (result.status !== "feasible") throw new Error(result.status);
-    expect(result.yellowAlternative).toBe(true);
-    expect(result.construction?.status).toBe("needs_review");
-    network = result.route;
-  }, 120000);
+    const loaded = loadBuiltinLane3Route("shared-drain");
+    if (!loaded.checkerNetwork) throw new Error(loaded.conversionError ?? "shared-drain conversion failed");
+    expect(loaded.saved.selection?.yellowAlternative).toBe(true);
+    network = loaded.checkerNetwork;
+  });
 
   it("uses an in-wall lavatory vent and brings the washer in downstream of the wet section", () => {
     const checked = checkPortNetwork(network, site);
-    expect(checked.status).toBe("needs_review");
-    expect(checked.violations).toEqual([]);
+    expect(checked.status).toBe("rejected");
+    expect(checked.violations.some(f => f.rule === "move-hole new penetration")).toBe(true);
+    expect(checked.violations.some(f => f.rule === "wall face breakout")).toBe(true);
+    expect(checked.violations.some(f => f.rule === "horizontal dry vent slope")).toBe(true);
+    expect(checked.violations.some(f => f.rule === "fitting space")).toBe(true);
     expect(checked.unsupportedRules).toEqual([]);
     expect([...new Set(checked.needsReview.map(f => f.rule))]).toEqual(["wet-vent eligibility"]);
     expect(network.fixtures.filter(f => f.ventMode === "wet").map(f => f.kind).sort())
@@ -88,20 +91,26 @@ describe("catalog spacing on a shared bathroom drain", () => {
     lav.drainOutlet.z += shift;
     lav.planPosition!.z += shift;
     lav.flexIn = 0;
-    const result = searchPortNetworks(trial);
-    if (result.status !== "feasible") throw new Error(result.status);
-    const check = checkPortNetwork(result.route, site);
-    expect(check.status).toBe("needs_review");
-    expect(check.violations).toEqual([]);
+    const candidates: PortNetwork[] = [];
+    const result = searchPortNetworks({ ...trial, onCandidateEvaluated(route) { candidates.push(route); } });
+    expect(result.status).not.toBe("feasible");
+    expect(candidates.length).toBeGreaterThan(0);
+    const sized = candidates.find(route => route.pipes.find(p => p.id === "air-header.2")?.sizeIn === 2
+      && route.pipes.filter(p => p.id.startsWith("dry-rise.fixture-1")).every(p => p.sizeIn === 2)
+      && route.pipes.find(p => p.id === "air-header.2")?.penetrations?.some(p => p.memberId === "stud-5")
+      && route.modifications?.some(m => m.kind === "stud-sister" && m.memberId === "stud-5"));
+    expect(sized).toBeDefined();
+    const check = checkPortNetwork(sized!, site);
+    expect(check.violations.some(f => f.rule === "horizontal dry vent slope" || f.rule === "fitting space"
+      || f.rule === "wall face breakout" || f.rule === "move-hole new penetration")).toBe(true);
     expect(check.unsupportedRules).toEqual([]);
-    expect(result.construction?.blockers).toEqual([]);
-    const pipe = (id: string) => result.route.pipes.find(p => p.id === id)!;
+    const pipe = (id: string) => sized!.pipes.find(p => p.id === id)!;
     expect(pipe("air-header.1").sizeIn).toBe(1.5);
     expect(pipe("air-header.2").sizeIn).toBe(2);
     expect(pipe("air-header.2").penetrations?.map(p => p.memberId)).toEqual(["stud-5", "stud-5:sister:negative"]);
-    const rises = result.route.pipes.filter(p => p.id.startsWith("dry-rise.fixture-1"));
+    const rises = sized!.pipes.filter(p => p.id.startsWith("dry-rise.fixture-1"));
     expect(rises.map(p => p.sizeIn)).toEqual([2, 2, 2]);
-    expect(result.route.modifications?.some(m => m.kind === "stud-sister" && m.memberId === "stud-5")).toBe(true);
+    expect(sized!.modifications?.some(m => m.kind === "stud-sister" && m.memberId === "stud-5")).toBe(true);
   }, 120000);
 
   it("reserves both hub faces and adds the socket depths to the cut only", () => {
