@@ -180,7 +180,7 @@ export function inspectLane3Route(job: JobInput, loaded: LoadedLane3Route): Lane
     };
   }
   try {
-    const check = checkPortNetwork(network, site);
+    const check = checkPortNetwork(network, site, adapted.project.material);
     const fittingSpace = auditFittingSpace(network, site, adapted.project.material);
     return {
       jobReady: true,
