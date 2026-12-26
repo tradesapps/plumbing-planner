@@ -1,0 +1,110 @@
+{
+  "fixtures": [
+    {
+      "id": "shower",
+      "kind": "shower",
+      "drainOutlet": {
+        "x": 14,
+        "y": 0,
+        "z": 14
+      },
+      "floodRimElevationIn": 6,
+      "sizeIn": 2,
+      "outlet": "floor"
+    }
+  ],
+  "mainDrainStart": {
+    "x": 0,
+    "y": -5,
+    "z": 30
+  },
+  "mainDrainTerminal": {
+    "point": {
+      "x": 42,
+      "y": -5.875,
+      "z": 30
+    },
+    "sizeIn": 3
+  },
+  "ventStackTerminal": {
+    "x": 22,
+    "y": 72,
+    "z": 22
+  },
+  "material": "ABS",
+  "site": {
+    "members": [
+      {
+        "id": "deck",
+        "kind": "subfloor",
+        "label": "deck",
+        "box": {
+          "min": {
+            "x": 0,
+            "y": -0.75,
+            "z": 0
+          },
+          "max": {
+            "x": 54,
+            "y": 0,
+            "z": 60
+          }
+        },
+        "depthIn": 0.75,
+        "thicknessIn": 0.75,
+        "bearing": false,
+        "engineered": false
+      }
+    ],
+    "openings": [
+      {
+        "id": "hole-deck-drop",
+        "memberId": "deck",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 14,
+          "y": -0.375,
+          "z": 14
+        },
+        "axis": "y",
+        "diameterIn": 2.5,
+        "status": "existing"
+      },
+      {
+        "id": "hole-deck-rise",
+        "memberId": "deck",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 22,
+          "y": -0.375,
+          "z": 22
+        },
+        "axis": "y",
+        "diameterIn": 2,
+        "status": "existing"
+      }
+    ],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "minHoleClearanceAbovePlateIn": 2
+    },
+    "washerBoxes": [],
+    "fixtureOutlets": {
+      "shower": "floor"
+    },
+    "fixtureOutletPoints": {
+      "shower": {
+        "x": 14,
+        "y": 0,
+        "z": 14
+      }
+    },
+    "pipeClearanceIn": 0.25,
+    "holeClearanceIn": 0.125
+  }
+}

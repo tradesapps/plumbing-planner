@@ -1,0 +1,489 @@
+{
+  "title": "lav-pvc / returned-25 (PVC)",
+  "coordinateNotes": [
+    "World inches. Select PVC on the active job."
+  ],
+  "network": {
+    "selection": {
+      "searchTier": 0,
+      "stationSweepScope": "local",
+      "stationSweepStatus": "budget_exhausted",
+      "optimizationComplete": false
+    },
+    "ports": [
+      {
+        "id": "wye.lav.run-in",
+        "componentId": "wye.lav",
+        "role": "run-in",
+        "point": {
+          "x": 30,
+          "y": 11.375,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.020828813681835666,
+          "z": 0
+        }
+      },
+      {
+        "id": "wye.lav.run-out",
+        "componentId": "wye.lav",
+        "role": "run-out",
+        "point": {
+          "x": 30,
+          "y": 11.375,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835666,
+          "z": 0
+        }
+      },
+      {
+        "id": "wye.lav.branch",
+        "componentId": "wye.lav",
+        "role": "branch-in",
+        "point": {
+          "x": 30,
+          "y": 11.375,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": 0.020828813681835673,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "lav.outlet",
+        "componentId": "lav",
+        "role": "drain",
+        "point": {
+          "x": 10,
+          "y": 11.96425565098879,
+          "z": 10
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": -0.020828813681835673,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "takeoff.lav.drain-in",
+        "componentId": "takeoff.lav",
+        "role": "drain-in",
+        "point": {
+          "x": 20,
+          "y": 11.669627825494395,
+          "z": 20
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": 0.020828813681835673,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "takeoff.lav.drain-out",
+        "componentId": "takeoff.lav",
+        "role": "drain-out",
+        "point": {
+          "x": 20,
+          "y": 11.669627825494395,
+          "z": 20
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": -0.020828813681835673,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "takeoff.lav.vent",
+        "componentId": "takeoff.lav",
+        "role": "vent",
+        "point": {
+          "x": 20,
+          "y": 11.794627825494395,
+          "z": 20
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "arm.lav.upstream.from",
+        "componentId": "arm.lav.upstream",
+        "role": "from",
+        "point": {
+          "x": 10,
+          "y": 11.96425565098879,
+          "z": 10
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": 0.020828813681835673,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "arm.lav.upstream.to",
+        "componentId": "arm.lav.upstream",
+        "role": "to",
+        "point": {
+          "x": 20,
+          "y": 11.669627825494395,
+          "z": 20
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": -0.020828813681835673,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "arm.lav.downstream.from",
+        "componentId": "arm.lav.downstream",
+        "role": "from",
+        "point": {
+          "x": 20,
+          "y": 11.669627825494395,
+          "z": 20
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": 0.020828813681835673,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "arm.lav.downstream.to",
+        "componentId": "arm.lav.downstream",
+        "role": "to",
+        "point": {
+          "x": 30,
+          "y": 11.375,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": -0.020828813681835673,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "main.source",
+        "componentId": "main-source",
+        "role": "drain",
+        "point": {
+          "x": 0,
+          "y": 12,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835666,
+          "z": 0
+        }
+      },
+      {
+        "id": "main.upstream.from",
+        "componentId": "main.upstream",
+        "role": "from",
+        "point": {
+          "x": 0,
+          "y": 12,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.020828813681835666,
+          "z": 0
+        }
+      },
+      {
+        "id": "main.upstream.to",
+        "componentId": "main.upstream",
+        "role": "to",
+        "point": {
+          "x": 30,
+          "y": 11.375,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835666,
+          "z": 0
+        }
+      },
+      {
+        "id": "main.lav.downstream.from",
+        "componentId": "main.lav.downstream",
+        "role": "from",
+        "point": {
+          "x": 30,
+          "y": 11.375,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.02082881368183567,
+          "z": 0
+        }
+      },
+      {
+        "id": "main.lav.downstream.to",
+        "componentId": "main.lav.downstream",
+        "role": "to",
+        "point": {
+          "x": 48,
+          "y": 11,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.02082881368183567,
+          "z": 0
+        }
+      },
+      {
+        "id": "main.terminal",
+        "componentId": "main-terminal",
+        "role": "drain",
+        "point": {
+          "x": 48,
+          "y": 11,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.02082881368183567,
+          "z": 0
+        }
+      },
+      {
+        "id": "dry-vent.lav.from",
+        "componentId": "dry-vent.lav",
+        "role": "from",
+        "point": {
+          "x": 20,
+          "y": 11.794627825494395,
+          "z": 20
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "dry-vent.lav.to",
+        "componentId": "dry-vent.lav",
+        "role": "to",
+        "point": {
+          "x": 20,
+          "y": 72,
+          "z": 20
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack.terminal",
+        "componentId": "stack-terminal",
+        "role": "air",
+        "point": {
+          "x": 20,
+          "y": 72,
+          "z": 20
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    ],
+    "pipes": [
+      {
+        "id": "arm.lav.upstream",
+        "fromPortId": "arm.lav.upstream.from",
+        "toPortId": "arm.lav.upstream.to",
+        "sizeIn": 2,
+        "service": "drain",
+        "drainFlow": [
+          "arm.lav.upstream.from",
+          "arm.lav.upstream.to"
+        ]
+      },
+      {
+        "id": "arm.lav.downstream",
+        "fromPortId": "arm.lav.downstream.from",
+        "toPortId": "arm.lav.downstream.to",
+        "sizeIn": 2,
+        "service": "drain",
+        "drainFlow": [
+          "arm.lav.downstream.from",
+          "arm.lav.downstream.to"
+        ]
+      },
+      {
+        "id": "main.upstream",
+        "fromPortId": "main.upstream.from",
+        "toPortId": "main.upstream.to",
+        "sizeIn": 3,
+        "service": "drain",
+        "drainFlow": [
+          "main.upstream.from",
+          "main.upstream.to"
+        ]
+      },
+      {
+        "id": "main.lav.downstream",
+        "fromPortId": "main.lav.downstream.from",
+        "toPortId": "main.lav.downstream.to",
+        "sizeIn": 3,
+        "service": "drain",
+        "drainFlow": [
+          "main.lav.downstream.from",
+          "main.lav.downstream.to"
+        ]
+      },
+      {
+        "id": "dry-vent.lav",
+        "fromPortId": "dry-vent.lav.from",
+        "toPortId": "dry-vent.lav.to",
+        "sizeIn": 1.5,
+        "service": "dry-vent"
+      }
+    ],
+    "fittings": [
+      {
+        "id": "wye.lav",
+        "type": "wye",
+        "ports": [
+          {
+            "portId": "wye.lav.run-in",
+            "role": "run-in"
+          },
+          {
+            "portId": "wye.lav.run-out",
+            "role": "run-out"
+          },
+          {
+            "portId": "wye.lav.branch",
+            "role": "branch-in"
+          }
+        ]
+      },
+      {
+        "id": "takeoff.lav",
+        "type": "vent-takeoff",
+        "ports": [
+          {
+            "portId": "takeoff.lav.drain-in",
+            "role": "drain-in"
+          },
+          {
+            "portId": "takeoff.lav.drain-out",
+            "role": "drain-out"
+          },
+          {
+            "portId": "takeoff.lav.vent",
+            "role": "vent"
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "aPortId": "lav.outlet",
+        "bPortId": "arm.lav.upstream.from"
+      },
+      {
+        "aPortId": "takeoff.lav.drain-out",
+        "bPortId": "arm.lav.downstream.from"
+      },
+      {
+        "aPortId": "arm.lav.upstream.to",
+        "bPortId": "takeoff.lav.drain-in"
+      },
+      {
+        "aPortId": "arm.lav.downstream.to",
+        "bPortId": "wye.lav.branch"
+      },
+      {
+        "aPortId": "main.source",
+        "bPortId": "main.upstream.from"
+      },
+      {
+        "aPortId": "main.upstream.to",
+        "bPortId": "wye.lav.run-in"
+      },
+      {
+        "aPortId": "wye.lav.run-out",
+        "bPortId": "main.lav.downstream.from"
+      },
+      {
+        "aPortId": "main.lav.downstream.to",
+        "bPortId": "main.terminal"
+      },
+      {
+        "aPortId": "takeoff.lav.vent",
+        "bPortId": "dry-vent.lav.from"
+      },
+      {
+        "aPortId": "dry-vent.lav.to",
+        "bPortId": "stack.terminal"
+      }
+    ],
+    "fixtures": [
+      {
+        "id": "lav",
+        "type": "lavatory",
+        "kind": "lavatory",
+        "drainPortId": "lav.outlet",
+        "airPortId": "takeoff.lav.vent",
+        "ventMode": "dry",
+        "floodRimElevationIn": 32
+      }
+    ],
+    "terminals": {
+      "drainPortId": "main.terminal",
+      "airPortId": "stack.terminal",
+      "upstreamDrainPortId": "main.source"
+    }
+  },
+  "siteOverride": {
+    "members": [],
+    "openings": [],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "minHoleClearanceAbovePlateIn": 2
+    },
+    "washerBoxes": [],
+    "fixtureOutlets": {
+      "lav": "wall"
+    },
+    "fixtureOutletPoints": {
+      "lav": {
+        "x": 10,
+        "y": 11.96425565098879,
+        "z": 10
+      }
+    },
+    "pipeClearanceIn": 0.25,
+    "holeClearanceIn": 0.125
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "status": "needs_review",
+  "violations": [],
+  "warnings": [],
+  "needsReview": [
+    {
+      "rule": "wet-vent eligibility",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+      "objectId": "branch",
+      "severity": "needs_review"
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+      "objectId": "main.1",
+      "severity": "needs_review"
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+      "objectId": "main.tail",
+      "severity": "needs_review"
+    },
+    {
+      "rule": "wet-vent eligibility",
+      "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.",
+      "objectId": "lav-1",
+      "severity": "needs_review"
+    }
+  ],
+  "unsupportedRules": []
+}

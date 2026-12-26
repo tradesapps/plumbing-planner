@@ -1,0 +1,202 @@
+[
+  {
+    "name": "lav-pvc",
+    "maxBoxes": 25,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 596,
+    "checked": 73,
+    "violationFrequency": {
+      "horizontal dry vent slope": 69,
+      "fitting space": 42,
+      "trap arm length": 24,
+      "wye branch angle": 22
+    },
+    "boxes": 25,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        25
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-pvc/returned-25.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-pvc",
+    "maxBoxes": 3000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 992,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 88,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-pvc/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-pvc",
+    "maxBoxes": 12000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 1342,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 88,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-pvc/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-pvc",
+    "maxBoxes": 100000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 529,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 88,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-pvc/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-pvc",
+    "maxBoxes": 400000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 40000,
+    "runtimeMs": 560,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 88,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-pvc/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  }
+]

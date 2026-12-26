@@ -3805,7 +3805,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
   const chaseChecks = new WeakMap<PortNetwork, ReturnType<typeof checkPortNetwork>>();
   const yellowRoutes = new WeakSet<PortNetwork>();
   const verify = (network: PortNetwork) => {
-      const checked = chaseChecks.get(network) ?? checkPortNetwork(network, input.site);
+      const checked = chaseChecks.get(network) ?? checkPortNetwork(network, input.site, input.material);
       const context = { tier: activeTier, stage: activeStage,
         candidateFamily: candidateFamilies.get(network) ?? "unclassified" };
       input.onCandidateEvaluated?.(network, checked, context);
@@ -3983,7 +3983,7 @@ function searchPortNetworksFixed(input: PortNetworkSearchInput): PortNetworkSear
                 // Opening proposals cannot separate overlapping pipes or fittings.
                 // Count that rejected geometry once and avoid multiplying it by
                 // every bore choice. Framing-only problems still get proposals.
-                const checked = checkPortNetwork(chase, input.site);
+                const checked = checkPortNetwork(chase, input.site, input.material);
                 chaseChecks.set(chase, checked);
                 if (checked.violations.some((v) => v.rule === "pipe clearance" || v.rule === "fitting clearance")) {
                   return [chase];

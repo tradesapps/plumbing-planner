@@ -1,0 +1,22 @@
+{
+  "status": "needs_review",
+  "violations": [],
+  "warnings": [
+    {
+      "rule": "physical modification",
+      "message": "bracketed-enlarge-hole is included at cost 106.",
+      "objectId": "large",
+      "measured": 106,
+      "severity": "warning"
+    }
+  ],
+  "needsReview": [
+    {
+      "rule": "yellow metal-bracket hole",
+      "message": "This enlarged joist opening exceeds depth/3 and requires a designed metal reinforcement bracket.",
+      "objectId": "large",
+      "severity": "needs_review"
+    }
+  ],
+  "unsupportedRules": []
+}
