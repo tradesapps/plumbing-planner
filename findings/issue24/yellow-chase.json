@@ -1,0 +1,3888 @@
+{
+  "title": "Issue 24 • hand-built yellow chase trial • rejected",
+  "coordinateNotes": [
+    "Measured site with only allowBumpOut enabled. The original stack center is fixed at z=0.",
+    "Fitting centers and openings are proposed, in world inches. The lavatory uses its 3-inch allowance.",
+    "The WC trap-arm fall fails. This trial is not for construction."
+  ],
+  "network": {
+    "terminals": {
+      "drainPortId": "main.terminal",
+      "upstreamDrainPortId": "main.source",
+      "airPortId": "stack.terminal"
+    },
+    "ports": [
+      {
+        "id": "wc-main.run-in",
+        "componentId": "wc-main",
+        "role": "run-in",
+        "point": {
+          "x": 54,
+          "y": -6.145833333333333,
+          "z": 79
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.020828813681835624,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "wc-main.run-out",
+        "componentId": "wc-main",
+        "role": "run-out",
+        "point": {
+          "x": 54,
+          "y": -6.145833333333333,
+          "z": 79
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.020828813681835704,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "wc-main.branch-in",
+        "componentId": "wc-main",
+        "role": "branch-in",
+        "point": {
+          "x": 54,
+          "y": -6.145833333333333,
+          "z": 79
+        },
+        "axis": {
+          "x": -0.7069533791278627,
+          "y": 0.02082881368183567,
+          "z": -0.7069533791278627
+        }
+      },
+      {
+        "id": "washer-main.run-in",
+        "componentId": "washer-main",
+        "role": "run-in",
+        "point": {
+          "x": 54,
+          "y": -6.3125,
+          "z": 87
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.020828813681835704,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "washer-main.run-out",
+        "componentId": "washer-main",
+        "role": "run-out",
+        "point": {
+          "x": 54,
+          "y": -6.3125,
+          "z": 87
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183567,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "washer-main.branch-in",
+        "componentId": "washer-main",
+        "role": "branch-in",
+        "point": {
+          "x": 54,
+          "y": -6.3125,
+          "z": 87
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": 0.020828813681835683,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "main.source",
+        "componentId": "main-source",
+        "role": "drain",
+        "point": {
+          "x": 54,
+          "y": -6,
+          "z": 72
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.020828813681835624,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "main.upstream.from",
+        "componentId": "main.upstream",
+        "role": "from",
+        "point": {
+          "x": 54,
+          "y": -6,
+          "z": 72
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.020828813681835624,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "main.upstream.to",
+        "componentId": "main.upstream",
+        "role": "to",
+        "point": {
+          "x": 54,
+          "y": -6.145833333333333,
+          "z": 79
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.020828813681835624,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "main.between.from",
+        "componentId": "main.between",
+        "role": "from",
+        "point": {
+          "x": 54,
+          "y": -6.145833333333333,
+          "z": 79
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.020828813681835704,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "main.between.to",
+        "componentId": "main.between",
+        "role": "to",
+        "point": {
+          "x": 54,
+          "y": -6.3125,
+          "z": 87
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.020828813681835704,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "main.terminal",
+        "componentId": "main-terminal",
+        "role": "drain",
+        "point": {
+          "x": 54,
+          "y": -9,
+          "z": 216
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183567,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "main.downstream.from",
+        "componentId": "main.downstream",
+        "role": "from",
+        "point": {
+          "x": 54,
+          "y": -6.3125,
+          "z": 87
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183567,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "main.downstream.to",
+        "componentId": "main.downstream",
+        "role": "to",
+        "point": {
+          "x": 54,
+          "y": -9,
+          "z": 216
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183567,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "wc-wet.run-in",
+        "componentId": "wc-wet",
+        "role": "run-in",
+        "point": {
+          "x": 49,
+          "y": -5.180811087252803,
+          "z": 34.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.020828813681835624,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "wc-wet.run-out",
+        "componentId": "wc-wet",
+        "role": "run-out",
+        "point": {
+          "x": 49,
+          "y": -5.180811087252803,
+          "z": 34.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183566,
+          "z": 0.999783056728112
+        }
+      },
+      {
+        "id": "wc-wet.branch-in",
+        "componentId": "wc-wet",
+        "role": "branch-in",
+        "point": {
+          "x": 49,
+          "y": -5.180811087252803,
+          "z": 34.75
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": 0.020828813681835617,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "wc-return.in",
+        "componentId": "wc-return",
+        "role": "in",
+        "point": {
+          "x": 49,
+          "y": -5.998519420586136,
+          "z": 74
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183566,
+          "z": -0.999783056728112
+        }
+      },
+      {
+        "id": "wc-return.out",
+        "componentId": "wc-return",
+        "role": "out",
+        "point": {
+          "x": 49,
+          "y": -5.998519420586136,
+          "z": 74
+        },
+        "axis": {
+          "x": 0.7069533791278627,
+          "y": -0.02082881368183567,
+          "z": 0.7069533791278627
+        }
+      },
+      {
+        "id": "wc-collector.from",
+        "componentId": "wc-collector",
+        "role": "from",
+        "point": {
+          "x": 49,
+          "y": -5.180811087252803,
+          "z": 34.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183566,
+          "z": -0.999783056728112
+        }
+      },
+      {
+        "id": "wc-collector.to",
+        "componentId": "wc-collector",
+        "role": "to",
+        "point": {
+          "x": 49,
+          "y": -5.998519420586136,
+          "z": 74
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183566,
+          "z": 0.999783056728112
+        }
+      },
+      {
+        "id": "wc-approach.from",
+        "componentId": "wc-approach",
+        "role": "from",
+        "point": {
+          "x": 49,
+          "y": -5.998519420586136,
+          "z": 74
+        },
+        "axis": {
+          "x": -0.7069533791278627,
+          "y": 0.02082881368183567,
+          "z": -0.7069533791278627
+        }
+      },
+      {
+        "id": "wc-approach.to",
+        "componentId": "wc-approach",
+        "role": "to",
+        "point": {
+          "x": 54,
+          "y": -6.145833333333333,
+          "z": 79
+        },
+        "axis": {
+          "x": 0.7069533791278627,
+          "y": -0.02082881368183567,
+          "z": 0.7069533791278627
+        }
+      },
+      {
+        "id": "closet-bend.in",
+        "componentId": "closet-bend",
+        "role": "in",
+        "point": {
+          "x": 54,
+          "y": -4.769466048984088,
+          "z": 16
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "closet-bend.out",
+        "componentId": "closet-bend",
+        "role": "out",
+        "point": {
+          "x": 54,
+          "y": -4.769466048984088,
+          "z": 16
+        },
+        "axis": {
+          "x": -0.38260041176917525,
+          "y": -0.020828813681835687,
+          "z": 0.9236791030626736
+        }
+      },
+      {
+        "id": "wc-offset.in",
+        "componentId": "wc-offset",
+        "role": "in",
+        "point": {
+          "x": 49,
+          "y": -5.041666666666667,
+          "z": 28.071067811865476
+        },
+        "axis": {
+          "x": 0.38260041176917525,
+          "y": 0.020828813681835687,
+          "z": -0.9236791030626736
+        }
+      },
+      {
+        "id": "wc-offset.out",
+        "componentId": "wc-offset",
+        "role": "out",
+        "point": {
+          "x": 49,
+          "y": -5.041666666666667,
+          "z": 28.071067811865476
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.020828813681835624,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "fixture-2.outlet",
+        "componentId": "fixture-2",
+        "role": "drain",
+        "point": {
+          "x": 54,
+          "y": 0,
+          "z": 16
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "drop.fixture-2.from",
+        "componentId": "drop.fixture-2",
+        "role": "from",
+        "point": {
+          "x": 54,
+          "y": 0,
+          "z": 16
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "drop.fixture-2.to",
+        "componentId": "drop.fixture-2",
+        "role": "to",
+        "point": {
+          "x": 54,
+          "y": -4.769466048984088,
+          "z": 16
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "wc-arm-1.from",
+        "componentId": "wc-arm-1",
+        "role": "from",
+        "point": {
+          "x": 54,
+          "y": -4.769466048984088,
+          "z": 16
+        },
+        "axis": {
+          "x": 0.38260041176917525,
+          "y": 0.020828813681835687,
+          "z": -0.9236791030626736
+        }
+      },
+      {
+        "id": "wc-arm-1.to",
+        "componentId": "wc-arm-1",
+        "role": "to",
+        "point": {
+          "x": 49,
+          "y": -5.041666666666667,
+          "z": 28.071067811865476
+        },
+        "axis": {
+          "x": -0.38260041176917525,
+          "y": -0.020828813681835687,
+          "z": 0.9236791030626736
+        }
+      },
+      {
+        "id": "wc-arm-2.from",
+        "componentId": "wc-arm-2",
+        "role": "from",
+        "point": {
+          "x": 49,
+          "y": -5.041666666666667,
+          "z": 28.071067811865476
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.020828813681835624,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "wc-arm-2.to",
+        "componentId": "wc-arm-2",
+        "role": "to",
+        "point": {
+          "x": 49,
+          "y": -5.180811087252803,
+          "z": 34.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.020828813681835624,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "shared-bend.in",
+        "componentId": "shared-bend",
+        "role": "in",
+        "point": {
+          "x": 53.75,
+          "y": -5.040862870142965,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": 0.020828813681835687,
+          "z": 0
+        }
+      },
+      {
+        "id": "shared-bend.out",
+        "componentId": "shared-bend",
+        "role": "out",
+        "point": {
+          "x": 53.75,
+          "y": -5.040862870142965,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": -0.020828813681835617,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "lav-wet.run-in",
+        "componentId": "lav-wet",
+        "role": "run-in",
+        "point": {
+          "x": 68.5,
+          "y": -4.7335712034762985,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": 0.020828813681835676,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-wet.run-out",
+        "componentId": "lav-wet",
+        "role": "run-out",
+        "point": {
+          "x": 68.5,
+          "y": -4.7335712034762985,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": -0.020828813681835687,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-wet.branch-in",
+        "componentId": "lav-wet",
+        "role": "branch-in",
+        "point": {
+          "x": 68.5,
+          "y": -4.7335712034762985,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": 0.02082881368183564,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "shared-return.from",
+        "componentId": "shared-return",
+        "role": "from",
+        "point": {
+          "x": 53.75,
+          "y": -5.040862870142965,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": 0.020828813681835617,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "shared-return.to",
+        "componentId": "shared-return",
+        "role": "to",
+        "point": {
+          "x": 49,
+          "y": -5.180811087252803,
+          "z": 34.75
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": -0.020828813681835617,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "shared-crossing.from",
+        "componentId": "shared-crossing",
+        "role": "from",
+        "point": {
+          "x": 68.5,
+          "y": -4.7335712034762985,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": 0.020828813681835687,
+          "z": 0
+        }
+      },
+      {
+        "id": "shared-crossing.to",
+        "componentId": "shared-crossing",
+        "role": "to",
+        "point": {
+          "x": 53.75,
+          "y": -5.040862870142965,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": -0.020828813681835687,
+          "z": 0
+        }
+      },
+      {
+        "id": "shower-trap.in",
+        "componentId": "shower-trap",
+        "role": "in",
+        "point": {
+          "x": 96,
+          "y": -4.1606545368096315,
+          "z": 30
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "shower-trap.out",
+        "componentId": "shower-trap",
+        "role": "out",
+        "point": {
+          "x": 96,
+          "y": -4.1606545368096315,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": -0.020828813681835676,
+          "z": 0
+        }
+      },
+      {
+        "id": "fixture-4.outlet",
+        "componentId": "fixture-4",
+        "role": "drain",
+        "point": {
+          "x": 96,
+          "y": 0,
+          "z": 30
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "drop.fixture-4.from",
+        "componentId": "drop.fixture-4",
+        "role": "from",
+        "point": {
+          "x": 96,
+          "y": 0,
+          "z": 30
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "drop.fixture-4.to",
+        "componentId": "drop.fixture-4",
+        "role": "to",
+        "point": {
+          "x": 96,
+          "y": -4.1606545368096315,
+          "z": 30
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "shower-arm.from",
+        "componentId": "shower-arm",
+        "role": "from",
+        "point": {
+          "x": 96,
+          "y": -4.1606545368096315,
+          "z": 30
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": 0.020828813681835676,
+          "z": 0
+        }
+      },
+      {
+        "id": "shower-arm.to",
+        "componentId": "shower-arm",
+        "role": "to",
+        "point": {
+          "x": 68.5,
+          "y": -4.7335712034762985,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": -0.020828813681835676,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-tee.run-in",
+        "componentId": "stack-tee",
+        "role": "run-in",
+        "point": {
+          "x": 52,
+          "y": 50,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": -0.020828813681835562,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-tee.run-out",
+        "componentId": "stack-tee",
+        "role": "run-out",
+        "point": {
+          "x": 52,
+          "y": 50,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835815,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-tee.branch-in",
+        "componentId": "stack-tee",
+        "role": "branch-in",
+        "point": {
+          "x": 52,
+          "y": 50,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-tee.drain-in",
+        "componentId": "lav-tee",
+        "role": "drain-in",
+        "point": {
+          "x": 68,
+          "y": 23.854166666666668,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.0208288136818355,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-tee.drain-out",
+        "componentId": "lav-tee",
+        "role": "drain-out",
+        "point": {
+          "x": 68,
+          "y": 23.854166666666668,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": -0.020828813681836165,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-tee.vent",
+        "componentId": "lav-tee",
+        "role": "vent",
+        "point": {
+          "x": 68,
+          "y": 23.979166666666668,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "fixture-1.outlet",
+        "componentId": "fixture-1",
+        "role": "drain",
+        "point": {
+          "x": 61,
+          "y": 24,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.0208288136818355,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-top.in",
+        "componentId": "lav-top",
+        "role": "in",
+        "point": {
+          "x": 72.75,
+          "y": 23.755208333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": 0.020828813681836165,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-top.out",
+        "componentId": "lav-top",
+        "role": "out",
+        "point": {
+          "x": 72.75,
+          "y": 23.755208333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-arm.from",
+        "componentId": "lav-arm",
+        "role": "from",
+        "point": {
+          "x": 61,
+          "y": 24,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.0208288136818355,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-arm.to",
+        "componentId": "lav-arm",
+        "role": "to",
+        "point": {
+          "x": 68,
+          "y": 23.854166666666668,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.0208288136818355,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-run.from",
+        "componentId": "lav-run",
+        "role": "from",
+        "point": {
+          "x": 68,
+          "y": 23.854166666666668,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": 0.020828813681836165,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-run.to",
+        "componentId": "lav-run",
+        "role": "to",
+        "point": {
+          "x": 72.75,
+          "y": 23.755208333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": -0.020828813681836165,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-base.in",
+        "componentId": "lav-base",
+        "role": "in",
+        "point": {
+          "x": 72.75,
+          "y": -4.108354377641181,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-base.out",
+        "componentId": "lav-base",
+        "role": "out",
+        "point": {
+          "x": 72.75,
+          "y": -4.108354377641181,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183567,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "lav-bend.in",
+        "componentId": "lav-bend",
+        "role": "in",
+        "point": {
+          "x": 72.75,
+          "y": -4.608354377641181,
+          "z": 25.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183567,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "lav-bend.out",
+        "componentId": "lav-bend",
+        "role": "out",
+        "point": {
+          "x": 72.75,
+          "y": -4.608354377641181,
+          "z": 25.75
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": -0.02082881368183564,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "drop.fixture-1.from",
+        "componentId": "drop.fixture-1",
+        "role": "from",
+        "point": {
+          "x": 72.75,
+          "y": 23.755208333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "drop.fixture-1.to",
+        "componentId": "drop.fixture-1",
+        "role": "to",
+        "point": {
+          "x": 72.75,
+          "y": -4.108354377641181,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-underfloor.from",
+        "componentId": "lav-underfloor",
+        "role": "from",
+        "point": {
+          "x": 72.75,
+          "y": -4.108354377641181,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183567,
+          "z": -0.9997830567281121
+        }
+      },
+      {
+        "id": "lav-underfloor.to",
+        "componentId": "lav-underfloor",
+        "role": "to",
+        "point": {
+          "x": 72.75,
+          "y": -4.608354377641181,
+          "z": 25.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183567,
+          "z": 0.9997830567281121
+        }
+      },
+      {
+        "id": "lav-return.from",
+        "componentId": "lav-return",
+        "role": "from",
+        "point": {
+          "x": 72.75,
+          "y": -4.608354377641181,
+          "z": 25.75
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": 0.02082881368183564,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "lav-return.to",
+        "componentId": "lav-return",
+        "role": "to",
+        "point": {
+          "x": 68.5,
+          "y": -4.7335712034762985,
+          "z": 30
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": -0.02082881368183564,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "lav-header-bend.in",
+        "componentId": "lav-header-bend",
+        "role": "in",
+        "point": {
+          "x": 68,
+          "y": 49.666666666666664,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-header-bend.out",
+        "componentId": "lav-header-bend",
+        "role": "out",
+        "point": {
+          "x": 68,
+          "y": 49.666666666666664,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.020828813681835815,
+          "z": 0
+        }
+      },
+      {
+        "id": "dry-rise.fixture-1.from",
+        "componentId": "dry-rise.fixture-1",
+        "role": "from",
+        "point": {
+          "x": 68,
+          "y": 23.979166666666668,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "dry-rise.fixture-1.to",
+        "componentId": "dry-rise.fixture-1",
+        "role": "to",
+        "point": {
+          "x": 68,
+          "y": 49.666666666666664,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-header.from",
+        "componentId": "lav-header",
+        "role": "from",
+        "point": {
+          "x": 68,
+          "y": 49.666666666666664,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835815,
+          "z": 0
+        }
+      },
+      {
+        "id": "lav-header.to",
+        "componentId": "lav-header",
+        "role": "to",
+        "point": {
+          "x": 52,
+          "y": 50,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.020828813681835815,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-tee.drain-in",
+        "componentId": "washer-tee",
+        "role": "drain-in",
+        "point": {
+          "x": 29,
+          "y": 23.895833333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": 0.020828813681835902,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-tee.drain-out",
+        "componentId": "washer-tee",
+        "role": "drain-out",
+        "point": {
+          "x": 29,
+          "y": 23.895833333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835597,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-tee.vent",
+        "componentId": "washer-tee",
+        "role": "vent",
+        "point": {
+          "x": 29,
+          "y": 24.020833333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "fixture-3.outlet",
+        "componentId": "fixture-3",
+        "role": "drain",
+        "point": {
+          "x": 24,
+          "y": 24,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": -0.020828813681835902,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-top.in",
+        "componentId": "washer-top",
+        "role": "in",
+        "point": {
+          "x": 45.75,
+          "y": 23.546875,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.020828813681835597,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-top.out",
+        "componentId": "washer-top",
+        "role": "out",
+        "point": {
+          "x": 45.75,
+          "y": 23.546875,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-arm.from",
+        "componentId": "washer-arm",
+        "role": "from",
+        "point": {
+          "x": 24,
+          "y": 24,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": 0.020828813681835902,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-arm.to",
+        "componentId": "washer-arm",
+        "role": "to",
+        "point": {
+          "x": 29,
+          "y": 23.895833333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": -0.020828813681835902,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-run.from",
+        "componentId": "washer-run",
+        "role": "from",
+        "point": {
+          "x": 29,
+          "y": 23.895833333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.9997830567281121,
+          "y": 0.020828813681835597,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-run.to",
+        "componentId": "washer-run",
+        "role": "to",
+        "point": {
+          "x": 45.75,
+          "y": 23.546875,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.9997830567281121,
+          "y": -0.020828813681835597,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-base.in",
+        "componentId": "washer-base",
+        "role": "in",
+        "point": {
+          "x": 45.75,
+          "y": -4.465265377300457,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-base.out",
+        "componentId": "washer-base",
+        "role": "out",
+        "point": {
+          "x": 45.75,
+          "y": -4.465265377300457,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183567,
+          "z": 0.999783056728112
+        }
+      },
+      {
+        "id": "washer-bend.in",
+        "componentId": "washer-bend",
+        "role": "in",
+        "point": {
+          "x": 45.75,
+          "y": -6.069432043967124,
+          "z": 78.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183567,
+          "z": -0.999783056728112
+        }
+      },
+      {
+        "id": "washer-bend.out",
+        "componentId": "washer-bend",
+        "role": "out",
+        "point": {
+          "x": 45.75,
+          "y": -6.069432043967124,
+          "z": 78.75
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": -0.020828813681835683,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "drop.fixture-3.from",
+        "componentId": "drop.fixture-3",
+        "role": "from",
+        "point": {
+          "x": 45.75,
+          "y": 23.546875,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "drop.fixture-3.to",
+        "componentId": "drop.fixture-3",
+        "role": "to",
+        "point": {
+          "x": 45.75,
+          "y": -4.465265377300457,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-underfloor.from",
+        "componentId": "washer-underfloor",
+        "role": "from",
+        "point": {
+          "x": 45.75,
+          "y": -4.465265377300457,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.02082881368183567,
+          "z": -0.999783056728112
+        }
+      },
+      {
+        "id": "washer-underfloor.to",
+        "componentId": "washer-underfloor",
+        "role": "to",
+        "point": {
+          "x": 45.75,
+          "y": -6.069432043967124,
+          "z": 78.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.02082881368183567,
+          "z": 0.999783056728112
+        }
+      },
+      {
+        "id": "washer-return.from",
+        "componentId": "washer-return",
+        "role": "from",
+        "point": {
+          "x": 45.75,
+          "y": -6.069432043967124,
+          "z": 78.75
+        },
+        "axis": {
+          "x": -0.7069533791278628,
+          "y": 0.020828813681835683,
+          "z": -0.7069533791278628
+        }
+      },
+      {
+        "id": "washer-return.to",
+        "componentId": "washer-return",
+        "role": "to",
+        "point": {
+          "x": 54,
+          "y": -6.3125,
+          "z": 87
+        },
+        "axis": {
+          "x": 0.7069533791278628,
+          "y": -0.020828813681835683,
+          "z": 0.7069533791278628
+        }
+      },
+      {
+        "id": "washer-header-bend.in",
+        "componentId": "washer-header-bend",
+        "role": "in",
+        "point": {
+          "x": 29,
+          "y": 49.520833333333336,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-header-bend.out",
+        "componentId": "washer-header-bend",
+        "role": "out",
+        "point": {
+          "x": 29,
+          "y": 49.520833333333336,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": 0.020828813681835562,
+          "z": 0
+        }
+      },
+      {
+        "id": "dry-rise.fixture-3.from",
+        "componentId": "dry-rise.fixture-3",
+        "role": "from",
+        "point": {
+          "x": 29,
+          "y": 24.020833333333332,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "dry-rise.fixture-3.to",
+        "componentId": "dry-rise.fixture-3",
+        "role": "to",
+        "point": {
+          "x": 29,
+          "y": 49.520833333333336,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-header.from",
+        "componentId": "washer-header",
+        "role": "from",
+        "point": {
+          "x": 29,
+          "y": 49.520833333333336,
+          "z": 1.75
+        },
+        "axis": {
+          "x": -0.999783056728112,
+          "y": -0.020828813681835562,
+          "z": 0
+        }
+      },
+      {
+        "id": "washer-header.to",
+        "componentId": "washer-header",
+        "role": "to",
+        "point": {
+          "x": 52,
+          "y": 50,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0.999783056728112,
+          "y": 0.020828813681835562,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-offset.in",
+        "componentId": "stack-offset",
+        "role": "in",
+        "point": {
+          "x": 52,
+          "y": 56,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-offset.out",
+        "componentId": "stack-offset",
+        "role": "out",
+        "point": {
+          "x": 52,
+          "y": 56,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.9238795325112867,
+          "z": -0.3826834323650899
+        }
+      },
+      {
+        "id": "stack-elbow.in",
+        "componentId": "stack-elbow",
+        "role": "in",
+        "point": {
+          "x": 52,
+          "y": 60.224873734152915,
+          "z": 0
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.9238795325112867,
+          "z": 0.3826834323650899
+        }
+      },
+      {
+        "id": "stack-elbow.out",
+        "componentId": "stack-elbow",
+        "role": "out",
+        "point": {
+          "x": 52,
+          "y": 60.224873734152915,
+          "z": 0
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-lead.from",
+        "componentId": "stack-lead",
+        "role": "from",
+        "point": {
+          "x": 52,
+          "y": 50,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-lead.to",
+        "componentId": "stack-lead",
+        "role": "to",
+        "point": {
+          "x": 52,
+          "y": 56,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-jog.from",
+        "componentId": "stack-jog",
+        "role": "from",
+        "point": {
+          "x": 52,
+          "y": 56,
+          "z": 1.75
+        },
+        "axis": {
+          "x": 0,
+          "y": -0.9238795325112867,
+          "z": 0.3826834323650899
+        }
+      },
+      {
+        "id": "stack-jog.to",
+        "componentId": "stack-jog",
+        "role": "to",
+        "point": {
+          "x": 52,
+          "y": 60.224873734152915,
+          "z": 0
+        },
+        "axis": {
+          "x": 0,
+          "y": 0.9238795325112867,
+          "z": -0.3826834323650899
+        }
+      },
+      {
+        "id": "stack.terminal",
+        "componentId": "stack",
+        "role": "air",
+        "point": {
+          "x": 52,
+          "y": 96.05,
+          "z": 0
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-rise.from",
+        "componentId": "stack-rise",
+        "role": "from",
+        "point": {
+          "x": 52,
+          "y": 60.224873734152915,
+          "z": 0
+        },
+        "axis": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      },
+      {
+        "id": "stack-rise.to",
+        "componentId": "stack-rise",
+        "role": "to",
+        "point": {
+          "x": 52,
+          "y": 96.05,
+          "z": 0
+        },
+        "axis": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        }
+      }
+    ],
+    "fixtures": [
+      {
+        "id": "fixture-2",
+        "type": "water-closet",
+        "kind": "water-closet",
+        "drainPortId": "fixture-2.outlet",
+        "airPortId": "wc-wet.run-in",
+        "ventMode": "wet",
+        "floodRimElevationIn": 15,
+        "flexIn": 0,
+        "originalDrainPoint": {
+          "x": 54,
+          "y": 0,
+          "z": 16
+        }
+      },
+      {
+        "id": "fixture-4",
+        "type": "shower",
+        "kind": "shower",
+        "drainPortId": "fixture-4.outlet",
+        "airPortId": "lav-wet.run-in",
+        "ventMode": "wet",
+        "floodRimElevationIn": 6,
+        "flexIn": 0,
+        "originalDrainPoint": {
+          "x": 96,
+          "y": 0,
+          "z": 30
+        }
+      },
+      {
+        "id": "fixture-1",
+        "type": "lavatory",
+        "kind": "lavatory",
+        "drainPortId": "fixture-1.outlet",
+        "airPortId": "lav-tee.vent",
+        "ventMode": "dry",
+        "floodRimElevationIn": 31,
+        "flexIn": 3,
+        "originalDrainPoint": {
+          "x": 64,
+          "y": 24,
+          "z": 1.75
+        }
+      },
+      {
+        "id": "fixture-3",
+        "type": "clothes-washer",
+        "kind": "clothes-washer",
+        "drainPortId": "fixture-3.outlet",
+        "airPortId": "washer-tee.vent",
+        "ventMode": "dry",
+        "floodRimElevationIn": 42,
+        "flexIn": 0,
+        "originalDrainPoint": {
+          "x": 24,
+          "y": 24,
+          "z": 1.75
+        }
+      }
+    ],
+    "pipes": [
+      {
+        "id": "main.upstream",
+        "fromPortId": "main.upstream.from",
+        "toPortId": "main.upstream.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "main.upstream.from",
+          "main.upstream.to"
+        ]
+      },
+      {
+        "id": "main.between",
+        "fromPortId": "main.between.from",
+        "toPortId": "main.between.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "main.between.from",
+          "main.between.to"
+        ]
+      },
+      {
+        "id": "main.downstream",
+        "fromPortId": "main.downstream.from",
+        "toPortId": "main.downstream.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "main.downstream.from",
+          "main.downstream.to"
+        ]
+      },
+      {
+        "id": "wc-collector",
+        "fromPortId": "wc-collector.from",
+        "toPortId": "wc-collector.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "wc-collector.from",
+          "wc-collector.to"
+        ]
+      },
+      {
+        "id": "wc-approach",
+        "fromPortId": "wc-approach.from",
+        "toPortId": "wc-approach.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "wc-approach.from",
+          "wc-approach.to"
+        ]
+      },
+      {
+        "id": "drop.fixture-2",
+        "fromPortId": "drop.fixture-2.from",
+        "toPortId": "drop.fixture-2.to",
+        "sizeIn": 3,
+        "penetrations": [
+          {
+            "memberId": "subfloor",
+            "openingId": "larger-floor-outlet-fixture-2"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "drop.fixture-2.from",
+          "drop.fixture-2.to"
+        ]
+      },
+      {
+        "id": "wc-arm-1",
+        "fromPortId": "wc-arm-1.from",
+        "toPortId": "wc-arm-1.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "wc-arm-1.from",
+          "wc-arm-1.to"
+        ]
+      },
+      {
+        "id": "wc-arm-2",
+        "fromPortId": "wc-arm-2.from",
+        "toPortId": "wc-arm-2.to",
+        "sizeIn": 3,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "wc-arm-2.from",
+          "wc-arm-2.to"
+        ]
+      },
+      {
+        "id": "shared-return",
+        "fromPortId": "shared-return.from",
+        "toPortId": "shared-return.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "shared-return.from",
+          "shared-return.to"
+        ],
+        "supplementalVent": true
+      },
+      {
+        "id": "shared-crossing",
+        "fromPortId": "shared-crossing.from",
+        "toPortId": "shared-crossing.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "joist-4",
+            "openingId": "larger-hole-4"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "shared-crossing.from",
+          "shared-crossing.to"
+        ],
+        "supplementalVent": true
+      },
+      {
+        "id": "drop.fixture-4",
+        "fromPortId": "drop.fixture-4.from",
+        "toPortId": "drop.fixture-4.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "subfloor",
+            "openingId": "floor-outlet-fixture-4"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "drop.fixture-4.from",
+          "drop.fixture-4.to"
+        ]
+      },
+      {
+        "id": "shower-arm",
+        "fromPortId": "shower-arm.from",
+        "toPortId": "shower-arm.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "joist-6",
+            "openingId": "larger-hole-2"
+          },
+          {
+            "memberId": "joist-5",
+            "openingId": "larger-hole-3"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "shower-arm.from",
+          "shower-arm.to"
+        ]
+      },
+      {
+        "id": "lav-arm",
+        "fromPortId": "lav-arm.from",
+        "toPortId": "lav-arm.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "stud-5",
+            "openingId": "arm-stud-5"
+          },
+          {
+            "memberId": "stud-5:sister:positive",
+            "openingId": "arm-stud-5:sister:positive"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "lav-arm.from",
+          "lav-arm.to"
+        ]
+      },
+      {
+        "id": "lav-run",
+        "fromPortId": "lav-run.from",
+        "toPortId": "lav-run.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "lav-run.from",
+          "lav-run.to"
+        ],
+        "supplementalVent": true
+      },
+      {
+        "id": "drop.fixture-1",
+        "fromPortId": "drop.fixture-1.from",
+        "toPortId": "drop.fixture-1.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "plate-bottom",
+            "openingId": "plate-bottom-72.75"
+          },
+          {
+            "memberId": "subfloor",
+            "openingId": "subfloor-72.75"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "drop.fixture-1.from",
+          "drop.fixture-1.to"
+        ],
+        "supplementalVent": true
+      },
+      {
+        "id": "lav-underfloor",
+        "fromPortId": "lav-underfloor.from",
+        "toPortId": "lav-underfloor.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "lav-underfloor.from",
+          "lav-underfloor.to"
+        ],
+        "supplementalVent": true
+      },
+      {
+        "id": "lav-return",
+        "fromPortId": "lav-return.from",
+        "toPortId": "lav-return.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "lav-return.from",
+          "lav-return.to"
+        ],
+        "supplementalVent": true
+      },
+      {
+        "id": "dry-rise.fixture-1",
+        "fromPortId": "dry-rise.fixture-1.from",
+        "toPortId": "dry-rise.fixture-1.to",
+        "sizeIn": 1.5,
+        "penetrations": [],
+        "service": "dry-vent"
+      },
+      {
+        "id": "lav-header",
+        "fromPortId": "lav-header.from",
+        "toPortId": "lav-header.to",
+        "sizeIn": 1.5,
+        "penetrations": [
+          {
+            "memberId": "stud-5",
+            "openingId": "vent-stud-5"
+          },
+          {
+            "memberId": "stud-5:sister:positive",
+            "openingId": "vent-stud-5:sister:positive"
+          }
+        ],
+        "service": "dry-vent"
+      },
+      {
+        "id": "washer-arm",
+        "fromPortId": "washer-arm.from",
+        "toPortId": "washer-arm.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "washer-arm.from",
+          "washer-arm.to"
+        ]
+      },
+      {
+        "id": "washer-run",
+        "fromPortId": "washer-run.from",
+        "toPortId": "washer-run.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "stud-3",
+            "openingId": "arm-stud-3"
+          },
+          {
+            "memberId": "stud-3:sister:positive",
+            "openingId": "arm-stud-3:sister:positive"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "washer-run.from",
+          "washer-run.to"
+        ]
+      },
+      {
+        "id": "drop.fixture-3",
+        "fromPortId": "drop.fixture-3.from",
+        "toPortId": "drop.fixture-3.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "plate-bottom",
+            "openingId": "plate-bottom-45.75"
+          },
+          {
+            "memberId": "subfloor",
+            "openingId": "subfloor-45.75"
+          }
+        ],
+        "service": "drain",
+        "drainFlow": [
+          "drop.fixture-3.from",
+          "drop.fixture-3.to"
+        ]
+      },
+      {
+        "id": "washer-underfloor",
+        "fromPortId": "washer-underfloor.from",
+        "toPortId": "washer-underfloor.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "washer-underfloor.from",
+          "washer-underfloor.to"
+        ]
+      },
+      {
+        "id": "washer-return",
+        "fromPortId": "washer-return.from",
+        "toPortId": "washer-return.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "drain",
+        "drainFlow": [
+          "washer-return.from",
+          "washer-return.to"
+        ]
+      },
+      {
+        "id": "dry-rise.fixture-3",
+        "fromPortId": "dry-rise.fixture-3.from",
+        "toPortId": "dry-rise.fixture-3.to",
+        "sizeIn": 1.5,
+        "penetrations": [],
+        "service": "dry-vent"
+      },
+      {
+        "id": "washer-header",
+        "fromPortId": "washer-header.from",
+        "toPortId": "washer-header.to",
+        "sizeIn": 1.5,
+        "penetrations": [
+          {
+            "memberId": "stud-3",
+            "openingId": "vent-stud-3"
+          },
+          {
+            "memberId": "stud-3:sister:positive",
+            "openingId": "vent-stud-3:sister:positive"
+          },
+          {
+            "memberId": "stud-4",
+            "openingId": "vent-stud-4"
+          }
+        ],
+        "service": "dry-vent"
+      },
+      {
+        "id": "stack-lead",
+        "fromPortId": "stack-lead.from",
+        "toPortId": "stack-lead.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "dry-vent"
+      },
+      {
+        "id": "stack-jog",
+        "fromPortId": "stack-jog.from",
+        "toPortId": "stack-jog.to",
+        "sizeIn": 2,
+        "penetrations": [],
+        "service": "dry-vent"
+      },
+      {
+        "id": "stack-rise",
+        "fromPortId": "stack-rise.from",
+        "toPortId": "stack-rise.to",
+        "sizeIn": 2,
+        "penetrations": [
+          {
+            "memberId": "plate-top-1",
+            "openingId": "existing-stack:plate-top-1"
+          },
+          {
+            "memberId": "plate-top-2",
+            "openingId": "existing-stack:plate-top-2"
+          }
+        ],
+        "service": "dry-vent"
+      }
+    ],
+    "fittings": [
+      {
+        "id": "wc-main",
+        "type": "wye",
+        "ports": [
+          {
+            "portId": "wc-main.run-in",
+            "role": "run-in"
+          },
+          {
+            "portId": "wc-main.run-out",
+            "role": "run-out"
+          },
+          {
+            "portId": "wc-main.branch-in",
+            "role": "branch-in"
+          }
+        ]
+      },
+      {
+        "id": "washer-main",
+        "type": "wye",
+        "ports": [
+          {
+            "portId": "washer-main.run-in",
+            "role": "run-in"
+          },
+          {
+            "portId": "washer-main.run-out",
+            "role": "run-out"
+          },
+          {
+            "portId": "washer-main.branch-in",
+            "role": "branch-in"
+          }
+        ]
+      },
+      {
+        "id": "wc-wet",
+        "type": "wye",
+        "ports": [
+          {
+            "portId": "wc-wet.run-in",
+            "role": "run-in"
+          },
+          {
+            "portId": "wc-wet.run-out",
+            "role": "run-out"
+          },
+          {
+            "portId": "wc-wet.branch-in",
+            "role": "branch-in"
+          }
+        ]
+      },
+      {
+        "id": "wc-return",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "wc-return.in",
+            "role": "in"
+          },
+          {
+            "portId": "wc-return.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "closet-bend",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "closet-bend.in",
+            "role": "in"
+          },
+          {
+            "portId": "closet-bend.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "wc-offset",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "wc-offset.in",
+            "role": "in"
+          },
+          {
+            "portId": "wc-offset.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "shared-bend",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "shared-bend.in",
+            "role": "in"
+          },
+          {
+            "portId": "shared-bend.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "lav-wet",
+        "type": "wye",
+        "ports": [
+          {
+            "portId": "lav-wet.run-in",
+            "role": "run-in"
+          },
+          {
+            "portId": "lav-wet.run-out",
+            "role": "run-out"
+          },
+          {
+            "portId": "lav-wet.branch-in",
+            "role": "branch-in"
+          }
+        ]
+      },
+      {
+        "id": "shower-trap",
+        "type": "p-trap",
+        "ports": [
+          {
+            "portId": "shower-trap.in",
+            "role": "in"
+          },
+          {
+            "portId": "shower-trap.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "stack-tee",
+        "type": "tee",
+        "ports": [
+          {
+            "portId": "stack-tee.run-in",
+            "role": "run-in"
+          },
+          {
+            "portId": "stack-tee.run-out",
+            "role": "run-out"
+          },
+          {
+            "portId": "stack-tee.branch-in",
+            "role": "branch-in"
+          }
+        ]
+      },
+      {
+        "id": "lav-tee",
+        "type": "vent-takeoff",
+        "ports": [
+          {
+            "portId": "lav-tee.drain-in",
+            "role": "drain-in"
+          },
+          {
+            "portId": "lav-tee.drain-out",
+            "role": "drain-out"
+          },
+          {
+            "portId": "lav-tee.vent",
+            "role": "vent"
+          }
+        ]
+      },
+      {
+        "id": "lav-top",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "lav-top.in",
+            "role": "in"
+          },
+          {
+            "portId": "lav-top.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "lav-base",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "lav-base.in",
+            "role": "in"
+          },
+          {
+            "portId": "lav-base.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "lav-bend",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "lav-bend.in",
+            "role": "in"
+          },
+          {
+            "portId": "lav-bend.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "lav-header-bend",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "lav-header-bend.in",
+            "role": "in"
+          },
+          {
+            "portId": "lav-header-bend.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "washer-tee",
+        "type": "vent-takeoff",
+        "ports": [
+          {
+            "portId": "washer-tee.drain-in",
+            "role": "drain-in"
+          },
+          {
+            "portId": "washer-tee.drain-out",
+            "role": "drain-out"
+          },
+          {
+            "portId": "washer-tee.vent",
+            "role": "vent"
+          }
+        ]
+      },
+      {
+        "id": "washer-top",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "washer-top.in",
+            "role": "in"
+          },
+          {
+            "portId": "washer-top.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "washer-base",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "washer-base.in",
+            "role": "in"
+          },
+          {
+            "portId": "washer-base.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "washer-bend",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "washer-bend.in",
+            "role": "in"
+          },
+          {
+            "portId": "washer-bend.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "washer-header-bend",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "washer-header-bend.in",
+            "role": "in"
+          },
+          {
+            "portId": "washer-header-bend.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "stack-offset",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "stack-offset.in",
+            "role": "in"
+          },
+          {
+            "portId": "stack-offset.out",
+            "role": "out"
+          }
+        ]
+      },
+      {
+        "id": "stack-elbow",
+        "type": "elbow",
+        "ports": [
+          {
+            "portId": "stack-elbow.in",
+            "role": "in"
+          },
+          {
+            "portId": "stack-elbow.out",
+            "role": "out"
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "aPortId": "main.source",
+        "bPortId": "main.upstream.from"
+      },
+      {
+        "aPortId": "main.upstream.to",
+        "bPortId": "wc-main.run-in"
+      },
+      {
+        "aPortId": "wc-main.run-out",
+        "bPortId": "main.between.from"
+      },
+      {
+        "aPortId": "main.between.to",
+        "bPortId": "washer-main.run-in"
+      },
+      {
+        "aPortId": "washer-main.run-out",
+        "bPortId": "main.downstream.from"
+      },
+      {
+        "aPortId": "main.downstream.to",
+        "bPortId": "main.terminal"
+      },
+      {
+        "aPortId": "wc-wet.run-out",
+        "bPortId": "wc-collector.from"
+      },
+      {
+        "aPortId": "wc-collector.to",
+        "bPortId": "wc-return.in"
+      },
+      {
+        "aPortId": "wc-return.out",
+        "bPortId": "wc-approach.from"
+      },
+      {
+        "aPortId": "wc-approach.to",
+        "bPortId": "wc-main.branch-in"
+      },
+      {
+        "aPortId": "fixture-2.outlet",
+        "bPortId": "drop.fixture-2.from"
+      },
+      {
+        "aPortId": "drop.fixture-2.to",
+        "bPortId": "closet-bend.in"
+      },
+      {
+        "aPortId": "closet-bend.out",
+        "bPortId": "wc-arm-1.from"
+      },
+      {
+        "aPortId": "wc-arm-1.to",
+        "bPortId": "wc-offset.in"
+      },
+      {
+        "aPortId": "wc-offset.out",
+        "bPortId": "wc-arm-2.from"
+      },
+      {
+        "aPortId": "wc-arm-2.to",
+        "bPortId": "wc-wet.run-in"
+      },
+      {
+        "aPortId": "shared-bend.out",
+        "bPortId": "shared-return.from"
+      },
+      {
+        "aPortId": "shared-return.to",
+        "bPortId": "wc-wet.branch-in"
+      },
+      {
+        "aPortId": "lav-wet.run-out",
+        "bPortId": "shared-crossing.from"
+      },
+      {
+        "aPortId": "shared-crossing.to",
+        "bPortId": "shared-bend.in"
+      },
+      {
+        "aPortId": "fixture-4.outlet",
+        "bPortId": "drop.fixture-4.from"
+      },
+      {
+        "aPortId": "drop.fixture-4.to",
+        "bPortId": "shower-trap.in"
+      },
+      {
+        "aPortId": "shower-trap.out",
+        "bPortId": "shower-arm.from"
+      },
+      {
+        "aPortId": "shower-arm.to",
+        "bPortId": "lav-wet.run-in"
+      },
+      {
+        "aPortId": "fixture-1.outlet",
+        "bPortId": "lav-arm.from"
+      },
+      {
+        "aPortId": "lav-arm.to",
+        "bPortId": "lav-tee.drain-in"
+      },
+      {
+        "aPortId": "lav-tee.drain-out",
+        "bPortId": "lav-run.from"
+      },
+      {
+        "aPortId": "lav-run.to",
+        "bPortId": "lav-top.in"
+      },
+      {
+        "aPortId": "lav-top.out",
+        "bPortId": "drop.fixture-1.from"
+      },
+      {
+        "aPortId": "drop.fixture-1.to",
+        "bPortId": "lav-base.in"
+      },
+      {
+        "aPortId": "lav-base.out",
+        "bPortId": "lav-underfloor.from"
+      },
+      {
+        "aPortId": "lav-underfloor.to",
+        "bPortId": "lav-bend.in"
+      },
+      {
+        "aPortId": "lav-bend.out",
+        "bPortId": "lav-return.from"
+      },
+      {
+        "aPortId": "lav-return.to",
+        "bPortId": "lav-wet.branch-in"
+      },
+      {
+        "aPortId": "lav-tee.vent",
+        "bPortId": "dry-rise.fixture-1.from"
+      },
+      {
+        "aPortId": "dry-rise.fixture-1.to",
+        "bPortId": "lav-header-bend.in"
+      },
+      {
+        "aPortId": "lav-header-bend.out",
+        "bPortId": "lav-header.from"
+      },
+      {
+        "aPortId": "lav-header.to",
+        "bPortId": "stack-tee.run-out"
+      },
+      {
+        "aPortId": "fixture-3.outlet",
+        "bPortId": "washer-arm.from"
+      },
+      {
+        "aPortId": "washer-arm.to",
+        "bPortId": "washer-tee.drain-in"
+      },
+      {
+        "aPortId": "washer-tee.drain-out",
+        "bPortId": "washer-run.from"
+      },
+      {
+        "aPortId": "washer-run.to",
+        "bPortId": "washer-top.in"
+      },
+      {
+        "aPortId": "washer-top.out",
+        "bPortId": "drop.fixture-3.from"
+      },
+      {
+        "aPortId": "drop.fixture-3.to",
+        "bPortId": "washer-base.in"
+      },
+      {
+        "aPortId": "washer-base.out",
+        "bPortId": "washer-underfloor.from"
+      },
+      {
+        "aPortId": "washer-underfloor.to",
+        "bPortId": "washer-bend.in"
+      },
+      {
+        "aPortId": "washer-bend.out",
+        "bPortId": "washer-return.from"
+      },
+      {
+        "aPortId": "washer-return.to",
+        "bPortId": "washer-main.branch-in"
+      },
+      {
+        "aPortId": "washer-tee.vent",
+        "bPortId": "dry-rise.fixture-3.from"
+      },
+      {
+        "aPortId": "dry-rise.fixture-3.to",
+        "bPortId": "washer-header-bend.in"
+      },
+      {
+        "aPortId": "washer-header-bend.out",
+        "bPortId": "washer-header.from"
+      },
+      {
+        "aPortId": "washer-header.to",
+        "bPortId": "stack-tee.run-in"
+      },
+      {
+        "aPortId": "stack-tee.branch-in",
+        "bPortId": "stack-lead.from"
+      },
+      {
+        "aPortId": "stack-lead.to",
+        "bPortId": "stack-offset.in"
+      },
+      {
+        "aPortId": "stack-offset.out",
+        "bPortId": "stack-jog.from"
+      },
+      {
+        "aPortId": "stack-jog.to",
+        "bPortId": "stack-elbow.in"
+      },
+      {
+        "aPortId": "stack-elbow.out",
+        "bPortId": "stack-rise.from"
+      },
+      {
+        "aPortId": "stack-rise.to",
+        "bPortId": "stack.terminal"
+      }
+    ],
+    "proposedOpenings": [
+      {
+        "id": "larger-floor-outlet-fixture-2",
+        "memberId": "subfloor",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 54,
+          "y": -0.375,
+          "z": 16
+        },
+        "diameterIn": 4.125,
+        "axis": "y",
+        "status": "proposed"
+      },
+      {
+        "id": "larger-hole-4",
+        "memberId": "joist-4",
+        "memberKind": "joist",
+        "memberIndex": 4,
+        "center": {
+          "x": 59,
+          "y": -5.125,
+          "z": 30
+        },
+        "diameterIn": 2.875,
+        "axis": "x",
+        "status": "proposed"
+      },
+      {
+        "id": "larger-hole-2",
+        "memberId": "joist-6",
+        "memberKind": "joist",
+        "memberIndex": 6,
+        "center": {
+          "x": 91,
+          "y": -4.8125,
+          "z": 30
+        },
+        "diameterIn": 3.5,
+        "axis": "x",
+        "status": "proposed"
+      },
+      {
+        "id": "larger-hole-3",
+        "memberId": "joist-5",
+        "memberKind": "joist",
+        "memberIndex": 5,
+        "center": {
+          "x": 75,
+          "y": -4.9375,
+          "z": 30
+        },
+        "diameterIn": 3.25,
+        "axis": "x",
+        "status": "proposed"
+      },
+      {
+        "id": "arm-stud-5",
+        "memberId": "stud-5",
+        "memberKind": "stud",
+        "memberIndex": 5,
+        "diameterIn": 2.5,
+        "axis": "x",
+        "center": {
+          "x": 64,
+          "y": 23.9375,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "arm-stud-5:sister:positive",
+        "memberId": "stud-5:sister:positive",
+        "memberKind": "stud",
+        "memberIndex": 5,
+        "diameterIn": 2.5,
+        "axis": "x",
+        "center": {
+          "x": 65.5,
+          "y": 23.90625,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "plate-bottom-72.75",
+        "memberId": "plate-bottom",
+        "memberIndex": 0,
+        "memberKind": "plate",
+        "axis": "y",
+        "diameterIn": 2.5,
+        "center": {
+          "x": 72.75,
+          "y": 0.75,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "subfloor-72.75",
+        "memberId": "subfloor",
+        "memberIndex": 0,
+        "memberKind": "subfloor",
+        "axis": "y",
+        "diameterIn": 2.5,
+        "center": {
+          "x": 72.75,
+          "y": -0.375,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "vent-stud-5",
+        "memberId": "stud-5",
+        "memberKind": "stud",
+        "memberIndex": 5,
+        "diameterIn": 2,
+        "axis": "x",
+        "center": {
+          "x": 64,
+          "y": 49.75,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "vent-stud-5:sister:positive",
+        "memberId": "stud-5:sister:positive",
+        "memberKind": "stud",
+        "memberIndex": 5,
+        "diameterIn": 2,
+        "axis": "x",
+        "center": {
+          "x": 65.5,
+          "y": 49.71875,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "arm-stud-3",
+        "memberId": "stud-3",
+        "memberKind": "stud",
+        "memberIndex": 3,
+        "diameterIn": 2.5,
+        "axis": "x",
+        "center": {
+          "x": 32,
+          "y": 23.833333333333332,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "arm-stud-3:sister:positive",
+        "memberId": "stud-3:sister:positive",
+        "memberKind": "stud",
+        "memberIndex": 3,
+        "diameterIn": 2.5,
+        "axis": "x",
+        "center": {
+          "x": 33.5,
+          "y": 23.802083333333332,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "plate-bottom-45.75",
+        "memberId": "plate-bottom",
+        "memberIndex": 0,
+        "memberKind": "plate",
+        "axis": "y",
+        "diameterIn": 2.5,
+        "center": {
+          "x": 45.75,
+          "y": 0.75,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "subfloor-45.75",
+        "memberId": "subfloor",
+        "memberIndex": 0,
+        "memberKind": "subfloor",
+        "axis": "y",
+        "diameterIn": 2.5,
+        "center": {
+          "x": 45.75,
+          "y": -0.375,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "vent-stud-3",
+        "memberId": "stud-3",
+        "memberKind": "stud",
+        "memberIndex": 3,
+        "diameterIn": 2,
+        "axis": "x",
+        "center": {
+          "x": 32,
+          "y": 49.583333333333336,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "vent-stud-3:sister:positive",
+        "memberId": "stud-3:sister:positive",
+        "memberKind": "stud",
+        "memberIndex": 3,
+        "diameterIn": 2,
+        "axis": "x",
+        "center": {
+          "x": 33.5,
+          "y": 49.614583333333336,
+          "z": 1.75
+        },
+        "status": "proposed"
+      },
+      {
+        "id": "vent-stud-4",
+        "memberId": "stud-4",
+        "memberKind": "stud",
+        "memberIndex": 4,
+        "diameterIn": 2,
+        "axis": "x",
+        "center": {
+          "x": 48,
+          "y": 49.916666666666664,
+          "z": 1.75
+        },
+        "status": "proposed"
+      }
+    ],
+    "modifications": [
+      {
+        "id": "mod-larger-floor-outlet-fixture-2",
+        "kind": "enlarge-hole",
+        "tier": 1,
+        "memberId": "subfloor",
+        "amountIn": 0.5,
+        "cost": 36,
+        "replacesOpeningId": "floor-outlet-fixture-2",
+        "openingId": "larger-floor-outlet-fixture-2"
+      },
+      {
+        "id": "mod-larger-hole-4",
+        "kind": "enlarge-hole",
+        "tier": 1,
+        "memberId": "joist-4",
+        "amountIn": 0.375,
+        "cost": 27,
+        "replacesOpeningId": "hole-4",
+        "openingId": "larger-hole-4"
+      },
+      {
+        "id": "mod-larger-hole-2",
+        "kind": "bracketed-enlarge-hole",
+        "tier": 1,
+        "memberId": "joist-6",
+        "amountIn": 1,
+        "cost": 88,
+        "yellowLabel": "metal-bracket",
+        "replacesOpeningId": "hole-2",
+        "openingId": "larger-hole-2"
+      },
+      {
+        "id": "mod-larger-hole-3",
+        "kind": "bracketed-enlarge-hole",
+        "tier": 1,
+        "memberId": "joist-5",
+        "amountIn": 0.75,
+        "cost": 70,
+        "yellowLabel": "metal-bracket",
+        "replacesOpeningId": "hole-3",
+        "openingId": "larger-hole-3"
+      },
+      {
+        "id": "move-fixture-1",
+        "kind": "move-outlet",
+        "tier": 1,
+        "amountIn": 3,
+        "cost": 450,
+        "fixtureId": "fixture-1",
+        "from": {
+          "x": 64,
+          "y": 24,
+          "z": 1.75
+        },
+        "to": {
+          "x": 61,
+          "y": 24,
+          "z": 1.75
+        }
+      },
+      {
+        "id": "mod-stud-5",
+        "tier": 1,
+        "cost": 32,
+        "openingId": "arm-stud-5",
+        "memberId": "stud-5",
+        "openingIds": [
+          "arm-stud-5",
+          "arm-stud-5:sister:positive",
+          "vent-stud-5",
+          "vent-stud-5:sister:positive"
+        ],
+        "kind": "stud-sister",
+        "amountIn": 1.5,
+        "sisterSide": 1
+      },
+      {
+        "id": "mod-plate-bottom-72.75",
+        "memberId": "plate-bottom",
+        "openingId": "plate-bottom-72.75",
+        "amountIn": 2.5,
+        "cost": 16,
+        "kind": "plate-bore",
+        "tier": 1
+      },
+      {
+        "id": "mod-subfloor-72.75",
+        "memberId": "subfloor",
+        "openingId": "subfloor-72.75",
+        "amountIn": 2.5,
+        "cost": 16,
+        "kind": "subfloor-bore",
+        "tier": 1
+      },
+      {
+        "id": "mod-stud-3",
+        "tier": 1,
+        "cost": 32,
+        "openingId": "arm-stud-3",
+        "memberId": "stud-3",
+        "openingIds": [
+          "arm-stud-3",
+          "arm-stud-3:sister:positive",
+          "vent-stud-3",
+          "vent-stud-3:sister:positive"
+        ],
+        "kind": "stud-sister",
+        "amountIn": 1.5,
+        "sisterSide": 1
+      },
+      {
+        "id": "mod-plate-bottom-45.75",
+        "memberId": "plate-bottom",
+        "openingId": "plate-bottom-45.75",
+        "amountIn": 2.5,
+        "cost": 16,
+        "kind": "plate-bore",
+        "tier": 1
+      },
+      {
+        "id": "mod-subfloor-45.75",
+        "memberId": "subfloor",
+        "openingId": "subfloor-45.75",
+        "amountIn": 2.5,
+        "cost": 16,
+        "kind": "subfloor-bore",
+        "tier": 1
+      },
+      {
+        "id": "mod-stud-4",
+        "tier": 1,
+        "cost": 16,
+        "openingId": "vent-stud-4",
+        "memberId": "stud-4",
+        "openingIds": [
+          "vent-stud-4"
+        ],
+        "kind": "stud-bore",
+        "amountIn": 2
+      },
+      {
+        "id": "stack-chase",
+        "kind": "bump-out",
+        "tier": 1,
+        "yellowLabel": "wall-bump-out",
+        "amountIn": 3.5,
+        "from": {
+          "x": 49,
+          "y": 0,
+          "z": -3.5
+        },
+        "to": {
+          "x": 55,
+          "y": 98,
+          "z": 3.5
+        },
+        "cost": 450
+      }
+    ]
+  },
+  "siteOverride": {
+    "members": [
+      {
+        "id": "joist-1",
+        "kind": "joist",
+        "label": "2x10 joist 1",
+        "box": {
+          "min": {
+            "x": 10.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 11.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-2",
+        "kind": "joist",
+        "label": "2x10 joist 2",
+        "box": {
+          "min": {
+            "x": 26.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 27.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-3",
+        "kind": "joist",
+        "label": "2x10 joist 3",
+        "box": {
+          "min": {
+            "x": 42.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 43.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-4",
+        "kind": "joist",
+        "label": "2x10 joist 4",
+        "box": {
+          "min": {
+            "x": 58.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 59.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-5",
+        "kind": "joist",
+        "label": "2x10 joist 5",
+        "box": {
+          "min": {
+            "x": 74.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 75.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-6",
+        "kind": "joist",
+        "label": "2x10 joist 6",
+        "box": {
+          "min": {
+            "x": 90.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 91.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-7",
+        "kind": "joist",
+        "label": "2x10 joist 7",
+        "box": {
+          "min": {
+            "x": 106.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 107.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-8",
+        "kind": "joist",
+        "label": "2x10 joist 8",
+        "box": {
+          "min": {
+            "x": 122.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 123.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "joist-9",
+        "kind": "joist",
+        "label": "2x10 joist 9",
+        "box": {
+          "min": {
+            "x": 138.25,
+            "y": -10,
+            "z": 0
+          },
+          "max": {
+            "x": 139.75,
+            "y": -0.75,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 9.25,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "subfloor",
+        "kind": "subfloor",
+        "label": "Subfloor",
+        "box": {
+          "min": {
+            "x": 10.25,
+            "y": -0.75,
+            "z": 0
+          },
+          "max": {
+            "x": 139.75,
+            "y": 0,
+            "z": 144
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 0.75,
+        "thicknessIn": 0.75
+      },
+      {
+        "id": "plate-bottom",
+        "kind": "plate",
+        "label": "Bottom plate",
+        "box": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 144,
+            "y": 1.5,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-1",
+        "kind": "stud",
+        "label": "Stud 1 @ 0\"",
+        "box": {
+          "min": {
+            "x": -0.75,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 0.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-2",
+        "kind": "stud",
+        "label": "Stud 2 @ 16\"",
+        "box": {
+          "min": {
+            "x": 15.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 16.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-3",
+        "kind": "stud",
+        "label": "Stud 3 @ 32\"",
+        "box": {
+          "min": {
+            "x": 31.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 32.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-4",
+        "kind": "stud",
+        "label": "Stud 4 @ 48\"",
+        "box": {
+          "min": {
+            "x": 47.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 48.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-5",
+        "kind": "stud",
+        "label": "Stud 5 @ 64\"",
+        "box": {
+          "min": {
+            "x": 63.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 64.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-6",
+        "kind": "stud",
+        "label": "Stud 6 @ 80\"",
+        "box": {
+          "min": {
+            "x": 79.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 80.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-7",
+        "kind": "stud",
+        "label": "Stud 7 @ 96\"",
+        "box": {
+          "min": {
+            "x": 95.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 96.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-8",
+        "kind": "stud",
+        "label": "Stud 8 @ 112\"",
+        "box": {
+          "min": {
+            "x": 111.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 112.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-9",
+        "kind": "stud",
+        "label": "Stud 9 @ 128\"",
+        "box": {
+          "min": {
+            "x": 127.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 128.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "stud-10",
+        "kind": "stud",
+        "label": "Stud 10 @ 144\"",
+        "box": {
+          "min": {
+            "x": 143.25,
+            "y": 1.5,
+            "z": 0
+          },
+          "max": {
+            "x": 144.75,
+            "y": 93,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "plate-top-1",
+        "kind": "plate",
+        "label": "Top plate",
+        "box": {
+          "min": {
+            "x": 0,
+            "y": 93,
+            "z": 0
+          },
+          "max": {
+            "x": 144,
+            "y": 94.5,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      },
+      {
+        "id": "plate-top-2",
+        "kind": "plate",
+        "label": "Double top plate",
+        "box": {
+          "min": {
+            "x": 0,
+            "y": 94.5,
+            "z": 0
+          },
+          "max": {
+            "x": 144,
+            "y": 96,
+            "z": 3.5
+          }
+        },
+        "engineered": false,
+        "bearing": false,
+        "depthIn": 3.5,
+        "thicknessIn": 1.5
+      }
+    ],
+    "openings": [
+      {
+        "id": "hole-1",
+        "memberId": "joist-7",
+        "memberKind": "joist",
+        "memberIndex": 7,
+        "center": {
+          "x": 107,
+          "y": -5.25,
+          "z": 30
+        },
+        "diameterIn": 2.25,
+        "axis": "x",
+        "status": "existing"
+      },
+      {
+        "id": "hole-2",
+        "memberId": "joist-6",
+        "memberKind": "joist",
+        "memberIndex": 6,
+        "center": {
+          "x": 91,
+          "y": -5.25,
+          "z": 30
+        },
+        "diameterIn": 2.5,
+        "axis": "x",
+        "status": "existing"
+      },
+      {
+        "id": "hole-3",
+        "memberId": "joist-5",
+        "memberKind": "joist",
+        "memberIndex": 5,
+        "center": {
+          "x": 75,
+          "y": -5.25,
+          "z": 30
+        },
+        "diameterIn": 2.5,
+        "axis": "x",
+        "status": "existing"
+      },
+      {
+        "id": "hole-4",
+        "memberId": "joist-4",
+        "memberKind": "joist",
+        "memberIndex": 4,
+        "center": {
+          "x": 59,
+          "y": -5.25,
+          "z": 30
+        },
+        "diameterIn": 2.5,
+        "axis": "x",
+        "status": "existing"
+      },
+      {
+        "id": "floor-outlet-fixture-2",
+        "memberId": "subfloor",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 54,
+          "y": -0.375,
+          "z": 16
+        },
+        "diameterIn": 3.625,
+        "axis": "y",
+        "status": "existing"
+      },
+      {
+        "id": "floor-outlet-fixture-4",
+        "memberId": "subfloor",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 96,
+          "y": -0.375,
+          "z": 30
+        },
+        "diameterIn": 2.5,
+        "axis": "y",
+        "status": "existing"
+      },
+      {
+        "id": "existing-stack:subfloor",
+        "memberId": "subfloor",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 52,
+          "y": -0.375,
+          "z": 0
+        },
+        "diameterIn": 2.375,
+        "axis": "y",
+        "status": "existing"
+      },
+      {
+        "id": "existing-stack:plate-bottom",
+        "memberId": "plate-bottom",
+        "memberKind": "plate",
+        "memberIndex": 0,
+        "center": {
+          "x": 52,
+          "y": 0.75,
+          "z": 0
+        },
+        "diameterIn": 2.375,
+        "axis": "y",
+        "status": "existing"
+      },
+      {
+        "id": "existing-stack:plate-top-1",
+        "memberId": "plate-top-1",
+        "memberKind": "plate",
+        "memberIndex": 0,
+        "center": {
+          "x": 52,
+          "y": 93.75,
+          "z": 0
+        },
+        "diameterIn": 2.375,
+        "axis": "y",
+        "status": "existing"
+      },
+      {
+        "id": "existing-stack:plate-top-2",
+        "memberId": "plate-top-2",
+        "memberKind": "plate",
+        "memberIndex": 0,
+        "center": {
+          "x": 52,
+          "y": 95.25,
+          "z": 0
+        },
+        "diameterIn": 2.375,
+        "axis": "y",
+        "status": "existing"
+      }
+    ],
+    "wallAlong": "x",
+    "fixtureOutlets": {
+      "fixture-1": "wall",
+      "fixture-2": "floor",
+      "fixture-3": "wall",
+      "fixture-4": "floor"
+    },
+    "fixtureOutletPoints": {
+      "fixture-1": {
+        "x": 64,
+        "y": 24,
+        "z": 1.75
+      },
+      "fixture-2": {
+        "x": 54,
+        "y": 0,
+        "z": 16
+      },
+      "fixture-3": {
+        "x": 24,
+        "y": 24,
+        "z": 1.75
+      },
+      "fixture-4": {
+        "x": 96,
+        "y": 0,
+        "z": 30
+      }
+    },
+    "fixtureFlexIn": {
+      "fixture-1": 3,
+      "fixture-2": 0,
+      "fixture-3": 0,
+      "fixture-4": 0
+    },
+    "washerBoxes": [],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": true,
+      "strictUpc": false,
+      "minHoleClearanceAbovePlateIn": 2,
+      "floorOutletEdgeIn": 2,
+      "trapBottomClearanceIn": 0,
+      "cleanoutAccessIn": 36
+    },
+    "pipeClearanceIn": 0.25,
+    "holeClearanceIn": 0.125
+  }
+}
