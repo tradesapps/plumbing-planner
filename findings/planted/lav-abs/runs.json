@@ -1,0 +1,202 @@
+[
+  {
+    "name": "lav-abs",
+    "maxBoxes": 25,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 740,
+    "checked": 73,
+    "violationFrequency": {
+      "horizontal dry vent slope": 69,
+      "fitting space": 42,
+      "wye branch angle": 31,
+      "trap arm length": 24
+    },
+    "boxes": 25,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        25
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-abs/returned-25.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-abs",
+    "maxBoxes": 3000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 1280,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 97,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-abs/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-abs",
+    "maxBoxes": 12000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 1791,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 97,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-abs/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-abs",
+    "maxBoxes": 100000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 875,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 97,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-abs/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "lav-abs",
+    "maxBoxes": 400000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 40000,
+    "runtimeMs": 1100,
+    "checked": 139,
+    "violationFrequency": {
+      "horizontal dry vent slope": 135,
+      "wye branch angle": 97,
+      "fitting space": 64,
+      "trap arm length": 46
+    },
+    "boxes": 47,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        47
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "screened",
+    "agrees": true,
+    "returned": {
+      "file": "lav-abs/returned-3000.json",
+      "replay": {
+        "status": "screened",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  }
+]

@@ -1,0 +1,566 @@
+[
+  {
+    "name": "floor-abs",
+    "maxBoxes": 25,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 548,
+    "checked": 54,
+    "violationFrequency": {
+      "unresolved hub geometry": 54,
+      "fitting space": 54,
+      "horizontal dry vent slope": 54,
+      "trap arm fall": 54,
+      "framing collision": 54,
+      "pipe clearance": 47
+    },
+    "boxes": 25,
+    "rawStatus": "budget_exhausted",
+    "cutoff": "solver",
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "budget_exhausted",
+        25
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ]
+    ],
+    "outcome": "budget_exhausted",
+    "recovered": false,
+    "partial": {
+      "file": "floor-abs/partial-25.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "unresolved hub geometry",
+            "message": "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.",
+            "objectId": "p-trap.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "unresolved hub geometry",
+            "message": "Fitting hub faces could not be resolved, so the stub and makeup check cannot screen this pipe.",
+            "objectId": "drop.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "fitting space",
+            "message": "Pipe arm.shower.upstream has overlapping sockets between drop-elbow.shower and takeoff.shower.",
+            "objectId": "arm.shower.upstream",
+            "measured": -1.8617242595113193,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm fall",
+            "message": "Trap-arm vertical fall exceeds one nominal pipe diameter.",
+            "objectId": "shower",
+            "measured": 5.228074645875635,
+            "required": 2,
+            "severity": "violation"
+          },
+          {
+            "rule": "framing collision",
+            "message": "Pipe intersects a structural member without a declared opening.",
+            "objectId": "dry-rise.shower/deck",
+            "measured": -0.95,
+            "required": 0,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "floor-abs",
+    "maxBoxes": 3000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 7037,
+    "checked": 612,
+    "violationFrequency": {
+      "unresolved hub geometry": 612,
+      "fitting space": 612,
+      "horizontal dry vent slope": 612,
+      "trap arm fall": 612,
+      "framing collision": 306,
+      "pipe clearance": 218,
+      "elbow port axes": 24
+    },
+    "boxes": 151,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        151
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        151
+      ],
+      [
+        "two-change",
+        "infeasible",
+        151
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        151
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "floor-abs/partial-3000.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "unresolved hub geometry",
+            "message": "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.",
+            "objectId": "p-trap.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "unresolved hub geometry",
+            "message": "Fitting hub faces could not be resolved, so the stub and makeup check cannot screen this pipe.",
+            "objectId": "drop.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "fitting space",
+            "message": "Pipe arm.shower.upstream has overlapping sockets between drop-elbow.shower and takeoff.shower.",
+            "objectId": "arm.shower.upstream",
+            "measured": -1.8617242595113193,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm fall",
+            "message": "Trap-arm vertical fall exceeds one nominal pipe diameter.",
+            "objectId": "shower",
+            "measured": 5.228074645875635,
+            "required": 2,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [
+          {
+            "rule": "physical modification",
+            "message": "subfloor-bore is included at cost 16.",
+            "objectId": "subfloor-bore:deck:dry-rise.shower",
+            "measured": 16,
+            "severity": "warning"
+          }
+        ],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "floor-abs",
+    "maxBoxes": 12000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 9018,
+    "checked": 612,
+    "violationFrequency": {
+      "unresolved hub geometry": 612,
+      "fitting space": 612,
+      "horizontal dry vent slope": 612,
+      "trap arm fall": 612,
+      "framing collision": 306,
+      "pipe clearance": 218,
+      "elbow port axes": 24
+    },
+    "boxes": 151,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        151
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        151
+      ],
+      [
+        "two-change",
+        "infeasible",
+        151
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        151
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "floor-abs/partial-3000.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "unresolved hub geometry",
+            "message": "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.",
+            "objectId": "p-trap.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "unresolved hub geometry",
+            "message": "Fitting hub faces could not be resolved, so the stub and makeup check cannot screen this pipe.",
+            "objectId": "drop.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "fitting space",
+            "message": "Pipe arm.shower.upstream has overlapping sockets between drop-elbow.shower and takeoff.shower.",
+            "objectId": "arm.shower.upstream",
+            "measured": -1.8617242595113193,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm fall",
+            "message": "Trap-arm vertical fall exceeds one nominal pipe diameter.",
+            "objectId": "shower",
+            "measured": 5.228074645875635,
+            "required": 2,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [
+          {
+            "rule": "physical modification",
+            "message": "subfloor-bore is included at cost 16.",
+            "objectId": "subfloor-bore:deck:dry-rise.shower",
+            "measured": 16,
+            "severity": "warning"
+          }
+        ],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "floor-abs",
+    "maxBoxes": 100000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 7057,
+    "checked": 612,
+    "violationFrequency": {
+      "unresolved hub geometry": 612,
+      "fitting space": 612,
+      "horizontal dry vent slope": 612,
+      "trap arm fall": 612,
+      "framing collision": 306,
+      "pipe clearance": 218,
+      "elbow port axes": 24
+    },
+    "boxes": 151,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        151
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        151
+      ],
+      [
+        "two-change",
+        "infeasible",
+        151
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        151
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "floor-abs/partial-3000.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "unresolved hub geometry",
+            "message": "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.",
+            "objectId": "p-trap.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "unresolved hub geometry",
+            "message": "Fitting hub faces could not be resolved, so the stub and makeup check cannot screen this pipe.",
+            "objectId": "drop.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "fitting space",
+            "message": "Pipe arm.shower.upstream has overlapping sockets between drop-elbow.shower and takeoff.shower.",
+            "objectId": "arm.shower.upstream",
+            "measured": -1.8617242595113193,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm fall",
+            "message": "Trap-arm vertical fall exceeds one nominal pipe diameter.",
+            "objectId": "shower",
+            "measured": 5.228074645875635,
+            "required": 2,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [
+          {
+            "rule": "physical modification",
+            "message": "subfloor-bore is included at cost 16.",
+            "objectId": "subfloor-bore:deck:dry-rise.shower",
+            "measured": 16,
+            "severity": "warning"
+          }
+        ],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "floor-abs",
+    "maxBoxes": 400000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 40000,
+    "runtimeMs": 5253,
+    "checked": 612,
+    "violationFrequency": {
+      "unresolved hub geometry": 612,
+      "fitting space": 612,
+      "horizontal dry vent slope": 612,
+      "trap arm fall": 612,
+      "framing collision": 306,
+      "pipe clearance": 218,
+      "elbow port axes": 24
+    },
+    "boxes": 151,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        151
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        151
+      ],
+      [
+        "two-change",
+        "infeasible",
+        151
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        151
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "floor-abs/partial-3000.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "unresolved hub geometry",
+            "message": "A P-trap could not be matched to catalog geometry, so hub faces cannot be measured.",
+            "objectId": "p-trap.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "unresolved hub geometry",
+            "message": "Fitting hub faces could not be resolved, so the stub and makeup check cannot screen this pipe.",
+            "objectId": "drop.shower",
+            "severity": "violation"
+          },
+          {
+            "rule": "fitting space",
+            "message": "Pipe arm.shower.upstream has overlapping sockets between drop-elbow.shower and takeoff.shower.",
+            "objectId": "arm.shower.upstream",
+            "measured": -1.8617242595113193,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm fall",
+            "message": "Trap-arm vertical fall exceeds one nominal pipe diameter.",
+            "objectId": "shower",
+            "measured": 5.228074645875635,
+            "required": 2,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [
+          {
+            "rule": "physical modification",
+            "message": "subfloor-bore is included at cost 16.",
+            "objectId": "subfloor-bore:deck:dry-rise.shower",
+            "measured": 16,
+            "severity": "warning"
+          }
+        ],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  }
+]

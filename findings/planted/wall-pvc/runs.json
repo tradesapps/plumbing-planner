@@ -1,0 +1,461 @@
+[
+  {
+    "name": "wall-pvc",
+    "maxBoxes": 25,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 1134,
+    "checked": 103,
+    "violationFrequency": {
+      "horizontal dry vent slope": 103,
+      "wye downstream orientation": 72,
+      "wye branch angle": 72,
+      "framing collision": 72,
+      "trap arm length": 70,
+      "pipe clearance": 40,
+      "opening reuse": 35,
+      "fitting clearance": 33,
+      "trap arm fall": 33,
+      "fitting space": 30,
+      "bump-out permission": 24,
+      "unresolved hub geometry": 12,
+      "framing clearance": 3
+    },
+    "boxes": 25,
+    "rawStatus": "budget_exhausted",
+    "cutoff": "solver",
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "budget_exhausted",
+        25
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ]
+    ],
+    "outcome": "budget_exhausted",
+    "recovered": false,
+    "partial": {
+      "file": "wall-pvc/partial-25.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm length",
+            "message": "Trap-arm developed length is shorter than twice the nominal pipe diameter.",
+            "objectId": "lav",
+            "measured": 0,
+            "required": 2.5,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "wall-pvc",
+    "maxBoxes": 3000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 6085,
+    "checked": 601,
+    "violationFrequency": {
+      "horizontal dry vent slope": 601,
+      "trap arm length": 402,
+      "unresolved hub geometry": 369,
+      "pipe clearance": 324,
+      "opening reuse": 201,
+      "fitting clearance": 199,
+      "trap arm fall": 199,
+      "wye downstream orientation": 108,
+      "wye branch angle": 108,
+      "framing collision": 78,
+      "fitting space": 72,
+      "bump-out permission": 24,
+      "elbow port axes": 18,
+      "framing clearance": 9
+    },
+    "boxes": 191,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        191
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        191
+      ],
+      [
+        "two-change",
+        "infeasible",
+        191
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        191
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "wall-pvc/partial-25.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm length",
+            "message": "Trap-arm developed length is shorter than twice the nominal pipe diameter.",
+            "objectId": "lav",
+            "measured": 0,
+            "required": 2.5,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "wall-pvc",
+    "maxBoxes": 12000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 14524,
+    "checked": 601,
+    "violationFrequency": {
+      "horizontal dry vent slope": 601,
+      "trap arm length": 402,
+      "unresolved hub geometry": 369,
+      "pipe clearance": 324,
+      "opening reuse": 201,
+      "fitting clearance": 199,
+      "trap arm fall": 199,
+      "wye downstream orientation": 108,
+      "wye branch angle": 108,
+      "framing collision": 78,
+      "fitting space": 72,
+      "bump-out permission": 24,
+      "elbow port axes": 18,
+      "framing clearance": 9
+    },
+    "boxes": 191,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        191
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        191
+      ],
+      [
+        "two-change",
+        "infeasible",
+        191
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        191
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "wall-pvc/partial-25.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm length",
+            "message": "Trap-arm developed length is shorter than twice the nominal pipe diameter.",
+            "objectId": "lav",
+            "measured": 0,
+            "required": 2.5,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "wall-pvc",
+    "maxBoxes": 100000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 7502,
+    "checked": 601,
+    "violationFrequency": {
+      "horizontal dry vent slope": 601,
+      "trap arm length": 402,
+      "unresolved hub geometry": 369,
+      "pipe clearance": 324,
+      "opening reuse": 201,
+      "fitting clearance": 199,
+      "trap arm fall": 199,
+      "wye downstream orientation": 108,
+      "wye branch angle": 108,
+      "framing collision": 78,
+      "fitting space": 72,
+      "bump-out permission": 24,
+      "elbow port axes": 18,
+      "framing clearance": 9
+    },
+    "boxes": 191,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        191
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        191
+      ],
+      [
+        "two-change",
+        "infeasible",
+        191
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        191
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "wall-pvc/partial-25.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm length",
+            "message": "Trap-arm developed length is shorter than twice the nominal pipe diameter.",
+            "objectId": "lav",
+            "measured": 0,
+            "required": 2.5,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "wall-pvc",
+    "maxBoxes": 400000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 40000,
+    "runtimeMs": 5560,
+    "checked": 601,
+    "violationFrequency": {
+      "horizontal dry vent slope": 601,
+      "trap arm length": 402,
+      "unresolved hub geometry": 369,
+      "pipe clearance": 324,
+      "opening reuse": 201,
+      "fitting clearance": 199,
+      "trap arm fall": 199,
+      "wye downstream orientation": 108,
+      "wye branch angle": 108,
+      "framing collision": 78,
+      "fitting space": 72,
+      "bump-out permission": 24,
+      "elbow port axes": 18,
+      "framing clearance": 9
+    },
+    "boxes": 191,
+    "rawStatus": "infeasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "infeasible",
+        191
+      ],
+      [
+        "yellow-vent-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bump-out-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "yellow-bracketed-hole-coarse",
+        "unresolved",
+        4
+      ],
+      [
+        "single-change",
+        "infeasible",
+        191
+      ],
+      [
+        "two-change",
+        "infeasible",
+        191
+      ],
+      [
+        "joist-bore",
+        "infeasible",
+        191
+      ]
+    ],
+    "outcome": "miss",
+    "recovered": false,
+    "partial": {
+      "file": "wall-pvc/partial-25.json",
+      "replay": {
+        "status": "rejected",
+        "violations": [
+          {
+            "rule": "horizontal dry vent slope",
+            "message": "A horizontal dry vent must slope at least 0.25 in/ft downward back toward the drain or fixture it vents.",
+            "objectId": "air-header.1",
+            "measured": 0,
+            "required": 0.25,
+            "severity": "violation"
+          },
+          {
+            "rule": "trap arm length",
+            "message": "Trap-arm developed length is shorter than twice the nominal pipe diameter.",
+            "objectId": "lav",
+            "measured": 0,
+            "required": 2.5,
+            "severity": "violation"
+          }
+        ],
+        "warnings": [],
+        "needsReview": [],
+        "unsupportedRules": []
+      }
+    }
+  }
+]

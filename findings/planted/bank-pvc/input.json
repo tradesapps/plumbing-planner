@@ -1,0 +1,113 @@
+{
+  "fixtures": [
+    {
+      "id": "lav-1",
+      "kind": "lavatory",
+      "drainOutlet": {
+        "x": 46,
+        "y": 11.127961158827729,
+        "z": 40
+      },
+      "floodRimElevationIn": 32,
+      "sizeIn": 2,
+      "outlet": "wall"
+    },
+    {
+      "id": "lav-2",
+      "kind": "lavatory",
+      "drainOutlet": {
+        "x": 32,
+        "y": 11.436886723926607,
+        "z": 18
+      },
+      "floodRimElevationIn": 32,
+      "sizeIn": 2,
+      "outlet": "wall"
+    },
+    {
+      "id": "lav-3",
+      "kind": "lavatory",
+      "drainOutlet": {
+        "x": 18,
+        "y": 11.745812289025487,
+        "z": 44
+      },
+      "floodRimElevationIn": 32,
+      "sizeIn": 2,
+      "outlet": "wall"
+    },
+    {
+      "id": "lav-4",
+      "kind": "lavatory",
+      "drainOutlet": {
+        "x": 4,
+        "y": 12.054737854124365,
+        "z": 14
+      },
+      "floodRimElevationIn": 32,
+      "sizeIn": 2,
+      "outlet": "wall"
+    }
+  ],
+  "mainDrainStart": {
+    "x": 0,
+    "y": 12,
+    "z": 30
+  },
+  "mainDrainTerminal": {
+    "point": {
+      "x": 66,
+      "y": 10.625,
+      "z": 30
+    },
+    "sizeIn": 3
+  },
+  "ventStackTerminal": {
+    "x": 12,
+    "y": 72,
+    "z": 22
+  },
+  "material": "PVC",
+  "site": {
+    "members": [],
+    "openings": [],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "minHoleClearanceAbovePlateIn": 2
+    },
+    "washerBoxes": [],
+    "fixtureOutlets": {
+      "lav-4": "wall",
+      "lav-3": "wall",
+      "lav-2": "wall",
+      "lav-1": "wall"
+    },
+    "fixtureOutletPoints": {
+      "lav-4": {
+        "x": 4,
+        "y": 12.054737854124365,
+        "z": 14
+      },
+      "lav-3": {
+        "x": 18,
+        "y": 11.745812289025487,
+        "z": 44
+      },
+      "lav-2": {
+        "x": 32,
+        "y": 11.436886723926607,
+        "z": 18
+      },
+      "lav-1": {
+        "x": 46,
+        "y": 11.127961158827729,
+        "z": 40
+      }
+    },
+    "pipeClearanceIn": 0.25,
+    "holeClearanceIn": 0.125
+  }
+}

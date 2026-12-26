@@ -1,0 +1,334 @@
+[
+  {
+    "name": "opposed-abs",
+    "maxBoxes": 25,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 233,
+    "checked": 43,
+    "violationFrequency": {
+      "horizontal dry vent slope": 27,
+      "trap arm length": 15,
+      "fitting space": 12
+    },
+    "boxes": 25,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        25
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "needs_review",
+    "agrees": true,
+    "returned": {
+      "file": "opposed-abs/returned-25.json",
+      "replay": {
+        "status": "needs_review",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "arm.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-1.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.",
+            "objectId": "lav-1",
+            "severity": "needs_review"
+          }
+        ],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "opposed-abs",
+    "maxBoxes": 3000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 12600,
+    "checked": 2197,
+    "violationFrequency": {
+      "horizontal dry vent slope": 2168,
+      "wye branch angle": 1863,
+      "fitting space": 967,
+      "trap arm length": 732,
+      "fitting clearance": 48,
+      "pipe clearance": 6
+    },
+    "boxes": 742,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        742
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "needs_review",
+    "agrees": true,
+    "returned": {
+      "file": "opposed-abs/returned-3000.json",
+      "replay": {
+        "status": "needs_review",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "arm.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-1.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.",
+            "objectId": "lav-1",
+            "severity": "needs_review"
+          }
+        ],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "opposed-abs",
+    "maxBoxes": 12000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 15630,
+    "checked": 2197,
+    "violationFrequency": {
+      "horizontal dry vent slope": 2168,
+      "wye branch angle": 1863,
+      "fitting space": 967,
+      "trap arm length": 732,
+      "fitting clearance": 48,
+      "pipe clearance": 6
+    },
+    "boxes": 742,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        742
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "needs_review",
+    "agrees": true,
+    "returned": {
+      "file": "opposed-abs/returned-3000.json",
+      "replay": {
+        "status": "needs_review",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "arm.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-1.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.",
+            "objectId": "lav-1",
+            "severity": "needs_review"
+          }
+        ],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "opposed-abs",
+    "maxBoxes": 100000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 10000,
+    "runtimeMs": 25294,
+    "checked": 2197,
+    "violationFrequency": {
+      "horizontal dry vent slope": 2168,
+      "wye branch angle": 1863,
+      "fitting space": 967,
+      "trap arm length": 732,
+      "fitting clearance": 48,
+      "pipe clearance": 6
+    },
+    "boxes": 742,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        742
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "needs_review",
+    "agrees": true,
+    "returned": {
+      "file": "opposed-abs/returned-3000.json",
+      "replay": {
+        "status": "needs_review",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "arm.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-1.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.",
+            "objectId": "lav-1",
+            "severity": "needs_review"
+          }
+        ],
+        "unsupportedRules": []
+      }
+    }
+  },
+  {
+    "name": "opposed-abs",
+    "maxBoxes": 400000,
+    "maxTopologies": 10000,
+    "coarseStepIn": 12,
+    "candidateLimit": 40000,
+    "runtimeMs": 21580,
+    "checked": 2197,
+    "violationFrequency": {
+      "horizontal dry vent slope": 2168,
+      "wye branch angle": 1863,
+      "fitting space": 967,
+      "trap arm length": 732,
+      "fitting clearance": 48,
+      "pipe clearance": 6
+    },
+    "boxes": 742,
+    "rawStatus": "feasible",
+    "cutoff": null,
+    "topologyEnumeration": "complete",
+    "stages": [
+      [
+        "tier-0",
+        "feasible",
+        742
+      ]
+    ],
+    "outcome": "returned",
+    "recovered": true,
+    "searchVerdict": "needs_review",
+    "agrees": true,
+    "returned": {
+      "file": "opposed-abs/returned-3000.json",
+      "replay": {
+        "status": "needs_review",
+        "violations": [],
+        "warnings": [],
+        "needsReview": [
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "arm.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-2.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "Topology shows this water-carrying segment also vents another fixture; adopted-code eligibility remains unverified.",
+            "objectId": "main.lav-1.downstream",
+            "severity": "needs_review"
+          },
+          {
+            "rule": "wet-vent eligibility",
+            "message": "This fixture relies on a wet vent; applicable UPC eligibility remains unverified.",
+            "objectId": "lav-1",
+            "severity": "needs_review"
+          }
+        ],
+        "unsupportedRules": []
+      }
+    }
+  }
+]

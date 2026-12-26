@@ -1,0 +1,59 @@
+{
+  "fixtures": [
+    {
+      "id": "lav",
+      "kind": "lavatory",
+      "drainOutlet": {
+        "x": 14,
+        "y": 11.846404520791031,
+        "z": 14
+      },
+      "floodRimElevationIn": 32,
+      "sizeIn": 2,
+      "outlet": "wall"
+    }
+  ],
+  "mainDrainStart": {
+    "x": 0,
+    "y": 12,
+    "z": 30
+  },
+  "mainDrainTerminal": {
+    "point": {
+      "x": 48,
+      "y": 11,
+      "z": 30
+    },
+    "sizeIn": 3
+  },
+  "ventStackTerminal": {
+    "x": 22,
+    "y": 72,
+    "z": 22
+  },
+  "material": "ABS",
+  "site": {
+    "members": [],
+    "openings": [],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "minHoleClearanceAbovePlateIn": 2
+    },
+    "washerBoxes": [],
+    "fixtureOutlets": {
+      "lav": "wall"
+    },
+    "fixtureOutletPoints": {
+      "lav": {
+        "x": 14,
+        "y": 11.846404520791031,
+        "z": 14
+      }
+    },
+    "pipeClearanceIn": 0.25,
+    "holeClearanceIn": 0.125
+  }
+}
