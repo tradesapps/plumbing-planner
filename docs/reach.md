@@ -971,3 +971,13 @@ Run `npm run reach -- examples/first-reuse.json` or open [the connector demo](/?
 A new cut has to tolerate ±1/32″ saw variation. An already measured length has no further saw operation, so the same two roll errors allow eight checked rows with that 4¼″ piece. Two narrow edges remain unresolved. If the measurement itself is uncertain, this exact-length assumption may be too optimistic. Use the new-cut analysis with a suitable length allowance instead.
 
 With `mode: "existing"`, the map keeps the full measured length from the assembly and ignores the new stock cap and saw allowance. It checks second turns against the fixed-length orbit and replays the two roll errors together. Previewing or pinning just the first elbow keeps the length while leaving the connector loose. Pin through the connector to hold its placement as well.
+
+## Search the tape before choosing rolls
+
+Run `npm run reach -- examples/mark-search.json`. With ±0.4° first, ±0.5° second, ±1/32″ saw, 1/16″ point and 1° direction limits, only the 4¼″ mark fits. With a 1/8″ point limit, 4 3/16″ and 4 5/16″ also work. At ±0.5° on both rolls and 1/16″ point tolerance the three candidate marks all fail. This calculation concerns nominal sixteenths only.
+
+Back the target up along its axis by the final face leg plus tail. The actual second center lies within the point tolerance plus the direction chord at that length, with small numerical padding. Its distance from the first center equals the cut plus twice the face leg less two socket depths. The reverse triangle inequality bounds the cut before solving either roll. Intersect with stock limits, allow for both saw extremes, then enumerate the remaining sixteenths.
+
+Each returned `best` has a full roll and saw check. For a replay, change the final command to `searchConnector` with the same limits, supply that object as `choice` and optionally add `"pin": "first"`. The nominal cut includes both insertions. A held first roll stays fixed. A held connector cannot be recut.
+
+The defaults try 12 marks nearest the aligned length, 48 first cells per mark and 8 turn cells per search. A projected point can succeed before any subdivision. A found mark stops at one placement. `complete` describes whether every tape mark has a verdict. Inspect `deferred` for untried cuts and `pending` on unresolved rows for first angles still open.

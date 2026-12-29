@@ -5,7 +5,7 @@ import { connectorError } from "./connector-error";
 import { commonPair } from "./common-pair";
 import { connectorBounds } from "./connector-search";
 import { inset } from "./fall-range";
-import { fixedBy, build, wrap } from "./model";
+import { fixedBy, build, wrap, DEPTH } from "./model";
 import type { LabRequest, Mode } from "./lab-connector";
 import type { Session } from "./session";
 import type { Span } from "./segment";
@@ -16,25 +16,35 @@ type Pair = Omit<NonNullable<ReturnType<typeof commonPair>["best"]>, "mode"> & {
 
 // The measured length has no saw uncertainty. Only disjoint necessary
 // turn arcs rule out a cell. Surviving arcs need a full-box check.
-function measuredPair(s: Session, r: LabRequest, roll: number, inner: number) {
+function fixedPair(
+  s: Session,
+  r: LabRequest,
+  roll: number,
+  inner: number,
+  mark?: number,
+) {
+  const mode = mark === undefined ? "existing" : "new";
+  const gap = mark === undefined ? s.pose.gap : mark - 2 * DEPTH;
+  const saw = mode === "new" ? r.saw : 0;
   const e = r.firstError ?? 0;
   const slices = new Set([
     roll,
     ...(e ? [wrap(roll - e), wrap(roll + e)] : []),
   ]);
   let possible: Span[] = [[-180, 180]];
-  for (const x of slices) {
-    const allowed = fixedTurn(
-      firstAt(s, x),
-      Math.max(0, r.minimum - 1e-9),
-      {
-        position: r.limits.position + 1e-9,
-        direction: Math.min(180, r.limits.direction + 1e-8),
-      },
-      Math.max(0, r.error - 1e-9),
-    );
-    possible = intersect(possible, allowed.intervals);
-  }
+  for (const x of slices)
+    for (const delta of new Set([-saw, saw])) {
+      const allowed = fixedTurn(
+        firstAt({ ...s, pose: { ...s.pose, gap: gap + delta } }, x),
+        Math.max(0, r.minimum - 1e-9),
+        {
+          position: r.limits.position + 1e-9,
+          direction: Math.min(180, r.limits.direction + 1e-8),
+        },
+        Math.max(0, r.error - 1e-9),
+      );
+      possible = intersect(possible, allowed.intervals);
+    }
   const queue = possible.slice();
   let tested = 0,
     best: Pair | undefined;
@@ -42,13 +52,13 @@ function measuredPair(s: Session, r: LabRequest, roll: number, inner: number) {
     const [a, b] = queue.shift()!,
       turn = (a + b) / 2;
     tested++;
-    const proof = connectorError(s, { ...s.pose, roll, turn }, "existing", r);
+    const proof = connectorError(s, { ...s.pose, roll, turn, gap }, mode, r);
     if (proof.status === "covered") {
       best = {
-        mode: "existing",
+        mode,
         roll,
         turn,
-        cut: build(s.pose).cut,
+        cut: mark ?? build(s.pose).cut,
         checks: proof.checks,
       };
       break;
@@ -75,6 +85,8 @@ export function* firstSteps(
   inner = 16,
   resolution = 0.001,
   mode: Mode = "new",
+  mark?: number,
+  stopOnFit = false,
 ) {
   if (mode !== "existing" && mode !== "new")
     throw Error("Choose existing or new pipe.");
@@ -100,10 +112,21 @@ export function* firstSteps(
     existing ? { ...r, saw: 0, maxCut: build(s.pose).cut } : r,
   );
   const drift = bounds.firstHeld ? 0 : (r.firstError ?? 0);
-  const possible = inset(
-    existing ? bounds.measured : bounds.replacement,
-    Math.max(0, drift - 1e-8),
-  );
+  let domain = existing ? bounds.measured : bounds.replacement;
+  if (mark !== undefined) {
+    if (
+      existing ||
+      !Number.isFinite(mark) ||
+      mark - r.saw < 2 * DEPTH ||
+      mark + r.saw > r.maxCut
+    )
+      throw Error("Use a new cut inside the stock and saw limits.");
+    for (const delta of new Set([-r.saw, r.saw])) {
+      const pose = { ...s.pose, gap: mark - 2 * DEPTH + delta };
+      domain = intersect(domain, connectorBounds({ ...s, pose }, r).measured);
+    }
+  }
+  const possible = inset(domain, Math.max(0, drift - 1e-8));
   const covered: Cover[] = [],
     excluded: Exclusion[] = [],
     open: Span[] = [],
@@ -113,9 +136,10 @@ export function* firstSteps(
     turnCells = 0,
     checks = 0;
   function solve(roll: number, firstError: number) {
-    const x = existing
-      ? measuredPair(s, { ...r, firstError }, roll, inner)
-      : commonPair(s, { ...r, firstError }, roll, inner);
+    const x =
+      existing || mark !== undefined
+        ? fixedPair(s, { ...r, firstError }, roll, inner, mark)
+        : commonPair(s, { ...r, firstError }, roll, inner);
     searches++;
     turnCells += x.tested;
     checks += x.checks;
@@ -129,7 +153,11 @@ export function* firstSteps(
     possible.some(([a, b]) => a <= phase && phase <= b)
       ? solve(phase, drift).best
       : undefined;
-  while (queue.length && tested < budget) {
+  while (
+    queue.length &&
+    tested < budget &&
+    !(stopOnFit && (probe || covered.length))
+  ) {
     const arc = queue.shift()!,
       [a, b] = arc,
       m = (a + b) / 2,
@@ -176,13 +204,16 @@ export function* firstSteps(
     turnCells,
     checks,
     complete,
-    status: complete
-      ? covered.length || probe
-        ? "mapped"
-        : "excluded"
-      : queue.length
-        ? "budget_exhausted"
-        : "unresolved",
+    status:
+      stopOnFit && (probe || covered.length)
+        ? "found"
+        : complete
+          ? covered.length || probe
+            ? "mapped"
+            : "excluded"
+          : queue.length
+            ? "budget_exhausted"
+            : "unresolved",
   };
 }
 export function firstMap(...args: Parameters<typeof firstSteps>) {

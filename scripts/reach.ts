@@ -1,3 +1,4 @@
+import { markSearch } from "../src/reach/mark-search";
 import { firstMap } from "../src/reach/first-map";
 import { commonPair } from "../src/reach/common-pair";
 import { combinedTurn } from "../src/reach/combined-turn";
@@ -248,6 +249,33 @@ function run(path: string) {
         cmd.limits,
         cmd.budget,
         cmd.resolution,
+      );
+    }
+    if (cmd.type === "markSearch") {
+      if (
+        cmd !== doc.commands.at(-1) ||
+        cmd.pin !== undefined ||
+        cmd.cut !== undefined ||
+        cmd.turn !== undefined ||
+        cmd.roll !== undefined
+      )
+        throw Error(
+          "Request the tape search last. Apply a returned choice separately.",
+        );
+      const {
+        limits,
+        minimum = 0.25,
+        error,
+        firstError = 0,
+        saw,
+        maxCut,
+      } = cmd;
+      return markSearch(
+        state,
+        { limits, minimum, error, firstError, saw, maxCut },
+        cmd.marks,
+        cmd.budget,
+        cmd.inner,
       );
     }
     if (cmd.type === "commonPair" || cmd.type === "firstMap") {
