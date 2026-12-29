@@ -1338,3 +1338,16 @@ Each row holds the original stock bounds, existing locks, prefix and any specifi
 The comparisons explain the conflict. Neither preview can be accepted or downloaded as a placement. **Exit comparison** restores the original view. **Use remembered end** restores the original target in the saved-job example.
 
 ![Comparison of shortfalls on the installed connector](reach/shortfalls.png)
+
+## When changing just one cut cannot work
+
+Run `npm run reach -- examples/two-cuts.json`. Here only the first elbow is installed. The old connector is cut to 2.5″ and the outlet to 2.75″. Keeping the former misses by at least 0.76537″. Keeping the latter misses by at least 1.14805″. With both adjustable, a 4.5″ connector, 5.75″ outlet and 60° last turn recover the target. The command also inspects an alternative at 61°.
+
+- Use `minConnector` and `maxConnector` for physical connector lengths including both insertions. Use `minCut` and `maxCut` for the outlet including one insertion.
+- The roll interval at 1° and ⅛″ allowances is 57.38668° to 62.61332°. The common pair (4.50789″, 5.74146″) is one witness throughout that range.
+- At 61° the connector interval is 4.19299″ to 4.80877″. Choosing 4.5″ leaves 5.63204″ to 5.86768″ for the outlet. Choosing a different connector changes those bounds. They cannot be mixed independently. The command recomputes the limits when you change `turn` or `connector`. The optional `outlet` must be within the resulting interval.
+- Use `nearest` to compare the two one-cut options against changing both. A hold or a pre-cut range can reduce either variable to one length. The command keeps the prefix and returns geometry only. It leaves the input state unchanged.
+
+**Why this covers every roll.** Let D be bend-center spacing, L the distance from the second center to the tip, **v** the connector direction, **u** the outlet direction, **q** the requested displacement from the first center and c the bend cosine. The dot product **u**·**v** stays at c. The roll maximizing **q**·**u** minimizes the miss for every positive D and L. At the best roll, minimize |**q** − D**v** − L**u**|² over the rectangle of lengths by testing the interior optimum and the closest point on each edge.
+
+For coverage at radius R, the required **q**·**u** is Dc + (|**q** − D**v**|² + L² − R²)/(2L). The easiest D at each L is **q**·**v** − Lc clamped to the connector bounds. This leaves two fixed-D pieces and one interior piece. Check both joins, both stock limits and each stationary length. At the minimizing pair, intersect its outlet circle with the ball and the permitted grade, direction and locks. At a selected roll, the ball intersects the cut plane in an ellipse or a limiting point. Project its stock-clipped section onto D, then intersect the chosen outlet ray with the ball. Each proposed endpoint is checked by forward placement.

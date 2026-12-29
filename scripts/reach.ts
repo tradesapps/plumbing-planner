@@ -1,3 +1,5 @@
+import {nearestTwo} from "../src/reach/two-cuts"
+import {twoWindows,twoSlice} from "../src/reach/two-windows"
 import { outletShortfall } from "../src/reach/outlet-shortfall";
 import { placeOutlet } from "../src/reach/outlet-proposal";
 import { coneWindows, coneCuts } from "../src/reach/cone-window";
@@ -90,6 +92,12 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "twoCuts") {
+      if(cmd!==doc.commands.at(-1))throw Error("Use twoCuts as the final command.")
+      const point=cmd.point==="saved"?recall(state).point.toArray():cmd.point
+      if(cmd.turn===undefined&&(cmd.connector!==undefined||cmd.outlet!==undefined))throw Error("Choose the turn first.")
+      return {nearest:nearestTwo(state,point,cmd),window:twoWindows(state,point,cmd),slice:cmd.turn===undefined?undefined:twoSlice(state,point,cmd,cmd.turn,cmd.connector,cmd.outlet)}
+    }
     if (cmd.type === "outletShortfall") {
       if (cmd !== doc.commands.at(-1)) throw Error("Use outletShortfall as the final command.");
       return outletShortfall(state,cmd.point,cmd);
