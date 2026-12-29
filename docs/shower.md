@@ -31,3 +31,16 @@ The tee is a geometric proxy. Neither the tee pattern nor either orientation has
 At ¼″/ft, the rigid case shifts the vent center by 1.508″ at mid-deck. The control has two **different** openings centered on that case with 2⅝″ and 2⅛″ diameters. They remain fixed when the fall changes. Reversing the tee puts its longer leg toward the trap and causes 0.220″ of overlap there. A clearance calculation accounts for a tilted ellipse at both slab faces, including off-center openings. The maximum radial extent through a straight bore occurs at a boundary plane by convexity.
 
 Run `node_modules/.bin/vitest run tests/shower` for the old coordinate comparison, precise angular residuals, fixed controls and independent ellipse samples.
+
+## Independent check
+
+Select **New deck** with the initial fall and tee orientation. Download the cuts in **Independent replay**. Point the command at that file and explicitly choose the site to check.
+
+```sh
+node_modules/.bin/vite-node scripts/shower.ts control shower-control.json
+node_modules/.bin/vite-node scripts/shower.ts original shower-control.json
+```
+
+The first passes the modeled checks. The second exits 1 with two bore conflicts. Malformed data exits 2. Use `larger` for the vent-only trial. The file supplies no site overrides or verdict. It gives full cut endpoints, nominal sizes, lengths, selected tee orientation, branch grade and unit separating directions. The reader independently reconstructs each fitting intersection using the adjacent endpoints and catalog distances. It checks terminals, fall, turn angles, insertion room, both bore crossings, subfloor and all 15 unordered barrel pairs. The 10⁻⁸ numeric threshold is for floating-point comparisons in inches and unit vectors, never joint play.
+
+The solver selects a separating direction from the closest points of the two finite axes, the two pipe axes, and their common normal. The difference of projected cylinder extents bounds the surface separation from below. A small bound can be inconclusive. On the control the smallest bound is 0.692″ between the branch and main inlet, above the required 0.25″. Replay verifies each projection from the raw endpoints. Its independent bore test uses an enclosing circle and a supporting direction at each deck face. An ambiguous case stays unresolved. The deck is conservatively treated as infinite outside the two declared penetrations. None of these checks establish the outside shapes of fitting bodies.

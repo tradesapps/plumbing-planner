@@ -1,4 +1,5 @@
 import { Vector3 as V } from "three";
+import { clearances } from "./clearance";
 import original from "./floor-abs.json";
 import { PIPE_OD } from "../data/fittings";
 import { DEPTH, RISE, TRAP_FACE, RAD } from "../reach/model";
@@ -215,28 +216,49 @@ export function inspect(job: Job, options: Settings) {
     "in",
     "Wye is downstream of the main.",
   );
-  return { job, options, f, pipes, openings, findings };
+  const space = clearances(pipes, job.site);
+  for (const pair of space.pairs)
+    need(
+      pair.first + " / " + pair.last,
+      space.needed - pair.lower,
+      "in",
+      "Pipe separation is unverified. The conservative bound falls short.",
+    );
+  for (const p of space.below)
+    need(
+      p.id + " at deck",
+      -p.lower,
+      "in",
+      "This pipe reaches the deck outside its assigned penetration.",
+    );
+  return { job, options, f, pipes, openings, findings, space };
 }
 export type Layout = ReturnType<typeof inspect>;
 
 export type Trial = "original" | "larger" | "rigid" | "control";
-export function trial(which: Trial, grade = 0.25, reverse = false) {
+export function jobFor(which: Trial) {
   const job = site();
+  if (which === "larger") job.site.openings[1].diameterIn = 2.125;
+  // A fixed synthetic deck prepared ONCE for the 1/4 per foot control.
+  // Varying grade never drags an opening along with the proposed pipe.
+  if (which === "control") {
+    const ref = [
+      [13.994476721426611, 13.994474735295865],
+      [20.932661476708066, 20.934969186979068],
+    ];
+    job.site.openings.forEach((o, i) => {
+      o.center = { x: ref[i][0], y: o.center.y, z: ref[i][1] };
+      o.diameterIn = i === 0 ? 2.625 : 2.125;
+      o.status = "trial";
+    });
+  }
+  return job;
+}
+export function trial(which: Trial, grade = 0.25, reverse = false) {
   const settings: Settings = {
     family: which === "rigid" || which === "control" ? "square" : "plumb",
     grade,
     reverse,
   };
-  if (which === "larger") job.site.openings[1].diameterIn = 2.125;
-  // A fixed synthetic deck prepared ONCE for the 1/4 per foot control.
-  // Varying grade never drags an opening along with the proposed pipe.
-  if (which === "control") {
-    const ref = holes(job, solveFrame(job, { ...defaults, family: "square" }));
-    job.site.openings.forEach((o, i) => {
-      o.center = { x: ref[i].pierce.x, y: o.center.y, z: ref[i].pierce.z };
-      o.diameterIn = i === 0 ? 2.625 : 2.125;
-      o.status = "trial";
-    });
-  }
-  return inspect(job, settings);
+  return inspect(jobFor(which), settings);
 }

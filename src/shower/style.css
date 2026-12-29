@@ -381,3 +381,12 @@ footer {
     font-size: 13px;
   }
 }
+.replay {
+  margin-bottom: 16px;
+}
+.replay .intro {
+  margin-bottom: 12px;
+}
+.replay > p {
+  margin-top: 8px;
+}

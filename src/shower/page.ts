@@ -1,4 +1,6 @@
-import { trial, type Trial, type PipeId } from "./layout";
+import { witness, replay } from "./replay";
+import { downloadJSON } from "../reach/outlet-handoff";
+import { site, trial, type Trial, type PipeId } from "./layout";
 import { createScene, type View } from "./scene";
 import "./style.css";
 
@@ -70,6 +72,8 @@ get("app").innerHTML =
 <div id="issues"></div></section></div>
 <div class="panels lower"><section><h2>Pipe lengths</h2><p>Inches · Select a pipe to highlight it in 3D. Calculations only.</p><table><thead><tr><th>Run</th><th>Full cut</th><th>Exposed</th><th>OD</th></tr></thead><tbody id="cuts"></tbody></table></section>
 <section><h2>Through the deck</h2><p>¾″ subfloor · ⅛″ extra diameter required</p><div id="bores"></div></section></div>
+<section class="replay"><div class="intro"><h2>Independent replay</h2><button id="export">Download cuts · JSON</button></div>
+<div id="results"></div><p>Rebuilt from cut endpoints. Pipe clearance includes the embedded ends. Fitting bodies and installation space remain unchecked.</p></section>
 <details><summary>What changed from Lane 3?</summary><p>Lane 3’s saved shower has coincident trap ports. Here the 706 X outlet face sits 7.34375″ from the inlet axis and the inlet face sits 1.75″ below the outlet axis. The point model also offsets the vent vertically by ⅛″. Here the tee axes intersect.</p><p>The 401 reducing tee and 601 wye use the dimensions in <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf">DC-DWV</a> on pages 10, 37, 52 and 57. A square tee and trap are explicit assumptions. A factory pitch would need confirmation. No allowance for joint movement. Main fall is fixed at ¼″ per foot.</p></details>
 <footer>Geometry experiment only. Verify fitting selection, body clearance, terminal directions, assembly access, venting and code separately. No drilling or cut instructions.</footer></main>`;
 const grade = get("grade") as HTMLSelectElement,
@@ -94,10 +98,22 @@ function render(reset = false) {
     .forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.view === view)),
     );
+  const data = witness(l);
+  const check = replay(l.job, data);
+  const original = replay(site(), data);
+  const report = (r: typeof check) =>
+    r.ok ? "Checked dimensions fit" : r.failed.join(" · ");
+  const tight = l.space.pairs[0];
+  get("results").innerHTML =
+    `<article><b>Selected deck</b><p class="${check.ok ? "" : "bad"}">${report(check)}</p></article>
+  ${selected === "larger" || selected === "control" ? `<article><b>Same cuts through the original holes</b><p class="${original.ok ? "" : "bad"}">${report(original)}</p></article>` : ""}
+  <article><b>${check.checkedPairs} pipe pairs</b><p>Smallest separation bound · ${names[tight.first]} / ${names[tight.last]} · ${n(tight.lower)}″ (need ${n(l.space.needed)}″)</p></article>`;
+  get("export").onclick = () =>
+    downloadJSON(data, "shower-" + selected + ".json");
   const count = l.findings.length;
   get("summary").innerHTML =
     `<small>${selected === "control" ? "SYNTHETIC CONTROL" : selected === "original" && grade.value === "0.25" && reverse.value === "0" ? "ORIGINAL SITE" : "TRIAL"}</small>
- <h2>${count ? `${count} conflict${count > 1 ? "s" : ""}` : "Checked dimensions fit"}</h2><p>${modes[selected][2]}</p>`;
+ <h2>${count ? `${count} conflict${count > 1 ? "s" : ""}` : check.ok ? "Checked dimensions fit" : "Replay unresolved"}</h2><p>${modes[selected][2]}</p>`;
   get("issues").innerHTML =
     l.findings
       .map(
@@ -105,7 +121,9 @@ function render(reset = false) {
           `<article><div><b>${e.label}</b><strong>${n(e.residual, 4)}${e.unit === "in" ? "″" : e.unit === "°" ? "°" : "″/ft"}</strong></div><p>${e.detail}</p></article>`,
       )
       .join("") ||
-    '<p class="clear">Axes, holes, fall and hub spacing fit in this model. Physical clearance remains unverified.</p>';
+    (check.ok
+      ? '<p class="clear">Axes, holes, fall and pipe spacing fit. Fitting bodies remain unchecked.</p>'
+      : '<p class="bad">See replay details below.</p>');
   get("cuts").innerHTML = l.pipes
     .map(
       (p) =>
