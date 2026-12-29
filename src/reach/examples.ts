@@ -27,6 +27,12 @@ export const examples = [
     "Where can the end go?",
     [
       [
+        "cone&case=marks",
+        "openTwoMarks",
+        "Pick a pair of tape marks",
+        "Rounding two cuts misses. Try the two pairs that reach the goal.",
+      ],
+      [
         "cone&case=two",
         "openTwo",
         "Fit two cuts together",

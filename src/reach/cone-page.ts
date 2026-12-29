@@ -1,3 +1,5 @@
+import { markPanel } from "./two-mark-panel";
+import markDemo from "../../examples/two-marks.json";
 import twoDemo from "../../examples/two-cuts.json";
 import { nearestTwo } from "./two-cuts";
 import { fixedBy } from "./model";
@@ -30,8 +32,11 @@ const get = (id: string) => document.getElementById(id)!;
 const field = (id: string) => get(id) as HTMLInputElement;
 const fmt = (n: number) => String(+n.toFixed(5));
 const job = new URLSearchParams(location.search).get("case") === "job";
-const two = new URLSearchParams(location.search).get("case") === "two";
-const key = "dwv.reach.v1.demo.cone" + (job ? ".job" : two ? ".two" : "");
+const tape = new URLSearchParams(location.search).get("case") === "marks";
+const two = tape || new URLSearchParams(location.search).get("case") === "two";
+const key =
+  "dwv.reach.v1.demo.cone" +
+  (job ? ".job" : tape ? ".marks" : two ? ".two" : "");
 const sourceKey = key + ".source";
 const source = job
   ? (sessionStorage.getItem(sourceKey) ??
@@ -48,7 +53,10 @@ const start = fresh();
 start.pose = { ...start.pose, trap: 0, lead: 1, tail: 2, roll: 0 };
 start.locks.pipe = "pin";
 let s =
-    copyJob?.s ?? (two ? readSession(JSON.stringify(twoDemo.start)) : start),
+    copyJob?.s ??
+    (two
+      ? readSession(JSON.stringify(tape ? markDemo.start : twoDemo.start))
+      : start),
   selected = false;
 const axes = ["ax", "ay", "az"];
 let constrained = job || two,
@@ -69,7 +77,7 @@ const values: Record<string, number> = {
   degrees: 0,
 };
 if (two) {
-  const cmd = twoDemo.commands[0];
+  const cmd = tape ? markDemo.commands[0] : twoDemo.commands[0];
   const [x, y, z] = cmd.point,
     [ax, ay, az] = cmd.axis;
   Object.assign(values, {
@@ -155,7 +163,7 @@ get("app").innerHTML =
 <p id="importNote" role="status"></p>
 <div id="oldCuts" hidden></div><div id="direction"></div>
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
-<div id="status" role="status"></div><div id="shortfall" hidden></div><div id="conePicker" hidden></div><div id="changeReport"></div>
+<div id="status" role="status"></div><div id="shortfall" hidden></div><details id="twoMarks" hidden></details><div id="conePicker" hidden></div><div id="changeReport"></div>
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
 <p id="holds"></p><div class="actions"><button id="proposal">Download proposal</button><button id="export">Export accepted JSON</button></div>
 <small>The proposal replays this preview and pin choice from the accepted job. Downloading changes nothing.</small><p id="receipt" role="status"></p>
@@ -193,6 +201,11 @@ const read = () => ({
 const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
 const picker = conePicker(get("conePicker"), draw);
+const marks = markPanel(get("twoMarks"), (pose) => {
+  picker.showAccepted({ ...s, pose });
+  draw();
+});
+(get("twoMarks") as HTMLDetailsElement).open = tape;
 const panel = shortfallPanel(get("shortfall"), draw);
 function resetChoice() {
   picker.reset();
@@ -210,6 +223,7 @@ function draw() {
   get("coupleOption").hidden = linkHeld;
   get("linkLimits").hidden = !pair;
   get("oldCuts").hidden = true;
+  get("twoMarks").hidden = true;
   get("bench").textContent = pair ? "Two cuts" : "Last bend";
   get("prefix").textContent = pair
     ? "The first bend stays put. Choose a turn, then a connector and an outlet cut."
@@ -248,6 +262,7 @@ function draw() {
           maxConnector: field("maxConnector").valueAsNumber,
         }
       : undefined;
+    if (joint) marks(s, p, joint);
     const trial = joint ? nearestTwo(s, p, joint) : undefined;
     const single = trial ? undefined : nearestOutlet(s, p, r);
     const nearest = trial

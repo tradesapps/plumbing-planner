@@ -1362,3 +1362,18 @@ Open `/?demo=cone&case=two` or **Examples → Fit two cuts together**. The first
 4. In a saved job with a free connector, enable **Adjust connector cut too**. The accepted prefix through the first bend is the reference for that calculation. Pinning the connector returns the controls to the last bend and outlet. If the connector is already pinned or installed, the option is hidden.
 
 ![A 61° turn with two chosen cuts](reach/two-cuts.png)
+
+## Choose two tape marks together
+
+Open `/?demo=cone&case=marks` or run `npm run reach -- examples/two-marks.json`. With the first bend installed, the continuous solution calls for a 4.528″ connector and a 5.777″ outlet. Both originally round down on a 1/16″ tape. Together, those roundings miss by 0.05394″, outside the example's 0.0345″ allowance. Exactly two pairs fit.
+
+| Connector cut | Outlet cut |
+| --- | --- |
+| 4 1/2″ | 5 13/16″ |
+| 4 9/16″ | 5 3/4″ |
+
+**Best pair** previews the second row at 0.01407″ miss. Select 4 1/2″ for the connector to see the matching outlet mark, then press **Preview pair**. Inspect the result before choosing a pin. The number of pairs counts distinct cut lengths at a permissible nominal turn. It does not count every rotation. No saw or joint-setting error is assumed.
+
+The optimal turn from the continuous calculation also minimizes miss for every mark pair. At that turn, the closest point on each outlet line gives its preferred cut. Intersect the line with the tip allowance, count the integer sixteenths inside it and check the endpoints by forward placement. A pinned piece off the tape grid stays in place. A zero count does not rule out a continuous fit.
+
+![Two choices at nominal tape marks](reach/two-marks.png)

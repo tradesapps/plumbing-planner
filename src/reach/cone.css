@@ -138,3 +138,32 @@
 .cone [hidden] {
   display: none !important;
 }
+#twoMarks {
+  margin: 10px 0;
+  padding: 10px 12px;
+  background: #fff9eb;
+  border: 1px solid #e9dcb8;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#twoMarks summary {
+  font-weight: 680;
+  color: #795310;
+  cursor: pointer;
+}
+#twoMarks .coords {
+  grid-template-columns: 1fr 1fr;
+}
+#twoMarks select {
+  width: 100%;
+  min-width: 0;
+}
+#twoMarks #markErrors {
+  white-space: pre-line;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+#twoMarks small {
+  display: block;
+  margin-top: 8px;
+}

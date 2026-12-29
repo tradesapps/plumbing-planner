@@ -1,3 +1,4 @@
+import {twoMarks} from "../src/reach/two-marks"
 import {nearestTwo} from "../src/reach/two-cuts"
 import {twoWindows,twoSlice} from "../src/reach/two-windows"
 import { outletShortfall } from "../src/reach/outlet-shortfall";
@@ -92,6 +93,10 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "twoMarks") {
+      if(cmd!==doc.commands.at(-1))throw Error("Use twoMarks as the final command.")
+      return twoMarks(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd)
+    }
     if (cmd.type === "twoCuts") {
       if(cmd!==doc.commands.at(-1))throw Error("Use twoCuts as the final command.")
       const point=cmd.point==="saved"?recall(state).point.toArray():cmd.point
