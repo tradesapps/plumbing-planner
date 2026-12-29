@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fresh, read, apply } from "../src/reach/session";
 import { targetFrom } from "../src/reach/solve";
 import { compare, slide } from "../src/reach/compare";
+import { fitEnds } from "../src/reach/ends";
 import { parts } from "../src/reach/model";
 
 function run(path: string) {
@@ -23,19 +24,28 @@ function run(path: string) {
     } else if (
       (cmd.type === "solve" ||
         cmd.type === "compare" ||
-        cmd.type === "slide") &&
+        cmd.type === "slide" ||
+        cmd.type === "ends") &&
       Array.isArray(cmd.target) &&
       cmd.target.length === 6 &&
       cmd.target.every(Number.isFinite)
     ) {
       const target = targetFrom(cmd.target);
-      if (cmd.type === "compare" || cmd.type === "slide") {
+      if (
+        cmd.type === "compare" ||
+        cmd.type === "slide" ||
+        cmd.type === "ends"
+      ) {
         const options =
-          cmd.type === "slide"
+          cmd.type === "ends"
             ? ([45, 22.5] as const).map((a) =>
-                slide(state, target, a, cmd.station),
+                fitEnds(state, target, a, cmd.station),
               )
-            : compare(state, target);
+            : cmd.type === "slide"
+              ? ([45, 22.5] as const).map((a) =>
+                  slide(state, target, a, cmd.station),
+                )
+              : compare(state, target);
         if (cmd.select === undefined) {
           if (cmd !== doc.commands.at(-1))
             throw Error("Select a bend pair before continuing");
@@ -48,7 +58,7 @@ function run(path: string) {
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(
-        "Replay accepts placement, pin, compare and solve commands only",
+        "Replay accepts placement, pin, compare, slide, ends and solve commands only",
       );
   }
   return state;

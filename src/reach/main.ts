@@ -10,7 +10,8 @@ import {
 import { KEY, apply, fresh, read, restore, type Session } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
-import { compare, slide, type Choice } from "./compare";
+import { fitEnds } from "./ends";
+import { compare, type Choice } from "./compare";
 import { View } from "./view";
 import "./reach.css";
 
@@ -59,11 +60,11 @@ $("app").innerHTML = `
  </section>
  <aside>
   <div class="block compare">
-    <div class="row"><h2>Fixed pipe end</h2><button id="example" class="plain">Try 4″ × 14″</button></div>
+    <div class="row"><h2>Fixed pipe end</h2><div class="samples"><button id="rolled" class="plain">Try rolled</button><button id="example" class="plain">Try 4″ × 14″</button></div></div>
     <div id="compareIntro"><small>Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
-      <label class="stationToggle"><input id="sliding" type="checkbox"> Slide bends between fixed ends</label>
+      <label class="stationToggle"><input id="sliding" type="checkbox"> <span id="endsLabel">Slide bends between fixed ends</span></label>
       <small id="cutOrder"></small><div id="choices"></div>
       <div id="travel" hidden>
         <div class="row"><label for="stationNumber">Exposed inlet (in)</label><input type="number" id="stationNumber" step="any"></div>
@@ -396,11 +397,16 @@ input("sliding").onchange = () => {
 function showOptions(t: Target, sliding = session.pose.lead !== null) {
   const previousAngle = preview?.angle ?? session.pose.angle;
   input("sliding").checked = sliding;
+  const parallel =
+    t.axis.z < 0 && Math.hypot(t.axis.x, t.axis.y) <= 1e-10 * t.axis.length();
+  $("endsLabel").textContent = parallel
+    ? "Slide bends between fixed ends"
+    : "Solve both end cuts";
   $("travel").hidden = true;
   comparing = t;
   preview = undefined;
   const options = sliding
-    ? ([45, 22.5] as const).map((a) => slide(session, t, a))
+    ? ([45, 22.5] as const).map((a) => fitEnds(session, t, a))
     : compare(session, t);
   const container = $("choices");
   container.replaceChildren();
@@ -429,6 +435,14 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
       "″ · Min " +
       fmt(c.margin) +
       "″";
+    const rolls = b.querySelector(".rolls");
+    if (rolls)
+      rolls.textContent =
+        "First roll " +
+        fmt(c.pose.roll) +
+        "° · Second " +
+        fmt(c.pose.turn) +
+        "°";
   }
   function choose(c: Choice, typing = false) {
     button("accept").disabled = false;
@@ -450,7 +464,7 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
           ? "Fixed at " + asText(lo) + " in"
           : asText(lo) + "–" + asText(hi) + " in";
       function move(x?: number, typing = false) {
-        const result = slide(session, t, c.angle, x);
+        const result = fitEnds(session, t, c.angle, x);
         if ("reason" in result) {
           button("accept").disabled = true;
           $("optionNote").textContent = result.reason;
@@ -497,6 +511,11 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
       info.className = "cuts";
       const sub = document.createElement("small");
       sub.className = "lengths";
+      if (!parallel && sliding) {
+        const rolls = document.createElement("small");
+        rolls.className = "rolls";
+        b.append(rolls);
+      }
       b.append(sub, info);
       describe(b, o);
     }
@@ -515,6 +534,16 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
   }
   $("options").closest("aside")!.scrollTop = 0;
 }
+on("rolled", () => {
+  // Only the observed point and direction enter this inverse problem.
+  showOptions(
+    targetFrom([
+      2.321947296724256, 5.526366348432658, -18.15057268303061,
+      -0.12317351595567788, 0.5062360065955823, -0.8535533905932738,
+    ]),
+    true,
+  );
+});
 on("example", () => {
   const target = targetFrom([4, 0, -14, 0, 0, -1]);
   showOptions(target);

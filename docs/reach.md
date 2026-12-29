@@ -67,3 +67,20 @@ For parallel downward axes, drop h, lateral offset r and equal angles a, the exp
 With the sample, 45° gives x = 0.25–5.25 inches, whereas 22.5° gives x = 0.25–1.593146 inches. Try 45° at 0.71875, apply, then pin the first elbow. **Compare with outlet pipe → Extend 1″** changes the outlet cut from 5.53125 to 6.53125 inches. The pinned inlet stays fixed. Cancel leaves the previous assembly intact. A pin on a bare inlet prevents adding a new upstream pipe. Remove the free inlet before adding a trap.
 
 Run `npm run --silent reach -- examples/slide.json` for this pinned comparison. To list the available ranges only, use a single command with type `slide` and target `[4,0,-14,0,0,-1]`. Optional `station` specifies x. Optional `select` accepts an angle for subsequent commands. The straight cuts each have one free end. This mode only covers downward parallel pipes with no trap. It represents the dry layout before installation, with schematic body shapes and no assembly access check.
+
+## Rolled offsets between nonparallel ends
+
+[Issue #31](https://github.com/tradesapps/plumbing-planner/issues/31) · [45°](reach/rolled-45.png) · [22.5°](reach/rolled-22.png) · [Phone](reach/rolled-phone.png)
+
+Choose **Try rolled** in a fresh workspace. Switch between the two rows and orbit to see how the middle pipe changes. Both ends keep the same location and direction. For a custom target use **Edit point and direction → Compare with outlet pipe → Solve both end cuts**. For a replay run `npm run --silent reach -- examples/rolled.json`. Adding `"select": 45` to the ends command returns an accepted assembly suitable for Open.
+
+| Two bends | First roll | Second roll | Inlet cut | Connector cut | Outlet cut | Shortest exposure |
+|---|---:|---:|---:|---:|---:|---:|
+| 45° | 30° | 45° | 6.750 | 2.250 | 5.750 | 0.750 |
+| 22.5° | 56.409° | 90° | 3.435 | 11.675 | 2.435 | 1.685 |
+
+The angles in the last row include a 90° joint rotation around the pipe. Both molded elbows still turn 22.5°. The input came from a separate socket walk with 45° elbows and exposures of 6, 0.75 and 5 inches. The solver receives just the endpoint and axis. The independent test uses the three reported cuts minus their socket insertions and both recovered rolls to reconstruct each alternative. Pin the first elbow after applying the 45° solution, then extend the target by one inch. Only the outlet cut increases, to 6.750 inches.
+
+Let i and u be unit inlet and outlet directions. The middle direction v must satisfy v·i = v·u = c, with c = cos(a) for the chosen bend. For nonparallel axes let n be the unit normal to their plane, k = c/(1+i·u), and q² = 1−2ck. Then v = k(i+u) ± q n. Project the target displacement P onto n. A positive center distance D selects a single sign and D = |P·n|/q. Decompose the remainder in the i,u basis and subtract F + kD from each coefficient to obtain the two exposed lengths. The original forward model verifies the point and axis after enforcing locks and cut bounds.
+
+For downward parallel axes the ends command uses the sliding interval. This version treats horizontal components of the unit outlet up to 1e−10 as parallel when pointing down. Values between that and 1e−7 are unresolved. At maximum deflection, q² approaches zero and the finite inverse cannot determine D. Such a boundary needs a separate range calculation. Unsupported inputs carry a reason. Geometry only, no trap in this mode.

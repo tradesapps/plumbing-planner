@@ -603,3 +603,22 @@ select {
     scroll-margin-top: 37dvh;
   }
 }
+.samples {
+  display: flex;
+  gap: 6px;
+}
+.option .rolls {
+  grid-area: 3/1/4/3;
+  text-align: left;
+}
+@media (max-width: 370px) {
+  .samples {
+    gap: 1px;
+  }
+  .samples button.plain {
+    font-size: 11px;
+  }
+  .compare h2 {
+    font-size: 14px;
+  }
+}
