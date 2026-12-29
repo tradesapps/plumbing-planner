@@ -1,7 +1,7 @@
 import { fraction } from "./two-mark-panel";
-import { twoGuardedMarks } from "./two-guarded-marks";
-import { twoError, type Errors } from "./two-error";
-import type { Pose } from "./model";
+import { heldMarks, twoGuardedMarks } from "./two-guarded-marks";
+import { heldError, twoError, type Errors } from "./two-error";
+import { build, fixedBy, type Pose } from "./model";
 import type { Session } from "./session";
 import type { TwoRequest } from "./two-cuts";
 const fmt = (x: number) => String(+x.toFixed(6));
@@ -12,7 +12,7 @@ export function twoErrorPanel(
 ) {
   el.innerHTML = `<label><input type="checkbox" id="guard"> Require full error range</label>
  <div id="limitsBox" hidden><small>Use your own ± limits. These example values are illustrative.</small>
- <div class="coords">${[
+ <small id="heldExplain"></small><div class="coords">${[
    ["linkSaw", "Link (in)"],
    ["endSaw", "Outlet (in)"],
    ["jointSetting", "Roll (°)"],
@@ -45,27 +45,52 @@ export function twoErrorPanel(
   load();
   for (const input of [guard, ...inputs]) input.oninput = draw;
   function clear(enabled: boolean) {
-    el.hidden = !enabled;
+    el.hidden = !enabled && !guard.checked;
+    field("heldExplain").textContent = "";
     fields.hidden = !guard.checked;
     report.textContent = "";
     count.textContent = "";
     preview.hidden = true;
     preview.onclick = null;
   }
-  function search(s: Session, p: number[], r: TwoRequest) {
+  function search(s: Session, p: number[], r: TwoRequest, pair: boolean) {
     if (!guard.checked) return;
     const [connector, outlet, turn] = inputs.map((i) => i.valueAsNumber);
     const errors = { connector, outlet, turn };
-    const result = twoGuardedMarks(s, p, r, errors);
+    const held = !!fixedBy(s.locks, "pipe");
+    if (fixedBy(s.locks, "last") || (!held && !pair)) {
+      const msg = held
+        ? "Last bend held. Full error checks require a free last roll."
+        : "Choose both cuts or pin the connector for full error checks.";
+      field("heldExplain").textContent = msg;
+      throw Error(msg);
+    }
+    if (held)
+      field("heldExplain").textContent =
+        "Connector held at " +
+        build(s.pose).cut +
+        "″. Link ± models uncertainty only. Enter 0 for an exact measurement.";
+    preview.textContent = held
+      ? "Preview covered outlet"
+      : "Preview best covered pair";
+    const result = (held ? heldMarks : twoGuardedMarks)(s, p, r, errors);
     const best = result.best;
     count.textContent =
       result.count +
       " tape " +
-      (result.count === 1 ? "pair" : "pairs") +
+      (held
+        ? result.count === 1
+          ? "outlet mark"
+          : "outlet marks"
+        : result.count === 1
+          ? "pair"
+          : "pairs") +
       " covering all errors" +
       (best
         ? " · " +
-          fraction(best.fit.connector) +
+          (held
+            ? best.fit.connector + "″ held"
+            : fraction(best.fit.connector)) +
           " + " +
           fraction(best.fit.outlet) +
           " at " +
@@ -88,7 +113,13 @@ export function twoErrorPanel(
     errors?: Errors,
   ) {
     if (!errors) return;
-    const x = twoError(s, p, r, pose, errors),
+    const x = (fixedBy(s.locks, "pipe") ? heldError : twoError)(
+        s,
+        p,
+        r,
+        pose,
+        errors,
+      ),
       w = x.position;
     const rows = [
       x.covered ? "Entire range meets limits" : "Outside limits · " + x.reason,

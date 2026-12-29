@@ -1395,3 +1395,11 @@ At `/?demo=cone&case=marks`, set **Max link** to 4.5625″. Select **Best pair**
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/two-guarded-marks.json`. The count covers all 1/16″ pairs in range. For a roll center at circular distance d from peak projection, the worst separation is min(180°, d + roll error). Choose the nearest allowed center after shrinking the physical direction and fall arcs. Every length pair shares this choice because the connector projection onto the outlet axis is constant. Check both connector extremes and the farther outlet extreme at each. Replay the best setting with the full error test. A zero count applies only to this tape grid and these bounds.
 
 ![Alternative with room for saw error](reach/two-guarded-marks.png)
+
+## Carry the check past the connector pin
+
+From the covered 4½″ link above, select **Pin connector**, then **Accept end**. Reload. The link length stays fixed and its ± field now describes uncertainty in that measurement. Use zero if you intend to treat it as exact. Change the target and use **Preview covered outlet**. Only the roll and the outlet cut can change. Stock limits still apply to both actual pieces. Pinning the last bend ends this check, which requires a free roll.
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/held-check.json` for a two-stage replay. The second target moves ¼″ along the original axis. The outlet cut grows from 5 13/16″ to 6 1/16″. The connector does not change. A checked `placeOutlet` command binds its `held` object to the accepted connector cut, stock bounds and errors. A read-only `heldMarks` query takes the same inputs as `twoGuardedMarks` and counts only outlet marks. An installed length between marks stays between marks. Export the proposal to retain the check. A job JSON stores the accepted geometry and locks.
+
+![Last cut preview with the connector pinned](reach/held-check.png)

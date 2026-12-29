@@ -230,8 +230,9 @@ function draw() {
   if (linkHeld) field("coupled").checked = false;
   const pair = field("coupled").checked;
   get("coupleOption").hidden = linkHeld;
-  get("linkLimits").hidden = !pair;
-  guard.clear(pair);
+  const guarded = field("guard").checked;
+  get("linkLimits").hidden = !pair && !(linkHeld && guarded);
+  guard.clear(pair || (linkHeld && !fixedBy(s.locks, "last")));
   get("oldCuts").hidden = true;
   get("twoMarks").hidden = true;
   get("bench").textContent = pair ? "Two cuts" : "Last bend";
@@ -264,16 +265,15 @@ function draw() {
     const r = read(),
       p = point(),
       t = tol();
-    const joint = pair
-      ? {
-          ...r,
-          tolerance: t,
-          minConnector: field("minConnector").valueAsNumber,
-          maxConnector: field("maxConnector").valueAsNumber,
-        }
-      : undefined;
+    const bounds = {
+      ...r,
+      tolerance: t,
+      minConnector: field("minConnector").valueAsNumber,
+      maxConnector: field("maxConnector").valueAsNumber,
+    };
+    const joint = pair ? bounds : undefined;
     if (joint) marks(s, p, joint);
-    const errors = joint ? guard.search(s, p, joint) : undefined;
+    const errors = guard.search(s, p, bounds, pair);
     const trial = joint ? nearestTwo(s, p, joint) : undefined;
     const single = trial ? undefined : nearestOutlet(s, p, r);
     const nearest = trial
@@ -374,9 +374,7 @@ function draw() {
                 ? "Position and direction within limits"
                 : "Within allowance · check direction";
     if (ok) {
-      const tested = joint
-        ? guard.check(s, p, joint, fit.pose, errors)
-        : undefined;
+      const tested = guard.check(s, p, bounds, fit.pose, errors);
       if (tested && !tested.covered) {
         field("apply").disabled = true;
         get("status").textContent = "Nominal fit only · check error range";
@@ -390,7 +388,19 @@ function draw() {
               errors: tested?.errors,
               connector: build(fit.pose).cut,
             }
-          : { type: "placeOutlet" as const }),
+          : {
+              type: "placeOutlet" as const,
+              ...(errors
+                ? {
+                    held: {
+                      connector: build(s.pose).cut,
+                      minConnector: bounds.minConnector,
+                      maxConnector: bounds.maxConnector,
+                      errors,
+                    },
+                  }
+                : {}),
+            }),
         point: p,
         ...r,
         tolerance: t,
@@ -442,7 +452,8 @@ get("apply").onclick = () => {
       constrained: field("constrained").checked,
       coupled: field("coupled").checked,
       selected: picker.custom,
-      errors: preview?.type === "placeTwo" ? preview.errors : undefined,
+      errors:
+        preview?.type === "placeTwo" ? preview.errors : preview?.held?.errors,
     }),
   );
   s = next;
@@ -516,10 +527,11 @@ fileInput.onchange = async () => {
     if (stale()) return draw();
     const { cmd, next } = result;
     field("coupled").checked = cmd.type === "placeTwo";
-    guard.load(cmd.type === "placeTwo" ? cmd.errors : undefined);
-    if (cmd.type === "placeTwo") {
-      field("minConnector").value = String(cmd.minConnector);
-      field("maxConnector").value = String(cmd.maxConnector);
+    const limits = cmd.type === "placeTwo" ? cmd : cmd.held;
+    guard.load(limits?.errors);
+    if (limits) {
+      field("minConnector").value = String(limits.minConnector);
+      field("maxConnector").value = String(limits.maxConnector);
     }
     field("constrained").checked = !!cmd.axis;
     if (cmd.axis) {

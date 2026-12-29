@@ -2,6 +2,7 @@ import { build, fixedBy, wrap } from "./model";
 import type { Session } from "./session";
 import { twoGeometry, type TwoRequest } from "./two-cuts";
 import {
+  heldError,
   minimumProjection,
   twoError,
   validateErrors,
@@ -19,6 +20,26 @@ export function twoGuardedMarks(
   validateErrors(e);
   if (fixedBy(s.locks, "pipe"))
     throw Error("Use two free cuts and a free last roll.");
+  return search(s, point, r, e, false);
+}
+export function heldMarks(
+  s: Session,
+  point: number[],
+  r: TwoRequest,
+  e: Errors,
+) {
+  validateErrors(e);
+  if (!fixedBy(s.locks, "pipe") || fixedBy(s.locks, "last"))
+    throw Error("Use the held connector and a free last bend.");
+  return search(s, point, r, e, true);
+}
+function search(
+  s: Session,
+  point: number[],
+  r: TwoRequest,
+  e: Errors,
+  held: boolean,
+) {
   const g = twoGeometry(s, point, r);
   const turns = inset(g.domain.turns, e.turn);
   const none = (failure: string) => ({ failure, turns, count: 0, best: null });
@@ -28,7 +49,15 @@ export function twoGuardedMarks(
     b = Math.floor((r.maxConnector - e.connector + 1e-12) * 16);
   const lo = Math.ceil((r.minCut + e.outlet - 1e-12) * 16),
     hi = Math.floor((r.maxCut - e.outlet + 1e-12) * 16);
-  if (a > b || lo > hi) return none("no tape marks within saw limits");
+  const link = build(s.pose).cut;
+  if (
+    held &&
+    (link - e.connector < r.minConnector - 1e-12 ||
+      link + e.connector > r.maxConnector + 1e-12)
+  )
+    return none("held connector uncertainty exceeds stock");
+  if ((!held && a > b) || lo > hi)
+    return none("no tape marks within saw limits");
   // On a circle the farthest angular separation from the peak is
   // min(180, distance(center,peak)+error). This is monotone in distance.
   // Both q·u and (q-Dv)·u peak at the same turn since v·u is constant.
@@ -43,8 +72,8 @@ export function twoGuardedMarks(
     bestL = 0,
     least = Infinity,
     count = 0;
-  for (let i = a; i <= b; i++) {
-    const D = i / 16 + 2 * g.f;
+  for (let i = held ? 0 : a; i <= (held ? 0 : b); i++) {
+    const D = (held ? link : i / 16) + 2 * g.f;
     const edge = (d: number) => {
       const q = g.q.clone().addScaledVector(g.v, -d);
       const z = q.dot(axis),
@@ -66,11 +95,15 @@ export function twoGuardedMarks(
     }
   }
   const fit = g.fit(turn, bestD, bestL);
-  const range = twoError(s, point, r, fit.pose, e);
+  const range = (held ? heldError : twoError)(s, point, r, fit.pose, e);
   if (range.covered !== count > 0)
     throw Error("Unable to replay the worst-case mark selection.");
   return {
-    failure: count ? null : "no tape pair covers the error range",
+    failure: count
+      ? null
+      : held
+        ? "no outlet mark covers the error range"
+        : "no tape pair covers the error range",
     turns,
     count,
     best: { fit, range },

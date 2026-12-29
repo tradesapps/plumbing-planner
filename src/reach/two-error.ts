@@ -33,12 +33,39 @@ export function twoError(
   p: Pose,
   e: Errors,
 ) {
+  return inspect(s, point, r, p, e, false);
+}
+export function heldError(
+  s: Session,
+  point: number[],
+  r: TwoRequest,
+  p: Pose,
+  e: Errors,
+) {
+  if (
+    !fixedBy(s.locks, "pipe") ||
+    fixedBy(s.locks, "last") ||
+    p.gap !== s.pose.gap
+  )
+    throw Error("Use the held connector and a free last bend.");
+  // The nominal pose stays locked. Only the hypothetical error envelope
+  // includes deviations around the accepted connector measurement.
+  return inspect(s, point, r, p, e, true);
+}
+function inspect(
+  s: Session,
+  point: number[],
+  r: TwoRequest,
+  p: Pose,
+  e: Errors,
+  measurement: boolean,
+) {
   validateErrors(e);
   const g = twoGeometry(s, point, r);
   if (g.failure) throw Error(g.failure);
   if (
     conflict(s.pose, p, s.locks) ||
-    (fixedBy(s.locks, "pipe") && e.connector) ||
+    (!measurement && fixedBy(s.locks, "pipe") && e.connector) ||
     (fixedBy(s.locks, "last") && e.turn) ||
     (fixedBy(s.locks, "tail") && e.outlet)
   )
