@@ -1,3 +1,4 @@
+import { showMargin } from "./lab-margin-view";
 import { editLimits } from "./lab-limits";
 import { advancePair, labPair } from "./lab-pair";
 import { KEY } from "./session";
@@ -36,7 +37,7 @@ id("app").innerHTML =
 <p>Geometry only. Check actual dimensions, clearance and local requirements separately.</p><button id="query">Export query</button></details>
 <div id="summary"><span>Connector<strong id="cut"></strong></span><span>Outlet pipe<strong id="cutAction"></strong></span></div>
 <div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
-<div id="endView"></div>
+<div id="endView"></div><div id="measurements" aria-live="polite"></div>
 <div id="info" role="status"></div><button id="action"></button>
 <div class="tools" id="exports"><button id="commands">Accepted steps</button><button id="job">Export job</button></div>
 <p id="pairNote"></p>
@@ -125,6 +126,7 @@ function open() {
       );
     for (const k of ["summary", "pair", "endView"]) id(k).hidden = !!message;
     if (message) {
+      showMargin(id("measurements"), undefined, focus);
       id("active").textContent = "Original assembly";
       id("intro").textContent = "Fix the limits to compare again.";
       id("action").hidden = true;
@@ -208,6 +210,7 @@ function open() {
       focus,
       choose,
     );
+    showMargin(id("measurements"), plan?.measurements[focus], focus);
     const info = id("info");
     info.className = plan ? "good" : "bad";
     info.textContent = !plan

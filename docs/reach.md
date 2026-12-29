@@ -1650,3 +1650,11 @@ In the two-end comparison, expand **Edit limits**. Enter full cut lengths includ
 Try a maximum outlet of 6″ on the example. B cannot fit. Increase the maximum to 8″. With the original uncertainties the outlet for B is 7.03125″. With no cut or roll error the coarser 7.0625″ mark fits. Reset to the documented limits to compare. A missing or invalid value blocks acceptance and query export. Once you accept A the limits stay fixed for B.
 
 Use **Export query** to reproduce the comparison, including misses, with the CLI. The query contains the initial assembly and both targets via the current and remembered ends. **Accepted steps** records only choices you have actually taken.
+
+### Compare misses at A and B
+
+Select either end. The two values on each line show the miss at the commanded setting and the largest miss allowed by the specified errors on both cuts and the last roll. The sample’s B tip misses by about 0.01475″ nominally. The largest miss is about 0.03162″ against a radius of 0.0345″.
+
+Expand **Measurements and margins** for signed XYZ deviations (tip minus goal), remaining length and angular allowances, grade and limiting settings. Each percentage uses its own budget. The connector and outlet rows use the distance to the closer stock bound. An exact constraint has no percentage. Grade is a separate minimum. The worst position, direction and fall can occur at different settings.
+
+In the CLI, inspect `plan.measurements[0]` for A and `plan.measurements[1]` for B. Replay the worst position with its own connector, outlet and turn. Those lengths include the modeled uncertainty and do not change a pinned part.

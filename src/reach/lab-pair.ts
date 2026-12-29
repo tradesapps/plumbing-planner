@@ -1,3 +1,4 @@
+import { labMargin } from "./lab-margin";
 import { build, fixedBy } from "./model";
 import { apply, read, recall } from "./session";
 import { sharedConnector } from "./shared-connector";
@@ -120,6 +121,9 @@ export function labPair(raw: string | null, request: LabLimits, step = 0) {
     steps: { start, commands: commands.slice(0, step) },
     plan: {
       states,
+      measurements: states.map((state, i) =>
+        labMargin(state, ends[i], summary.limits),
+      ),
       connector: first.cut,
       outlets: [first.tailCut!, second.tailCut!],
       keepConnector: first.cut === cuts.connector,

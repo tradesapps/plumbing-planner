@@ -91,3 +91,28 @@
   width: 100%;
   font-size: 13px;
 }
+#measurements {
+  font-size: 13px;
+  margin: 14px 0;
+  color: #183947;
+}
+#measurements div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+#measurements b {
+  text-align: right;
+}
+#measurements small {
+  font-size: 12px;
+}
+#measurements meter {
+  width: 100%;
+  height: 12px;
+}
+#measurements details {
+  margin: 8px 0;
+  padding-top: 8px;
+}
