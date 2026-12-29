@@ -240,3 +240,33 @@
 .jobError a {
   color: #006c65;
 }
+.sweep #changeReport {
+  margin: 10px 0 14px;
+  border: 1px solid #d6e2e7;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.sweep #changeReport summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.sweep #changeReport span {
+  float: right;
+  color: var(--a);
+  font-size: 12px;
+}
+.sweep #changeReport small {
+  display: block;
+  margin: 4px 0;
+}
+.sweep #changeReport section {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sweep #changeReport b {
+  color: #006b65;
+}
+.sweep #changeReport strong:first-letter {
+  text-transform: uppercase;
+}

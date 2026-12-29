@@ -1255,3 +1255,11 @@ The copy proposes a fit to the remembered outlet if present. **Use accepted end*
 To return a fit, use **Export accepted JSON**. In the lab choose **Open**, select that file, and check the result before **Save**. The import checks the current locks. The explorer never writes the lab job. It keeps the remembered outlet, while the limits and preview target stay in this tab.
 
 ![Separate copy with an installed trap and a remembered outlet](reach/sweep-job.png)
+
+## See what would move before accepting
+
+Open **What changes?** above the accept button in any three-cut preview. Compare the agreed placement with the proposed one. The six rows follow the pipe from trap to outlet. Each lists movement at the inlet and outlet datum in inches and the larger axis change. For straight pipes the datums are the cut ends inside the sockets or at the open outlet. For fittings they are face centers. A longer or shorter cut is measured relative to the accepted pipe, separate from the usable stock constraints.
+
+Run `npm run reach -- examples/placement-diff.json`. The trap is pinned at 30°. The 22.5° proposal changes both bends and requires a connector 5.2356″ longer. The report does not apply anything. A pin or installation on a downstream part holds the upstream prefix. Identical cut lengths can still require the pipe to move. This comparison does not establish whether an old piece can be reused.
+
+![Part comparison before acceptance](reach/sweep-changes.png)

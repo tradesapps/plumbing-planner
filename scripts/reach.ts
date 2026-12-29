@@ -1,3 +1,4 @@
+import { comparePlacement } from "../src/reach/placement-diff";
 import { threeFamilies, useThreeFamily } from "../src/reach/three-families";
 import { threeRanges } from "../src/reach/three-ranges";
 import { threeCuts, useThreeCuts } from "../src/reach/three-cuts";
@@ -726,6 +727,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "comparePlacement" ||
         cmd.type === "threeFamilies" ||
         cmd.type === "threeRanges" ||
         cmd.type === "threeCuts" ||
@@ -742,6 +744,23 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "comparePlacement") {
+        if (
+          cmd !== doc.commands.at(-1) ||
+          cmd.pin !== undefined ||
+          cmd.applyHeading !== undefined
+        )
+          throw Error("Comparison is read-only. Use threeFamilies to apply.");
+        return comparePlacement(
+          state,
+          target,
+          cmd.angle,
+          cmd.heading,
+          cmd.inletCut,
+          cmd.limits,
+          cmd.minimum,
+        );
+      }
       if (cmd.type === "threeFamilies") {
         if (cmd.applyHeading === undefined) {
           if (

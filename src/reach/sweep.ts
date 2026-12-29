@@ -1,3 +1,4 @@
+import { changesPanel } from "./changes-panel";
 import { exampleDialog } from "./examples";
 import { KEY } from "./session";
 import { jobCopy, readJobCopy, changedSource } from "./sweep-job";
@@ -114,13 +115,14 @@ get("app").innerHTML =
 <div id="slide"><div class="row"><label>Inlet cut (in) <input id="station" type="number" step="any"></label><button id="midpoint">Midpoint</button></div>
 <input type="range" id="length" aria-label="Slide inlet cut" step="any"><div id="interval"></div><small id="rate"></small></div>
 <div id="status" role="status"></div>
-<div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="resolve">Accept fit</button></div><p id="holds"></p>
+<div id="changeReport"></div><div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="resolve">Accept fit</button></div><p id="holds"></p>
 </div>
 <div class="block"><div class="row"><h2>Outlet target</h2><button id="accepted">Use accepted end</button></div>
 <div class="coords">${["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"].map((t, i) => "<label>" + t + '<input type="number" id="x' + i + '" step="any"></label>').join("")}</div>
 <small>XYZ in inches. The direction is normalized. Previewing leaves the accepted placement unchanged.</small></div>
 <div class="block"><button id="export">Export accepted JSON</button><p id="receipt"></p><small>Saved in this tab only. Nominal geometry. Check clearance, fall and code separately.</small></div></aside></main>`;
 exampleDialog(get("examplesButton"));
+const changes = changesPanel(get("changeReport"));
 const minimumField = input("sweepFall");
 minimumField.value = savedMinimum === undefined ? "" : String(savedMinimum);
 minimumField.oninput = () => {
@@ -396,6 +398,7 @@ function draw(rescan = false) {
       fmt(p.turn) +
       "° · miss < 0.000001″"
     : message;
+  changes(s, result?.pose);
   const stale = isStale();
   if (job)
     get("jobState").textContent = stale
