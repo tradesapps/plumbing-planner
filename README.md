@@ -5,6 +5,8 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Add trap → Fit a cut to a fixed pipe end** [finds two trap headings for the same point, direction and cut](docs/reach.md#matching-a-pipe-with-a-known-cut).
+
 - **Add trap → Reach a point → Load 5″ example → Explore trap turns** [compares two paths at the same heading and cut](docs/reach.md#turning-the-trap-with-a-known-cut).
 - **Reach a point → Connector cut → Explore first roll** [finds placements for a loose piece before pinning](docs/reach.md#using-a-loose-connector).
 - **Try rolled → Pick part** [selects a pipe in 3D for inspection and pinning](docs/reach.md#pick-a-part-in-3d).

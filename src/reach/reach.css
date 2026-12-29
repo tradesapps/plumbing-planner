@@ -761,6 +761,7 @@ select {
 #tryLine {
   margin-top: 10px;
 }
+#alignedSelect,
 #lineSelect {
   width: 100%;
   padding: 6px;
@@ -913,6 +914,7 @@ select {
 #looseCut {
   width: 42%;
 }
+#alignment .row,
 #landing .row {
   margin: 8px 0;
 }
@@ -1005,4 +1007,17 @@ select {
 #pairFacts {
   font-size: 12px;
   line-height: 1.45;
+}
+
+#aligned {
+  margin-top: 12px;
+}
+#alignTry,
+#matchAxis {
+  width: 100%;
+  margin-top: 6px;
+}
+#alignError {
+  display: block;
+  color: #9b480c;
 }

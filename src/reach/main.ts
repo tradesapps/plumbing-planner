@@ -24,6 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { alignCut } from "./align-cut";
 import { trapCut, atTrapCut, separation } from "./trap-cut";
 import { atRoll, rollRanges } from "./rolls";
 import { segment, position, stationFit, type Segment } from "./segment";
@@ -103,6 +104,14 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
+    <details id="alignment" hidden><summary>Fit a cut to a fixed pipe end</summary>
+      <small>Hold the trap link length. Turn the trap and elbows to match XYZ and the outgoing direction. Use full precision for the axis.</small>
+      <div class="fields">${fields.map((s, i) => `<label>${s}<input id="align${i}" type="number" step="any"></label>`).join("")}</div>
+      <div class="row"><label for="alignLength">Connector cut (in)</label><input id="alignLength" type="number" step="any" value="5"></div>
+      <div class="row presets"><button id="alignExample" class="plain">Load twin example</button><button id="alignSaved" class="plain">Use saved end</button></div>
+      <button id="alignTry">Find matching headings</button>
+      <small id="alignError" role="status"></small>
+    </details>
     <details id="landing"><summary>Reach a point · direction free</summary>
      <small>Enter XYZ in inches. Preview holds the first elbow. Explore varies its roll while keeping the inlet and trap in place.</small>
      <div class="fields">${[7, 4, -13].map((x, i) => `<label>${fields[i]}<input type="number" step="any" id="land${i}" value="${x}"></label>`).join("")}</div>
@@ -132,6 +141,7 @@ $("app").innerHTML = `
       <div class="row presets"><button id="tryLine">Find stretches</button><button id="fallExample" class="plain">Load grade example</button></div><small id="lineError" role="status"></small>
     </details>
     <div id="options" hidden>
+      <div id="aligned" hidden><label for="alignedSelect">Verified trap headings · fixed cut and axis</label><select id="alignedSelect"></select></div>
       <div id="lineControl" hidden>
         <label for="lineSelect">Reachable from A · inches</label>
         <div id="lineChart" aria-label="All reaches from A to B"></div>
@@ -140,7 +150,7 @@ $("app").innerHTML = `
         <input type="range" id="lineRange" step="any" aria-label="Move along stretch">
         <div id="pairRow" hidden><label for="pairChoice">Roll pair · first / second</label><select id="pairChoice"></select>
           <div id="pairSummary"><label id="overlayLabel"><input type="checkbox" id="overlay" checked> Show both paths</label>
-          <div id="pairFacts" role="status"></div></div></div>
+          <div id="pairFacts" role="status"></div></div><button id="matchAxis" class="plain">Solve again using this outlet axis</button></div>
         <small id="gradeNote" hidden></small>
         <small id="lineNote" role="status"></small>
       </div>
@@ -234,6 +244,7 @@ function describePin() {
 }
 pinPart.onchange = describePin;
 function blockFit() {
+  button("matchAxis").disabled = true;
   button("accept").disabled = button("adopt").disabled = true;
   $("keepFit").hidden = true;
   button("pinPicked").disabled = true;
@@ -399,6 +410,9 @@ function paint() {
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
   const trapped = p.trap !== null;
   $("cutHeadingTools").hidden = !trapped;
+  $("alignment").hidden = !trapped || !!comparing;
+  button("alignSaved").hidden = !savedEnd;
+  button("matchAxis").disabled = button("accept").disabled;
   $("narrow").hidden = !trapped || !!comparing || !!fixedBy(l, "trap");
   $("hint").textContent = trapped
     ? "Examples start at the trap outlet. Try 4″ × 14″ to vary the link between two hubs."
@@ -564,7 +578,10 @@ function setTarget(t: Target) {
 function changed(next: Session) {
   clearOptions();
   session = next;
-  $("landError").textContent = $("lineError").textContent = "";
+  $("alignError").textContent =
+    $("landError").textContent =
+    $("lineError").textContent =
+      "";
   goal = undefined;
   invalid = false;
   fill(build(next.pose));
@@ -898,6 +915,88 @@ function cutLimits([a, b]: [number, number]) {
     "″."
   );
 }
+function loadEnd(t: Target) {
+  [...t.point, ...t.axis].forEach(
+    (v, i) => (input("align" + i).value = String(v)),
+  );
+  $("alignError").textContent = "";
+}
+function align(t: Target, cut: number) {
+  const { choices, reason } = alignCut(session, t, cut);
+  if (!choices.length) throw Error(reason);
+  $("alignError").textContent = "";
+  const drop = $<HTMLSelectElement>("alignedSelect");
+  drop.replaceChildren(
+    ...choices.map(
+      (c, j) =>
+        new Option(
+          j +
+            1 +
+            " / " +
+            choices.length +
+            " · " +
+            fmt(c.pose.trap!) +
+            "° · roll " +
+            fmt(c.pose.roll) +
+            "°",
+          String(j),
+        ),
+    ),
+  );
+  drop.disabled = choices.length === 1;
+  function chooseHeading() {
+    study = undefined;
+    const fit = choices[drop.selectedIndex];
+    showOptions(t, false, undefined, fit);
+    $("aligned").hidden = false;
+    $("cutOrder").textContent =
+      "Link and cut held · Axis " + xyz(t.axis.clone().normalize());
+  }
+  drop.onchange = chooseHeading;
+  chooseHeading();
+}
+$("alignment").oninput = () => {
+  $("alignError").textContent = "";
+};
+on("alignExample", () => {
+  loadEnd(
+    targetFrom([
+      18.03634348765545, 0, -9.583709716977893, 0.20324158175903426, 0,
+      -0.9791286225231524,
+    ]),
+  );
+  input("alignLength").value = "5";
+  $("alignError").textContent =
+    "Twin example uses 45° elbows and 1″ of trap link showing.";
+});
+on("alignSaved", () => loadEnd(recall(session)));
+on("alignTry", () => {
+  try {
+    align(
+      targetFrom(fields.map((_, i) => input("align" + i).valueAsNumber)),
+      input("alignLength").valueAsNumber,
+    );
+  } catch (e) {
+    $("alignError").textContent = (e as Error).message;
+  }
+});
+on("matchAxis", () => {
+  if (
+    !comparing ||
+    !study ||
+    !("coverage" in study) ||
+    button("accept").disabled
+  )
+    return;
+  try {
+    loadEnd(comparing);
+    input("alignLength").value = String(study.cut);
+    $<HTMLDetailsElement>("alignment").open = true;
+    align(comparing, study.cut);
+  } catch (e) {
+    $("lineNote").textContent = (e as Error).message;
+  }
+});
 on("cutExample", () => {
   [7, 18, -8].forEach((v, i) => (input("land" + i).value = String(v)));
   input("looseCut").value = "5";
@@ -1055,6 +1154,7 @@ function showOptions(
   landing?: Choice,
 ) {
   picked = undefined;
+  $("aligned").hidden = true;
   if (!landing) study = undefined;
   $("further").hidden = !!landing;
   const trial = scan?.selected

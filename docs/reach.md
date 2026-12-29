@@ -294,3 +294,15 @@ Open **/?demo=trap** in a fresh tab. At 65°, **Show both paths** draws the sele
 ![Two roll pairs at the same point with a five-inch cut](reach/both-paths.png)
 
 The second elbow centers are 5.0226734″ apart. The outlet directions differ by 48.0035597°. Both runs use a 2.500″ trap link, 5.000″ connector and 4.673925″ outlet cut. Their shortest exposure is the same 1.000″ on the link. A change of roll moves the center around a circle with radius 8 sin(45°), giving the center displacement from the chord between rolls. The same chord follows from the outlet angle and the 6.173925″ distance back to each center. This displacement compares two possible placements. It does not measure obstruction clearance. A common point alone will not align two pipes.
+
+## Matching a pipe with a known cut
+
+Add the trap with 1″ of link exposed. Keep the two 45° bends. Open **Fit a cut to a fixed pipe end → Load twin example → Find matching headings**. Use **Top**, switch between −12° and +12°, then apply and pin the trap at +12°. Run the same alignment again. Only +12° remains. With your own data, enter the coordinates in inches and an outgoing axis, or choose **Use saved end**. The demo also offers **Solve again using this outlet axis**. It sends the point, direction and cut back to the solver without passing the preview heading.
+
+![A fixed point and axis at the selected positive heading](reach/aligned-cut.png)
+
+Replay with `npm run reach -- examples/align-cut.json`. Both paths use cuts of 2.5″, 5″ and 5.5″, with 1″ minimum exposure. Both residuals are below 1e-12 inches and degrees on this example. Add `"rank": 2, "pin": "trap"` to the last command to adopt the positive heading. The command also takes `"target": "saved"`.
+
+Let K be the radius to the first elbow center about the trap axis at the rise datum. D is the distance between elbow centers (8″ here), a is the bend angle. The second center is at a fixed radius whose square is K² + D² + 2KD cos(a). Intersect the reverse ray from the pipe end with this sphere. Only the nearer intersection can extend outward along the specified axis because the two bends turn at most 90°. Projecting that center onto the horizontal trap heading must give K + D cos(a). That gives at most two headings. Check each against both turns, socket lengths and locks, then replay it. No heading grid is used.
+
+This assumes a rigid level trap, one fixed link length, equal-angle bends, a 1.5–13.5″ connector cut and ¼–36″ of exposed outlet. Replay requires a point error at most 1e-7″ and direction error at most 1e-6°. Enter unrounded values. A miss is limited to this numerical construction and its bounds. Access, clearance and proper drainage still need checking.
