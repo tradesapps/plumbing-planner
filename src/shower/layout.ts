@@ -1,5 +1,5 @@
 import { Vector3 as V } from "three";
-import { elbowStop } from "./offset";
+import { elbowStop, type StackHold } from "./offset";
 import { clearances } from "./clearance";
 import original from "./floor-abs.json";
 import { PIPE_OD } from "../data/fittings";
@@ -35,6 +35,7 @@ export type Settings = {
   grade: number;
   reverse: boolean;
   plumbDrop?: boolean;
+  held?: StackHold;
 };
 export const defaults: Settings = {
   family: "plumb",

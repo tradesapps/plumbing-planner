@@ -145,7 +145,12 @@ function makePipes(root: T.Group, l: Layout, highlight?: PipeId) {
   put(root, new T.TubeGeometry(path, 64, 1.22, 40, false), dark);
   for (const p of l.pipes) {
     const r = p.od / 2;
-    const c = p.id === highlight ? gold : p.gap < 0 ? red : color[p.id];
+    const c =
+      p.id === highlight || (p.id === "stack" && l.options.held)
+        ? gold
+        : p.gap < 0
+          ? red
+          : color[p.id];
     if (p.gap > 0) line(root, p.first, p.last, r, c);
     if (p.entry) {
       if (p.id !== "arm") line(root, p.from, p.a, r + 0.035, dark);

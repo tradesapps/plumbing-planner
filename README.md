@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these 
 | Start with | Open | What to try |
 | --- | --- | --- |
 | Floor shower | `/?demo=shower` | [Inspect the original holes, then hold all three fitting angles rigid](docs/shower.md). |
+| Hold a vent stack | `/?demo=shower&vent=return` | [Keep a stack pipe fixed and try two vent paths](docs/shower.md#hold-the-stack-pipe). |
 | Catalog vs Revit | `/?demo=bim` | [Inspect the two ABS elbow layouts and download an inch-scale DXF](docs/reach/bim.md#measure-the-construction). |
 | A real elbow pair | `/?demo=bench` | [Compare dry and full-depth positions in 3D](docs/reach.md#compare-in-3d) or [print two worksheets](docs/reach/bench-sheets.pdf). |
 | Check the same pair twice | `/?demo=bench&case=compare` | [Test movement without assuming socket depth](docs/reach.md#compare-two-setups). |
@@ -15,7 +16,7 @@ Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these 
 | A trap and two elbows | `/?demo=trap` | [Compare the two paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together). |
 | Your own assembly | `/` | [Inspect socket stops](docs/reach.md#look-into-a-fitting), [finish a fixed elbow](docs/reach.md#fit-pipe-to-a-fixed-elbow-in-the-lab) or [solve from the first bend](docs/reach.md#finish-from-a-fixed-first-elbow). |
 
-This branch models nominal 2″ ABS parts. See [dimensions and limits](docs/reach.md#dimension-audit) before using the measurements.
+The assembly lab models nominal 2″ ABS parts. The floor shower experiment also has a 1½″ vent and 3″ main. See [dimensions and limits](docs/reach.md#dimension-audit) before using the measurements.
 
 **Explore 75 pairs of tape marks** at **/?demo=grid**. [Try the widest allowance, pin one elbow and choose a second turn](docs/reach.md#exploring-the-tape-grid).
 

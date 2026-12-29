@@ -1,3 +1,4 @@
+import type { StackHold } from "./offset";
 import { compare } from "./compare";
 import { witness, replay } from "./replay";
 import { downloadJSON } from "../reach/outlet-handoff";
@@ -86,7 +87,7 @@ get("app").innerHTML =
 <div id="alternatives" hidden><label>Lower cut &amp; side<select id="route"></select></label>
 <label><input type="checkbox" id="wider"> Trial · add 1/16″ to both diameters</label>
 <label><input type="checkbox" id="plumb"> Require a plumb shower outlet</label>
-<p id="routes"></p></div>
+<p id="routes"></p><div class="holder"><button id="hold">Hold stack pipe</button><p id="anchor">Keep both ends of the straight stack while trying another path. This hold lasts for this page only.</p></div></div>
 <div id="issues"></div></section></div>
 <div class="panels lower"><section><h2>Pipe lengths</h2><p>Inches · Select a pipe to highlight it in 3D. Calculations only.</p><table><thead><tr><th>Run</th><th>Full cut</th><th>Exposed</th><th>OD</th></tr></thead><tbody id="cuts"></tbody></table></section>
 <section><h2>Through the deck</h2><p>¾″ subfloor · ⅛″ extra diameter required</p><div id="bores"></div></section></div>
@@ -106,6 +107,8 @@ const route = get("route") as HTMLSelectElement,
   wider = get("wider") as HTMLInputElement,
   plumb = get("plumb") as HTMLInputElement;
 let current: Layout | undefined;
+let held: StackHold | undefined;
+const hold = get("hold") as HTMLButtonElement;
 let show: ReturnType<typeof createScene> | undefined;
 try {
   show = createScene(get("scene"));
@@ -130,6 +133,7 @@ function render(reset = false) {
       fall,
       flip,
       plumb.checked,
+      held,
     );
     const id = (p: (typeof result.routes)[number]["plan"]) =>
       [p.firstCut, p.side, p.root].join("/");
@@ -146,6 +150,20 @@ function render(reset = false) {
       result.routes.find((r) => id(r.plan) === previous) ?? result.routes[0];
     if (choice) route.value = id(choice.plan);
     route.disabled = !choice;
+    hold.disabled = !choice && !held;
+    hold.textContent = held ? "Release stack" : "Hold stack pipe";
+    hold.setAttribute("aria-pressed", String(!!held));
+    get("anchor").textContent = held
+      ? "Stack fixed at X " +
+        n(held.start[0], 2) +
+        "″, Z " +
+        n(held.start[2], 2) +
+        "″ from Y " +
+        n(held.start[1], 4) +
+        "″ to " +
+        n(held.end[1], 2) +
+        "″. This page only."
+      : "Keep both ends of the straight stack while trying another path. This hold lasts for this page only.";
     current = choice?.layout;
     get("routes").textContent =
       result.passing +
@@ -156,6 +174,11 @@ function render(reset = false) {
         ? "Shower tilt " + n((Math.atan(fall / 12) * 180) / Math.PI) + "°."
         : "");
   } else current = trial(selected, fall, flip);
+  get("reset").textContent = held ? "Release and reset" : "Reset to original";
+  for (const b of Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-trial]"),
+  ))
+    b.disabled = !!held && b.dataset.trial !== "offset";
   const l = current;
   document
     .querySelectorAll<HTMLButtonElement>("[data-trial]")
@@ -168,8 +191,9 @@ function render(reset = false) {
       b.setAttribute("aria-pressed", String(b.dataset.view === view)),
     );
   if (!l) {
-    get("summary").innerHTML =
-      "<h2>No return in this family</h2><p>Zero fall misses the grade requirement. Choose ¼″/ft to compare the offsets.</p>";
+    get("summary").innerHTML = held
+      ? "<h2>No match for this stack</h2><p>No tested return at this fall keeps both pipe ends fixed. Restore the prior fall or release the stack.</p>"
+      : "<h2>No return in this family</h2><p>Zero fall misses the grade requirement. Choose ¼″/ft to compare the offsets.</p>";
     get("scene").style.visibility = "hidden";
     get("sources").hidden = true;
     get("comparison").replaceChildren();
@@ -183,7 +207,7 @@ function render(reset = false) {
   const check = replay(l.job, data);
   const original = replay(site(), data);
   const report = (r: typeof check) =>
-    r.ok ? "Checked dimensions fit" : r.failed.join(" · ");
+    r.ok ? "Checked dimensions fit" : "Failed checks · " + r.failed.join(" · ");
   const other = compare(l);
   get("comparison").innerHTML = `
    <p><b>Keep the cuts and endpoints</b> · ${report(other.original)}</p>
@@ -214,7 +238,7 @@ function render(reset = false) {
   get("cuts").innerHTML = l.pipes
     .map(
       (p) =>
-        `<tr><th><button data-pipe="${p.id}" aria-pressed="${p.id === active}">${names[p.id]}</button></th><td>${n(p.cut, 4)}</td><td class="${p.gap < 0 ? "bad" : ""}">${n(p.gap)}</td><td>${n(p.od)}</td></tr>`,
+        `<tr><th><button data-pipe="${p.id}" aria-pressed="${p.id === active}">${names[p.id]}</button></th><td>${n(p.cut, 4)}</td><td class="${p.gap < 0 ? "bad" : ""}">${n(p.gap, 4)}</td><td>${n(p.od)}</td></tr>`,
     )
     .join("");
   get("bores").innerHTML = l.openings
@@ -252,14 +276,22 @@ document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(
       render(true);
     }),
 );
-route.onchange =
-  wider.onchange =
+route.onchange = grade.onchange = () => render(view === "return");
+wider.onchange =
   plumb.onchange =
-  grade.onchange =
   reverse.onchange =
   deck.onchange =
     () => render();
+hold.onclick = () => {
+  if (held) held = undefined;
+  else if (current?.f.bends.length) {
+    const p = current.pipes.find((p) => p.id === "stack")!;
+    held = { start: p.a.toArray(), end: p.z.toArray() };
+  }
+  render();
+};
 get("reset").onclick = () => {
+  held = undefined;
   selected = "original";
   view = "iso";
   active = undefined;

@@ -5,6 +5,11 @@ const up = new V(0, 1, 0);
 export const elbowStop = 1.125;
 export const elbowFace = elbowStop + 0.687;
 
+export interface StackHold {
+  start: [number, number, number];
+  end: [number, number, number];
+}
+
 export interface ReturnPlan {
   side: number;
   root: number;
@@ -24,11 +29,23 @@ export function returnPlans(
   stack: V,
   firstCut: number,
   secondCut: number,
+  held?: StackHold,
 ) {
   const out: ReturnPlan[] = [];
   const L1 = firstCut + 2 * elbowStop,
     L2 = secondCut + 2 * elbowStop;
   if (!(L1 >= 2 * elbowFace && L2 >= 2 * elbowFace)) return out;
+  const fixed = held
+    ? new V(...held.start).addScaledVector(up, -elbowStop)
+    : undefined;
+  if (
+    held &&
+    (!stack.equals(new V(...held.end)) ||
+      held.start[0] !== stack.x ||
+      held.start[2] !== stack.z ||
+      !Number.isFinite(held.start[1]))
+  )
+    return out;
   const W = up.clone().addScaledVector(q, -q.y);
   if (W.lengthSq() < 1e-14 || q.y <= 0) return out; // parallel axes require another family
   const bisector = up.clone().add(q).normalize();
@@ -47,9 +64,27 @@ export function returnPlans(
     const P = R.clone().addScaledVector(q, -R.dot(q));
     const mid = P.dot(W) / W.lengthSq();
     const span2 = (L1 * c) ** 2 - P.clone().addScaledVector(W, -mid).lengthSq();
-    if (span2 < 0) continue;
-    for (const root of span2 === 0 ? [0] : [-1, 1]) {
-      const tail = mid + root * Math.sqrt(span2 / W.lengthSq());
+    if (span2 < 0 && !fixed) continue;
+    // Once the stack pipe is held, substitute its exact fourth center.
+    // Only discrete cuts satisfying the circle equation can remain.
+    if (
+      fixed &&
+      Math.abs(
+        P.clone()
+          .addScaledVector(W, fixed.y - stack.y)
+          .length() -
+          L1 * c,
+      ) > 1e-10
+    )
+      continue;
+    for (const root of fixed
+      ? [Math.sign(stack.y - fixed.y - mid)]
+      : span2 === 0
+        ? [0]
+        : [-1, 1]) {
+      const tail = fixed
+        ? stack.y - fixed.y
+        : mid + root * Math.sqrt(span2 / W.lengthSq());
       const link = R.dot(q) - tail * q.y - L1 * c;
       if (link < 2 * elbowFace || tail < elbowFace) continue;
       const second = first
@@ -58,7 +93,7 @@ export function returnPlans(
         .add(P)
         .addScaledVector(W, -tail);
       const third = second.clone().addScaledVector(q, link);
-      const fourth = stack.clone().addScaledVector(up, -tail);
+      const fourth = fixed?.clone() ?? stack.clone().addScaledVector(up, -tail);
       if (second.y <= first.y || fourth.y <= third.y) continue;
       out.push({
         side,

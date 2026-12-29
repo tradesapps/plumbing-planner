@@ -440,3 +440,28 @@ footer {
     padding-right: 2px;
   }
 }
+.holder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.holder button {
+  flex-shrink: 0;
+  max-width: 45%;
+}
+.holder p {
+  font-size: 12px;
+}
+#hold[aria-pressed="true"] {
+  background: #fff6df;
+  border-color: #c98426;
+  color: #684404;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  border-color: var(--line);
+}

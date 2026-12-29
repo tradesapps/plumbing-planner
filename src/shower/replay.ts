@@ -12,6 +12,7 @@ export function witness(l: Layout) {
       : "reach.floor-shower.v1",
     units: "in" as const,
     grade: l.options.grade,
+    held: l.options.held ? structuredClone(l.options.held) : undefined,
     plumbDrop: l.options.plumbDrop ?? false,
     reverseTee: l.options.reverse,
     pipes: l.pipes.map((p) => ({
@@ -154,6 +155,14 @@ export function replay(
   close("shower", drop.start, new V().copy(job.fixtures[0].drainOutlet));
   if (requirePlumb || data.plumbDrop)
     close("plumb shower", drop.u, new V(0, -1, 0));
+  if (data.held !== undefined) {
+    if (!bent || !data.held) throw Error("Invalid stack hold.");
+    if (
+      !items[9].start.equals(v(data.held.start)) ||
+      !items[9].end.equals(v(data.held.end))
+    )
+      failed.push("held stack endpoints");
+  }
   if (bent) {
     const riser = [vent, ...items.slice(6)];
     for (let i = 1; i < riser.length; i++) {

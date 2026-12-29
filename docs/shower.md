@@ -92,3 +92,14 @@ node_modules/.bin/vite-node scripts/shower.ts wider shower-offset.json table
 ```
 
 The diff should be empty. The CLI tests the original exported cut endpoints under the table hypothesis and should reject them. Only the UI and tests run the separate recalculation.
+
+## Hold the stack pipe
+
+1. Open `/?demo=shower&vent=return`. The initial plan fails the clearance test. Enable the **1/16″ diameter trial** to isolate the vent path.
+2. Start with the 2.0625″ lower cut, side A. Choose **Hold stack pipe**. The straight piece above the fourth elbow turns gold. Both of its endpoints are now fixed. The list shrinks from 14 options to two.
+3. Switch to B. The two pairs of bends move to the opposite side. Check the held endpoints by exporting the JSON before and after switching. The stack enters the upper terminal at (22, 72, 22) in both. Try **0.26″/ft**. No sampled return matches the held pipe at that grade. The scene, table and download clear. Set 0.25″/ft again to recover both alternatives.
+4. **Release stack** restores the search. **Release and reset** also restores the baseline. This experimental hold is page-local. It does not mark anything installed or change saved lab jobs.
+
+Holding the pipe fixes the fourth center one 1⅛″ stop distance below its lower cut endpoint. Substitute that known tail distance into the projected circle equation. A cut must satisfy the equation within 10⁻¹⁰″ arithmetic precision. The generated stack endpoints must then equal the recorded coordinates exactly. The independent reader checks that same identity. Under the alternative 321 lookup length the recalculated stack would change by 0.005″, so the comparison reports a hold conflict instead of moving it.
+
+![Held stack and alternate vent paths](reach/shower-return.png)
