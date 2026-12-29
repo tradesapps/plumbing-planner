@@ -2,6 +2,7 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
+- **Add trap → Try rolled → Explore trap rotation** [compares different trap headings](docs/reach.md#comparing-free-trap-headings) at one fixed outlet.
 - **Add trap → Trap → Pin → Try 4″ × 14″** [holds the trap and solves three cuts](docs/reach.md#solving-from-a-fixed-trap). Move the slider to try another position.
 - **Try rolled** shows [two pairs that reach the same tilted outlet](docs/reach.md#rolled-offsets-between-nonparallel-ends). Compare cuts and rolls before applying a fit.
 - **90° corner** lets you [slide two 45° elbows around a fixed turn](docs/reach.md#right-angle-turn-with-two-45-elbows) and maximize the shortest exposed pipe.

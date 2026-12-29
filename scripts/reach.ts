@@ -4,6 +4,7 @@ import { fresh, read, apply } from "../src/reach/session";
 import { targetFrom } from "../src/reach/solve";
 import { compare, slide } from "../src/reach/compare";
 import { fitEnds } from "../src/reach/ends";
+import { headings } from "../src/reach/headings";
 import { parts } from "../src/reach/model";
 
 function run(path: string) {
@@ -23,6 +24,7 @@ function run(path: string) {
       state = apply(state, cmd);
     } else if (
       (cmd.type === "solve" ||
+        cmd.type === "headings" ||
         cmd.type === "compare" ||
         cmd.type === "slide" ||
         cmd.type === "ends") &&
@@ -31,6 +33,21 @@ function run(path: string) {
       cmd.target.every(Number.isFinite)
     ) {
       const target = targetFrom(cmd.target);
+      if (cmd.type === "headings") {
+        const report = headings(state, target, cmd.step);
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Choose a heading rank before continuing");
+          return report;
+        }
+        if (!Number.isInteger(cmd.rank) || !report.choices[cmd.rank - 1])
+          throw Error("Choose a listed heading rank, starting at 1");
+        state = apply(state, {
+          type: "place",
+          change: report.choices[cmd.rank - 1].pose,
+        });
+        continue;
+      }
       if (
         cmd.type === "compare" ||
         cmd.type === "slide" ||
@@ -58,7 +75,7 @@ function run(path: string) {
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(
-        "Replay accepts placement, pin, compare, slide, ends and solve commands only",
+        "Replay accepts placement, pin, compare, slide, ends, headings and solve commands only",
       );
   }
   return state;

@@ -11,6 +11,8 @@ import {
 import { KEY, apply, fresh, read, restore, type Session } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
+import { headings, type HeadingReport } from "./headings";
+import { drawHeadings, headingPanel } from "./heading-panel";
 import { fitEnds } from "./ends";
 import { compare, type Choice } from "./compare";
 import { View } from "./view";
@@ -66,6 +68,7 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
+      ${headingPanel}
       <label class="stationToggle"><input id="sliding" type="checkbox"> <span id="endsLabel">Slide bends between fixed ends</span></label>
       <small id="cutOrder"></small><div id="choices"></div>
       <div id="travel" hidden>
@@ -400,12 +403,52 @@ on("removeLead", () => place({ lead: null }));
 input("sliding").onchange = () => {
   if (comparing) showOptions(comparing, input("sliding").checked);
 };
-function showOptions(t: Target, sliding = session.pose.lead !== null) {
-  const previousAngle = preview?.angle ?? session.pose.angle;
+type Scan = { report: HeadingReport; selected?: Choice };
+function explore(t: Target) {
+  const report = headings(
+    session,
+    t,
+    Number($<HTMLSelectElement>("angleStep").value),
+  );
+  showOptions(t, true, { report, selected: report.choices[0] });
+}
+on("rotateTray", () => {
+  if (!comparing) return;
+  if ($("rotation").hidden) explore(comparing);
+  else showOptions(comparing, true);
+});
+$<HTMLSelectElement>("angleStep").onchange = () => {
+  if (comparing) explore(comparing);
+};
+function showOptions(
+  t: Target,
+  sliding = session.pose.lead !== null,
+  scan?: Scan,
+) {
+  const trial = scan?.selected
+    ? { ...session, pose: { ...session.pose, trap: scan.selected.pose.trap } }
+    : session;
+  $("rotationRow").hidden = session.pose.trap === null;
+  $("rotation").hidden = !scan;
+  $("rotateTray").textContent = scan
+    ? "Return to original heading"
+    : "Explore trap rotation";
+  $("rotateTray").setAttribute("aria-expanded", String(!!scan));
+  input("sliding").closest("label")!.hidden = !!scan;
+  $("angleStep").hidden = !scan || scan.report.coverage === "locked";
+  function graph(c?: Choice) {
+    if (scan)
+      drawHeadings(scan.report, c, (selected) =>
+        showOptions(t, true, { report: scan.report, selected }),
+      );
+  }
+  graph(scan?.selected);
+  const previousAngle =
+    scan?.selected?.angle ?? preview?.angle ?? session.pose.angle;
   input("sliding").checked = sliding;
-  const trapped = session.pose.trap !== null;
+  const trapped = trial.pose.trap !== null;
   const parallel =
-    frame(session.pose.trap).i.distanceTo(t.axis.clone().normalize()) <= 1e-10;
+    frame(trial.pose.trap).i.distanceTo(t.axis.clone().normalize()) <= 1e-10;
   $("travel").querySelector("label")!.textContent = trapped
     ? "Exposed trap link (in)"
     : "Exposed inlet (in)";
@@ -418,7 +461,7 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
   comparing = t;
   preview = undefined;
   const options = sliding
-    ? ([45, 22.5] as const).map((a) => fitEnds(session, t, a))
+    ? ([45, 22.5] as const).map((a) => fitEnds(trial, t, a))
     : compare(session, t);
   const container = $("choices");
   container.replaceChildren();
@@ -429,9 +472,9 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
       : sliding || session.pose.lead !== null
         ? "Inlet + connector + outlet"
         : "Connector + outlet") +
-    (session.pose.trap === null
+    (trial.pose.trap === null
       ? ""
-      : " · trap held at " + fmt(session.pose.trap) + "°");
+      : " · trap held at " + fmt(trial.pose.trap) + "°");
   function describe(b: HTMLButtonElement, c: Choice) {
     b.querySelector(".cuts")!.textContent =
       "Cut  " +
@@ -480,7 +523,7 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
           ? "Fixed at " + asText(lo) + " in"
           : asText(lo) + "–" + asText(hi) + " in";
       function move(x?: number, typing = false) {
-        const result = fitEnds(session, t, c.angle, x);
+        const result = fitEnds(trial, t, c.angle, x);
         if ("reason" in result) {
           button("accept").disabled = true;
           $("optionNote").textContent = result.reason;
@@ -493,6 +536,7 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
       button("center").onclick = () => move();
     }
     preview = c;
+    graph(c);
     container
       .querySelectorAll("button")
       .forEach((b) =>
@@ -544,8 +588,9 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
   button("accept").disabled = !first;
   if (first) choose(first);
   else {
-    $("optionNote").textContent =
-      "No match with this inlet and current locks. Assembly retained.";
+    $("optionNote").textContent = scan
+      ? "No sampled fit. Other headings unresolved. Assembly retained."
+      : "No match with this inlet and current locks. Assembly retained.";
     paint();
   }
   $("options").closest("aside")!.scrollTop = 0;
@@ -583,13 +628,12 @@ on("compare", () => showOptions(goal ?? targetAt(session.pose)));
 on("further", () => {
   if (!comparing) return;
   const { point, axis } = comparing;
-  showOptions(
-    {
-      point: point.clone().addScaledVector(axis.clone().normalize(), 1),
-      axis,
-    },
-    input("sliding").checked,
-  );
+  const next = {
+    point: point.clone().addScaledVector(axis.clone().normalize(), 1),
+    axis,
+  };
+  if (!$("rotation").hidden) explore(next);
+  else showOptions(next, input("sliding").checked);
 });
 on("cancel", () => {
   clearOptions();

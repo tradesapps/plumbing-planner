@@ -632,3 +632,46 @@ select {
     font-size: 14px;
   }
 }
+.heading-title {
+  margin: 8px 0;
+  gap: 6px;
+}
+#rotateTray {
+  flex: 1;
+  color: var(--a);
+  border-color: #8aafad;
+}
+#yawPlot {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+  fill: #536d80;
+  font-size: 11px;
+  background: white;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.legend {
+  margin: 4px 0 7px;
+}
+.legend small:first-child {
+  color: var(--a);
+  font-weight: 600;
+}
+.legend span {
+  color: #5f60b5;
+}
+.rank {
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.rank button {
+  padding: 5px 10px;
+  font-size: 18px;
+}
+#headingList {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+}

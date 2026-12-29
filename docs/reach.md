@@ -106,3 +106,13 @@ At zero heading the trap outlet center is (7.34375, 0, 1.75), pointing along +X.
 Run `npm run --silent reach -- examples/trap-link.json`. With a trap, the field `lead` holds the exposed trap link. Prior saves with the implicit 1 in link load with that length explicit. A lock up through the trap permits link changes. A lock up through the link or first elbow holds the link length. Use the `ends` command for trap cases. The older `slide` command remains for bare vertical inputs.
 
 The inverse uses the face before the link as its origin. It projects point displacement and direction onto the trap’s downward, lateral and backward axes, solves locally, then checks the full assembly in world coordinates. The independent tests walk the three cuts at four headings with parallel, rolled and full-turn bends. The trap is a rigid nominal 706 X. The shape is schematic and no internal swivel or construction approval is assumed.
+
+## Comparing free trap headings
+
+[Issue #34](https://github.com/tradesapps/plumbing-planner/issues/34) · [Heading plot](reach/headings.png) · [Phone](reach/headings-phone.png)
+
+Choose **Add trap → Try rolled → Explore trap rotation** in a fresh workspace. The target stays in the same world coordinates. Pick a dot or step through the ranked list. Dot height represents the shortest exposed straight piece. The two colors distinguish equal 45° and equal 22.5° pairs. The orange ring marks the selected option. Compare its three cuts and two rolls with the other family at the same heading. Apply to accept the selected assembly, or cancel. A pin or installation anywhere in the chain holds the trap heading.
+
+Run `npm run --silent reach -- examples/headings.json`. The default one-degree grid includes 360 headings plus the existing heading, exact outlet bearing, directions where the angle between the axes equals twice the bend, and the bearing to the endpoint for vertical outlets. Duplicates are counted once. Each successful family at each heading contributes one representative, including the available interval for cases with sliding freedom. An optional one-based `rank` applies an entry. Choose the same `step` when reproducing a rank.
+
+For the planted tilted outlet, 366 directions yield 25 alternatives. At −1° with the 22.5° pair the shortest exposed piece is 1.812 in. At quarter-degree resolution 1,446 directions yield 102 alternatives. The best tested minimum is 1.881 in at −0.75°. The independent socket walk checks all 25 original results and off-grid alignments. A sample sweep does not settle the intervening angles, global maximum, material tolerances, collision, grade or access.
