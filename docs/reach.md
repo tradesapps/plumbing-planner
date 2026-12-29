@@ -723,3 +723,9 @@ Open **/?demo=grid** or choose **Explore the tape grid** from the lab. The solid
 3. On **Widest allowance**, choose **Apply & pin first**. The first roll stays at 6° and the grid becomes a single row of 11 choices. Reload, try another second roll, then **Apply** to keep it. **Release first pin** keeps the angles and reopens both joints.
 
 This tab saves the demo separately from your regular job. The chart shows 75 discrete settings from the 14,400-pair example above. Dots pass the ¼ in/ft connector and exit minimum and the deliberately loose 1.2″ / 20° end limits with independent ±0.5° errors on free joints. Darker dots have greater verified allowance within the displayed set. Empty spaces make no claim about intermediate angles. These are nominal geometry checks only.
+
+### See the setting that misses
+
+Choose **Widest allowance** with both joints free, then **See miss**. The dots and tape marks still describe the intended pair. The model shows a demonstrated miss with the first roll shifted by +8.752487° and the second by −8.752487°. The axis error reaches 20.00002104°, just beyond 20°. The detailed readout shows the excess even when the compact metrics round to the limit. For this pair every combination inside ±8.7523° passes. The exact boundary lies between the proven width and the demonstrated miss.
+
+Choose **Back to pair** to restore the nominal trial. A miss can never be applied or pinned. After pinning the first elbow its error stays at zero, including in the failure example. A setting without a demonstrated failure has no miss to display.

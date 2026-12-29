@@ -1,9 +1,9 @@
-import { adopt, apply, fresh, remember, type Session } from "./session";
+import { adopt, apply, fresh, recall, remember, type Session } from "./session";
 import { targetAt } from "./solve";
 import { gridAllowance } from "./grid-allowance";
 import { matchedPair } from "./fall-scan";
 import { fallError } from "./fall-error";
-import { fixedBy } from "./model";
+import { build, conflict, fixedBy, RAD, wrap } from "./model";
 
 export const exampleLimits = {
   minimum: 0.25,
@@ -76,4 +76,38 @@ export function keepGrid(
   pin = false,
 ) {
   return adopt(s, gridTrial(s, study, row).pose, pin ? "first" : undefined);
+}
+
+// Replay an actual witness. Neither a cap nor a loose interval bound
+// identifies a physical variation of the assembly.
+export function gridMiss(s: Session, study: Study, row: Study["rows"][number]) {
+  const { pose: trial } = gridTrial(s, study, row);
+  if (!row.failure) return;
+  const {
+    reason,
+    witness: { roll, turn },
+    width,
+  } = row.failure;
+  const pose = { ...trial, roll, turn };
+  const first = wrap(roll - trial.roll),
+    second = wrap(turn - trial.turn);
+  if (
+    conflict(s.pose, pose, s.locks) ||
+    Math.max(Math.abs(first), Math.abs(second)) > width + 1e-10
+  )
+    throw Error("Setting outside the checked range.");
+  const { v, axis, point } = build(pose),
+    target = recall(s);
+  const { limits, minimum } = exampleLimits;
+  const grade = reason === "connector" || reason === "exit";
+  const dir = reason === "connector" ? v : axis;
+  const value = grade
+    ? (-12 * dir.z) / Math.hypot(dir.x, dir.y)
+    : reason === "position"
+      ? point.distanceTo(target.point)
+      : axis.angleTo(target.axis) / RAD;
+  const limit = grade ? minimum : limits[reason];
+  if (!(grade ? value < limit : value > limit))
+    throw Error("Cannot reproduce the reported miss.");
+  return { pose, first, second, value, limit, reason, grade };
 }

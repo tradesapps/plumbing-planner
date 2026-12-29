@@ -390,3 +390,20 @@ details p {
     display: none;
   }
 }
+#pick #inspectMiss {
+  font-size: 12px;
+  margin-left: 6px;
+  padding: 6px 8px;
+  flex-shrink: 0;
+}
+#explain,
+#kind.failure {
+  color: #913617;
+}
+#explain {
+  margin-top: 8px;
+  padding: 8px;
+  border-left: 3px solid #ab4c17;
+  background: #fff2e7;
+  font-size: 13px;
+}

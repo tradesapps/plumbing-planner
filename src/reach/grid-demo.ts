@@ -1,6 +1,7 @@
 import { build } from "./model";
 import {
   gridExample,
+  gridMiss,
   gridStudy,
   gridTrial,
   keepGrid,
@@ -34,7 +35,8 @@ el("app").innerHTML = `
   <div class="line"><b id="selection"></b><div class="group"><button aria-label="Previous pair" id="prev">←</button><button aria-label="Next pair" id="next">→</button></div></div>
   <div class="marks"><div>Lead<strong id="lead"></strong></div><div>Connector<strong id="connector"></strong></div></div>
   <div id="room" role="status"></div>
-  <div id="boundary"></div>
+  <div class="line"><span id="boundary"></span><button id="inspectMiss">See miss</button></div>
+  <div id="explain" role="status" hidden></div>
  </div>
  <div class="actions"><button id="acceptGrid">Apply</button><button id="pinGrid">Apply &amp; pin first</button><button hidden id="releaseGrid">Release first pin</button></div>
  <small id="note" role="status"></small>
@@ -65,7 +67,8 @@ try {
 }
 let study = gridStudy(accepted),
   selected = study.initial,
-  original = false;
+  original = false,
+  inspecting = false;
 function drawGrid() {
   const { rows } = study;
   const xs = rows.map((r) => r.x),
@@ -141,7 +144,35 @@ function drawGrid() {
 }
 function paint() {
   const trial = gridTrial(accepted, study, selected);
-  const p = original ? accepted.pose : trial.pose;
+  const failure = inspecting ? gridMiss(accepted, study, selected) : undefined;
+  const p = failure?.pose ?? (original ? accepted.pose : trial.pose);
+  const info = el("explain");
+  info.hidden = !failure;
+  if (failure) {
+    const { reason, value, limit, grade, first, second } = failure;
+    const sign = (n: number) => (n > 0 ? "+" : "") + Number(n.toFixed(6)) + "°";
+    const unit = grade ? " in/ft" : reason === "position" ? "″" : "°";
+    const title = grade
+      ? (reason === "connector" ? "Connector" : "Exit") + " fall"
+      : reason === "position"
+        ? "Outlet miss"
+        : "Axis error";
+    info.textContent =
+      title +
+      " " +
+      value.toFixed(8) +
+      unit +
+      (grade ? " < " : " > ") +
+      limit +
+      unit +
+      " · First " +
+      sign(first) +
+      " / second " +
+      sign(second);
+  }
+  btn("inspectMiss").hidden = !selected.failure;
+  btn("inspectMiss").textContent = failure ? "Back to pair" : "See miss";
+  el("kind").classList.toggle("failure", !!failure);
   view.show(
     { ...accepted, pose: p },
     recall(accepted),
@@ -151,12 +182,16 @@ function paint() {
   );
   const { point, axis } = recall(accepted);
   const actual = build(p);
-  el("roll").textContent = p.roll + "°";
-  el("turn").textContent = p.turn + "°";
+  el("roll").textContent = fmt(p.roll) + "°";
+  el("turn").textContent = fmt(p.turn) + "°";
   el("miss").textContent = fmt(actual.point.distanceTo(point)) + "″";
   el("tilt").textContent =
     fmt((actual.axis.angleTo(axis) * 180) / Math.PI) + "°";
-  el("kind").textContent = original ? "ACCEPTED · 2″ ABS" : "PREVIEW · 2″ ABS";
+  el("kind").textContent = failure
+    ? "MISSED LIMIT · 2″ ABS"
+    : original
+      ? "ACCEPTED · 2″ ABS"
+      : "PREVIEW · 2″ ABS";
   el("swap").textContent = original ? "Show preview" : "Show accepted";
   el("diagram")
     .querySelectorAll("circle")
@@ -187,10 +222,16 @@ function paint() {
     ["near", study.nearest],
     ["wide", study.rows[0]],
   ] as const)
-    btn(id).setAttribute("aria-pressed", String(!original && row === selected));
-  btn("acceptGrid").disabled = btn("pinGrid").disabled = original || damaged;
+    btn(id).setAttribute(
+      "aria-pressed",
+      String(!original && !failure && row === selected),
+    );
+  btn("acceptGrid").disabled = btn("pinGrid").disabled =
+    original || !!failure || damaged;
+  btn("releaseGrid").disabled = damaged || !!failure;
 }
 function pick(row: Row) {
+  inspecting = false;
   selected = row;
   original = false;
   paint();
@@ -207,7 +248,7 @@ function refresh(message: string) {
   el("lock").textContent = study.held ? "First pinned" : "Two free joints";
   btn("pinGrid").hidden = !!study.held;
   btn("releaseGrid").hidden = accepted.locks.first !== "pin";
-  btn("releaseGrid").disabled = damaged;
+
   drawGrid();
   pick(study.initial);
 }
@@ -221,7 +262,13 @@ function store(next: typeof accepted, message: string) {
   accepted = next;
   refresh(message);
 }
+btn("inspectMiss").onclick = () => {
+  original = false;
+  inspecting = !inspecting;
+  paint();
+};
 btn("swap").onclick = () => {
+  inspecting = false;
   original = !original;
   paint();
 };

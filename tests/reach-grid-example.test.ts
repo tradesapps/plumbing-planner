@@ -53,3 +53,37 @@ it("keeps a single row after pinning, applies the next turn and rejects stale su
   expect(c.rows.every((row) => row.y === 2)).toBe(true);
   expect(() => keepGrid(installed, c, c.initial, true)).toThrow();
 });
+
+import { gridMiss } from "../src/reach/grid-example";
+import { replay } from "./reach/reference";
+it("independently reproduces all demonstrated misses, including with a fixed first roll", () => {
+  const s = gridExample(),
+    a = gridStudy(s);
+  const b = gridStudy(keepGrid(s, a, a.initial, true));
+  const target = replay(s.pose);
+  const reasons = new Set();
+  for (const study of [a, b])
+    for (const r of study.rows) {
+      const m = gridMiss(study.source, study, r);
+      if (!r.failure) {
+        expect(m).toBeUndefined();
+        continue;
+      }
+      if (!m) throw Error("Missing demonstration");
+      reasons.add(m.reason);
+      if (study.held) expect(m.first).toBe(0);
+      const [x, y, z, u, v, w] = replay(m.pose);
+      const independent =
+        m.reason === "position"
+          ? Math.hypot(x - target[0], y - target[1], z - target[2])
+          : m.reason === "direction"
+            ? (180 / Math.PI) *
+              Math.acos(u * target[3] + v * target[4] + w * target[5])
+            : (-12 * w) / Math.hypot(u, v);
+      expect(m.value).toBeCloseTo(independent, 9);
+      expect(m.grade ? independent < 0.25 : independent > m.limit).toBe(true);
+    }
+  expect(reasons).toEqual(new Set(["exit", "direction", "position"]));
+  expect(gridMiss(s, a, a.initial)?.value).toBeCloseTo(20.000021040133397, 9);
+  expect(s.pose.roll).toBe(0);
+});
