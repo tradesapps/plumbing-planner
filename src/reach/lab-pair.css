@@ -1,0 +1,41 @@
+#pairError {
+  max-width: 520px;
+  margin: 12vh auto;
+  padding: 0 20px;
+}
+#pairError p {
+  margin: 16px 0;
+}
+.labPair h1 {
+  font-size: clamp(21px, 2vw, 29px);
+}
+#summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  background: #edf5f5;
+  padding: 12px 14px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 14px 0;
+}
+#summary strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+}
+#stale {
+  padding: 10px;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+#pairNote,
+#otherPair {
+  font-size: 13px;
+  margin-top: 12px;
+}
+#coords {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

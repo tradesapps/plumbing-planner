@@ -16,6 +16,12 @@ export const examples = [
         "Try both outlets before pinning. Compare a short cut with a shared one.",
       ],
       [
+        "pair&case=job",
+        "openLabPair",
+        "Compare two ends of a saved job",
+        "Remember an end, move the loose elbow and save. Compare both positions on a copy.",
+      ],
+      [
         "fall",
         "openFall",
         "Try pinning a falling pair",

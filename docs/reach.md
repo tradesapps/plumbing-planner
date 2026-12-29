@@ -1632,3 +1632,13 @@ In the lab, include a trap and outlet pipe. Set a possible last elbow position a
 Use `examples/lab-pair-start.json` as a ready-made lab file or run `node_modules/.bin/vite-node scripts/reach.ts examples/lab-pair.json`. This example keeps a 4.5625″ connector. A uses a 5.75″ outlet at 60°. B needs a 7.03125″ outlet at 43°. A loose outlet can be exchanged. A glued outlet cannot.
 
 The terminal command `labPair` returns the unchanged save, each end’s connector range and a proposal if both targets can be covered. If the existing connector works it is tested first as a single exact length. The solver prefers keeping both lengths together and otherwise checks if changing the connector can save a second outlet cut. A retained length is replayed at its commanded value, even at a single-point interval. `plan.replay` accepts A first, pinning a free connector, then applies B. Keep the limits in the command for replay. Numerical tolerances do not account for manufacturing or installation variation.
+
+### Try two ends in 3D
+
+Open `/?demo=pair` for the example. For your own assembly, open **Examples → Compare two ends of a saved job** from the lab after saving. The new tab reads a copy. The original lab job stays untouched.
+
+1. Select **A** and **B** to compare each solid preview with the purple alternative. Try **Top** if the outlets overlap. Inspect the connector length, both outlet cuts and the downstream dial.
+2. Accept A to pin a free connector. An installed connector stays installed. Accept B to move only the loose parts. A preview alone never enters the export.
+3. Reload to return to accepted steps, then export the job or replay those steps in the CLI. If the original save changes, this copy blocks new acceptances. Export any steps you want to keep before choosing **Fresh copy**.
+
+![Lab copy with a current and remembered outlet](reach/lab-pair.png)

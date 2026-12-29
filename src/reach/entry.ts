@@ -1,5 +1,6 @@
 const demo = new URLSearchParams(location.search).get("demo");
-if (demo === "shared") void import("./shared-page");
+if (demo === "pair") void import("./lab-pair-page");
+else if (demo === "shared") void import("./shared-page");
 else if (demo === "pin") void import("./pin-page");
 else if (demo === "cone" || demo === "sweep") {
   const showJobError = (error: Error) => {
