@@ -1217,3 +1217,11 @@ Open `/?demo=sweep&case=pairs` or choose **Compare bends**. The first view shows
 Click a pair to preview it. When no verified alternate exists at the same heading the explorer tries an interior witness and shows its actual heading. **Show accepted** turns the comparison off. Entering stock caps of 9.55″, 7.55″ and 9.8″ leaves the 22.5° path near 23.456°. Accept that fit with **Pin first elbow**. The 45° button now identifies the hold. Reload and export keep the accepted pair.
 
 ![Two equal-angle families reaching one fixed outlet at the same trap heading](reach/sweep-pairs.png)
+
+## Require a minimum fall on the two outgoing runs
+
+Run `npm run reach -- examples/three-grade.json`. This uses an illustrative 0.25 in/ft minimum on **the connector and the outlet only**. The inlet link from the rigid trap remains level. The outlet falls about 9.30 in/ft in this example. One regular interval changes from roughly [21.2447°, 36.1722°] to [31.9625°, 36.1722°]. At 30° the connector is level. At 32° the assembly meets both requested grades.
+
+Use `minimum` on `threeCuts`, `threeRanges` and `threeFamilies`, including when applying a choice. Omit it to disable the filter. Zero permits level or downward runs. Vertical down satisfies a finite minimum. Vertical up fails. A fixed outlet failing the test cannot be repaired by a change of heading. A connector failure can depend on the heading. Stock and installed constraints still apply.
+
+With threshold z = −minimum / hypot(12, minimum), test the signed vertical components of the built unit vectors. To partition the connector range, include the roots of (z(1+d)−c u.z)²(1−d) = (d−b)((h×u).z)² using the same notation as the heading equations above. Test the original signed inequalities after isolating the roots. This is a geometric filter, with no code or installation determination.

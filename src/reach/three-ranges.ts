@@ -1,3 +1,4 @@
+import { fallThreshold, fallReport } from "./three-grade";
 import { type CutLimits } from "./cut-limits";
 import { Vector3 } from "three";
 import {
@@ -32,6 +33,7 @@ function boundaries(
   target: Target,
   center: number,
   limits?: CutLimits,
+  minimum?: number,
 ) {
   const u = target.axis.clone().normalize(),
     q = target.point.clone();
@@ -53,6 +55,13 @@ function boundaries(
   // D² = (q·(h×u))² / ((1-h·u)(h·u-b)). For K and L,
   // multiply by 1-(h·u)², isolate D c (1-h·u), then square.
   const system = [oneMinus, delta, Z];
+  if (minimum !== undefined) {
+    // The z component of v is c u.z/(1+d) plus or minus
+    // sqrt((d-b)/(1+d)) times (h×u).z / sqrt(1-d²).
+    const w = dot(new Vector3(u.y, -u.x, 0));
+    const z = sub(scale(sum(M, d), fallThreshold(minimum)), scale(M, c * u.z));
+    system.push(sub(mul(sq(z), oneMinus), mul(sq(w), delta)));
+  }
   function ends(name: keyof CutLimits, depth: number, max: number) {
     const band = limits?.[name];
     return [
@@ -86,9 +95,14 @@ function boundaries(
   );
 }
 
-export function threeRanges(s: Session, t: Target, limits?: CutLimits) {
+export function threeRanges(
+  s: Session,
+  t: Target,
+  limits?: CutLimits,
+  minimum?: number,
+) {
   const held = fixedBy(s.locks, "trap"),
-    special = threeCuts(s, t, 180, [], limits).trades;
+    special = threeCuts(s, t, 180, [], limits, minimum).trades;
   const points = held
     ? [s.pose.trap!]
     : [
@@ -97,13 +111,13 @@ export function threeRanges(s: Session, t: Target, limits?: CutLimits) {
         0,
         90,
         180,
-        ...boundaries(s, t, -90, limits),
-        ...boundaries(s, t, 90, limits),
+        ...boundaries(s, t, -90, limits, minimum),
+        ...boundaries(s, t, 90, limits, minimum),
         ...special.map((x) => x.heading),
       ];
   const cuts = [...new Set(points)].sort((a, b) => a - b);
   const probe = (a: number) => {
-    const r = threeCutsAt(s, t, a, undefined, limits);
+    const r = threeCutsAt(s, t, a, undefined, limits, minimum);
     return r.status === "found" ? r.choice : undefined;
   };
   const intervals: Interval[] = [];
@@ -140,6 +154,7 @@ export function threeRanges(s: Session, t: Target, limits?: CutLimits) {
       });
   }
   return {
+    fall: fallReport(t.axis, minimum),
     coverage: held
       ? "held heading"
       : "numerical boundary partition, not an infeasibility proof",

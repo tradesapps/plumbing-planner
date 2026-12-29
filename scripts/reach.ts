@@ -753,7 +753,7 @@ function run(path: string) {
             throw Error(
               "Choose a verified family and heading before continuing.",
             );
-          return threeFamilies(state, target, cmd.limits);
+          return threeFamilies(state, target, cmd.limits, cmd.minimum);
         }
         state = useThreeFamily(
           state,
@@ -763,6 +763,7 @@ function run(path: string) {
           cmd.pin,
           cmd.inletCut,
           cmd.limits,
+          cmd.minimum,
         );
         continue;
       }
@@ -773,7 +774,7 @@ function run(path: string) {
           cmd.applyHeading !== undefined
         )
           throw Error("Use threeCuts to adopt a verified heading.");
-        return threeRanges(state, target, cmd.limits);
+        return threeRanges(state, target, cmd.limits, cmd.minimum);
       }
       if (cmd.type === "threeCuts") {
         if (cmd.applyHeading === undefined) {
@@ -783,7 +784,14 @@ function run(path: string) {
             cmd.inletCut !== undefined
           )
             throw Error("Choose a verified heading before continuing.");
-          return threeCuts(state, target, cmd.step, cmd.probes, cmd.limits);
+          return threeCuts(
+            state,
+            target,
+            cmd.step,
+            cmd.probes,
+            cmd.limits,
+            cmd.minimum,
+          );
         }
         state = useThreeCuts(
           state,
@@ -792,6 +800,7 @@ function run(path: string) {
           cmd.pin,
           cmd.inletCut,
           cmd.limits,
+          cmd.minimum,
         );
         continue;
       }

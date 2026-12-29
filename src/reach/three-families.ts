@@ -1,3 +1,4 @@
+import { fallReport } from "./three-grade";
 import { fixedBy, type Target, type Pose, type Part } from "./model";
 import { apply, type Session } from "./session";
 import { threeRanges } from "./three-ranges";
@@ -12,7 +13,12 @@ export function bendTrial(s: Session, angle: Pose["angle"]) {
     ? s
     : apply(s, { type: "place", change: { angle } });
 }
-export function threeFamilies(s: Session, t: Target, limits?: CutLimits) {
+export function threeFamilies(
+  s: Session,
+  t: Target,
+  limits?: CutLimits,
+  minimum?: number,
+) {
   const hold = fixedBy(s.locks, "first");
   const grade = (p: Placement) => {
     const fall = fallTurns({ ...s, pose: p.pose });
@@ -22,7 +28,7 @@ export function threeFamilies(s: Session, t: Target, limits?: CutLimits) {
     if (hold && angle !== s.pose.angle)
       return { angle, blockedBy: hold, intervals: [], trades: [] };
     const job = bendTrial(s, angle);
-    const { intervals, trades } = threeRanges(job, t, limits);
+    const { intervals, trades } = threeRanges(job, t, limits, minimum);
     return {
       angle,
       blockedBy: null,
@@ -35,9 +41,10 @@ export function threeFamilies(s: Session, t: Target, limits?: CutLimits) {
     };
   });
   return {
+    fall: fallReport(t.axis, minimum),
     acceptedAngle: s.pose.angle,
     groups,
-    note: "Numerical ranges and verified examples. Grade in in/ft, positive down, null vertical. Inlet link level. No grade or clearance filter.",
+    note: "Numerical ranges and verified examples. Grade in in/ft, positive down, null vertical. Inlet link level. Minimum applies when specified. No clearance filter.",
   };
 }
 export function useThreeFamily(
@@ -48,6 +55,15 @@ export function useThreeFamily(
   pin?: Part,
   station?: number,
   limits?: CutLimits,
+  minimum?: number,
 ) {
-  return useThreeCuts(bendTrial(s, angle), t, heading, pin, station, limits);
+  return useThreeCuts(
+    bendTrial(s, angle),
+    t,
+    heading,
+    pin,
+    station,
+    limits,
+    minimum,
+  );
 }
