@@ -1,6 +1,6 @@
 import { build, fixedBy, wrap } from "./model";
 import type { Session } from "./session";
-import { twoGeometry, type TwoRequest } from "./two-cuts";
+import { twoGeometry, type TwoRequest, type TwoGeometry } from "./two-cuts";
 import {
   heldError,
   minimumProjection,
@@ -58,15 +58,7 @@ function search(
     return none("held connector uncertainty exceeds stock");
   if ((!held && a > b) || lo > hi)
     return none("no tape marks within saw limits");
-  // On a circle the farthest angular separation from the peak is
-  // min(180, distance(center,peak)+error). This is monotone in distance.
-  // Both q·u and (q-Dv)·u peak at the same turn since v·u is constant.
-  const { peak } = coneProjection(s, point);
-  const turn = turns
-    .flatMap(([l, h]) => (l <= peak && peak <= h ? [peak] : [l, h]))
-    .sort((x, y) => Math.abs(wrap(x - peak)) - Math.abs(wrap(y - peak)))[0];
-  const extreme = minimumProjection({ ...s.pose, turn }, g.q, e.turn);
-  const axis = build({ ...s.pose, turn: extreme }).axis;
+  const { axis, turn } = guardedRoll(g, e, turns);
   const limit = (r.tolerance + 1e-9) ** 2;
   let bestD = 0,
     bestL = 0,
@@ -108,4 +100,22 @@ function search(
     count,
     best: { fit, range },
   };
+}
+
+export function guardedRoll(
+  g: TwoGeometry,
+  e: Errors,
+  turns: [number, number][],
+) {
+  const { s, point } = g;
+  // On a circle the farthest angular separation from the peak is
+  // min(180, distance(center,peak)+error). This is monotone in distance.
+  // Both q·u and (q-Dv)·u peak at the same turn since v·u is constant.
+  const { peak } = coneProjection(s, point);
+  const turn = turns
+    .flatMap(([l, h]) => (l <= peak && peak <= h ? [peak] : [l, h]))
+    .sort((x, y) => Math.abs(wrap(x - peak)) - Math.abs(wrap(y - peak)))[0];
+  const extreme = minimumProjection({ ...s.pose, turn }, g.q, e.turn);
+  const axis = build({ ...s.pose, turn: extreme }).axis;
+  return { axis, turn };
 }

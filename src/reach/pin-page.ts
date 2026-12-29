@@ -1,7 +1,13 @@
 import { travelPanel } from "./pin-travel-panel";
 import { View } from "./view";
 import { exampleDialog } from "./examples";
-import { pinPairs, pinLimits, replayWalk, shiftOutlet } from "./pin-walk";
+import {
+  fineOutlet,
+  pinPairs,
+  pinLimits,
+  replayWalk,
+  shiftOutlet,
+} from "./pin-walk";
 import { downloadJSON, exportPlacement } from "./outlet-handoff";
 import { fraction } from "./two-mark-panel";
 import { build } from "./model";
@@ -14,17 +20,21 @@ const pairs = pinPairs();
 const fmt = (n: number, d = 5) => String(Number(n.toFixed(d)));
 const signed = (n: number) => (n > 0 ? "+" : "") + fmt(n) + "″";
 let steps: number[] = [];
-let restored = false;
+let restored = false,
+  fine = false;
 try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "[]");
-  replayWalk(saved);
-  steps = saved;
+  const list = Array.isArray(saved) ? saved : saved.steps;
+  const mode = saved.fine === true;
+  replayWalk(list, mode);
+  steps = list;
+  fine = mode;
 } catch {
   restored = true;
 }
 let choice = steps[0] ?? 0,
   ticks = steps[1] ?? 0;
-let state = replayWalk(steps);
+let state = replayWalk(steps, fine);
 document.title = "Reach · Pin a pipe";
 id("app").innerHTML = `
 <header><a href="./" aria-label="Reach lab" class="wordmark"><svg width="27" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 24V12a8 8 0 0 1 8-8h12M12 24v-8a4 4 0 0 1 4-4h8"/></svg>Reach</a>
@@ -43,7 +53,7 @@ id("app").innerHTML = `
 <input id="slide" type="range" min="-96" max="128" step="1">
 <div class="jumps"><button id="minus" aria-label="Back one thirty-second">−</button><button id="zero">Original</button><button id="quarter">+¼″</button><button id="inch">+1″</button><button id="plus" aria-label="Forward one thirty-second">+</button></div>
 </section>
-<div id="travel"></div><section id="lengths" hidden></section>
+<div id="travel"></div><div id="finer" hidden><button id="fineChoice"></button><small id="fineLimits"></small></div><section id="lengths" hidden></section>
 <div id="info" role="status"></div>
 <button id="action"></button>
 <div class="tools"><button id="back">Discard preview</button><button id="job">Export job</button></div>
@@ -63,13 +73,18 @@ const view = new View(
 const slider = id("slide") as HTMLInputElement;
 const show = id("show") as HTMLInputElement;
 const travel = travelPanel(id("travel"), (n) => {
+  fine = false;
   ticks = n * 32;
   draw();
 });
 let accept: () => void;
-function set(next: number[]) {
-  const checked = replayWalk(next);
-  sessionStorage.setItem(key, JSON.stringify(next));
+function set(next: number[], mode = false) {
+  const checked = replayWalk(next, mode);
+  sessionStorage.setItem(
+    key,
+    JSON.stringify(mode ? { steps: next, fine: mode } : next),
+  );
+  fine = mode;
   state = checked;
   steps = next;
   ticks = next[1] ?? 0;
@@ -83,7 +98,22 @@ function draw() {
     start = step === 0;
   const { s, replay } = state;
   const selected = pairs[choice];
-  const shifted = start ? null : shiftOutlet(s, ticks);
+  const nominal = start ? null : shiftOutlet(s, ticks);
+  const alt = nominal && !nominal.cmd ? fineOutlet(s, ticks) : null;
+  const shifted = fine && alt ? alt : nominal;
+  id("finer").hidden = !alt || done;
+  if (alt) {
+    id("fineChoice").textContent = fine
+      ? "Return to 1/16″ marks"
+      : "Keep target · try " + fmt(alt.cut, 7) + "″ cut";
+    id("fineLimits").textContent =
+      "Allowed cut " +
+      alt.span.map((n) => fmt(n, 6) + "″").join(" to ") +
+      (alt.denominator
+        ? ". On 1/" + alt.denominator + "″ marks."
+        : ". Continuous only through 1/128″.") +
+      " Check field precision.";
+  }
   const pose = shifted?.pose ?? selected.pose;
   const data = build(pose);
   const goal = shifted?.point ?? pinLimits.point;
@@ -128,15 +158,17 @@ function draw() {
     "<span>Held<strong>" +
     fraction(data.cut) +
     "</strong></span><span>Outlet<strong>" +
-    fraction(data.tailCut!) +
+    (fine ? fmt(data.tailCut!, 7) + "″" : fraction(data.tailCut!)) +
     "</strong></span><span>Change<strong>" +
     signed(data.tailCut! - pairs[choice].cut) +
     "</strong></span>";
   id("info").className = ok ? "good" : "bad";
   const headline = ok
-    ? Number.isInteger(ticks)
-      ? "Within all limits"
-      : "Adjusted target · within limits"
+    ? fine
+      ? "Target kept · finer cut"
+      : Number.isInteger(ticks)
+        ? "Within all limits"
+        : "Adjusted target · within limits"
     : start
       ? "Connector can exceed stock"
       : "No covered 1/16″ outlet mark";
@@ -166,14 +198,16 @@ function draw() {
     ? "Accept & pin connector"
     : done
       ? "Download both steps"
-      : Number.isInteger(ticks)
-        ? "Accept outlet"
-        : "Accept shifted target & outlet";
+      : fine
+        ? "Accept finer cut"
+        : Number.isInteger(ticks)
+          ? "Accept outlet"
+          : "Accept shifted target & outlet";
   accept = () => {
     if (!ok) return;
     if (done) downloadJSON(replay, "reach-two-steps.json");
     else if (start) set([choice]);
-    else if (ticks) set([choice, ticks]);
+    else if (ticks) set([choice, ticks], fine);
   };
   id("back").textContent = done ? "Try another move" : "Discard preview";
   button("back").disabled = step === 1 && ticks === 0;
@@ -199,13 +233,19 @@ id("job").onclick = () => exportPlacement(state.s);
 id("back").onclick = () => {
   if (steps.length === 2) set([choice]);
   else {
+    fine = false;
     ticks = 0;
     draw();
   }
 };
 id("reset").onclick = () => set([]);
 id("show").onchange = draw;
+id("fineChoice").onclick = () => {
+  fine = !fine;
+  draw();
+};
 slider.oninput = () => {
+  fine = false;
   ticks = slider.valueAsNumber;
   draw();
 };
@@ -217,6 +257,7 @@ for (const [k, v] of [
   ["zero", 0],
 ] as const)
   id(k).onclick = () => {
+    fine = false;
     ticks =
       v === 1 ? Math.floor(ticks) + 1 : v === -1 ? Math.ceil(ticks) - 1 : v;
     draw();

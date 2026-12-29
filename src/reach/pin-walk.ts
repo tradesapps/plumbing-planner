@@ -1,3 +1,4 @@
+import { heldCuts } from "./held-cuts";
 import { pinTravel } from "./pin-travel";
 import { Vector3 } from "three";
 import example from "../../examples/two-guarded-marks.json";
@@ -95,8 +96,27 @@ export function shiftOutlet(s: Session, ticks: number) {
 }
 // Save only the decisions. The example starts from a known installed prefix
 // and every accepted command must still pass the same checks on reload.
-export function replayWalk(steps: number[]) {
-  if (!Array.isArray(steps) || steps.length > 2)
+export function fineOutlet(s: Session, ticks: number) {
+  const nominal = shiftOutlet(s, ticks);
+  if (nominal.cmd) return null;
+  const { point, connector } = nominal;
+  const result = heldCuts(s, point, pinLimits, errors);
+  if (!result.choice) return null;
+  const { pose, cut, cmd, range } = result.choice;
+  const { turns } = keptTurns(s, point, pinLimits, connector, cut, errors);
+  return {
+    point,
+    pose,
+    cut,
+    cmd,
+    check: range,
+    turns,
+    span: result.span!,
+    denominator: result.denominator,
+  };
+}
+export function replayWalk(steps: number[], fine = false) {
+  if (!Array.isArray(steps) || steps.length > 2 || (fine && steps.length !== 2))
     throw Error("Choose a pair, then an outlet.");
   const start = pinStart(),
     commands: PlaceOutlet[] = [];
@@ -116,8 +136,8 @@ export function replayWalk(steps: number[]) {
           .some((x) => x * 32 === steps[1])
       )
         throw Error("Expected a slider stop or a verified travel boundary.");
-      const second = shiftOutlet(s, steps[1]);
-      if (!second.cmd) throw Error("No covered outlet mark for this move.");
+      const second = fine ? fineOutlet(s, steps[1]) : shiftOutlet(s, steps[1]);
+      if (!second?.cmd) throw Error("No covered outlet mark for this move.");
       commands.push(second.cmd);
       s = placeOutlet(s, second.cmd);
     }

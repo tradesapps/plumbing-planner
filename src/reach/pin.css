@@ -387,3 +387,15 @@ summary {
     margin: 9px 0;
   }
 }
+#fineChoice {
+  width: 100%;
+  font-size: 13px;
+  padding: 9px;
+  background: #e5f4f2;
+  color: var(--a);
+}
+#fineLimits {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+}

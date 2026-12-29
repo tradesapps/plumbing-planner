@@ -1429,3 +1429,11 @@ In `/?demo=pin`, choose **B**, pin it and press **+** once. The 1/32″ target m
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/pin-travel.json`. The 95 closed bands cover 2.169769″ in the 7″ demonstration. The calculation is continuous along a line parallel to the maximum-projection exit, staying on one side of the connector axis. Every point on this line has the same best roll center and limiting actual roll. Each outlet mark gives the intersection of four line–ball intervals from the saw extremes. The result includes the merged union and a verified command at the nearest covered position. Other directions and lines crossing the axis are outside this model.
 
 ![One thirty-second of an inch falls between two covered positions](reach/pin-travel.png)
+
+## Keep the requested target with a finer cut
+
+In `/?demo=pin`, choose B, pin it and move forward one step (+1/32″). **Keep target** previews a 5.84375″ outlet at that exact goal. This is a 5 27/32″ cut. The covered nominal lengths are approximately 5.823900″ through 5.846989″. **Preview target** instead proposes a different location using sixteenth-inch marks. These are separate choices. Check whether the field cut and location can meet the assumed precision. The example's 1/16″ travel chart remains a comparison even while previewing finer cuts.
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/held-cuts.json`. The solver chooses the best roll for the worst deviation, projects the target onto the outlet line at both connector extremes, intersects with stock and removes the saw allowance at each end. It replays the midpoint and the coarsest fitting subdivision among 16, 32, 64 and 128 per inch. With no mark, the midpoint is continuous only. Of the example's 225 stops, 95 have a 1/16″ mark, 95 more a 1/32″ mark, one more a 1/64″ mark and 34 have no cut under these bounds.
+
+![Keep the exact target and preview a more precise cut](reach/held-cuts.png)
