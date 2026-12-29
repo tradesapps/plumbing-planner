@@ -1,3 +1,4 @@
+import { sawRange } from "../src/reach/saw-range";
 import { saw } from "../src/reach/saw";
 import { markedCuts } from "../src/reach/marked-cuts";
 import { setting } from "../src/reach/setting";
@@ -141,7 +142,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "saw" ||
+      (cmd.type === "sawRange" ||
+        cmd.type === "saw" ||
         cmd.type === "markedCuts" ||
         cmd.type === "setting" ||
         cmd.type === "marks" ||
@@ -166,6 +168,22 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "sawRange") {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Use sawRange as the final command.");
+        return sawRange(
+          state,
+          target,
+          cmd.holdConnector,
+          cmd.position,
+          cmd.direction,
+          cmd.first,
+          cmd.second,
+          cmd.cap,
+          cmd.checks,
+          cmd.budget,
+        );
+      }
       if (cmd.type === "saw") {
         if (cmd !== doc.commands.at(-1))
           throw Error("Use saw as the last command.");

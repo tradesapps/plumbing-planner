@@ -460,3 +460,13 @@ Open **/?demo=marks** from **Try cuts and rolls together**. The initial blue tri
 3. Choose **Together**. Both single checks work. The combined box includes a 0.063517″ miss. Compare the next cut set or change the tolerances to see the effect.
 
 The controls change the error assumptions. The proposed assembly remains a trial until **Apply cuts and rolls**. **Save** stores the accepted assembly for this tab. Reload restores the saved pose and locks. Use a fresh tab from the lab for a fresh example. The trap demo and regular job have their own storage. Reproduce the initial combined check with `npm run reach -- examples/saw.json`.
+
+## Finding the cut allowance
+
+Open **/?demo=marks** and choose **Together**. Under **Saw and elbow setting error**, choose **Find cut allowance**. It uses the displayed lengths, remembered end, outlet limits and both angle errors. Each free cut can err in either direction independently.
+
+![The covered cut allowance and a failing upper example](reach/saw-range.png)
+
+The first plan with ±0.1° roll error stays within the model limits through ±0.011413″ on all three free cuts. At ±0.011475″ a miss is possible. **Try** inserts the covered endpoint rounded down, leaving the accepted job unchanged. Change the choice or hold the connector and repeat. The second cut set has a smaller allowance, about 0.0039″.
+
+Run `npm run reach -- examples/saw-range.json`. The `sawRange` command bisects nested error boxes. A verified smaller box provides a lower bound and a specific failure provides an upper bound. The default search uses a ¼″ cap, 0.0001″ bracket width, at most 24 checks and up to 128 angular boxes per length vertex. Set `cap`, `checks` or `budget` to change these. An unresolved midpoint never establishes a failure. Reported precision describes the calculation. It does not establish field accuracy.

@@ -1344,3 +1344,18 @@ select {
 #demoResult[data-state="idle"] {
   color: #544d70;
 }
+#sawMargin {
+  border-top: 1px solid #e0e7ee;
+  margin: 9px 0;
+  padding-top: 8px;
+}
+#sawMargin button {
+  width: 100%;
+  font-size: 13px;
+  color: #145478;
+}
+#marginText:not(:empty) {
+  color: #254867;
+  font-size: 13px;
+  margin: 8px 0;
+}

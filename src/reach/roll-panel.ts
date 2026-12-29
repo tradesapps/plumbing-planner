@@ -29,6 +29,8 @@ export const rollPanel = `
      <div class="row" id="sawRow" hidden><label for="sawError">Each free cut ± (in)</label><input type="number" min="0" step="any" id="sawError" value="0"></div>
      <small id="sawPieces"></small>
      <div id="errorFacts" role="status"></div>
+     <div id="sawMargin" hidden><button id="findMargin">Find cut allowance</button>
+     <div id="marginText" role="status"></div><button id="tryMargin" hidden></button></div>
      <small>Independent errors around the trial. Held rolls stay fixed. Geometry only.</small>
     </details>
     <button id="aimApply">Apply this angle</button>
