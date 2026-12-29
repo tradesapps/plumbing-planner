@@ -1,3 +1,4 @@
+import { fallBand } from "../src/reach/fall-band";
 import { fallScan, matchedPair, matchedProbe } from "../src/reach/fall-scan";
 import { fallAim, tryFallAim } from "../src/reach/fall-aim";
 import { fallMap, fallPair, fallRow } from "../src/reach/fall-map";
@@ -128,12 +129,36 @@ function run(path: string) {
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
     }
-    if (cmd.type === "fallAim" || cmd.type === "fallScan") {
+    if (
+      cmd.type === "fallBand" ||
+      cmd.type === "fallAim" ||
+      cmd.type === "fallScan"
+    ) {
       const minimum = cmd.minimum === undefined ? 0.25 : cmd.minimum;
       const limits = {
         position: cmd.position === undefined ? 1 / 16 : cmd.position,
         direction: cmd.direction === undefined ? 1 : cmd.direction,
       };
+      if (cmd.type === "fallBand") {
+        const band = fallBand(state, minimum, limits, cmd.turn);
+        if (cmd.roll === undefined) {
+          if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+            throw Error("Supply a first roll to apply.");
+          return band;
+        }
+        if (
+          !band.intervals.some(
+            ([a, b]) => cmd.roll >= a - 1e-10 && cmd.roll <= b + 1e-10,
+          )
+        )
+          throw Error("Choose a first roll inside the band.");
+        state = adopt(
+          state,
+          matchedPair(state, minimum, limits, cmd.roll, cmd.turn).pose,
+          cmd.pin,
+        );
+        continue;
+      }
       if (cmd.type === "fallScan") {
         const scan = fallScan(state, minimum, limits);
         if (cmd.recovered !== undefined) {

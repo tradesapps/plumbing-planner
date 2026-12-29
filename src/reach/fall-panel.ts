@@ -1,3 +1,4 @@
+import { fallBand } from "./fall-band";
 import { fallScan, matchedPair, matchedRow } from "./fall-scan";
 import { fallAim, tryFallAim } from "./fall-aim";
 import { fixedBy } from "./model";
@@ -24,6 +25,12 @@ ${chartPanel}
 <label for="fallSpan">Second roll · continuous range</label><select id="fallSpan"></select>
 <input type="range" id="fallSlide" min="0" max="1000" step="1" aria-label="Position in roll interval">
 <div class="row"><label for="fallAngle">Trial roll (°)</label><input type="number" id="fallAngle" step="any"></div>
+<div id="firstBand" hidden>
+<label for="bandSpan">First roll at this second setting</label>
+<select id="bandSpan"></select>
+<input type="range" id="bandSlide" min="0" max="1000" step="1" aria-label="Sweep first roll keeping second setting">
+<small id="bandNote"></small>
+</div>
 <div id="fallValue" role="status"></div>
 <div class="row presets"><button id="cancelFall">Discard</button><button id="applyFall">Apply turn</button></div>
 <button id="pinFall" hidden>Apply &amp; pin first elbow</button>
@@ -73,7 +80,53 @@ export function connectFall(
     el("fallTrial").hidden = true;
     status.textContent = "";
   }
+  const bandSpan = el("bandSpan") as HTMLSelectElement;
+  const sweep = input("bandSlide");
+  function showBand(
+    source: Session,
+    minimum: number,
+    roll: number,
+    turn: number,
+  ) {
+    const { intervals } = fallBand(source, minimum, limits(), turn);
+    const index = intervals.findIndex(
+      ([a, b]) => roll >= a - 1e-9 && roll <= b + 1e-9,
+    );
+    if (index < 0) return;
+    el("firstBand").hidden = false;
+    const [a, b] = intervals[index];
+    bandSpan.replaceChildren(
+      ...intervals.map(
+        ([l, h], i) =>
+          new Option(number(l) + "° to " + number(h) + "°", String(i)),
+      ),
+    );
+    bandSpan.selectedIndex = index;
+    bandSpan.disabled = intervals.length === 1;
+    sweep.disabled = a === b;
+    sweep.value = String(a === b ? 0 : (1000 * (roll - a)) / (b - a));
+    el("bandNote").textContent =
+      "First " +
+      number(roll) +
+      "° · " +
+      (a === b ? "single value." : "second elbow moves with the first.");
+    function move(v: number) {
+      first.value = String(v);
+      row(source, v, turn, true);
+    }
+    bandSpan.onchange = () => {
+      const [l, h] = intervals[bandSpan.selectedIndex];
+      move((l + h) / 2);
+    };
+    sweep.oninput = () =>
+      move(
+        sweep.valueAsNumber === 1000
+          ? b
+          : a + ((b - a) * sweep.valueAsNumber) / 1000,
+      );
+  }
   function trial() {
+    el("firstBand").hidden = true;
     if (!result) return;
     const { source, report } = result;
     if (
@@ -103,6 +156,8 @@ export function connectFall(
           ? tryFall(source, report.minimum, turn)
           : fallPair(source, report.minimum, result.roll, turn));
       chart?.(r.pose.roll, turn);
+      if (matched && result.roll !== undefined && !pin.hidden)
+        showBand(source, report.minimum, result.roll, turn);
       slider.value = String(a === b ? 0 : (1000 * (turn - a)) / (b - a));
       el("fallValue").textContent =
         "Blue · " +
@@ -134,7 +189,12 @@ export function connectFall(
     field.value = String(t);
     slider.disabled = lo === hi;
   }
-  function row(source: Session, roll?: number, requested?: number) {
+  function row(
+    source: Session,
+    roll?: number,
+    requested?: number,
+    keepTurn = false,
+  ) {
     result = undefined;
     chart?.();
     el("fallTrial").hidden = true;
@@ -197,7 +257,7 @@ export function connectFall(
               distance = Math.abs(nearest - requested);
               span.selectedIndex = i;
               slider.disabled = a === b;
-              field.value = String(nearest);
+              field.value = String(keepTurn ? requested : nearest);
             }
           });
         }

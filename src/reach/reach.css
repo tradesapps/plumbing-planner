@@ -1500,9 +1500,12 @@ select {
 }
 #fallTurn button,
 #fallSpan,
+#bandSpan,
+#bandSlide,
 #fallSlide {
   width: 100%;
 }
+#bandSpan,
 #fallSpan {
   margin: 6px 0;
 }

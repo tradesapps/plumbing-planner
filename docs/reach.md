@@ -590,3 +590,13 @@ The redirection point we use is the theoretical intersection of the two axes of 
 Violet shows this outer bound. It can include settings that fail. The nearest phase, arc ends, midpoints and current angle inside the bound are separate probes. Each proposed turn must still satisfy the actual position, direction, connector and exit tests. A failed probe leaves other angles in its interval open. The numbers apply to the selected nominal geometry.
 
 Run `npm run reach -- examples/center-window.json` to reproduce. The first placement provides a known end to remember. Only its point and axis survive as the target after repositioning. The final command contains no proposed angles. Add `"recovered": true, "pin": "first"` there to accept the best replayed probe and pin its first elbow.
+
+### Moving both elbows together
+
+Choose **Map both** with **Also match remembered end** checked. Use the [same planted end](#recovering-a-pair-from-the-outlet) with a 0.4″ miss and 5° direction allowance. Enter 23.456° in First roll and −115.5° in Trial roll. The new lower slider sweeps from 20.20944° to 26.70256° with the second setting unchanged. The blue assembly stays a preview until you apply. Pinning the first elbow removes that slider.
+
+![Sweep under the two second-roll controls](reach/fall-band.png)
+
+The second elbow moves in space as you swing the first. Its setting relative to the connector stays the same. A part marked installed stays in its original place. Each interval comes from intersecting four limits. The connector restricts the first roll. The point and direction move in circles, and the exit axis must stay inside the cone around vertical down for the requested fall. This gives all first settings for this one second setting. Changing the second may give more.
+
+Run `npm run reach -- examples/fall-band.json` to list the intervals. Add `"roll": 21, "pin": "first"` to the last command to try and keep 21°. Application replays the point, direction, fall and lock checks.
