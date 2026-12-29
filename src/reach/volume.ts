@@ -1,0 +1,277 @@
+import { build, DEPTH, fixedBy, leg, RAD, type Part } from "./model";
+import { fresh, read, apply } from "./session";
+import { envelope, chooseEnvelope } from "./envelope";
+import { sectionView } from "./volume-section";
+import { View } from "./view";
+import { suggest, reading } from "./cut-plot";
+import "./reach.css";
+import "./volume.css";
+
+const key = "dwv.reach.v1.demo.volume";
+function initial(angle: 45 | 22.5 = 45) {
+  const s = apply(fresh(), {
+    type: "place",
+    change: { trap: 0, lead: 1, gap: 2.75, angle, roll: 15, turn: 0 },
+  });
+  const xyz =
+    angle === 45
+      ? [16.5, 2, -4.5]
+      : build({ ...s.pose, roll: 24, turn: 110, trap: 9 }).point.toArray();
+  return { s, xyz };
+}
+function restore() {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (
+      data &&
+      data.s?.pose?.trap != null &&
+      Array.isArray(data.xyz) &&
+      data.xyz.length === 3 &&
+      data.xyz.every(Number.isFinite)
+    ) {
+      return { s: read(JSON.stringify(data.s)), xyz: data.xyz as number[] };
+    }
+  } catch {}
+  return initial();
+}
+let { s, xyz } = restore();
+let rank = 0;
+const el = (id: string) => document.getElementById(id)!;
+const field = (id: string) => el(id) as HTMLInputElement;
+const button = (id: string) => el(id) as HTMLButtonElement;
+const fmt = (n: number) => Number(n.toFixed(4));
+const triple = (v: number[]) => v.map(fmt).join("   ");
+document.title = "Reach · One point, four paths";
+document.body.className = "volume";
+el("app").innerHTML = `<header>
+<div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" fill="none"/></svg> Reach <span>Outlet explorer</span></div>
+<div class="tools"><button id="restart">Reset demo</button><a href="./" id="returnLab">Return to lab</a></div></header>
+<main><section class="stage">
+<div id="viewport" aria-label="Drag to orbit the assembly, scroll to zoom"></div>
+<div class="float top"><div><div class="kicker">2 IN · ABS · 706 X TRAP</div><h1 id="title"></h1></div>
+<div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox" checked>Show accepted</label></div>
+<div class="metrics">${["Heading", "First roll", "Second roll", "Pipe cut"].map((t, i) => "<div><small>" + t + '</small><strong id="vm' + i + '"></strong></div>').join("")}</div></section>
+<aside>
+<div class="block">
+ <div class="row"><h2>Outlet point</h2><div class="switch"><button id="pair45">2 × 45°</button><button id="pair22">2 × 22.5°</button></div></div>
+ <div id="xyz">${["X", "Y", "Z"].map((k, i) => "<label>" + k + '<input type="number" step="any" id="v' + i + '"></label>').join("")}</div>
+ <label class="bearing">Bearing <input id="bearing" type="range" min="-180" max="180" step=".1"><output id="bearingText"></output></label>
+ <div id="section"></div>
+ <div id="radius"></div>
+ <small id="hint"></small>
+</div>
+<div class="block" id="routes">
+ <div class="row"><h2 id="count"></h2><button class="plain" id="accepted">Use accepted end</button></div>
+ <div id="paths"></div>
+ <div id="direction"></div>
+ <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinFirst">Pin first elbow</button></div>
+ <div id="feedback" role="status"></div>
+ <div id="locks"></div>
+</div>
+<div class="block"><strong>Fixed dimensions</strong>
+<p id="parts"></p>
+<small>Point only · direction can change. Nominal geometry. Check fall, clearance and local rules separately. This demo saves in this tab.</small></div>
+</aside></main>`;
+const view = new View(
+  el("viewport"),
+  () => {},
+  () => {},
+);
+const fields = [0, 1, 2].map((i) => field("v" + i));
+function warn(message: string) {
+  el("feedback").textContent = message;
+}
+function save() {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ s, xyz }));
+  } catch {
+    warn("Session storage unavailable. Keep this tab open.");
+  }
+}
+function update(setFields = true) {
+  if (setFields) fields.forEach((f, i) => suggest(f, xyz[i]));
+  const valid = xyz.every(Number.isFinite);
+  const p = s.pose;
+  const data = envelope(s, valid ? xyz : build(p).point.toArray());
+  const rows = valid ? data.options : [];
+  if (rank >= rows.length) rank = 0;
+  const selected = rows[rank],
+    pose = selected?.pose ?? p;
+  const section = sectionView(p, valid ? xyz : build(p).point.toArray());
+  el("section").innerHTML = section.svg;
+  const chart = el("section").querySelector("svg")!;
+  chart.onclick = (e) => {
+    const transform = chart.getScreenCTM();
+    if (!transform) return;
+    const xy = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+      transform.inverse(),
+    );
+    target(section.pick(xy.x, xy.y));
+  };
+  field("bearing").disabled = !valid;
+  field("bearing").value = String(section.bearing);
+  el("bearingText").textContent = Number(section.bearing.toFixed(2)) + "°";
+  el("radius").textContent =
+    valid && section.at
+      ? "At Z " +
+        fmt(xyz[2]) +
+        "″ · radius " +
+        fmt(section.at[0]) +
+        "–" +
+        fmt(section.at[1]) +
+        "″"
+      : "Select an elevation inside the section.";
+  const held = !!fixedBy(s.locks, "trap");
+  el("hint").textContent = held
+    ? "The shaded area shows reach before pins. Only paths respecting the pins appear below."
+    : "Pick a point in the teal section, then turn the bearing. Coordinates in inches.";
+  el("count").textContent =
+    rows.length + " path" + (rows.length === 1 ? "" : "s") + " to this point";
+  el("paths").replaceChildren();
+  if (!rows.length)
+    el("paths").textContent = !valid
+      ? "Enter three finite coordinates."
+      : data.status === "outside"
+        ? "Outside the free envelope. Pick inside the teal section."
+        : data.status === "held"
+          ? "Pinned parts prevent this fit. Try the accepted end."
+          : "No verified placement at this precision.";
+  for (const [i, row] of rows.entries()) {
+    const b = document.createElement("button");
+    b.setAttribute("aria-pressed", String(i === rank));
+    b.innerHTML =
+      "<b>" +
+      (i + 1) +
+      "</b><span>Trap " +
+      fmt(row.pose.trap!) +
+      "°</span><span>" +
+      fmt(row.pose.roll) +
+      "° / " +
+      fmt(row.pose.turn) +
+      "°</span>";
+    b.onclick = () => {
+      rank = i;
+      warn("");
+      update();
+      el("paths").querySelectorAll("button")[i].focus({ preventScroll: true });
+    };
+    el("paths").append(b);
+  }
+  el("direction").textContent = selected
+    ? "Outlet axis   " + triple(selected.axis)
+    : "Accepted assembly unchanged";
+  el("title").textContent = selected
+    ? "Path " + (rank + 1) + " of " + rows.length
+    : "Accepted assembly";
+  el("legend").textContent = selected
+    ? "Solid preview · " + p.angle + "° elbows"
+    : "No preview";
+  field("ghost").disabled = !selected;
+  el("parts").textContent =
+    "Inlet link 2.5″ · connector " +
+    fmt(p.gap + 2 * DEPTH) +
+    "″ · exposed " +
+    fmt(p.gap) +
+    "″. Face to center " +
+    leg(p.angle) +
+    "″.";
+  for (const id of ["pair45", "pair22"]) {
+    button(id).disabled = held;
+    button(id).setAttribute(
+      "aria-pressed",
+      String(p.angle === (id === "pair45" ? 45 : 22.5)),
+    );
+  }
+  button("pinTrap").disabled = !selected || held;
+  button("pinFirst").disabled = !selected || !!fixedBy(s.locks, "first");
+  button("apply").disabled = !selected;
+  el("locks").replaceChildren();
+  for (const part of ["trap", "first"] as const)
+    if (s.locks[part] === "pin") {
+      const b = document.createElement("button");
+      b.textContent = "Release " + (part === "trap" ? "trap" : "first elbow");
+      b.disabled = part === "trap" && s.locks.first === "pin";
+      b.onclick = () => {
+        s = apply(s, { type: "lock", part, state: "free" });
+        if (!xyz.every(Number.isFinite)) xyz = build(s.pose).point.toArray();
+        const i = envelope(s, xyz).options.findIndex(
+          (x) =>
+            Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
+            Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
+        );
+        rank = Math.max(0, i);
+        save();
+        warn("Pin released.");
+        update();
+      };
+      el("locks").append(b);
+    }
+  [pose.trap!, pose.roll, pose.turn, pose.gap + 2 * DEPTH].forEach(
+    (v, i) => (el("vm" + i).textContent = fmt(v) + (i === 3 ? "″" : "°")),
+  );
+  view.show(
+    { ...s, pose },
+    undefined,
+    selected && field("ghost").checked ? p : undefined,
+    false,
+    "auto",
+  );
+}
+function target(point: number[], fill = true) {
+  xyz = point;
+  rank = 0;
+  warn("");
+  update(fill);
+}
+function commit(pin?: Part) {
+  s = chooseEnvelope(s, xyz, rank + 1, pin);
+  rank = envelope(s, xyz).options.findIndex(
+    (x) =>
+      Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
+      Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&
+      Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
+  );
+  rank = Math.max(rank, 0);
+  warn(
+    pin
+      ? pin === "trap"
+        ? "Trap pinned. Both elbows can still turn."
+        : "First elbow pinned. The second can still turn."
+      : "Placement accepted.",
+  );
+  save();
+  update();
+}
+for (const f of fields) f.oninput = () => target(fields.map(reading), false);
+field("bearing").oninput = () => {
+  const a = field("bearing").valueAsNumber * RAD,
+    r = Math.hypot(xyz[0], xyz[1]);
+  target([r * Math.cos(a), r * Math.sin(a), xyz[2]]);
+};
+el("apply").onclick = () => commit();
+el("pinTrap").onclick = () => commit("trap");
+el("pinFirst").onclick = () => commit("first");
+el("accepted").onclick = () => target(build(s.pose).point.toArray());
+el("ghost").onchange = () => update();
+function reset(angle: 45 | 22.5) {
+  ({ s, xyz } = initial(angle));
+  rank = 0;
+  warn("");
+  save();
+  update();
+  view.preset();
+}
+el("restart").onclick = () => reset(45);
+el("pair45").onclick = () => reset(45);
+el("pair22").onclick = () => reset(22.5);
+for (const id of ["iso", "top", "front"])
+  el(id).onclick = () => view.preset(id);
+const savedRank = envelope(s, xyz).options.findIndex(
+  (x) =>
+    Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
+    Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&
+    Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
+);
+rank = Math.max(0, savedRank);
+update();

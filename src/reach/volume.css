@@ -1,0 +1,180 @@
+.volume main {
+  grid-template-columns: minmax(0, 1fr) clamp(370px, 32vw, 450px);
+}
+.volume .block {
+  padding: 16px 22px;
+}
+.volume a {
+  font-weight: 600;
+  font-size: 13px;
+  color: #006b64;
+  text-decoration: none;
+}
+.volume .lower {
+  bottom: 110px;
+  font-size: 12px;
+}
+.volume .lower span,
+.volume .lower label {
+  padding: 6px 9px;
+  background: #ffffffef;
+  border-radius: 6px;
+  border: 1px solid #d6e1e3;
+}
+.volume .metrics strong {
+  font-size: clamp(15px, 1.7vw, 23px);
+}
+.volume #xyz,
+.volume .actions {
+  display: flex;
+  gap: 6px;
+}
+.volume #xyz label,
+.volume #xyz input {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+}
+.volume .bearing {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+}
+.volume .bearing input {
+  flex: 1;
+}
+.volume .bearing output {
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.volume #section svg {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+.volume #radius,
+.volume #direction {
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  font-size: 12px;
+  margin: 9px 0 4px;
+}
+.volume #direction {
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.volume #paths {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.volume #paths button {
+  display: grid;
+  grid-template-columns: 25px auto 1fr;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  padding: 7px 8px;
+  font-size: 12px;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+}
+.volume #paths button span:last-child {
+  text-align: right;
+}
+.volume #paths button b {
+  background: #eff4f5;
+  color: #335365;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+.volume #paths button[aria-pressed="true"] {
+  border-color: var(--a);
+  color: #005955;
+  background: #ebf9f6;
+}
+.volume #paths button[aria-pressed="true"] b,
+.volume #apply {
+  color: white;
+  background: #006f68;
+}
+.volume .actions button {
+  padding: 9px 5px;
+  flex: 1 1 auto;
+}
+.volume #feedback,
+.volume #locks {
+  margin-top: 8px;
+  color: #006f68;
+  font-size: 12px;
+}
+.volume #locks:empty,
+.volume #feedback:empty {
+  display: none;
+}
+.volume #locks button {
+  margin: 0 5px 2px 0;
+  font-size: 12px;
+}
+.volume p {
+  font-size: 13px;
+  margin: 6px 0;
+}
+@media (max-width: 800px) {
+  .volume .stage {
+    height: 43dvh;
+    min-height: 280px;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+  .volume .block {
+    padding: 14px;
+  }
+  .volume .lower {
+    bottom: 64px;
+  }
+  .volume #viewport {
+    bottom: 60px;
+  }
+  .volume .metrics {
+    height: 57px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 4px;
+  }
+  .volume .metrics div {
+    padding: 0 4px;
+    display: block;
+  }
+  .volume .metrics strong,
+  .volume .metrics small {
+    display: block;
+    font-size: clamp(11px, 3.5vw, 15px);
+  }
+  .volume .metrics small {
+    font-size: 10px;
+  }
+  .volume .lower span,
+  .volume .lower label {
+    font-size: 10px;
+    padding: 4px;
+  }
+  .volume header .tools button,
+  .volume a {
+    font-size: 11px;
+  }
+  .volume .float.top h1 {
+    font-size: 19px;
+  }
+  .volume .kicker {
+    font-size: 9px;
+  }
+  .volume .float.top {
+    top: 10px;
+  }
+}

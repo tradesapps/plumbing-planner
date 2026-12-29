@@ -1029,3 +1029,11 @@ Run `npm run reach -- examples/envelope.json`. The target is a **point**, with o
 Let K be the radius to the first bend center, D the center distance, L the distance from the second center to the endpoint and a the common bend angle. For directions v and w of the connector and exit, v·w = cos(a). The length B of Dv + Lw therefore satisfies B² = D² + L² + 2DL cos(a). Its projection x onto the trap direction ranges from D cos(a) + L cos(2a) through D cos(a) + L, determined by the second roll alone.
 
 At height h relative to the trap outlet axis, also require x² ≤ B² − h². The vertical section has radius squared K² + B² + 2Kx − h². Any intermediate radius is attainable by turning the loose first elbow, then turning the whole trap to the requested azimuth. The inverse recovers x, the two possible trap headings and the two signs of the second roll. The transverse components then determine the first roll. Coincident paths collapse at tangencies. The envelope describes the free assembly. Returned placements respect held joints and are replayed to within 0.0000001″. No direction constraint, grade, obstruction or installation checks apply to this point-only construction.
+
+## Explore four paths to one point
+
+Open [Outlet explorer](/?demo=volume). Select paths 1 through 4 under **Outlet point**. The heading and two rolls change while the solid preview keeps the outlet at the same XYZ. Compare the outlet axes before choosing a path. The faint assembly shows your last accepted placement. Change X to 17 to see a miss, then restore 16.5. Tap inside the teal section to change elevation and radius, or rotate its bearing. Switch to the 22.5° pair to try a narrower range.
+
+Choose **Pin trap** on a starting path to keep that heading and recover two alternatives. **Pin first elbow** leaves one path to this point. Release pins in reverse order. The section depicts continuous free reach with fixed cuts. The solver checks the exact selected point against the pins. Only Apply or a pin commits a preview. The demo saves separately in this tab. **Return to lab** keeps the original job. These are nominal point fits with unconstrained direction. Check grade and clearance separately.
+
+![Four paths to a common outlet with both cuts fixed](reach/volume.png)
