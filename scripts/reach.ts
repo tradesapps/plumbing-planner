@@ -1,3 +1,4 @@
+import { outletShortfall } from "../src/reach/outlet-shortfall";
 import { placeOutlet } from "../src/reach/outlet-proposal";
 import { coneWindows, coneCuts } from "../src/reach/cone-window";
 import { nearestOutlet } from "../src/reach/outlet-cone";
@@ -89,6 +90,10 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "outletShortfall") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Use outletShortfall as the final command.");
+      return outletShortfall(state,cmd.point,cmd);
+    }
     if (cmd.type === "placeOutlet") {
       state = placeOutlet(state, cmd);
       continue;

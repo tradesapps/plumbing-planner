@@ -1,7 +1,6 @@
 const demo = new URLSearchParams(location.search).get("demo");
 if (demo === "cone" || demo === "sweep") {
-  const open = demo === "cone" ? import("./cone-page") : import("./sweep");
-  void open.catch((error: Error) => {
+  const showJobError = (error: Error) => {
     if (new URLSearchParams(location.search).get("case") !== "job") throw error;
     document.title = "Reach · Saved job";
     const root = document.getElementById("app")!;
@@ -10,7 +9,9 @@ if (demo === "cone" || demo === "sweep") {
       demo +
       '&case=job" target="_blank" rel="noopener">Try a fresh tab</a></section>';
     root.querySelector("p")!.textContent = error.message;
-  });
+  };
+  if (demo === "cone") void import("./cone-page").catch(showJobError);
+  else void import("./sweep").catch(showJobError);
 } else if (new URLSearchParams(location.search).get("demo") === "grid") {
   void import("./grid-demo");
 } else if (

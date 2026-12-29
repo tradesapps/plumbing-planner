@@ -1,3 +1,4 @@
+import { shortfallPanel } from "./shortfall-panel";
 import { jobCopy, changedSource } from "./sweep-job";
 import { KEY } from "./session";
 import { proposalReader } from "./proposal-file";
@@ -124,7 +125,7 @@ get("app").innerHTML =
 <p id="importNote" role="status"></p>
 <div id="direction"></div>
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
-<div id="status" role="status"></div><div id="conePicker" hidden></div><div id="changeReport"></div>
+<div id="status" role="status"></div><div id="shortfall" hidden></div><div id="conePicker" hidden></div><div id="changeReport"></div>
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
 <p id="holds"></p><div class="actions"><button id="proposal">Download proposal</button><button id="export">Export accepted JSON</button></div>
 <small>The proposal replays this preview and pin choice from the accepted job. Downloading changes nothing.</small><p id="receipt" role="status"></p>
@@ -161,6 +162,11 @@ const read = () => ({
 const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
 const picker = conePicker(get("conePicker"), draw);
+const panel = shortfallPanel(get("shortfall"), draw);
+function resetChoice() {
+  picker.reset();
+  panel.clear();
+}
 let preview: PlaceOutlet | undefined;
 const reader = proposalReader();
 function draw() {
@@ -194,20 +200,39 @@ function draw() {
       p = point(),
       t = tol();
     const { domain, fit: nearest } = nearestOutlet(s, p, r);
-    if (!nearest) throw Error("No allowed end · " + domain.failure);
+    const comparison =
+      r.axis &&
+      Number.isFinite(t) &&
+      t >= 0 &&
+      (!nearest || !within(nearest.miss, t))
+        ? panel.compare(s, p, { ...r, tolerance: t })
+        : panel.clear();
+    if (comparison) {
+      get("endTitle").textContent = "Comparison only";
+      get("conePicker").hidden = true;
+    }
+    if (!nearest && !comparison)
+      throw Error("No allowed end · " + domain.failure);
     const choice =
-      Number.isFinite(t) && t >= 0
+      !comparison && nearest && Number.isFinite(t) && t >= 0
         ? picker.options(s, p, { ...r, tolerance: t }, nearest.pose.turn)
         : undefined;
-    const fit = choice ?? nearest;
-    const guide = coneGuide(s, r);
+    const fit = comparison?.fit ?? choice ?? nearest!;
+    const guide = coneGuide(
+      s,
+      comparison?.keepPoint ? { ...r, axis: undefined, degrees: undefined } : r,
+    );
     view.showOutlet(
       { ...s, pose: fit.pose },
       field("ghost").checked ? s.pose : undefined,
       guide,
       fit.miss > 1e-9 ? p : undefined,
     );
-    get("legend").textContent = guide.caption;
+    get("legend").textContent = comparison
+      ? comparison.keepPoint
+        ? "Direction exceeds limit"
+        : "Miss exceeds limit"
+      : guide.caption;
     changes(s, fit.pose);
     const valid = Number.isFinite(t) && t >= 0;
     [
@@ -220,7 +245,7 @@ function draw() {
       "Tip (in)   " + vector(fit.point),
       "Tip − target   " + vector(fit.delta),
       "Axis   " + vector(fit.axis),
-      ...(!choice && nearest.tied !== "unique"
+      ...(!comparison && !choice && nearest && nearest.tied !== "unique"
         ? ["Tied rolls · " + nearest.tied]
         : []),
     ].join("\n");
@@ -228,21 +253,23 @@ function draw() {
     if (deviation !== null)
       get("direction").textContent +=
         "\nAxis error   " + fmt(deviation) + "° of " + fmt(r.degrees!) + "°";
-    const ok = within(fit.miss, t) && !outdated;
+    const ok = !comparison && within(fit.miss, t) && !outdated;
     field("apply").disabled = !ok;
-    get("status").textContent = outdated
-      ? "Lab save changed · preview only"
-      : !valid
-        ? "Enter a nonnegative position allowance."
-        : !ok
-          ? "Outside allowance · preview only"
-          : fit.miss <= 1e-9
-            ? r.axis
-              ? "Point reached · direction within limit"
-              : "Point reached · check direction"
-            : r.axis
-              ? "Position and direction within limits"
-              : "Within allowance · check direction";
+    get("status").textContent = comparison
+      ? "Comparison only · outside requested limits"
+      : outdated
+        ? "Lab save changed · preview only"
+        : !valid
+          ? "Enter a nonnegative position allowance."
+          : !ok
+            ? "Outside allowance · preview only"
+            : fit.miss <= 1e-9
+              ? r.axis
+                ? "Point reached · direction within limit"
+                : "Point reached · check direction"
+              : r.axis
+                ? "Position and direction within limits"
+                : "Within allowance · check direction";
     if (ok) {
       preview = {
         type: "placeOutlet",
@@ -302,7 +329,7 @@ get("reset").onclick = () => {
 };
 get("export").onclick = () => exportPlacement(s);
 get("eighth").onclick = () => {
-  picker.reset();
+  resetChoice();
   field("tolerance").value = "0.125";
   draw();
 };
@@ -310,7 +337,7 @@ function fillAxis(v: number[]) {
   axes.forEach((id, i) => (field(id).value = String(v[i])));
 }
 function fillEnd(v: number[]) {
-  picker.reset();
+  resetChoice();
   coord.forEach((id, i) => (field(id).value = String(v[i])));
   fillAxis(v.slice(3));
   draw();
@@ -320,7 +347,7 @@ get("accepted").onclick = () => {
   fillEnd([...m.point, ...m.axis]);
 };
 get("aimAccepted").onclick = () => {
-  picker.reset();
+  resetChoice();
   fillAxis(build(s.pose).axis.toArray());
   draw();
 };
@@ -339,7 +366,7 @@ for (const id of ["cone", "top", "front"])
 document.querySelectorAll("input").forEach((x) => {
   if (!x.closest("#conePicker") && x.type !== "file")
     x.oninput = () => {
-      if (x.id !== "ghost") picker.reset();
+      if (x.id !== "ghost") resetChoice();
       draw();
     };
 });
@@ -369,7 +396,7 @@ fileInput.onchange = async () => {
     for (const id of ["minCut", "maxCut", "tolerance"] as const)
       field(id).value = String(cmd[id]);
     field("fall").value = String(cmd.minimumFall ?? "");
-    picker.reset();
+    resetChoice();
     picker.showAccepted(next);
     pins.value = cmd.pin ?? "";
     draw();

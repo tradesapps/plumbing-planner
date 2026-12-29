@@ -89,3 +89,34 @@
 .cone #jobNote {
   margin: 0 0 14px;
 }
+.cone #shortfall {
+  background: #fff6e9;
+  color: #733818;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.cone #shortfall p {
+  margin: 5px 0;
+}
+.cone #shortfall button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 8px 10px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.cone #shortfall button[aria-pressed="true"] {
+  background: #733818;
+  color: white;
+  border-color: #733818;
+}
+.cone #shortfall button span {
+  display: block;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.cone #shortfall #exitComparison {
+  text-align: center;
+}

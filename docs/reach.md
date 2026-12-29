@@ -1323,3 +1323,18 @@ Open or download a proposal to exchange an exact choice with the CLI. A directio
 For an independent check of the 22.5° pair, run `npm run reach -- examples/outlet-direction.json`. Its starting job has an installed connector. The remembered end comes from a 60° turn and 5.75″ cut. The command selects 61° with the same cut. This moves the tip by about 0.04174″ and changes the direction 0.38268°. Both fit the entered ⅛″ and 1° limits. The CLI pins the last bend in the returned job. These allowances illustrate the geometry only.
 
 ![A direction-limited fit using a copy of a saved 22.5° assembly](reach/cone-job.png)
+
+## Separate position and direction shortfalls
+
+Run `npm run reach -- examples/outlet-shortfall.json`. In the 22.5° saved-job example above, choose **Use current axis** before accepting any change. Set the angle allowance to 1° and position allowance to ⅛″. The requested axis is now horizontal along X. Open the two comparisons under **Why it misses**.
+
+| Keep this limit | Best possible other error | Excess |
+| --- | ---: | ---: |
+| Position within ⅛″ | 21.04431° | 20.04431° |
+| Direction within 1° | 2.25758″ | 2.13258″ |
+
+Each row holds the original stock bounds, existing locks, prefix and any specified minimum fall. With direction held, the closest permitted position comes from the constrained projection. With position held, solve all position-compatible turns, then maximize alignment with the desired axis over those intervals. If several rolls tie, prefer the smaller tip error. An unavailable row means its own preserved constraint cannot be satisfied by the remaining pieces.
+
+The comparisons explain the conflict. Neither preview can be accepted or downloaded as a placement. **Exit comparison** restores the original view. **Use remembered end** restores the original target in the saved-job example.
+
+![Comparison of shortfalls on the installed connector](reach/shortfalls.png)
