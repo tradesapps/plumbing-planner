@@ -951,3 +951,13 @@ Run `npm run reach -- examples/first-map.json`. Ask where the first elbow can la
 At ±0.4° the example has ten adjacent checked rows from about 23.3595° to 23.5518°. Two edge strips of about 0.00072° remain open. At ±0.5° no first setting works with these limits. The two halves require the assembly to tolerate actual rolls near 22.956° and 23.956° respectively. Even a perfectly centered cut and turn at those rolls gives a worst outlet miss of at least 0.06277″ or 0.06286″, exceeding 1/16″.
 
 The map shrinks the possible arcs by the first error e before subdivision, joining the dial seam. For a cell of half-width h, try to cover e + h with one pair. When h ≤ e, failure proven even at e − h excludes the entire cell. A failed midpoint alone never suffices. Defaults allow 64 first cells and 16 turn cells per inner search, with a 0.001° first-angle cutoff. Each first cell needs at most two searches plus one separate projected probe per map. Increasing those budgets can still leave unknowns.
+
+## Choose a first setting in 3D
+
+In [the connector demo](/?demo=connector) select **±0.4°** and **Map first rolls for new pipe**. The bar shows the remaining first-angle domain after the necessary geometry check. Teal ranges have checked placements. Gray ranges have been excluded. Expand **Unresolved ranges** to read exact locations of amber slivers that may be smaller than a pixel. The displayed values are rounded.
+
+![First roll map with the low edge of a checked range previewed in 3D](reach/first-settings.png)
+
+Choose the range near 23.410°–23.456°. Try **Low**, **Middle** and **High**, using **Preview placement** each time. Watch both elbows move while the cut stays the same. Try 23.43° in the field for another placement. The single fit in the list has no implied neighborhood. The orange point is the target, the blue trial is the last preview and the lower measurements still describe the accepted job. Apply or pin below when ready. After pinning the first elbow, only the remaining parts can change. Restart and repeat at ±0.5° to see the exclusion.
+
+Changing limits or closing the tool cancels a pending map. The map uses the current first elbow family and fixed inlet geometry. A result for new stock leaves reuse of a measured pipe a separate question.

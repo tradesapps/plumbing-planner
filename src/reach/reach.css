@@ -1878,3 +1878,53 @@ select {
   background: var(--a);
   color: white;
 }
+#firstPanel {
+  margin: 9px 0;
+}
+#firstStart,
+#firstPreview {
+  width: 100%;
+  color: #006d68;
+}
+#firstResult {
+  margin-top: 7px;
+  border: 1px solid #bddee0;
+  border-radius: 8px;
+  padding: 10px;
+  background: white;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#firstNote,
+#firstUnknown div,
+#firstMessage {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+#firstNote::first-line,
+#firstDetails {
+  font-weight: 650;
+}
+#firstBars svg {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+#firstUnknown div {
+  max-height: 120px;
+  overflow: auto;
+}
+#firstPicker {
+  margin-top: 8px;
+}
+#firstDetails,
+#firstMove .row {
+  margin: 7px 0;
+}
+#firstPreview {
+  background: var(--a);
+  color: white;
+}
+#firstMessage:not(:empty) {
+  margin-top: 6px;
+}

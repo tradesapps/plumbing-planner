@@ -1,3 +1,4 @@
+import { firstPanel, connectFirstPanel } from "./first-panel";
 import { commonPanel, connectCommonPanel } from "./common-panel";
 import { turnPanel, connectTurnPanel } from "./turn-panel";
 import { connectorError } from "./connector-error";
@@ -38,6 +39,7 @@ export const connectorPanel = `<details id="labConnector">
  <div id="linkResults" hidden>
   <div id="linkFinder" hidden>
    <div id="linkCount"></div>
+   ${firstPanel}
    <details><summary>Possible first rolls before replay</summary><div id="linkDomains"></div></details>
    <label for="linkRanks">Starting options · measured pipe first</label>
    <select id="linkRanks"></select>
@@ -145,7 +147,27 @@ export function connectConnector(
       chooseTurn(next, cut);
     },
   );
+  const clearMap = connectFirstPanel(
+    () => {
+      if (blocked || !free() || source !== current() || !panel.open)
+        throw Error("Compare the adjustable assembly again.");
+      return { s: current(), r: readRequest() };
+    },
+    (roll, turn, cut) => {
+      applyConnectorPick(current(), readRequest(), {
+        mode: "new",
+        roll,
+        turn,
+        cut,
+      });
+      suggest(first, roll);
+      ranks.selectedIndex = 0;
+      row();
+      chooseTurn(turn, cut);
+    },
+  );
   function clear() {
+    clearMap();
     clearPair();
     clearTurns();
     trial = undefined;
@@ -183,6 +205,7 @@ export function connectConnector(
     );
   }
   function inspect(reset: boolean, keepTurns = false) {
+    el("firstMessage").textContent = "";
     if (!keepTurns) {
       clearTurns();
       clearPair();
