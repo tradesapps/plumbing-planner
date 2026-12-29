@@ -14,6 +14,7 @@ import { fitEnds } from "../src/reach/ends";
 import { improve } from "../src/reach/improve";
 import { refine } from "../src/reach/refine";
 import { headings } from "../src/reach/headings";
+import { land } from "../src/reach/land";
 import { cutPlan } from "../src/reach/cuts";
 import { parts } from "../src/reach/model";
 
@@ -22,6 +23,20 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "land") {
+      const result = land(
+        state,
+        cmd.point === "saved" ? recall(state).point.toArray() : cmd.point,
+      );
+      if (cmd.apply !== true) {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Apply the point fit before continuing");
+        return result;
+      }
+      if (!result.fit) throw Error(result.reason);
+      state = apply(state, { type: "place", change: result.fit.pose });
+      continue;
+    }
     if (cmd.type === "cuts") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request cuts last");
       return cutPlan(state);
@@ -119,7 +134,7 @@ function run(path: string) {
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(
-        "Replay accepts placement, pin, remember, forget, cuts, compare, slide, ends, headings, refine, improve and solve commands only",
+        "Replay accepts placement, pin, remember, forget, cuts, land, compare, slide, ends, headings, refine, improve and solve commands only",
       );
   }
   return state;

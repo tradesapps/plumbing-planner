@@ -1,0 +1,6 @@
+{
+  "commands": [
+    { "type": "lock", "part": "first", "state": "pin" },
+    { "type": "land", "point": [7, 4, -13] }
+  ]
+}

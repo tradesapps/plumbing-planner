@@ -20,6 +20,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { land } from "./land";
 import { cutSheet } from "./cuts";
 import { maps, available, type Sweep } from "./map";
 import { improve, atHeading, type Improved } from "./improve";
@@ -82,6 +83,12 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
+    <details id="landing"><summary>Reach a point · direction free</summary>
+     <small>Hold the first elbow and everything upstream. Calculate the outlet direction from XYZ in inches.</small>
+     <div class="fields">${[7, 4, -13].map((x, i) => `<label>${fields[i]}<input type="number" step="any" id="land${i}" value="${x}"></label>`).join("")}</div>
+     <div class="row presets"><button id="landTry">Preview point</button><button id="landSaved">Use saved XYZ</button></div>
+     <small id="landError" role="status"></small>
+    </details>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
       ${headingPanel}
@@ -205,6 +212,8 @@ function paint() {
         fmt(p.tail) +
         " in showing";
   $("family").textContent += preview ? " · Preview" : "";
+  $("landing").hidden = !!comparing;
+  button("landSaved").hidden = !savedEnd;
   $("compareIntro").hidden = !!comparing;
   $("options").hidden = !comparing;
   $("assembly").inert = !!comparing;
@@ -314,6 +323,7 @@ function setTarget(t: Target) {
 function changed(next: Session) {
   clearOptions();
   session = next;
+  $("landError").textContent = "";
   goal = undefined;
   invalid = false;
   fill(build(next.pose));
@@ -407,6 +417,20 @@ on("forget", () => {
   paint();
   save();
 });
+function landHere(point: number[]) {
+  const r = land(session, point);
+  $("landError").textContent = r.reason ?? "";
+  if (!r.fit) return;
+  showOptions(targetFrom([...point, ...r.axis]), false, undefined, r.fit);
+}
+on("landTry", () =>
+  landHere([0, 1, 2].map((i) => input("land" + i).valueAsNumber)),
+);
+on("landSaved", () => {
+  const point = recall(session).point.toArray();
+  point.forEach((v, i) => (input("land" + i).value = String(v)));
+  landHere(point);
+});
 on("here", () => setTarget(targetAt(session.pose)));
 on("longer", () => {
   const p = session.pose;
@@ -484,17 +508,19 @@ function showOptions(
   t: Target,
   sliding = session.pose.lead !== null,
   scan?: Scan,
+  landing?: Choice,
 ) {
+  $("further").hidden = !!landing;
   const trial = scan?.selected
     ? { ...session, pose: { ...session.pose, trap: scan.selected.pose.trap } }
     : session;
-  $("rotationRow").hidden = session.pose.trap === null;
+  $("rotationRow").hidden = !!landing || session.pose.trap === null;
   $("rotation").hidden = !scan;
   $("rotateTray").textContent = scan
     ? "Return to original heading"
     : "Explore trap rotation";
   $("rotateTray").setAttribute("aria-expanded", String(!!scan));
-  input("sliding").closest("label")!.hidden = !!scan;
+  input("sliding").closest("label")!.hidden = !!scan || !!landing;
   $("angleStep").hidden = !scan || scan.report.coverage === "locked";
   function graph(c?: Choice) {
     if (!scan) return;
@@ -543,9 +569,11 @@ function showOptions(
   $("travel").hidden = true;
   comparing = t;
   preview = undefined;
-  const options = sliding
-    ? ([45, 22.5] as const).map((a) => fitEnds(trial, t, a))
-    : compare(session, t);
+  const options = landing
+    ? [landing]
+    : sliding
+      ? ([45, 22.5] as const).map((a) => fitEnds(trial, t, a))
+      : compare(session, t);
   const container = $("choices");
   container.replaceChildren();
   $("point-label").textContent = "XYZ  " + xyz(t.point);
@@ -558,6 +586,9 @@ function showOptions(
     (trial.pose.trap === null
       ? ""
       : " · trap held at " + fmt(trial.pose.trap) + "°");
+  if (landing)
+    $("cutOrder").textContent =
+      "First elbow held · Direction free · Result axis " + xyz(t.axis);
   function describe(b: HTMLButtonElement, c: Choice) {
     b.querySelector(".cuts")!.textContent =
       "Cut  " +
@@ -657,7 +688,7 @@ function showOptions(
       info.className = "cuts";
       const sub = document.createElement("small");
       sub.className = "lengths";
-      if (!parallel && sliding) {
+      if (landing || (!parallel && sliding)) {
         const rolls = document.createElement("small");
         rolls.className = "rolls";
         b.append(rolls);

@@ -165,3 +165,13 @@ After applying [the improved rolled fit](#choosing-an-exact-heading), mark the c
 ![Accepted lengths and locks after reload](reach/cuts.png)
 
 Run `npm run --silent reach -- examples/cuts.json` for unrounded rows in flow order. The last command is `{"type":"cuts"}`. A pipe locked indirectly by a later part stays in the remaining total until explicitly marked installed. Full insertion is assumed. Check actual parts, accessibility, fit and field dimensions before cutting. Stock totals omit waste and kerf.
+
+## Reaching a point after the first elbow
+
+Start with the 45° pair and first roll 15° without a trap. Pin or mark the first elbow installed. **Reach a point · direction free → Preview point** uses (7, 4, −13) in by default. The first bend stays put, the connector cut is 7.18684″ and the outlet cut is 2.64039″. The second roll is 44.49783°. The resulting outlet direction is approximately (0.010206, 0.515816, −0.856639). Check that this direction is usable before applying.
+
+![Preview with a known first elbow](reach/point.png)
+
+**Use saved XYZ** ignores the remembered direction for this trial only. **Compare saved** still requires the original direction. The remembered point and axis survive Apply unless explicitly replaced. For the command equivalent use `npm run --silent reach -- examples/land.json`, with optional `"point":"saved"` or `"apply":true`.
+
+Let h run from the first elbow center to the point, v denote the unit connector axis, F the face leg and a the bend angle. Resolve h along and perpendicular to v. The last center-to-end length L is the perpendicular magnitude divided by sin(a). The exposed tail equals L − F. The connector exposure equals h·v − L cos(a) − 2F. The perpendicular component fixes the last roll because L is positive. This mode requires ¼–36″ exposed at the outlet and 0–12″ between hubs. It replays the recovered direction and point under the actual locks. A miss concerns this one first elbow and these limits only.
