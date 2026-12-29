@@ -197,3 +197,20 @@
 #restoreB {
   margin-top: 8px;
 }
+.labPair #axisResults:not(:empty) {
+  padding: 10px;
+  background: #eff6f6;
+  border-radius: 10px;
+  margin: 10px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.labPair #axisResults .missRow {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 9px;
+}
+.labPair #axisResults .missRow span {
+  font-size: 12px;
+}

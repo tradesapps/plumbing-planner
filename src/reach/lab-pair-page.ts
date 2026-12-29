@@ -16,7 +16,9 @@ import "./shared.css";
 import "./lab-pair.css";
 
 const fromLab = new URLSearchParams(location.search).get("case") === "job";
-const key = "dwv.reach.lab-pair.1." + (fromLab ? "job" : "sample");
+const demoMiss = new URLSearchParams(location.search).get("case") === "miss";
+const key =
+  "dwv.reach.lab-pair.1." + (fromLab ? "job" : demoMiss ? "miss" : "sample");
 const raw = () =>
   fromLab ? localStorage.getItem(KEY) : JSON.stringify(example.start);
 const reference = example.commands[0];
@@ -76,7 +78,7 @@ function open() {
   let report = labPair(
     prior ? prior.source : raw(),
     prior?.limits ?? reference,
-    prior?.shift ? 1 : (prior?.step ?? 0),
+    prior?.shift ? 1 : (prior?.step ?? (demoMiss ? 1 : 0)),
   );
   let shift: number[] | null = prior?.shift ?? null;
   let requestedCut: number | undefined = prior?.requestedCut;
@@ -291,14 +293,17 @@ function open() {
     document
       .querySelectorAll(".steps span")
       .forEach((el, i) => el.classList.toggle("current", step === i));
-    id("intro").textContent =
-      heading +
-      " · " +
-      accepted.pose.angle +
-      "° pair. " +
-      (plan
-        ? "Compare dry positions. Keep the first elbow in place."
-        : "No common fit under these limits. Your assembly is unchanged.");
+    id("intro").textContent = demoMiss
+      ? step === 2
+        ? "Example saved in this tab. Restart to try another cut."
+        : "A is pinned. The example starts with B moved ¼″ in X. Try keeping both pieces, then compare a new outlet. Only acceptance saves B."
+      : heading +
+        " · " +
+        accepted.pose.angle +
+        "° pair. " +
+        (plan
+          ? "Compare dry positions. Keep the first elbow in place."
+          : "No common fit under these limits. Your assembly is unchanged.");
     id("stale").hidden = !stale;
     id("cut").textContent = plan
       ? (plan.keepConnector ? "Keep " : "Change to ") + fmt(plan.connector)
@@ -442,7 +447,17 @@ function open() {
     window.addEventListener("storage", (event) => {
       if (!event.key || event.key === KEY) draw();
     });
-  draw();
+  if (demoMiss) {
+    document.querySelector(".labPair h1")!.textContent =
+      "Keep the pipe or cut a new one?";
+    id("freshPair").textContent = "Restart example";
+    id("intro").after(id("axisResults"));
+    if (!prior) {
+      write([0.25, 0, 0]);
+      updateShift();
+      id("markChoices").click();
+    } else draw();
+  } else draw();
   view.preset("cone");
 }
 try {

@@ -1741,3 +1741,11 @@ In `/?demo=pair` choose **Accept A**, **Move B after pinning**, **Miss**, then *
 For two different cuts at the same position choose **Replace**, then compare 1/64″ and 1/128″. Both work with zero target movement. Choose **Accept shifted B** and reload. The selected cut stays in the accepted steps. The exported `retarget` query includes `requestedCut` when a particular outlet is selected. Changing an offset manually releases that cut choice. An unavailable requested cut fails without substituting a different one.
 
 ![Comparison of 3D movement and the precise outlet cut](reach/tape-move.png)
+
+### Start with the missed end
+
+Open **Examples → Keep the pipe or cut a new one?** or go straight to `/?demo=pair&case=miss`. The example starts with A pinned and B shifted ¼″ in X. Compare **Keep** with **1/16″** and **1/32″**. The first fraction in each row is the tape division. The next is the physical outlet cut, including insertion. X, Y and Z are signed corrections to that same request.
+
+Choose **Accept shifted B** to record B in this tab. **Restart example** resets only this example. Your normal pair and lab save stay separate.
+
+![Direct comparison of keeping an outlet and cutting a new piece](reach/miss-demo.png)

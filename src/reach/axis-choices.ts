@@ -1,3 +1,4 @@
+import { tapeLabel, movementLabel } from "./tape-label";
 import { nearestMark } from "./nearest-mark";
 import { nearestHeld } from "./nearest-held";
 import { correctAxis } from "./correct-axis";
@@ -49,6 +50,7 @@ export function axisChoices(
       restore.textContent = "Restore request";
       restore.onclick = () => select(restore, offset!, requestedCut);
       if (tape) {
+        const unique = new Map<string, string>();
         for (const d of [0, 16, 32, 64, 128]) {
           const row = document.createElement("button");
           rows.push(row);
@@ -72,21 +74,25 @@ export function axisChoices(
             }
             const cut = b.plan.outlet;
             row.disabled = false;
+            const key = JSON.stringify([cut, ...b.adjust]);
+            const prior = unique.get(key);
+            if (!prior) unique.set(key, name);
             label.textContent =
               name +
               " · " +
-              cut +
-              "″ · " +
+              (b.plan.keep && d ? "Keep " : "") +
+              tapeLabel(cut) +
+              " · " +
               (b.distance === 0
                 ? "No move"
                 : "Move " + Number(b.distance.toFixed(7)) + "″");
             detail.textContent =
               (r.status === "incomplete" ? "Best found · " : "") +
-              "Δ XYZ " +
-              b.adjust
-                .map((x) => (x > 0 ? "+" : "") + Number(x.toFixed(8)))
-                .join(", ") +
-              "″";
+              (prior
+                ? "Same result as " + prior
+                : b.distance === 0
+                  ? "Original request fits"
+                  : movementLabel(b.adjust));
             row.onclick = () => select(row, b.shift, cut);
           } catch (e) {
             label.textContent = name + " · Check unavailable";
