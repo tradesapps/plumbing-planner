@@ -1800,3 +1800,23 @@ select {
     scroll-margin-top: 38dvh;
   }
 }
+#linkBoth {
+  border-left: 3px solid var(--a);
+  padding: 5px 8px;
+  background: white;
+  border-radius: 3px;
+  margin: 8px 0;
+}
+#linkVerified {
+  white-space: pre-line;
+  font-size: 12px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+#linkVerified::first-line {
+  font-weight: 650;
+}
+#linkMid {
+  font-size: 12px;
+  padding: 4px 0;
+}

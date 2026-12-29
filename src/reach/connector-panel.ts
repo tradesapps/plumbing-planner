@@ -45,7 +45,7 @@ export const connectorPanel = `<details id="labConnector">
   <label for="linkChoices">Starting option · edits preview in blue</label><select id="linkChoices"></select>
   <div id="linkWork" hidden>
    <div class="row"><label for="linkAngle">Second roll (°)</label><input type="number" step="any" id="linkAngle"></div>
-   <small id="linkScope" hidden>Plot, ranges and replay rows assume the first roll is exact. Each choice gets a separate check with both roll errors before applying.</small>
+   <small id="linkScope" hidden>The plot and turn range assume an exact first roll. Cut marks and the final check include both roll errors.</small>
    ${cutPlot}
    <div id="linkRange"></div>
    <div id="linkCheck"></div>
@@ -147,7 +147,7 @@ export function connectConnector(
     el("linkCheck").textContent = "";
     try {
       if (!same()) throw Error("Compare again after changing inputs.");
-      if (reset) plot.open(plan, replace ? item.arc : undefined);
+      if (reset) plot.open(plan, replace ? item.arc : undefined, current());
       plot.update();
       const choice = previewConnector(
         plan.source,
@@ -156,16 +156,18 @@ export function connectConnector(
         reading(angle),
         plot.value(),
       );
-      const lengths = choice.range?.interval;
+      const lengths = !el("linkScope").hidden ? null : choice.range?.interval;
       el("linkCheck").textContent = [
         "Cut " + num(choice.cut) + "″ · " + num(choice.pose.gap) + "″ exposed",
         ...(lengths
           ? ["At this turn ≈" + span(lengths) + "″ including insertions"]
           : []),
-        ...(choice.range?.margin !== null && choice.range?.margin !== undefined
+        ...(lengths &&
+        choice.range?.margin !== null &&
+        choice.range?.margin !== undefined
           ? ["Nearest cut limit ≈" + num(choice.range.margin) + "″ away"]
           : []),
-        ...choice.checks.map(
+        ...(el("linkScope").hidden ? choice.checks : []).map(
           (c) =>
             num(c.cut) +
             "″ replay · ≤" +

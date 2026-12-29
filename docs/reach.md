@@ -878,3 +878,15 @@ Run `npm run reach -- examples/combined-window.json`. This keeps both nominal ro
 Each of the three slices accounts for continuous second-roll error. The intersection is a necessary screen. A candidate length is accepted only after a separate check over both continuous roll errors at both saw extremes. If two nominal cuts pass, all lengths between them pass by convexity of the endpoint distance at each fixed angular setting. Both grades are independent of that length.
 
 The budget counts full candidate checks separately from the three screens. At zero it returns only the outer bound, with no verified cut. One check can preserve a single witness. Raising the budget can extend the inner range. Narrow strips between inner and outer bounds remain unresolved, even if rounding makes them appear identical. The printed precision shows modeled differences. It does not describe the precision available with actual pipe.
+
+## Choosing a verified tape mark
+
+In the shorter connector demo (`/?demo=connector`), choose **±0.4°** and scroll to the cut chart. The chart shows a first roll held exactly at the selected value. The green-edged readout below it and the 1/16″ menu account for both roll errors and the saw. The outer bound may include unresolved lengths. Endpoint labels on the checked interval round inward.
+
+![Checking both rolls before choosing a 1/16″ cut](reach/checked-cuts.png)
+
+- With the second roll at −75°, choose 4¼″. The proposed cut is checked again before it can be applied.
+- Type −75.35°. The same mark now misses. There is still room between about 4.251241″ and 4.252343″. Choose **Use checked midpoint** or type 4.252″. Neither choice changes the saved assembly until you apply it.
+- Switch to ±0.5° at the original −75° setting. The tested slices have no common cut. Other settings remain a separate question.
+
+The menu contains only marks in the verified inner interval. You can still type a value near an uncertain edge. The full check at that value decides whether the trial can be applied. After pinning the first elbow the fixed-roll comparison takes over.

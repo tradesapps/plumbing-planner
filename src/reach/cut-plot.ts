@@ -1,9 +1,12 @@
+import { checkedCuts, cutSummary } from "./checked-cuts";
+import type { Session } from "./session";
 import { cutMap, type CutMap } from "./cut-map";
 import type { Plan } from "./lab-connector";
 import { fraction } from "./wrap-panel";
 export const cutPlot = `<div id="linkPlot" hidden>
 <div id="linkGraph"></div>
 <small id="linkResolution"></small>
+<div id="linkBoth" hidden><div id="linkVerified"></div><button class="plain" type="button" id="linkMid">Use checked midpoint</button></div>
 <div class="row"><label for="linkCut">New cut (in)</label><input type="number" id="linkCut" step="any"></div>
 <div class="row"><button type="button" class="plain" id="linkAlign">Use aligned cut</button><select aria-label="Sixteenth inch cut marks" id="linkTicks"></select></div>
 </div>`;
@@ -55,6 +58,14 @@ export function connectCutPlot(change: () => void) {
   const cut = el("linkCut") as HTMLInputElement,
     turn = el("linkAngle") as HTMLInputElement;
   let map: CutMap | undefined;
+  let combined: ReturnType<typeof checkedCuts>;
+  const both = el("linkBoth"),
+    summary = el("linkVerified"),
+    mid = el("linkMid") as HTMLButtonElement;
+  let center: number | undefined;
+  mid.onclick = () => {
+    if (center !== undefined) choose(center);
+  };
   function choose(value: number) {
     suggest(cut, value);
     change();
@@ -81,7 +92,8 @@ export function connectCutPlot(change: () => void) {
     choose(point.cut);
   };
   return {
-    open(plan: Plan, arc: [number, number] | undefined) {
+    open(plan: Plan, arc: [number, number] | undefined, source: Session) {
+      combined = arc ? checkedCuts(plan, source) : undefined;
       map = arc ? cutMap(plan, arc) : undefined;
       el("linkPlot").hidden = !map;
       if (!map) return;
@@ -103,10 +115,28 @@ export function connectCutPlot(change: () => void) {
         Number.isFinite(a) && a >= map.low && a <= map.high
           ? map.evaluate(a)
           : undefined;
-      const list = r?.ticks ?? [];
+      center = undefined;
+      both.hidden = true;
+      mid.hidden = true;
+      ticks.disabled = true;
+      ticks.replaceChildren();
+      const report = r && combined?.(a);
+      if (report) {
+        both.hidden = false;
+        summary.textContent = cutSummary(report);
+        if (report.checked) {
+          center = (report.checked[0] + report.checked[1]) / 2;
+          mid.hidden = false;
+        }
+      }
+      const list = report?.ticks ?? r?.ticks ?? [];
       ticks.replaceChildren(
         new Option(
-          list.length ? "1/16″ cuts (" + list.length + ")" : "No 1/16″ cut",
+          list.length
+            ? "1/16″ cuts (" + list.length + ")"
+            : report
+              ? "No checked 1/16″ cut"
+              : "No 1/16″ cut",
           "",
         ),
         ...list.map((n) => new Option(fraction(n, 16) + "″", String(n))),
