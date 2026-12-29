@@ -1,0 +1,183 @@
+import * as T from "three";
+import {Vector3 as V} from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { build, fixedBy, DEPTH, TRAP_FACE, RISE, wrap } from "./model";
+import type { Pose, Target, Part, Locks } from "./model";
+import type { Session } from "./session";
+
+type Group=T.Group;
+const Z = new V(0,0,1);
+const INK=0x303d4b, TEAL=0x008b89, ORANGE=0xf48222;
+function along(p:V,d:V,t:number){return p.clone().addScaledVector(d,t)}
+function solid(root:Group,g:T.BufferGeometry,color:number){
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.42,metalness:.12,side:T.DoubleSide}));
+  root.add(m);
+  return m;
+}
+function tube(root:Group,a:V,b:V,r:number,color:number){
+  if(a.distanceTo(b)<1e-6)return;
+  const mesh=solid(root,new T.CylinderGeometry(r,r,a.distanceTo(b),56,1,true),color);
+  mesh.position.lerpVectors(a,b,.5);
+  mesh.quaternion.setFromUnitVectors(new V(0,1,0),b.clone().sub(a).normalize());
+}
+function collar(root:Group,face:V,inward:V,locked:boolean){
+  tube(root,face,along(face,inward,DEPTH+.03),1.36,INK);
+  tube(root,face,along(face,inward,.1),1.39,locked?ORANGE:0x465664);
+  const lip=solid(root,new T.RingGeometry(1.18,1.39,56),locked?ORANGE:0x61707a);
+  lip.position.copy(face);lip.quaternion.setFromUnitVectors(Z,inward);
+  tube(root,face,along(face,inward,DEPTH+.025),1.18,0x101924);
+  const stop=solid(root,new T.RingGeometry(.99,1.18,56),0x29323a);
+  stop.position.copy(along(face,inward,DEPTH));stop.quaternion.copy(lip.quaternion);
+}
+function elbow(root:Group,from:V,axis:V,center:V,to:V,exit:V,locked:boolean){
+  const back=exit.clone().negate();
+  const path=new T.QuadraticBezierCurve3(along(from,axis,DEPTH),center,along(to,back,DEPTH));
+  solid(root,new T.TubeGeometry(path,36,1.23,56,false),INK);
+  collar(root,from,axis,locked);collar(root,to,back,locked);
+}
+function assembly(root:Group,pose:Pose,locks:Locks){
+  const m=build(pose);
+  const locked=(k:Part)=>locks[k]!=="free";
+  if(pose.trap!==null){
+    const exit=new V(0,0,RISE).addScaledVector(m.i,TRAP_FACE);
+    const path=new T.CatmullRomCurve3([[0,-DEPTH],[.5,-2.25],[2.25,-3],[4,-2.25],[4.5,-DEPTH],[4.65,.65],[5.5,1.5],[TRAP_FACE-DEPTH,RISE]].map(([x,z])=>new V(0,0,z).addScaledVector(m.i,x)));
+    solid(root,new T.TubeGeometry(path,80,1.22,56,false),INK);
+    collar(root,new V(),Z.clone().negate(),locked("trap"));
+    collar(root,exit,m.i.clone().negate(),locked("trap"));
+    tube(root,exit,m.start,1.1875,TEAL);
+  }
+  elbow(root,m.start,m.i,m.first,m.face1,m.v,locked("first"));
+  tube(root,m.face1,m.face2,1.1875,locked("pipe")?ORANGE:TEAL);
+  elbow(root,m.face2,m.v,m.last,m.point,m.axis,locked("last"));
+  return m;
+}
+function line(root:Group,ps:V[],color:number,dashed=false){
+  const mat=dashed?new T.LineDashedMaterial({color,dashSize:.18,gapSize:.12}):new T.LineBasicMaterial({color});
+  const l=new T.Line(new T.BufferGeometry().setFromPoints(ps),mat);
+  l.computeLineDistances();root.add(l);
+}
+function clear(root:Group){
+  root.traverse(o=>{
+    if(o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points){
+      o.geometry.dispose();o.material.dispose();
+    }
+  });
+  root.clear();
+}
+// A slice fixes the second roll and trap orientation. Rotate the first
+// bend at current gap, or vary only the length when the first bend is held.
+export function slice({pose:p,locks}:Session){
+  if(fixedBy(locks,"pipe")) return [build(p)];
+  const held=fixedBy(locks,"first");
+  return Array.from({length:held?25:73},(_,j)=>build(held?{...p,gap:j/2}:{...p,roll:wrap(p.roll+j*5)}));
+}
+export class View {
+  private scene=new T.Scene();
+  private camera=new T.OrthographicCamera(-10,10,10,-10,.01,400);
+  private renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+  private controls:OrbitControls;
+  private root=new T.Group();
+  private labels:{el:HTMLElement;p:V}[]=[];
+  private samples:Target[]=[];
+  private data:Session|undefined;
+  private span=18;
+  constructor(private host:HTMLElement,pick:(target:Target)=>void){
+    const canvas=this.renderer.domElement;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    host.append(canvas);
+    this.camera.up.copy(Z);
+    this.controls=new OrbitControls(this.camera,canvas);
+    this.controls.minZoom=.25;this.controls.maxZoom=6;
+    this.controls.addEventListener("change",()=>this.render());
+    this.scene.add(this.root,new T.HemisphereLight(0xffffff,0xc5d1e5,1.55));
+    for(const [x,y,z,strength] of [[-6,-8,8,2.3],[3,5,3,2],[6,-2,-3,.7]]){
+      const light=new T.DirectionalLight(0xffffff,strength);light.position.set(x,y,z);this.scene.add(light);
+    }
+    new ResizeObserver(()=>this.resize()).observe(host);
+    let x=0,y=0;
+    canvas.onpointerdown=e=>{x=e.clientX;y=e.clientY};
+    canvas.onclick=e=>{
+      if(Math.hypot(e.clientX-x,e.clientY-y)>5)return;
+      const b=canvas.getBoundingClientRect();
+      let best=15, target:Target|undefined;
+      for(const sample of this.samples){
+        const pt=this.screen(sample.point);
+        const d=Math.hypot(e.clientX-b.left-pt.x,e.clientY-b.top-pt.y);
+        if(d<best){best=d;target=sample}
+      }
+      if(target)pick(target);
+    };
+  }
+  private screen(p:V){
+    const s=p.clone().project(this.camera);
+    return {x:(s.x+1)*this.host.clientWidth/2,y:(1-s.y)*this.host.clientHeight/2};
+  }
+  private render(){
+    this.renderer.render(this.scene,this.camera);
+    for(const {el,p} of this.labels){
+      const {x,y}=this.screen(p);
+      el.style.left=x+"px";el.style.top=y+"px";
+    }
+  }
+  private resize(){
+    const w=this.host.clientWidth,h=this.host.clientHeight;
+    if(!w||!h)return;
+    this.renderer.setSize(w,h);
+    const k=this.span/Math.min(w,h)/2;
+    Object.assign(this.camera,{left:-w*k,right:w*k,top:h*k,bottom:-h*k});
+    this.camera.updateProjectionMatrix();this.render();
+  }
+  preset(mode="iso"){
+    if(!this.data)return;
+    const m=build(this.data.pose);
+    const box=new T.Box3().setFromPoints([new V(),m.face1,m.face2,m.point,...this.samples.map(t=>t.point)]);
+    if(this.data.pose.trap!==null)box.expandByPoint(new V(0,0,-4));
+    const center=box.getCenter(new V());
+    const dir=mode==="top"?new V(0,-.001,1):mode==="front"?new V(0,-1,0):new V(.47,-1,.53);
+    this.span=Math.max(14,box.getSize(new V()).length()*.89+6);
+    this.camera.position.copy(center).addScaledVector(dir,80);
+    this.camera.zoom=1; this.controls.target.copy(center);this.controls.update();this.resize();
+  }
+  show(data:Session,target:Target|undefined,previous:Pose|undefined,map:boolean){
+    const fit=!this.data || (data.pose.trap===null)!==(this.data.pose.trap===null);
+    this.data=data;
+    clear(this.root);
+    this.labels.forEach(t=>t.el.remove());this.labels=[];
+    const tag=(p:V,label:string,kind:string)=>{
+      const el=document.createElement("span");el.className="tag "+kind;el.textContent=label;
+      this.host.append(el);this.labels.push({el,p});
+    };
+    const m=assembly(this.root,data.pose,data.locks);
+    const grid=new T.GridHelper(100,100,0x98b4c1,0xb8cbd1);
+    grid.rotation.x=Math.PI/2;grid.position.z=Math.min(m.point.z-2,m.last.z-2,-5);
+    grid.material.transparent=true;grid.material.opacity=.42;
+    this.root.add(grid);
+    tag(new V(),"IN","in");tag(m.point,"OUT","out");
+    this.samples=map?slice(data):[];
+    if(this.samples.length){
+      const ps=this.samples.map(s=>s.point);
+      line(this.root,ps,0x008888,true);
+      this.root.add(new T.Points(new T.BufferGeometry().setFromPoints(ps),
+        new T.PointsMaterial({color:0x008888,size:4*devicePixelRatio,sizeAttenuation:false})));
+    }
+    if(previous){
+      const old=build(previous);
+      const trace=new T.Group();this.root.add(trace);
+      assembly(trace,previous,data.locks);
+      trace.traverse(o=>{if(o instanceof T.Mesh){
+        o.material.transparent=true;o.material.opacity=.105;o.material.depthWrite=false;o.material.color.set(0x4175ad);
+      }});
+      line(this.root,[old.start,old.first,old.last,old.point],0x507fab,true);
+    }
+    if(target){
+      const to=along(target.point,target.axis.clone().normalize(),1.7);
+      line(this.root,[m.point,target.point],ORANGE,true);
+      line(this.root,[target.point,to],ORANGE);
+      const ring=solid(this.root,new T.TorusGeometry(1.46,.045,10,56),ORANGE);
+      ring.position.copy(target.point);ring.quaternion.setFromUnitVectors(Z,target.axis.clone().normalize());
+      tag(to,"TARGET","target");
+    }
+    if(fit)this.preset();
+    else this.render();
+  }
+}
