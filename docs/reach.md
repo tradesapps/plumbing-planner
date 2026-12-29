@@ -194,3 +194,13 @@ Enter **6** in the first stretch, **Apply fit**, pin the connector and try the s
 Run `npm run --silent reach -- examples/segment.json`. Add a numeric `station` to the segment command for a single replay, and optionally `"apply":true` to keep the pose.
 
 For station x along AB, axial distance is linear and squared perpendicular distance is quadratic. Solve for crossings of the exposure limits in the point calculation. Test the resulting partitions and their boundaries separately. This retains isolated contacts and rejects extraneous roots introduced by squaring. A fixed last bend reduces the calculation to intersecting the outlet ray with AB. Near tangencies and unstable intervals can return **unresolved**. Use unrounded positions for replay. Coordinates and lengths use floating-point inches. Line length must exceed 10⁻⁸″ and be at most 1,000″. The map models geometric reach at a free outlet angle. It does not evaluate obstacles, code or permission to drill.
+
+## First roll ranges for one point
+
+Start with the 45° pair and no trap. In **Reach a point · direction free**, change X to −7 and keep Y = 4 and Z = −13. **Preview point** misses at the default 15° roll. **Explore first roll** finds a range that wraps from 103.145465° through 180° to −162.635227°. Choose the positive portion and enter **120**. The second roll is 56.614535°, the cuts are 4.660805″ and 5.380087″, and the resulting axis is approximately (−0.623756, −0.100473, −0.775134). Apply and pin the first elbow. Repeating the same calculation now returns only 120°.
+
+![First roll alternatives reaching one fixed point](reach/rolls.png)
+
+Run `npm run --silent reach -- examples/rolls.json` to return ranges. Add `"roll":120` for that trial and optionally `"apply":true` to keep the pose. The point can also be `"saved"` to use the remembered XYZ alone.
+
+The first bend center and inlet remain fixed. Let R be the distance from this center to the point, θ the angle of that vector to the connector, a the bend angle, and F the face leg. The connector exposure is R sin(a−θ)/sin(a) − 2F. The exposed outlet length is R sin(θ)/sin(a) − F. On the permitted triangle these vary monotonically in opposite directions. Intersect their bounds and invert the cosine projection of the target onto the rolling connector. Check the resulting boundaries and interiors by replay. Ranges use floating-point degrees and split at ±180°. They refer only to the chosen inlet and bend family. They do not certify joint clearances or grade.

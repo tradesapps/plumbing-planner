@@ -20,6 +20,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { atRoll, rollRanges } from "./rolls";
 import { segment, position, type Segment } from "./segment";
 import { land } from "./land";
 import { cutSheet } from "./cuts";
@@ -85,9 +86,10 @@ $("app").innerHTML = `
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
     <details id="landing"><summary>Reach a point · direction free</summary>
-     <small>Hold the first elbow and everything upstream. Calculate the outlet direction from XYZ in inches.</small>
+     <small>Enter XYZ in inches. Preview holds the first elbow. Explore varies its roll while keeping the inlet and trap in place.</small>
      <div class="fields">${[7, 4, -13].map((x, i) => `<label>${fields[i]}<input type="number" step="any" id="land${i}" value="${x}"></label>`).join("")}</div>
      <div class="row presets"><button id="landTry">Preview point</button><button id="landSaved">Use saved XYZ</button></div>
+     <div class="row presets"><button id="rollTry">Explore first roll</button><button id="rollSaved">Explore saved XYZ</button></div>
      <small id="landError" role="status"></small>
     </details>
     <details id="lineInput"><summary>Reach along a line · direction free</summary>
@@ -171,7 +173,8 @@ let session = fresh(),
   goal: Target | undefined;
 let preview: Choice | undefined;
 let comparing: Target | undefined;
-let routeLine: Segment | undefined;
+type RangeStudy = Segment | ReturnType<typeof rollRanges>;
+let study: RangeStudy | undefined;
 let invalid = false,
   damaged = false;
 try {
@@ -236,8 +239,8 @@ function paint() {
         " in showing";
   $("family").textContent += preview ? " · Preview" : "";
   $("landing").hidden = $("lineInput").hidden = !!comparing;
-  $("lineControl").hidden = !routeLine;
-  button("landSaved").hidden = !savedEnd;
+  $("lineControl").hidden = !study;
+  button("landSaved").hidden = button("rollSaved").hidden = !savedEnd;
   $("compareIntro").hidden = !!comparing;
   $("options").hidden = !comparing;
   $("assembly").inert = !!comparing;
@@ -319,13 +322,15 @@ function paint() {
         : undefined,
     input("map").checked && !comparing,
     sweep.value as Sweep | "auto",
-    routeLine,
+    study && "start" in study ? study : undefined,
   );
   $("ghostLabel").hidden = comparing ? !preview : !previous;
   input("map").disabled = !!comparing;
   sweep.hidden ||= !!comparing;
-  $("mapInfo").textContent = routeLine
-    ? "Violet · reachable from A toward B"
+  $("mapInfo").textContent = study
+    ? "start" in study
+      ? "Violet · reachable from A toward B"
+      : "First roll · fixed landing point"
     : comparing
       ? "Orange ring · fixed pipe end"
       : sweep.hidden
@@ -336,7 +341,7 @@ function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
 function clearOptions() {
-  routeLine = undefined;
+  study = undefined;
   comparing = undefined;
   preview = undefined;
 }
@@ -449,16 +454,18 @@ const stretches = $<HTMLSelectElement>("lineSelect");
 const lineRange = input("lineRange"),
   lineValue = input("lineValue");
 function pickStation(x: number, typing = false) {
-  if (!routeLine) return;
-  const [lo, hi] = routeLine.spans[stretches.selectedIndex];
+  const active = study;
+  if (!active) return;
+  const [lo, hi] = active.spans[stretches.selectedIndex];
   function miss(message: string) {
     button("accept").disabled = true;
     $("lineNote").textContent = message + " Last preview retained.";
   }
   if (!Number.isFinite(x) || x < lo || x > hi)
-    return miss("Choose a station in this stretch.");
-  const point = position(routeLine, x);
-  const r = land(session, point);
+    return miss("Choose a value in this range.");
+  const angular = "point" in active;
+  const point = angular ? active.point : position(active, x);
+  const r = angular ? atRoll(session, point, x) : land(session, point);
   if (!r.fit) return miss(r.reason);
   lineRange.value = String(x);
   if (!typing)
@@ -466,16 +473,18 @@ function pickStation(x: number, typing = false) {
       lo === hi || x === lo || x === hi ? String(x) : String(+x.toFixed(9));
   $("lineChart").style.setProperty(
     "--station",
-    (100 * x) / routeLine.length + "%",
+    (angular ? (100 * (x + 180)) / 360 : (100 * x) / active.length) + "%",
   );
-  $("lineNote").textContent = routeLine.unresolved
+  $("lineNote").textContent = active.unresolved
     ? "Near a numerical boundary. Coverage unresolved."
-    : "Violet spans · outlet direction varies.";
+    : angular
+      ? "−180° to +180° · outlet direction varies."
+      : "Violet spans · outlet direction varies.";
   showOptions(targetFrom([...point, ...r.axis]), false, undefined, r.fit);
 }
 function chooseStretch() {
-  if (!routeLine) return;
-  const [lo, hi] = routeLine.spans[stretches.selectedIndex];
+  if (!study) return;
+  const [lo, hi] = study.spans[stretches.selectedIndex];
   for (const el of [lineRange, lineValue]) {
     el.min = String(lo);
     el.max = String(hi);
@@ -486,6 +495,54 @@ function chooseStretch() {
 lineRange.oninput = () => pickStation(lineRange.valueAsNumber);
 lineValue.oninput = () => pickStation(lineValue.valueAsNumber, true);
 stretches.onchange = chooseStretch;
+function openRanges(line: RangeStudy) {
+  study = line;
+  const angular = "point" in line;
+  const offset = angular ? -180 : 0;
+  const width = angular ? 360 : line.length;
+  const title = angular ? "First roll · degrees" : "Reachable from A · inches";
+  document.querySelector("label[for=lineSelect]")!.textContent = title;
+  document.querySelector("label[for=lineValue]")!.textContent = angular
+    ? "First roll"
+    : "Station";
+  $("lineChart").setAttribute("aria-label", title);
+  lineRange.setAttribute("aria-label", title);
+  $("lineChart").replaceChildren(
+    ...line.spans.map(([a, b], index) => {
+      const bar = document.createElement("button");
+      bar.style.left = (100 * (a - offset)) / width + "%";
+      bar.style.width = (100 * (b - a)) / width + "%";
+      bar.title =
+        "Select " +
+        a.toFixed(6) +
+        " – " +
+        b.toFixed(6) +
+        (angular ? "°" : " in");
+      bar.setAttribute("aria-label", bar.title);
+      bar.onclick = () => {
+        stretches.selectedIndex = index;
+        chooseStretch();
+      };
+      return bar;
+    }),
+  );
+  stretches.replaceChildren(
+    ...line.spans.map(([a, b], i) => {
+      const v = (x: number) => x.toFixed(6);
+      return new Option(
+        i +
+          1 +
+          " / " +
+          line.spans.length +
+          " · " +
+          (a === b ? "contact " + v(a) : v(a) + " – " + v(b)),
+        String(i),
+      );
+    }),
+  );
+  chooseStretch();
+  $("options").closest("aside")!.scrollTop = 0;
+}
 on("tryLine", () => {
   const point = (j: number) =>
     [0, 1, 2].map((i) => input("line" + j + i).valueAsNumber);
@@ -498,41 +555,32 @@ on("tryLine", () => {
           : "No reach along this line for the current first elbow and locks.",
       );
     $("lineError").textContent = "";
-    routeLine = line;
-    $("lineChart").replaceChildren(
-      ...line.spans.map(([a, b], index) => {
-        const bar = document.createElement("button");
-        bar.style.left = (100 * a) / line.length + "%";
-        bar.style.width = (100 * (b - a)) / line.length + "%";
-        bar.title = "Select " + a.toFixed(6) + " – " + b.toFixed(6) + " in";
-        bar.setAttribute("aria-label", bar.title);
-        bar.onclick = () => {
-          stretches.selectedIndex = index;
-          chooseStretch();
-        };
-        return bar;
-      }),
-    );
-    stretches.replaceChildren(
-      ...line.spans.map(([a, b], i) => {
-        const v = (x: number) => x.toFixed(6);
-        return new Option(
-          i +
-            1 +
-            " / " +
-            line.spans.length +
-            " · " +
-            (a === b ? "contact " + v(a) : v(a) + " – " + v(b)),
-          String(i),
-        );
-      }),
-    );
-    chooseStretch();
-    $("options").closest("aside")!.scrollTop = 0;
+    openRanges(line);
   } catch (e) {
     $("lineError").textContent = (e as Error).message;
   }
 });
+function exploreRolls(point: number[]) {
+  try {
+    const result = rollRanges(session, point);
+    if (!result.spans.length)
+      throw Error(
+        result.unresolved
+          ? "Numerical boundary unresolved."
+          : fixedBy(session.locks, "first")
+            ? "The held first elbow cannot reach this point with these locks."
+            : "No first roll found in this bend family with this inlet.",
+      );
+    $("landError").textContent = "";
+    openRanges(result);
+  } catch (e) {
+    $("landError").textContent = (e as Error).message;
+  }
+}
+on("rollTry", () =>
+  exploreRolls([0, 1, 2].map((i) => input("land" + i).valueAsNumber)),
+);
+on("rollSaved", () => exploreRolls(recall(session).point.toArray()));
 function landHere(point: number[]) {
   const r = land(session, point);
   $("landError").textContent = r.reason ?? "";
@@ -626,7 +674,7 @@ function showOptions(
   scan?: Scan,
   landing?: Choice,
 ) {
-  if (!landing) routeLine = undefined;
+  if (!landing) study = undefined;
   $("further").hidden = !!landing;
   const trial = scan?.selected
     ? { ...session, pose: { ...session.pose, trap: scan.selected.pose.trap } }
@@ -705,7 +753,9 @@ function showOptions(
       : " · trap held at " + fmt(trial.pose.trap) + "°");
   if (landing)
     $("cutOrder").textContent =
-      "First elbow held · Direction free · Result axis " + xyz(t.axis);
+      (study && "point" in study ? "Inlet held" : "First elbow held") +
+      " · Direction free · Result axis " +
+      xyz(t.axis);
   function describe(b: HTMLButtonElement, c: Choice) {
     b.querySelector(".cuts")!.textContent =
       "Cut  " +
@@ -829,7 +879,7 @@ function showOptions(
       : "No match with this inlet and current locks. Assembly retained.";
     paint();
   }
-  if (!scan && !routeLine) $("options").closest("aside")!.scrollTop = 0;
+  if (!scan && !study) $("options").closest("aside")!.scrollTop = 0;
 }
 function exampleTarget(data: number[]) {
   const t = targetFrom(data);
