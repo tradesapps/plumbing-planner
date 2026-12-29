@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Check between rows** [bounds the working range when the target moves](docs/reach.md#checking-between-rows).
 - **Map both rolls** [finds combinations with every cut held](docs/reach.md#mapping-both-rolls-with-fixed-cuts).
 - **Try 91°** [checks a marked angle inside a verified window](docs/reach.md#trying-an-angle-inside-a-window).
 - **Aim at remembered end** [recovers the free turn after a connector pin](docs/reach.md#aiming-a-remaining-dry-joint).

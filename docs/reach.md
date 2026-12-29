@@ -389,3 +389,15 @@ In a fresh **/?demo=trap**, choose **Remember target**. Under **Apply fit and pi
 Each teal line shows the full second-roll range at one first roll. Tap a column or type −19° as the first roll, then try a second angle and inspect the blue trial. The orange point restores the original fit. The first roll is sampled, so blank space between columns remains unresolved. With both limits at zero and a 15° step, all 24 grid rows miss. **Exact pair** recovers −18.975154° and 91.219498° from the target pose. **Apply both rolls** changes only the free rotations. The 5″ connector, pinned trap and other cuts stay put.
 
 Run `npm run reach -- examples/pair-map.json`. Add `"rank": 1` to the last command to apply the first interval of the recommended row. For another trial set `"roll": -19, "position": 0.0625, "direction": 1` instead of the zero limits. Set `"angle"` with a rank to try a particular second roll within that interval. A pin on the first bend or connector fixes the first roll. An installed part stays fixed throughout.
+
+## Checking between rows
+
+Try the [two-roll example](#mapping-both-rolls-with-fixed-cuts) again. After pinning the trap, before zeroing either roll, choose **Use current** under **Outlet target**. Edit Z to −7.96″, then **Remember target**. Set both rolls to 0°, aim and map as above. Use a 15° first-roll step, 0.045″ outlet shift and 0.4° direction change. The chart has no fitting rows. Choose **Check between rows**.
+
+![Checking an approximate target between grid rows](reach/bound-rolls.png)
+
+Tap the strip or type a first angle. Teal means that at least one second roll works for each first roll in that range. The required second roll can vary. Gray is excluded by the numerical bounds. Amber remains unresolved. The strip zooms to the surviving range. Totals cover the whole turn. The suggested −18.984375° and 90.864292° give 0.029804″ position error and 0.246537° axis error. Apply only after inspecting the trial.
+
+Run `npm run reach -- examples/bound-rolls.json`. Each covered band includes one second angle that works throughout that band. To replay the candidate, change the last command type to `pairMap`, supply its first angle as `roll` and set `rank` to 1. On this example the candidate has just one second-roll window.
+
+For a half-width h, every downstream point moves at most 2R sin(h/2) from its midpoint pose. R bounds the distance from the first joint axis using the inter-center length times sin(bend angle) plus the remaining length times sin(twice that angle). Direction moves at most h. A missing overlap even with those margins added excludes the band. A working angle with the margins subtracted covers it. Marginal bands split until `resolution` (default 0.001°) or `budget` (1,024 midpoint checks). All leftover widths stay unresolved. A recovered point may exist even if the covered width is zero. These are geometry checks only.

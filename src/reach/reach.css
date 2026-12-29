@@ -1175,3 +1175,27 @@ select {
   background: #42679d;
   color: white;
 }
+#boundRolls,
+#useBound {
+  width: 100%;
+  margin: 5px 0;
+}
+#boundPanel {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #264767;
+  background: white;
+  border-radius: 7px;
+  padding: 8px;
+  margin: 4px 0;
+}
+#rollStrip rect {
+  shape-rendering: crispEdges;
+}
+#rollStrip {
+  cursor: crosshair;
+  display: block;
+  width: 100%;
+  font: 11px system-ui;
+  fill: #264767;
+}

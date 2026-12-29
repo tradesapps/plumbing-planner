@@ -1,3 +1,4 @@
+import { boundRolls } from "./pair-bounds";
 import { pairAt, pairMap } from "./pair-map";
 import type { Session } from "./session";
 import type { Target } from "./model";
@@ -7,6 +8,12 @@ export const pairPanel = `
 <div id="pairPanel" hidden>
  <div class="row"><label for="gridStep">First roll step</label>
  <select id="gridStep"><option>15</option><option selected>2</option><option>1</option><option>0.25</option></select>°</div>
+ <button id="boundRolls" aria-pressed="false">Check between rows</button>
+ <div id="boundPanel" hidden>
+ <div id="rollWidths" role="status"></div>
+ <svg id="rollStrip" viewBox="0 0 336 34" role="img" aria-label="First roll ranges"></svg>
+ <button id="useBound">Try recovered row</button>
+ </div>
  <small id="pairCoverage"></small>
  <svg id="rollChart" role="img" viewBox="0 0 336 164" aria-label="First roll horizontally, allowed second roll vertically"></svg>
  <div class="row"><label for="firstTrial">First roll (°)</label><input type="number" id="firstTrial" min="-180" max="180" step="any"></div>
@@ -18,8 +25,64 @@ const first = () => el("firstTrial") as HTMLInputElement;
 type Chart = ReturnType<typeof pairMap>;
 let cached: { key: string; chart: Chart } | undefined;
 let roll: number | undefined;
+let bounding = false;
+type Bounds = ReturnType<typeof boundRolls>;
+let bounded: { key: string; result: Bounds } | undefined;
+function showBounds(r: Bounds, refresh: (index: number) => void) {
+  const fmt = (n: number) => Number(n.toFixed(5)) + "°";
+  el("rollWidths").textContent =
+    "Teal fits " +
+    fmt(r.widths.covered) +
+    " · gray excluded " +
+    fmt(r.widths.excluded) +
+    " · amber unresolved " +
+    fmt(r.widths.unresolved) +
+    ". " +
+    r.tested +
+    " / " +
+    r.budget +
+    " checks, " +
+    fmt(r.resolution) +
+    " resolution.";
+  const strip = el("rollStrip");
+  const open = r.bands.filter((b) => b.state !== "excluded");
+  const a = open[0]?.span[0] ?? -180,
+    b = open.at(-1)?.span[1] ?? 180;
+  const pad = Math.max(0.001, (b - a) * 0.08);
+  const left = Math.max(-180, a - pad),
+    right = Math.min(180, b + pad);
+  const x = (n: number) => (336 * (n - left)) / (right - left);
+  const colors = {
+    covered: "#008579",
+    excluded: "#bbc9d4",
+    unresolved: "#ecab43",
+  };
+  strip.onclick = (e) => {
+    const rect = strip.getBoundingClientRect();
+    roll =
+      left +
+      Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) *
+        (right - left);
+    refresh(0);
+  };
+  strip.innerHTML =
+    r.bands
+      .filter((k) => k.span[0] < right && k.span[1] > left)
+      .map((k) => {
+        const start = Math.max(0, x(k.span[0])),
+          end = Math.min(336, x(k.span[1]));
+        return `<rect x="${start}" y="4" width="${end - start}" height="11" fill="${colors[k.state]}"><title>${fmt(k.span[0])} to ${fmt(k.span[1])} · ${k.state}</title></rect>`;
+      })
+      .join("") +
+    `<text y="30">${fmt(left)}</text><text x="336" y="30" text-anchor="end">${fmt(right)}</text>`;
+  (el("useBound") as HTMLButtonElement).disabled = !r.candidate;
+  el("useBound").textContent = r.candidate
+    ? "Try " + fmt(r.candidate.roll)
+    : "No midpoint fit";
+}
 
 export function resetRow() {
+  bounding = false;
   roll = undefined;
 }
 export function rowAngle() {
@@ -30,6 +93,11 @@ export function wirePair(refresh: (index: number) => void) {
     roll = value;
     refresh(index);
   };
+  el("boundRolls").onclick = () => {
+    bounding = !bounding;
+    select();
+  };
+  el("useBound").onclick = () => select(bounded?.result.candidate?.roll);
   el("recoverPair").onclick = () => select();
   el("nearestRow").onclick = () => {
     const rows = cached?.chart.rows;
@@ -140,7 +208,20 @@ export function drawPair(
       ? cached.chart
       : pairMap(s, t, position, direction, step);
   cached = { key, chart };
-  const chosen = roll ?? chart.recommended?.roll ?? s.pose.roll;
+  const enabled = bounding && !chart.held;
+  el("boundRolls").hidden = !!chart.held;
+  el("boundRolls").setAttribute("aria-pressed", String(enabled));
+  el("boundPanel").hidden = !enabled;
+  if (enabled) {
+    if (bounded?.key !== key)
+      bounded = { key, result: boundRolls(s, t, position, direction) };
+    showBounds(bounded.result, refresh);
+  }
+  const chosen =
+    roll ??
+    chart.recommended?.roll ??
+    (enabled ? bounded?.result.candidate?.roll : undefined) ??
+    s.pose.roll;
   if (!Object.is(chosen, rowAngle())) first().value = String(chosen);
   first().disabled = !!chart.held;
   const recover = el("recoverPair") as HTMLButtonElement;
@@ -160,7 +241,9 @@ export function drawPair(
             Number(chart.localStep.toPrecision(3)) +
             "°. "
           : "") +
-        "Unsampled rolls unresolved. Violet shows selection." +
+        (enabled
+          ? "Violet shows selection."
+          : "Unsampled rolls unresolved. Violet shows selection.") +
         (chart.exact ? " Orange dot is exact." : "");
   const row =
     Number.isFinite(chosen) && Math.abs(chosen) <= 180

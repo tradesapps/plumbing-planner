@@ -91,6 +91,7 @@ export function aim(s: Session, t: Target, position = 1 / 16, direction = 1) {
   )
     throw Error("Supply a finite end and nonzero axis.");
   const choices: Aim[] = [];
+  let overlap = false;
   const joints = [
     ["trap", "trap"],
     ["roll", "first"],
@@ -114,6 +115,7 @@ export function aim(s: Session, t: Target, position = 1 / 16, direction = 1) {
         const lo = Math.max(p0, u0),
           hi = Math.min(p1, u1);
         if (lo > hi + 1e-9) continue;
+        overlap = true; // Retain even an arc too marginal for a replayable choice.
         const span: Span = [lo, Math.max(lo, hi)];
         const angles = [
           ...span,
@@ -135,7 +137,7 @@ export function aim(s: Session, t: Target, position = 1 / 16, direction = 1) {
         if (best) choices.push({ joint, span, ...best });
       }
   }
-  return { position, direction, choices };
+  return { position, direction, choices, overlap };
 }
 
 export function chooseAim(

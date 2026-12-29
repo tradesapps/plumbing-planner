@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { boundRolls } from "../src/reach/pair-bounds";
 import { pairMap, pairAt, choosePair } from "../src/reach/pair-map";
 import { aim, chooseAim } from "../src/reach/aim";
 import { rollRoom } from "../src/reach/roll-room";
@@ -136,7 +137,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "pairMap" ||
+      (cmd.type === "boundRolls" ||
+        cmd.type === "pairMap" ||
         cmd.type === "aim" ||
         cmd.type === "solve" ||
         cmd.type === "remember" ||
@@ -156,6 +158,18 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "boundRolls") {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Use pairMap with a selected first roll to continue.");
+        return boundRolls(
+          state,
+          target,
+          cmd.position,
+          cmd.direction,
+          cmd.budget,
+          cmd.resolution,
+        );
+      }
       if (cmd.type === "pairMap") {
         if (cmd.rank === undefined) {
           if (cmd !== doc.commands.at(-1))
