@@ -1825,3 +1825,9 @@ Open `/?demo=options`. Compare A and B on the same scale. The black tick is the 
 In **Two lengths**, choose **Pin bend only** and switch between A and B. The job still ends at the bare elbow. Choose **Accept B** to add the pipe. Reload to see the accepted result, or download the job and replay from this tab. **Start over** only resets the example.
 
 ![Alternatives and common roll shown together](reach/options.png)
+
+### One pre-cut pipe for two destinations
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-mark.json`. At 60.625939°, maximizing room for the elbow alone gives different tape cuts. A single 7″ piece can still serve both destinations. On a 1/16″ grid its common interval is 60.722461° through 60.986286°. At 60.854374° the two worst misses are 0.058730″ and 0.062596″ within the example's 0.065″ radius.
+
+The `sharedMark` request keeps a separate list of roll intervals for each length. It first excludes lengths that cannot even reach one target sphere at nominal dimensions. It then intersects both full roll windows including the stated saw, connector and angle errors. The default maximizes additional symmetric roll room, breaking ties toward the shorter cut. Set `cut` to choose another returned mark. A miss refers only to the chosen tape grid and limits. Both replays end in the same physical assembly.
