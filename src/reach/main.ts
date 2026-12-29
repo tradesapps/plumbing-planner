@@ -1,20 +1,32 @@
-import {build, fixedBy, parts, wrap, type Pose, type Target} from "./model";
-import {KEY,apply,fresh,read,type Session} from "./session";
-import {solve,targetAt,targetFrom} from "./solve";
-import {View} from "./view";
+import { build, fixedBy, parts, wrap, type Pose, type Target } from "./model";
+import { KEY, apply, fresh, read, restore, type Session } from "./session";
+import { solve, targetAt, targetFrom } from "./solve";
+import { maps, available, type Sweep } from "./map";
+import { View } from "./view";
 import "./reach.css";
 
-const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-const labels={trap:"Trap",first:"First elbow",pipe:"Connector",last:"Second elbow"};
-const sliders=[["trap","Trap rotation"],["roll","First roll"],["gap","Exposed gap"],["turn","Second roll"]] as const;
-const fmt=(x:number)=>Math.abs(x)<.0005?"0.000":x.toFixed(3);
-const xyz=(v:Target["axis"])=>v.toArray().map(fmt).join("  ");
-const fields=["X","Y","Z","Axis X","Axis Y","Axis Z"];
-$("app").innerHTML=`
+const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as T;
+const labels = {
+  trap: "Trap",
+  first: "First elbow",
+  pipe: "Connector",
+  last: "Second elbow",
+};
+const sliders = [
+  ["trap", "Trap rotation"],
+  ["roll", "First roll"],
+  ["gap", "Exposed gap"],
+  ["turn", "Second roll"],
+] as const;
+const fmt = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : x.toFixed(3));
+const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
+const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
+$("app").innerHTML = `
 <header>
   <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M6 10h8m8 16h8" stroke="white" stroke-width="2"/></svg>
     Reach <span>DWV assembly lab</span></div>
-  <div class="tools"><span id="saved"></span><button id="export">Export JSON</button><button id="save">Save</button></div>
+  <div class="tools"><span id="saved"></span><input id="import" type="file" accept=".json,application/json" hidden><button id="open">Open</button><button id="export">Export</button><button id="save">Save</button></div>
 </header>
 <main>
  <section class="stage">
@@ -23,29 +35,36 @@ $("app").innerHTML=`
     <div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div>
   </div>
   <div class="float lower">
-    <div class="toggles"><label><input type="checkbox" id="map" checked> Reach map</label><label id="ghostLabel"><input type="checkbox" id="ghost" checked> Previous</label></div>
+    <div class="toggles"><label><input type="checkbox" id="map" checked> Reach map</label><select id="sweep" aria-label="Reach map sweep"><option value="auto">Auto</option>${Object.entries(
+      maps,
+    )
+      .map(([k, v]) => `<option value="${k}">${v}</option>`)
+      .join(
+        "",
+      )}</select><label id="ghostLabel"><input type="checkbox" id="ghost" checked> Previous</label></div>
     <div id="mapInfo"></div>
   </div>
-  <div class="metrics">${["Pipe cut","Face gap","Offset","Vertical Δ"].map((s,j)=>`<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
+  <div class="metrics">${["Pipe cut", "Face gap", "Offset", "Vertical Δ"].map((s, j) => `<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
  </section>
  <aside>
   <div class="block">
     <div class="row"><h2>Assembly</h2><button id="reset" class="plain">Reset free parts</button></div>
     <div class="row"><div class="switch angle"><button id="b45">2 × 45°</button><button id="b22">2 × 22.5°</button></div>
     <label><input type="checkbox" id="hasTrap"> Add trap</label></div>
-    ${sliders.map(([id,label])=>`<div class="control" id="${id}Row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${id==="gap"?0:-180}" max="${id==="gap"?12:180}" step="${id==="gap"?.0625:1}"><input type="number" aria-label="${label} value" id="${id}Val" step="any"><span>${id==="gap"?"in":"°"}</span></div>`).join("")}
+    ${sliders.map(([id, label]) => `<div class="control" id="${id}Row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${id === "gap" ? 0 : -180}" max="${id === "gap" ? 12 : 180}" step="${id === "gap" ? 0.0625 : 1}"><input type="number" aria-label="${label} value" id="${id}Val" step="any"><span>${id === "gap" ? "in" : "°"}</span></div>`).join("")}
+    <div class="row note"><span>Smallest face gap</span><code id="minimum"></code></div>
     <div class="row note"><span>Outlet XYZ</span><code id="position"></code></div>
     <div class="row note"><span>Axis XYZ</span><code id="axis"></code></div>
   </div>
   <div class="block">
     <div class="row"><h2>Keep in place</h2><span class="note" id="held"></span></div>
-    ${parts.map(k=>`<div class="row lock" id="row-${k}"><span>${labels[k]}</span><div class="switch">${["Free","Pin","Installed"].map((n,j)=>`<button aria-label="${n} ${labels[k]}" id="${k}${j}">${n}</button>`).join("")}</div><button class="plain" id="correct${k}">Correct</button></div>`).join("")}
-    <small>Each lock holds the assembly up to that part.</small>
+    ${parts.map((k) => `<div class="row lock" id="row-${k}"><span>${labels[k]}</span><div class="switch">${["Free", "Pin", "Installed"].map((n, j) => `<button aria-label="${n} ${labels[k]}" id="${k}${j}">${n}</button>`).join("")}</div><button class="plain" id="correct${k}">Correct</button></div>`).join("")}
+    <small>Locks save automatically and hold all parts up to that point.</small>
   </div>
   <div class="block solve">
    <div class="row"><h2>Outlet target</h2><button id="here" class="plain">Use current</button></div>
    <div class="row presets"><button id="longer">Change length</button><button id="around">Rotate 45°</button></div>
-   <details id="coords"><summary>Edit point and direction</summary><div class="fields">${fields.map((s,j)=>`<label>${s}<input id="x${j}" type="number" step="any"></label>`).join("")}</div></details>
+   <details id="coords"><summary>Edit point and direction</summary><div class="fields">${fields.map((s, j) => `<label>${s}<input id="x${j}" type="number" step="any"></label>`).join("")}</div></details>
    <button id="resolve">Solve connection <span>→</span></button>
    <div id="message" role="status"></div>
    <details><summary>Dimensions &amp; limits</summary><p id="dim"></p>
@@ -54,121 +73,275 @@ $("app").innerHTML=`
   </div>
  </aside>
 </main>`;
-const input=(id:string)=> $<HTMLInputElement>(id);
-const button=(id:string)=> $<HTMLButtonElement>(id);
-const on=(id:string,fn:()=>void)=>$(id).onclick=fn;
-const say=(msg:string,bad=false)=>{$("message").textContent=msg;$("message").classList.toggle("error",bad)};
-let session=fresh(),previous:Pose|undefined,goal:Target|undefined;
-let invalid=false, damaged=false;
-try{
-  const saved=localStorage.getItem(KEY);
-  if(saved){session=read(saved);$("saved").textContent="Restored"}
-}catch{damaged=true;$("saved").textContent="Storage unavailable"}
-const view=new View($("viewport"),setTarget);
-const asText=(x:number)=>String(Number(x.toFixed(6)));
-function paint(){
- const p=session.pose,l=session.locks,m=build(p);
- $("family").textContent=(p.trap!==null?"Trap + ":"")+p.angle+"° offset";
- $("position").textContent=xyz(m.point);$("axis").textContent=xyz(m.axis);
- [m.cut,p.gap,Math.hypot(m.point.x,m.point.y),m.point.z].forEach((v,j)=>$("m"+j).textContent=fmt(v));
- $("dim").textContent=`${p.angle===45?"321 · p. 32 · 1.500":"324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Cut = gap + 1.500 in.${p.trap!==null?" Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Separate link cut 2.500 in.":""}`;
- $("trapRow").hidden=$("row-trap").hidden=p.trap===null;
- input("hasTrap").checked=p.trap!==null;input("hasTrap").disabled=!!fixedBy(l,"trap");
- for(const [id] of sliders){
-  const locked=!!fixedBy(l,id==="roll"?"first":id==="gap"?"pipe":id==="turn"?"last":"trap");
-  input(id).disabled=input(id+"Val").disabled=locked;
-  input(id).value=input(id+"Val").value=asText(p[id]??0);
- }
- for(const k of parts){
-  const installed=l[k]==="installed";
-  $("correct"+k).hidden=!installed;
-  for(const [j,state] of ["free","pin","installed"].entries()){
-   const b=button(k+j);b.setAttribute("aria-pressed",String(l[k]===state));
-   b.disabled=installed;b.hidden=installed&&j!==2;
+const input = (id: string) => $<HTMLInputElement>(id);
+const button = (id: string) => $<HTMLButtonElement>(id);
+const on = (id: string, fn: () => void) => ($(id).onclick = fn);
+const say = (msg: string, bad = false) => {
+  $("message").textContent = msg;
+  $("message").classList.toggle("error", bad);
+};
+let session = fresh(),
+  previous: Pose | undefined,
+  goal: Target | undefined;
+let invalid = false,
+  damaged = false;
+try {
+  const saved = localStorage.getItem(KEY);
+  if (saved) {
+    session = read(saved);
+    $("saved").textContent = "Restored";
   }
- }
- $("held").textContent=parts.filter(k=>l[k]!=="free").length+" locked";
- for(const [id,n] of [["b45",45],["b22",22.5]] as const){
-   button(id).setAttribute("aria-pressed",String(p.angle===n));button(id).disabled=!!fixedBy(l,"first");
- }
- $("ghostLabel").hidden=!previous;
- $("mapInfo").textContent=!input("map").checked?"Drag to orbit · Scroll to zoom":fixedBy(l,"pipe")?"Position controls held · second roll may remain free":fixedBy(l,"first")?"Gap sweep · 0–12 in, every ½ in · Pick a dot":"First roll · 5° samples at current gap · Pick a dot";
- button("resolve").disabled=invalid||!goal;
- view.show(session,goal,previous&&input("ghost").checked?previous:undefined,input("map").checked);
+} catch {
+  damaged = true;
+  $("saved").textContent = "Storage unavailable";
 }
-function fill(t:Target){
- [...t.point,...t.axis].forEach((x,j)=>input("x"+j).value=asText(x));
-}
-function setTarget(t:Target){
-  invalid=false;goal=t;fill(t);say("Target selected. Solve to fit the free section.");paint();
-}
-function changed(next:Session){
- session=next;goal=undefined;invalid=false;fill(build(next.pose));
- $("saved").textContent="Unsaved";say("Choose a target on the map or use a preset.");paint();
-}
-function place(change:Partial<Pose>){
- try{
-  const s=apply(session,{type:"place",change});
-  previous=undefined;changed(s);
- }catch(e){paint();say((e as Error).message,true)}
-}
-for(const [id] of sliders){
- input(id).oninput=()=>place({[id]:input(id).valueAsNumber});
- input(id+"Val").onchange=()=>{
-  const val=input(id+"Val").valueAsNumber;
-  if(!Number.isFinite(val)||val<Number(input(id).min)||val>Number(input(id).max)){
-   paint();say("Value outside the control range.",true);return;
+const view = new View($("viewport"), setTarget);
+const asText = (x: number) => String(Number(x.toFixed(6)));
+const sweep = $<HTMLSelectElement>("sweep");
+function paint() {
+  const p = session.pose,
+    l = session.locks,
+    m = build(p);
+  $("family").textContent =
+    (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
+  $("minimum").textContent =
+    fmt(Math.min(p.gap, p.trap === null ? Infinity : 1)) +
+    " in" +
+    (p.trap !== null && p.gap > 1 ? " · trap link" : " · connector");
+  $("position").textContent = xyz(m.point);
+  $("axis").textContent = xyz(m.axis);
+  [m.cut, p.gap, Math.hypot(m.point.x, m.point.y), m.point.z].forEach(
+    (v, j) => ($("m" + j).textContent = fmt(v)),
+  );
+  $("dim").textContent =
+    `${p.angle === 45 ? "321 · p. 32 · 1.500" : "324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Cut = gap + 1.500 in.${p.trap !== null ? " Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Separate link cut 2.500 in." : ""}`;
+  $("trapRow").hidden = $("row-trap").hidden = p.trap === null;
+  input("hasTrap").checked = p.trap !== null;
+  input("hasTrap").disabled = !!fixedBy(l, "trap");
+  for (const [id] of sliders) {
+    const locked = !!fixedBy(
+      l,
+      id === "roll"
+        ? "first"
+        : id === "gap"
+          ? "pipe"
+          : id === "turn"
+            ? "last"
+            : "trap",
+    );
+    input(id).disabled = input(id + "Val").disabled = locked;
+    input(id).value = input(id + "Val").value = asText(p[id] ?? 0);
   }
-  place({[id]:val});
- };
+  for (const k of parts) {
+    const installed = l[k] === "installed";
+    $("correct" + k).hidden = !installed;
+    for (const [j, state] of ["free", "pin", "installed"].entries()) {
+      const b = button(k + j);
+      b.setAttribute("aria-pressed", String(l[k] === state));
+      b.disabled = installed;
+      b.hidden = installed && j !== 2;
+    }
+  }
+  $("held").textContent =
+    parts.filter((k) => l[k] !== "free").length + " locked";
+  for (const [id, n] of [
+    ["b45", 45],
+    ["b22", 22.5],
+  ] as const) {
+    button(id).setAttribute("aria-pressed", String(p.angle === n));
+    button(id).disabled = !!fixedBy(l, "first");
+  }
+  $("ghostLabel").hidden = !previous;
+  button("resolve").disabled = invalid || !goal;
+  for (const option of Array.from(sweep.options))
+    option.disabled =
+      option.value !== "auto" && !available(session, option.value as Sweep);
+  if (sweep.selectedOptions[0]?.disabled) sweep.value = "auto";
+  sweep.hidden = !input("map").checked;
+  const caption = view.show(
+    session,
+    goal,
+    previous && input("ghost").checked ? previous : undefined,
+    input("map").checked,
+    sweep.value as Sweep | "auto",
+  );
+  $("mapInfo").textContent = sweep.hidden
+    ? "Drag to orbit · Scroll to zoom"
+    : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
-for(const k of parts){
- for(const [j,state] of (["free","pin","installed"] as const).entries())on(k+j,()=>{
-   if(state==="installed"&&!confirm("Record as installed? This fixes the part and upstream geometry. Only an explicit correction can release it."))return;
-   const next=apply(session,{type:"lock",part:k,state});
-   const pending=goal;changed(next);if(pending)setTarget(pending);
- });
- on("correct"+k,()=>{if(confirm("Correct installed record and change it to a removable pin?"))changed(apply(session,{type:"correct",part:k}))});
+function fill(t: Target) {
+  [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
-for(const mode of ["iso","top","front"])on(mode,()=>view.preset(mode));
-for(const id of ["map","ghost"])input(id).onchange=paint;
-on("b45",()=>place({angle:45}));on("b22",()=>place({angle:22.5}));
-input("hasTrap").onchange=()=>place({trap:input("hasTrap").checked?0:null});
-on("reset",()=>{
- const change:Partial<Pose>={};
- const l=session.locks;
- if(!fixedBy(l,"trap"))change.trap=null;
- if(!fixedBy(l,"first")){change.roll=15;change.angle=45}
- if(!fixedBy(l,"pipe"))change.gap=3;
- if(!fixedBy(l,"last"))change.turn=0;
- place(change);view.preset();
+function setTarget(t: Target) {
+  invalid = false;
+  goal = t;
+  fill(t);
+  say("Target selected. Solve to fit the free section.");
+  paint();
+}
+function changed(next: Session) {
+  session = next;
+  goal = undefined;
+  invalid = false;
+  fill(build(next.pose));
+  $("saved").textContent = "Unsaved";
+  say("Choose a target on the map or use a preset.");
+  paint();
+}
+sweep.onchange = paint;
+function place(change: Partial<Pose>) {
+  try {
+    const s = apply(session, { type: "place", change });
+    previous = undefined;
+    changed(s);
+  } catch (e) {
+    paint();
+    say((e as Error).message, true);
+  }
+}
+for (const [id] of sliders) {
+  input(id).oninput = () => place({ [id]: input(id).valueAsNumber });
+  input(id + "Val").onchange = () => {
+    const val = input(id + "Val").valueAsNumber;
+    if (
+      !Number.isFinite(val) ||
+      val < Number(input(id).min) ||
+      val > Number(input(id).max)
+    ) {
+      paint();
+      say("Value outside the control range.", true);
+      return;
+    }
+    place({ [id]: val });
+  };
+}
+for (const k of parts) {
+  for (const [j, state] of (["free", "pin", "installed"] as const).entries())
+    on(k + j, () => {
+      if (
+        state === "installed" &&
+        !confirm(
+          "Record as installed? This fixes the part and upstream geometry. Only an explicit correction can release it.",
+        )
+      )
+        return;
+      const next = apply(session, { type: "lock", part: k, state });
+      const pending = goal;
+      changed(next);
+      if (pending) setTarget(pending);
+      save();
+    });
+  on("correct" + k, () => {
+    if (confirm("Correct installed record and change it to a removable pin?")) {
+      changed(apply(session, { type: "correct", part: k }));
+      save();
+    }
+  });
+}
+for (const mode of ["iso", "top", "front"]) on(mode, () => view.preset(mode));
+for (const id of ["map", "ghost"]) input(id).onchange = paint;
+on("b45", () => place({ angle: 45 }));
+on("b22", () => place({ angle: 22.5 }));
+input("hasTrap").onchange = () =>
+  place({ trap: input("hasTrap").checked ? 0 : null });
+on("reset", () => {
+  const change: Partial<Pose> = {};
+  const l = session.locks;
+  if (!fixedBy(l, "trap")) change.trap = null;
+  if (!fixedBy(l, "first")) {
+    change.roll = 15;
+    change.angle = 45;
+  }
+  if (!fixedBy(l, "pipe")) change.gap = 3;
+  if (!fixedBy(l, "last")) change.turn = 0;
+  place(change);
+  view.preset();
 });
-on("here",()=>setTarget(targetAt(session.pose)));
-on("longer",()=>{const p=session.pose;setTarget(targetAt({...p,gap:p.gap<=9?p.gap+3:p.gap-3}))});
-on("around",()=>{const p=session.pose;setTarget(targetAt({...p,roll:wrap(p.roll+45)}))});
-fields.forEach((_,j)=>input("x"+j).oninput=()=>{
- const values=fields.map((_,i)=>input("x"+i).valueAsNumber);
- invalid=!values.every(Number.isFinite)||Math.hypot(...values.slice(3))<1e-9;
- goal=invalid?undefined:targetFrom(values);
- say(invalid?"Supply six values with a nonzero axis.":"Target changed. Solve to compare.",invalid);paint();
+on("here", () => setTarget(targetAt(session.pose)));
+on("longer", () => {
+  const p = session.pose;
+  setTarget(targetAt({ ...p, gap: p.gap <= 9 ? p.gap + 3 : p.gap - 3 }));
 });
-on("resolve",()=>{
- if(!goal)return;
- const r=solve(session.pose,session.locks,goal);
- if(r.status!=="fit"){say(r.reason+" Assembly retained.",true);return}
- previous=session.pose;
- changed(apply(session,{type:"place",change:r.pose}));
- say(`Geometric match · ${fmt(r.error)} in / ${fmt(r.degrees)}° error. Previous pose in blue.`);
+on("around", () => {
+  const p = session.pose;
+  setTarget(targetAt({ ...p, roll: wrap(p.roll + 45) }));
 });
-on("save",()=>{
- if(damaged)return say("Storage unavailable. Export a copy instead.",true);
- try{
-   localStorage.setItem(KEY,JSON.stringify(session));$("saved").textContent="Saved locally";
- }catch{say("Save failed. Export a copy instead.",true)}
+fields.forEach(
+  (_, j) =>
+    (input("x" + j).oninput = () => {
+      const values = fields.map((_, i) => input("x" + i).valueAsNumber);
+      invalid =
+        !values.every(Number.isFinite) || Math.hypot(...values.slice(3)) < 1e-9;
+      goal = invalid ? undefined : targetFrom(values);
+      say(
+        invalid
+          ? "Supply six values with a nonzero axis."
+          : "Target changed. Solve to compare.",
+        invalid,
+      );
+      paint();
+    }),
+);
+on("resolve", () => {
+  if (!goal) return;
+  const r = solve(session.pose, session.locks, goal);
+  if (r.status !== "fit") {
+    say(r.reason + " Assembly retained.", true);
+    return;
+  }
+  previous = session.pose;
+  changed(apply(session, { type: "place", change: r.pose }));
+  say(
+    `Geometric match · ${fmt(r.error)} in / ${fmt(r.degrees)}° error.${input("ghost").checked ? " Previous pose in blue." : ""}`,
+  );
 });
-on("export",()=>{
- const a=document.createElement("a");
- a.href=URL.createObjectURL(new Blob([JSON.stringify(session,null,2)],{type:"application/json"}));
- a.download="reach.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+function save() {
+  if (damaged) return say("Storage unavailable. Export a copy instead.", true);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(session));
+    $("saved").textContent = "Saved locally";
+  } catch {
+    say("Save failed. Export a copy instead.", true);
+  }
+}
+on("save", save);
+on("open", () => input("import").click());
+let lastRead = 0;
+input("import").onchange = async () => {
+  const file = input("import").files?.[0];
+  input("import").value = "";
+  if (!file) return;
+  const request = ++lastRead,
+    original = session;
+  try {
+    if (file.size > 100000)
+      throw Error("Choose a Reach assembly JSON file under 100 kB.");
+    const copy = await file.text();
+    if (request !== lastRead || original !== session) return;
+    const next = restore(session, copy);
+    if (
+      !confirm(
+        "Open this assembly in place of the current one? Your saved copy remains until you save again.",
+      )
+    )
+      return;
+    previous = undefined;
+    changed(next);
+    view.preset();
+  } catch (e) {
+    if (request === lastRead && original === session)
+      say((e as Error).message, true);
+  }
+};
+on("export", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(session, null, 2)], { type: "application/json" }),
+  );
+  a.download = "reach.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
-fill(build(session.pose));paint();say("Choose a target on the map or use a preset.");
+fill(build(session.pose));
+paint();
+say("Choose a target on the map or use a preset.");

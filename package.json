@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "reach": "vite-node scripts/reach.ts",
     "server": "node server/save-api.mjs"
   },
   "dependencies": {

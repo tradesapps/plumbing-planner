@@ -1,0 +1,7 @@
+{
+  "commands": [
+    { "type": "place", "change": { "angle": 45, "roll": 0, "gap": 3 } },
+    { "type": "lock", "part": "first", "state": "pin" },
+    { "type": "solve", "target": [7.424621202458749, 0, -11.924621202458749, 0, 0, -1] }
+  ]
+}

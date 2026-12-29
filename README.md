@@ -1,3 +1,13 @@
+# Reach · Lane 4 experiment
+
+Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Try **First elbow → Pin**, then **Change length → Solve connection**. Use the **Roll × gap** map with the first elbow free to see how changing the connecting pipe changes the possible outlets.
+
+[Dimension audit, interactive walkthrough, command replay and limits](docs/reach.md) · [Issue #28](https://github.com/tradesapps/plumbing-planner/issues/28)
+
+![Roll and gap samples for two 45° elbows](docs/reach/surface.png)
+
+This branch starts at 687189a. The following notes describe the historical planner at **/classic.html**.
+
 # DWV framing planner
 
 A browser tool for laying out a residential drain-waste-vent run through wood joists and studs. It is aimed at the choice that costs the most time on a remodel: **which route drills the fewest holes and still drains and vents**.
@@ -14,7 +24,7 @@ npm test
 npm run dev
 ```
 
-Open the URL Vite prints. The sample project loads on its own.
+Open /classic.html on the URL Vite prints. The sample project loads on its own.
 
 - **Save locally** writes the project to `localStorage`.
 - **Export JSON** / **Import** move a project between browsers.
