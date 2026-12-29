@@ -1,7 +1,10 @@
 import { Vector3 as V } from "three";
 import type { Job, Pipe } from "./layout";
 
-export type Barrel = Pick<Pipe, "id" | "a" | "z" | "od">;
+export type Barrel<K extends string = Pipe["id"]> = Pick<
+  Pipe,
+  "a" | "z" | "od"
+> & { id: K };
 const clamp = (s: number) => Math.min(1, Math.max(0, s));
 function onSegment(a: V, d: V, p: V) {
   const t = d.lengthSq() ? clamp(p.clone().sub(a).dot(d) / d.lengthSq()) : 0;
@@ -41,7 +44,7 @@ export function closest(a: V, b: V, c: V, d: V) {
 // Project the full OD cylinder including embedded ends. Separating planes
 // give lower bounds even when the closest points are near a flat end cap.
 // Failing a conservative bound is not proof of a collision.
-export function project(p: Barrel, unit: V) {
+export function project(p: Barrel<string>, unit: V) {
   const start = p.a.dot(unit),
     end = p.z.dot(unit);
   const d = p.z.clone().sub(p.a);
@@ -55,7 +58,7 @@ export function project(p: Barrel, unit: V) {
   };
 }
 
-export function separate(p: Barrel, q: Barrel) {
+export function separate<K extends string>(p: Barrel<K>, q: Barrel<K>) {
   const [x, y] = closest(p.a, p.z, q.a, q.z);
   const a = p.z.clone().sub(p.a).normalize(),
     b = q.z.clone().sub(q.a).normalize();

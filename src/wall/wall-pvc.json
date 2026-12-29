@@ -1,0 +1,209 @@
+{
+  "fixtures": [
+    {
+      "id": "lav",
+      "kind": "lavatory",
+      "drainOutlet": {
+        "x": 10,
+        "y": 24,
+        "z": 14
+      },
+      "floodRimElevationIn": 32,
+      "sizeIn": 2,
+      "outlet": "wall"
+    }
+  ],
+  "mainDrainStart": {
+    "x": 0,
+    "y": -5,
+    "z": 30
+  },
+  "mainDrainTerminal": {
+    "point": {
+      "x": 52,
+      "y": -6.083333333333333,
+      "z": 30
+    },
+    "sizeIn": 3
+  },
+  "ventStackTerminal": {
+    "x": 16,
+    "y": 72,
+    "z": 14
+  },
+  "material": "PVC",
+  "site": {
+    "members": [
+      {
+        "id": "deck",
+        "kind": "subfloor",
+        "label": "deck",
+        "box": {
+          "min": {
+            "x": 0,
+            "y": -0.75,
+            "z": 0
+          },
+          "max": {
+            "x": 54,
+            "y": 0,
+            "z": 60
+          }
+        },
+        "depthIn": 0.75,
+        "thicknessIn": 0.75,
+        "bearing": false,
+        "engineered": false
+      },
+      {
+        "id": "plate-bottom",
+        "kind": "plate",
+        "label": "plate-bottom",
+        "box": {
+          "min": {
+            "x": 4,
+            "y": 0,
+            "z": 12.25
+          },
+          "max": {
+            "x": 31,
+            "y": 1.5,
+            "z": 15.75
+          }
+        },
+        "depthIn": 3.5,
+        "thicknessIn": 1.5,
+        "bearing": false,
+        "engineered": false
+      },
+      {
+        "id": "stud-5",
+        "kind": "stud",
+        "label": "stud-5",
+        "box": {
+          "min": {
+            "x": 4.25,
+            "y": 1.5,
+            "z": 12.25
+          },
+          "max": {
+            "x": 5.75,
+            "y": 70,
+            "z": 15.75
+          }
+        },
+        "depthIn": 3.5,
+        "thicknessIn": 1.5,
+        "bearing": false,
+        "engineered": false
+      },
+      {
+        "id": "stud-29",
+        "kind": "stud",
+        "label": "stud-29",
+        "box": {
+          "min": {
+            "x": 28.25,
+            "y": 1.5,
+            "z": 12.25
+          },
+          "max": {
+            "x": 29.75,
+            "y": 70,
+            "z": 15.75
+          }
+        },
+        "depthIn": 3.5,
+        "thicknessIn": 1.5,
+        "bearing": false,
+        "engineered": false
+      },
+      {
+        "id": "joist",
+        "kind": "joist",
+        "label": "joist",
+        "box": {
+          "min": {
+            "x": 7.25,
+            "y": -12,
+            "z": 0
+          },
+          "max": {
+            "x": 8.75,
+            "y": -0.75,
+            "z": 60
+          }
+        },
+        "depthIn": 11.25,
+        "thicknessIn": 1.5,
+        "bearing": false,
+        "engineered": false
+      }
+    ],
+    "openings": [
+      {
+        "id": "hole-deck-drop",
+        "memberId": "deck",
+        "memberKind": "subfloor",
+        "memberIndex": 0,
+        "center": {
+          "x": 24,
+          "y": -0.375,
+          "z": 14
+        },
+        "axis": "y",
+        "diameterIn": 2.5,
+        "status": "existing"
+      },
+      {
+        "id": "hole-plate-bottom-drop",
+        "memberId": "plate-bottom",
+        "memberKind": "plate",
+        "memberIndex": 0,
+        "center": {
+          "x": 24,
+          "y": 0.75,
+          "z": 14
+        },
+        "axis": "y",
+        "diameterIn": 2.5,
+        "status": "existing"
+      },
+      {
+        "id": "hole-joist-main.lead",
+        "memberId": "joist",
+        "memberKind": "joist",
+        "memberIndex": 0,
+        "center": {
+          "x": 8,
+          "y": -5.166666666666667,
+          "z": 30
+        },
+        "axis": "x",
+        "diameterIn": 3.75,
+        "status": "existing"
+      }
+    ],
+    "constraints": {
+      "allowJoistPenetrations": false,
+      "allowStudPenetrations": true,
+      "allowSixteenthBends": false,
+      "allowBumpOut": false,
+      "minHoleClearanceAbovePlateIn": 2
+    },
+    "washerBoxes": [],
+    "fixtureOutlets": {
+      "lav": "wall"
+    },
+    "fixtureOutletPoints": {
+      "lav": {
+        "x": 10,
+        "y": 24,
+        "z": 14
+      }
+    },
+    "pipeClearanceIn": 0.25,
+    "holeClearanceIn": 0.125,
+    "wallAlong": "x"
+  }
+}
