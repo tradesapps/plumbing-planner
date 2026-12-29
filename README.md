@@ -4,7 +4,8 @@ Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these 
 
 | Start with | Open | What to try |
 | --- | --- | --- |
-| A real elbow pair | `/?demo=bench` | [Measure insertion and outlet position](docs/reach.md#bench-check) or [print two blank worksheets](docs/reach/bench-sheets.pdf). |
+| A real elbow pair | `/?demo=bench` | [Compare dry and full-depth positions in 3D](docs/reach.md#compare-in-3d) or [print two worksheets](docs/reach/bench-sheets.pdf). |
+| Check the same pair twice | `/?demo=bench&case=compare` | [Test movement without assuming socket depth](docs/reach.md#compare-two-setups). |
 | A suggestion to keep | `/?demo=remainder` | [Place a 7″ connector, pin it, reload, and solve only the last roll](docs/reach.md#pin-and-solve-the-rest). |
 | A missed point | `/?demo=single` | [Compare the best connector and outlet cuts at different tape spacings](docs/reach.md#compare-single-cuts-in-3d). |
 | A loose pipe and a glued elbow | `/?demo=place` | [Place a 7.502″ cut, inspect its insertion, then try 7″](docs/reach.md#place-a-pipe-in-3d). |

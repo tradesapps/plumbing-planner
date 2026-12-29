@@ -65,7 +65,7 @@ id("app").innerHTML =
 </section>
 <section class="guide"><div class="title"><h2>Where to measure</h2><small id="family"></small></div>
 <div id="drawing"></div>
-<p id="tip"></p><p id="reference"></p><details id="how"><summary>Set up the pair</summary>
+<button id="see3" disabled>Compare in 3D</button><p id="problem3" role="alert" hidden></p><p id="tip"></p><p id="reference"></p><details id="how"><summary>Set up the pair</summary>
 <ol><li>Use two identical bends. Lay them flat in an S with open ends parallel. Check the centerline spacing at two stations with straightedges. If it changes, this check does not apply.</li>
 <li>Record the full connector length before assembly. Measure exposed pipe between facing hub lips along the connector. Stripes show hidden pipe schematically.</li>
 <li>Measure C between parallel axes. Measure D between open face planes along the inlet direction. A square helps transfer both to paper. Do not include extra stubs.</li>
@@ -76,7 +76,7 @@ id("app").innerHTML =
 <section id="changes"></section>
 <footer><span>Nominal comparison only. No change to your lab save. Check fit, grade, access and code separately.</span>
 <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener">DC-DWV · pp. 10, 32–33</a></footer>
-</main>`;
+</main><dialog id="benchPreview" aria-labelledby="viewTitle"></dialog>`;
 const tips = {
   cut: "A · Measure the pipe end to end, including both striped portions hidden by the hubs.",
   gap: "B · Measure along the connector between the two facing hub lips.",
@@ -226,6 +226,8 @@ function update() {
   } catch (e) {
     id("result").textContent = (e as Error).message;
   } finally {
+    field("see3").disabled = !ready;
+    id("problem3").hidden = true;
     panel.display(source, ready);
   }
 }
@@ -304,3 +306,23 @@ show(
 
 if (new URLSearchParams(location.search).get("case") === "compare")
   id("tryChange").click();
+
+id("see3").onclick = async () => {
+  if (!ready) return;
+  const record = ready;
+  field("see3").disabled = true;
+  id("problem3").hidden = true;
+  try {
+    const { previewBench } = await import("./bench-preview");
+    if (ready === record) previewBench(compareBench(record));
+  } catch (error) {
+    if (record !== ready) return;
+    id("problem3").hidden = false;
+    const msg = (error as Error).message;
+    id("problem3").textContent = /WebGL/i.test(msg)
+      ? "3D needs WebGL. The measurements and comparison are still available."
+      : msg;
+  } finally {
+    field("see3").disabled = !ready;
+  }
+};

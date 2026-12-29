@@ -33,6 +33,16 @@ Run `npm run --silent reach -- examples/bench.json` or substitute the exported f
 
 For a counterexample, leave A and the uncertainty alone, change B to 3¼″, C to 5½″ and D to 10″. One gap explains the geometry but requires too much combined insertion for the manufacturer’s dry-fit reference. The worksheet flags the difference. Both sets of readings are synthetic.
 
+### Compare in 3D
+
+From the [bench worksheet](/?demo=bench), select **Compare in 3D**. Drag to orbit or choose **Front** or **Iso**. The orange ring marks the independently entered open face. Switch between **Using gap** and **Full depth** to change which model is solid. The violet elbow shows the alternate prediction. Neither model moves the first elbow or changes the physical cut. The worksheet and exports also work without WebGL.
+
+![How much of the outlet discrepancy comes from seating?](reach/bench-preview.png)
+
+The 45° example holds the 4½″ cut. Its simulated dry gap is 3⅝″. The same cut at both nominal stops leaves 3″ visible. The second elbow therefore moves ⅝″ along the connector, reducing offset and advance by 0.44194″ each. The dry reading lies 0.00673″ from the model using the visible gap and 0.63173″ from the fully seated prediction. These distances compare center points. They are not installation tolerances.
+
+The CLI `faces` object uses the lab frame. In front view C increases rightward and D downward, so the reading is [C, 0, −D]. `toFull` is the full-depth prediction minus the visible-gap prediction. A negative nominal gap leaves `full` and `toFull` null. The preview is limited to the lab’s 12″ gap range and a 36″ radius around the inlet. Numeric checks stay available outside that view. The drawing shows the outside of the pipe, without guessing how much is hidden at each end. No preview is saved to a lab job.
+
 ### Compare two setups
 
 [Try the paired example](/?demo=bench&case=compare) or run `npm run --silent reach -- examples/bench-change.json`. Both examples are simulations. Use two different dry connector lengths with the same elbows in the same order, or records already taken before and after final assembly. Keep the open axes parallel, recheck the face planes and keep the measuring direction the same.

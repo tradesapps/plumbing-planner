@@ -711,3 +711,177 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+#see3 {
+  width: 100%;
+  color: var(--teal);
+  margin-top: 10px;
+}
+#problem3 {
+  color: #a73a0d;
+}
+#benchPreview {
+  width: min(970px, 96vw);
+  max-height: 94dvh;
+  border: 0;
+  padding: 0;
+  border-radius: 15px;
+  color: inherit;
+  box-shadow: 0 16px 42px #17324644;
+}
+#benchPreview::backdrop {
+  background: #10293d99;
+}
+.top3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+}
+.top3 h2 {
+  margin-top: 4px;
+}
+.pair3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+.benchStage {
+  position: relative;
+  background: #f0f6f8;
+  min-height: 412px;
+}
+#drawing3 {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+}
+#drawing3 canvas {
+  display: block;
+}
+#drawing3 .tag {
+  position: absolute;
+  pointer-events: none;
+  background: #263e52;
+  color: white;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  font: 600 10px/1.4 monospace;
+  padding: 2px 5px;
+}
+#drawing3 .out {
+  background: var(--teal);
+}
+#drawing3 .target {
+  display: none;
+}
+.tools3,
+.legend3 {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tools3 {
+  top: 12px;
+}
+.tools3 button {
+  padding: 6px 13px;
+  font-size: 13px;
+}
+.legend3 {
+  bottom: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.legend3 span {
+  color: #ae470d;
+  background: #fffaef;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.legend3 #other3 {
+  color: #6032af;
+  background: #f6efff;
+}
+.legend3 #other3:empty {
+  display: none;
+}
+.read3 {
+  padding: 22px;
+  min-width: 0;
+}
+.read3 .switch {
+  margin: 10px 0;
+}
+.read3 .switch button {
+  padding: 9px 6px;
+  flex: 1;
+}
+.read3 input {
+  width: 17px;
+  height: 17px;
+  margin: 0 5px 0 0;
+  vertical-align: middle;
+  accent-color: var(--teal);
+}
+.read3 dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 21px;
+  margin: 18px 0 8px;
+}
+.read3 b {
+  float: right;
+}
+.read3 p {
+  font-size: 13px;
+  margin-top: 7px;
+}
+#shift3 {
+  background: #edf8f6;
+  border-radius: 9px;
+  padding: 12px;
+  margin: 16px 0 10px;
+  font-size: 14px;
+}
+@media (max-width: 740px) {
+  .pair3 {
+    display: block;
+  }
+  .benchStage {
+    min-height: 0;
+    height: clamp(270px, 39dvh, 380px);
+  }
+  .read3,
+  .top3 {
+    padding: 12px 16px;
+  }
+  .read3 dl {
+    margin: 9px 0;
+  }
+  #shift3 {
+    margin: 10px 0 5px;
+  }
+  .read3 p {
+    margin-top: 4px;
+  }
+}
+@media print {
+  #see3,
+  #problem3,
+  #benchPreview {
+    display: none;
+  }
+}

@@ -85,7 +85,7 @@ export function pairGeometry(model: BenchRecord["model"]) {
     offset: (2 * faceLeg + gap) * sin,
     advance: 2 * faceLeg + (2 * faceLeg + gap) * cos,
   });
-  return { angle, faceLeg, sin, cos, predict };
+  return { angle, faceLeg, sin, cos, predict } as const;
 }
 export function compareBench(input: unknown) {
   const r = readBench(input);
@@ -139,7 +139,29 @@ export function compareBench(input: unknown) {
   function residual(p: typeof observedGap) {
     return { offset: r.offset - p.offset, advance: r.advance - p.advance };
   }
+  // Fixed inlet, parallel open ends. C is +X in the lab, D is −Z.
+  // Compare two face predictions for the SAME physical cut. No inference
+  // about which connector end moves in its socket is required.
+  const face = ({ offset, advance }: { offset: number; advance: number }) =>
+    [offset, 0, -advance] as const;
+  const dc = nominal && nominal.offset - observedGap.offset;
+  const dd = nominal && nominal.advance - observedGap.advance;
+  const displacement =
+    dc !== null && dd !== null
+      ? {
+          offset: dc,
+          advance: dd,
+          distance: Math.hypot(dc, dd),
+          xyz: face({ offset: dc, advance: dd }),
+        }
+      : null;
   return {
+    faces: {
+      measured: face(r),
+      usingGap: face(observedGap),
+      full: nominal && face(nominal),
+      toFull: displacement,
+    },
     record: r,
     angle,
     faceLeg,

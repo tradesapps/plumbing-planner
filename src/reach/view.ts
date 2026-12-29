@@ -478,7 +478,12 @@ export class View {
     sweep: Sweep | "auto",
     segment?: Segment,
     selected?: Part,
-    overlay?: { pose: Pose; active: number; whole?: boolean },
+    overlay?: {
+      pose: Pose;
+      active: number;
+      whole?: boolean;
+      lastOnly?: boolean;
+    },
     guide?: ReturnType<typeof clocking>,
     showTrialAxis = false,
     measure?: PipeDatums | FittingDatums,
@@ -591,9 +596,17 @@ export class View {
     if (overlay) {
       const other = new T.Group();
       const alt = assembly(other, overlay.pose, data.locks);
-      this.otherCenter = overlay.whole ? alt.first : alt.last;
+      this.otherCenter = overlay.lastOnly
+        ? alt.point
+        : overlay.whole
+          ? alt.first
+          : alt.last;
       this.root.add(other);
       for (const body of other.children) {
+        // Seating comparisons share the inlet and connector axis. Drawing
+        // those surfaces twice produces stripes and suggests they moved.
+        if (overlay.lastOnly && body.userData.part !== "last")
+          body.visible = false;
         if (
           !overlay.whole &&
           (body.userData.part === "trap" || body.userData.part === "lead")
@@ -609,8 +622,11 @@ export class View {
       line(
         this.root,
         [
-          ...(overlay.whole ? [alt.start] : []),
-          alt.first,
+          ...(overlay.lastOnly
+            ? [alt.face2]
+            : overlay.whole
+              ? [alt.start, alt.first]
+              : [alt.first]),
           alt.last,
           alt.point,
           along(alt.point, alt.axis, 1.7),
