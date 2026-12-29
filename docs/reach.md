@@ -1281,3 +1281,9 @@ Open `/?demo=cone` or **Examples → Finish a pinned connector**. The orange con
 3. Choose **Pin second elbow** and **Accept end**. Reach shrinks to a line. Pin the outlet pipe too and one point remains. Change Max cut to 3″ to see the stock conflict. Only accepted states persist on reload. **Export accepted JSON** leaves the lab save alone.
 
 ![Pinned connector with outlet reach](reach/outlet-cone.png)
+
+## All final rolls within a tip allowance
+
+Run `npm run reach -- examples/cone-window.json`. For the pinned connector, a ⅛″ radius around (22, 2, −4) allows a final roll of 25.883879° to 27.251120°. At 27°, the physical cut interval is 4.895056″ to 4.978427″. The example tests 4 15/16″. Omit `turn` and `cut` for intervals alone. With only `turn`, the report selects the nearest cut at that turn. Optionally set both `axis` (a nonzero outgoing vector) and `degrees` (0 to 180). Using `"point": "saved"` reads only the stored position. Dial intervals include endpoints and split at ±180°. The two dial readings there describe one physical orientation.
+
+For a radius R around displacement **q**, the allowed projected length at distance L from the bend center is at least (L² + |**q**|² − R²)/(2L). Its minimum occurs at √max(0, |**q**|² − R²) clamped to the stock bounds in center-to-end units. Any angle that works at some length also works at this length, returned as `commonCut` after deducting the bend takeoff. This establishes angle coverage. It does not narrow every solution to one cut. Intersect the circle at that length with the ball, then intersect with the allowed direction, fall and locks. At a selected angle, intersect its ray with the ball to recover the actual cut interval. The code checks both limits and the chosen point by forward placement. Tests separately walk the socket stops with global rotations.

@@ -23,7 +23,7 @@ export function intersect(x: Span[], y: Span[]): Span[] {
 }
 
 // A circle can terminate exactly on the wrap. Keep both dial readings.
-function seam(spans: Span[]): Span[] {
+export function seam(spans: Span[]): Span[] {
   const left = spans.some(([a]) => a === -180),
     right = spans.some(([, b]) => b === 180);
   if (left && !right) return [...spans, [180, 180]];

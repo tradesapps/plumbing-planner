@@ -1,0 +1,31 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": {
+        "trap": 0,
+        "lead": 1,
+        "tail": 2,
+        "angle": 45,
+        "roll": 0,
+        "turn": 0,
+        "gap": 3
+      }
+    },
+    {
+      "type": "lock",
+      "part": "pipe",
+      "state": "pin"
+    },
+    {
+      "type": "coneWindows",
+      "point": [22, 2, -4],
+      "minCut": 2,
+      "maxCut": 10,
+      "minimumFall": 0.25,
+      "tolerance": 0.125,
+      "turn": 27,
+      "cut": 4.9375
+    }
+  ]
+}
