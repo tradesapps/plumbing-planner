@@ -783,3 +783,18 @@ Run `npm run reach -- examples/cut-window.json`, or follow [the shorter-piece co
 At 18.25° with the second roll fixed at −40.68258879992144°, the range shrinks to 4.218283″–4.219365″ with no 1/16″ mark. These intervals hold for one selected roll and the given error bounds. They cannot be freely combined with a roll range computed at another cut.
 
 The peak lateral miss is perpendicular to the connector axis. Its square varies as a constant plus a sinusoid of the second turn. Evaluate both ends of the allowed error arc and any interior maximum. Check direction the same way using the squared chord between unit axes, and check both falls. The square root of the remaining squared position allowance gives the acceptable axial error. Subtract the saw allowance and intersect with the stock limits, also reduced at both ends. The displayed endpoints are rounded floating-point results. Using a boundary on actual parts calls for independent measurement.
+
+## Finish from a fixed first elbow
+
+The main lab at **/** uses your own remembered outlet. Open **Finish from a fixed first elbow** below **Remember end**. Both supported 2″ ABS bend pairs work with or without the trap. The accepted assembly remains solid. The blue preview is a proposed change.
+
+![Comparing a new connector cut to the accepted assembly](reach/lab-connector.png)
+
+To repeat the 18° trial in an empty job, add the trap and set first roll to 0° and second roll to −15°. Keep the 3″ gap. Choose **Remember end**, change the first roll to 18° and **Pin** the first elbow. Use **Installed** only to record a part that is already glued.
+
+1. Enter 4.5″ maximum stock, ±0.03125″ saw error, ±0.5° roll error, 0.25 in/ft minimum fall, 1.2″ end miss and 20° axis error. These last two limits are deliberately loose for the example.
+2. Choose **Compare connector cuts**. The measured pipe takes priority when usable. It has no saw error. Changing stock affects only the alternative cut, which reserves error at both ends. The link and tail stay as measured.
+3. In this example the existing length misses. The proposed cut is about 4.2251584″ including both insertions. Adjust the second roll to −39° and compare the extreme cuts. Each row gives upper bounds on point and direction error over the full requested roll error.
+4. Discard to keep the assembly unchanged. Apply a new cut and **Save**, or pin it to keep the new connector and its upstream parts fixed. Pinning saves automatically. A held connector leaves only the free second roll available.
+
+Changes to the job, remembered outlet or comparison limits clear the proposal. Saved jobs keep geometry, locks and the remembered outlet. Re-enter comparison allowances for a new session. This check covers the connector and the exit direction. It excludes fitting curves, trap pitch, conflicts with other objects, and installation or code approval.

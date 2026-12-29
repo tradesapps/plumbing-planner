@@ -1,6 +1,8 @@
 # Reach · Lane 4 experiment
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [See both paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together) without touching the regular job.
+**Finish your own assembly** at **/**. [Compare the current connector with a new cut and pin the result](docs/reach.md#finish-from-a-fixed-first-elbow) after remembering an end and fixing the first elbow.
+
 
 **Explore 75 pairs of tape marks** at **/?demo=grid**. [Try the widest allowance, pin one elbow and choose a second turn](docs/reach.md#exploring-the-tape-grid).
 

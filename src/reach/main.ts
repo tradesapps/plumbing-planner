@@ -1,3 +1,4 @@
+import { connectorPanel, connectConnector } from "./connector-panel";
 import { recoverDemo } from "./recover-demo";
 import { fallDemo } from "./fall-demo";
 import { fallPanel, connectFall } from "./fall-panel";
@@ -153,6 +154,7 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
+    ${!demo ? connectorPanel : ""}
     <details id="alignment" hidden><summary>Fit a cut to a fixed pipe end</summary>
       <small>Match a fixed point and outgoing direction. Enter the unrounded axis. The first option holds both lengths.</small>
       <div class="fields">${fields.map((s, i) => `<label>${s}<input id="align${i}" type="number" step="any"></label>`).join("")}</div>
@@ -349,6 +351,22 @@ if (showFallDemo) {
   $("fallBand").after($("fall"));
   $("fallRows").before($("fallTurn"));
 }
+const labConnector = demo
+  ? undefined
+  : connectConnector(
+      () => session,
+      paint,
+      (next, pin) => {
+        previous = session.pose;
+        changed(next);
+        say(
+          pin
+            ? "Connector pinned. Second elbow stays adjustable."
+            : "Applied connector trial. Save to keep this assembly.",
+        );
+        if (pin) save();
+      },
+    );
 let fallActive = false;
 const fallTrial = connectFall(
   () => session,
@@ -972,7 +990,10 @@ function paint() {
       );
     }
   }
-  const shortTrial = fallChoice ?? wrapChoice?.pose;
+  const connectorChoice = labConnector?.(
+    aiming || !!comparing || !!study || !!fallChoice || !!wrapChoice,
+  );
+  const shortTrial = connectorChoice ?? fallChoice ?? wrapChoice?.pose;
   const guide = guidePanel.open
     ? drawClock(
         { ...session, pose: p },
@@ -987,7 +1008,7 @@ function paint() {
   const caption = view.show(
     { ...session, pose: p },
     wrapChoice?.target ??
-      (aiming || (fallChoice && input("fallSaved").checked)
+      (aiming || connectorChoice || (fallChoice && input("fallSaved").checked)
         ? savedEnd
         : (comparing ?? goal)),
     shortTrial
@@ -1017,31 +1038,33 @@ function paint() {
   sweep.hidden ||= aiming || !!comparing || !!shortTrial;
   $("mapInfo").textContent = view.picking
     ? "Click a part · Drag to orbit"
-    : fallChoice
-      ? "Blue · roll and fall"
-      : wrapChoice
-        ? "Blue · wrap marks"
-        : aiming
-          ? aimed
-            ? cutMode
-              ? "Blue · cuts and rolls"
-              : jointMap
-                ? "Blue · two-roll trial"
-                : "Blue · one-joint trial"
-            : "Remembered end"
-          : overlay
-            ? "Solid " + activePair + " · Violet " + (3 - activePair)
-            : turns
-              ? "Trap heading · fixed landing point"
-              : study
-                ? "start" in study
-                  ? "Violet · reachable from A toward B"
-                  : "First roll · fixed landing point"
-                : comparing
-                  ? "Orange ring · fixed pipe end"
-                  : sweep.hidden
-                    ? "Drag to orbit · Scroll to zoom"
-                    : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+    : connectorChoice
+      ? "Blue · connector trial"
+      : fallChoice
+        ? "Blue · roll and fall"
+        : wrapChoice
+          ? "Blue · wrap marks"
+          : aiming
+            ? aimed
+              ? cutMode
+                ? "Blue · cuts and rolls"
+                : jointMap
+                  ? "Blue · two-roll trial"
+                  : "Blue · one-joint trial"
+              : "Remembered end"
+            : overlay
+              ? "Solid " + activePair + " · Violet " + (3 - activePair)
+              : turns
+                ? "Trap heading · fixed landing point"
+                : study
+                  ? "start" in study
+                    ? "Violet · reachable from A toward B"
+                    : "First roll · fixed landing point"
+                  : comparing
+                    ? "Orange ring · fixed pipe end"
+                    : sweep.hidden
+                      ? "Drag to orbit · Scroll to zoom"
+                      : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
