@@ -1,3 +1,4 @@
+import { sampleRolls, type fallScan } from "./fall-scan";
 import { fallRow } from "./fall-map";
 import type { Session } from "./session";
 import type { Span } from "./segment";
@@ -13,6 +14,7 @@ export const chartPanel = `<div id="fallChart" hidden>
   <circle id="gradeDot" r="6" stroke="white" stroke-width="2" fill="#18499b"/>
 </svg>
 <small id="fallResolution"></small>
+<div id="fallHits" hidden><label for="fallHit">Sampled matches</label><select id="fallHit"></select></div>
 <div class="row"><label for="fallFirst">First roll (°)</label><input type="number" id="fallFirst" step="any"></div>
 </div>`;
 const y = (t: number) => 92 - (t * 82) / 180;
@@ -21,20 +23,38 @@ export function gradeChart(
   s: Session,
   minimum: number,
   [lo, hi]: Span,
-  pick: (roll: number, turn: number) => void,
+  pick: (roll: number, turn?: number) => void,
+  scan?: ReturnType<typeof fallScan>,
 ) {
   const el = (id: string) => document.getElementById(id)!;
   const plot = el("gradePlot");
   const single = lo === hi;
-  const steps = single ? 0 : 180;
+
   const paths: string[] = [];
   const x = (roll: number) =>
     single ? 190 : 37 + ((roll - lo) / (hi - lo)) * 306;
-  for (let j = 0; j <= steps; j++) {
-    const roll = j === 0 ? lo : j === steps ? hi : lo + ((hi - lo) * j) / steps;
-    for (const [a, b] of fallRow(s, minimum, roll).intervals)
+  const rows =
+    scan?.rows ??
+    sampleRolls([lo, hi]).map((roll) => ({
+      roll,
+      intervals: fallRow(s, minimum, roll).intervals,
+    }));
+  for (const { roll, intervals } of rows)
+    for (const [a, b] of intervals)
       paths.push("M" + x(roll) + " " + y(a) + "V" + y(b));
-  }
+  const hits = el("fallHit") as HTMLSelectElement;
+  el("fallHits").hidden = !scan || !rows.length || single;
+  hits.replaceChildren(
+    new Option("Choose a tested roll…", ""),
+    ...rows.map(
+      ({ roll }, i) =>
+        new Option(i + 1 + " · " + Number(roll.toFixed(6)) + "°", String(roll)),
+    ),
+  );
+  hits.onchange = () => {
+    if (hits.value !== "") pick(Number(hits.value));
+  };
+  el("gradeBands").setAttribute("stroke-width", scan ? "4" : "2");
   el("gradeBands").setAttribute("d", paths.join(""));
   el("gradeLo").textContent = single ? "" : Number(lo.toFixed(3)) + "°";
   el("gradeHi").textContent = single ? "" : Number(hi.toFixed(3)) + "°";
@@ -43,6 +63,17 @@ export function gradeChart(
       ? "One fixed first roll."
       : "181 first rolls drawn. Each selection is solved again.") +
     " Second roll increases upward. Tap to try the nearest allowed second turn.";
+  if (scan)
+    el("fallResolution").textContent =
+      scan.rows.length +
+      " of " +
+      scan.tested +
+      " first rolls match. " +
+      (scan.unsampled
+        ? "Grid spacing " +
+          Number(scan.spacing.toFixed(6)) +
+          "°. Angles between samples remain open. Enter any first roll below."
+        : "First roll fixed.");
   plot.onclick = (e) => {
     const box = plot.getBoundingClientRect();
     const u = Math.max(
@@ -50,10 +81,25 @@ export function gradeChart(
       Math.min(1, (((e.clientX - box.left) / box.width) * 360 - 37) / 306),
     );
     const v = ((92 - ((e.clientY - box.top) / box.height) * 208) * 180) / 82;
-    pick(u === 1 ? hi : lo + u * (hi - lo), Math.max(-180, Math.min(180, v)));
+    const exact = u === 1 ? hi : lo + u * (hi - lo);
+    const best = scan?.rows.reduce<number | undefined>(
+      (hit, r) =>
+        hit === undefined || Math.abs(exact - r.roll) < Math.abs(exact - hit)
+          ? r.roll
+          : hit,
+      undefined,
+    );
+    pick(
+      best !== undefined && Math.abs(best - exact) <= scan!.spacing * 3
+        ? best
+        : exact,
+      Math.max(-180, Math.min(180, v)),
+    );
   };
   return (roll?: number, turn?: number) => {
     const dot = el("gradeDot");
+    if (scan)
+      hits.selectedIndex = rows.findIndex((row) => row.roll === roll) + 1;
     dot.style.display = roll === undefined ? "none" : "";
     if (roll !== undefined && turn !== undefined) {
       dot.setAttribute("cx", String(x(roll)));

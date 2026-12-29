@@ -568,3 +568,13 @@ In the regular lab choose two 45° bends, add a trap, set both rolls to 0°, lea
 The level outlet at zero hits the target exactly and fails the requested fall. Position alone permits ±18.081262°. The minimum fall requires at least 16.596029° of second roll in either direction. A 17.1° trial gives 0.26531 in/ft, 0.47307″ and 12.06900° of miss. Tighten the position limit to 0.4″. Now the maximum turn is 14.443273°, so the two requirements no longer overlap. These conclusions apply at the fixed first roll and current cuts.
 
 Run `npm run reach -- examples/fall-aim.json` to compare the geometry and combined intervals. Add `"turn": 17.1` to apply a checked choice. Position, direction and both fall checks run again on application. The horizontal trap link remains outside the filter.
+
+## Sampling both rolls against the remembered end
+
+In the regular lab, add a trap, set the heading to 65°, first roll 23.456° and second roll −115.5°, with a 3″ exposed connector and no outlet pipe. **Remember end**, then change the first roll to 10.15° and second to zero. Choose **Straight pipe grades → Also match remembered end**. Use 0.25 in/ft, a 0.4″ maximum miss and 5° angle limit. **Find roll intervals** keeps the first roll fixed and finds no match. **Map both** tests 182 first rolls, eight of which admit a second turn. Choose a sampled match or enter a first roll directly. The map recomputes the continuous second intervals at that value.
+
+![A second sampled fit with the original target in orange](reach/fall-scan.png)
+
+For a harder example set both miss limits to zero. No first-roll sample matches. Enter **23.456** anyway. The reachable turn is −115.5° and both errors are zero to the displayed precision. **Apply & pin first elbow** keeps that first setting, leaving a single row. The trap and cuts stay fixed during the search.
+
+Run `npm run reach -- examples/fall-scan.json` for the empty scan and the exact probe. The scan includes both endpoints, 179 interior samples and the accepted first roll when eligible and distinct. It leaves angles between samples open. A fixed first roll needs just one row. Change the limits to 0.4 and 5, and replace `"roll": 23.456` with `"rank": 2` to query the second sampled match. Each reported example gives its replayed outlet errors. Supply `turn` with either selection to apply it.

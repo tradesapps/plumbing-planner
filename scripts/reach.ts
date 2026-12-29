@@ -1,3 +1,4 @@
+import { fallScan, matchedPair, matchedProbe } from "../src/reach/fall-scan";
 import { fallAim, tryFallAim } from "../src/reach/fall-aim";
 import { fallMap, fallPair, fallRow } from "../src/reach/fall-map";
 import { fallTurns, tryFall } from "../src/reach/fall-turn";
@@ -127,12 +128,41 @@ function run(path: string) {
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
     }
-    if (cmd.type === "fallAim") {
+    if (cmd.type === "fallAim" || cmd.type === "fallScan") {
       const minimum = cmd.minimum === undefined ? 0.25 : cmd.minimum;
       const limits = {
         position: cmd.position === undefined ? 1 / 16 : cmd.position,
         direction: cmd.direction === undefined ? 1 : cmd.direction,
       };
+      if (cmd.type === "fallScan") {
+        const scan = fallScan(state, minimum, limits);
+        if (cmd.rank !== undefined && cmd.roll !== undefined)
+          throw Error("Choose rank or an exact roll.");
+        if (
+          cmd.rank !== undefined &&
+          (!Number.isInteger(cmd.rank) || !scan.rows[cmd.rank - 1])
+        )
+          throw Error("Choose a sampled match starting at 1.");
+        const roll =
+          cmd.rank === undefined ? cmd.roll : scan.rows[cmd.rank - 1].roll;
+        if (cmd.turn === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Supply a second turn first.");
+          return {
+            ...scan,
+            probe:
+              roll === undefined
+                ? undefined
+                : matchedProbe(state, minimum, limits, roll),
+          };
+        }
+        state = adopt(
+          state,
+          matchedPair(state, minimum, limits, roll, cmd.turn).pose,
+          cmd.pin,
+        );
+        continue;
+      }
       if (cmd.turn === undefined) {
         if (cmd !== doc.commands.at(-1))
           throw Error("Choose a second turn first.");

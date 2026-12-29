@@ -1,3 +1,4 @@
+import { fallScan, matchedPair, matchedRow } from "./fall-scan";
 import { fallAim, tryFallAim } from "./fall-aim";
 import { fixedBy } from "./model";
 import { chartPanel, gradeChart } from "./fall-chart";
@@ -89,10 +90,12 @@ export function connectFall(
     const [a, b] = report.intervals[span.selectedIndex];
     const turn = field.valueAsNumber;
     try {
-      if (!Number.isFinite(turn) || turn < a || turn > b)
+      if (!Number.isFinite(turn) || turn < a - 1e-10 || turn > b + 1e-10)
         throw Error("Enter an angle inside the selected interval.");
       const matched = saved.checked
-        ? tryFallAim(source, report.minimum, limits(), turn)
+        ? result.roll === undefined
+          ? tryFallAim(source, report.minimum, limits(), turn)
+          : matchedPair(source, report.minimum, limits(), result.roll, turn)
         : undefined;
       const r =
         matched ??
@@ -138,7 +141,9 @@ export function connectFall(
     try {
       const minimum = rate.valueAsNumber;
       const aimed = saved.checked
-        ? fallAim(source, minimum, limits())
+        ? roll === undefined
+          ? fallAim(source, minimum, limits())
+          : matchedRow(source, minimum, limits(), roll)
         : undefined;
       const report =
         aimed ??
@@ -170,7 +175,9 @@ export function connectFall(
                 (exitOK ? " · meets limit" : " · misses limit")
               : !intervals.length
                 ? "No second roll meets this limit."
-                : number(totalDegrees) + "° available across the full turn.");
+                : totalDegrees === 0
+                  ? "Single matching turn."
+                  : number(totalDegrees) + "° available across the full turn.");
       if (held && intervals.length) chart?.(source.pose.roll, source.pose.turn);
       if (!held && intervals.length) {
         span.replaceChildren(
@@ -217,12 +224,15 @@ export function connectFall(
             : "No connector roll meets this limit.",
         );
       const [lo, hi] = range;
-      const pick = (roll: number, turn: number) => {
+      const pick = (roll: number, turn?: number) => {
         first.value = String(roll);
         row(source, roll, turn);
       };
       chartSource = source;
-      chart = gradeChart(source, minimum, range, pick);
+      const scan = saved.checked
+        ? fallScan(source, minimum, limits())
+        : undefined;
+      chart = gradeChart(source, minimum, range, pick, scan);
       el("fallChart").hidden = false;
       first.disabled = lo === hi;
       el("fallBounds").textContent =
@@ -233,12 +243,16 @@ export function connectFall(
             (firstHeld ? " held by " + firstHeld : " only")
           : "First roll " + number(lo) + "° to " + number(hi) + "°";
       first.oninput = () => row(source, first.valueAsNumber);
+      const hit =
+        scan?.rows.find((r) => r.roll === source.pose.roll) ?? scan?.rows[0];
       first.value = String(
-        source.pose.roll >= lo && source.pose.roll <= hi
-          ? source.pose.roll
-          : lo === hi
-            ? lo
-            : 0,
+        hit
+          ? hit.roll
+          : source.pose.roll >= lo && source.pose.roll <= hi
+            ? source.pose.roll
+            : lo === hi
+              ? lo
+              : 0,
       );
       row(
         source,
@@ -282,7 +296,7 @@ export function connectFall(
     }
   };
   panel.ontoggle = () => {
-    if (!panel.open && result) {
+    if (!panel.open && (result || chartSource)) {
       clear();
       repaint();
     }
@@ -292,12 +306,12 @@ export function connectFall(
     el("fallMatch").hidden = !current().outlet;
     el("fallLimits").hidden = !saved.checked;
     find.disabled = blocked;
-    map.disabled = blocked || saved.checked;
+    map.disabled = blocked;
     if (chartSource && chartSource !== current()) clear();
     el("fallHint").textContent = blocked
       ? "Finish the active trial to use the accepted assembly."
       : saved.checked
-        ? "Matching the remembered end with first roll, trap and all cuts fixed."
+        ? "Intervals hold the first roll. Map both to look for a match at other rolls. Trap and cuts stay fixed."
         : "Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.";
     if (blocked) clear();
     return trial();

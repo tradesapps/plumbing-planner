@@ -1545,3 +1545,10 @@ select {
 #fallBand + #fall #fallTurn {
   margin: 7px 0;
 }
+#fallHit {
+  width: 100%;
+  margin: 4px 0;
+}
+#fallHits {
+  margin: 6px 0;
+}
