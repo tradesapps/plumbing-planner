@@ -1,8 +1,13 @@
 import { LINK, parts, initial, conflict, MAX_GAP } from "./model";
 import type { Pose, Part, Locks, State, Target } from "./model";
-import { solve } from "./solve";
+import { solve, targetFrom } from "./solve";
 
-export type Session = { version: 4; pose: Pose; locks: Locks };
+export type Session = {
+  version: 4;
+  pose: Pose;
+  locks: Locks;
+  outlet?: number[];
+};
 export function fresh(): Session {
   return {
     version: 4,
@@ -23,6 +28,29 @@ export type Command =
   | { type: "correct"; part: Part }
   | { type: "solve"; target: Target };
 export const KEY = "dwv.reach.v1";
+function checkedEnd(xs: unknown): number[] {
+  if (
+    !Array.isArray(xs) ||
+    xs.length !== 6 ||
+    !xs.every(Number.isFinite) ||
+    Math.hypot(...xs.slice(3)) < 1e-9 ||
+    !Number.isFinite(targetFrom(xs).axis.length())
+  )
+    throw Error("Expected an outlet point and a nonzero axis.");
+  return [...xs];
+}
+export function remember(s: Session, t: Target): Session {
+  return { ...s, outlet: checkedEnd([...t.point, ...t.axis]) };
+}
+export function recall(s: Session): Target {
+  if (!s.outlet) throw Error("No remembered outlet.");
+  return targetFrom(checkedEnd(s.outlet));
+}
+export function forget(s: Session): Session {
+  const next = { ...s };
+  delete next.outlet;
+  return next;
+}
 export function read(raw: string): Session {
   const obj = JSON.parse(raw);
   const p = obj?.pose;
@@ -84,6 +112,7 @@ export function read(raw: string): Session {
       tail: p.tail,
     },
     locks: { ...obj.locks },
+    ...("outlet" in obj ? { outlet: checkedEnd(obj.outlet) } : {}),
   };
 }
 export function apply(session: Session, cmd: Command): Session {

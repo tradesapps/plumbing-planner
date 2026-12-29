@@ -8,7 +8,17 @@ import {
   type Pose,
   type Target,
 } from "./model";
-import { KEY, apply, fresh, read, restore, type Session } from "./session";
+import {
+  KEY,
+  apply,
+  remember,
+  recall,
+  forget,
+  fresh,
+  read,
+  restore,
+  type Session,
+} from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
 import { improve, atHeading, type Improved } from "./improve";
@@ -69,6 +79,8 @@ $("app").innerHTML = `
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
     <button class="plain" id="narrow">Try a fit missed by ¼° steps ↗</button>
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
+    <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
+    <small id="bookmark" role="status"></small>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
       ${headingPanel}
@@ -144,6 +156,16 @@ function paint() {
   const p = preview?.pose ?? session.pose,
     l = session.locks,
     m = build(p);
+  const savedEnd = session.outlet ? recall(session) : undefined;
+  button("recall").hidden = button("forget").hidden = !savedEnd;
+  button("remember").disabled = invalid && !comparing;
+  button("remember").textContent =
+    (savedEnd ? "Replace" : "Remember") +
+    (comparing || goal ? " target" : " current end");
+  $("bookmark").textContent = savedEnd
+    ? "Remembered · " + xyz(savedEnd.point) + " in"
+    : "";
+  $("bookmark").title = savedEnd ? "Axis " + xyz(savedEnd.axis) : "";
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
@@ -362,6 +384,21 @@ on("reset", () => {
   if (!fixedBy(l, "tail")) change.tail = null;
   place(change);
   view.preset();
+});
+on("remember", () => {
+  try {
+    session = remember(session, comparing ?? goal ?? targetAt(session.pose));
+    paint();
+    save();
+  } catch (e) {
+    say((e as Error).message, true);
+  }
+});
+on("recall", () => showOptions(recall(session)));
+on("forget", () => {
+  session = forget(session);
+  paint();
+  save();
 });
 on("here", () => setTarget(targetAt(session.pose)));
 on("longer", () => {

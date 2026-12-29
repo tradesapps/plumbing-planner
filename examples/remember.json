@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"type":"place","change":{"trap":0}},
+    {"type":"remember","target":[25.49432268303061,5.526366348432658,-0.571947296724256,0.8535533905932738,0.5062360065955823,0.12317351595567788]},
+    {"type":"place","change":{"trap":12}},
+    {"type":"improve","step":0.25,"target":"saved","rank":1}
+  ]
+}

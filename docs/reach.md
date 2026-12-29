@@ -147,3 +147,13 @@ For displacement P from the trap center at outlet height, trap heading unit vect
 ![Improving the shortest exposed length](reach/improved.png)
 
 Run `npm run --silent reach -- examples/improve.json`. Add `"rank": 1` to the improve command to apply the top result. The local search samples each numerical interior and halves its step around the best trial with a shared 2,048-evaluation cap. It keeps any better prior result. Unresolved spans remain open. The best tested minimum describes the model only. It gives no guarantee of a global optimum, collision clearance or a practical field cut.
+
+## Remembering the same outlet
+
+**Add trap → Try rolled → Remember target → Cancel**. Change the trap to 90°, pin it, reload and press **Compare saved**. Both bend pairs miss with that heading locked. Cancel keeps the accepted assembly. Unpin the trap and choose **Compare saved → Explore trap rotation** to find other headings. The remembered end holds the full world coordinates and axis independently of any pipe locks.
+
+![Comparing the remembered end with an installed trap](reach/remember.png)
+
+With no active target, **Remember current end** captures the accepted outlet. **Replace** and **Clear** update that single bookmark. Bookmark changes automatically save the accepted pose and locks locally. A preview stays a preview until applied. **Export** and **Open** carry the same optional bookmark in version 4 files.
+
+Run `npm run --silent reach -- examples/remember.json` to remember a target, change the trap angle and recover a fit. Omit the target on a `remember` command to store the current end. Use `"target":"saved"` with solve or comparison commands and `{"type":"forget"}` to remove the bookmark.

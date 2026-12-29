@@ -1,7 +1,14 @@
 // Pure command replay on an isolated session. No storage or UI dependency.
 import { readFileSync } from "node:fs";
-import { fresh, read, apply } from "../src/reach/session";
-import { targetFrom } from "../src/reach/solve";
+import {
+  fresh,
+  read,
+  apply,
+  remember,
+  recall,
+  forget,
+} from "../src/reach/session";
+import { targetFrom, targetAt } from "../src/reach/solve";
 import { compare, slide } from "../src/reach/compare";
 import { fitEnds } from "../src/reach/ends";
 import { improve } from "../src/reach/improve";
@@ -14,6 +21,14 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "forget") {
+      state = forget(state);
+      continue;
+    }
+    if (cmd.type === "remember" && cmd.target === undefined) {
+      state = remember(state, targetAt(state.pose));
+      continue;
+    }
     if (cmd.type === "place" && cmd.change && typeof cmd.change === "object") {
       if (Object.keys(cmd.change).some((k) => !Object.hasOwn(state.pose, k)))
         throw Error("Unknown placement field");
@@ -26,17 +41,24 @@ function run(path: string) {
       state = apply(state, cmd);
     } else if (
       (cmd.type === "solve" ||
+        cmd.type === "remember" ||
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
         cmd.type === "compare" ||
         cmd.type === "slide" ||
         cmd.type === "ends") &&
-      Array.isArray(cmd.target) &&
-      cmd.target.length === 6 &&
-      cmd.target.every(Number.isFinite)
+      (cmd.target === "saved" ||
+        (Array.isArray(cmd.target) &&
+          cmd.target.length === 6 &&
+          cmd.target.every(Number.isFinite)))
     ) {
-      const target = targetFrom(cmd.target);
+      const target =
+        cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "remember") {
+        state = remember(state, target);
+        continue;
+      }
       if (
         cmd.type === "headings" ||
         cmd.type === "refine" ||
@@ -92,7 +114,7 @@ function run(path: string) {
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(
-        "Replay accepts placement, pin, compare, slide, ends, headings, refine, improve and solve commands only",
+        "Replay accepts placement, pin, remember, forget, compare, slide, ends, headings, refine, improve and solve commands only",
       );
   }
   return state;
