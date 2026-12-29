@@ -1694,3 +1694,11 @@ Under **Move B after pinning** try **Miss**, then **Best cut**. A stays solid. P
 These overlays do not enter the accepted job or the steps download. The shifted query records the failed request. Try **Reuse** or enter another offset to clear the diagnostic and check a new placement.
 
 ![Closest outlet shown only as a comparison](reach/closest-b.png)
+
+### Move just one coordinate
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/correct-axis.json`. First accept A. Then `correctAxis` starts from B shifted +0.25″ in X. Change `axisIndex` to 0, 1 or 2 for X, Y or Z respectively. Each trial changes only that coordinate. With a new outlet allowed, the sample finds signed corrections near −0.137634″, +0.020525″ and +0.016128″ respectively. With `reuse: true` no one-axis change within ±0.25″ works here. Other moves remain untested.
+
+The result gives a witnessed distance, a lower bound and the gap in inches. Every fixed setting's worst tip error changes by at most the translation length. The same bound holds after choosing the best setting because the axis, fall, stock and error constraints stay fixed. Each trial excludes the neighborhood inside its excess miss minus a 2e−9″ numerical guard. The search splits the closest remaining intervals until the gap is at most `resolution`, the trial budget runs out or the numerical floor is reached.
+
+**Bounded** means a fit within the requested distance gap. **Blocked** means a position change cannot fix a separate constraint. **Excluded** applies only inside this travel and reuse policy. **Budget exhausted** and **unresolved** may still include a usable proposal in `best.plan.replay`. Use the full precision coordinates for replay. Display digits describe a model, not achievable field precision.

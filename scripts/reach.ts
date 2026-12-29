@@ -1,3 +1,4 @@
+import {correctAxis} from "../src/reach/correct-axis"
 import {retarget} from "../src/reach/retarget"
 import {labPair} from "../src/reach/lab-pair"
 import {sharedAllowance} from "../src/reach/shared-allowance"
@@ -113,6 +114,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="correctAxis"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use correctAxis as the final command.")
+      return correctAxis(state,cmd,cmd.shift,cmd)
     }
     if(cmd.type==="retarget"){
       if(cmd!==doc.commands.at(-1))throw Error("Use retarget as the final command.")
