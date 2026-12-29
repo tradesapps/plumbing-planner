@@ -207,3 +207,21 @@
 .volume #swing button {
   font-size: 12px;
 }
+.volume #wireCaption:not(:empty) {
+  color: #006f68;
+  margin: 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  .volume .lower {
+    left: 6px;
+    right: 6px;
+    gap: 2px;
+  }
+  .volume .lower span,
+  .volume .lower label {
+    padding: 4px 3px;
+    gap: 2px;
+  }
+}

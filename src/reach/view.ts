@@ -1,3 +1,4 @@
+import type { OutletGuide } from "./outlet-guide";
 import type { clocking } from "./clocking";
 import * as T from "three";
 import { Vector3 as V } from "three";
@@ -152,6 +153,21 @@ export class View {
   private root = new T.Group();
   private labels: { el: HTMLElement; p: V }[] = [];
   private samples: Target[] = [];
+  private outlet?: OutletGuide;
+  private miss?: V;
+  showOutlet(
+    data: Session,
+    previous: Pose | undefined,
+    guide?: OutletGuide,
+    rejected?: number[],
+  ) {
+    const fit = this.outlet?.mode !== guide?.mode;
+    this.outlet = guide;
+    this.miss =
+      rejected && Math.hypot(...rejected) < 40 ? new V(...rejected) : undefined;
+    this.show(data, undefined, previous, false, "auto");
+    if (fit) this.preset("keep");
+  }
   private bodies: T.Object3D[] = [];
   picking = false;
   private data: Session | undefined;
@@ -274,6 +290,10 @@ export class View {
       m.point,
       ...this.samples.map((t) => t.point),
     ]);
+    if (this.outlet)
+      for (const path of this.outlet.curves)
+        for (const pt of path) box.expandByPoint(pt);
+    if (this.miss) box.expandByPoint(this.miss);
     if (this.otherCenter) box.expandByPoint(this.otherCenter);
     if (this.data.pose.trap !== null) box.expandByPoint(new V(0, 0, -4));
     if (this.pending && this.pending.point.distanceTo(m.point) < 36)
@@ -348,7 +368,9 @@ export class View {
     this.root.add(grid);
     tag(new V(), "IN", "in");
     tag(m.point, "OUT", "out");
-    const { rows, caption } = sample(data, sweep);
+    const { rows, caption } = this.outlet
+      ? { rows: [], caption: "" }
+      : sample(data, sweep);
     this.samples = map ? rows.flat() : [];
     if (this.samples.length) {
       const ps = this.samples.map((s) => s.point);
@@ -369,6 +391,36 @@ export class View {
           }),
         ),
       );
+    }
+    if (this.outlet) {
+      const circle = this.outlet.mode === "circle";
+      for (const path of this.outlet.curves) {
+        const wire = new T.Line(
+          new T.BufferGeometry().setFromPoints(path),
+          new T.LineBasicMaterial({
+            color: circle ? 0x6442bf : 0x007267,
+            transparent: true,
+            opacity: circle ? 1 : this.outlet.mode === "band" ? 0.67 : 0.45,
+            depthWrite: false,
+            depthTest: !circle,
+          }),
+        );
+        this.root.add(wire);
+      }
+    }
+    if (this.miss) {
+      const cross = new T.Mesh(
+        new T.OctahedronGeometry(0.37),
+        new T.MeshBasicMaterial({
+          color: 0xc24500,
+          transparent: true,
+          depthTest: false,
+        }),
+      );
+      cross.position.copy(this.miss);
+      this.root.add(cross);
+      line(this.root, [m.point, this.miss], ORANGE, true);
+      tag(this.miss, "MISS", "alt");
     }
     const arrow = new T.ArrowHelper(m.axis, m.point, 1.5, TEAL, 0.4, 0.25);
     // ArrowHelper shares global geometry. Give the disposable scene its own.
@@ -523,6 +575,7 @@ export class View {
       this.autofit &&
       [
         m.point,
+        ...(this.miss ? [this.miss] : []),
         ...(this.otherCenter ? [this.otherCenter] : []),
         ...this.samples.map((t) => t.point),
         ...(target && target.point.distanceTo(m.point) < 36

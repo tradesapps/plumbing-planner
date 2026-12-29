@@ -1043,3 +1043,9 @@ Choose **Pin trap** on a starting path to keep that heading and recover two alte
 1. Pin the trap. The bearing slider becomes a choice of bearings. Pick a radius and height inside the diagram. The explorer first previews the nearer side. The other button mirrors the point across the vertical plane through the trap heading. At tangency there is just one bearing. A typed XYZ stays exactly where you set it, even if you need to choose a different bearing to make it reachable.
 2. Pin the first elbow. With the pipe lengths fixed, the only adjustment left is rotation of the second elbow. Its outlet follows a circle perpendicular to the connector, centered one exit length times cos(angle) along that axis from the second center. Its radius is the exit length times sin(angle). For the two 45° elbows with no tail this is 1.591″.
 3. Tap the dial or enter a roll and press **Preview roll**. Zero is the parallel exit and positive angles run clockwise on this dial. The white ring marks the saved angle. **Apply** updates the assembly and keeps the prefix pinned. Release the first elbow to recover the bearing choices.
+
+### See the remaining movement in 3D
+
+Turn on **3D reach** in the explorer. With all rotations free, use **Top** to see the inner hole and **Front** to see the elevation limits. The initial outer radius is 18.6872″. Pin the trap and the guide changes to a spherical band, 8.983″ from the first elbow center. Every outlet on this band has the same distance to that center because the angle between the connector and exit is fixed. Pin the first elbow as well to see a single purple circle. The lines approximate each shape. The mathematical inverse and final assembly replay decide fits. An unreachable nearby XYZ displays a MISS marker and leaves the last accepted parts intact.
+
+![Reachable band with the trap held and both rolls free](reach/outlet-band.png)

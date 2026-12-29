@@ -7,6 +7,7 @@ import {
   remainingCircle,
 } from "./envelope";
 import { sectionView, turnDial } from "./volume-section";
+import { outletGuide } from "./outlet-guide";
 import { View } from "./view";
 import { suggest, reading } from "./cut-plot";
 import "./reach.css";
@@ -55,7 +56,7 @@ el("app").innerHTML = `<header>
 <div id="viewport" aria-label="Drag to orbit the assembly, scroll to zoom"></div>
 <div class="float top"><div><div class="kicker">2 IN · ABS · 706 X TRAP</div><h1 id="title"></h1></div>
 <div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
-<div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox" checked>Show accepted</label></div>
+<div class="float lower"><span id="legend"></span><label><input id="reachWire" type="checkbox">3D reach</label><label><input id="ghost" type="checkbox" checked>Show accepted</label></div>
 <div class="metrics">${["Heading", "First roll", "Second roll", "Pipe cut"].map((t, i) => "<div><small>" + t + '</small><strong id="vm' + i + '"></strong></div>').join("")}</div></section>
 <aside>
 <div class="block">
@@ -65,6 +66,7 @@ el("app").innerHTML = `<header>
  <div id="branches"></div>
  <div id="swing"><label>Second roll (°) <input type="number" min="-180" max="180" step="any" id="swingValue"></label><button id="turnTo">Preview roll</button></div>
  <div id="section"></div>
+ <div id="wireCaption"></div>
  <div id="radius"></div>
  <small id="hint"></small>
 </div>
@@ -262,12 +264,15 @@ function update(setFields = true) {
   [pose.trap!, pose.roll, pose.turn, pose.gap + 2 * DEPTH].forEach(
     (v, i) => (el("vm" + i).textContent = fmt(v) + (i === 3 ? "″" : "°")),
   );
-  view.show(
+  const guide = field("reachWire").checked ? outletGuide(s) : undefined;
+  el("wireCaption").textContent = guide
+    ? guide.caption + " · illustrative lines"
+    : "";
+  view.showOutlet(
     { ...s, pose },
-    undefined,
     selected && field("ghost").checked ? p : undefined,
-    false,
-    "auto",
+    guide,
+    !selected && valid ? xyz : undefined,
   );
 }
 function target(point: number[], fill = true) {
@@ -319,6 +324,7 @@ el("apply").onclick = () => commit();
 el("pinTrap").onclick = () => commit("trap");
 el("pinFirst").onclick = () => commit("first");
 el("accepted").onclick = () => target(build(s.pose).point.toArray());
+el("reachWire").onchange = () => update(false);
 el("ghost").onchange = () => update();
 function reset(angle: 45 | 22.5) {
   ({ s, xyz } = initial(angle));

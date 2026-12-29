@@ -13,7 +13,7 @@ import {
 } from "./model";
 import { adopt, type Session } from "./session";
 
-function dimensions(p: Pose) {
+export function dimensions(p: Pose) {
   if (p.trap === null)
     throw Error("Add the rigid trap before mapping its reach.");
   const f = leg(p.angle),
@@ -80,9 +80,27 @@ export function envelope(s: Session, point: number[]) {
   const options: { pose: Pose; axis: number[]; miss: number }[] = [];
   const held = fixedBy(s.locks, "trap");
   let raw = 0;
+  // When only the second roll remains, resolve it in the circle's own
+  // plane. acos of the free projection loses precision at 0° and 180°.
+  const anchored = fixedBy(s.locks, "first");
+  if (anchored) {
+    const m = build(p);
+    const center = m.last.clone().addScaledVector(m.v, L * c);
+    const vector = target.clone().sub(center);
+    const component = (turn: number) =>
+      vector.dot(build({ ...p, turn }).point.sub(center));
+    const turn = fixedBy(s.locks, "last")
+      ? p.turn
+      : wrap(Math.atan2(component(90), component(0)) / RAD);
+    const pose = { ...p, turn };
+    const check = build(pose);
+    const miss = check.point.distanceTo(target);
+    if (miss <= 1e-7) options.push({ pose, axis: check.axis.toArray(), miss });
+  }
   // Projection on the trap heading fixes cos(second roll). The same
   // projection gives the two azimuths; each has up to two bend planes.
   if (
+    !options.length &&
     section.radii &&
     rho >= section.radii[0] - tolerance &&
     rho <= section.radii[1] + tolerance
@@ -91,7 +109,13 @@ export function envelope(s: Session, point: number[]) {
       const trap = wrap(bearing + dh);
       const side =
         -target.x * Math.sin(trap * RAD) + target.y * Math.cos(trap * RAD);
-      for (const t of angles((x - base) / spread)) {
+      const cosine = (x - base) / spread;
+      // At a limiting radius, cancellation in the axial projection can
+      // split a single tangent into two indistinguishable solutions.
+      const turnAngles = angles(
+        Math.abs(1 - Math.abs(cosine)) < 1e-12 ? Math.sign(cosine) : cosine,
+      );
+      for (const t of turnAngles) {
         const turn = wrap(t);
         const h = sn * L * Math.sin(t * RAD),
           v = sn * (D + L * c * (1 - Math.cos(t * RAD)));
@@ -101,8 +125,7 @@ export function envelope(s: Session, point: number[]) {
         raw++;
         // Keep exact stored values on locked joints, including the dial seam.
         if (held) pose.trap = p.trap!;
-        if (fixedBy(s.locks, "first")) pose.roll = p.roll;
-        if (fixedBy(s.locks, "last")) pose.turn = p.turn;
+        if (anchored) continue;
         const m = build(pose),
           miss = m.point.distanceTo(target);
         if (miss > 1e-7) continue;
