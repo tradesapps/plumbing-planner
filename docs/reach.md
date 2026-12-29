@@ -1587,3 +1587,11 @@ At `/?demo=shared`, select **Move B → Tight → Travel on tape marks**. The or
 Accepting A pins the selected connector and saves the adjusted B choice in this example. After reload the app recomputes the same boundary from the original request and the grid denominator. The command export includes the full adjusted XYZ position. This precise offset is for numerical comparison. Do not assume this accuracy in the field.
 
 ![Selecting a verified edge for B](reach/shared-edge.png)
+
+## Read the last bend from the connector
+
+In **One cut, two targets**, choose **Roll only**. Look downstream along the connector, with the first inlet axis projected onto the connector cross-section at 12 o’clock. Select A or B on the dial to change the solid preview. The other position is purple. The radii differ to keep the two controls selectable. Only the angles have physical meaning.
+
+For the trap example, A has model roll 60° and B has model roll 43°. The projected direction of the last elbow moves **17° clockwise** from A to B. Reversing the comparison changes the sign. **Replace outlet** also needs a B outlet 1.28125″ longer. A blocked target has no bend setting to show. These are loose joint positions only. A change in preview never releases a pin.
+
+![Downstream view with two loose bend settings](reach/shared-clock.png)

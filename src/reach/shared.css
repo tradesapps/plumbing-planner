@@ -159,3 +159,37 @@
   margin-top: 5px;
   color: #075958;
 }
+#endView {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #eff5f6;
+  border-radius: 10px;
+  padding: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+#endView svg {
+  width: 40%;
+  max-width: 164px;
+  flex: none;
+}
+#endView g {
+  cursor: pointer;
+}
+#endView g:focus circle {
+  stroke: #ffb446;
+  stroke-width: 4;
+}
+#endView svg text {
+  font: 700 13px system-ui;
+  fill: white;
+  text-anchor: middle;
+  pointer-events: none;
+}
+#endView p {
+  margin: 4px 0;
+}
+#endView strong {
+  color: #055d58;
+}

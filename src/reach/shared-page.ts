@@ -1,3 +1,4 @@
+import { showRoll } from "./shared-clock";
 import { View } from "./view";
 import { exampleDialog } from "./examples";
 import { downloadJSON, exportPlacement } from "./outlet-handoff";
@@ -54,7 +55,7 @@ id("app").innerHTML = `
 <p id="intro"></p><div id="spans" aria-label="Connector cut ranges in inches"></div>
 <div class="tools" id="choiceRow"><button id="shortCut">4½″ · A only</button><button id="jointCut">4 9/16″ · Both</button></div>
 <p id="sameLengths"></p><div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
-<div id="info" role="status"></div><button id="action"></button>
+<div id="endView"></div><div id="info" role="status"></div><button id="action"></button>
 <div class="tools" id="exports"><button id="commands">Accepted steps</button><button id="job">Export job</button></div>
 <details><summary>Limits and stock</summary><p>2″ ABS · 22.5° Charlotte 324 pair after a rigid 706 X trap. First bend installed. Connector stock up to 10″ here, versus 4 9/16″ in Pin a pipe. Outlet stock up to 8¾″.</p><p>Each cut ±0.01″, last roll ±0.25°. Tip within 0.0345″, axis within 1°, both runs at least ¼″/ft fall. Alternative dry placements only. Clearance, installation and code checks remain separate.</p></details>
 <small id="note"></small></aside></main>`;
@@ -268,6 +269,10 @@ function draw() {
       draw();
     };
   }
+  showRoll(id("endView"), pinned, final, focus, (n) => {
+    focus = n;
+    draw();
+  });
   id("info").className = blocked ? "bad" : "good";
   id("info").textContent = blocked
     ? "A works. B needs at least " +
