@@ -1851,3 +1851,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/common-window.json`. 
 For these inputs there is no shared 1/128″ mark on the full dial. Move the two reference cuts from 7.017″ and 7.037″ to 7.020″ and 7.040″ and the center still misses every mark, but a 7 1/32″ cut works at 60.059051°. The examples test the solver’s resolution. They do not imply that the field measurements support those digits.
 
 Inside the roll overlap for individual ends, each end permits a closed interval of lengths. A change in their intersection requires a common boundary or contact with stock. Each limiting error corner gives a quadratic in cut length. The solver eliminates length between pairs of quadratics using a local tangent half-angle variable, checks stock crossings, then tests roots and intervening intervals against the fixed-bend calculation. It also tests angular-error extrema. This is floating-point event isolation with replay. Extremely close contacts remain subject to numerical tolerances.
+
+### See both kinds of grid miss
+
+Open `/?demo=options&case=continuous`. In **Grid miss**, drag the slider to either end. The cut interval closes to a single value. **Try 1/128″** searches the whole roll band and finds no shared mark. Return to **Continuous**, then change **Targets** to **Grid recovery**. The center still has no mark. Choose **Try 1/128″** again to recover the off-center solution.
+
+The first row allows different cuts. The second requires some common cut at each angle. The third uses the specific pipe in the preview. The slider samples positions inside the calculated band, with exact endpoints. Pinning freezes the chosen roll while you switch A and B. The downloadable replay adds the last pipe only on acceptance.
+
+![Continuous common roll and narrower fixed-cut limits](reach/continuous-options.png)

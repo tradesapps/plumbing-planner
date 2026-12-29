@@ -16,6 +16,12 @@ export const examples = [
         "Start with a pinned connector. Compare the smallest moves at different tape marks.",
       ],
       [
+        "options&case=continuous",
+        "openContinuousOptions",
+        "When the tape misses",
+        "Compare the full rotation range with a single piece at two nearby goals.",
+      ],
+      [
         "options&case=mark",
         "openMarkOptions",
         "Keep one pipe for two outlets",

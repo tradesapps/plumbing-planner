@@ -68,3 +68,22 @@
 .options #modes button:disabled {
   cursor: default;
 }
+#rollChart > div {
+  grid-template-columns: 61px 1fr;
+}
+.options #probe {
+  padding: 12px 14px;
+  background: #eff5f6;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.options #probe p {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: #213f52;
+}
+.options #where {
+  width: 100%;
+  margin: 12px 0 0;
+  accent-color: #007267;
+}
