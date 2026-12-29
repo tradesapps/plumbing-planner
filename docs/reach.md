@@ -1132,3 +1132,11 @@ Run `npm run reach -- examples/exit-marks.json`. The exact inlet and connector l
 For every connector mark, project the remaining 3D error onto the unit inlet-link direction. Squared miss is a convex quadratic in the inlet cut, so testing the two bracketing marks suffices. At a stock limit clip to the nearest allowed endpoint. This covers all 576 × 193 pairs here by replaying 255 candidates. The optimum applies only to the selected exact path's rotations and this grid. A held length remains unchanged even between marks.
 
 The command uses the path number from `exitFamilies`. Optional `maxInlet` and `maxConnector` are usable lengths in inches including insertions. The vector is trial minus requested. A tolerance is optional for measurement. To accept this approximate point explicitly, provide a covering `tolerance` and `"apply": true`. With `"pin": "pipe"` this also pins the measured connector. This is a nominal check without saw, kerf or dry-joint errors.
+
+## Preview the measured pair in 3D
+
+Open `/?demo=tape` or check **Try 1/16″ tape marks** on a direction fit. The 3D scene shows the closest measured pair for the selected rotations. Compare the two miss distances and the signed displacement. Enter usable lengths to limit the pieces. **Show accepted** overlays the saved assembly. Export still uses that saved geometry.
+
+Set **Max miss** to 0.015″ to see the example blocked, then 0.03125″ to try accepting the measured position. **Accept & pin pipe** also holds the connector. The explorer remembers the original target and reports the accepted miss across reloads. Changing the direction, limits or target reevaluates the choice. Use your own tolerance. This models nominal angles and cuts only.
+
+![Tape fit with measured cuts and a user-entered maximum miss](reach/tape-preview.png)

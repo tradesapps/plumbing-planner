@@ -1,3 +1,6 @@
+import tapeExample from "../../examples/exit-marks.json";
+import { markPanel } from "./exit-mark-panel";
+import { useExitMarks } from "./exit-marks";
 import swapCase from "../../examples/exit-families.json";
 import { exitFamilies, useExitFamily } from "./exit-families";
 import example from "../../examples/fixed-exit.json";
@@ -37,10 +40,13 @@ import "./reach.css";
 import "./volume.css";
 
 const demo = new URLSearchParams(location.search).get("demo");
+const tapeDemo = demo === "tape";
+let requested: number[] | undefined;
 const swap = demo === "swap",
-  directed = demo === "axis" || swap;
+  directed = demo === "axis" || swap || tapeDemo;
 const key = "dwv.reach.v1.demo." + (directed ? demo : "volume");
-const twin = (swap ? swapCase : example).commands[1].target!;
+const twin = (tapeDemo ? tapeExample : swap ? swapCase : example).commands[1]
+  .target!;
 let both = swap;
 let requireAxis = directed;
 let axis = directed ? twin.slice(3) : [1, 0, 0];
@@ -75,6 +81,12 @@ function restore() {
     ) {
       requireAxis = data.requireAxis === true;
       both = data.both === true;
+      if (
+        Array.isArray(data.requested) &&
+        data.requested.length === 6 &&
+        data.requested.every(Number.isFinite)
+      )
+        requested = data.requested;
       if (
         Array.isArray(data.axis) &&
         data.axis.length === 3 &&
@@ -137,7 +149,9 @@ el("app").innerHTML = `<header>
  <div class="row"><h2 id="count"></h2><button class="plain" id="accepted">Use accepted end</button></div>
  <div id="paths"></div>
  <div id="direction"></div><div id="spare"></div>
- <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinLead">Pin inlet</button><button id="pinFirst">Pin first elbow</button><button id="pinPipe">Pin connector</button></div>
+ <div id="tapeTrial"></div>
+ <div class="actions" id="exactActions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinLead">Pin inlet</button><button id="pinFirst">Pin first elbow</button><button id="pinPipe">Pin connector</button></div>
+ <div id="originalAim"><p id="landed"></p><button id="requestedPoint">Check original target</button></div>
  <div id="feedback" role="status"></div>
  <div id="locks"></div>
 </div>
@@ -174,7 +188,7 @@ function save() {
   try {
     sessionStorage.setItem(
       key,
-      JSON.stringify({ s, xyz, copied, requireAxis, axis, both }),
+      JSON.stringify({ s, xyz, copied, requireAxis, axis, both, requested }),
     );
   } catch {
     warn("Session storage unavailable. Keep this tab open.");
@@ -200,6 +214,44 @@ function trialSession() {
     ? withInlet(s, pending)
     : apply(s, { type: "place", change: { gap: pending - 2 * DEPTH } });
 }
+const tape = markPanel(
+  el("tapeTrial"),
+  () => {
+    warn("");
+    update(false);
+  },
+  (limits, pin) => {
+    if (!requireAxis || !tape.active.checked) return;
+    const result = useExitMarks(
+      s,
+      aim(),
+      rank + 1,
+      limits,
+      pin ? "pipe" : undefined,
+      both,
+    );
+    requested = [...xyz, ...axis];
+    s = result;
+    const m = build(s.pose);
+    xyz = m.point.toArray();
+    axis = m.axis.toArray();
+    pending = null;
+    tape.reset();
+    rank = acceptedRank();
+    warn("Accepted measured marks. XYZ now shows the actual end.");
+    save();
+    update();
+  },
+);
+tape.reset(tapeDemo && !requested);
+el("requestedPoint").onclick = () => {
+  if (!requested) return;
+  requireAxis = true;
+  axis = requested.slice(3);
+  pending = null;
+  tape.reset();
+  target(requested.slice(0, 3));
+};
 function update(setFields = true) {
   if (setFields) fields.forEach((f, i) => suggest(f, xyz[i]));
   const valid = xyz.every(Number.isFinite);
@@ -253,8 +305,25 @@ function update(setFields = true) {
       : [];
   el("compareAxis").hidden = matches.length < 2;
   if (rank >= rows.length) rank = 0;
-  const selected = rows[rank],
-    pose = selected?.pose ?? s.pose;
+  const selected = rows[rank];
+  const measuring = requireAxis && tape.active.checked;
+  const measured = tape.render(
+    s,
+    selected && requireAxis ? aim() : null,
+    rank,
+    both,
+  );
+  const pose = measured?.pose ?? selected?.pose ?? s.pose;
+  el("exactActions").hidden = measuring;
+  el("originalAim").hidden = !requested;
+  if (requested)
+    el("landed").textContent =
+      "Original XYZ " +
+      triple(requested.slice(0, 3)) +
+      " · accepted miss " +
+      fmt(build(s.pose).point.distanceTo(targetFrom(requested).point)) +
+      "″";
+  if (measuring) el("compareAxis").hidden = true;
   previewAxis = selected?.axis;
   const other = matches.findIndex((m) => m.pose.angle !== pose.angle);
   const altIndex =
@@ -436,6 +505,16 @@ function update(setFields = true) {
   el("legend").textContent = selected
     ? "Solid preview · " + pose.angle + "° elbows"
     : "No preview";
+  if (measuring) {
+    el("legend").textContent = measured
+      ? "Tape preview · " + fmt(measured.miss) + "″ miss"
+      : "No tape preview";
+    el("direction").textContent = "";
+    el("spare").textContent = "";
+    el("title").textContent = measured
+      ? "Tape fit " + (rank + 1)
+      : "Exact path";
+  }
   field("ghost").disabled = !selected;
   el("parts").textContent =
     "Inlet link " +
@@ -504,7 +583,7 @@ function update(setFields = true) {
     selected && field("ghost").checked ? s.pose : undefined,
     guide,
     !selected && valid && cutValid ? xyz : undefined,
-    matches.length > 1 && field("altFit").checked
+    !measuring && matches.length > 1 && field("altFit").checked
       ? matches[altIndex].pose
       : undefined,
   );
@@ -516,6 +595,8 @@ function target(point: number[], fill = true) {
   update(fill);
 }
 function commit(pin?: Part) {
+  if (requireAxis && tape.active.checked) return;
+  requested = undefined;
   const use = link === "lead" ? useInletCut : useOutletCut;
   s = requireAxis
     ? (both ? useExitFamily : useFixedExit)(s, aim(), rank + 1, pin)
@@ -538,6 +619,7 @@ function commit(pin?: Part) {
 }
 field("requireAxis").onchange = () => {
   requireAxis = field("requireAxis").checked;
+  tape.reset();
   if (requireAxis) axis = previewAxis ?? build(s.pose).axis.toArray();
   pending = null;
   link = "pipe";
@@ -604,6 +686,8 @@ function reset(angle: 45 | 22.5, example = false) {
     return;
   pending = null;
   link = "pipe";
+  requested = undefined;
+  tape.reset(tapeDemo && example);
   copied = false;
   ({ s, xyz } = initial(angle));
   requireAxis = example;
@@ -641,6 +725,8 @@ el("importLab").onclick = () => {
     ({ s, xyz } = next);
     pending = null;
     link = "pipe";
+    requested = undefined;
+    tape.reset();
     copied = true;
     axis = build(s.pose).axis.toArray();
     rank = acceptedRank();

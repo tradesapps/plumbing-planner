@@ -342,3 +342,59 @@
   margin: 8px 0;
   border-radius: 7px;
 }
+.volume #tapeFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.volume #tapeFields label {
+  font-size: 11px;
+  display: block;
+}
+.volume #tapeFields input {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+}
+.volume #tapeBars > div {
+  margin: 12px 0;
+}
+.volume #tapeBars > div > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.volume .errorTrack {
+  height: 7px;
+  background: #e5edef;
+  position: relative;
+  margin: 5px 0;
+}
+.volume .errorTrack i {
+  display: block;
+  height: 100%;
+  background: #8296a2;
+}
+.volume #tapeBars > div:last-child i {
+  background: #00786d;
+}
+.volume .errorTrack em {
+  height: 13px;
+  top: -3px;
+  position: absolute;
+  width: 2px;
+  background: #ad490b;
+}
+.volume #tapeMiss,
+.volume #tapeStatus,
+.volume #landed {
+  font-size: 12px;
+  font-weight: 600;
+}
+.volume #keepTape:not(:disabled) {
+  background: #006f68;
+  color: white;
+}
+.volume #originalAim {
+  margin: 10px 0;
+}

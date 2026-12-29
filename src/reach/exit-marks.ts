@@ -37,12 +37,13 @@ export function exitMarks(
   t: Target,
   path: number,
   limits: MarkLimits = {},
+  both = true,
 ) {
   const { maxInlet, maxConnector, tolerance } = limits;
   for (const v of [maxInlet, maxConnector, tolerance])
     if (v !== undefined && (!Number.isFinite(v) || v < 0))
       throw Error("Use nonnegative finite limits in inches.");
-  const fit = exitFamilies(s, t).choices[path - 1];
+  const fit = exitFamilies(s, t, both).choices[path - 1];
   if (!Number.isInteger(path) || !fit)
     throw Error("Choose a verified family path.");
   const p = fit.pose,
@@ -127,8 +128,9 @@ export function useExitMarks(
   path: number,
   limits: MarkLimits,
   pin?: Part,
+  both = true,
 ) {
-  const r = exitMarks(s, t, path, limits);
+  const r = exitMarks(s, t, path, limits, both);
   if (r.status !== "within" || !r.best)
     throw Error(
       "Set an explicit tolerance covering the verified tape miss before accepting.",
