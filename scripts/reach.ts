@@ -1,3 +1,4 @@
+import { firstMap } from "../src/reach/first-map";
 import { commonPair } from "../src/reach/common-pair";
 import { combinedTurn } from "../src/reach/combined-turn";
 import { combinedWindow } from "../src/reach/combined-window";
@@ -249,7 +250,7 @@ function run(path: string) {
         cmd.resolution,
       );
     }
-    if (cmd.type === "commonPair") {
+    if (cmd.type === "commonPair" || cmd.type === "firstMap") {
       if (
         cmd !== doc.commands.at(-1) ||
         cmd.pin !== undefined ||
@@ -265,6 +266,17 @@ function run(path: string) {
         saw,
         maxCut,
       } = cmd;
+      if (cmd.type === "firstMap") {
+        if (cmd.roll !== undefined)
+          throw Error("Use commonPair for a chosen first angle.");
+        return firstMap(
+          state,
+          { limits, minimum, error, firstError, saw, maxCut },
+          cmd.budget,
+          cmd.inner,
+          cmd.resolution,
+        );
+      }
       return commonPair(
         state,
         { limits, minimum, error, firstError, saw, maxCut },

@@ -939,3 +939,15 @@ Open [the connector demo](/?demo=connector). Set first-roll error to 0.425°, fi
 ![A checked cut and turn ready to preview in the connector demo](reach/solve-both.png)
 
 Pin the first elbow to fix just that placement, or pin through the connector to keep its length too. Pinning through the connector removes the new-cut action. Change an input to clear a previous suggestion. With 23.456° and ±0.43°, the available cuts conflict. Try ±0.5° at that setting to see the second-turn ranges separate. Both results leave other first settings open.
+
+## Map first settings for new pipe
+
+Run `npm run reach -- examples/first-map.json`. Ask where the first elbow can land while one cut and second setting still fit the remembered end. The inlet pose, fitting family and outlet requirements stay fixed. Reusing the measured pipe is a separate comparison.
+
+* **Covered** means every nominal first angle in that row works with its one returned pair, including both roll allowances and saw error. Adjacent rows may need different cuts. To try a position, change the last command to `searchConnector`, put the row's full-precision `pair` in `choice` and optionally set its `roll` anywhere in that row. Add `"pin": "first"` on the command to hold just the first elbow.
+* **Excluded** means the same actual first angles that all placements in a row must tolerate already rule out all pairs. Outside `possible`, necessary geometry or grade fails. This is limited to the stated parts, stock, error model and outlet.
+* **Pending** means the budget or resolution left that range open. A separate `probe` at the projected first angle can establish a single fit even when its neighborhood remains open. The status describes completion of the map.
+
+At ±0.4° the example has ten adjacent checked rows from about 23.3595° to 23.5518°. Two edge strips of about 0.00072° remain open. At ±0.5° no first setting works with these limits. The two halves require the assembly to tolerate actual rolls near 22.956° and 23.956° respectively. Even a perfectly centered cut and turn at those rolls gives a worst outlet miss of at least 0.06277″ or 0.06286″, exceeding 1/16″.
+
+The map shrinks the possible arcs by the first error e before subdivision, joining the dial seam. For a cell of half-width h, try to cover e + h with one pair. When h ≤ e, failure proven even at e − h excludes the entire cell. A failed midpoint alone never suffices. Defaults allow 64 first cells and 16 turn cells per inner search, with a 0.001° first-angle cutoff. Each first cell needs at most two searches plus one separate projected probe per map. Increasing those budgets can still leave unknowns.
