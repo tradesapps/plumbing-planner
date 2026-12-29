@@ -1,3 +1,4 @@
+import { pinTravel } from "./pin-travel";
 import { Vector3 } from "three";
 import example from "../../examples/two-guarded-marks.json";
 import { read, type Session } from "./session";
@@ -45,7 +46,7 @@ export const pinPairs = () => {
     .sort((a, b) => a.miss - b.miss);
 };
 export function shiftOutlet(s: Session, ticks: number) {
-  if (!Number.isInteger(ticks) || ticks < -96 || ticks > 128)
+  if (!Number.isFinite(ticks) || ticks < -96 || ticks > 128)
     throw Error("Choose a move between −3 and +4 inches.");
   const point = target.point.map((v, i) => v + (ticks / 32) * target.axis[i]);
   const result = heldMarks(s, point, pinLimits, errors);
@@ -108,6 +109,13 @@ export function replayWalk(steps: number[]) {
     commands.push(choice.cmd);
     s = placeOutlet(s, choice.cmd);
     if (steps.length === 2) {
+      if (
+        !Number.isInteger(steps[1]) &&
+        !walkTravel(s)
+          .union.flat()
+          .some((x) => x * 32 === steps[1])
+      )
+        throw Error("Expected a slider stop or a verified travel boundary.");
       const second = shiftOutlet(s, steps[1]);
       if (!second.cmd) throw Error("No covered outlet mark for this move.");
       commands.push(second.cmd);
@@ -115,4 +123,8 @@ export function replayWalk(steps: number[]) {
     }
   }
   return { s, replay: { start, commands } };
+}
+
+export function walkTravel(s: Session) {
+  return pinTravel(s, target.point, pinLimits, errors, [-3, 4], 0);
 }

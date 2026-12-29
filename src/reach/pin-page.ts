@@ -1,3 +1,4 @@
+import { travelPanel } from "./pin-travel-panel";
 import { View } from "./view";
 import { exampleDialog } from "./examples";
 import { pinPairs, pinLimits, replayWalk, shiftOutlet } from "./pin-walk";
@@ -42,7 +43,7 @@ id("app").innerHTML = `
 <input id="slide" type="range" min="-96" max="128" step="1">
 <div class="jumps"><button id="minus" aria-label="Back one thirty-second">−</button><button id="zero">Original</button><button id="quarter">+¼″</button><button id="inch">+1″</button><button id="plus" aria-label="Forward one thirty-second">+</button></div>
 </section>
-<section id="lengths" hidden></section>
+<div id="travel"></div><section id="lengths" hidden></section>
 <div id="info" role="status"></div>
 <button id="action"></button>
 <div class="tools"><button id="back">Discard preview</button><button id="job">Export job</button></div>
@@ -61,6 +62,10 @@ const view = new View(
 );
 const slider = id("slide") as HTMLInputElement;
 const show = id("show") as HTMLInputElement;
+const travel = travelPanel(id("travel"), (n) => {
+  ticks = n * 32;
+  draw();
+});
 let accept: () => void;
 function set(next: number[]) {
   const checked = replayWalk(next);
@@ -112,6 +117,7 @@ function draw() {
   pairs.forEach((_, i) =>
     id("pair" + i).setAttribute("aria-pressed", String(choice === i)),
   );
+  travel(step === 1 ? s : null, ticks / 32);
   slider.value = String(ticks);
   id("shift").textContent = signed(ticks / 32);
   slider.setAttribute("aria-valuetext", signed(ticks / 32));
@@ -128,7 +134,9 @@ function draw() {
     "</strong></span>";
   id("info").className = ok ? "good" : "bad";
   const headline = ok
-    ? "Within all limits"
+    ? Number.isInteger(ticks)
+      ? "Within all limits"
+      : "Adjusted target · within limits"
     : start
       ? "Connector can exceed stock"
       : "No covered 1/16″ outlet mark";
@@ -158,7 +166,9 @@ function draw() {
     ? "Accept & pin connector"
     : done
       ? "Download both steps"
-      : "Accept outlet";
+      : Number.isInteger(ticks)
+        ? "Accept outlet"
+        : "Accept shifted target & outlet";
   accept = () => {
     if (!ok) return;
     if (done) downloadJSON(replay, "reach-two-steps.json");
@@ -207,7 +217,8 @@ for (const [k, v] of [
   ["zero", 0],
 ] as const)
   id(k).onclick = () => {
-    ticks = Math.abs(v) === 1 ? ticks + v : v;
+    ticks =
+      v === 1 ? Math.floor(ticks) + 1 : v === -1 ? Math.ceil(ticks) - 1 : v;
     draw();
   };
 draw();

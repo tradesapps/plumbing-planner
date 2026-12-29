@@ -1421,3 +1421,11 @@ Choose **+¼″** again, then **Accept outlet**. Download both steps and run `no
 ![Choose two cuts in the walkthrough](reach/pin-start.png)
 
 ![Retarget a pinned assembly](reach/pin-move.png)
+
+## Find gaps between target positions
+
+In `/?demo=pin`, choose **B**, pin it and press **+** once. The 1/32″ target move falls in a gap. The strip magnifies a quarter inch around the requested move. Teal means at least one 1/16″ outlet mark covers this point. **Preview target** changes the requested location to +0.019856648″, a move back by 0.011393352″. It does not change the accepted job. This boundary uses the full miss allowance. Only move a real target if the location is adjustable.
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/pin-travel.json`. The 95 closed bands cover 2.169769″ in the 7″ demonstration. The calculation is continuous along a line parallel to the maximum-projection exit, staying on one side of the connector axis. Every point on this line has the same best roll center and limiting actual roll. Each outlet mark gives the intersection of four line–ball intervals from the saw extremes. The result includes the merged union and a verified command at the nearest covered position. Other directions and lines crossing the axis are outside this model.
+
+![One thirty-second of an inch falls between two covered positions](reach/pin-travel.png)

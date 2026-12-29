@@ -1,3 +1,4 @@
+import {pinTravel} from "../src/reach/pin-travel"
 import {keptTurns} from "../src/reach/kept-turns"
 import {heldMarks,twoGuardedMarks} from "../src/reach/two-guarded-marks"
 import {checkTwoSetting} from "../src/reach/two-error"
@@ -99,6 +100,10 @@ function run(path: string) {
     if (cmd.type === "twoError") {
       if(cmd!==doc.commands.at(-1))throw Error("Use twoError as the final command.")
       return checkTwoSetting(state,cmd.point,cmd,cmd.turn,cmd.connector,cmd.cut,cmd.errors)
+    }
+    if (cmd.type === "pinTravel") {
+      if(cmd!==doc.commands.at(-1))throw Error("Use pinTravel as the final command.")
+      return pinTravel(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.travel,cmd.requested)
     }
     if (cmd.type === "keptTurns") {
       if(cmd!==doc.commands.at(-1))throw Error("Use keptTurns as the final command.")

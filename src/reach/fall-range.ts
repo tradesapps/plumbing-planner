@@ -7,7 +7,11 @@ import type { Span } from "./segment";
 
 // Shrink the physical arc before cutting it at the dial seam. A complete
 // circle has no boundary, even with ±180° setting error.
-export function inset(spans: Span[], error: number): Span[] {
+export function inset(
+  spans: Span[],
+  error: number,
+  angularEpsilon = 0,
+): Span[] {
   if (!spans.length || !error) return spans;
   const [a, b] = spans[0],
     [c, d] = spans.at(-1)!;
@@ -18,10 +22,15 @@ export function inset(spans: Span[], error: number): Span[] {
       : spans;
   const result: Span[] = [];
   for (const [lo, hi] of arcs) {
-    if (hi - lo < 2 * error) continue;
+    if (hi - lo < 2 * error - angularEpsilon) continue;
+    // At tangency a reconstructed arc may be a few ulps too narrow.
+    // Collapse that uncertainty to the center. Callers opt in and replay.
+    const radius = Math.max(0, (hi - lo) / 2 - error);
+    const lower = radius > 0 ? lo + error : (lo + hi) / 2;
+    const upper = radius > 0 ? hi - error : (lo + hi) / 2;
     for (const shift of [-360, 0, 360]) {
-      const l = Math.max(-180, lo + error + shift),
-        r = Math.min(180, hi - error + shift);
+      const l = Math.max(-180, lower + shift),
+        r = Math.min(180, upper + shift);
       if (l <= r) result.push([l, r]);
     }
   }

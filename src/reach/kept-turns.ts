@@ -64,7 +64,7 @@ export function keptTurns(
       allowed = intersect(allowed, seam(pos?.spans ?? []));
       if (!allowed.length) return none("no turn for these cuts and saw limits");
     }
-  const turns = inset(allowed, e.turn);
+  const turns = inset(allowed, e.turn, 1e-10);
   if (!turns.length) return none("roll error consumes the available range");
   const turn = turns
     .map(([a, b]) => Math.max(a, Math.min(b, prefer)))

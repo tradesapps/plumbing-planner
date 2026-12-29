@@ -357,3 +357,33 @@ summary {
     margin-top: 12px;
   }
 }
+#travel {
+  margin: 14px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+#travel svg {
+  display: block;
+  width: 100%;
+  margin: 4px 0 1px;
+}
+#travel b {
+  color: var(--a);
+}
+#limits {
+  margin-top: 7px;
+}
+#nearby {
+  color: var(--a);
+  padding: 8px;
+  font-size: 12px;
+  margin-top: 6px;
+  width: 100%;
+}
+@media (max-width: 800px) {
+  #travel {
+    font-size: 11px;
+    margin: 9px 0;
+  }
+}
