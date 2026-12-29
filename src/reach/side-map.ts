@@ -98,9 +98,9 @@ export function sideMap(
   const plane = targetPlane(s, point, r, e);
   const selected = plane.probe(probe);
   const counts = { keep: 0, tape: 0, fine: 0, continuous: 0, miss: 0 };
-  const rows = [];
+  const rows: (keyof typeof counts)[][] = [];
   for (let y = radius; y >= -radius; y--) {
-    const row = [];
+    const row: (keyof typeof counts)[] = [];
     for (let x = -radius; x <= radius; x++) {
       const { kind } = plane.locate([x * step, y * step]);
       counts[kind]++;

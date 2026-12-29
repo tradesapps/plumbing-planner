@@ -1,9 +1,12 @@
+import { sidePanel } from "./side-panel";
+import type { Offset } from "./side-map";
 import { pipeDatums, type Straight } from "./pipe-datums";
 import { partLabel } from "./outlet-handoff";
 import { travelPanel } from "./pin-travel-panel";
 import { View } from "./view";
 import { exampleDialog } from "./examples";
 import {
+  sideways,
   fineOutlet,
   pinPairs,
   pinLimits,
@@ -21,6 +24,7 @@ const key = "dwv.reach.pin.walk.1";
 const pairs = pinPairs();
 const fmt = (n: number, d = 5) => String(Number(n.toFixed(d)));
 const signed = (n: number) => (n > 0 ? "+" : "") + fmt(n) + "″";
+let side: Offset | undefined;
 let steps: number[] = [];
 let prior: number | undefined;
 let restored = false,
@@ -29,7 +33,8 @@ try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "[]");
   const list = Array.isArray(saved) ? saved : saved.steps;
   const mode = saved.fine === true;
-  replayWalk(list, mode);
+  replayWalk(list, mode, saved.side);
+  side = saved.side;
   steps = list;
   fine = mode;
 } catch {
@@ -37,7 +42,7 @@ try {
 }
 let choice = steps[0] ?? 0,
   ticks = steps[1] ?? 0;
-let state = replayWalk(steps, fine);
+let state = replayWalk(steps, fine, side);
 document.title = "Reach · Pin a pipe";
 id("app").innerHTML = `
 <header><a href="./" aria-label="Reach lab" class="wordmark"><svg width="27" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 24V12a8 8 0 0 1 8-8h12M12 24v-8a4 4 0 0 1 4-4h8"/></svg>Reach</a>
@@ -51,7 +56,7 @@ id("app").innerHTML = `
 <h1 id="title"></h1>
 <p id="intro"></p>
 <section id="pair">${pairs.map((x, i) => '<button id="pair' + i + '"><b>' + String.fromCharCode(65 + i) + "</b><span>Connector<strong>" + fraction(x.connector) + "</strong></span><span>Outlet<strong>" + fraction(x.cut) + "</strong></span><span>Tip miss<strong>" + fmt(x.miss) + "″</strong></span></button>").join("")}</section>
-<section id="move" hidden>
+<button id="sideMode" hidden></button><div id="sidePanel" hidden></div><section id="move" hidden>
 <div class="read"><label for="slide">Shift along outlet axis</label><strong id="shift"></strong></div>
 <input id="slide" type="range" min="-96" max="128" step="1">
 <div class="jumps"><button id="minus" aria-label="Back one thirty-second">−</button><button id="zero">Original</button><button id="quarter">+¼″</button><button id="inch">+1″</button><button id="plus" aria-label="Forward one thirty-second">+</button></div>
@@ -81,12 +86,30 @@ const travel = travelPanel(id("travel"), (n) => {
   ticks = n * 32;
   draw();
 });
+const sideControls = sidePanel(id("sidePanel"), (n) => {
+  side = n;
+  draw();
+});
+id("sideMode").onclick = () => {
+  fine = false;
+  prior = undefined;
+  ticks = 0;
+  side = side ? undefined : [0, 0];
+  draw();
+};
 let accept: () => void;
-function set(next: number[], mode = false) {
-  const checked = replayWalk(next, mode);
+function set(next: number[], mode = false, offset?: Offset) {
+  const checked = replayWalk(next, mode, offset);
+  side = offset;
   sessionStorage.setItem(
     key,
-    JSON.stringify(mode ? { steps: next, fine: mode } : next),
+    JSON.stringify(
+      offset
+        ? { steps: next, side: offset }
+        : mode
+          ? { steps: next, fine: mode }
+          : next,
+    ),
   );
   fine = mode;
   prior = undefined;
@@ -104,7 +127,14 @@ function draw() {
     start = step === 0;
   const { s, replay } = state;
   const selected = pairs[choice];
-  const nominal = start ? null : shiftOutlet(s, ticks);
+  const validSide = side?.every(
+    (x) => Number.isFinite(x) && Math.abs(x) <= 0.1,
+  );
+  const across =
+    side && validSide
+      ? sideways(done ? replayWalk([choice]).s : s, side)
+      : null;
+  const nominal = start || side ? null : shiftOutlet(s, ticks);
   const alt = nominal && !nominal.cmd ? fineOutlet(s, ticks) : null;
   const shifted = fine && alt ? alt : nominal;
   id("finer").hidden = !alt || done;
@@ -120,11 +150,13 @@ function draw() {
         : ". Continuous only through 1/128″.") +
       " Check field precision.";
   }
-  const pose = shifted?.pose ?? selected.pose;
+  const pose = side
+    ? (across?.choice?.pose ?? s.pose)
+    : (shifted?.pose ?? selected.pose);
   const data = build(pose);
-  const goal = shifted?.point ?? pinLimits.point;
-  const check = shifted?.check ?? selected.check;
-  const ok = !!check.covered;
+  const goal = across?.target ?? shifted?.point ?? pinLimits.point;
+  const check = across?.choice?.range ?? shifted?.check ?? selected.check;
+  const ok = side ? !!across?.choice : !!check.covered;
   const w = check.position;
   const selectedCut = (id("inspectCut") as HTMLSelectElement).value as
     Straight | "";
@@ -191,13 +223,21 @@ function draw() {
     ? "Both pairs reach the target. Choose one with room for a saw error."
     : done
       ? "The first elbow stayed installed. The connector stayed pinned. Replay both placements or export the final job."
-      : "Try +¼″ or use ± for 1/32″ steps. The connector stays pinned.";
+      : side
+        ? "Tap a square or type offsets within ±0.1″. The map looks across the original outlet axis. Unsampled points are checked on entry."
+        : "Try +¼″ or use ± for 1/32″ steps. The connector stays pinned.";
   id("pair").hidden = !start;
-  id("move").hidden = step !== 1;
+  id("sideMode").hidden = step !== 1;
+  id("sideMode").textContent = side
+    ? "Return to axial moves"
+    : "Move sideways instead";
+  sideControls(s, step === 1 ? side : undefined);
+  id("move").hidden = step !== 1 || !!side;
   pairs.forEach((_, i) =>
     id("pair" + i).setAttribute("aria-pressed", String(choice === i)),
   );
-  travel(step === 1 ? s : null, ticks / 32);
+  travel(step === 1 && !side ? s : null, ticks / 32);
+  id("travel").hidden = !!side;
   document.body.classList.toggle("moving", step === 1);
   id("returnTarget").hidden = prior === undefined;
   if (prior !== undefined)
@@ -212,27 +252,49 @@ function draw() {
     "<span>Held<strong>" +
     fraction(data.cut) +
     "</strong></span><span>Outlet<strong>" +
-    (fine ? fmt(data.tailCut!, 7) + "″" : fraction(data.tailCut!)) +
+    (fine || side ? fmt(data.tailCut!, 7) + "″" : fraction(data.tailCut!)) +
     "</strong></span><span>Change<strong>" +
     signed(data.tailCut! - pairs[choice].cut) +
     "</strong></span>";
   id("info").className = ok ? "good" : "bad";
-  const headline = ok
-    ? fine
-      ? "Target kept · finer cut"
-      : Number.isInteger(ticks)
-        ? "Within all limits"
-        : "Adjusted target · within limits"
-    : start
-      ? "Connector can exceed stock"
-      : "No covered 1/16″ outlet mark";
-  const description = w
-    ? "Worst tip miss " + fmt(w.miss) + "″ of 0.0345″."
-    : "A long cut could exceed the stock by " +
-      fmt(-check.stock.connector) +
-      "″. Try the other pair.";
+  const headline = side
+    ? !validSide
+      ? "Enter both offsets within ±0.1″"
+      : !ok
+        ? "No covered cut · pin kept"
+        : across?.kind === "keep"
+          ? "Keep outlet · roll " + fmt(pose.turn, 4) + "°"
+          : "New cut · roll " + fmt(pose.turn, 4) + "°"
+    : ok
+      ? fine
+        ? "Target kept · finer cut"
+        : Number.isInteger(ticks)
+          ? "Within all limits"
+          : "Adjusted target · within limits"
+      : start
+        ? "Connector can exceed stock"
+        : "No covered 1/16″ outlet mark";
+  const description =
+    side && !ok
+      ? (across?.failure ?? "Showing the accepted assembly.")
+      : w
+        ? "Worst tip miss " + fmt(w.miss) + "″ of 0.0345″."
+        : "A long cut could exceed the stock by " +
+          fmt(-check.stock.connector) +
+          "″. Try the other pair.";
   id("info").innerHTML =
     "<strong>" + headline + "</strong><p>" + description + "</p>";
+  if (side && across?.span) {
+    const interval = document.createElement("p");
+    interval.textContent =
+      "Cuts " +
+      across.span.map((x) => fmt(x, 6) + "″").join(" – ") +
+      (across.kind === "continuous" ? ". No mark through 1/128″." : "");
+    id("info").append(interval);
+  }
+  if (done && side)
+    id("intro").textContent +=
+      " Across " + signed(side[0]) + ", up " + signed(side[1]) + ".";
   id("detail").textContent =
     "Last roll " +
     fmt(pose.turn, 4) +
@@ -247,24 +309,29 @@ function draw() {
     " Target in inches (" +
     goal.map((v) => fmt(v, 4)).join(", ") +
     ").";
-  button("action").disabled = !ok || (step === 1 && ticks === 0);
+  const unchanged =
+    step === 1 && (side ? !side.some((x) => x !== 0) : ticks === 0);
+  button("action").disabled = !ok || unchanged;
   button("action").textContent = start
     ? "Accept & pin connector"
     : done
       ? "Download both steps"
-      : fine
-        ? "Accept finer cut"
-        : Number.isInteger(ticks)
-          ? "Accept outlet"
-          : "Accept shifted target & outlet";
+      : side
+        ? "Accept sideways move"
+        : fine
+          ? "Accept finer cut"
+          : Number.isInteger(ticks)
+            ? "Accept outlet"
+            : "Accept shifted target & outlet";
   accept = () => {
     if (!ok) return;
     if (done) downloadJSON(replay, "reach-two-steps.json");
     else if (start) set([choice]);
+    else if (side) set([choice, 0], false, side);
     else if (ticks) set([choice, ticks], fine);
   };
   id("back").textContent = done ? "Try another move" : "Discard preview";
-  button("back").disabled = step === 1 && ticks === 0;
+  button("back").disabled = unchanged;
   id("back").hidden = start;
   id("job").hidden = start;
   id("note").textContent = restored
@@ -286,7 +353,10 @@ id("action").onclick = () => accept();
 id("job").onclick = () => exportPlacement(state.s);
 id("back").onclick = () => {
   if (steps.length === 2) set([choice]);
-  else {
+  else if (side) {
+    side = [0, 0];
+    draw();
+  } else {
     fine = false;
     prior = undefined;
     ticks = 0;

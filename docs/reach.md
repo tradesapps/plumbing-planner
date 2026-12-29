@@ -1493,3 +1493,15 @@ The CLI result for `examples/covered-lengths.json` includes `tape.totals` and `t
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/side-map.json`. The first command pins the 4½″ connector. The second maps target points in a plane through the requested end, perpendicular to its requested direction. Positive horizontal is world up crossed with that direction. For a vertical direction use world Y in place of world up. Positive map up is the direction crossed with horizontal. All axes are normalized.
 
 The example samples 41 × 41 points spaced 0.005″ apart. Of those, 275 can keep the 5 13/16″ outlet by adjusting the last roll. Another 157 admit a finer mark and 31 need a continuous cut between the tested marks. The other 1,218 miss under the specified limits. The separate [0.021, −0.011] inch probe keeps the outlet and selects about 60.503°. Replay the returned `selected.choice.cmd` after the original pin command. Samples make no claim about intervening points. The plane is a target reference only. The solver does not test wall clearance.
+
+## Move sideways in 3D
+
+In `/?demo=pin`, choose B and **Accept & pin connector**. Choose **Move sideways instead**. Tap a sample or type offsets within ±0.1″. The map axes lie in a plane perpendicular to the requested direction. All colors show individual samples, with 0.005″ between neighbors. Use the numeric fields between samples.
+
+- **Roll only** chooses +0.021″ across and −0.011″ up. The connector stays at 4½″. The 5 13/16″ outlet can stay too. The last roll changes to about 60.503°.
+- **New cut** shows the replacement length and its allowable range at +0.05″ and −0.09″.
+- **Try a miss** keeps the pinned assembly visible and disables acceptance.
+
+The goal marker is enlarged. Judge small offsets by the map and miss readout. **Discard preview** returns to the original target. Accepting a move saves it in this tab. **Download both steps** records the pin and the selected end placement for CLI replay.
+
+![Sideways moves under a connector pin](reach/side-map.png)

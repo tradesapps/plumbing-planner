@@ -1,3 +1,4 @@
+import { sideMap, targetPlane, type Offset } from "./side-map";
 import { heldCuts } from "./held-cuts";
 import { pinTravel } from "./pin-travel";
 import { Vector3 } from "three";
@@ -115,7 +116,21 @@ export function fineOutlet(s: Session, ticks: number) {
     denominator: result.denominator,
   };
 }
-export function replayWalk(steps: number[], fine = false) {
+export function sideways(s: Session, offset: Offset) {
+  if (
+    !Array.isArray(offset) ||
+    offset.length !== 2 ||
+    !offset.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.1)
+  )
+    throw Error("Use offsets within 0.1 inch.");
+  return targetPlane(s, target.point, pinLimits, errors).probe(offset);
+}
+export function sidewaysMap(s: Session) {
+  return sideMap(s, target.point, pinLimits, errors, 0.005, 20, [0, 0]);
+}
+export function replayWalk(steps: number[], fine = false, side?: Offset) {
+  if (side !== undefined && (fine || steps.length !== 2 || steps[1] !== 0))
+    throw Error("Select an original-plane move.");
   if (!Array.isArray(steps) || steps.length > 2 || (fine && steps.length !== 2))
     throw Error("Choose a pair, then an outlet.");
   const start = pinStart(),
@@ -128,7 +143,13 @@ export function replayWalk(steps: number[], fine = false) {
     if (!choice?.check.covered) throw Error("Choose a pair with spare stock.");
     commands.push(choice.cmd);
     s = placeOutlet(s, choice.cmd);
-    if (steps.length === 2) {
+    if (side !== undefined) {
+      const result = sideways(s, side);
+      if (!result.choice || !side.some(Boolean))
+        throw Error("Choose a covered move.");
+      commands.push(result.choice.cmd);
+      s = placeOutlet(s, result.choice.cmd);
+    } else if (steps.length === 2) {
       if (
         !Number.isInteger(steps[1]) &&
         !walkTravel(s)

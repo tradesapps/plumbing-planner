@@ -94,3 +94,24 @@ it("keeps a vertical frame finite and requires a held connector and valid grid",
   );
   expect(() => sideMap(s, point, r, e, 0.01, 25, [0, 0])).toThrow();
 });
+import { replayWalk } from "../src/reach/pin-walk";
+it("verifies sideways walkthrough saves from the original pin only", () => {
+  const pin = replayWalk([1]).s;
+  const same = replayWalk([1, 0], false, [0.021, -0.011]);
+  const next = replayWalk([1, 0], false, [0.05, -0.09]);
+  expect(same.s.pose.turn).not.toBe(pin.pose.turn);
+  expect(same.s.pose.tail).toBe(pin.pose.tail);
+  expect(next.s.pose.tail).not.toBe(pin.pose.tail);
+  for (const x of [same, next]) {
+    expect(x.s.locks).toEqual(pin.locks);
+    expect(placeOutlet(pin, x.replay.commands[1])).toEqual(x.s);
+  }
+  for (const invalid of [
+    [0.1, 0.1],
+    [0, 0],
+    [0.01, Infinity],
+    [0.11, 0.02],
+  ] as [number, number][])
+    expect(() => replayWalk([1, 0], false, invalid)).toThrow();
+  expect(() => replayWalk([1, 2], false, [0.021, -0.011])).toThrow();
+});

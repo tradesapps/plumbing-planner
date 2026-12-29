@@ -543,3 +543,70 @@ summary {
     inset: 22px 0 31px;
   }
 }
+#sideMode {
+  width: 100%;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  color: var(--a);
+}
+#sideChart {
+  display: block;
+  width: 100%;
+  height: clamp(140px, 27vh, 310px);
+  font: 2.4px system-ui;
+  fill: #365365;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+#sideChart g {
+  shape-rendering: crispEdges;
+}
+#sideChart .keep {
+  fill: #007269;
+}
+#sideChart .fine,
+#sideChart .tape {
+  fill: #ec9936;
+}
+#sideChart .continuous {
+  fill: #8556b9;
+}
+#sideChart .miss {
+  fill: #e1e9ef;
+}
+.sideLegend,
+.sideInputs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.sideLegend span:before {
+  content: "";
+  display: inline-block;
+  border-radius: 2px;
+  height: 9px;
+  width: 9px;
+  margin-right: 3px;
+  background: #007269;
+}
+.sideLegend span:nth-child(2):before {
+  background: #ec9936;
+}
+.sideLegend span:nth-child(3):before {
+  background: #8556b9;
+}
+.sideLegend span:last-child:before {
+  background: #e1e9ef;
+}
+.sideInputs input {
+  width: 81px;
+  border: 1px solid #abc5c6;
+  border-radius: 6px;
+  padding: 6px;
+  font: inherit;
+  margin-left: 4px;
+}
