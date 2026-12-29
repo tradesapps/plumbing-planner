@@ -1,6 +1,6 @@
 import { connectorTurn, tryConnectorTurn } from "./connector-turn";
-import { build, DEPTH, wrap } from "./model";
-import { adopt, type Session } from "./session";
+import { build, DEPTH, RAD, wrap } from "./model";
+import { adopt, recall, type Session } from "./session";
 import { ticks } from "./wrap-pairs";
 import { exampleLimits } from "./grid-example";
 
@@ -42,7 +42,13 @@ export function recutOptions(s: Session) {
     (a, b) =>
       b.cut - a.cut || change(a.turn) - change(b.turn) || a.turn - b.turn,
   );
+  const i = best.choices.findIndex((c) => c.verified);
+  const fine =
+    choices.length === 0 && i >= 0 && best.status === "verified"
+      ? continuousChoice(s, best.choices[i].pose, best.intervals[i], division)
+      : undefined;
   return {
+    fine,
     source: s,
     request,
     choices,
@@ -51,11 +57,42 @@ export function recutOptions(s: Session) {
     continuous: best.status,
   };
 }
+function continuousChoice(
+  s: Session,
+  pose: Session["pose"],
+  span: [number, number],
+  division: number,
+) {
+  const cut = build(pose).cut;
+  const roundedCut = Math.round(cut * division) / division;
+  const turn = wrap(Math.round(pose.turn / 3) * 3);
+  const atMark = build({ ...pose, gap: roundedCut - 2 * DEPTH, turn });
+  const target = recall(s);
+  const distance = atMark.point.distanceTo(target.point),
+    degrees = atMark.axis.angleTo(target.axis) / RAD;
+  const { limits } = exampleLimits;
+  const reason =
+    degrees > limits.direction + 1e-9
+      ? "direction"
+      : distance > limits.position + 1e-9
+        ? "position"
+        : undefined;
+  return {
+    cut,
+    turn: pose.turn,
+    span,
+    rounded: { cut: roundedCut, turn, distance, degrees, reason },
+  };
+}
 export type Recuts = ReturnType<typeof recutOptions>;
 export function recutAt(s: Session, list: Recuts, index: number) {
-  const row = list.choices[index];
+  const row = list.choices[index] ?? (index === 0 ? list.fine : undefined);
   if (list.source !== s || !row)
     throw Error("Refresh the connector cut choices.");
-  const next = tryConnectorTurn(s, { ...list.request, cut: row.cut }, row.turn);
+  const next = tryConnectorTurn(
+    s,
+    list.fine ? list.request : { ...list.request, cut: row.cut },
+    row.turn,
+  );
   return adopt(s, next);
 }

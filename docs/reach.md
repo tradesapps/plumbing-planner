@@ -767,3 +767,11 @@ Start with both joints free and the 4½″ connector in **/?demo=grid**. Record 
 **Show accepted** compares against the current assembly. Use the arrows for 4¼″ or 4 3/16″. **Cancel** leaves the job alone. **Apply cut & roll** keeps the chosen nominal dimensions in this tab. After applying 4¼″ and reloading, the stock comparison offers only 4 3/16″. As with a measured part, subsequent roll-only studies hold the new cut at its saved length. The two-error check applies to the cut and roll proposed together.
 
 The grid uses 1/16″ ticks for both cut and wrap. Each candidate must fit between the two socket stops with its full saw allowance and cannot exceed the current stock. If no pair qualifies, the result distinguishes an available continuous solution, a failed connector grade and a lack of verified continuous choices. Returning to the uncut example requires a fresh isolated session.
+
+### When both marks miss
+
+Repeat the preceding comparison in a fresh demo tab with **18.25°** installed. No 1/16″ pair survives. **Compare cuts below 4½″** shows a model-only preview with a 4.2188239″ cut and a −40.6825888° turn. The surviving interval at that cut is only about 0.00304° wide after reserving ±1/32″ saw error and ±0.5° roll error. The display rounds the numbers. Applying the model retains their full precision and keeps the installation.
+
+The nearest marks are **4¼″ and −42°**. Even before adding errors, their outlet direction misses by 20.576883°, over the 20° demo limit. The small theoretical interval does not establish that actual fittings can be placed to this precision. Check measured parts, socket seating and available instruments.
+
+To reproduce, change the first-roll placement after `remember` in `examples/connector-turn.json` from 18 to 18.25. Run the CLI on that copy. Compare the result with `"cut": 4.25` and `"turn": -42` added to the last command. The rounded combination is rejected.

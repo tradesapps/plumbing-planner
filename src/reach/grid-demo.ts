@@ -101,7 +101,8 @@ let measured: typeof accepted | undefined;
 const { minimum, limits, second } = exampleLimits;
 let cuts: Recuts | undefined;
 let cutIndex = 0;
-const lengthIn = (n: number) => fraction(n, 16) + "″";
+const lengthIn = (n: number) =>
+  (Number.isInteger(n * 16) ? fraction(n, 16) : "≈" + n.toFixed(7)) + "″";
 let custom: number | undefined;
 let midpoint: number | undefined;
 let study = gridStudy(accepted),
@@ -187,8 +188,11 @@ function paint() {
   const trial = selected && gridTrial(accepted, study, selected);
   const failure = inspecting ? gridMiss(accepted, study, selected) : undefined;
   const choice = cuts?.choices[cutIndex];
+  const fine = cuts?.fine;
   const cutPose =
-    cuts && choice ? recutAt(accepted, cuts, cutIndex).pose : undefined;
+    cuts && (choice || fine)
+      ? recutAt(accepted, cuts, cutIndex).pose
+      : undefined;
   const p = cuts
     ? original || !cutPose
       ? accepted.pose
@@ -241,7 +245,7 @@ function paint() {
     fmt((actual.axis.angleTo(axis) * 180) / Math.PI) + "°";
   el("exposure").textContent = lengthIn(p.gap);
   el("kind").textContent = cuts
-    ? original || !choice
+    ? original || !cutPose
       ? "ACCEPTED · 2″ ABS"
       : "SHORTER CUT · PREVIEW"
     : custom !== undefined
@@ -256,7 +260,7 @@ function paint() {
   el("swap").textContent = original ? "Show preview" : "Show accepted";
   const empty = !trial;
   const preview = custom !== undefined || !!cuts;
-  btn("swap").hidden = cuts ? !choice : empty || !!measured || preview;
+  btn("swap").hidden = cuts ? !cutPose : empty || !!measured || preview;
   el("recuts").hidden = !study.held || custom !== undefined || !!failure;
   el("stockTrial").hidden = !cuts;
   btn("shorter").hidden = !!cuts;
@@ -265,7 +269,7 @@ function paint() {
       ? "Option " + (cutIndex + 1) + " of " + cuts.choices.length
       : "No verified tape pair";
     btn("prevCut").hidden = btn("nextCut").hidden = cuts.choices.length < 2;
-    btn("applyCut").hidden = !choice;
+    btn("applyCut").hidden = !cutPose;
     btn("applyCut").disabled = damaged || original;
     el("cutLabel").textContent = choice
       ? "Cut " +
@@ -286,6 +290,31 @@ function paint() {
         : cuts.continuous === "grade"
           ? "The fixed connector misses the minimum fall."
           : "No continuous option verified within this stock.";
+    if (fine) {
+      const [a, b] = fine.span;
+      const m = fine.rounded;
+      el("stockCount").textContent = "Between marks · model only";
+      el("cutLabel").textContent =
+        lengthIn(fine.cut) + " cut · " + fine.turn.toFixed(7) + "°";
+      const explanation =
+        m.reason === "direction"
+          ? "Axis error " + m.degrees.toFixed(6) + "° exceeds 20°."
+          : m.reason === "position"
+            ? "Outlet miss " + m.distance.toFixed(6) + "″ exceeds 1.2″."
+            : "No rounded pair verified under both errors.";
+      el("cutInfo").textContent =
+        "No verified tape pair. Allowed roll ≈" +
+        a.toFixed(6) +
+        "° to " +
+        b.toFixed(6) +
+        "°. Nearest marks " +
+        lengthIn(m.cut) +
+        " / " +
+        m.turn +
+        "°. " +
+        explanation +
+        " Saves full precision. Check actual parts before cutting.";
+    }
     el("testedCuts").textContent =
       cuts.tested +
       " cut and wrap pairs · " +
