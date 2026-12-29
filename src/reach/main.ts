@@ -11,7 +11,8 @@ import {
 import { KEY, apply, fresh, read, restore, type Session } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
-import { refine } from "./refine";
+import { improve, atHeading, type Improved } from "./improve";
+import { refine, type Refined } from "./refine";
 import { headings, type HeadingReport } from "./headings";
 import { drawHeadings, headingPanel } from "./heading-panel";
 import { fitEnds } from "./ends";
@@ -406,7 +407,7 @@ on("removeLead", () => place({ lead: null }));
 input("sliding").onchange = () => {
   if (comparing) showOptions(comparing, input("sliding").checked);
 };
-type Scan = { report: HeadingReport; selected?: Choice };
+type Scan = { report: HeadingReport | Refined | Improved; selected?: Choice };
 function explore(t: Target, refineArcs = false) {
   const report = (refineArcs ? refine : headings)(
     session,
@@ -452,10 +453,33 @@ function showOptions(
   input("sliding").closest("label")!.hidden = !!scan;
   $("angleStep").hidden = !scan || scan.report.coverage === "locked";
   function graph(c?: Choice) {
-    if (scan)
-      drawHeadings(scan.report, c, (selected) =>
-        showOptions(t, true, { report: scan.report, selected }),
-      );
+    if (!scan) return;
+    const { report } = scan;
+    function pick(selected: Choice) {
+      showOptions(t, true, { report, selected });
+    }
+    function tryYaw(yaw: number, angle?: Choice["angle"]) {
+      const first = angle ?? c?.angle ?? session.pose.angle;
+      const fits = [first, first === 45 ? 22.5 : 45] as const;
+      for (const family of fits) {
+        const fit = atHeading(session, t, family, yaw);
+        if ("pose" in fit) {
+          pick(fit);
+          return;
+        }
+      }
+      $("yawMiss").textContent =
+        !Number.isFinite(yaw) || Math.abs(yaw) > 180
+          ? "Enter a heading between −180° and 180°."
+          : "Neither pair matched there. Previous view retained.";
+      button("accept").disabled = true;
+    }
+    function optimize() {
+      if (!("refinement" in report)) return;
+      const next = improve(session, t, report);
+      showOptions(t, true, { report: next, selected: next.choices[0] });
+    }
+    drawHeadings(report, c, pick, tryYaw, optimize);
   }
   if (scan && !scan.selected) graph();
   const previousAngle =
@@ -613,7 +637,7 @@ function showOptions(
       : "No match with this inlet and current locks. Assembly retained.";
     paint();
   }
-  $("options").closest("aside")!.scrollTop = 0;
+  if (!scan) $("options").closest("aside")!.scrollTop = 0;
 }
 function exampleTarget(data: number[]) {
   const t = targetFrom(data);

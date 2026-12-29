@@ -4,6 +4,7 @@ import { fresh, read, apply } from "../src/reach/session";
 import { targetFrom } from "../src/reach/solve";
 import { compare, slide } from "../src/reach/compare";
 import { fitEnds } from "../src/reach/ends";
+import { improve } from "../src/reach/improve";
 import { refine } from "../src/reach/refine";
 import { headings } from "../src/reach/headings";
 import { parts } from "../src/reach/model";
@@ -27,6 +28,7 @@ function run(path: string) {
       (cmd.type === "solve" ||
         cmd.type === "headings" ||
         cmd.type === "refine" ||
+        cmd.type === "improve" ||
         cmd.type === "compare" ||
         cmd.type === "slide" ||
         cmd.type === "ends") &&
@@ -35,11 +37,21 @@ function run(path: string) {
       cmd.target.every(Number.isFinite)
     ) {
       const target = targetFrom(cmd.target);
-      if (cmd.type === "headings" || cmd.type === "refine") {
+      if (
+        cmd.type === "headings" ||
+        cmd.type === "refine" ||
+        cmd.type === "improve"
+      ) {
         const report =
-          cmd.type === "refine"
-            ? refine(state, target, cmd.step, cmd.budget)
-            : headings(state, target, cmd.step);
+          cmd.type === "improve"
+            ? improve(
+                state,
+                target,
+                refine(state, target, cmd.step, cmd.budget),
+              )
+            : cmd.type === "refine"
+              ? refine(state, target, cmd.step, cmd.budget)
+              : headings(state, target, cmd.step);
         if (cmd.rank === undefined) {
           if (cmd !== doc.commands.at(-1))
             throw Error("Choose a heading rank before continuing");
@@ -80,7 +92,7 @@ function run(path: string) {
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(
-        "Replay accepts placement, pin, compare, slide, ends, headings, refine and solve commands only",
+        "Replay accepts placement, pin, compare, slide, ends, headings, refine, improve and solve commands only",
       );
   }
   return state;

@@ -2,6 +2,7 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
+- **Add trap → Try rolled → Explore trap rotation → Search between samples → Improve shortest piece** [compares the tightest gaps at one fixed end](docs/reach.md#choosing-an-exact-heading).
 - **Add trap → Try a fit missed by ¼° steps → Search between samples** [finds a narrow heading range](docs/reach.md#finding-a-fit-between-samples).
 - **Add trap → Try rolled → Explore trap rotation** [compares different trap headings](docs/reach.md#comparing-free-trap-headings) at one fixed outlet.
 - **Add trap → Trap → Pin → Try 4″ × 14″** [holds the trap and solves three cuts](docs/reach.md#solving-from-a-fixed-trap). Move the slider to try another position.

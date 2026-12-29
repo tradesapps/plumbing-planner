@@ -135,3 +135,15 @@ Run `npm run --silent reach -- examples/narrow.json`. The command takes the targ
 Medians of 11 local in-process calls each, including the grid. Timings vary with warmup. The small budgets return budget_exhausted. The larger budgets leave unresolved boundaries. The narrow 45° family has a numerical interior from 13.09387° to 13.15125°. The returned examples are representative placements, not a count of all continuous solutions.
 
 For displacement P from the trap center at outlet height, trap heading unit vector i and outlet direction u, let d = i·u. The middle distance is |P·(i×u)| divided by √((1−d)(d−cos(2a))). Bound each sinusoid using its value and derivative at the interval center plus a second-derivative remainder. Project P in the two-axis basis, accounting for the fixed trap face offset. Intersect the resulting length bounds with the allowed link, connector and outlet exposures. Subdivide uncertain intervals in breadth-first order down to 0.001°, keeping unexamined intervals open. Exact parallel and full-turn candidates are tested separately. Floating-point padding and 1e−7 in slack are numerical safeguards. These are numerical bounds, with no formal proof of global coverage.
+
+## Choosing an exact heading
+
+**Add trap → Try a fit missed by ¼° steps**. Enter **13.125** and press **Try** to reproduce a fit with only 0.010″ exposed. Choose **Search between samples** and try the slider within the recovered interval. Entering 13.25° here misses both pairs. **Cancel** leaves the accepted assembly intact.
+
+![Selecting a heading on a tight interval](reach/manual.png)
+
+**Add trap → Try rolled → Explore trap rotation → ¼° → Search between samples → Improve shortest piece**. The shortest exposure improves from 1.8814″ to 1.9127″ over 173 additional trials at the same world end. The selected trap heading is −0.884284°, the two 22.5° bends roll 57.623926° and 93.097949°, and the cuts are 3.412728″, 12.232237″ and 2.662728″ in flow order. **Apply** commits a preview. **Save** keeps that pose locally.
+
+![Improving the shortest exposed length](reach/improved.png)
+
+Run `npm run --silent reach -- examples/improve.json`. Add `"rank": 1` to the improve command to apply the top result. The local search samples each numerical interior and halves its step around the best trial with a shared 2,048-evaluation cap. It keeps any better prior result. Unresolved spans remain open. The best tested minimum describes the model only. It gives no guarantee of a global optimum, collision clearance or a practical field cut.

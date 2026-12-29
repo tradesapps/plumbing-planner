@@ -1,3 +1,4 @@
+import type { Improved } from "./improve";
 import type { Refined } from "./refine";
 import { wrap } from "./model";
 import type { HeadingReport } from "./headings";
@@ -9,6 +10,14 @@ export const headingPanel = `
  <small id="coverage" role="status"></small>
  <button id="refine" class="plain">Search between samples</button>
  <details id="rangeDetails" hidden><summary id="rangeSummary"></summary><div id="rangeList"></div></details>
+ <div id="manualYaw" hidden>
+   <div class="row"><label for="yawValue">Heading (°)</label><input id="yawValue" type="number" step="any" min="-180" max="180"><button id="tryYaw">Try</button></div>
+   <small id="yawMiss" role="status"></small>
+   <input type="range" id="yawRange" aria-label="Trap heading inside range" step="any" hidden>
+   <small id="yawBounds" hidden></small>
+   <button id="improve" class="plain">Improve shortest piece</button>
+   <small id="gain"></small>
+ </div>
  <div id="graphWrap">
   <svg id="yawPlot" viewBox="0 0 340 86" role="img" aria-label="Shortest exposure at each sampled fit by heading"></svg>
   <div class="row legend"><small>● 45° &nbsp; <span>● 22.5°</span></small><small>Higher = longer minimum</small></div>
@@ -17,9 +26,11 @@ export const headingPanel = `
 </div>`;
 
 export function drawHeadings(
-  report: HeadingReport | Refined,
+  report: HeadingReport | Refined | Improved,
   selected: Choice | undefined,
   pick: (c: Choice) => void,
+  tryYaw: (n: number, angle?: Choice["angle"]) => void,
+  optimize: () => void,
 ) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) =>
     document.getElementById(id) as T;
@@ -57,9 +68,63 @@ export function drawHeadings(
         b.hi.toFixed(5) +
         "° · " +
         (b.state === "open" ? "open" : "inside bounds");
+      if (b.state === "interior") {
+        const jump = document.createElement("button");
+        jump.className = "plain";
+        jump.textContent = "Try";
+        jump.onclick = () => {
+          el<HTMLDetailsElement>("rangeDetails").open = false;
+          tryYaw((b.lo + b.hi) / 2, b.angle);
+        };
+        row.append(" ", jump);
+      }
       rows.append(row);
     }
   }
+  const active = selected?.pose.trap;
+  const inside = info?.bands.find(
+    (b) =>
+      b.state === "interior" &&
+      b.angle === selected?.angle &&
+      active != null &&
+      b.lo <= active &&
+      b.hi >= active,
+  );
+  el("manualYaw").hidden = step === null;
+  const yaw = el<HTMLInputElement>("yawValue");
+  yaw.value = active == null ? "" : String(+active.toFixed(9));
+  el("yawMiss").textContent = "";
+  el("tryYaw").onclick = () => tryYaw(yaw.valueAsNumber);
+  yaw.onkeydown = (e) => {
+    if (e.key === "Enter") tryYaw(yaw.valueAsNumber);
+  };
+  const range = el<HTMLInputElement>("yawRange");
+  range.hidden = el("yawBounds").hidden = !inside;
+  if (inside) {
+    range.min = String(inside.lo);
+    range.max = String(inside.hi);
+    range.value = String(active);
+    range.oninput = () => tryYaw(range.valueAsNumber, inside.angle);
+    el("yawBounds").textContent =
+      inside.lo.toFixed(5) +
+      "° to " +
+      inside.hi.toFixed(5) +
+      "° · inside bounds";
+  }
+  const local = "local" in report ? report.local : null;
+  el("improve").hidden =
+    !!local || !info?.bands.some((b) => b.state === "interior");
+  el("improve").onclick = optimize;
+  el("gain").textContent =
+    local?.previous != null && local.best != null
+      ? "Best tested minimum " +
+        local.previous.toFixed(4) +
+        "″ → " +
+        local.best.toFixed(4) +
+        "″ · " +
+        local.evaluations +
+        " local trials"
+      : "";
   el("graphWrap").hidden = !choices.length;
   if (!choices.length) return;
   const list = el<HTMLSelectElement>("headingList");
@@ -83,8 +148,11 @@ export function drawHeadings(
         ),
     ),
   );
-  list.selectedIndex = current;
-  list.onchange = () => pick(choices[list.selectedIndex]);
+  if (current < 0) list.add(new Option("Manual heading", "manual"));
+  list.selectedIndex = current < 0 ? choices.length : current;
+  list.onchange = () => {
+    if (list.selectedIndex < choices.length) pick(choices[list.selectedIndex]);
+  };
   el<HTMLButtonElement>("prevYaw").disabled = current <= 0;
   el<HTMLButtonElement>("nextYaw").disabled = current >= choices.length - 1;
   el("prevYaw").onclick = () => pick(choices[current - 1]);

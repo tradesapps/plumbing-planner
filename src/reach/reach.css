@@ -707,3 +707,43 @@ select {
   font-weight: 600;
   color: #006661;
 }
+#manualYaw {
+  background: #eff6f6;
+  border: 1px solid var(--line);
+  padding: 8px;
+  margin: 7px 0;
+  border-radius: 6px;
+}
+#manualYaw .row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 0;
+}
+#yawValue {
+  flex: 1;
+  min-width: 60px;
+  max-width: 154px;
+  font-size: 12px;
+}
+#yawRange {
+  width: 100%;
+  margin-top: 6px;
+}
+#manualYaw small:not(:empty) {
+  display: block;
+  margin-top: 4px;
+}
+#yawMiss {
+  color: #87370a;
+}
+#improve {
+  margin-top: 6px;
+}
+#gain {
+  font-weight: 600;
+  color: #006661;
+}
+#rangeList button {
+  font-size: 11px;
+  padding: 2px 5px;
+}
