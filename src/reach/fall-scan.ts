@@ -1,3 +1,4 @@
+import { recoverCenter } from "./center-window";
 import { fallMap } from "./fall-map";
 import { fallAim, tryFallAim, type Limits } from "./fall-aim";
 import { firstAt } from "./pair-map";
@@ -76,6 +77,7 @@ export function fallScan(s: Session, minimum: number, limits: Limits) {
   });
   return {
     ...map,
+    recovery: recoverCenter(s, minimum, limits),
     ...limits,
     spacing,
     includeAccepted,

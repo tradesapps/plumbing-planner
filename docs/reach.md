@@ -578,3 +578,15 @@ In the regular lab, add a trap, set the heading to 65°, first roll 23.456° and
 For a harder example set both miss limits to zero. No first-roll sample matches. Enter **23.456** anyway. The reachable turn is −115.5° and both errors are zero to the displayed precision. **Apply & pin first elbow** keeps that first setting, leaving a single row. The trap and cuts stay fixed during the search.
 
 Run `npm run reach -- examples/fall-scan.json` for the empty scan and the exact probe. The scan includes both endpoints, 179 interior samples and the accepted first roll when eligible and distinct. It leaves angles between samples open. A fixed first roll needs just one row. Change the limits to 0.4 and 5, and replace `"roll": 23.456` with `"rank": 2` to query the second sampled match. Each reported example gives its replayed outlet errors. Supply `turn` with either selection to apply it.
+
+## Recovering a pair from the outlet
+
+Repeat the [zero-tolerance example](#sampling-both-rolls-against-the-remembered-end) and click **Try recovered pair**. The 182 tested first rolls still give no hits. A separate geometric calculation recovers the first angle 23.456° and second −115.5° without either as a search input. Inspect the blue preview and pin the first elbow to keep it.
+
+![Recovery after all grid rows missed](reach/center-window.png)
+
+The redirection point we use is the theoretical intersection of the two axes of the second bend. Let P and u be the requested end and unit direction. Let L be the face leg plus exposed tail. The requested intersection is Q = P − Lu. For fixed lengths the actual intersection traces a circle as the first joint rotates. With position allowance p and direction allowance d, a matching intersection must be within p + 2L sin(d/2) of Q by the triangle inequality. The solver pads this radius outward by 10⁻⁸ inches plus L times 10⁻⁷ degrees converted to radians. It clips the surviving circle arcs to the available first-roll range.
+
+Violet shows this outer bound. It can include settings that fail. The nearest phase, arc ends, midpoints and current angle inside the bound are separate probes. Each proposed turn must still satisfy the actual position, direction, connector and exit tests. A failed probe leaves other angles in its interval open. The numbers apply to the selected nominal geometry.
+
+Run `npm run reach -- examples/center-window.json` to reproduce. The first placement provides a known end to remember. Only its point and axis survive as the target after repositioning. The final command contains no proposed angles. Add `"recovered": true, "pin": "first"` there to accept the best replayed probe and pin its first elbow.

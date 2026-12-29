@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 65, "lead": 1, "roll": 23.456, "turn": -115.5 }
+    },
+    { "type": "remember" },
+    { "type": "place", "change": { "roll": 10.15, "turn": 0 } },
+    { "type": "fallScan", "minimum": 0.25, "position": 0, "direction": 0 }
+  ]
+}

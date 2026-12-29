@@ -63,6 +63,17 @@ function split({ phase, limit }: Arc): Span[] {
     ];
   return [[lo, hi]];
 }
+// Surviving angles of a circle inside a ball. Keep phase for an
+// independent first probe even if the arc spans the ±180° seam.
+export function circleWindow(
+  point: (roll: number) => Target["point"],
+  goal: Target["point"],
+  tolerance: number,
+) {
+  const a = arc(point(0), point(90), point(180), goal, tolerance);
+  return a ? { phase: a.phase, spans: split(a) } : undefined;
+}
+
 export function residual(pose: Pose, t: Target) {
   const m = build(pose);
   return {

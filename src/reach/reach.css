@@ -1552,3 +1552,13 @@ select {
 #fallHits {
   margin: 6px 0;
 }
+#centerRecovery {
+  background: #f5f2ff;
+  padding: 1px 10px 8px;
+  border-left: 3px solid #8975c2;
+  margin-bottom: 8px;
+}
+#centerRecovery small,
+#centerRecovery button {
+  color: #534387;
+}

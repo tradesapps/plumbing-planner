@@ -9,6 +9,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Try recovered pair** [recovers a match missed by every sampled roll](docs/reach.md#recovering-a-pair-from-the-outlet).
 - **Sampled matches** [checks both elbows against a saved end and grade](docs/reach.md#sampling-both-rolls-against-the-remembered-end).
 - **Also match remembered end** [intersects fall and landing limits at a fixed first roll](docs/reach.md#combining-fall-with-a-remembered-end).
 - **Map both** [finds alternatives when the connector rises](docs/reach.md#mapping-two-rolls-by-fall).

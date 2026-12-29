@@ -136,6 +136,18 @@ function run(path: string) {
       };
       if (cmd.type === "fallScan") {
         const scan = fallScan(state, minimum, limits);
+        if (cmd.recovered !== undefined) {
+          if (
+            cmd.recovered !== true ||
+            cmd.rank !== undefined ||
+            cmd.roll !== undefined ||
+            cmd.turn !== undefined
+          )
+            throw Error("Choose only the recovered pair.");
+          if (!scan.recovery.best) throw Error("No recovered pair to apply.");
+          state = adopt(state, scan.recovery.best.pose, cmd.pin);
+          continue;
+        }
         if (cmd.rank !== undefined && cmd.roll !== undefined)
           throw Error("Choose rank or an exact roll.");
         if (

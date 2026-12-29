@@ -7,6 +7,7 @@ export const chartPanel = `<div id="fallChart" hidden>
 <div id="fallBounds"></div>
 <svg id="gradePlot" role="img" aria-label="First roll across, second roll up. Teal marks allowed pairs." viewBox="0 0 360 208">
   <rect x="37" y="10" width="306" height="164" rx="3" fill="#fff"/>
+  <path id="centerBands" stroke="#c8c1ec" stroke-width="5" stroke-linecap="round"/>
   <path id="gradeBands" stroke="#74cbbb" stroke-width="2" stroke-linecap="round"/>
   <path stroke="#436872" stroke-dasharray="3 4" d="M37 92H343"/>
   <g fill="#395869" font-size="12" text-anchor="end"><text x="32" y="15">180°</text><text x="32" y="96">0°</text><text x="32" y="174">−180°</text></g>
@@ -14,6 +15,8 @@ export const chartPanel = `<div id="fallChart" hidden>
   <circle id="gradeDot" r="6" stroke="white" stroke-width="2" fill="#18499b"/>
 </svg>
 <small id="fallResolution"></small>
+<div id="centerRecovery" hidden><small id="centerNote"></small>
+<button id="tryCenter" type="button"></button></div>
 <div id="fallHits" hidden><label for="fallHit">Sampled matches</label><select id="fallHit"></select></div>
 <div class="row"><label for="fallFirst">First roll (°)</label><input type="number" id="fallFirst" step="any"></div>
 </div>`;
@@ -74,6 +77,39 @@ export function gradeChart(
           Number(scan.spacing.toFixed(6)) +
           "°. Angles between samples remain open. Enter any first roll below."
         : "First roll fixed.");
+  const recovery = scan?.recovery;
+  el("centerRecovery").hidden = !recovery || single;
+  el("centerBands").setAttribute(
+    "d",
+    !recovery || single
+      ? ""
+      : recovery.spans.map(([a, b]) => "M" + x(a) + " 7H" + x(b)).join(""),
+  );
+  if (recovery && !single) {
+    const { spans, best } = recovery;
+    const bounds = spans
+      .map(([a, b]) => {
+        const lo = Number(a.toFixed(6)),
+          hi = Number(b.toFixed(6));
+        return lo === hi ? "near " + lo + "°" : lo + "° to " + hi + "°";
+      })
+      .join(" or ");
+    el("centerNote").textContent = !spans.length
+      ? "The outlet is outside the bend center’s reach at these limits."
+      : "Violet · possible first roll " +
+        bounds +
+        ". " +
+        (best
+          ? "A separate check found a pair."
+          : "No fit found in the extra probes. The range remains open.");
+    const show = el("tryCenter");
+    show.hidden = !best;
+    if (best) {
+      show.textContent =
+        "Try recovered pair · " + Number(best.pose.roll.toFixed(6)) + "°";
+      show.onclick = () => pick(best.pose.roll, best.pose.turn);
+    }
+  }
   plot.onclick = (e) => {
     const box = plot.getBoundingClientRect();
     const u = Math.max(
