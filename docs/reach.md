@@ -1579,3 +1579,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-travel.json`. 
 | 1/128″ | 42 | 36 | −0.016646 to +0.026030 |
 
 Translating B along the connector adds the same projection to each candidate outlet direction, leaving the best roll unchanged. At that limiting direction, intersect the distance ball with the translation line for both extreme outlet lengths. Shrink each interval for connector uncertainty, clip it to the travel bounds, then merge overlaps across all pairs. Each location can have a different witness. If a grid reaches the 50,000-pair limit with rows remaining, `complete` is false and its union and nearest witness refer only to tested pairs.
+
+## Pick a boundary between stops
+
+At `/?demo=shared`, select **Move B → Tight → Travel on tape marks**. The orange line marks the requested B shift of +0.030″. Bars show the covered offsets for each common grid over the same travel scale. The values on the right are signed adjustments. Choose 1/16″ for a preview at +0.025924153″, or 1/128″ at +0.026030166″. The slider remains on the request. **Return to request** restores the original continuous-only comparison.
+
+Accepting A pins the selected connector and saves the adjusted B choice in this example. After reload the app recomputes the same boundary from the original request and the grid denominator. The command export includes the full adjusted XYZ position. This precise offset is for numerical comparison. Do not assume this accuracy in the field.
+
+![Selecting a verified edge for B](reach/shared-edge.png)

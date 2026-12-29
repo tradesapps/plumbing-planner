@@ -1,3 +1,4 @@
+import { sharedTravel } from "./shared-travel";
 import twin from "../../examples/shared-pieces.json";
 import { sharedPieces } from "./shared-pieces";
 import { build } from "./model";
@@ -14,9 +15,12 @@ export function sharedWalk(
   step: number,
   scenario: Scenario = "change",
   shift = 0,
+  edge = 0,
 ) {
   if (
     !Number.isInteger(shift) ||
+    (edge !== 0 &&
+      (scenario !== "move" || ![16, 32, 64, 128].includes(edge))) ||
     shift < -45 ||
     shift > 60 ||
     (shift !== 0 && scenario !== "move") ||
@@ -31,11 +35,28 @@ export function sharedWalk(
   const ends = structuredClone(
     scenario === "change" ? limits.ends : twin.commands[0].ends,
   );
+  let actual = shift / 1000;
+  let bands: ReturnType<typeof sharedTravel>["grids"] = [];
   if (scenario === "reuse" || scenario === "move") {
     const v = build(start.pose).v.toArray();
-    ends[1].point = ends[1].point.map(
-      (a, i) => a + (shift / 1000 - 0.03) * v[i],
-    );
+    ends[1].point = ends[1].point.map((a, i) => a - 0.03 * v[i]);
+    if (scenario === "move") {
+      bands = sharedTravel(
+        start,
+        ends,
+        limits,
+        errors,
+        [-0.045, 0.06],
+        actual,
+      ).grids;
+      if (edge) {
+        const row = bands.find((g) => g.denominator === edge);
+        if (!row?.complete || !row.nearest || row.nearest.adjust === 0)
+          throw Error("Choose a distinct verified boundary.");
+        actual = row.nearest.shift;
+      }
+      ends[1].point = ends[1].point.map((a, i) => a + actual * v[i]);
+    }
   }
   const same =
     scenario === "change" ? null : sharedPieces(start, ends, limits, errors);
@@ -51,6 +72,8 @@ export function sharedWalk(
   const commands: PlaceOutlet[] = short
     ? [{ ...first.preview(4.5, 5.8125).cmd, pin: "pipe" }]
     : (selected?.replay.commands ?? both.plan.replay.commands);
+  if (edge && (!same?.tape?.choice || same.tape.choice.denominator > edge))
+    throw Error("Boundary did not retain its grid.");
   const pinned = placeOutlet(start, commands[0]);
   const final = commands[1] ? placeOutlet(pinned, commands[1]) : null;
   const second = heldCuts(pinned, b.point, { ...limits, axis: b.axis }, errors);
@@ -58,6 +81,8 @@ export function sharedWalk(
     throw Error("No B with this pin.");
   const accepted = step === 2 ? final! : step === 1 ? pinned : start;
   return {
+    bands,
+    actual,
     both,
     selected,
     ends,

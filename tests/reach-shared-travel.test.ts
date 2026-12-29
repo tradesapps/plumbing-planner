@@ -107,3 +107,25 @@ it("flags incomplete coverage and keeps verified commands under cutoff", () => {
   expect(m.grids.at(-1)!.nearest!.adjust).toBe(0);
   expect(() => sharedTravel(s, r.ends, r, e, [-0.01, 0.01], 0.025)).toThrow();
 });
+it("replays exact near and far edges without rounding to slider stops", () => {
+  for (const shift of [30, -35])
+    for (const n of [16, 32, 64, 128]) {
+      const x = sharedWalk(false, 2, "move", shift, n);
+      const g = result.grids.find((g) => g.denominator === n)!;
+      expect(x.actual).toBeCloseTo(
+        shift > 0 ? g.union.at(-1)![1] : g.union[0][0],
+        10,
+      );
+      expect(x.actual * 1000).not.toBe(Math.round(x.actual * 1000));
+      expect(x.same!.tape!.choice!.denominator).toBeLessThanOrEqual(n);
+      const v = [Math.cos(Math.PI / 8), 0, -Math.sin(Math.PI / 8)];
+      x.ends[1].point.forEach((a, i) =>
+        expect(a).toBeCloseTo(r.ends[1].point[i] + v[i] * x.actual, 11),
+      );
+      expect(x.steps.commands.reduce(placeOutlet, x.steps.start)).toEqual(
+        x.accepted,
+      );
+    }
+  expect(() => sharedWalk(false, 1, "move", 0, 16)).toThrow();
+  expect(() => sharedWalk(false, 1, "move", 30, 127)).toThrow();
+});

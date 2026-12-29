@@ -8,7 +8,8 @@ import "./shared.css";
 const key = "dwv.reach.shared.1";
 const id = (k: string) => document.getElementById(k) as HTMLButtonElement;
 let scenario: Scenario = "change";
-let shift = 0;
+let shift = 0,
+  edge = 0;
 let short = false,
   step = 0,
   focus = 0,
@@ -16,7 +17,14 @@ let short = false,
 try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   if (saved) {
-    sharedWalk(saved.short, saved.step, saved.scenario, saved.shift);
+    sharedWalk(
+      saved.short,
+      saved.step,
+      saved.scenario,
+      saved.shift,
+      saved.edge,
+    );
+    edge = saved.edge ?? 0;
     shift = saved.shift ?? 0;
     scenario = saved.scenario ?? "change";
     short = saved.short;
@@ -40,6 +48,8 @@ id("app").innerHTML = `
 <label for="slide">Move B along connector <strong id="shift"></strong></label>
 <input id="slide" type="range" step="1" min="-45" max="60">
 <div class="tools"><button id="easy">Easy</button><button id="small">Finer</button><button id="narrow">Tight</button><button id="different">Replace</button></div>
+<details id="ranges"><summary>Travel on tape marks</summary><div id="bandRows"></div></details>
+<p id="alternate"></p><button id="requestAgain">Return to request</button>
 </div>
 <p id="intro"></p><div id="spans" aria-label="Connector cut ranges in inches"></div>
 <div class="tools" id="choiceRow"><button id="shortCut">4½″ · A only</button><button id="jointCut">4 9/16″ · Both</button></div>
@@ -59,6 +69,7 @@ const cases = document.querySelector<HTMLSelectElement>("#scenario")!;
 cases.onchange = () => {
   if (step) return;
   shift = 0;
+  edge = 0;
   scenario = cases.value as Scenario;
   short = false;
   focus = 0;
@@ -68,6 +79,7 @@ const slider = document.querySelector<HTMLInputElement>("#slide")!;
 function moveTo(n: number) {
   if (!step && scenario === "move") {
     shift = n;
+    edge = 0;
     draw();
   }
 }
@@ -77,11 +89,11 @@ for (const [name, n] of Object.entries(stops))
   id(name).onclick = () => moveTo(n);
 const fmt = (n: number) => Number(n.toFixed(6)) + "″";
 function save(n: number) {
-  sharedWalk(short, n, scenario, shift);
+  sharedWalk(short, n, scenario, shift, edge);
   if (n)
     sessionStorage.setItem(
       key,
-      JSON.stringify({ short, step: n, scenario, shift }),
+      JSON.stringify({ short, step: n, scenario, shift, edge }),
     );
   else sessionStorage.removeItem(key);
   step = n;
@@ -100,7 +112,9 @@ function draw() {
     connector,
     steps,
     accepted,
-  } = sharedWalk(short, step, scenario, shift);
+    bands: grids,
+    actual,
+  } = sharedWalk(short, step, scenario, shift, edge);
   const blocked = !final;
   const active = focus && final ? final : pinned;
   const other = focus ? pinned : final;
@@ -141,6 +155,58 @@ function draw() {
   for (const [name, n] of Object.entries(stops)) {
     id(name).disabled = !!step;
     id(name).setAttribute("aria-pressed", String(n === shift));
+  }
+  if (scenario === "move") {
+    const box = id("bandRows");
+    box.replaceChildren();
+    const toPct = (n: number) => ((n + 0.045) / 0.105) * 100;
+    const signed = (n: number) =>
+      (n > 0 ? "+" : "") + Number(n.toFixed(9)) + "″";
+    for (const g of grids) {
+      const row = document.createElement("button");
+      const n = g.nearest;
+      row.id = "band" + g.denominator;
+      row.disabled =
+        !!step || !g.complete || !n || n.adjust === 0 || edge === g.denominator;
+      row.innerHTML =
+        "<b>1/" +
+        g.denominator +
+        "″</b><span>" +
+        g.union
+          .map(
+            ([a, b]) =>
+              '<i style="left:' +
+              toPct(a) +
+              "%;width:" +
+              (toPct(b) - toPct(a)) +
+              '%"></i>',
+          )
+          .join("") +
+        '<em style="left:' +
+        toPct(shift / 1000) +
+        '%"></em></span><strong>' +
+        (!n ? "No band" : n.adjust ? signed(n.adjust) : "Covered") +
+        "</strong>";
+      row.onclick = () => {
+        edge = g.denominator;
+        draw();
+      };
+      box.append(row);
+    }
+    const note = document.createElement("small");
+    note.textContent =
+      "Shift range −0.045″ to +0.060″. Orange marks the request. Select a signed adjustment to preview.";
+    box.append(note);
+    id("alternate").hidden = !edge;
+    id("alternate").textContent =
+      "Request " +
+      signed(shift / 1000) +
+      " · " +
+      (step ? "Accepted " : "Preview ") +
+      signed(actual);
+    id("requestAgain").hidden = !edge || !!step;
+    id("requestAgain").onclick = () => moveTo(shift);
+    id("shift").textContent = (edge ? "Requested " : "") + signed(shift / 1000);
   }
   id("choiceRow").hidden = !!same;
   id("sameLengths").hidden = !selected;
@@ -288,6 +354,7 @@ id("reset").onclick = () => {
   short = false;
   scenario = "change";
   shift = 0;
+  edge = 0;
   save(0);
 };
 for (const k of ["iso", "front", "top"])

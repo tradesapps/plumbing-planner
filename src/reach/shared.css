@@ -117,3 +117,45 @@
   font-size: 13px;
   margin-bottom: 6px;
 }
+.shared #ranges {
+  margin-top: 10px;
+}
+#bandRows button {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 53px 1fr 110px;
+  gap: 6px;
+  width: 100%;
+  padding: 7px;
+  margin: 5px 0;
+  font-size: 12px;
+}
+#bandRows button:disabled {
+  opacity: 1;
+  background: #edf4f4;
+  color: #41646b;
+}
+#bandRows span {
+  height: 9px;
+  background: #dde6eb;
+  position: relative;
+}
+#bandRows i,
+#bandRows em {
+  position: absolute;
+  top: 0;
+  height: 9px;
+  background: #007368;
+}
+#bandRows em {
+  width: 2px;
+  height: 15px;
+  top: -3px;
+  background: #db5700;
+}
+#alternate,
+#requestAgain {
+  font-size: 13px;
+  margin-top: 5px;
+  color: #075958;
+}
