@@ -25,6 +25,7 @@ export type FinishCut = {
   before: ReturnType<typeof source>;
   request: FinishRequest;
   cut: number;
+  exposure?: number;
 };
 
 export function finishWindow(s: Session, r: FinishRequest) {
@@ -137,7 +138,7 @@ export function finishCut(s: Session, c: FinishCut) {
   if (
     c.type !== "finishCut" ||
     Object.keys(c).some(
-      (k) => !["type", "before", "request", "cut"].includes(k),
+      (k) => !["type", "before", "request", "cut", "exposure"].includes(k),
     ) ||
     JSON.stringify(c.before) !== JSON.stringify(source(s))
   )
@@ -152,9 +153,21 @@ export function finishCut(s: Session, c: FinishCut) {
     c.cut > range.span[1] + 1e-12
   )
     throw Error(range.reason ?? "Cut outside the verified interval.");
+  // An existing pipe stores its exposure. Adding the socket depth and
+  // subtracting it again need not preserve that exact floating-point value.
+  if (
+    c.exposure !== undefined &&
+    (!Number.isFinite(c.exposure) ||
+      c.exposure <= 0 ||
+      c.exposure + DEPTH !== c.cut)
+  )
+    throw Error("Exposure must match the verified cut.");
   const next = apply(s, {
     type: "place",
-    change: { tail: c.cut === range.original ? s.pose.tail : c.cut - DEPTH },
+    change: {
+      tail:
+        c.exposure ?? (c.cut === range.original ? s.pose.tail : c.cut - DEPTH),
+    },
   });
   const goal = new V(...r.point);
   const corners = [-e.connector, e.connector].flatMap((dc) =>

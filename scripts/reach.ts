@@ -1,3 +1,4 @@
+import {labBend} from "../src/reach/lab-bend"
 import {commonWindow} from "../src/reach/common-window"
 import {sharedMark} from "../src/reach/shared-mark"
 import {sharedBend} from "../src/reach/shared-bend"
@@ -166,6 +167,10 @@ function run(path: string) {
     if(cmd.type==="retarget"){
       if(cmd!==doc.commands.at(-1))throw Error("Use retarget as the final command.")
       return retarget(state,cmd,cmd.shift,cmd.requestedCut)
+    }
+    if(cmd.type==="labBend"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use labBend as the final command.")
+      return labBend(JSON.stringify(state),cmd)
     }
     if(cmd.type==="labPair"){
       if(cmd!==doc.commands.at(-1))throw Error("Use labPair as the final command.")

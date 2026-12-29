@@ -1859,3 +1859,9 @@ Open `/?demo=options&case=continuous`. In **Grid miss**, drag the slider to eith
 The first row allows different cuts. The second requires some common cut at each angle. The third uses the specific pipe in the preview. The slider samples positions inside the calculated band, with exact endpoints. Pinning freezes the chosen roll while you switch A and B. The downloadable replay adds the last pipe only on acceptance.
 
 ![Continuous common roll and narrower fixed-cut limits](reach/continuous-options.png)
+
+### Reuse the saved loose outlet
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/lab-bend.json`. A is the current tip and axis. B is the remembered end. The 7.019″ pipe works in both places if the elbow rotates from 60° to 60.195°. Neither new-cut strategy on sixteenths works. The existing pipe is checked independently at its recorded exposure.
+
+The `labBend` command accepts `limits`, optional `denominator` for new cuts, `strategy` (reuse, single or either) and `stage` (preview, pin, A or B). Omit the strategy to prefer reuse, then one common length, then separate lengths. The pin stage sets aside the loose outlet pipe and pins the elbow. A or B adds the chosen pipe. In all cases `steps` replays from the original job. A free connector is held by the elbow pin and any existing installed records stay installed.
