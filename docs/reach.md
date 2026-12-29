@@ -345,3 +345,19 @@ For the 5.01″ example, keep the connector exact and choose 1/16″. The nomina
 Run `npm run reach -- examples/tape.json` for a case where the two end pipes are parallel. Rounding each independently moves the outlet 0.055″. Taking the outlet down one mark instead gives 0.0075″. The comparison considers only the marks immediately above and below each free length, up to eight combinations, and prefers more exposed pipe on a distance tie. The length checks exclude missing outer pieces and negative connector gaps. Contact and exposures below ⅛″ are flagged separately. These are geometric comparisons, with no implied field tolerance.
 
 To measure the pre-cut piece via CLI, add `"rank": 1` to the fitStock command in examples/fit-stock.json and append `{"type":"tape","division":16,"holdConnector":true}` to the commands.
+
+## Roll allowance at a dry joint
+
+Open **Roll allowance** on the first pair in a fresh trap demo, or run `npm run reach -- examples/roll-room.json`. The example limits are 0.0625″ of displacement and 1° of directional error relative to the displayed placement. They are editable diagnostic inputs. The model assumes all other rolls and cuts stay exact.
+
+| Dry joint | Nominal | Allowed change | Outlet shift for a 1° change |
+| --- | ---: | ---: | ---: |
+| Trap | 65° | ±0.18542° | 0.33707″ |
+| First elbow | −18.97515° | ±0.36424° | 0.17159″ |
+| Second elbow | 91.21950° | ±0.82028° | 0.07619″ |
+
+![Single-joint allowances for the first roll pair](reach/roll-room.png)
+
+The position limit binds all three. Changing the examples to 3″ and 0.1° makes direction the binding limit. Pin the connector and only the second roll is adjustable. A held joint lists its holder. The panel follows the preview and returns to the accepted pose on cancellation.
+
+For distance R from the outlet point to the joint axis, a rotation by θ displaces the endpoint by 2R sin(|θ|/2) up to a half-turn. Use the same formula for the outgoing unit vector's distance from a parallel axis through the origin, converting allowed tilt β to chord 2 sin(β/2). Take the smaller of the two half-ranges. Full turn means all angular positions satisfy both limits. The allowances cannot be added together. There is no tolerance for collision, socket variation or field assembly implied here.

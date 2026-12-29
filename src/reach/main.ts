@@ -24,6 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { drawRoom, rollPanel } from "./roll-panel";
 import { tapePanel, drawTape } from "./tape-panel";
 import { fitStock, moveLink } from "./fit-stock";
 import { compareStock, stockDifference } from "./find-cut";
@@ -181,6 +182,7 @@ $("app").innerHTML = `
       <small id="optionNote" role="status"></small>
     </div>
   </div>
+  ${rollPanel}
   ${tapePanel}
   <details class="block" id="fall">
     <summary id="fallTitle">Straight pipe grades</summary>
@@ -395,6 +397,15 @@ function displayGrades(p: Pose) {
     }),
   );
 }
+function updateRoom() {
+  drawRoom(
+    { ...session, pose: preview?.pose ?? session.pose },
+    !!preview,
+    labels,
+  );
+}
+$("rollRoom").ontoggle = updateRoom;
+$("rollRoom").oninput = updateRoom;
 function updateTape() {
   drawTape({ ...session, pose: preview?.pose ?? session.pose }, !!preview);
 }
@@ -418,6 +429,7 @@ function paint() {
   $("cutText").textContent = cutSheet(session);
   displayGrades(p);
   updateTape();
+  updateRoom();
   describePicked(p);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";

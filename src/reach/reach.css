@@ -1084,3 +1084,29 @@ select {
   color: #974503;
   background: #fff1db;
 }
+#rollRoom input {
+  width: 38%;
+}
+#rollRoom > .row {
+  margin: 5px 0;
+}
+#allowances {
+  margin: 10px 0;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 1.55;
+}
+#allowances section {
+  margin: 5px 0;
+  padding: 9px 10px;
+  background: #eef3f6;
+  border-radius: 6px;
+}
+#allowances .limiting {
+  background: #fff2d9;
+  color: #854500;
+}
+#allowances strong {
+  font-size: 13px;
+}

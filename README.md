@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Roll allowance** [identifies the joint with the least angular room](docs/reach.md#roll-allowance-at-a-dry-joint).
 - **Tape marks and outlet shift** [measures how rounding each cut moves the outlet](docs/reach.md#tape-marks-and-outlet-shift).
 - **Vary trap link** [uses the full connector with different outer cuts](docs/reach.md#keeping-the-entire-connector).
 - **Find other cut lengths** [compares working space and stock at the same fixed pipe end](docs/reach.md#finding-the-connector-length).

@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { rollRoom } from "../src/reach/roll-room";
 import { tape } from "../src/reach/tape";
 import { fitStock, moveLink } from "../src/reach/fit-stock";
 import { compareStock } from "../src/reach/find-cut";
@@ -99,6 +100,11 @@ function run(path: string) {
       if (!result.fit) throw Error(result.reason);
       state = adopt(state, result.fit.pose, cmd.pin);
       continue;
+    }
+    if (cmd.type === "rollRoom") {
+      if (cmd !== doc.commands.at(-1))
+        throw Error("Request roll allowance last");
+      return rollRoom(state, cmd.position, cmd.direction);
     }
     if (cmd.type === "tape") {
       if (cmd !== doc.commands.at(-1))

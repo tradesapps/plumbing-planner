@@ -1,0 +1,7 @@
+{
+  "commands": [
+    { "type": "place", "change": { "trap": 0, "lead": 1 } },
+    { "type": "trapCut", "point": [7, 18, -8], "cut": 5, "heading": 65, "rank": 1 },
+    { "type": "rollRoom", "position": 0.0625, "direction": 1 }
+  ]
+}
