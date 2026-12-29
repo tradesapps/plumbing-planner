@@ -675,3 +675,35 @@ select {
   flex: 1;
   font-size: 12px;
 }
+#refine,
+#narrow {
+  display: block;
+  margin: 5px 0 8px;
+  padding: 7px 8px;
+  font-size: 12px;
+  background: #e3f2ef;
+}
+#refine {
+  width: 100%;
+}
+#rangeDetails {
+  font-size: 12px;
+  margin: 6px 0;
+}
+#rangeDetails summary {
+  font-size: 12px;
+  font-weight: 600;
+}
+#rangeList {
+  max-height: 132px;
+  overflow: auto;
+}
+#rangeList small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.7;
+}
+#rangeList .interior {
+  font-weight: 600;
+  color: #006661;
+}

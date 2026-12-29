@@ -11,6 +11,7 @@ import {
 import { KEY, apply, fresh, read, restore, type Session } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
+import { refine } from "./refine";
 import { headings, type HeadingReport } from "./headings";
 import { drawHeadings, headingPanel } from "./heading-panel";
 import { fitEnds } from "./ends";
@@ -65,6 +66,7 @@ $("app").innerHTML = `
   <div class="block compare">
     <div class="row"><h2>Fixed pipe end</h2><small>Examples</small></div>
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
+    <button class="plain" id="narrow">Try a fit missed by ¼° steps ↗</button>
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
@@ -145,6 +147,7 @@ function paint() {
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
   const trapped = p.trap !== null;
+  $("narrow").hidden = !trapped || !!comparing || !!fixedBy(l, "trap");
   $("hint").textContent = trapped
     ? "Examples start at the trap outlet. Try 4″ × 14″ to vary the link between two hubs."
     : "Compare bend pairs and cut the straight pipes to reach the same point.";
@@ -404,14 +407,26 @@ input("sliding").onchange = () => {
   if (comparing) showOptions(comparing, input("sliding").checked);
 };
 type Scan = { report: HeadingReport; selected?: Choice };
-function explore(t: Target) {
-  const report = headings(
+function explore(t: Target, refineArcs = false) {
+  const report = (refineArcs ? refine : headings)(
     session,
     t,
     Number($<HTMLSelectElement>("angleStep").value),
   );
   showOptions(t, true, { report, selected: report.choices[0] });
 }
+on("narrow", () => {
+  $<HTMLSelectElement>("angleStep").value = ".25";
+  explore(
+    targetFrom([
+      14.367642620632566, 5.253319668388047, -1.534670869299984,
+      0.7136681737043266, 0.6981283876233945, -0.0573976675126294,
+    ]),
+  );
+});
+on("refine", () => {
+  if (comparing) explore(comparing, true);
+});
 on("rotateTray", () => {
   if (!comparing) return;
   if ($("rotation").hidden) explore(comparing);
@@ -442,7 +457,7 @@ function showOptions(
         showOptions(t, true, { report: scan.report, selected }),
       );
   }
-  graph(scan?.selected);
+  if (scan && !scan.selected) graph();
   const previousAngle =
     scan?.selected?.angle ?? preview?.angle ?? session.pose.angle;
   input("sliding").checked = sliding;
@@ -546,6 +561,9 @@ function showOptions(
         ),
       );
     $("optionNote").textContent =
+      (c.margin < 0.125
+        ? "Under ⅛″ exposed. Check clearance and assembly access. "
+        : "") +
       "Preview only · " +
       fmt(c.error) +
       " in / " +
@@ -589,7 +607,9 @@ function showOptions(
   if (first) choose(first);
   else {
     $("optionNote").textContent = scan
-      ? "No sampled fit. Other headings unresolved. Assembly retained."
+      ? scan.report.coverage === "locked"
+        ? "No match at the locked heading. Assembly retained."
+        : "No tested fit. Unchecked headings remain unresolved."
       : "No match with this inlet and current locks. Assembly retained.";
     paint();
   }
@@ -632,7 +652,7 @@ on("further", () => {
     point: point.clone().addScaledVector(axis.clone().normalize(), 1),
     axis,
   };
-  if (!$("rotation").hidden) explore(next);
+  if (!$("rotation").hidden) explore(next, !$("rangeDetails").hidden);
   else showOptions(next, input("sliding").checked);
 });
 on("cancel", () => {

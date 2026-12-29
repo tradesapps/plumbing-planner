@@ -1,3 +1,4 @@
+import type { Refined } from "./refine";
 import { wrap } from "./model";
 import type { HeadingReport } from "./headings";
 import type { Choice } from "./compare";
@@ -5,7 +6,9 @@ import type { Choice } from "./compare";
 export const headingPanel = `
 <div class="row heading-title" id="rotationRow"><button id="rotateTray" aria-expanded="false">Explore trap rotation</button><select id="angleStep" aria-label="Heading sample spacing"><option value="5">5°</option><option value="1" selected>1°</option><option value=".25">¼°</option></select></div>
 <div id="rotation" hidden>
- <small id="coverage"></small>
+ <small id="coverage" role="status"></small>
+ <button id="refine" class="plain">Search between samples</button>
+ <details id="rangeDetails" hidden><summary id="rangeSummary"></summary><div id="rangeList"></div></details>
  <div id="graphWrap">
   <svg id="yawPlot" viewBox="0 0 340 86" role="img" aria-label="Shortest exposure at each sampled fit by heading"></svg>
   <div class="row legend"><small>● 45° &nbsp; <span>● 22.5°</span></small><small>Higher = longer minimum</small></div>
@@ -14,7 +17,7 @@ export const headingPanel = `
 </div>`;
 
 export function drawHeadings(
-  report: HeadingReport,
+  report: HeadingReport | Refined,
   selected: Choice | undefined,
   pick: (c: Choice) => void,
 ) {
@@ -30,6 +33,33 @@ export function drawHeadings(
         " headings at " +
         step +
         "° plus alignments. Between samples unresolved.";
+  const info = "refinement" in report ? report.refinement : null;
+  el("refine").hidden = step === null || !!info;
+  el("rangeDetails").hidden = !info || step === null;
+  if (info && step !== null) {
+    el("coverage").textContent =
+      choices.length + " tested fits · " + info.examined + " intervals checked";
+    el("rangeSummary").textContent =
+      "Heading ranges · " +
+      info.openDegrees.toFixed(5) +
+      "° unresolved across both pairs";
+    const rows = el("rangeList");
+    rows.replaceChildren();
+    for (const b of info.bands) {
+      if (b.state === "outside") continue;
+      const row = document.createElement("small");
+      row.className = b.state;
+      row.textContent =
+        b.angle +
+        "° pair · " +
+        b.lo.toFixed(5) +
+        "° to " +
+        b.hi.toFixed(5) +
+        "° · " +
+        (b.state === "open" ? "open" : "inside bounds");
+      rows.append(row);
+    }
+  }
   el("graphWrap").hidden = !choices.length;
   if (!choices.length) return;
   const list = el<HTMLSelectElement>("headingList");

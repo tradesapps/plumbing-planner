@@ -116,3 +116,22 @@ Choose **Add trap → Try rolled → Explore trap rotation** in a fresh workspac
 Run `npm run --silent reach -- examples/headings.json`. The default one-degree grid includes 360 headings plus the existing heading, exact outlet bearing, directions where the angle between the axes equals twice the bend, and the bearing to the endpoint for vertical outlets. Duplicates are counted once. Each successful family at each heading contributes one representative, including the available interval for cases with sliding freedom. An optional one-based `rank` applies an entry. Choose the same `step` when reproducing a rank.
 
 For the planted tilted outlet, 366 directions yield 25 alternatives. At −1° with the 22.5° pair the shortest exposed piece is 1.812 in. At quarter-degree resolution 1,446 directions yield 102 alternatives. The best tested minimum is 1.881 in at −0.75°. The independent socket walk checks all 25 original results and off-grid alignments. A sample sweep does not settle the intervening angles, global maximum, material tolerances, collision, grade or access.
+
+## Finding a fit between samples
+
+[Issue #35](https://github.com/tradesapps/plumbing-planner/issues/35) · [Narrow fit](reach/narrow.png) · [Heading ranges](reach/refined.png)
+
+In a fresh workspace, choose **Add trap → Try a fit missed by ¼° steps → Search between samples**. The quarter-degree test returns zero fits. The independent planted solution uses a trap at 13.125°, two 45° elbows with 10° and 45° rolls, 0.26 in of exposed pipe at each end, and just 0.01 in of connector showing. This is deliberately tight geometry for testing the search. Do not infer body clearance or room to assemble it.
+
+Run `npm run --silent reach -- examples/narrow.json`. The command takes the target and a starting heading of zero. The known pose is held in the test. Optional integer `budget` limits interval evaluations after the fixed grid. An optional `rank` applies the selected result. The CLI includes every interval on [−180°,180°] per family. The panel lists open and interior intervals. Widths sum across both families, 720° before any pruning. A valid point in an open interval does not settle the rest.
+
+| Case at ¼° spacing | Budget | Checked | Fits | Open degrees | Median ms |
+|---|---:|---:|---:|---:|---:|
+| Narrow | 128 | 128 | 0 | 140 | 7.1 |
+| Narrow | 8192 | 394 | 19 | 0.00671 | 12.6 |
+| Rolled | 128 | 128 | 102 | 155 | 10.4 |
+| Rolled | 8192 | 618 | 197 | 0.01160 | 8.3 |
+
+Medians of 11 local in-process calls each, including the grid. Timings vary with warmup. The small budgets return budget_exhausted. The larger budgets leave unresolved boundaries. The narrow 45° family has a numerical interior from 13.09387° to 13.15125°. The returned examples are representative placements, not a count of all continuous solutions.
+
+For displacement P from the trap center at outlet height, trap heading unit vector i and outlet direction u, let d = i·u. The middle distance is |P·(i×u)| divided by √((1−d)(d−cos(2a))). Bound each sinusoid using its value and derivative at the interval center plus a second-derivative remainder. Project P in the two-axis basis, accounting for the fixed trap face offset. Intersect the resulting length bounds with the allowed link, connector and outlet exposures. Subdivide uncertain intervals in breadth-first order down to 0.001°, keeping unexamined intervals open. Exact parallel and full-turn candidates are tested separately. Floating-point padding and 1e−7 in slack are numerical safeguards. These are numerical bounds, with no formal proof of global coverage.

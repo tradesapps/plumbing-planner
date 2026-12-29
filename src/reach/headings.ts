@@ -58,6 +58,16 @@ export function headings(s: Session, target: Target, step = 1): HeadingReport {
       if ("pose" in r) choices.push(r);
     }
   }
+  rankFits(choices, current);
+  return {
+    coverage: locked ? "locked" : "sampled",
+    tested: candidates.size,
+    step: locked ? null : step,
+    choices,
+  };
+}
+
+export function rankFits(choices: Choice[], current: number) {
   choices.sort(
     (a, b) =>
       b.margin - a.margin ||
@@ -65,10 +75,4 @@ export function headings(s: Session, target: Target, step = 1): HeadingReport {
         Math.abs(wrap(b.pose.trap! - current)) ||
       b.angle - a.angle,
   );
-  return {
-    coverage: locked ? "locked" : "sampled",
-    tested: candidates.size,
-    step: locked ? null : step,
-    choices,
-  };
 }
