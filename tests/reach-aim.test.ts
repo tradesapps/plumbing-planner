@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { aim, chooseAim } from "../src/reach/aim";
+import { aim, chooseAim, wholeMark } from "../src/reach/aim";
 import { fresh, apply } from "../src/reach/session";
 import { replay, witnesses } from "./reach/reference";
 import { targetFrom } from "../src/reach/solve";
@@ -72,4 +72,16 @@ it("reports real position residuals and exact targets at the angular seam", () =
     expect(c.distance).toBeLessThanOrEqual(0.025000001);
     expect(c.degrees).toBeLessThanOrEqual(1.00000001);
   }
+});
+it("checks the proposed whole degree before applying and handles isolated angles", () => {
+  const s = fresh();
+  s.locks.pipe = "pin";
+  const t = targetFrom(replay({ ...s.pose, turn: 91.219498 }));
+  const r = aim(s, t, 0.0625, 1);
+  expect(wholeMark(r.choices[0])).toBe(91);
+  expect(chooseAim(s, t, r, 1, 91).distance).toBeGreaterThan(0);
+  expect(() => chooseAim(s, t, r, 1, 86)).toThrow();
+  expect(wholeMark(aim(s, t, 0, 0).choices[0])).toBeUndefined();
+  const target = targetFrom(replay({ ...s.pose, turn: -27 }));
+  expect(wholeMark(aim(s, target, 0, 0).choices[0])).toBe(-27);
 });

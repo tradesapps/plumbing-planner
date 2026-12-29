@@ -371,3 +371,11 @@ In a fresh trap demo with the first pair selected, choose **Remember target**. E
 Run `npm run reach -- examples/aim.json` for a no-trap case. A connector pin leaves one window of 71.314709° through 72.935291°. Add `"rank": 1` to the last command for the closest point in that window, or include `"angle": 72` to choose a different allowed position. Out-of-window requests are rejected. Set both limits to zero to request coincidence within floating-point precision.
 
 For each free rotation, downstream XYZ and the unit direction travel on two circles. Three cardinal poses determine each circle's center and basis. If R is the circle radius and r the projected distance of the target from its center, the squared miss above the minimum is 4Rr sin²(Δ/2), where Δ is measured from the closest angle. Use the resulting arcs for position and direction together. An arc crossing ±180° is split for selection. The tool reports actual residuals relative to the remembered end. A miss says only that a single free joint could not satisfy both limits with the other angles and cuts held.
+
+## Trying an angle inside a window
+
+While aiming at the remembered trap-demo end with the connector held, move the slider, type an angle or choose **Try 91°**. For the first demo pair, 91° moves the outlet 0.016724″ and tilts its axis 0.155208° relative to the target. This approximation meets the example limits. **Closest point** returns to 91.219498° before applying. Type 80° and the apply action disappears. Reducing the point limit to 0.0001″ removes the whole-degree option. The exact result remains available.
+
+![Trying 91 degrees without moving the installed connector](reach/aim-mark.png)
+
+Use `npm run reach -- examples/aim-mark.json` to apply 91° to the equivalent pinned job. The shortcut uses the closest whole degree to the suggested angle *inside this interval*. It does not round other angles. Changing limits or choosing another interval restores the closest point. The solid pose stays unchanged until **Apply this angle**.

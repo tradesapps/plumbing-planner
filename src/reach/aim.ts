@@ -159,3 +159,11 @@ export function chooseAim(
     throw Error("Placement outside the entered limits.");
   return result;
 }
+
+// A whole-degree mark must actually belong to this connected interval.
+export function wholeMark(c: Aim) {
+  const lo = Math.ceil(c.span[0] - 1e-10),
+    hi = Math.floor(c.span[1] + 1e-10);
+  if (lo > hi) return;
+  return Math.min(hi, Math.max(lo, Math.round(c.pose[c.joint]!)));
+}

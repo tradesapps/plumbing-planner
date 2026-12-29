@@ -12,6 +12,11 @@ export const rollPanel = `
   <div id="aimTrial" hidden>
     <label for="aimChoice">Move one joint · accepted cuts held</label>
     <select id="aimChoice"></select>
+    <div id="aimControls">
+     <div class="row"><label for="aimAngle">Trial angle (°)</label><input type="number" id="aimAngle" step="any"></div>
+     <input id="aimSlider" type="range" step="any" aria-label="Trial angle within the selected interval">
+     <div class="row presets"><button id="aimWhole">Whole degree</button><button id="aimBest">Closest point</button></div>
+    </div>
     <div id="aimNote" role="status"></div>
     <button id="aimApply">Apply this angle</button>
   </div>

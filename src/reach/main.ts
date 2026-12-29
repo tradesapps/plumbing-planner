@@ -24,7 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
-import { aim, chooseAim } from "./aim";
+import { aim, chooseAim, wholeMark } from "./aim";
 import { drawRoom, rollPanel } from "./roll-panel";
 import { tapePanel, drawTape } from "./tape-panel";
 import { fitStock, moveLink } from "./fit-stock";
@@ -406,6 +406,9 @@ function updateRoom() {
   );
 }
 let aiming = false;
+let trialAngle: number | undefined;
+let wholeAngle: number | undefined;
+let typingAngle = false;
 const aimChoice = $<HTMLSelectElement>("aimChoice");
 const jointLabel = {
   trap: "Trap heading",
@@ -431,7 +434,7 @@ function aimPreview() {
   $("aimTrial").hidden = !aiming;
   if (!aiming) return;
   const index = Math.max(0, aimChoice.selectedIndex);
-  button("aimApply").hidden = aimChoice.hidden = true;
+  button("aimApply").hidden = $("aimControls").hidden = aimChoice.hidden = true;
   try {
     const report = aimReport();
     aimChoice.replaceChildren(
@@ -454,11 +457,25 @@ function aimPreview() {
     }
     aimChoice.selectedIndex = Math.min(index, report.choices.length - 1);
     const c = report.choices[aimChoice.selectedIndex];
+    $("aimControls").hidden = aimChoice.hidden = false;
+    wholeAngle = wholeMark(c);
+    button("aimWhole").disabled = wholeAngle === undefined;
+    button("aimWhole").textContent =
+      wholeAngle === undefined ? "No whole degree" : "Try " + wholeAngle + "°";
+    const x = trialAngle ?? c.pose[c.joint]!;
+    for (const control of [input("aimSlider"), input("aimAngle")]) {
+      control.min = String(c.span[0]);
+      control.max = String(c.span[1]);
+      control.disabled = c.span[0] === c.span[1];
+      if (!(typingAngle && control.id === "aimAngle") && Number.isFinite(x))
+        control.value = String(x);
+    }
     const result = chooseAim(
       session,
       recall(session),
       report,
       aimChoice.selectedIndex + 1,
+      trialAngle,
     );
     button("aimApply").hidden = aimChoice.hidden = false;
     $("aimNote").textContent =
@@ -470,21 +487,35 @@ function aimPreview() {
       asText(result.distance) +
       "″ / " +
       asText(result.degrees) +
-      "°. Closest point in this interval. Solid parts remain accepted.";
+      "°. " +
+      (trialAngle === undefined ? "Closest point in this interval. " : "") +
+      "Solid parts remain accepted.";
     return result.pose;
   } catch (e) {
     $("aimNote").textContent = (e as Error).message;
   }
 }
 on("aimStart", () => {
+  trialAngle = undefined;
   aiming = !aiming;
   aimChoice.selectedIndex = 0;
   paint();
 });
-aimChoice.onchange = paint;
+function setTrial(angle?: number) {
+  trialAngle = angle;
+  paint();
+}
+aimChoice.onchange = () => setTrial();
+on("aimWhole", () => setTrial(wholeAngle));
+on("aimBest", () => setTrial());
 $("rollRoom").ontoggle = paint;
 $("rollRoom").oninput = (e) => {
-  if (e.target !== aimChoice) paint();
+  if (e.target === aimChoice) return;
+  if (e.target === input("aimAngle") || e.target === input("aimSlider")) {
+    typingAngle = e.target === input("aimAngle");
+    setTrial((e.target as HTMLInputElement).valueAsNumber);
+    typingAngle = false;
+  } else setTrial();
 };
 on("aimApply", () => {
   if (!aiming || comparing || button("aimApply").hidden) return;
@@ -494,6 +525,7 @@ on("aimApply", () => {
       recall(session),
       aimReport(),
       aimChoice.selectedIndex + 1,
+      trialAngle,
     );
     const next = apply(session, { type: "place", change: result.pose });
     previous = session.pose;

@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Try 91°** [checks a marked angle inside a verified window](docs/reach.md#trying-an-angle-inside-a-window).
 - **Aim at remembered end** [recovers the free turn after a connector pin](docs/reach.md#aiming-a-remaining-dry-joint).
 - **Roll allowance** [identifies the joint with the least angular room](docs/reach.md#roll-allowance-at-a-dry-joint).
 - **Tape marks and outlet shift** [measures how rounding each cut moves the outlet](docs/reach.md#tape-marks-and-outlet-shift).

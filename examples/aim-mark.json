@@ -1,0 +1,16 @@
+{
+  "commands": [
+    { "type": "place", "change": { "trap": 0, "lead": 1 } },
+    {
+      "type": "trapCut",
+      "point": [7, 18, -8],
+      "cut": 5,
+      "heading": 65,
+      "rank": 1
+    },
+    { "type": "remember" },
+    { "type": "lock", "part": "pipe", "state": "pin" },
+    { "type": "place", "change": { "turn": 0 } },
+    { "type": "aim", "target": "saved", "rank": 1, "angle": 91 }
+  ]
+}

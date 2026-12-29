@@ -1135,3 +1135,14 @@ select {
   color: white;
   background: #42679d;
 }
+#rollRoom #aimSlider {
+  width: 100%;
+  margin: 8px 0;
+  accent-color: #42679d;
+}
+#rollRoom #aimAngle {
+  width: 52%;
+}
+#aimControls {
+  margin-bottom: 8px;
+}
