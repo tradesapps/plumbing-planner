@@ -1644,3 +1644,15 @@ select {
   color: #075751;
   border-color: #66b19c;
 }
+#allowancePick {
+  width: 100%;
+  font-size: 12px;
+}
+#compareGrid {
+  margin-top: 5px;
+}
+#allowanceReport #previewGrid {
+  background: #006a64;
+  color: white;
+  text-align: center;
+}

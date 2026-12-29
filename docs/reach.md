@@ -699,3 +699,15 @@ Repeat [the two-wrap check](#trying-both-tape-marks-under-error) and choose **Co
 Pair 3 has the largest verified allowance among these five. Its nominal outlet misses by 0.18541″. At 4.84347534° / −19.15652466° the miss grows to 0.40001161″, just beyond the 0.4″ limit. Pair 1 is closest to the nominal end but has less room for error. These are mathematical limits for the specified geometry and checks. They say nothing about physical socket play, access or code compliance.
 
 Run `npm run reach -- examples/roll-allowance.json`. Use `rollAllowance` to check only the accepted pose. The default cap is 10° with up to 16 bisections. A verified box contains every smaller box. A demonstrated failure remains inside every larger one. The reported lower bound is rounded down and the failing width up in the UI. Zero refinements retains the initial checks. A cap or unresolved interval without a demonstrated failure never supplies a failing bound. Only the listed pairs are compared, up to six. A leader requires a verified lower bound greater than every other failing upper bound. Preview and apply use the original error settings.
+
+### Searching beyond the six nearest pairs
+
+Use the [two tape marks](#trying-both-tape-marks-under-error) example with the saved second setting changed from −17° to −15° before remembering. Widen the illustrative outlet limits to 1.2″ and 20°. Keep ±0.5° on each roll, ¼ in/ft minimum and both 7.5″ wraps in sixteenths. Click **Search full tape grid** after **Try both marks together**. The loose limits expose how the ranking changes. They are not installation tolerances.
+
+![Full grid result with the widest verified allowance](reach/grid-allowance.png)
+
+Of 14,400 pairs, 75 pass. The strongest allowance belongs to number 13 by nominal distance. Choose its ⅛″ / 11/16″ clockwise marks and preview the 6° / −33° pair. Its nominal miss is 0.27784″. Both free rolls tolerate ±8.75234° independently. The direction test fails by ±8.75249°. Every other eligible pair has a demonstrated miss by ±8.53926°. Pinning the first leaves a one-dimensional connector comparison.
+
+Run `npm run reach -- examples/grid-allowance.json`. Add `"rank": 1, "pin": "first"` to the last command to keep the widest verified option. Here rank follows decreasing verified allowance. The CLI also returns each option's nominal rank. The earlier `fallPairs` command still orders by nominal distance.
+
+The eligibility budget and 100,000-pair grid limit are unchanged. The second stage compares at most 128 eligible pairs by default, closest nominal settings first. The CLI accepts `refinePairs` from 0 through 512. It retains an eligible example even if the refinement budget is zero. Any pending grid rows, uncertain eligibility or unranked eligible choices prevent a grid-wide leader claim. Where all have been considered, the best verified width must exceed every other demonstrated failing width. Caps and overlapping brackets can leave the result undecided.

@@ -15,9 +15,12 @@ export function fallPairs(
   connector?: number,
   division = 16,
   budget = 100000,
+  retain = 6,
 ) {
   if (!Number.isInteger(budget) || budget < 0 || budget > 100000)
     throw Error("Choose a budget from 0 to 100000 pairs.");
+  if (!Number.isInteger(retain) || retain < 1 || retain > 512)
+    throw Error("Keep 1–512 settings.");
   const a = ticks(s, "first", lead, division),
     b = ticks(s, "last", connector, division);
   const total = a.rows.length * b.rows.length;
@@ -61,7 +64,7 @@ export function fallPairs(
         x.roll - y.roll ||
         x.turn - y.turn,
     );
-    choices.splice(6);
+    choices.splice(retain);
   }
   return {
     division,

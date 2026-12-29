@@ -1,3 +1,4 @@
+import { gridAllowance } from "./grid-allowance";
 import { compareAllowance } from "./roll-allowance";
 import { fallPairs } from "./fall-pairs";
 import { fallTicks } from "./fall-ticks";
@@ -17,7 +18,8 @@ export const tickPanel = `<details id="driftTape" hidden><summary>Try connector 
 <small id="pairTotal" role="status"></small>
 <select id="pairPreview" aria-label="Preview lead and connector marks" hidden></select>
 <div id="compareRoom" hidden>
-<button id="findAllowance" type="button">Compare roll error allowances</button>
+<button id="findAllowance" type="button">Compare listed allowances</button>
+<button id="compareGrid" type="button">Search full tape grid</button>
 <div id="allowanceReport"></div>
 </div></details>`;
 
@@ -97,6 +99,93 @@ export function drawTicks(
       );
       pairList.hidden = false;
       el("compareRoom").hidden = false;
+      el("compareGrid").onclick = () => {
+        report.replaceChildren();
+        try {
+          const g = gridAllowance(s, {
+            minimum,
+            first,
+            second,
+            limits,
+            lead: read(lead),
+            connector: read(wrap),
+            division,
+          });
+          const note = document.createElement("small");
+          note.id = "gridResult";
+          note.textContent =
+            g.compared +
+            " of " +
+            g.verified +
+            " verified pairs compared · " +
+            g.pending +
+            " untested · " +
+            g.unresolved +
+            " eligibility unresolved · " +
+            g.unranked +
+            " awaiting comparison. " +
+            g.capped +
+            " at 10° cap · " +
+            g.unfinished +
+            " stalled. " +
+            (g.leaderNominalRank
+              ? "Widest allowance · pair " +
+                g.leaderNominalRank +
+                " by nominal distance."
+              : "No unique leader established.");
+          report.append(note);
+          const select = document.createElement("select");
+          select.id = "allowancePick";
+          select.setAttribute(
+            "aria-label",
+            "Select pair by verified allowance",
+          );
+          const row = document.createElement("small");
+          row.id = "gridChoice";
+          const button = document.createElement("button");
+          button.type = "button";
+          button.id = "previewGrid";
+          button.textContent = "Preview selected pair";
+          const width = (x: number) => Math.floor(x * 1e5) / 1e5;
+          for (const { choice, lower, rank } of g.rows) {
+            const label =
+              rank +
+              " · " +
+              mark(choice.lead) +
+              " / " +
+              mark(choice.inches) +
+              " · " +
+              (lower ? "±" + width(lower.width) + "°" : "unresolved");
+            select.add(new Option(label, String(rank)));
+          }
+          const show = () => {
+            const { choice, nominalRank, lower, failure } =
+              g.rows[select.selectedIndex];
+            row.textContent =
+              "Nominal #" +
+              nominalRank +
+              " · " +
+              Number(choice.distance.toFixed(5)) +
+              "″ miss. " +
+              (failure
+                ? failure.reason +
+                  " fails by ±" +
+                  Math.ceil(failure.width * 1e5) / 1e5 +
+                  "°."
+                : "No failing width established.");
+            button.disabled = !lower;
+            button.onclick = () => preview(choice.turn, choice.roll);
+          };
+          select.oninput = (e) => e.stopPropagation();
+          select.onchange = show;
+          if (g.rows.length) {
+            report.append(select, row, button);
+            show();
+          }
+        } catch (e) {
+          report.textContent = (e as Error).message;
+        }
+      };
       el("findAllowance").onclick = () => {
         const r = compareAllowance(s, minimum, limits, pairs, first, second);
         const note = document.createElement("small");

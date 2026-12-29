@@ -1,3 +1,4 @@
+import { gridAllowance } from "../src/reach/grid-allowance";
 import { compareAllowance, rollAllowance } from "../src/reach/roll-allowance";
 import { fallPairs } from "../src/reach/fall-pairs";
 import { fallTicks } from "../src/reach/fall-ticks";
@@ -130,6 +131,27 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request roll allowance last");
       return rollRoom(state, cmd.position, cmd.direction);
+    }
+    if (cmd.type === "gridAllowance") {
+      const result = gridAllowance(state, cmd);
+      if (cmd.rank === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Choose a compared pair before applying.");
+        return result;
+      }
+      const row = result.rows[cmd.rank - 1];
+      if (!Number.isInteger(cmd.rank) || !row?.lower)
+        throw Error("Choose a verified allowance row starting at 1.");
+      const { roll, turn } = row.choice;
+      const pair = matchedPair(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.limits,
+        roll,
+        turn,
+      );
+      state = adopt(state, pair.pose, cmd.pin);
+      continue;
     }
     if (cmd.type === "rollAllowance") {
       if (cmd !== doc.commands.at(-1) || !cmd.limits)
