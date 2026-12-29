@@ -890,3 +890,17 @@ In the shorter connector demo (`/?demo=connector`), choose **±0.4°** and scrol
 - Switch to ±0.5° at the original −75° setting. The tested slices have no common cut. Other settings remain a separate question.
 
 The menu contains only marks in the verified inner interval. You can still type a value near an uncertain edge. The full check at that value decides whether the trial can be applied. After pinning the first elbow the fixed-roll comparison takes over.
+
+## Keep the cut and turn the elbow
+
+Run `npm run reach -- examples/combined-turn.json`. The cut stays at 4¼″. The requested −75.35° second roll misses under the example allowances. At 48 angular checks the solver finds a verified interval from about −75.28344° to −74.73674°. A +0.06656° adjustment reaches the nearest checked edge. For more room on either side, try −75°. The small strips beside the checked range remain unresolved.
+
+| First roll assumption | Second roll | Result |
+| --- | --- | --- |
+| 23.456° ±0.4° | −75.35° ±0.5° | A possible outlet miss exceeds 1/16″ |
+| 23.456° ±0.4° | −75° ±0.5° | Both saw extremes checked |
+| 23.456° ±0.5° | Adjustable | Tested first-roll slices share no second turn for this cut |
+
+To try the existing measured connector instead, omit `cut`. The solver uses the current pipe length with zero saw error. A pinned or installed first elbow stays at its recorded angle. Copy the returned `best` object as the `choice` of a `searchConnector` command with the same allowances to replay and optionally pin it.
+
+For a fixed length, intersect the continuous second-roll ranges at the nominal first setting and its two extremes. This is an outer bound. To certify an entire second-roll interval, test its midpoint with the second error increased by half its width, accounting for the full circle. Repeat at both saw extremes over the full first-roll allowance. A failing first-roll witness can shrink the necessary range. Otherwise subdivide. The budget counts interval checks including the initial point probe. Slice construction and final replay are separate. A low budget can return a single checked point with the rest still pending. The closest reported turn is local to the verified set.

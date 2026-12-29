@@ -1,3 +1,4 @@
+import { combinedTurn } from "../src/reach/combined-turn";
 import { combinedWindow } from "../src/reach/combined-window";
 import {
   searchConnector,
@@ -245,6 +246,26 @@ function run(path: string) {
         cmd.limits,
         cmd.budget,
         cmd.resolution,
+      );
+    }
+    if (cmd.type === "combinedTurn") {
+      if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+        throw Error("Request the combined turn last.");
+      const {
+        limits,
+        minimum = 0.25,
+        error,
+        firstError = 0,
+        saw,
+        maxCut,
+      } = cmd;
+      return combinedTurn(
+        state,
+        { limits, minimum, error, firstError, saw, maxCut },
+        cmd.roll,
+        cmd.turn,
+        cmd.cut,
+        cmd.budget,
       );
     }
     if (cmd.type === "combinedWindow") {
