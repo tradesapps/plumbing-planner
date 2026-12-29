@@ -1459,3 +1459,11 @@ Choose **Pick part** and select **Connector** on the **See inside** row. Set the
 **Try rolled** also provides open inlet and outlet pieces. Inspect a preview to see its cut endpoints before deciding whether to apply and pin it. Selection does not save, place or change a lock. Blue and purple comparison traces are suppressed during the close-up. Dimensions use full insertion with schematic exteriors.
 
 ![A buried cut with no exposed length](reach/zero-inside.png)
+
+## Preview finer cuts in a saved copy
+
+In the lab, save a trap job with a pinned or installed connector, free final bend and outlet pipe. Choose **Examples → Finish a saved outlet**. Set your target, length and position limits and enable **Require full error range**. Enter independent ± bounds, including any uncertainty in the held connector. The panel gives the covered cut interval even if no 1/16″ mark works. A compatible finer mark and the continuous midpoint can be previewed at the fixed target. Numbers are rounded for display. The command uses the selected value at full precision.
+
+For the 4½″ example, a 5.84375″ cut on 1/32″ marks and the continuous midpoint near 5.835445″ both work. Keeping a 4.503″ connector and limiting stock to 5.823″–5.843″ with ±0.01″ outlet error leaves only 5.833″. No 1/128″ mark lies there. Consider field precision before using such a narrow option. Download the proposal to replay its limits. The source lab job stays unchanged.
+
+![Finer cut preview against a saved assembly](reach/saved-fine.png)

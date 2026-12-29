@@ -273,7 +273,7 @@ function draw() {
     };
     const joint = pair ? bounds : undefined;
     if (joint) marks(s, p, joint);
-    const errors = guard.search(s, p, bounds, pair);
+    const errors = outdated ? undefined : guard.search(s, p, bounds, pair);
     const trial = joint ? nearestTwo(s, p, joint) : undefined;
     const single = trial ? undefined : nearestOutlet(s, p, r);
     const nearest = trial

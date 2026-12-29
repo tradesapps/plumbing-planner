@@ -1,3 +1,4 @@
+import { heldCuts } from "./held-cuts";
 import { keptTurns } from "./kept-turns";
 import { fraction } from "./two-mark-panel";
 import { heldMarks, twoGuardedMarks } from "./two-guarded-marks";
@@ -28,7 +29,7 @@ export function twoErrorPanel(
    )
    .join("")}</div>
  <p id="safeCount"></p><button id="safePreview">Preview best covered pair</button>
- <p id="rangeResult" role="status"></p><div id="kept"></div></div>`;
+ <div id="coveredCuts"></div><p id="rangeResult" role="status"></p><div id="kept"></div></div>`;
   const field = (id: string) => el.querySelector<HTMLInputElement>("#" + id)!;
   const guard = field("guard"),
     fields = field("limitsBox"),
@@ -51,6 +52,7 @@ export function twoErrorPanel(
     fields.hidden = !guard.checked;
     report.textContent = "";
     field("kept").replaceChildren();
+    field("coveredCuts").replaceChildren();
     count.textContent = "";
     preview.hidden = true;
     preview.onclick = null;
@@ -87,7 +89,7 @@ export function twoErrorPanel(
         : result.count === 1
           ? "pair"
           : "pairs") +
-      " covering all errors" +
+      (held ? " at 1/16″ covering all errors" : " covering all errors") +
       (best
         ? " · " +
           (held
@@ -104,6 +106,32 @@ export function twoErrorPanel(
     if (best?.range.covered) {
       preview.hidden = false;
       preview.onclick = () => select(best.fit.pose);
+    }
+    if (held) {
+      const cuts = heldCuts(s, p, r, errors);
+      const host = field("coveredCuts");
+      const text = document.createElement("p");
+      host.append(text);
+      if (cuts.choice && cuts.span && cuts.midpoint) {
+        const { span, choice, midpoint, denominator } = cuts;
+        const show = (n: number) => Number(n.toFixed(9)) + "″";
+        text.textContent =
+          "Fixed target · covered outlet cuts " +
+          span.map(show).join(" to ") +
+          (denominator
+            ? ". Coarsest mark tested that fits is 1/" + denominator + "″."
+            : ". No mark through 1/128″. Check field precision.");
+        const option = (name: string, item: typeof choice, id: string) => {
+          const button = document.createElement("button");
+          button.id = id;
+          button.textContent = name + " " + show(item.cut);
+          button.onclick = () => select(item.pose);
+          host.append(button);
+        };
+        if (denominator && denominator > 16)
+          option("Preview 1/" + denominator + "″ mark ·", choice, "fineMark");
+        option("Preview midpoint ·", midpoint, "fineMid");
+      } else text.textContent = "No covered cut · " + cuts.failure;
     }
     return errors;
   }
