@@ -1589,3 +1589,23 @@ select {
 #recoverSummary {
   font-weight: 600;
 }
+#gradeRisk {
+  margin: 12px 0 6px;
+}
+#driftResult {
+  white-space: pre-line;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 9px;
+  background: #fff;
+  color: #634715;
+}
+#driftResult[data-state="miss"] {
+  background: #fff3e2;
+  color: #843300;
+}
+#driftResult[data-state="covered"] {
+  color: #006757;
+}

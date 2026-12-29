@@ -14,6 +14,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 - **Try recovered pair** [recovers a match missed by every sampled roll](docs/reach.md#recovering-a-pair-from-the-outlet).
 - [Sweep the first elbow](docs/reach.md#moving-both-elbows-together) with a chosen second setting.
 - [Check between samples](docs/reach.md#checking-between-samples) to see how much first-roll travel a changing second setting can recover.
+- [Check how roll errors affect fall](docs/reach.md#fall-under-roll-error) even when the end still matches.
 - **Sampled matches** [checks both elbows against a saved end and grade](docs/reach.md#sampling-both-rolls-against-the-remembered-end).
 - **Also match remembered end** [intersects fall and landing limits at a fixed first roll](docs/reach.md#combining-fall-with-a-remembered-end).
 - **Map both** [finds alternatives when the connector rises](docs/reach.md#mapping-two-rolls-by-fall).

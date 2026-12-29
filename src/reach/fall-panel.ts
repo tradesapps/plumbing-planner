@@ -1,3 +1,4 @@
+import { errorPanel, drawDrift } from "./fall-error-panel";
 import { fallBand } from "./fall-band";
 import { fallScan, matchedPair, matchedRow } from "./fall-scan";
 import { fallAim, tryFallAim } from "./fall-aim";
@@ -35,6 +36,7 @@ ${chartPanel}
 <div class="row presets"><button id="cancelFall">Discard</button><button id="applyFall">Apply turn</button></div>
 <button id="pinFall" hidden>Apply &amp; pin first elbow</button>
 </div>
+${errorPanel}
 <small>Connector and exit axis only. Excludes trap link, lead and fitting curves. No code check.</small></section>`;
 
 const number = (v: number) => Number(v.toFixed(5));
@@ -333,6 +335,7 @@ export function connectFall(
     repaint();
   };
   field.oninput = repaint;
+  el("gradeRisk").oninput = repaint;
   rate.oninput = () => {
     clear();
     repaint();
@@ -356,6 +359,7 @@ export function connectFall(
     }
   };
   panel.ontoggle = () => {
+    if (panel.open) repaint();
     if (!panel.open && (result || chartSource)) {
       clear();
       repaint();
@@ -374,6 +378,15 @@ export function connectFall(
         ? "Intervals hold the first roll. Map both to look for a match at other rolls. Trap and cuts stay fixed."
         : "Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.";
     if (blocked) clear();
-    return trial();
+    const pose = trial();
+    el("gradeRisk").hidden = blocked;
+    if (!blocked && panel.open)
+      drawDrift(
+        current(),
+        pose,
+        rate.valueAsNumber,
+        saved.checked ? limits() : undefined,
+      );
+    return pose;
   };
 }

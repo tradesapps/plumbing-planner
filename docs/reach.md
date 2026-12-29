@@ -624,3 +624,15 @@ Open **/?demo=recover** directly or select **Recover a missed pair** in a fresh 
 3. Reload. The first roll is held. Choose **Exact end** to see the effect of that pin. Return to **0.4″ and 5°**, move the second slider, choose **Apply turn**, and save. Only the second roll should change. Return to the lab to resume your original job.
 
 These are illustrative allowances at ¼ in/ft minimum connector and exit fall. They do not establish tolerances for gluing a real joint.
+
+## Fall under roll error
+
+Start with two 45° elbows, trap enabled at 0°, a 1″ exposed lead, 3″ connector showing, first roll 0° and second −17°. Remember the end. In **Straight pipe grades**, enable **Also match remembered end**, set 0.4″ and 5° limits, and choose **Check roll errors**. Use ±0.5° on each. Reproduce via `npm run reach -- examples/fall-error.json`.
+
+![Nominal end remains in range while the exit loses fall](reach/fall-error.png)
+
+The nominal exit gives 0.262234 in/ft. An actual placement at −0.5° / −16.5° gives 0.226082 in/ft, short by 0.023918 in/ft. The entire error box still meets the end limits. The minimum fall and outlet tests answer different questions. Each line reports its own worst setting. A pin removes drift for the held prefix. The checker follows the blue trial, or the accepted placement if there is no trial. Only explicit Apply changes the job.
+
+For bend angle a, let c = cos a and s = sin a. The least fall maximizes the vertical component z. With a vertical inlet the connector z is constant and exit z = −c² − s² cos t, where t is the second setting. With the horizontal trap outlet and first roll b the connector has z = −s cos b and the exit has z = cs (cos t − 1) cos b + s sin t sin b. On each edge of the error rectangle this is a constant plus one sinusoid. Check endpoints and its peak. At an interior stationary point in b, exit z is plus or minus √(1 − (c² + s² cos t)²). For the two supported angles c² ≥ s². Interior extrema or collapse therefore require a multiple of 180° in t. Check those lines too, including when an interval wraps.
+
+The two direction checks use fixed cuts. The separate remembered-end report uses the [joint error bounds](#checking-simultaneous-setting-error) and can remain unresolved. No fitting-curve, lead, trap pitch or code assessment is included.

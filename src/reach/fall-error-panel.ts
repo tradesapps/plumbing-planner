@@ -1,0 +1,84 @@
+import { fallError } from "./fall-error";
+import type { Limits } from "./fall-aim";
+import type { Session } from "./session";
+import { fixedBy, type Pose } from "./model";
+
+export const errorPanel = `<div id="gradeRisk">
+<label><input id="checkDrift" type="checkbox"> Check roll errors</label>
+<div id="driftInputs" hidden>
+<div class="row"><label for="driftFirst">First ±°</label><input id="driftFirst" type="number" min="0" max="180" step="any" value="0.5"></div>
+<div class="row"><label for="driftSecond">Second ±°</label><input id="driftSecond" type="number" min="0" max="180" step="any" value="0.5"></div>
+<div id="driftResult" role="status"></div>
+<small>Fixed lengths. Held rolls have zero drift. This check leaves the assembly unchanged.</small>
+</div></div>`;
+
+export function drawDrift(
+  s: Session,
+  pose: Pose | undefined,
+  minimum: number,
+  limits?: Limits,
+) {
+  const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const enabled = input("checkDrift").checked;
+  input("driftInputs").hidden = !enabled;
+  if (!enabled) return;
+  const first = input("driftFirst"),
+    second = input("driftSecond");
+  first.disabled = !!fixedBy(s.locks, "first");
+  second.disabled = !!fixedBy(s.locks, "last");
+  const out = input("driftResult");
+  const number = (v: number) => Number(v.toFixed(5));
+  try {
+    const r = fallError(
+      pose ? { ...s, pose } : s,
+      minimum,
+      first.disabled ? 0 : first.valueAsNumber,
+      second.disabled ? 0 : second.valueAsNumber,
+      limits,
+    );
+    const grade = (name: string, peak: typeof r.exit) => {
+      const value =
+        peak.rate === null
+          ? peak.z > 0
+            ? "vertical up"
+            : "vertical down"
+          : number(peak.rate) +
+            " in/ft (" +
+            (peak.margin! >= 0 ? "+" : "") +
+            number(peak.margin!) +
+            " margin)";
+      return (
+        name +
+        " · " +
+        (peak.meets ? "meets" : "misses") +
+        " · " +
+        value +
+        "\nAt " +
+        number(peak.roll) +
+        "° / " +
+        number(peak.turn) +
+        "°"
+      );
+    };
+    out.dataset.state =
+      !r.exit.meets || !r.connector.meets || r.end?.status === "miss"
+        ? "miss"
+        : r.end?.status === "unresolved"
+          ? "open"
+          : "covered";
+    out.textContent =
+      (pose ? "Trial" : "Accepted") +
+      " · worst fall with ±" +
+      number(r.first) +
+      "° / ±" +
+      number(r.second) +
+      "°\n" +
+      grade("Connector", r.connector) +
+      "\n" +
+      grade((pose ?? s.pose).tail !== null ? "Outlet" : "Exit axis", r.exit) +
+      (r.end ? "\nRemembered end · " + r.end.status : "");
+  } catch (e) {
+    out.dataset.state = "open";
+    out.textContent = (e as Error).message;
+  }
+}
