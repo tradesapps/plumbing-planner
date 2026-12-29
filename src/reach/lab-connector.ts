@@ -51,10 +51,13 @@ export function previewConnector(
   plan: Plan,
   mode: Mode,
   turn: number,
+  length?: number,
 ) {
   if (s !== plan.source)
     throw Error("Assembly changed. Compare the connector again.");
-  const r = plan.request;
+  if (mode === "existing" && length !== undefined)
+    throw Error("The measured cut stays fixed.");
+  const r = { ...plan.request, cut: length };
   const pose =
     mode === "existing"
       ? tryFixedTurn(s, r.minimum, r.limits, r.error, turn).pose
@@ -88,7 +91,8 @@ export function keepConnector(
   mode: Mode,
   turn: number,
   pin = false,
+  length?: number,
 ) {
-  const { pose } = previewConnector(s, plan, mode, turn);
+  const { pose } = previewConnector(s, plan, mode, turn, length);
   return adopt(s, pose, pin ? "pipe" : undefined);
 }

@@ -1724,3 +1724,26 @@ select {
 #linkResults .presets button {
   padding: 8px 5px;
 }
+#linkGraph {
+  background: white;
+  border-radius: 6px;
+  margin: 6px 0;
+}
+#linkGraph svg {
+  cursor: crosshair;
+  width: 100%;
+  display: block;
+  max-height: 200px;
+  font-variant-numeric: tabular-nums;
+}
+#linkResults #linkCut {
+  width: 55%;
+}
+#linkTicks {
+  width: 50%;
+  font-size: 12px;
+}
+#linkRange {
+  font-size: 12px;
+  color: #43565e;
+}

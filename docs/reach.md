@@ -798,3 +798,13 @@ To repeat the 18° trial in an empty job, add the trap and set first roll to 0°
 4. Discard to keep the assembly unchanged. Apply a new cut and **Save**, or pin it to keep the new connector and its upstream parts fixed. Pinning saves automatically. A held connector leaves only the free second roll available.
 
 Changes to the job, remembered outlet or comparison limits clear the proposal. Saved jobs keep geometry, locks and the remembered outlet. Re-enter comparison allowances for a new session. This check covers the connector and the exit direction. It excludes fitting curves, trap pitch, conflicts with other objects, and installation or code approval.
+
+## Choosing a cut and a roll together
+
+In the fixed-first example above, choose the new cut option. Each teal bar shows the allowable cuts at one of 81 second rolls. The horizontal dashed line is the aligned cut. Tap the chart or enter exact values between bars. The orange dot is the trial. The solid assembly and bottom measurements remain as saved until you apply a trial.
+
+![New connector cut at 4¼″ and second roll at −39°](reach/cut-map.png)
+
+At −39°, open the 1/16″ menu and choose 4¼″. This leaves 2¾″ exposed. The nearer limit is about 0.0564″ beyond the chosen cut after accounting for both errors. A changed roll keeps the typed length. If it falls outside the new interval, choose another mark or **Use aligned cut**. The interval along the bottom axis includes all lengths. A particular cut may need a much smaller roll interval.
+
+The display samples only for drawing. Each selection is evaluated at its own roll, then replayed at the shortest and longest cuts over the whole second-roll error arc before applying. With the first roll at 18.25°, even the aligned solution has very little margin. A continuous range can exist while the 1/16″ menu has no usable mark.

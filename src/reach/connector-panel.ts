@@ -1,3 +1,4 @@
+import { cutPlot, connectCutPlot } from "./cut-plot";
 import { build, type Pose } from "./model";
 import type { Session } from "./session";
 import {
@@ -26,9 +27,10 @@ export const connectorPanel = `<details id="labConnector">
  <small>Measured pipe uses its current length. Saw error applies only to a new cut. Both options keep the first elbow, tail length and remembered end.</small>
  <div id="linkResults" hidden>
   <div id="linkComparison"></div>
-  <label for="linkChoices">Preview in blue</label><select id="linkChoices"></select>
+  <label for="linkChoices">Starting option · edits preview in blue</label><select id="linkChoices"></select>
   <div id="linkWork" hidden>
    <div class="row"><label for="linkAngle">Second roll (°)</label><input type="number" step="any" id="linkAngle"></div>
+   ${cutPlot}
    <div id="linkRange"></div>
    <div id="linkCheck"></div>
    <div class="row presets"><button id="linkKeep"></button><button id="linkPin">Apply &amp; pin connector</button></div>
@@ -61,7 +63,11 @@ export function connectConnector(
   const button = (id: string) => el(id) as HTMLButtonElement;
   const notice = el("linkNotice");
   const input = (id: string) => el("link-" + id) as HTMLInputElement;
-  const options: { mode: Mode; turn: number; arc: number[] }[] = [];
+  const options: { mode: Mode; turn: number; arc: [number, number] }[] = [];
+  const plot = connectCutPlot(() => {
+    inspect(false);
+    paint();
+  });
   let plan: Plan | undefined;
   let blocked = true;
   let trial: Pose | undefined;
@@ -102,21 +108,30 @@ export function connectConnector(
     button("linkKeep").textContent = replace ? "Apply new cut" : "Apply turn";
     button("linkPin").hidden = plan.held;
     button("linkPin").textContent = replace ? "Cut & pin" : "Apply & pin";
-    el("linkRange").textContent = "Turn range ≈" + span(item.arc) + "°";
+    el("linkRange").textContent =
+      (replace ? "Turn range across cuts ≈" : "Turn range ≈") +
+      span(item.arc) +
+      "°";
     el("linkCheck").textContent = "";
     try {
       if (!same()) throw Error("Compare again after changing inputs.");
+      if (reset) plot.open(plan, replace ? item.arc : undefined);
+      plot.update();
       const choice = previewConnector(
         current(),
         plan,
         item.mode,
         angle.valueAsNumber,
+        plot.value(),
       );
       const lengths = choice.range?.interval;
       el("linkCheck").textContent = [
         "Cut " + num(choice.cut) + "″ · " + num(choice.pose.gap) + "″ exposed",
         ...(lengths
           ? ["At this turn ≈" + span(lengths) + "″ including insertions"]
+          : []),
+        ...(choice.range?.margin !== null && choice.range?.margin !== undefined
+          ? ["Nearest cut limit ≈" + num(choice.range.margin) + "″ away"]
           : []),
         ...choice.checks.map(
           (c) =>
@@ -151,7 +166,12 @@ export function connectConnector(
               : "no matching turn"),
       ];
       select.replaceChildren();
-      function add(mode: Mode, turn: number, arc: number[], length: number) {
+      function add(
+        mode: Mode,
+        turn: number,
+        arc: [number, number],
+        length: number,
+      ) {
         const name = mode === "new" ? "New cut" : "Measured";
         select.add(
           new Option(
@@ -178,8 +198,7 @@ export function connectConnector(
       select.hidden = el("linkResults").querySelector("label")!.hidden =
         !options.length;
       inspect(true);
-      if (window.matchMedia("(max-width: 800px)").matches)
-        el("linkResults").scrollIntoView({ block: "start" });
+      el("linkResults").scrollIntoView({ block: "nearest" });
     } catch (error) {
       clear();
       notice.textContent = (error as Error).message;
@@ -196,6 +215,7 @@ export function connectConnector(
         options[select.selectedIndex].mode,
         angle.valueAsNumber,
         pin,
+        plot.value(),
       );
       clear();
       accept(next, pin);
