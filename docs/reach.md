@@ -1566,3 +1566,16 @@ At `/?demo=shared` choose **Move B**. This shifts the requested point along the 
 Across the 106 displayed stops, 43 have paired marks, nine require continuous lengths and 54 require different outlets. Each stop is evaluated independently. Changing the target is a preview until accepting A, which fixes the target choice for the second placement. **Start over** restarts this example. Actual work precision and access are separate checks.
 
 ![Moving B to a finer pair](reach/move-b.png)
+
+## How far can B move on paired marks?
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-travel.json`. The request is +0.030″, measured along the connector direction from the roll-only B. None of the four grids reaches that request using the same cuts at both targets. Each nearest option carries the signed adjustment and a replay for its own adjusted B. Nothing moves until that alternative is chosen.
+
+| Grid | A pairs tested | Pairs covering some B | Merged shift interval in inches |
+| --- | ---: | ---: | --- |
+| 1/16″ | 2 | 2 | −0.000919 to +0.025924 |
+| 1/32″ | 3 | 3 | −0.000919 to +0.025924 |
+| 1/64″ | 13 | 12 | −0.016544 to +0.025924 |
+| 1/128″ | 42 | 36 | −0.016646 to +0.026030 |
+
+Translating B along the connector adds the same projection to each candidate outlet direction, leaving the best roll unchanged. At that limiting direction, intersect the distance ball with the translation line for both extreme outlet lengths. Shrink each interval for connector uncertainty, clip it to the travel bounds, then merge overlaps across all pairs. Each location can have a different witness. If a grid reaches the 50,000-pair limit with rows remaining, `complete` is false and its union and nearest witness refer only to tested pairs.
