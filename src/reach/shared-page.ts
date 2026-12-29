@@ -9,6 +9,12 @@ import "./pin.css";
 import "./shared.css";
 const key = "dwv.reach.shared.1";
 const id = (k: string) => document.getElementById(k) as HTMLButtonElement;
+let grid: number | null | undefined,
+  compare = false;
+function clearChoice() {
+  grid = undefined;
+  compare = false;
+}
 let scenario: Scenario = "change";
 let shift = 0,
   edge = 0;
@@ -25,7 +31,10 @@ try {
       saved.scenario,
       saved.shift,
       saved.edge,
+      saved.grid,
     );
+    grid = saved.grid;
+    compare = grid !== undefined;
     edge = saved.edge ?? 0;
     shift = saved.shift ?? 0;
     scenario = saved.scenario ?? "change";
@@ -55,6 +64,7 @@ id("app").innerHTML = `
 </div>
 <p id="intro"></p><div id="spans" aria-label="Connector cut ranges in inches"></div>
 <div class="tools" id="choiceRow"><button id="shortCut">4½″ · A only</button><button id="jointCut">4 9/16″ · Both</button></div>
+<div id="allowance"><button id="compareRoll" aria-controls="rollRows">Compare roll allowance</button><div id="rollRows"></div></div>
 <p id="sameLengths"></p><div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
 <div id="endView"></div><div id="info" role="status"></div><button id="action"></button>
 <div class="tools" id="exports"><button id="commands">Accepted steps</button><button id="job">Export job</button></div>
@@ -72,6 +82,7 @@ cases.onchange = () => {
   if (step) return;
   shift = 0;
   edge = 0;
+  clearChoice();
   scenario = cases.value as Scenario;
   short = false;
   focus = 0;
@@ -80,6 +91,7 @@ cases.onchange = () => {
 const slider = document.querySelector<HTMLInputElement>("#slide")!;
 function moveTo(n: number) {
   if (!step && scenario === "move") {
+    clearChoice();
     shift = n;
     edge = 0;
     draw();
@@ -89,13 +101,13 @@ slider.oninput = () => moveTo(slider.valueAsNumber);
 const stops = { easy: 0, small: -16, narrow: 30, different: 50 };
 for (const [name, n] of Object.entries(stops))
   id(name).onclick = () => moveTo(n);
-const fmt = (n: number) => Number(n.toFixed(6)) + "″";
+const fmt = (n: number) => Number(n.toFixed(7)) + "″";
 function save(n: number) {
-  sharedWalk(short, n, scenario, shift, edge);
+  sharedWalk(short, n, scenario, shift, edge, grid);
   if (n)
     sessionStorage.setItem(
       key,
-      JSON.stringify({ short, step: n, scenario, shift, edge }),
+      JSON.stringify({ short, step: n, scenario, shift, edge, grid }),
     );
   else sessionStorage.removeItem(key);
   step = n;
@@ -106,6 +118,8 @@ function save(n: number) {
 function draw() {
   const {
     ends,
+    alternatives,
+    optimized,
     selected,
     same,
     both,
@@ -116,7 +130,7 @@ function draw() {
     accepted,
     bands: grids,
     actual,
-  } = sharedWalk(short, step, scenario, shift, edge);
+  } = sharedWalk(short, step, scenario, shift, edge, grid, compare);
   const blocked = !final;
   const active = focus && final ? final : pinned;
   const other = focus ? pinned : final;
@@ -190,6 +204,7 @@ function draw() {
         (!n ? "No band" : n.adjust ? signed(n.adjust) : "Covered") +
         "</strong>";
       row.onclick = () => {
+        clearChoice();
         edge = g.denominator;
         draw();
       };
@@ -209,6 +224,73 @@ function draw() {
     id("requestAgain").hidden = !edge || !!step;
     id("requestAgain").onclick = () => moveTo(shift);
     id("shift").textContent = (edge ? "Requested " : "") + signed(shift / 1000);
+  }
+  id("allowance").hidden = !same?.plan;
+  const toggle = id("compareRoll"),
+    rows = id("rollRows");
+  toggle.setAttribute("aria-expanded", String(compare));
+  toggle.textContent = compare ? "Hide comparison" : "Compare roll allowance";
+  toggle.onclick = () => {
+    compare = !compare;
+    draw();
+  };
+  rows.replaceChildren();
+  rows.hidden = !compare;
+  if (compare && alternatives.length) {
+    const label = document.createElement("p");
+    label.textContent =
+      "Total roll error allowed at both ends. Each cut includes ±0.01″ saw error. The chart above uses the original ±0.25°.";
+    rows.append(label);
+    const head = document.createElement("div");
+    head.innerHTML = "<b>Grid</b><b>Link ″</b><b>Outlet ″</b><b>Roll ±</b>";
+    rows.append(head);
+    for (const row of alternatives) {
+      const button = document.createElement("button");
+      const n = row.denominator;
+      const title = n ? "1/" + n : "Any";
+      button.id = "best" + (n ?? "Any");
+      button.setAttribute("aria-pressed", String(grid === n));
+      const choice = row.status === "unresolved" ? null : row.plan;
+      button.disabled = !!step || !choice;
+      const metric = (v: number) =>
+        n ? String(v) : "≈" + Number(v.toFixed(5));
+      button.innerHTML =
+        "<b>" +
+        title +
+        "</b>" +
+        (choice
+          ? "<span>" +
+            metric(choice.connector) +
+            "</span><span>" +
+            metric(choice.outlet) +
+            "</span><strong>" +
+            Math.floor(row.covered! * 10000) / 10000 +
+            "°</strong>"
+          : "<span class=noPair>" +
+            (row.status === "unresolved" ? "Unresolved" : "No pair at ±0.25°") +
+            "</span>");
+      button.onclick = () => {
+        grid = n;
+        focus = 0;
+        draw();
+        id(button.id).focus({ preventScroll: true });
+      };
+      rows.append(button);
+    }
+    const original = document.createElement("button");
+    original.id = "baselinePair";
+    original.textContent = "Original pair";
+    original.disabled = !!step || grid === undefined;
+    original.onclick = () => {
+      grid = undefined;
+      focus = 0;
+      draw();
+    };
+    rows.append(original);
+    const note = document.createElement("small");
+    note.textContent =
+      "Any allows continuous lengths. Keep full precision for replay.";
+    rows.append(note);
   }
   id("choiceRow").hidden = !!same;
   id("sameLengths").hidden = !selected;
@@ -352,6 +434,20 @@ function draw() {
           fmt(connector) +
           " connector. B requires a different outlet cut.";
   }
+  if (optimized) {
+    id("info").className = "good";
+    id("info").textContent =
+      (grid ? "1/" + grid + "″ grid" : "Continuous pair") +
+      " · Both ends cover ±" +
+      Math.floor(optimized.covered! * 10000) / 10000 +
+      "° total. Dial room is additional to the original ±0.25°.";
+    id("sameLengths").textContent =
+      "Connector " +
+      fmt(connector) +
+      " · outlet " +
+      fmt(selected!.outlet) +
+      ". Keep both lengths. Only the last roll changes.";
+  }
   id("action").textContent =
     step === 2
       ? "Download both placements"
@@ -393,6 +489,7 @@ id("jointCut").onclick = () => {
 overlay.onchange = draw;
 id("reset").onclick = () => {
   short = false;
+  clearChoice();
   scenario = "change";
   shift = 0;
   edge = 0;

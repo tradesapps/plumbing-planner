@@ -1,3 +1,4 @@
+import { sharedAllowance } from "./shared-allowance";
 import { sharedTravel } from "./shared-travel";
 import twin from "../../examples/shared-pieces.json";
 import { sharedPieces } from "./shared-pieces";
@@ -10,12 +11,15 @@ import { placeOutlet, type PlaceOutlet } from "./outlet-proposal";
 import { heldCuts } from "./held-cuts";
 export const limits = doc.commands[0];
 export type Scenario = "change" | "reuse" | "tight" | "move";
+export const rollOptions = [16, 32, 64, 128, null];
 export function sharedWalk(
   short: boolean,
   step: number,
   scenario: Scenario = "change",
   shift = 0,
   edge = 0,
+  grid: number | null | undefined = undefined,
+  compare = false,
 ) {
   if (
     !Number.isInteger(shift) ||
@@ -64,8 +68,36 @@ export function sharedWalk(
     throw Error("Check roll example.");
   const both = sharedConnector(start, ends, limits, errors);
   if (!both.plan || !both.span) throw Error("Check shared example.");
+  // Only the active example is cached. Report a maximum only if the
+  // two-command plan and its numerical bracket both succeeded.
+  if (grid !== undefined && (!same?.plan || !rollOptions.includes(grid)))
+    throw Error("Choose a grid for a common pair.");
+  const key = JSON.stringify([start, ends, limits]);
+  const rows = () =>
+    rollOptions.map((n) => {
+      let value = cache.get(n);
+      if (!value) {
+        value = sharedAllowance(start, ends, limits, errors, n);
+        cache.set(n, value);
+      }
+      return value;
+    });
+  if (key !== cachedKey) {
+    cache.clear();
+    cachedKey = key;
+  }
+  const alternatives =
+    same?.plan && (compare || grid !== undefined) ? rows() : [];
+  const optimized = alternatives.find((row) => row.denominator === grid);
+  if (
+    grid !== undefined &&
+    (!optimized?.plan || optimized.status === "unresolved")
+  )
+    throw Error("No verified optimum for this grid.");
   const selected =
-    (scenario === "move" ? same?.tape?.choice?.witness : null) ?? same?.plan;
+    optimized?.plan ??
+    (scenario === "move" ? same?.tape?.choice?.witness : null) ??
+    same?.plan;
   const [a, b] = ends;
   const first = cutRegion(start, a.point, { ...limits, axis: a.axis }, errors);
   if (!first.span) throw Error(first.failure);
@@ -84,6 +116,8 @@ export function sharedWalk(
     bands,
     actual,
     both,
+    alternatives,
+    optimized,
     selected,
     ends,
     same,
@@ -94,3 +128,6 @@ export function sharedWalk(
     steps: { start, commands: commands.slice(0, step) },
   };
 }
+
+let cachedKey = "";
+const cache = new Map<number | null, ReturnType<typeof sharedAllowance>>();

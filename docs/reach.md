@@ -1616,3 +1616,11 @@ In this example, the minimum is ±0.25°. Set `denominator` to the marks availab
 | Continuous | ≈4.53934″ | ≈5.76320″ | ±0.62353° |
 
 Larger error boxes contain smaller ones. Each trial therefore removes or retains a nested set of possible pairs. Bisection keeps the last verified `plan.replay` and brackets the limit between `covered` and `rejected` within 0.00001° for a bounded result. Replay with the full JSON lengths. Rounding the continuous values in this table may lose the guarantee. A minimum miss applies to the requested grid and constraints. A numerical interruption yields an unresolved result, and ±180° is the full-circle cap.
+
+### Try the comparison before pinning
+
+Open `/?demo=shared`, choose **Roll only**, then **Compare roll allowance**. Select 1/128″ and compare A and B. **Original pair** restores the starting proposal. Switching targets also clears the choice. In **Tight fit**, only the continuous row is available.
+
+The table reports **total** error at both ends. The dial reports **additional** adjustment at one end after reserving ±0.25°. On the 1/128″ row, ±0.5878° total includes that quarter degree. Accept A to pin the connector, then accept B. Reload preserves the selection. Download both placements to replay the full-precision settings with the stricter error guarantee.
+
+![Roll allowance comparison on a phone](reach/shared-allowance.png)
