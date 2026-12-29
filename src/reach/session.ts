@@ -1,11 +1,11 @@
-import { parts, initial, conflict, MAX_GAP } from "./model";
+import { LINK, parts, initial, conflict, MAX_GAP } from "./model";
 import type { Pose, Part, Locks, State, Target } from "./model";
 import { solve } from "./solve";
 
-export type Session = { version: 3; pose: Pose; locks: Locks };
+export type Session = { version: 4; pose: Pose; locks: Locks };
 export function fresh(): Session {
   return {
-    version: 3,
+    version: 4,
     pose: { ...initial },
     locks: {
       lead: "free",
@@ -48,14 +48,15 @@ export function read(raw: string): Session {
     obj.locks.lead = "free";
     p.lead = null;
   }
+  if (obj?.version === 3 && p && (p.trap === null || p.lead === null))
+    obj.version = 4;
+  if (obj?.version === 4 && p && p.trap !== null && p.lead === null)
+    p.lead = LINK;
   if (
-    obj?.version !== 3 ||
+    obj?.version !== 4 ||
     (p?.lead === null
       ? obj.locks?.lead !== "free"
-      : !Number.isFinite(p?.lead) ||
-        p.lead <= 0 ||
-        p.lead > 36 ||
-        p.trap !== null) ||
+      : !Number.isFinite(p?.lead) || p.lead <= 0 || p.lead > 36) ||
     !p ||
     ![22.5, 45].includes(p.angle) ||
     !Number.isFinite(p.gap) ||
@@ -72,7 +73,7 @@ export function read(raw: string): Session {
   )
     throw Error("Invalid assembly. Original retained.");
   return {
-    version: 3,
+    version: 4,
     pose: {
       angle: p.angle,
       roll: p.roll,

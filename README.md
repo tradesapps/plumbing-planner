@@ -1,12 +1,12 @@
 # Reach · Lane 4 experiment
 
-Choose **90° corner** to [slide two 45° elbows around a fixed turn](docs/reach.md#right-angle-turn-with-two-45-elbows) and maximize the shortest exposed pipe.
+Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
-Select **Try rolled** to see [two pairs reach the same tilted outlet](docs/reach.md#rolled-offsets-between-nonparallel-ends). Compare the cuts and rolls, then apply one or cancel.
-
-Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Try **First elbow → Pin**, then **Change length → Solve connection**. Use the **Roll × gap** map with the first elbow free to see how changing the connecting pipe changes the possible outlets.
-
-Try **4″ × 14″** to compare [two cuts for the same pipe end](docs/reach.md#fixed-pipe-end). Turn on **Slide bends between fixed ends** to [move the pair without changing either endpoint](docs/reach.md#sliding-an-offset). Select either fit, apply it, pin the first elbow and try **Compare with outlet pipe → Extend 1″**.
+- **Add trap → Trap → Pin → Try 4″ × 14″** [holds the trap and solves three cuts](docs/reach.md#solving-from-a-fixed-trap). Move the slider to try another position.
+- **Try rolled** shows [two pairs that reach the same tilted outlet](docs/reach.md#rolled-offsets-between-nonparallel-ends). Compare cuts and rolls before applying a fit.
+- **90° corner** lets you [slide two 45° elbows around a fixed turn](docs/reach.md#right-angle-turn-with-two-45-elbows) and maximize the shortest exposed pipe.
+- **Try 4″ × 14″** without a trap compares [two cuts for the same pipe end](docs/reach.md#fixed-pipe-end). Turn on **Slide bends between fixed ends** to [move the pair without changing either endpoint](docs/reach.md#sliding-an-offset). Apply a fit, pin the first elbow and try **Compare with outlet pipe → Extend 1″**.
+- **Roll × gap** maps sampled outlets with the first elbow free.
 
 [Dimension audit, interactive walkthrough, command replay and limits](docs/reach.md) · [Issue #28](https://github.com/tradesapps/plumbing-planner/issues/28)
 

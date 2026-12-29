@@ -94,9 +94,8 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
     solid(root, new T.TubeGeometry(path, 80, 1.22, 56, false), INK);
     collar(root, new V(), Z.clone().negate(), locked("trap"));
     collar(root, exit, m.i.clone().negate(), locked("trap"));
-    tube(root, exit, m.start, 1.1875, TEAL);
-  }
-  if (pose.lead != null) {
+    tube(root, exit, m.start, 1.1875, locked("lead") ? ORANGE : 0x247896);
+  } else if (pose.lead != null) {
     const color = locked("lead") ? ORANGE : 0x247896;
     tube(root, new V(), m.start, 1.1875, color);
     tube(root, new V(), m.start, 1.0335, 0x103743);

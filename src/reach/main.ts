@@ -1,6 +1,7 @@
 import {
   build,
-  DEPTH,
+  frame,
+  inletCut,
   fixedBy,
   parts,
   wrap,
@@ -62,7 +63,7 @@ $("app").innerHTML = `
   <div class="block compare">
     <div class="row"><h2>Fixed pipe end</h2><small>Examples</small></div>
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
-    <div id="compareIntro"><small>Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
+    <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
       <label class="stationToggle"><input id="sliding" type="checkbox"> <span id="endsLabel">Slide bends between fixed ends</span></label>
@@ -140,12 +141,20 @@ function paint() {
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
+  const trapped = p.trap !== null;
+  $("hint").textContent = trapped
+    ? "Examples start at the trap outlet. Try 4″ × 14″ to vary the link between two hubs."
+    : "Compare bend pairs and cut the straight pipes to reach the same point.";
+  $("row-lead").querySelector("span")!.textContent = trapped
+    ? "Trap link"
+    : "Inlet pipe";
+  $("removeLead").hidden = trapped;
   button("removeLead").disabled = !!fixedBy(l, "lead");
   $("leadLength").textContent =
     p.lead === null
       ? ""
-      : "Inlet cut " +
-        fmt(p.lead + DEPTH) +
+      : (trapped ? "Trap link cut " : "Inlet cut ") +
+        fmt(inletCut(p)!) +
         " in · " +
         fmt(p.lead) +
         " in showing";
@@ -167,12 +176,7 @@ function paint() {
   document.querySelector<HTMLElement>(".solve")!.hidden = !!comparing;
   button("compare").disabled = invalid || !!comparing;
   button("resolve").hidden = !!comparing;
-  const shortest = Math.min(
-    p.gap,
-    p.tail ?? Infinity,
-    p.lead ?? Infinity,
-    p.trap === null ? Infinity : 1,
-  );
+  const shortest = Math.min(p.gap, p.tail ?? Infinity, p.lead ?? Infinity);
   $("minimum").textContent =
     fmt(shortest) +
     " in · " +
@@ -180,7 +184,7 @@ function paint() {
       ? "connector"
       : shortest === p.tail
         ? "outlet"
-        : shortest === p.lead
+        : !trapped
           ? "inlet"
           : "trap link");
   $("position").textContent = xyz(m.point);
@@ -189,10 +193,11 @@ function paint() {
     (v, j) => ($("m" + j).textContent = fmt(v)),
   );
   $("dim").textContent =
-    `${p.angle === 45 ? "321 · p. 32 · 1.500" : "324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Connector cut = gap + 1.500 in. Outlet cut = exposed + 0.750 in.${p.trap !== null ? " Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Separate link cut 2.500 in." : ""}`;
+    `${p.angle === 45 ? "321 · p. 32 · 1.500" : "324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Connector cut = gap + 1.500 in. Outlet cut = exposed + 0.750 in.${p.trap !== null ? " Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Trap link cut = exposed + 1.500 in for two hubs." : ""}`;
   $("trapRow").hidden = $("row-trap").hidden = p.trap === null;
   input("hasTrap").checked = p.trap !== null;
-  input("hasTrap").disabled = !!fixedBy(l, "trap") || p.lead !== null;
+  input("hasTrap").disabled =
+    !!fixedBy(l, "trap") || (!trapped && p.lead !== null);
   for (const [id] of sliders) {
     const locked = !!fixedBy(
       l,
@@ -335,7 +340,7 @@ for (const id of ["map", "ghost"]) input(id).onchange = paint;
 on("b45", () => place({ angle: 45 }));
 on("b22", () => place({ angle: 22.5 }));
 input("hasTrap").onchange = () =>
-  place({ trap: input("hasTrap").checked ? 0 : null });
+  place({ trap: input("hasTrap").checked ? 0 : null, lead: null });
 on("reset", () => {
   const change: Partial<Pose> = {};
   const l = session.locks;
@@ -398,11 +403,17 @@ input("sliding").onchange = () => {
 function showOptions(t: Target, sliding = session.pose.lead !== null) {
   const previousAngle = preview?.angle ?? session.pose.angle;
   input("sliding").checked = sliding;
+  const trapped = session.pose.trap !== null;
   const parallel =
-    t.axis.z < 0 && Math.hypot(t.axis.x, t.axis.y) <= 1e-10 * t.axis.length();
-  $("endsLabel").textContent = parallel
-    ? "Slide bends between fixed ends"
-    : "Solve both end cuts";
+    frame(session.pose.trap).i.distanceTo(t.axis.clone().normalize()) <= 1e-10;
+  $("travel").querySelector("label")!.textContent = trapped
+    ? "Exposed trap link (in)"
+    : "Exposed inlet (in)";
+  $("endsLabel").textContent = trapped
+    ? "Solve trap link and outlet"
+    : parallel
+      ? "Slide bends between fixed ends"
+      : "Solve both end cuts";
   $("travel").hidden = true;
   comparing = t;
   preview = undefined;
@@ -413,9 +424,11 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
   container.replaceChildren();
   $("point-label").textContent = "XYZ  " + xyz(t.point);
   $("cutOrder").textContent =
-    (sliding || session.pose.lead !== null
-      ? "Inlet + connector + outlet"
-      : "Connector + outlet") +
+    (trapped
+      ? "Trap link + connector + outlet"
+      : sliding || session.pose.lead !== null
+        ? "Inlet + connector + outlet"
+        : "Connector + outlet") +
     (session.pose.trap === null
       ? ""
       : " · trap held at " + fmt(session.pose.trap) + "°");
@@ -537,11 +550,23 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
   }
   $("options").closest("aside")!.scrollTop = 0;
 }
-on("corner", () => showOptions(targetFrom([12, 0, -12, 1, 0, 0]), true));
+function exampleTarget(data: number[]) {
+  const t = targetFrom(data);
+  if (session.pose.trap === null) return t;
+  const { i, start, zero, side } = frame(session.pose.trap, 0);
+  const world = (v: Target["axis"]) =>
+    zero
+      .clone()
+      .multiplyScalar(v.x)
+      .addScaledVector(side, v.y)
+      .addScaledVector(i, -v.z);
+  return { point: start.add(world(t.point)), axis: world(t.axis) };
+}
+on("corner", () => showOptions(exampleTarget([12, 0, -12, 1, 0, 0]), true));
 on("rolled", () => {
   // Only the observed point and direction enter this inverse problem.
   showOptions(
-    targetFrom([
+    exampleTarget([
       2.321947296724256, 5.526366348432658, -18.15057268303061,
       -0.12317351595567788, 0.5062360065955823, -0.8535533905932738,
     ]),
@@ -549,7 +574,9 @@ on("rolled", () => {
   );
 });
 on("example", () => {
-  const target = targetFrom([4, 0, -14, 0, 0, -1]);
+  const target = exampleTarget(
+    session.pose.trap === null ? [4, 0, -14, 0, 0, -1] : [0, 4, -14, 0, 0, -1],
+  );
   showOptions(target);
 });
 on("compare", () => showOptions(goal ?? targetAt(session.pose)));

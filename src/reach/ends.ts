@@ -1,4 +1,14 @@
-import { fixedBy, leg, MAX_GAP, RAD, type Pose, type Target } from "./model";
+import {
+  build,
+  frame,
+  inletCut,
+  fixedBy,
+  leg,
+  MAX_GAP,
+  RAD,
+  type Pose,
+  type Target,
+} from "./model";
 import { option, slide, rangedOption, type Option } from "./compare";
 import type { Session } from "./session";
 
@@ -16,8 +26,28 @@ export function fitEnds(
   const { point: p, axis } = target;
   if (![...p, ...axis].every(Number.isFinite) || axis.length() < 1e-9)
     return reject("Supply a point and a nonzero direction.");
-  if (s.pose.trap !== null)
-    return reject("Two free cuts require removing the trap.");
+  if (s.pose.trap !== null) {
+    // Express the target in the roll basis at the trap outlet face.
+    // The origin excludes the link. A unit along local -Z follows the trap.
+    const { i, start, side, zero } = frame(s.pose.trap, 0);
+    const local = (v: Target["axis"]) =>
+      v.clone().set(v.dot(zero), v.dot(side), -v.dot(i));
+    const goal = { point: local(p.clone().sub(start)), axis: local(axis) };
+    const fit = fitEnds(
+      { ...s, pose: { ...s.pose, trap: null } },
+      goal,
+      angle,
+      station,
+    );
+    if ("reason" in fit) return fit;
+    const pose = { ...fit.pose, trap: s.pose.trap };
+    const world = build(pose);
+    const error = world.point.distanceTo(p),
+      degrees = world.axis.angleTo(axis) / RAD;
+    if (!(error <= 0.01 && degrees <= 0.1))
+      return reject("Trap outlet replay outside tolerance.");
+    return { ...fit, pose, error, degrees, leadCut: inletCut(pose) };
+  }
   const u = axis.clone().normalize(),
     sin = Math.hypot(u.x, u.y),
     cos = -u.z;

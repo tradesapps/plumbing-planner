@@ -6,6 +6,7 @@ import {
   frame,
   leg,
   LINK,
+  inletExposure,
   MAX_GAP,
   RAD,
   RISE,
@@ -48,7 +49,7 @@ export function solve(
     // then intersect the horizontal circle with H.i = K + D*cos(a).
     const H = point.clone().addScaledVector(out, -endLeg);
     H.z -= RISE;
-    const K = TRAP_FACE + LINK + f;
+    const K = TRAP_FACE + (p.lead ?? LINK) + f;
     const D = Math.sqrt(Math.max(0, H.lengthSq() - K * K * s * s)) - K * c;
     const bearing = degrees(H.y, H.x),
       radius = Math.hypot(H.x, H.y);
@@ -98,7 +99,7 @@ export function solve(
     const pose = {
       angle: p.angle,
       trap: yaw,
-      lead: p.lead,
+      lead: inletExposure(p),
       tail: p.tail,
       roll,
       turn,

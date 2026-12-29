@@ -41,10 +41,16 @@ export function frame(yaw: number | null, lead: number | null = null) {
   const start =
     yaw === null
       ? new V(0, 0, -(lead ?? 0))
-      : new V(0, 0, RISE).addScaledVector(i, TRAP_FACE + LINK);
+      : new V(0, 0, RISE).addScaledVector(i, TRAP_FACE + (lead ?? LINK));
   const zero = yaw === null ? new V(1, 0, 0) : down();
   const side = yaw === null ? new V(0, 1, 0) : new V(-i.y, i.x, 0);
   return { i, start, zero, side };
+}
+export const inletExposure = (p: Pose) =>
+  p.trap === null ? p.lead : (p.lead ?? LINK);
+export function inletCut(p: Pose) {
+  if (p.trap !== null) return (p.lead ?? LINK) + 2 * DEPTH;
+  return p.lead === null ? undefined : p.lead + DEPTH;
 }
 export function build(p: Pose) {
   const { i, start, zero, side } = frame(p.trap, p.lead);
@@ -97,7 +103,7 @@ export function fixedBy(locks: Locks, part: Part) {
 export function conflict(p: Pose, next: Pose, locks: Locks) {
   const changes: Part[] = [];
   if (p.trap !== next.trap) changes.push("trap");
-  if (p.lead !== next.lead) changes.push("lead");
+  if (inletExposure(p) !== inletExposure(next)) changes.push("lead");
   if (p.angle !== next.angle || p.roll !== next.roll) changes.push("first");
   if (p.gap !== next.gap) changes.push("pipe");
   if (p.turn !== next.turn) changes.push("last");

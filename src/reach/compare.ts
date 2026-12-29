@@ -1,5 +1,7 @@
 import {
   build,
+  inletCut,
+  LINK,
   DEPTH,
   fixedBy,
   frame,
@@ -74,12 +76,11 @@ export function option(
     pose: fit.pose,
     connectorCut: m.cut,
     tailCut: tail + DEPTH,
-    leadCut: p.lead == null ? undefined : p.lead + DEPTH,
+    leadCut: inletCut(p),
     margin: Math.min(
       fit.pose.gap,
       tail,
-      p.lead ?? Infinity,
-      p.trap === null ? Infinity : 1,
+      p.lead ?? (p.trap === null ? Infinity : LINK),
     ),
     error: fit.error,
     degrees: fit.degrees,

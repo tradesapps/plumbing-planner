@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"type":"place", "change":{"trap":0}},
+    {"type":"lock","part":"trap","state":"pin"},
+    {"type":"ends", "target":[21.34375, 4, 1.75, 1, 0, 0]}
+  ]
+}

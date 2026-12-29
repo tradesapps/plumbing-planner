@@ -18,7 +18,7 @@ The hub end of A lines up with the inner shoulder. Treating A as the entire face
 
 For a parallel pair with 3 inches showing, the cut is 4.5. For 321 the centers are 7.5 apart. At 45° the lateral offset is 7.5 / √2 = 5.30330 and axial drop is 4.5 + 5.30330 = 9.80330. For 324 they are 5.5 apart. The offset is 5.5 sin(π/8) = 2.10476 and drop is 2.5 + 5.5 cos(π/8) = 7.58134.
 
-For the rigid 706 X the outlet face is 7.34375 out and 4.75 − 2.25 − 0.75 = 1.75 above the inlet face. A separate 1-inch visible joiner (2.5 cut) connects to the elbow inlet, 8.34375 out. The whole dry trap can rotate about the vertical inlet. The figure alone does not establish independent internal swivel geometry.
+For the rigid 706 X the outlet face is 7.34375 out and 4.75 − 2.25 − 0.75 = 1.75 above the inlet face. By default a separate 1-inch visible joiner (2.5 cut) connects to the elbow inlet, 8.34375 out. The whole dry trap can rotate about the vertical inlet. The figure alone does not establish independent internal swivel geometry.
 
 ## Try it
 
@@ -27,7 +27,7 @@ Run `npm ci` then `npm run dev`. Open the root page. Orbit by dragging and use t
 1. Pick a teal dot. The orange ring and stem specify a point and axis. Solve, then pin the first elbow. With the second roll at zero the circular locus becomes a line of reachable points. Use **Change length → Solve connection**. The previous pose is blue. **Rotate 45° → Solve connection** should leave the accepted assembly untouched and report the miss.
 2. Save and reload. Release the pin to change the first roll. Select **Roll × gap** to compare a set of rings. Every map shows a slice through the available parameters. Unvaried parameters stay fixed. The dots represent samples only. Numerical target entry uses absolute XYZ in inches plus a direction vector. The solver normalizes the vector.
 3. Add the rigid trap. Sweep its rotation. Pinning the connector still leaves the second roll free. Recording a part as Installed holds the assembly from the inlet up through that part, including its incoming joint. The downstream outlet stays usable. **Correct** converts Installed to a pin after confirmation. Release that pin separately to allow movement.
-4. A lock change saves the current assembly locally. Use **Save** for other edits. **Export** and **Open** use version 3 assembly JSON. Versions 1 and 2 load with prior locks intact. Absent pipe extensions remain absent. When storage is unavailable, keep a file copy. Each part's position in the chain is its persistent ID. Replacing a session through Open cannot change an existing lock.
+4. A lock change saves the current assembly locally. Use **Save** for other edits. **Export** and **Open** use version 4 assembly JSON. Versions 1–3 load with prior locks intact. Absent pipe extensions remain absent. When storage is unavailable, keep a file copy. Each part's position in the chain is its persistent ID. Replacing a session through Open cannot change an existing lock.
 
 [Offset](reach/offset.png) · [Pinned overlay](reach/pinned.png) · [Roll × gap](reach/surface.png) · [Trap](reach/trap.png) · [Mobile](reach/mobile.png)
 
@@ -50,7 +50,7 @@ Run `npm test`. The twelve independent targets in tests/reach/reference.ts use a
 | [45°](reach/compare45.png) | 2.657 | 1.157 | 6.250 | 5.500 |
 | [22.5°](reach/compare22.png) | 9.453 | 7.953 | 2.593 | 1.843 |
 
-Both reach (4, 0, −14) pointing down. The first pair needs a shorter connector, the second leaves more exposed pipe at the tightest spot. Each connector includes two socket depths. The outlet is measured to a free cut end with one insertion only. A receiving fitting would require its own datum. The minimum shown includes the 1 in trap link if present. It measures straight length only. Body clearance, assembly access, material tolerance and code checks remain outside this study.
+Both reach (4, 0, −14) pointing down. The first pair needs a shorter connector, the second leaves more exposed pipe at the tightest spot. Each connector includes two socket depths. The outlet is measured to a free cut end with one insertion only. A receiving fitting would require its own datum. The minimum shown includes the current trap link when present. It measures straight length only. Body clearance, assembly access, material tolerance and code checks remain outside this study.
 
 For a custom point use **Edit point and direction → Compare with outlet pipe**. Comparison holds the inlet including any trap rotation. Let H run from the first bend intersection to the target, u be the unit target axis, a the bend angle and F the face leg. The intermediate direction makes angle a with u, so D = |H × u| / sin(a) is the distance between intersections. Exposed lengths are D − 2F and H·u − D cos(a) − F. Screen for a 0–12 in connector gap and a positive outlet up to 36 in, then solve the remaining rolls and verify the resulting pose within 0.01 in and 0.1°. An unavailable option addresses only this family and these bounds.
 
@@ -83,7 +83,7 @@ The angles in the last row include a 90° joint rotation around the pipe. Both m
 
 Let i and u be unit inlet and outlet directions. The middle direction v must satisfy v·i = v·u = c, with c = cos(a) for the chosen bend. For nonparallel axes let n be the unit normal to their plane, k = c/(1+i·u), and q² = 1−2ck. Then v = k(i+u) ± q n. Project the target displacement P onto n. A positive center distance D selects a single sign and D = |P·n|/q. Decompose the remainder in the i,u basis and subtract F + kD from each coefficient to obtain the two exposed lengths. The original forward model verifies the point and axis after enforcing locks and cut bounds.
 
-For downward parallel axes the ends command uses the sliding interval. This version treats horizontal components of the unit outlet up to 1e−10 as parallel when pointing down. Values between that and 1e−7 are unresolved. Near maximum deflection, q² approaches zero and the finite inverse cannot determine D reliably. For q² ≤ 1e−12 the result stays unresolved unless the cosine matches the full turn within 1e−14. The full turn uses the range calculation below. Unsupported inputs carry a reason. Geometry only, no trap in this mode.
+For downward parallel axes the ends command uses the sliding interval. This version treats horizontal components of the unit outlet up to 1e−10 as parallel when pointing down. Values between that and 1e−7 are unresolved. Near maximum deflection, q² approaches zero and the finite inverse cannot determine D reliably. For q² ≤ 1e−12 the result stays unresolved unless the cosine matches the full turn within 1e−14. The full turn uses the range calculation below. Unsupported inputs carry a reason. These examples use a downward inlet. For a fixed trap use its outlet frame as described below.
 
 ## Right-angle turn with two 45° elbows
 
@@ -94,3 +94,15 @@ Choose **90° corner**. The second fitting rolls 180° around the connector, put
 The end is 12 in out and 12 in down. Each outer exposure is 12 − 2.25 − D/√2. D is the distance between elbow intersections, including both 2.25 in hub legs. At D = 4.5 the connector has zero exposure and the inlet shows 6.568019 in. The lower limit is 0.25 in from the outer-pipe study bound. The largest possible minimum exposure is 3.847457 in on all three pieces, with cuts of 4.597457 / 5.347457 / 4.597457 in. This measures exposed length only. It cannot establish access for gluing or clearance around the bodies.
 
 More generally, at an axis change of twice the bend angle the middle direction is the angle bisector. For end displacement A i + B u, let x be inlet exposure, k = 1/(2 cos(a)), and T = A − F − 2kF. The three exposures are x, (T − x)/k, and x + B − A. Intersect their allowed ranges before choosing x. The shorter outer piece grows as x increases and the connector shrinks. Their crossing, clamped to the interval, maximizes the shortest piece. Pins restrict the interval first. An off-plane displacement cannot use this coplanar solution. The same calculation covers 22.5° pairs at a 45° axis change.
+
+## Solving from a fixed trap
+
+[Issue #33](https://github.com/tradesapps/plumbing-planner/issues/33) · [Sliding trap link](reach/trap-link.png) · [Rolled pair](reach/trap-roll.png)
+
+In a fresh workspace choose **Add trap**. Set **Trap → Pin** or **Installed** to hold its heading. Choose **Try 4″ × 14″** and move the slider. The trap stays put while the elbow pair moves. Apply, then pin **Trap link** to keep the chosen position. **Compare with outlet pipe → Extend 1″** can still lengthen the free end. **Try rolled** and **90° corner** also start at the current trap outlet. Numerical targets are always absolute world coordinates. The direct solver can still turn an unlocked trap. The examples and end-cut comparison hold the selected heading.
+
+At zero heading the trap outlet center is (7.34375, 0, 1.75), pointing along +X. The sample end is (21.34375, 4, 1.75) with the same direction. In the balanced 45° case the link shows 2.75 in and seats 0.75 in at **each** end, so cut 4.25 in. The connector cut is 2.657 in. The outlet also shows 2.75 in but seats at only one end, so cut 3.50 in.
+
+Run `npm run --silent reach -- examples/trap-link.json`. With a trap, the field `lead` holds the exposed trap link. Prior saves with the implicit 1 in link load with that length explicit. A lock up through the trap permits link changes. A lock up through the link or first elbow holds the link length. Use the `ends` command for trap cases. The older `slide` command remains for bare vertical inputs.
+
+The inverse uses the face before the link as its origin. It projects point displacement and direction onto the trap’s downward, lateral and backward axes, solves locally, then checks the full assembly in world coordinates. The independent tests walk the three cuts at four headings with parallel, rolled and full-turn bends. The trap is a rigid nominal 706 X. The shape is schematic and no internal swivel or construction approval is assumed.
