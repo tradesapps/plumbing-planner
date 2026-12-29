@@ -1,3 +1,4 @@
+import { threeFamilies, useThreeFamily } from "../src/reach/three-families";
 import { threeRanges } from "../src/reach/three-ranges";
 import { threeCuts, useThreeCuts } from "../src/reach/three-cuts";
 import { exitMarks, useExitMarks } from "../src/reach/exit-marks";
@@ -725,6 +726,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "threeFamilies" ||
         cmd.type === "threeRanges" ||
         cmd.type === "threeCuts" ||
         cmd.type === "exitMarks" ||
@@ -740,6 +742,30 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "threeFamilies") {
+        if (cmd.applyHeading === undefined) {
+          if (
+            cmd !== doc.commands.at(-1) ||
+            cmd.pin !== undefined ||
+            cmd.inletCut !== undefined ||
+            cmd.angle !== undefined
+          )
+            throw Error(
+              "Choose a verified family and heading before continuing.",
+            );
+          return threeFamilies(state, target, cmd.limits);
+        }
+        state = useThreeFamily(
+          state,
+          target,
+          cmd.angle,
+          cmd.applyHeading,
+          cmd.pin,
+          cmd.inletCut,
+          cmd.limits,
+        );
+        continue;
+      }
       if (cmd.type === "threeRanges") {
         if (
           cmd !== doc.commands.at(-1) ||

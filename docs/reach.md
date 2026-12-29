@@ -1203,3 +1203,9 @@ Open `/?demo=sweep&case=stock`. In **Usable pieces**, the lengths include insert
 Acceptance stores the three limits and geometry in this tab. A preview or an invalid change leaves the accepted job intact. JSON export carries the accepted parts and locks only. Limits on spare material stay with the example. The displayed length differences use nominal dimensions without allowance for cutting, assembly or grade.
 
 ![Three usable lengths with a small remaining heading range](reach/sweep-stock.png)
+
+## Compare three-cut elbow families
+
+Run `npm run reach -- examples/three-families.json`. Both pairs match this XYZ and direction. Two 22.5° elbows give a heading range around 11.17°–33.81°. Two 45° elbows give two separate ranges near 28.50°–36.88° and 49.71°–52.52°. See the returned endpoint flags for inclusion. The example connector grades at the three interior witnesses are 4.43, 11.00 and 3.11 in/ft respectively. Each outlet falls 2.51 in/ft. Positive means down and null is vertical. The trap link is level. No grade or clearance filter is applied here.
+
+Add `"limits": {"inlet":{"max":9.55},"connector":{"max":7.55},"outlet":{"max":9.8}}` to the last command. Only the 22.5° pair returns a range, around 23.383°–23.593°. Add `"angle":22.5,"applyHeading":23.456,"pin":"first"` to accept that nominal fit. At a shared heading like 30° with limits removed, holding the trap alone permits both pairs. Pinning the first elbow fixes the family.
