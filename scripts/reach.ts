@@ -1,3 +1,4 @@
+import { tryPiece, placePiece } from "../src/reach/place-piece";
 import { socketReport } from "../src/reach/fitting-datums";
 import {measuredOutlet} from "../src/reach/measured-outlet"
 import {attachFinish,readPending} from "../src/reach/pending-finish"
@@ -862,6 +863,14 @@ function run(path: string) {
         first: clocking(state, "first"),
         second: clocking(state, "last"),
       };
+    }
+    if (cmd.type === "placePiece") {
+      state = placePiece(state, cmd);
+      continue;
+    }
+    if (cmd.type === "tryPiece") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request tryPiece last.");
+      return tryPiece(state, cmd.part, cmd.cut);
     }
     if (cmd.type === "sockets") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request sockets last.");

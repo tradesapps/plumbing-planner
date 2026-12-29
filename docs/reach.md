@@ -1945,3 +1945,11 @@ Drag to orbit, use **Side view** to refit, or select the neighboring pipe to see
 ![Last elbow with an open outlet and fitted connector](reach/bend-stops.png)
 
 [Trap socket view on a phone](reach/trap-stops.png)
+
+### Place a whole pipe by length
+
+Run `npm run --silent reach -- examples/try-piece.json`. The last command is `{"type":"tryPiece","part":"tail","cut":7.502}`. The outlet pipe lands on the stop in the installed elbow. Of the 7.502″ piece, 6.752″ shows. This moves the endpoint 6.752″ from the previously bare face. It overshoots this particular remembered end by 0.502″ while matching the direction.
+
+For a connector, start a fresh command list with `{"type":"tryPiece","part":"pipe","cut":4.511}`. Both ends seat, leaving 3.011″ visible. A 1.25″ piece has a signed exposure of −0.25″ and no plan. A connector may have touching faces. A loose inlet (`lead`) or outlet (`tail`) must have positive exposure. The inlet uses one hub without the trap and two with it. An inlet or connector change translates the downstream free parts along that pipe's axis.
+
+The report includes the two cut ends, movement and optional point and direction errors. To adopt, save the returned `plan.replay` object as a command file and run it through the same CLI. Its `placePiece` command checks the starting assembly, including the locks and remembered goal. The result contains the assembly only. Placement makes no target fit, grade, clearance or installation claim.
