@@ -92,6 +92,8 @@ The other groups cover point and direction targets, cut and fall constraints, an
 
 ## Dimension audit
 
+[Revit table check for both 2″ ABS elbows](reach/bim.md) found a 0.19″ difference in 324 A. The lab retains the ABS catalog value pending confirmation.
+
 [Charlotte Pipe DC-DWV](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf), updated April 7, 2026. Checked the 2-inch ABS rows and the extension lines of the original figures. Local reference SHA-256 80e0682c02b0b58de6ab75b32940f73a845cfd0e9ab52989fb8358f4195736fb. Verify critical dimensions with the manufacturer. Values below are catalog nominal.
 
 |Printed page|Datum|Inches|

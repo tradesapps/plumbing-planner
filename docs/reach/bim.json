@@ -1,0 +1,30 @@
+[
+  {
+    "model": "321",
+    "rfa": "Pipe-Fitting_Eight-Bend_ABS-DWV_321_Charlotte_2017.rfa",
+    "sha256": "1926665cf45a0528447c4133399da58a6506fa4110ec86b2231a27a1f1a7ba2e",
+    "updated": "2019-08-26T17:20:12Z",
+    "savedAngleDegrees": 45.0,
+    "inches": {
+      "ND": 2.0,
+      "POD": 2.4,
+      "PID": 2.37,
+      "HL": 0.75,
+      "A": 1.5
+    }
+  },
+  {
+    "model": "324",
+    "rfa": "Pipe-Fitting_Sixteenth-Bend_ABS-DWV_324_Charlotte_2017.rfa",
+    "sha256": "4ceb79c165a9ceaa64ed47f93b639a9ff6766f3cf9f15f87ec81cc15dd28000c",
+    "updated": "2019-08-26T17:19:56Z",
+    "savedAngleDegrees": 22.5,
+    "inches": {
+      "ND": 2.0,
+      "POD1": 2.49,
+      "PID1": 2.37,
+      "HL": 0.75,
+      "A": 0.69
+    }
+  }
+]
