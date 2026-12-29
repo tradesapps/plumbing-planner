@@ -1437,3 +1437,9 @@ In `/?demo=pin`, choose B, pin it and move forward one step (+1/32″). **Keep t
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/held-cuts.json`. The solver chooses the best roll for the worst deviation, projects the target onto the outlet line at both connector extremes, intersects with stock and removes the saw allowance at each end. It replays the midpoint and the coarsest fitting subdivision among 16, 32, 64 and 128 per inch. With no mark, the midpoint is continuous only. Of the example's 225 stops, 95 have a 1/16″ mark, 95 more a 1/32″ mark, one more a 1/64″ mark and 34 have no cut under these bounds.
 
 ![Keep the exact target and preview a more precise cut](reach/held-cuts.png)
+
+## Compare alternatives on a phone
+
+On a portrait phone the controls scroll below the 3D assembly. Try the **+** step after pinning B. Use **Move target** to preview the nearest covered location or **Keep target** to try a finer cut. **Return to request** restores the exact location from before the adjustment. The travel strip always refers to 1/16″ marks. A different choice can remain valid in a gap on that strip.
+
+![Compare a finer cut while keeping the 3D model in view](reach/pin-phone.png)

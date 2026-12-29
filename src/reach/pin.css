@@ -399,3 +399,99 @@ summary {
   font-size: 12px;
   margin-top: 5px;
 }
+#returnTarget {
+  font-size: 13px;
+  width: 100%;
+  color: var(--a);
+}
+@media (max-width: 800px) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(168px, 28dvh, 340px) minmax(0, 1fr);
+    height: calc(100dvh - 52px);
+  }
+  .stage {
+    height: auto;
+  }
+  aside {
+    min-height: 0;
+    overscroll-behavior: contain;
+    scroll-padding: 12px 0 22px;
+  }
+  .moving aside {
+    padding-top: 10px;
+  }
+  .moving h1 {
+    font-size: 19px;
+    margin: 7px 0 2px;
+  }
+  .moving #intro {
+    font-size: 12px;
+    margin: 0 0 7px;
+  }
+  .moving .steps span {
+    font-size: 11px;
+    padding-top: 4px;
+  }
+  .moving #lengths {
+    margin: 9px 0 0;
+    padding: 6px 9px;
+  }
+  .moving #info {
+    margin: 8px 0;
+    padding: 7px 10px;
+  }
+  .moving #info p {
+    margin-top: 0;
+  }
+  .moving #action {
+    padding: 10px;
+  }
+  .moving #slide {
+    margin: 7px 0;
+  }
+  .moving #limits {
+    margin: 3px 0 0;
+  }
+  .moving #travel {
+    margin: 8px 0;
+  }
+  .moving .jumps button {
+    padding: 7px 3px;
+  }
+  .moving #shift {
+    font-size: 14px;
+  }
+  .moving #fineLimits {
+    font-size: 11px;
+  }
+  .moving .read label {
+    font-size: 13px;
+  }
+  .moving #nearby {
+    margin-top: 4px;
+  }
+}
+@media (max-height: 520px) and (min-width: 590px) {
+  main {
+    grid-template-columns: minmax(0, 1fr) minmax(316px, 44vw);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .legend {
+    gap: 6px;
+    font-size: 10px;
+  }
+  .sceneHead {
+    top: 8px;
+    gap: 3px;
+    flex-wrap: wrap;
+    font-size: 11px;
+  }
+  .sceneHead button {
+    padding: 4px 7px;
+  }
+  aside {
+    padding: 12px;
+  }
+}

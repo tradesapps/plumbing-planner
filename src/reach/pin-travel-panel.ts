@@ -5,7 +5,7 @@ import { fraction } from "./two-mark-panel";
 const show = (n: number) => (n > 0 ? "+" : "") + Number(n.toFixed(6)) + "″";
 export function travelPanel(host: HTMLElement, choose: (n: number) => void) {
   let previous: Session | undefined, map: ReturnType<typeof walkTravel>;
-  host.innerHTML = `<div class="read"><b>Covered target moves</b><span id="summary"></span></div>
+  host.innerHTML = `<div class="read"><b>1/16″ marks · travel</b><span id="summary"></span></div>
  <svg viewBox="0 0 400 24" aria-hidden="true"></svg>
  <div class="read"><span id="left"></span><span>Current target</span><span id="right"></span></div>
  <div id="limits"></div><button id="nearby"></button>`;
@@ -58,7 +58,7 @@ export function travelPanel(host: HTMLElement, choose: (n: number) => void) {
       : "No covered target on this line.";
     if (!jump.hidden) {
       jump.textContent =
-        "Preview target " + show(best.z) + " (" + show(best.z - x) + ")";
+        "Move target to " + show(best.z) + " (" + show(best.z - x) + ")";
       jump.onclick = () => choose(best.z);
     }
   };

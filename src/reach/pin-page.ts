@@ -20,6 +20,7 @@ const pairs = pinPairs();
 const fmt = (n: number, d = 5) => String(Number(n.toFixed(d)));
 const signed = (n: number) => (n > 0 ? "+" : "") + fmt(n) + "″";
 let steps: number[] = [];
+let prior: number | undefined;
 let restored = false,
   fine = false;
 try {
@@ -53,7 +54,7 @@ id("app").innerHTML = `
 <input id="slide" type="range" min="-96" max="128" step="1">
 <div class="jumps"><button id="minus" aria-label="Back one thirty-second">−</button><button id="zero">Original</button><button id="quarter">+¼″</button><button id="inch">+1″</button><button id="plus" aria-label="Forward one thirty-second">+</button></div>
 </section>
-<div id="travel"></div><div id="finer" hidden><button id="fineChoice"></button><small id="fineLimits"></small></div><section id="lengths" hidden></section>
+<div id="travel"></div><button id="returnTarget" hidden></button><div id="finer" hidden><button id="fineChoice"></button><small id="fineLimits"></small></div><section id="lengths" hidden></section>
 <div id="info" role="status"></div>
 <button id="action"></button>
 <div class="tools"><button id="back">Discard preview</button><button id="job">Export job</button></div>
@@ -74,6 +75,7 @@ const slider = id("slide") as HTMLInputElement;
 const show = id("show") as HTMLInputElement;
 const travel = travelPanel(id("travel"), (n) => {
   fine = false;
+  prior = ticks;
   ticks = n * 32;
   draw();
 });
@@ -85,8 +87,10 @@ function set(next: number[], mode = false) {
     JSON.stringify(mode ? { steps: next, fine: mode } : next),
   );
   fine = mode;
+  prior = undefined;
   state = checked;
   steps = next;
+  document.querySelector("aside")!.scrollTop = 0;
   ticks = next[1] ?? 0;
   choice = next[0] ?? 0;
   restored = false;
@@ -141,13 +145,17 @@ function draw() {
     ? "Both pairs reach the target. Choose one with room for a saw error."
     : done
       ? "The first elbow stayed installed. The connector stayed pinned. Replay both placements or export the final job."
-      : "The connector stays fixed. Try +¼″ to fit a longer outlet, or step by 1/32″ to find gaps between tape marks.";
+      : "Try +¼″ or use ± for 1/32″ steps. The connector stays pinned.";
   id("pair").hidden = !start;
   id("move").hidden = step !== 1;
   pairs.forEach((_, i) =>
     id("pair" + i).setAttribute("aria-pressed", String(choice === i)),
   );
   travel(step === 1 ? s : null, ticks / 32);
+  document.body.classList.toggle("moving", step === 1);
+  id("returnTarget").hidden = prior === undefined;
+  if (prior !== undefined)
+    id("returnTarget").textContent = "Return to request " + signed(prior / 32);
   slider.value = String(ticks);
   id("shift").textContent = signed(ticks / 32);
   slider.setAttribute("aria-valuetext", signed(ticks / 32));
@@ -234,9 +242,17 @@ id("back").onclick = () => {
   if (steps.length === 2) set([choice]);
   else {
     fine = false;
+    prior = undefined;
     ticks = 0;
     draw();
   }
+};
+id("returnTarget").onclick = () => {
+  if (prior === undefined) return;
+  ticks = prior;
+  prior = undefined;
+  fine = false;
+  draw();
 };
 id("reset").onclick = () => set([]);
 id("show").onchange = draw;
@@ -246,6 +262,7 @@ id("fineChoice").onclick = () => {
 };
 slider.oninput = () => {
   fine = false;
+  prior = undefined;
   ticks = slider.valueAsNumber;
   draw();
 };
@@ -258,6 +275,7 @@ for (const [k, v] of [
 ] as const)
   id(k).onclick = () => {
     fine = false;
+    prior = undefined;
     ticks =
       v === 1 ? Math.floor(ticks) + 1 : v === -1 ? Math.ceil(ticks) - 1 : v;
     draw();
