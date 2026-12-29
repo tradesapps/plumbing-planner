@@ -612,3 +612,15 @@ The report divides the 176.624058° connector range into widths. For this exampl
 Run `npm run reach -- examples/fall-coverage.json`. Each covered cell includes a constant second setting that passes the first-angle interval test over the whole cell. Add `"roll": 19.5, "pin": "first"` to apply a checked pair. The default subdivision budget is 512 cells and the stopping width is 0.001°. Change `budget` or `resolution` in the command. Pending cells and cells stopped at the width limit both contribute to unresolved travel. The direct probe runs even at zero budget.
 
 The search starts inside the bend-center bound. Move any candidate to a cell midpoint without changing its relative second setting. For cell half-width h, the axis moves by at most h and its vertical component changes by at most c = 2 sin(h/2). The endpoint moves by at most c times an upper bound on radius, the center spacing times sin(bend angle) plus the outlet leg including tail times sin(twice that angle). If the three widened constraints share no second angle there, the cell is excluded. Otherwise the solver looks for a first-angle interval covering that cell using the actual limits. It subdivides where the two tests leave a gap. Outward numerical guards protect the exclusion step. Cell boundaries are shared and every selected pair is checked again.
+
+## Recover a missed pair demo
+
+Open **/?demo=recover** directly or select **Recover a missed pair** in a fresh lab. This tab has separate demo storage. Export to keep a copy. The fixture uses the [same saved end and two dry joints](#recovering-a-pair-from-the-outlet) as the CLI. The solver receives only the target point and axis, the accepted start and the limits.
+
+![A match between samples](reach/recover-demo.png)
+
+1. **Exact end** shows the separately recovered 23.456° / −115.5° pair in blue. None of the 182 tested first rolls matched. The sampled map and the geometric solution are separate.
+2. Select **0.4″ and 5°**. The chart now has eight matching sampled first rolls. Scroll to **Covered first rolls**. Pick **High** and then **Apply & pin first elbow**. The 27.23112° setting is saved in the demo tab.
+3. Reload. The first roll is held. Choose **Exact end** to see the effect of that pin. Return to **0.4″ and 5°**, move the second slider, choose **Apply turn**, and save. Only the second roll should change. Return to the lab to resume your original job.
+
+These are illustrative allowances at ¼ in/ft minimum connector and exit fall. They do not establish tolerances for gluing a real joint.

@@ -1,3 +1,4 @@
+import { recoverDemo } from "./recover-demo";
 import { fallDemo } from "./fall-demo";
 import { fallPanel, connectFall } from "./fall-panel";
 import { wrapSheet } from "./wrap-sheet";
@@ -78,18 +79,21 @@ const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
 const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
 const exampleName = new URLSearchParams(location.search).get("demo");
 const showMarksDemo = exampleName === "marks";
-const showFallDemo = exampleName === "fall";
+const showRecoverDemo = exampleName === "recover";
+const showFallDemo = exampleName === "fall" || showRecoverDemo;
 const demo = exampleName === "trap" || showMarksDemo || showFallDemo;
 const storageKey = demo ? KEY + ".demo." + exampleName : KEY;
 function storage() {
   return demo ? window.sessionStorage : window.localStorage;
 }
 if (demo)
-  document.title = showFallDemo
-    ? "Reach · Keep the first elbow"
-    : showMarksDemo
-      ? "Reach · Cut and roll trial"
-      : "Reach · 5″ connector demo";
+  document.title = showRecoverDemo
+    ? "Reach · Recover a missed pair"
+    : showFallDemo
+      ? "Reach · Keep the first elbow"
+      : showMarksDemo
+        ? "Reach · Cut and roll trial"
+        : "Reach · 5″ connector demo";
 $("app").innerHTML = `
 <header>
   <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M6 10h8m8 16h8" stroke="white" stroke-width="2"/></svg>
@@ -118,8 +122,9 @@ $("app").innerHTML = `
   ${
     showFallDemo
       ? `<div class="demoBand" id="fallBand">
-    <div class="row"><strong>Keep the first elbow</strong><a href="./" id="returnLab">Return to lab</a></div>
+    <div class="row"><strong>${showRecoverDemo ? "Recover a missed pair" : "Keep the first elbow"}</strong><a href="./" id="returnLab">Return to lab</a></div>
     <small id="fallSteps"></small>
+    ${showRecoverDemo ? `<div class="row presets"><button id="recoverExact">Exact end</button><button id="recoverRange">0.4″ and 5°</button></div><small id="recoverSummary" role="status"></small>` : ""}
     </div>`
       : showMarksDemo
         ? `<div class="demoBand" id="marksBand">
@@ -141,7 +146,7 @@ $("app").innerHTML = `
   ${showMarksDemo ? rollPanel : ""}
   <div class="block compare">
     <div class="row"><h2>Fixed pipe end</h2>${demo ? "<small>Examples</small>" : '<a href="?demo=trap" target="_blank" rel="noopener" id="openDemo">Try trap demo</a>'}</div>
-    ${!demo ? '<a href="?demo=marks" target="_blank" rel="noopener" id="openMarks">Try cuts and rolls together ↗</a><a id="openFall" href="?demo=fall" target="_blank" rel="noopener">Try pinning a falling pair ↗</a>' : ""}
+    ${!demo ? '<a href="?demo=marks" target="_blank" rel="noopener" id="openMarks">Try cuts and rolls together ↗</a><a id="openFall" href="?demo=fall" target="_blank" rel="noopener">Try pinning a falling pair ↗</a><a id="openRecover" href="?demo=recover" target="_blank" rel="noopener">Recover a missed pair ↗</a>' : ""}
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
     <button class="plain" id="narrow">Try a fit missed by ¼° steps</button>
     <button id="continuePin" hidden>Compare from pin</button>
@@ -747,7 +752,17 @@ function paint() {
     m = build(p);
   const savedEnd = session.outlet ? recall(session) : undefined;
   const aimed = aimPreview();
-  if (showFallDemo) {
+  if (showRecoverDemo) {
+    $("fallSteps").textContent =
+      (!savedEnd
+        ? "Remember an end first."
+        : fixedBy(l, "last")
+          ? "Both rolls are held. Test the end limits below."
+          : fixedBy(l, "first")
+            ? "First elbow held. Try other second settings below."
+            : "Compare the exact end with a wider allowance. Blue shows the trial. Pin the first elbow to keep it.") +
+      " Saves stay in this tab.";
+  } else if (showFallDemo) {
     $("fallSteps").textContent =
       (fixedBy(l, "last")
         ? "Both turns are held. Check the limits below."
@@ -925,6 +940,38 @@ function paint() {
   if (fallActive && !fallChoice)
     wrapTrial(aiming || !!comparing || !!study, guidePanel.open);
   fallActive = !!fallChoice;
+  if (showRecoverDemo) {
+    const sampled = $("fallResolution").textContent?.split(". ")[0] || "";
+    const matching = !$("fallChart").hidden && input("fallSaved").checked;
+    $("recoverSummary").textContent =
+      fallChoice && matching
+        ? (sampled.startsWith("0 of ")
+            ? "Fit between samples"
+            : "Checked fit") +
+          " · " +
+          Number(fallChoice.roll.toFixed(5)) +
+          "° / " +
+          Number(fallChoice.turn.toFixed(5)) +
+          "°. Grid · " +
+          sampled +
+          "."
+        : matching
+          ? $("fallStatus").textContent
+          : "";
+    for (const id of ["recoverExact", "recoverRange"]) {
+      button(id).disabled = !savedEnd || button("mapFall").disabled;
+      const exact = id === "recoverExact";
+      button(id).setAttribute(
+        "aria-pressed",
+        String(
+          matching &&
+            input("fallDistance").valueAsNumber === (exact ? 0 : 0.4) &&
+            input("fallDegrees").valueAsNumber === (exact ? 0 : 5) &&
+            input("fallRate").valueAsNumber === 0.25,
+        ),
+      );
+    }
+  }
   const shortTrial = fallChoice ?? wrapChoice?.pose;
   const guide = guidePanel.open
     ? drawClock(
@@ -2061,14 +2108,36 @@ function download(name: string, text: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-if (showFallDemo && !restoredSession) session = fallDemo();
+if (showRecoverDemo && !restoredSession) session = recoverDemo();
+else if (showFallDemo && !restoredSession) session = fallDemo();
 else if (showMarksDemo && !restoredSession) session = marksDemo();
 else if (demo && !restoredSession)
   session = apply(session, { type: "place", change: { trap: 0, lead: 1 } });
 fill(build(session.pose));
 paint();
 say("Choose a target on the map or use a preset.");
-if (showFallDemo) {
+if (showRecoverDemo) {
+  const preset = (exact: boolean) => {
+    if (!session.outlet || button("mapFall").disabled) return;
+    $<HTMLDetailsElement>("fall").open = true;
+    input("fallSaved").checked = true;
+    input("fallRate").value = "0.25";
+    input("fallDistance").value = exact ? "0" : "0.4";
+    input("fallDegrees").value = exact ? "0" : "5";
+    button("mapFall").click();
+    if ($("fallChart").hidden || fixedBy(session.locks, "first")) return;
+    if (exact) {
+      if (!$("tryCenter").hidden) button("tryCenter").click();
+    } else {
+      button("boundFall").click();
+      if (!$("coverageChoices").hidden) button("coverageMid").click();
+    }
+  };
+  on("recoverExact", () => preset(true));
+  on("recoverRange", () => preset(false));
+  preset(!restoredSession);
+  view.preset();
+} else if (showFallDemo) {
   $<HTMLDetailsElement>("fall").open = true;
   button("mapFall").click();
   view.preset();

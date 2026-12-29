@@ -2,6 +2,8 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [See both paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together) without touching the regular job.
 
+**Recover a missed pair** at **/?demo=recover**. [See the fit that all 182 samples missed, explore a wider range and keep one elbow](docs/reach.md#recover-a-missed-pair-demo).
+
 **Try pinning the first elbow** at **/?demo=fall**. [Fix a rising connector, then change only the second turn](docs/reach.md#pin-and-retarget-demo).
 
 **Try cuts and rolls together** at **/?demo=marks**. [See why the combined errors miss](docs/reach.md#cut-and-roll-demo) even when the separate checks pass.

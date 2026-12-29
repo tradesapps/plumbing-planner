@@ -1532,6 +1532,7 @@ select {
   font-weight: 600;
   margin-top: 10px;
 }
+#openRecover,
 #openFall {
   display: block;
   color: #006a64;
@@ -1580,4 +1581,11 @@ select {
 #coverageSpan, #coverageSlide {
   width: 100%;
   margin-top: 6px;
+}
+#fallBand button[aria-pressed="true"] {
+  color: white;
+  background: #51438a;
+}
+#recoverSummary {
+  font-weight: 600;
 }
