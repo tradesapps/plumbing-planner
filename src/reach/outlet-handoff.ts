@@ -29,12 +29,15 @@ export function fixedSummary(s: Session) {
     .join(" · ");
 }
 export function exportPlacement(s: Session) {
+  downloadJSON(s, "reach-outlet.json");
+}
+export function downloadJSON(s: unknown, filename: string) {
   const a = document.createElement("a");
   const href = URL.createObjectURL(
     new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }),
   );
   a.href = href;
-  a.download = "reach-outlet.json";
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(href), 5000);
 }

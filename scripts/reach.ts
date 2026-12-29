@@ -1,3 +1,4 @@
+import { placeOutlet } from "../src/reach/outlet-proposal";
 import { coneWindows, coneCuts } from "../src/reach/cone-window";
 import { nearestOutlet } from "../src/reach/outlet-cone";
 import { comparePlacement } from "../src/reach/placement-diff";
@@ -88,6 +89,10 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "placeOutlet") {
+      state = placeOutlet(state, cmd);
+      continue;
+    }
     if (cmd.type === "coneWindows") {
       if (cmd !== doc.commands.at(-1)) throw Error("Use coneWindows as the last command.");
       const point = cmd.point === "saved" ? recall(state).point.toArray() : cmd.point;

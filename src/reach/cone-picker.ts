@@ -2,7 +2,6 @@ import { DEPTH } from "./model";
 import { coneCuts, coneWindows, type ConeQuery } from "./cone-window";
 import type { Session } from "./session";
 import type { Span } from "./segment";
-import { adopt } from "./session";
 
 const fmt = (x: number) => String(+x.toFixed(7));
 function html(name: string, label: string) {
@@ -90,19 +89,9 @@ export function conePicker(root: HTMLElement, redraw: () => void) {
     if (turn === undefined && cut === undefined) return;
     return cut === undefined ? base.fit : coneCuts(s, p, r, v, cut).fit;
   }
-  function accept(
-    s: Session,
-    p: number[],
-    r: ConeQuery,
-    preferred: number,
-    pin?: "last" | "tail",
-  ) {
-    const { fit } = coneCuts(s, p, r, turn ?? preferred, cut);
-    return adopt(s, fit.pose, pin);
-  }
   return {
     options,
-    accept,
+
     reset,
     showAccepted(s: Session) {
       turn = s.pose.turn;

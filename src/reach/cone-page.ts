@@ -1,10 +1,16 @@
+import { outletProposal, type PlaceOutlet } from "./outlet-proposal";
 import { conePicker } from "./cone-picker";
 import { exampleDialog } from "./examples";
 import { changesPanel } from "./changes-panel";
 import { nearestOutlet } from "./outlet-cone";
-import { acceptOutlet, coneGuide, within } from "./cone-guide";
+import { coneGuide, within } from "./cone-guide";
 import { fresh, restore, availablePins } from "./session";
-import { fixedSummary, exportPlacement, partLabel } from "./outlet-handoff";
+import {
+  fixedSummary,
+  exportPlacement,
+  partLabel,
+  downloadJSON,
+} from "./outlet-handoff";
 import { build } from "./model";
 import { View } from "./view";
 import "./reach.css";
@@ -70,7 +76,8 @@ get("app").innerHTML =
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
 <div id="status" role="status"></div><div id="conePicker" hidden></div><div id="changeReport"></div>
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
-<p id="holds"></p><button id="export">Export accepted JSON</button><p id="receipt" role="status"></p>
+<p id="holds"></p><div class="actions"><button id="proposal">Download proposal</button><button id="export">Export accepted JSON</button></div>
+<small>The proposal replays this preview and pin choice from the accepted job. Downloading changes nothing.</small><p id="receipt" role="status"></p>
 <small>Separate example in this tab. The lines show where the tip can land. Check the direction, clearance and code separately.</small>
 </div></aside></main>`;
 exampleDialog(get("examplesButton"));
@@ -94,7 +101,10 @@ const read = () => ({
 const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
 const picker = conePicker(get("conePicker"), draw);
+let preview: PlaceOutlet | undefined;
 function draw() {
+  preview = undefined;
+  field("proposal").disabled = true;
   get("endTitle").textContent = picker.custom ? "Selected end" : "Closest end";
   get("receipt").textContent = "";
   get("holds").textContent = fixedSummary(s);
@@ -153,31 +163,38 @@ function draw() {
         : fit.miss <= 1e-9
           ? "Point reached · check direction"
           : "Within allowance · check direction";
-    if (ok) get("status").className = "";
+    if (ok) {
+      preview = {
+        type: "placeOutlet",
+        point: p,
+        ...r,
+        tolerance: t,
+        turn: fit.pose.turn,
+        cut: fit.cut,
+      };
+      outletProposal(s, preview);
+      field("proposal").disabled = false;
+      get("status").className = "";
+    }
   } catch (e) {
+    field("apply").disabled = true;
     get("status").textContent = (e as Error).message;
     changes(s);
     get("legend").textContent = "Accepted only";
     view.showOutlet(s, undefined, { mode: "cone", curves: [], caption: "" });
   }
 }
+function proposed() {
+  if (!preview) throw Error("Choose a valid outlet first.");
+  return outletProposal(s, {
+    ...preview,
+    pin: (pins.value || undefined) as "last" | "tail" | undefined,
+  });
+}
+get("proposal").onclick = () =>
+  downloadJSON(proposed().replay, "reach-proposal.json");
 get("apply").onclick = () => {
-  const chosen = (pins.value || undefined) as "last" | "tail" | undefined;
-  const next = picker.custom
-    ? picker.accept(
-        s,
-        point(),
-        { ...read(), tolerance: tol() },
-        nearestOutlet(s, point(), read()).fit!.pose.turn,
-        chosen,
-      )
-    : acceptOutlet(
-        s,
-        point(),
-        read(),
-        tol(),
-        (pins.value || undefined) as "last" | "tail" | undefined,
-      );
+  const { next } = proposed();
   const fields = Object.fromEntries(
     [...coord, "minCut", "maxCut", "fall", "tolerance"].map((k) => [
       k,

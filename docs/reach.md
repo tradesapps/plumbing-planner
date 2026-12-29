@@ -1295,3 +1295,9 @@ In `/?demo=cone`, click **Allow ⅛″**. Under **Other fits**, enter 27 for the
 Choosing **Pin second elbow** and **Accept end** keeps the selected roll on reload. An unpinned cut can still change. A missing arc means no allowed selection under the current settings. Only position is constrained in this example. For an angular allowance, use the CLI query above.
 
 ![Conditional cut selection](reach/cone-picker.png)
+
+## Replay a preview without changing the lab
+
+After selecting an end, choose a pin or **No new pin** and click **Download proposal** before accepting. Run `npm run reach -- reach-proposal.json` from the project with the downloaded file at that path. The JSON contains the accepted starting job and one `placeOutlet` command. The CLI checks that specific turn and cut against the starting pose, holds, stock, target and allowances. It prints the resulting job. The download and command leave the saved lab job alone. To compare results, click **Accept end** in the same preview and then **Export accepted JSON**.
+
+For a self-contained example run `npm run reach -- examples/place-outlet.json`. It sets up the assembly, pins the connector and places the 27° alternative with a 4.9375″ physical cut (4.1875″ exposed). Only the second elbow gets a new pin. The command also accepts the optional axis and degrees from `coneWindows`. It cannot record installation or unlock pieces. For a changed job, solve against its current state before accepting any proposal.
