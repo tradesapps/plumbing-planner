@@ -1,3 +1,4 @@
+import { nearestOutlet } from "../src/reach/outlet-cone";
 import { comparePlacement } from "../src/reach/placement-diff";
 import { threeFamilies, useThreeFamily } from "../src/reach/three-families";
 import { threeRanges } from "../src/reach/three-ranges";
@@ -86,6 +87,10 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "nearestOutlet") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Use nearestOutlet as the last command.");
+      return nearestOutlet(state, cmd.point === "saved" ? recall(state).point.toArray() : cmd.point, cmd);
+    }
     if (cmd.type === "trapCut") {
       const point =
         cmd.point === "saved" ? recall(state).point.toArray() : cmd.point;

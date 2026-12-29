@@ -1263,3 +1263,11 @@ Open **What changes?** above the accept button in any three-cut preview. Compare
 Run `npm run reach -- examples/placement-diff.json`. The trap is pinned at 30°. The 22.5° proposal changes both bends and requires a connector 5.2356″ longer. The report does not apply anything. A pin or installation on a downstream part holds the upstream prefix. Identical cut lengths can still require the pipe to move. This comparison does not establish whether an old piece can be reused.
 
 ![Part comparison before acceptance](reach/sweep-changes.png)
+
+## Closest free outlet with a fixed connector
+
+Run `npm run reach -- examples/nearest-outlet.json`. Keep the pose through the connector, swivel the second bend and choose a physical outlet cut from 2″ to 10″. With ¼″/ft minimum fall on the connector and outlet, the closest tip to (22, 2, −4) is 0.11282″ away at 26.56750° and a cut of 4.93683″. The signed delta is tip minus request. The returned axis is a consequence of the fit. A fixed mating direction requires the fixed-axis tools instead.
+
+The read-only command takes a three-component point in inches or `"saved"` for just the remembered point. Both cut bounds are required, above ¾″ and at most 36¾″, including one socket. Equal bounds mean a pre-cut outlet. Omit `minimumFall` to allow both rising and falling outlets. A held bend fixes its turn, a held pipe also fixes its cut. An incompatible hold or grade has no candidate. For tied rolls the report gives one representative, preferring the current turn when possible.
+
+The tip moves on a section of a cone. Let **q** be the requested point relative to the last elbow center, **u** the unit outlet direction, and L the bend leg plus cut minus insertion. Squared miss is |**q**|² + L² − 2L(**q**·**u**). Every allowed L is positive. Thus maximize the sinusoid **q**·**u** over the allowed roll intervals first, then clamp that projection to the allowed L range. Only the sinusoid peak and interval endpoints are needed. Nominal geometry only. No collision, code or installation check.
