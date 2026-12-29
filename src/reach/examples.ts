@@ -4,6 +4,12 @@ export const examples = [
     "Start here",
     [
       [
+        "loose",
+        "openLoose",
+        "Keep my loose pipe",
+        "Pin the last elbow and try an already cut pipe at two nearby outlets.",
+      ],
+      [
         "pin",
         "openPinWalk",
         "Pin a pipe and move the target",

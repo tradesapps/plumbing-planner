@@ -1865,3 +1865,13 @@ The first row allows different cuts. The second requires some common cut at each
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/lab-bend.json`. A is the current tip and axis. B is the remembered end. The 7.019″ pipe works in both places if the elbow rotates from 60° to 60.195°. Neither new-cut strategy on sixteenths works. The existing pipe is checked independently at its recorded exposure.
 
 The `labBend` command accepts `limits`, optional `denominator` for new cuts, `strategy` (reuse, single or either) and `stage` (preview, pin, A or B). Omit the strategy to prefer reuse, then one common length, then separate lengths. The pin stage sets aside the loose outlet pipe and pins the elbow. A or B adds the chosen pipe. In all cases `steps` replays from the original job. A free connector is held by the elbow pin and any existing installed records stay installed.
+
+### Try an existing pipe in 3D
+
+Open `/?demo=loose`. A 7.019″ cut already exists. The **New cuts** grid affects replacement choices only. Change it to **Continuous** to compare all three strategies. Expand **Limits** to enter different uncertainties and grade. Turn the purple overlay off to see the proposed assembly alone.
+
+Choose **Reuse my pipe**, then **Pin bend only**. Export the job to check the empty last socket. Switch to B and accept the pipe. **Accepted steps** replays from the original job. A reload retains the accepted result in this tab.
+
+For `/?demo=loose&case=job`, add a trap and an outlet pipe in the lab, remember an end, change the last roll slightly, and save. A change to the lab save disables acceptance in the older copy. Export prior work or use **Fresh copy** to start from the new save.
+
+![Existing loose outlet between grid marks](reach/loose.png)

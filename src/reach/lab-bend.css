@@ -1,0 +1,55 @@
+.loose #strategies {
+  display: grid;
+  gap: 6px;
+}
+.loose #strategies button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+.loose #strategies button:disabled {
+  opacity: 1;
+  color: #62717a;
+  background: #f7f9f9;
+  cursor: default;
+}
+.loose #strategies span {
+  font-size: 12px;
+  max-width: 57%;
+  font-weight: 500;
+  text-align: right;
+}
+.loose #strategies [aria-pressed="true"],
+.loose #strategies [aria-pressed="true"]:disabled {
+  background: #e1f4ef;
+  color: #085f59;
+  border-color: #007466;
+}
+.loose #action {
+  margin-top: 12px;
+}
+.loose #settings {
+  font-size: 13px;
+}
+.loose #otherPair {
+  display: inline-block;
+}
+.loose #info {
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.loose #pair {
+  gap: 8px;
+}
+.loose #summary strong {
+  font-size: 14px;
+}
+.loose #note {
+  margin: 12px 0;
+}
+.loose #limitPanel fieldset {
+  min-inline-size: 0;
+}
