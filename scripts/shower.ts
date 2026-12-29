@@ -1,18 +1,23 @@
 import { readFileSync } from "node:fs";
-import { jobFor, type Trial } from "../src/shower/layout";
+import { jobFor } from "../src/shower/layout";
 import { replay } from "../src/shower/replay";
 
-const [deck, path] = process.argv.slice(2);
-if (!["original", "larger", "control"].includes(deck) || !path) {
+const [deck, path, lock] = process.argv.slice(2);
+if (
+  !["original", "larger", "control", "wider"].includes(deck) ||
+  !path ||
+  (lock !== undefined && lock !== "plumb")
+) {
   console.error(
-    "Usage: vite-node scripts/shower.ts original|larger|control file.json",
+    "Usage: vite-node scripts/shower.ts original|larger|control|wider file.json [plumb]",
   );
   process.exitCode = 2;
 } else {
   try {
     const report = replay(
-      jobFor(deck as Trial),
+      jobFor(deck as Parameters<typeof jobFor>[0]),
       JSON.parse(readFileSync(path, "utf8")),
+      lock === "plumb",
     );
     console.log(JSON.stringify({ deck, ...report }, null, 2));
     if (!report.ok) process.exitCode = 1;

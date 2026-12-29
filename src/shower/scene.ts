@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Vector3 as V } from "three";
 import type { Layout, PipeId } from "./layout";
 import { RISE, TRAP_FACE, DEPTH } from "../reach/model";
-export type View = "iso" | "plan" | "drain" | "vent" | "all";
+export type View = "iso" | "plan" | "drain" | "vent" | "return" | "all";
 const y = new V(0, 1, 0),
   dark = 0x273c50,
   blue = 0x2182c0,
@@ -73,6 +73,10 @@ const color: Record<PipeId, number> = {
   before: dark,
   after: dark,
   vent: blue,
+  lower: blue,
+  link: blue,
+  upper: blue,
+  stack: blue,
 };
 function makeDeck(root: T.Group, l: Layout, visible: boolean) {
   const deck = l.job.site.members[0];
@@ -248,11 +252,20 @@ export function createScene(el: HTMLElement) {
     makeDeck(root, l, deck);
     const { f } = l;
     const common = new V(22, -3, 25);
+    const ret = f.bends.length === 4;
+    const [first, second, third, fourth] = f.bends;
     const views: Record<View, [V, V, number]> = {
       iso: [common, new V(-0.57, 0.54, 1), 36],
       plan: [common, new V(0, 1, 0), 36],
       drain: [f.inlet, new V(0.95, 0.3, -1), 18],
       vent: [new V(22, 0, 22), new V(0, 1, 0), 6.5],
+      return: ret
+        ? [
+            first.clone().lerp(fourth, 0.5),
+            new V(-0.88, 0.28, -1),
+            fourth.y - first.y + 11,
+          ]
+        : [common, new V(-0.57, 0.54, 1), 36],
       all: [new V(21, 30, 22), new V(-0.7, 0.18, 1), 92],
     };
     const [target, eye, extent] = views[view];
@@ -267,6 +280,15 @@ export function createScene(el: HTMLElement) {
       { text: "Stack", pt: f.stack.clone().add(new V(0, 4, 0)) },
     ];
     if (view === "vent") labels = [];
+    if (view === "return" && ret)
+      labels = [first, second, third, fourth].map((pt, i) => ({
+        text: "45° · " + (i + 1),
+        pt: pt
+          .clone()
+          .add(
+            new V(i === 0 || i === 3 ? -3 : 3, 0, i === 0 || i === 3 ? 3 : -3),
+          ),
+      }));
     if (view === "plan") labels[2].pt.z += 4;
     tags.replaceChildren(
       ...labels.map(({ text }) => {

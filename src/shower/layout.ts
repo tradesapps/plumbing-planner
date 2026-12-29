@@ -1,4 +1,5 @@
 import { Vector3 as V } from "three";
+import { elbowStop } from "./offset";
 import { clearances } from "./clearance";
 import original from "./floor-abs.json";
 import { PIPE_OD } from "../data/fittings";
@@ -17,11 +18,24 @@ const tee = { A: 2 + 3 / 16, B: 3, C: 1 + 15 / 16 };
 const wye = { A: 5, B: 13 / 16, C: 4 + 21 / 32 };
 export const depth = { 1.5: 0.687, 2: DEPTH, 3: 1.5 };
 export type Size = keyof typeof depth;
-export type PipeId = "drop" | "arm" | "branch" | "vent" | "before" | "after";
+export const extraVent = ["lower", "link", "upper", "stack"] as const;
+export type PipeId =
+  | (typeof extraVent)[number]
+  | "drop"
+  | "arm"
+  | "branch"
+  | "vent"
+  | "before"
+  | "after";
 const at = (p: V, u: V, d: number) => p.clone().addScaledVector(u, d);
 const delta = (a: V, b: V) => b.clone().sub(a);
 export type Family = "plumb" | "square";
-export type Settings = { family: Family; grade: number; reverse: boolean };
+export type Settings = {
+  family: Family;
+  grade: number;
+  reverse: boolean;
+  plumbDrop?: boolean;
+};
 export const defaults: Settings = {
   family: "plumb",
   grade: 0.25,
@@ -70,7 +84,21 @@ export function solveFrame(job: Job, options: Settings) {
   const tap = at(join, b, -run);
   const q = delta(tap, stack).normalize();
   const inlet = at(trap, k, RISE);
-  return { shower, stack, start, end, m, join, b, trap, k, tap, q, inlet };
+  return {
+    shower,
+    stack,
+    start,
+    end,
+    m,
+    join,
+    b,
+    trap,
+    k,
+    tap,
+    q,
+    inlet,
+    bends: [] as V[],
+  };
 }
 export type Frame = ReturnType<typeof solveFrame>;
 
@@ -109,14 +137,35 @@ function segment(
 }
 export function cutList(f: Frame, reverse: boolean) {
   const { shower, stack, start, end, m, join, b, trap, k, tap, q, inlet } = f;
+  const bends = f.bends;
   const upstream = reverse ? tee.C : tee.B - tee.C;
   return [
     segment("drop", 2, shower, inlet, k, 0, 0),
     segment("arm", 2, trap, tap, b, TRAP_FACE - DEPTH, upstream),
     segment("branch", 2, tap, join, b, tee.B - upstream, wye.C),
-    segment("vent", 1.5, tap, stack, q, tee.A, 0),
+    segment(
+      "vent",
+      1.5,
+      tap,
+      bends[0] ?? stack,
+      q,
+      tee.A,
+      bends.length ? elbowStop : 0,
+    ),
     segment("before", 3, start, join, m, 0, wye.A - wye.B),
     segment("after", 3, join, end, m, wye.B, 0),
+    ...bends.map((start, i) => {
+      const end = bends[i + 1] ?? stack;
+      return segment(
+        extraVent[i],
+        1.5,
+        start,
+        end,
+        delta(start, end).normalize(),
+        elbowStop,
+        bends[i + 1] ? elbowStop : 0,
+      );
+    }),
   ].map((p) =>
     p.id === "drop"
       ? {
@@ -141,7 +190,7 @@ export function holes(job: Job, f: Frame) {
       PIPE_OD[size],
       job.site.holeClearanceIn,
     );
-  return [check(drain, f.shower, f.k, 2), check(vent, f.stack, f.q, 1.5)];
+  return [check(drain, f.shower, f.k, 2), check(vent, f.tap, f.q, 1.5)];
 }
 export type Finding = {
   label: string;
@@ -150,7 +199,9 @@ export type Finding = {
   detail: string;
 };
 export function inspect(job: Job, options: Settings) {
-  const f = solveFrame(job, options);
+  return assess(job, options, solveFrame(job, options));
+}
+export function assess(job: Job, options: Settings, f: Frame) {
   const pipes = cutList(f, options.reverse);
   const openings = holes(job, f);
   const findings: Finding[] = [];
@@ -189,6 +240,30 @@ export function inspect(job: Job, options: Settings) {
     "°",
     "The true 3D branch angle differs from 45°.",
   );
+  if (options.plumbDrop)
+    need(
+      "Shower direction",
+      Math.acos(Math.min(1, -f.k.y)) / RAD,
+      "°",
+      "The trap needs a tilted drop. This conflicts with the plumb shower port.",
+    );
+  if (f.bends.length) {
+    const risers = [pipes[3], ...pipes.slice(6)];
+    for (let i = 1; i < risers.length; i++) {
+      need(
+        "Vent bend " + i,
+        Math.abs(risers[i - 1].axis.angleTo(risers[i].axis) / RAD - 45),
+        "°",
+        "The two axes need to meet at 45°.",
+      );
+    }
+    need(
+      "Stack direction",
+      risers[4].axis.angleTo(new V(0, 1, 0)) / RAD,
+      "°",
+      "Terminal must be plumb.",
+    );
+  }
   for (const p of pipes) {
     need(
       p.id + " hub overlap",
@@ -236,9 +311,15 @@ export function inspect(job: Job, options: Settings) {
 export type Layout = ReturnType<typeof inspect>;
 
 export type Trial = "original" | "larger" | "rigid" | "control";
-export function jobFor(which: Trial) {
+export function jobFor(which: Trial | "wider") {
   const job = site();
   if (which === "larger") job.site.openings[1].diameterIn = 2.125;
+  if (which === "wider") {
+    job.site.openings.forEach((o) => {
+      o.diameterIn += 1 / 16;
+      o.status = "trial";
+    });
+  }
   // A fixed synthetic deck prepared ONCE for the 1/4 per foot control.
   // Varying grade never drags an opening along with the proposed pipe.
   if (which === "control") {

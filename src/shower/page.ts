@@ -1,6 +1,7 @@
 import { witness, replay } from "./replay";
 import { downloadJSON } from "../reach/outlet-handoff";
-import { site, trial, type Trial, type PipeId } from "./layout";
+import { ventRoutes } from "./routes";
+import { site, trial, jobFor, type Layout, type PipeId } from "./layout";
 import { createScene, type View } from "./scene";
 import "./style.css";
 
@@ -23,6 +24,11 @@ const modes = {
     "Existing deck",
     "The trap and vent tee use 90° axes. The wye uses a true 45°. The two risers can tilt about their fixed endpoints.",
   ],
+  offset: [
+    "Return to stack",
+    "4 × 45°",
+    "The vent crosses the original hole center and ends plumb. Only the shower direction can tilt. Both hole centers stay fixed.",
+  ],
   control: [
     "New deck",
     "Control only",
@@ -34,11 +40,16 @@ const names: Record<PipeId, string> = {
   arm: "Trap arm",
   branch: "To wye",
   vent: "Vent",
+  lower: "Lower offset",
+  link: "Vent link",
+  upper: "Upper offset",
+  stack: "Stack",
   before: "Main inlet",
   after: "Main outlet",
 };
-let selected: Trial = "original",
-  view: View = "iso",
+const direct = new URLSearchParams(location.search).get("vent") === "return";
+let selected: keyof typeof modes = direct ? "offset" : "original",
+  view: View = direct ? "return" : "iso",
   active: PipeId | undefined;
 document.title = "Reach · Floor shower";
 get("app").innerHTML =
@@ -56,6 +67,7 @@ get("app").innerHTML =
     plan: "Plan",
     drain: "Trap",
     vent: "Vent hole",
+    return: "Offsets",
     all: "Full height",
   })
     .map(([name, label]) => `<button data-view="${name}">${label}</button>`)
@@ -69,6 +81,10 @@ get("app").innerHTML =
 <div id="summary" aria-live="polite"></div>
 <div class="adjust"><label>Branch fall<select id="grade">${gradeList.map((g) => `<option value="${g}">${g}″ / ft</option>`).join("")}</select></label>
 <label>Vent tee run<select id="reverse"><option value="0">Short end first</option><option value="1">Long end first</option></select></label></div>
+<div id="alternatives" hidden><label>Lower cut &amp; side<select id="route"></select></label>
+<label><input type="checkbox" id="wider"> Trial · add 1/16″ to both diameters</label>
+<label><input type="checkbox" id="plumb"> Require a plumb shower outlet</label>
+<p id="routes"></p></div>
 <div id="issues"></div></section></div>
 <div class="panels lower"><section><h2>Pipe lengths</h2><p>Inches · Select a pipe to highlight it in 3D. Calculations only.</p><table><thead><tr><th>Run</th><th>Full cut</th><th>Exposed</th><th>OD</th></tr></thead><tbody id="cuts"></tbody></table></section>
 <section><h2>Through the deck</h2><p>¾″ subfloor · ⅛″ extra diameter required</p><div id="bores"></div></section></div>
@@ -79,6 +95,10 @@ get("app").innerHTML =
 const grade = get("grade") as HTMLSelectElement,
   reverse = get("reverse") as HTMLSelectElement,
   deck = get("deck") as HTMLInputElement;
+const route = get("route") as HTMLSelectElement,
+  wider = get("wider") as HTMLInputElement,
+  plumb = get("plumb") as HTMLInputElement;
+let current: Layout | undefined;
 let show: ReturnType<typeof createScene> | undefined;
 try {
   show = createScene(get("scene"));
@@ -87,7 +107,46 @@ try {
     "3D unavailable. See the dimensions and checks below.";
 }
 function render(reset = false) {
-  const l = trial(selected, Number(grade.value), reverse.value === "1");
+  const bent = selected === "offset";
+  get("alternatives").hidden = !bent;
+  get("scene").style.visibility = "";
+  get("export").removeAttribute("disabled");
+  const fall = Number(grade.value),
+    flip = reverse.value === "1";
+  const previous = route.value;
+  if (selected === "offset") {
+    const result = ventRoutes(
+      jobFor(wider.checked ? "wider" : "original"),
+      fall,
+      flip,
+      plumb.checked,
+    );
+    const id = (p: (typeof result.routes)[number]["plan"]) =>
+      [p.firstCut, p.side, p.root].join("/");
+    route.replaceChildren(
+      ...result.routes.map(
+        ({ plan }) =>
+          new Option(
+            n(plan.firstCut, 4) + "″ · " + (plan.side < 0 ? "A" : "B"),
+            id(plan),
+          ),
+      ),
+    );
+    const choice =
+      result.routes.find((r) => id(r.plan) === previous) ?? result.routes[0];
+    if (choice) route.value = id(choice.plan);
+    route.disabled = !choice;
+    current = choice?.layout;
+    get("routes").textContent =
+      result.passing +
+      " of " +
+      result.routes.length +
+      " layouts pass · 9 lower cuts tested · upper cut 2″. " +
+      (choice
+        ? "Shower tilt " + n((Math.atan(fall / 12) * 180) / Math.PI) + "°."
+        : "");
+  } else current = trial(selected, fall, flip);
+  const l = current;
   document
     .querySelectorAll<HTMLButtonElement>("[data-trial]")
     .forEach((b) =>
@@ -98,6 +157,16 @@ function render(reset = false) {
     .forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.view === view)),
     );
+  if (!l) {
+    get("summary").innerHTML =
+      "<h2>No return in this family</h2><p>Zero fall misses the grade requirement. Choose ¼″/ft to compare the offsets.</p>";
+    get("scene").style.visibility = "hidden";
+    get("export").setAttribute("disabled", "");
+    get("export").onclick = null;
+    for (const key of ["cuts", "bores", "issues", "results"])
+      get(key).replaceChildren();
+    return;
+  }
   const data = witness(l);
   const check = replay(l.job, data);
   const original = replay(site(), data);
@@ -106,7 +175,7 @@ function render(reset = false) {
   const tight = l.space.pairs[0];
   get("results").innerHTML =
     `<article><b>Selected deck</b><p class="${check.ok ? "" : "bad"}">${report(check)}</p></article>
-  ${selected === "larger" || selected === "control" ? `<article><b>Same cuts through the original holes</b><p class="${original.ok ? "" : "bad"}">${report(original)}</p></article>` : ""}
+  ${(bent && wider.checked) || selected === "larger" || selected === "control" ? `<article><b>Same cuts through the original holes</b><p class="${original.ok ? "" : "bad"}">${report(original)}</p></article>` : ""}
   <article><b>${check.checkedPairs} pipe pairs</b><p>Smallest separation bound · ${names[tight.first]} / ${names[tight.last]} · ${n(tight.lower)}″ (need ${n(l.space.needed)}″)</p></article>`;
   get("export").onclick = () =>
     downloadJSON(data, "shower-" + selected + ".json");
@@ -145,19 +214,17 @@ get("cuts").onclick = (e) => {
   active = part === active ? undefined : part;
   for (const b of Array.from(get("cuts").querySelectorAll("button")))
     b.setAttribute("aria-pressed", String(b.dataset.pipe === active));
-  show?.(
-    trial(selected, Number(grade.value), reverse.value === "1"),
-    view,
-    deck.checked,
-    active,
-    false,
-  );
+  if (current) show?.(current, view, deck.checked, active, false);
 };
 document.querySelectorAll<HTMLButtonElement>("[data-trial]").forEach(
   (b) =>
     (b.onclick = () => {
-      selected = b.dataset.trial as Trial;
-      render();
+      const prior = selected;
+      selected = b.dataset.trial as keyof typeof modes;
+      active = undefined;
+      if (selected === "offset") view = "return";
+      else if (view === "return") view = "iso";
+      render(prior === "offset" || selected === "offset");
     }),
 );
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(
@@ -167,7 +234,13 @@ document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(
       render(true);
     }),
 );
-grade.onchange = reverse.onchange = deck.onchange = () => render();
+route.onchange =
+  wider.onchange =
+  plumb.onchange =
+  grade.onchange =
+  reverse.onchange =
+  deck.onchange =
+    () => render();
 get("reset").onclick = () => {
   selected = "original";
   view = "iso";
@@ -175,6 +248,8 @@ get("reset").onclick = () => {
   grade.value = "0.25";
   reverse.value = "0";
   deck.checked = true;
+  plumb.checked = wider.checked = false;
+  route.replaceChildren();
   render(true);
 };
 render(true);

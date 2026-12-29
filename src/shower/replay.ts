@@ -6,9 +6,12 @@ import type { Job, Layout, PipeId } from "./layout";
 // solveFrame, its verdict, its point coordinates or its calculated gaps.
 export function witness(l: Layout) {
   return {
-    schema: "reach.floor-shower.v1" as const,
+    schema: l.f.bends.length
+      ? "reach.floor-shower.offset.v1"
+      : "reach.floor-shower.v1",
     units: "in" as const,
     grade: l.options.grade,
+    plumbDrop: l.options.plumbDrop ?? false,
     reverseTee: l.options.reverse,
     pipes: l.pipes.map((p) => ({
       id: p.id,
@@ -32,6 +35,10 @@ const dims = {
   vent: [1.5, 1.9, 0.687],
   before: [3, 3.5, 1.5],
   after: [3, 3.5, 1.5],
+  lower: [1.5, 1.9, 1.374],
+  link: [1.5, 1.9, 1.374],
+  upper: [1.5, 1.9, 1.374],
+  stack: [1.5, 1.9, 0.687],
 } as const;
 const eps = 1e-8;
 const v = (a: number[]) => {
@@ -101,20 +108,28 @@ function boreCheck(p: Item, i: number, site: Job["site"]) {
   return "";
 }
 
-export function replay(job: Job, data: Witness) {
+export function replay(job: Job, data: Witness, requirePlumb = false) {
   const failed: string[] = [];
+  const bent = data.schema === "reach.floor-shower.offset.v1";
+  const count = bent ? 10 : 6;
+  const checkedPairs = (count * (count - 1)) / 2;
   if (
-    data.schema !== "reach.floor-shower.v1" ||
+    (!bent && data.schema !== "reach.floor-shower.v1") ||
     data.units !== "in" ||
+    (data.plumbDrop !== undefined && typeof data.plumbDrop !== "boolean") ||
     typeof data.reverseTee !== "boolean" ||
     !Number.isFinite(data.grade) ||
     data.grade < 0 ||
     data.grade > 1 ||
-    data.pipes.length !== 6 ||
-    data.separation.length !== 15
+    data.pipes.length !== count ||
+    data.separation.length !== checkedPairs
   )
-    throw Error("Expected six cuts and 15 separating directions.");
-  const items = (Object.keys(dims) as PipeId[]).map((id) => read(data, id));
+    throw Error(
+      "Invalid shower file or incomplete cuts and separating directions.",
+    );
+  const items = (Object.keys(dims) as PipeId[])
+    .slice(0, count)
+    .map((id) => read(data, id));
   const [drop, arm, branch, vent, before, after] = items;
   const close = (label: string, a: V, b: V) => {
     if (a.distanceTo(b) > eps) failed.push(label);
@@ -123,7 +138,27 @@ export function replay(job: Job, data: Witness) {
     if (Math.abs(a - b) > eps) failed.push(label);
   };
   close("shower", drop.start, new V().copy(job.fixtures[0].drainOutlet));
-  close("stack", vent.end, new V().copy(job.ventStackTerminal));
+  if (requirePlumb || data.plumbDrop)
+    close("plumb shower", drop.u, new V(0, -1, 0));
+  if (bent) {
+    const riser = [vent, ...items.slice(6)];
+    for (let i = 1; i < riser.length; i++) {
+      const a = riser[i - 1],
+        b = riser[i];
+      close("bend " + i + " center", a.past(1.125), b.back(1.125));
+      match("bend " + i + " turn", a.u.dot(b.u), Math.SQRT1_2);
+      if (b.u.y <= 0) failed.push(b.id + " rise");
+      if (extrema(b, new V(0, 1, 0))[0] < job.site.members[0].box.max.y - eps)
+        failed.push(b.id + " deck");
+    }
+    close("plumb stack", riser[4].u, new V(0, 1, 0));
+    if (vent.length + eps < 1.374) failed.push("vent seat overlap");
+  }
+  close(
+    "stack",
+    bent ? items[9].end : vent.end,
+    new V().copy(job.ventStackTerminal),
+  );
   close("main inlet", before.start, new V().copy(job.mainDrainStart));
   close("main outlet", after.end, new V().copy(job.mainDrainTerminal.point));
   // The trap inlet stop is B-C below the virtual corner.
@@ -146,7 +181,7 @@ export function replay(job: Job, data: Witness) {
   for (const [i, p] of items.entries()) {
     match(p.id + " cut", p.length, p.start.distanceTo(p.end));
     if (p.length + eps < dims[p.id][2]) failed.push(p.id + " seat overlap");
-    if (p !== drop && p !== vent) {
+    if (i < 6 && p !== drop && p !== vent) {
       const run = Math.hypot(p.end.x - p.start.x, p.end.z - p.start.z);
       if (run < eps || p.start.y - p.end.y + eps < run / 48)
         failed.push(p.id + " fall");
@@ -174,5 +209,5 @@ export function replay(job: Job, data: Witness) {
         failed.push(p.id + " / " + q.id + " separation");
     }
   }
-  return { checkedPairs: 15, failed, ok: failed.length === 0 };
+  return { checkedPairs, failed, ok: failed.length === 0 };
 }

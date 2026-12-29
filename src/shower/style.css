@@ -108,7 +108,7 @@ button[aria-pressed="true"] {
 }
 .trials {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
   margin: 22px 0 16px;
 }
@@ -389,4 +389,30 @@ footer {
 }
 .replay > p {
   margin-top: 8px;
+}
+#alternatives {
+  margin: 10px 0 16px;
+  font-size: 14px;
+}
+#alternatives label {
+  display: block;
+  margin: 9px 0;
+  font-weight: 600;
+}
+#routes {
+  color: var(--teal);
+  font-weight: 600;
+}
+@media (max-width: 1150px) {
+  .trials button small {
+    display: none;
+  }
+  .trials button {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  .trials button:last-child {
+    grid-column: span 2;
+  }
 }

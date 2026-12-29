@@ -84,10 +84,16 @@ export function clearances(pipes: Pipe[], site: Job["site"]) {
     .sort((a, b) => a.lower - b.lower);
   const slab = site.members[0].box;
   // Only the declared crossing pipes use a bore. Other barrels have to be
-  // below the underside. Treat the deck as infinite in plan conservatively.
+  // above or below the deck. Treat the deck as infinite in plan conservatively.
   const below = pipes
     .filter((p) => p.id !== "drop" && p.id !== "vent")
-    .map((p) => ({ id: p.id, lower: slab.min.y - project(p, up).hi }))
+    .map((p) => {
+      const range = project(p, up);
+      return {
+        id: p.id,
+        lower: Math.max(slab.min.y - range.hi, range.lo - slab.max.y),
+      };
+    })
     .sort((a, b) => a.lower - b.lower);
   return { pairs, below, needed };
 }

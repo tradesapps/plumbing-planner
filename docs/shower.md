@@ -44,3 +44,27 @@ node_modules/.bin/vite-node scripts/shower.ts original shower-control.json
 The first passes the modeled checks. The second exits 1 with two bore conflicts. Malformed data exits 2. Use `larger` for the vent-only trial. The file supplies no site overrides or verdict. It gives full cut endpoints, nominal sizes, lengths, selected tee orientation, branch grade and unit separating directions. The reader independently reconstructs each fitting intersection using the adjacent endpoints and catalog distances. It checks terminals, fall, turn angles, insertion room, both bore crossings, subfloor and all 15 unordered barrel pairs. The 10⁻⁸ numeric threshold is for floating-point comparisons in inches and unit vectors, never joint play.
 
 The solver selects a separating direction from the closest points of the two finite axes, the two pipe axes, and their common normal. The difference of projected cylinder extents bounds the surface separation from below. A small bound can be inconclusive. On the control the smallest bound is 0.692″ between the branch and main inlet, above the required 0.25″. Replay verifies each projection from the raw endpoints. Its independent bore test uses an enclosing circle and a supporting direction at each deck face. An ambiguous case stays unresolved. The deck is conservatively treated as infinite outside the two declared penetrations. None of these checks establish the outside shapes of fitting bodies.
+
+## Keep both hole centers and finish plumb at the stack
+
+Use `/?demo=shower&vent=return`. Switch between A and B to compare two rolls with identical cuts to displayed precision. Select **Trial · add 1/16″ to both diameters**, then **Require a plumb shower outlet**. Compare **Vent hole**, **Offsets** and **Full height**. Both centers, the shower terminal, main and stack stay fixed. At ¼″/ft the nine tested lower cuts yield seven workable lengths with two sides each.
+
+| Assumptions at ¼″/ft | Passing nominal layouts | Explanation |
+| --- | ---: | --- |
+| Original holes | 0 of 14 | Need Ø 2.531792″ and 2.041068″ including the specified clearance. Both pipes physically clear the wood. |
+| Each diameter enlarged by 1/16″ | 14 of 14 | Outlet position fixed, shower direction free to tilt 1.19349°. |
+| Same trial with a plumb shower | 0 of 14 | A direct plumb drop into a square trap forces a level outlet. |
+
+A full return uses four 1½″ ABS 321 hub × hub elbows, DC-DWV page 32, 1⅛″ to each stop. Socket depth is 0.687″ per page 10. Project the unchanged vent hole center onto the branch to get the tee intersection. The inclined vent direction q from the tee through that center is perpendicular to the drain. Fix the first elbow center E at elevation 6″. The two 45° pairs run from q back to q and then from q to the vertical unit vector Y. Choose lower cut 2″ through 2½″ in sixteenths and upper cut 2″. Add 2 × 1⅛″ to each for center spacings L₁ and L₂.
+
+Both upper connector directions v₂ have dot product √½ with q and Y. For each, compute R = stack − E − L₂v₂. Project R and Y perpendicular to q to get P and W. Solve |P − T W|² = L₁²/2 for vertical tail T. Recover the middle center spacing from (R − TY)·q − L₁√½. Discard insufficient lengths and descending vent legs. Reconstruct all four elbow centers and recheck each of the ten cuts and 45 barrel pairs. A parallel incoming axis is outside this construction. The lower and upper cuts are discrete inputs. The link and tail are continuous outputs, with no rounding allowance.
+
+**Why four elbows here?** Fix the same riser line through the vent bore center C, a plumb stack directly above C and upward 45° hub × hub elbows wholly above the deck. Zero or one bend cannot span the 1.194° change. With two bends, the first connector alone displaces the run at least 2 × 1.812 × sin 45° = 2.563″ transverse to q. With three, the two connector projections onto the plane normal to q have nonnegative dot product, since v₁·v₂ − (q·v₁)(q·v₂) = cos 45° × (1 − q·v₂). Their sum cannot cancel that displacement. Yet the last bend on the plumb line can be at most |stack − C| sin(angle(q,Y)) ≈ 1.508″ from the riser line. This bound applies at the specified ¼″/ft and fixed riser line. Other bearings, parts, grades, opening positions or connection patterns are separate questions.
+
+```sh
+node_modules/.bin/vite-node scripts/shower.ts wider shower-offset.json
+node_modules/.bin/vite-node scripts/shower.ts wider shower-offset.json plumb
+node_modules/.bin/vite-node scripts/shower.ts original shower-offset.json
+```
+
+Export the free-direction, ¼″/ft trial for this example. The three commands report a nominal pass, a plumb shower conflict, then two bore conflicts. The file retains any plumb shower requirement selected at export. The CLI can also impose that requirement independently.
