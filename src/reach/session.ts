@@ -1,0 +1,41 @@
+import { parts, initial, conflict, MAX_GAP } from "./model";
+import type { Pose, Part, Locks, State, Target } from "./model";
+import { solve } from "./solve";
+
+export type Session = { version:1; pose:Pose; locks:Locks };
+export function fresh():Session{
+  return {version:1,pose:{...initial},locks:{trap:"free",first:"free",pipe:"free",last:"free"}};
+}
+export type Command =
+  | {type:"place"; change:Partial<Pose>}
+  | {type:"lock"; part:Part; state:State}
+  | {type:"correct"; part:Part}
+  | {type:"solve"; target:Target};
+export const KEY="dwv.reach.v1";
+export function read(raw:string):Session {
+  const obj=JSON.parse(raw);
+  const p=obj?.pose;
+  if(obj?.version!==1 || !p || ![22.5,45].includes(p.angle)
+    || !Number.isFinite(p.gap) || p.gap<0 || p.gap>MAX_GAP
+    || ![p.roll,p.turn,p.trap??(p.trap===null?0:NaN)].every(n=>Number.isFinite(n)&&Math.abs(n)<=180)
+    || parts.some(k=>!["free","pin","installed"].includes(obj.locks?.[k]))
+    || (p.trap===null && obj.locks.trap!=="free")) throw Error("Invalid assembly. Original retained.");
+  return {version:1,pose:{angle:p.angle,roll:p.roll,turn:p.turn,gap:p.gap,trap:p.trap},locks:{...obj.locks}};
+}
+export function apply(session:Session,cmd:Command):Session {
+  const {pose,locks}=session;
+  if(cmd.type==="lock" || cmd.type==="correct"){
+    if(cmd.type==="lock" && locks[cmd.part]==="installed") throw Error("Correct the installed record separately.");
+    if(cmd.type==="correct" && locks[cmd.part]!=="installed") throw Error("Part is not installed.");
+    return read(JSON.stringify({...session,locks:{...locks,[cmd.part]:cmd.type==="correct"?"pin":cmd.state}}));
+  }
+  if(cmd.type==="solve"){
+    const result=solve(pose,locks,cmd.target);
+    if(result.status!=="fit") throw Error(result.reason);
+    return apply(session,{type:"place",change:result.pose});
+  }
+  const next=read(JSON.stringify({...session,pose:{...pose,...cmd.change}}));
+  const fixed=conflict(pose,next.pose,locks);
+  if(fixed) throw Error("Blocked by fixed "+fixed+".");
+  return next;
+}
