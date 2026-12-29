@@ -8,7 +8,7 @@ import { inset } from "./fall-range";
 import { placeOutlet, type PlaceOutlet } from "./outlet-proposal";
 
 const eps = 1e-10;
-export function coveredLengths(
+export function cutRegion(
   s: Session,
   point: number[],
   r: TwoRequest,
@@ -28,6 +28,8 @@ export function coveredLengths(
     ends: null,
     middle: null,
     selected: null,
+    section: null,
+    preview: null,
   });
   if (g.failure) return none(g.failure);
   if (!turns.length) return none("roll error exceeds available turns");
@@ -95,9 +97,11 @@ export function coveredLengths(
   const min = Math.min(...ds),
     max = Math.max(...ds);
   const span: Span = [min - 2 * f, max - 2 * f];
-  function at(D: number) {
+  function at(D: number, outlet?: number) {
     const [l, u] = slice(D)!;
-    const L = (l + u) / 2;
+    const L = outlet === undefined ? (l + u) / 2 : outlet + f;
+    if (!Number.isFinite(L) || L < l - 1e-11 || L > u + 1e-11)
+      throw Error("Outlet outside covered range.");
     const fit = g.fit(turn, D, L);
     const check = twoError(s, point, r, fit.pose, e);
     if (!check.covered) throw Error("The two-cut witness did not replay.");
@@ -120,6 +124,11 @@ export function coveredLengths(
     placeOutlet(s, cmd);
     return { outlet: [l - f, u - f] as Span, fit, check, cmd };
   }
+  function distance(c: number) {
+    if (!Number.isFinite(c) || c < span[0] || c > span[1])
+      throw Error("Connector outside covered range.");
+    return Math.min(max, Math.max(min, c + 2 * f));
+  }
   const selected =
     connector !== undefined && connector >= span[0] && connector <= span[1]
       ? at(Math.min(max, Math.max(min, connector + 2 * f)))
@@ -130,5 +139,17 @@ export function coveredLengths(
     ends: [at(min), at(max)],
     middle: at((min + max) / 2),
     selected,
+    section(c: number): Span {
+      const [a, b] = slice(distance(c))!;
+      return [a - f, b - f];
+    },
+    preview(c: number, l: number) {
+      return at(distance(c), l);
+    },
   };
+}
+
+export function coveredLengths(...args: Parameters<typeof cutRegion>) {
+  const { section, preview, ...result } = cutRegion(...args);
+  return result;
 }

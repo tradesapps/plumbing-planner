@@ -1,3 +1,4 @@
+import { coveredChart } from "./covered-chart";
 import { heldCuts } from "./held-cuts";
 import { keptTurns } from "./kept-turns";
 import { fraction } from "./two-mark-panel";
@@ -44,6 +45,7 @@ export function twoErrorPanel(
       (v, i) => (inputs[i].value = String(v)),
     );
   }
+  const chart = coveredChart(field("coveredCuts"), select);
   load();
   for (const input of [guard, ...inputs]) input.oninput = draw;
   function clear(enabled: boolean) {
@@ -132,7 +134,7 @@ export function twoErrorPanel(
           option("Preview 1/" + denominator + "″ mark ·", choice, "fineMark");
         option("Preview midpoint ·", midpoint, "fineMid");
       } else text.textContent = "No covered cut · " + cuts.failure;
-    }
+    } else chart(s, p, r, errors);
     return errors;
   }
   function check(

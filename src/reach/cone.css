@@ -213,3 +213,24 @@
   margin-top: 6px;
   width: 100%;
 }
+#cutMap {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+  font: 12px system-ui;
+  fill: #164248;
+}
+#coveredCuts input[type="range"] {
+  width: 100%;
+  accent-color: #07776d;
+  display: block;
+  margin: 6px 0 0;
+}
+#coveredCuts label {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+}
+#coveredCuts small {
+  font-variant-numeric: tabular-nums;
+}

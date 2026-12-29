@@ -103,3 +103,25 @@ it("agrees with independent full corner distances and interval endpoints", () =>
     expect(only.middle!.fit.outlet).toBeCloseTo(cut, 10);
   }
 });
+import { cutRegion } from "../src/reach/two-covered";
+it("replays chart edges at arbitrary connector cuts and singleton stock", () => {
+  for (const q of [r, { ...r, minConnector: 4.52, maxConnector: 4.54 }]) {
+    const area = cutRegion(s, q.point, q, e);
+    if (!area.span) throw Error(area.failure);
+    const [a, b] = area.span;
+    if (q !== r) expect(b - a).toBeLessThan(1e-12);
+    for (let i = 0; i <= 80; i++) {
+      const c = i === 80 ? b : a + ((b - a) * i) / 80;
+      for (const l of area.section(c)) {
+        const w = area.preview(c, l);
+        expect(w.fit.connector).toBeCloseTo(c, 10);
+        expect(w.fit.outlet).toBeCloseTo(l, 10);
+        expect(placeOutlet(s, { ...w.cmd, pin: "pipe" }).locks.pipe).toBe(
+          "pin",
+        );
+      }
+    }
+    expect(() => area.section(b + 0.000001)).toThrow();
+    expect(() => area.preview(a, area.section(a)[0] - 0.000001)).toThrow();
+  }
+});
