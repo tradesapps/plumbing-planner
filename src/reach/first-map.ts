@@ -1,12 +1,68 @@
+import { fixedTurn } from "./fixed-turn";
+import { firstAt } from "./pair-map";
+import { intersect } from "./fall-band";
+import { connectorError } from "./connector-error";
 import { commonPair } from "./common-pair";
 import { connectorBounds } from "./connector-search";
 import { inset } from "./fall-range";
-import { fixedBy } from "./model";
-import type { LabRequest } from "./lab-connector";
+import { fixedBy, build, wrap } from "./model";
+import type { LabRequest, Mode } from "./lab-connector";
 import type { Session } from "./session";
 import type { Span } from "./segment";
 
-type Pair = NonNullable<ReturnType<typeof commonPair>["best"]>;
+type Pair = Omit<NonNullable<ReturnType<typeof commonPair>["best"]>, "mode"> & {
+  mode: Mode;
+};
+
+// The measured length has no saw uncertainty. Only disjoint necessary
+// turn arcs rule out a cell. Surviving arcs need a full-box check.
+function measuredPair(s: Session, r: LabRequest, roll: number, inner: number) {
+  const e = r.firstError ?? 0;
+  const slices = new Set([
+    roll,
+    ...(e ? [wrap(roll - e), wrap(roll + e)] : []),
+  ]);
+  let possible: Span[] = [[-180, 180]];
+  for (const x of slices) {
+    const allowed = fixedTurn(
+      firstAt(s, x),
+      Math.max(0, r.minimum - 1e-9),
+      {
+        position: r.limits.position + 1e-9,
+        direction: Math.min(180, r.limits.direction + 1e-8),
+      },
+      Math.max(0, r.error - 1e-9),
+    );
+    possible = intersect(possible, allowed.intervals);
+  }
+  const queue = possible.slice();
+  let tested = 0,
+    best: Pair | undefined;
+  while (queue.length && tested < inner) {
+    const [a, b] = queue.shift()!,
+      turn = (a + b) / 2;
+    tested++;
+    const proof = connectorError(s, { ...s.pose, roll, turn }, "existing", r);
+    if (proof.status === "covered") {
+      best = {
+        mode: "existing",
+        roll,
+        turn,
+        cut: build(s.pose).cut,
+        checks: proof.checks,
+      };
+      break;
+    }
+    if (b - a > 1e-6) queue.push([a, turn], [turn, b]);
+  }
+  return {
+    best,
+    possible,
+    tested,
+    checks: tested,
+    status: best ? "found" : possible.length ? "unresolved" : "excluded",
+  };
+}
 type Cover = { arc: Span; allowance: number; pair: Pair };
 type Exclusion = { arc: Span; shared: number; reason: "turn" | "length" };
 
@@ -18,8 +74,11 @@ export function* firstSteps(
   budget = 64,
   inner = 16,
   resolution = 0.001,
+  mode: Mode = "new",
 ) {
-  if (fixedBy(s.locks, "pipe"))
+  if (mode !== "existing" && mode !== "new")
+    throw Error("Choose existing or new pipe.");
+  if (mode === "new" && fixedBy(s.locks, "pipe"))
     throw Error("Leave the connector and second elbow free.");
   if (
     !Number.isInteger(budget) ||
@@ -35,9 +94,16 @@ export function* firstSteps(
     throw Error(
       "Use 0–512 first cells, 1–128 turn cells per search and resolution from 0.0000001° to 360°.",
     );
-  const bounds = connectorBounds(s, r);
+  const existing = mode === "existing";
+  const bounds = connectorBounds(
+    s,
+    existing ? { ...r, saw: 0, maxCut: build(s.pose).cut } : r,
+  );
   const drift = bounds.firstHeld ? 0 : (r.firstError ?? 0);
-  const possible = inset(bounds.replacement, Math.max(0, drift - 1e-8));
+  const possible = inset(
+    existing ? bounds.measured : bounds.replacement,
+    Math.max(0, drift - 1e-8),
+  );
   const covered: Cover[] = [],
     excluded: Exclusion[] = [],
     open: Span[] = [],
@@ -47,7 +113,9 @@ export function* firstSteps(
     turnCells = 0,
     checks = 0;
   function solve(roll: number, firstError: number) {
-    const x = commonPair(s, { ...r, firstError }, roll, inner);
+    const x = existing
+      ? measuredPair(s, { ...r, firstError }, roll, inner)
+      : commonPair(s, { ...r, firstError }, roll, inner);
     searches++;
     turnCells += x.tested;
     checks += x.checks;
@@ -91,6 +159,8 @@ export function* firstSteps(
   excluded.sort((a, b) => a.arc[0] - b.arc[0]);
   const complete = !pending.length;
   return {
+    mode,
+    measuredCut: existing ? build(s.pose).cut : undefined,
     drift,
     held: bounds.firstHeld,
     possible,

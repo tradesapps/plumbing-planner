@@ -961,3 +961,13 @@ In [the connector demo](/?demo=connector) select **±0.4°** and **Map first rol
 Choose the range near 23.410°–23.456°. Try **Low**, **Middle** and **High**, using **Preview placement** each time. Watch both elbows move while the cut stays the same. Try 23.43° in the field for another placement. The single fit in the list has no implied neighborhood. The orange point is the target, the blue trial is the last preview and the lower measurements still describe the accepted job. Apply or pin below when ready. After pinning the first elbow, only the remaining parts can change. Restart and repeat at ±0.5° to see the exclusion.
 
 Changing limits or closing the tool cancels a pending map. The map uses the current first elbow family and fixed inlet geometry. A result for new stock leaves reuse of a measured pipe a separate question.
+
+## Reuse the measured connector
+
+Run `npm run reach -- examples/first-reuse.json` or open [the connector demo](/?demo=connector). Click **±0.5°** then **Map measured pipe**. The starting 4¾″ connector is too long. Discard the comparison. Change **Exposed gap** to 2.75″ to represent an already measured 4¼″ connector. Press **±0.5°** again. Compare **Map first rolls for new pipe** with **Map measured pipe**.
+
+![A measured 4¼ inch connector reaching the target under both roll errors](reach/first-reuse.png)
+
+A new cut has to tolerate ±1/32″ saw variation. An already measured length has no further saw operation, so the same two roll errors allow eight checked rows with that 4¼″ piece. Two narrow edges remain unresolved. If the measurement itself is uncertain, this exact-length assumption may be too optimistic. Use the new-cut analysis with a suitable length allowance instead.
+
+With `mode: "existing"`, the map keeps the full measured length from the assembly and ignores the new stock cap and saw allowance. It checks second turns against the fixed-length orbit and replays the two roll errors together. Previewing or pinning just the first elbow keeps the length while leaving the connector loose. Pin through the connector to hold its placement as well.

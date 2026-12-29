@@ -1,17 +1,18 @@
 import { firstSteps, type firstMap } from "./first-map";
 import { reading, suggest } from "./cut-plot";
-import type { LabRequest } from "./lab-connector";
+import type { LabRequest, Mode } from "./lab-connector";
 import type { Session } from "./session";
 import type { Span } from "./segment";
 
 export const firstPanel = `<div id="firstPanel">
+<button type="button" id="firstReuse">Map measured pipe</button>
 <button type="button" id="firstStart">Map first rolls for new pipe</button>
 <div id="firstResult" hidden>
  <div id="firstNote" role="status"></div>
  <div id="firstBars"></div>
  <details id="firstUnknown" hidden><summary>Unresolved ranges</summary><div></div></details>
  <div id="firstPicker" hidden>
- <label for="firstRow">Checked settings · each has its own cut</label>
+ <label id="firstCaption" for="firstRow">Checked settings · each has its own cut</label>
  <select id="firstRow"></select>
  <div id="firstDetails"></div>
  <div id="firstMove">
@@ -33,9 +34,18 @@ export function describeMap(m: Report) {
     " first cells · " +
     m.turnCells +
     " turn cells";
+  const material =
+    m.mode === "existing"
+      ? "measured " + fmt(m.measuredCut!) + "″ pipe"
+      : "new pipe";
   if (m.status === "excluded")
-    return "No first roll works with new pipe at these limits.\n" + scope;
+    return (
+      "No first roll works with " + material + " at these limits.\n" + scope
+    );
   return [
+    m.mode === "existing"
+      ? "Measured " + fmt(m.measuredCut!) + "″ · no saw error"
+      : "New pipe · saw allowance included",
     m.covered.length +
       " checked ranges · " +
       m.excluded.length +
@@ -82,10 +92,11 @@ export function bands(m: Report, mark?: number) {
 
 export function connectFirstPanel(
   get: () => { s: Session; r: LabRequest },
-  preview: (roll: number, turn: number, cut: number) => void,
+  preview: (roll: number, turn: number, cut: number, mode: Mode) => void,
 ) {
   const el = (id: string) => document.getElementById("first" + id)!;
   const start = el("Start"),
+    reuse = el("Reuse"),
     out = el("Result"),
     picker = el("Picker"),
     note = el("Note"),
@@ -96,11 +107,18 @@ export function connectFirstPanel(
     unknown = el("Unknown") as HTMLDetailsElement,
     use = el("Preview");
   const idle = start.textContent!;
+  function resetButtons() {
+    start.textContent = idle;
+    reuse.textContent = "Map measured pipe";
+    (start as HTMLButtonElement).disabled = (
+      reuse as HTMLButtonElement
+    ).disabled = false;
+  }
   let frame = 0;
   function clear() {
     cancelAnimationFrame(frame);
     frame = 0;
-    start.textContent = idle;
+    resetButtons();
     out.hidden = picker.hidden = unknown.hidden = true;
     note.textContent = msg.textContent = bars.textContent = "";
     row.onchange = field.oninput = use.onclick = null;
@@ -111,7 +129,11 @@ export function connectFirstPanel(
     note.textContent = (e as Error).message;
   }
   function show(m: Report, verify: () => void) {
-    start.textContent = idle;
+    resetButtons();
+    el("Caption").textContent =
+      m.mode === "existing"
+        ? "Checked settings · same measured pipe"
+        : "Checked settings · each has its own cut";
     note.textContent = describeMap(m);
     bars.innerHTML = bands(m);
     unknown.hidden = !m.pending.length;
@@ -182,14 +204,14 @@ export function connectFirstPanel(
         verify();
         const { pair, valid, roll } = update();
         if (!valid) return;
-        preview(roll, pair.turn, pair.cut);
+        preview(roll, pair.turn, pair.cut, pair.mode);
         msg.textContent = "Previewing " + fmt(roll) + "°. Apply or pin below.";
       } catch (e) {
         msg.textContent = (e as Error).message;
       }
     };
   }
-  start.onclick = () => {
+  function run(mode: Mode) {
     if (frame) {
       clear();
       return;
@@ -203,8 +225,10 @@ export function connectFirstPanel(
         if (now.s !== s || JSON.stringify(now.r) !== JSON.stringify(r))
           throw Error("Repeat the map with the current assembly.");
       };
-      const iter = firstSteps(s, r);
-      start.textContent = "Cancel map";
+      const iter = firstSteps(s, r, undefined, undefined, undefined, mode);
+      const [active, other] = mode === "new" ? [start, reuse] : [reuse, start];
+      active.textContent = "Cancel map";
+      (other as HTMLButtonElement).disabled = true;
       note.textContent = "Checking first settings…";
       function step() {
         frame = 0;
@@ -228,6 +252,8 @@ export function connectFirstPanel(
     } catch (e) {
       fail(e);
     }
-  };
+  }
+  start.onclick = () => run("new");
+  reuse.onclick = () => run("existing");
   return clear;
 }

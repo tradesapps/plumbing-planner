@@ -1928,3 +1928,8 @@ select {
 #firstMessage:not(:empty) {
   margin-top: 6px;
 }
+#firstReuse {
+  width: 100%;
+  margin-bottom: 5px;
+  color: #006d68;
+}

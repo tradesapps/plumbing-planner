@@ -125,3 +125,54 @@ it("joins seam before shrinking, honors an installed first and refuses locked pi
   x.locks.pipe = "pin";
   expect(() => firstMap(x, r)).toThrow();
 });
+it("reuses the measured length for every placement even where a new cut fails", () => {
+  const s = connectorDemo();
+  const request = { ...r, firstError: 0.5 };
+  const map = (budget = 64) =>
+    firstMap(s, request, budget, 16, 0.001, "existing");
+  expect(map().status).toBe("excluded");
+  s.pose.gap = 2.75;
+  expect(firstMap(s, request).status).toBe("excluded");
+  expect(map(0).status).toBe("budget_exhausted");
+  const x = map();
+  expect(x.covered).toHaveLength(8);
+  expect(x.pending).toHaveLength(2);
+  const noStock = { ...request, maxCut: 1.5, saw: 2 };
+  expect(firstMap(s, noStock, 64, 16, 0.001, "existing")).toEqual(x);
+  for (const {
+    arc: [a, b],
+    pair,
+  } of x.covered) {
+    expect(pair.mode).toBe("existing");
+    expect(pair.cut).toBe(4.25);
+    for (const roll of [a, (a + b) / 2, b]) {
+      const next = applyConnectorPick(s, noStock, { ...pair, roll }, "first");
+      expect(next.pose.gap).toBe(2.75);
+      expect(next.locks.pipe).toBe("free");
+      for (const e of [-0.5, 0, 0.22, 0.5])
+        for (const d of [-0.5, 0, 0.5]) {
+          const actual = replay({
+            ...next.pose,
+            roll: roll + e,
+            turn: pair.turn + d,
+          });
+          const dist = (j: number) =>
+            Math.hypot(...[j, j + 1, j + 2].map((i) => actual[i] - goal[i]));
+          expect(dist(0)).toBeLessThan(1 / 16);
+          expect(dist(3)).toBeLessThan(2 * Math.sin(Math.PI / 360));
+          expect(-12 * actual[5]).toBeGreaterThan(
+            0.25 * Math.hypot(actual[3], actual[4]),
+          );
+        }
+    }
+  }
+  const held = applyConnectorPick(s, request, x.probe!);
+  held.locks.pipe = "installed";
+  const locked = firstMap(held, request, 1, 16, 0.001, "existing");
+  expect(locked.drift).toBe(0);
+  expect(locked.covered[0].pair.roll).toBe(held.pose.roll);
+  expect(
+    applyConnectorPick(held, request, locked.covered[0].pair).locks.pipe,
+  ).toBe("installed");
+  expect(() => firstMap(held, request)).toThrow();
+});

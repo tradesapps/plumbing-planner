@@ -153,9 +153,9 @@ export function connectConnector(
         throw Error("Compare the adjustable assembly again.");
       return { s: current(), r: readRequest() };
     },
-    (roll, turn, cut) => {
+    (roll, turn, cut, mode) => {
       applyConnectorPick(current(), readRequest(), {
-        mode: "new",
+        mode,
         roll,
         turn,
         cut,
@@ -163,7 +163,7 @@ export function connectConnector(
       suggest(first, roll);
       ranks.selectedIndex = 0;
       row();
-      chooseTurn(turn, cut);
+      chooseTurn(turn, mode === "new" ? cut : undefined);
     },
   );
   function clear() {

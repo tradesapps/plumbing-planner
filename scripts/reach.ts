@@ -275,6 +275,7 @@ function run(path: string) {
           cmd.budget,
           cmd.inner,
           cmd.resolution,
+          cmd.mode,
         );
       }
       return commonPair(
