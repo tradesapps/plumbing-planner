@@ -57,3 +57,14 @@
 .options .scenario {
   margin: 12px 0;
 }
+.options #compare {
+  font-size: 13px;
+  color: #415d6d;
+  margin: 10px 0;
+}
+.options #length {
+  max-width: 69%;
+}
+.options #modes button:disabled {
+  cursor: default;
+}

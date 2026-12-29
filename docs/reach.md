@@ -1831,3 +1831,11 @@ In **Two lengths**, choose **Pin bend only** and switch between A and B. The job
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-mark.json`. At 60.625939°, maximizing room for the elbow alone gives different tape cuts. A single 7″ piece can still serve both destinations. On a 1/16″ grid its common interval is 60.722461° through 60.986286°. At 60.854374° the two worst misses are 0.058730″ and 0.062596″ within the example's 0.065″ radius.
 
 The `sharedMark` request keeps a separate list of roll intervals for each length. It first excludes lengths that cannot even reach one target sphere at nominal dimensions. It then intersects both full roll windows including the stated saw, connector and angle errors. The default maximizes additional symmetric roll room, breaking ties toward the shorter cut. Set `cut` to choose another returned mark. A miss refers only to the chosen tape grid and limits. Both replays end in the same physical assembly.
+
+### Compare a shared bend and a shared piece
+
+Open `/?demo=options&case=mark` and toggle **Bend only** and **Same pipe**. Each chart uses the same two goals. In **Same pipe** the chart is specific to the selected cut. The star marks the widest angular margin. Changing the tape to 1/128″ in this synthetic example reveals six cuts. Select a length to see the tradeoff.
+
+**Pin bend only** leaves the last socket empty. Both previews now use your chosen mark at the same bend setting, and switching destinations leaves the saved job alone. Accept a finish to add the actual pipe. The two goals allow a 0.065″ miss, so it is possible for one assembly to serve either one. A finer screen grid alone does not increase field accuracy.
+
+![The shared pipe range and two worst misses](reach/shared-mark.png)

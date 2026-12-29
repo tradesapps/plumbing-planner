@@ -16,6 +16,12 @@ export const examples = [
         "Start with a pinned connector. Compare the smallest moves at different tape marks.",
       ],
       [
+        "options&case=mark",
+        "openMarkOptions",
+        "Keep one pipe for two outlets",
+        "See a single tape mark work by rolling the bend a little further.",
+      ],
+      [
         "options",
         "openOptions",
         "Keep two outlets possible",
