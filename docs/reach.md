@@ -1686,3 +1686,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/retarget-miss.json`. 
 The `minimum` diagnostic reports `kept` and `best`. It uses the same axis, stock, fall and error constraints as the actual solver. A missing result with a reason means a position allowance alone cannot remove that constraint. Neither comparison emits a command. A nonzero shortfall is the additional radius that would be required in the model, not a recommendation to change the limit.
 
 For a fixed connector direction v and outlet axis u, the included angle is fixed. The best allowable roll maximizes the minimum projection of the target onto u across the roll uncertainty. This works for all positive outlet lengths and both connector error extremes because v · u is constant. At that roll the four saw corners give four squared distances in outlet length with identical quadratic terms. A minimum of their upper envelope occurs at a stock endpoint, a stationary point or a pairwise intersection. Each candidate is checked against the full uncertainty range.
+
+### See the closest setting without accepting it
+
+Under **Move B after pinning** try **Miss**, then **Best cut**. A stays solid. Purple shows the nominal comparison for B. The nearest continuous solution under the non-position constraints uses an outlet of about 7.282526″, yet the worst miss still exceeds the requested radius. Select **Keep outlet** to see the same comparison with the existing length.
+
+These overlays do not enter the accepted job or the steps download. The shifted query records the failed request. Try **Reuse** or enter another offset to clear the diagnostic and check a new placement.
+
+![Closest outlet shown only as a comparison](reach/closest-b.png)

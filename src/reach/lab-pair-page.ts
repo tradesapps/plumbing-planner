@@ -1,3 +1,4 @@
+import { showMiss, type Ghost } from "./miss-view";
 import { shiftedPair, shiftQuery } from "./moved-pair";
 import { showMargin } from "./lab-margin-view";
 import { editLimits } from "./lab-limits";
@@ -40,6 +41,7 @@ id("app").innerHTML =
 <fieldset id="shiftFields"><legend>Shift from remembered B · inches</legend>
 <div class="shiftFields">${["X", "Y", "Z"].map((k) => "<label>" + k + '<input id="shift' + k + '" inputmode="text" type="number" step="any" value="0"></label>').join("")}</div>
 <div class="tools">${fromLab ? "" : '<button id="moveKeep">Reuse</button><button id="moveSwap">Replace</button><button id="moveMiss">Miss</button>'}<button id="moveUndo">Original B</button></div></fieldset><p id="shiftStatus" role="status"></p></details>
+<div id="closest" hidden></div>
 <div id="summary"><span>Connector<strong id="cut"></strong></span><span>Outlet pipe<strong id="cutAction"></strong></span></div>
 <div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
 <div id="endView"></div><div id="measurements" aria-live="polite"></div>
@@ -90,7 +92,9 @@ function open() {
   );
   for (const k of ["iso", "front", "top"])
     id(k).onclick = () => view.preset(k === "iso" ? "cone" : k);
+  let ghost: Ghost = null;
   const choose = (index: number) => {
+    ghost = null;
     focus = index;
     draw();
   };
@@ -119,6 +123,7 @@ function open() {
   function updateShift() {
     if (report.step !== 1 || committed) return;
     focus = 1;
+    ghost = null;
     const values = inputs.map((x) => x.valueAsNumber);
     message = values.every(Number.isFinite)
       ? ""
@@ -196,6 +201,20 @@ function open() {
         "lab-pair-query.json",
       );
     for (const k of ["summary", "pair", "endView"]) id(k).hidden = !!message;
+    const diagnostic = showMiss(
+      id("closest"),
+      !message && "minimum" in showing ? showing.minimum : undefined,
+      report.accepted.pose,
+      ends[1].point,
+      limits.tolerance,
+      !plan,
+      ghost,
+      (v) => {
+        focus = 1;
+        ghost = v;
+        draw();
+      },
+    );
     if (message) {
       showMargin(id("measurements"), undefined, focus);
       id("active").textContent = step ? "A · Accepted" : "Original assembly";
@@ -224,9 +243,11 @@ function open() {
         : "A · Current";
     id("active").textContent = plan
       ? target
-      : step
-        ? "A · Accepted"
-        : "Original assembly";
+      : diagnostic
+        ? "A · Purple B"
+        : step
+          ? "A · Accepted"
+          : "Original assembly";
     id("other").textContent = focus ? "Purple · A" : "Purple · B";
     overlay.parentElement!.hidden = !plan;
     id("linkState").textContent =
@@ -241,7 +262,8 @@ function open() {
       undefined,
       { mode: "cone", curves: [], caption: "" },
       ends[focus].point,
-      overlay.checked ? plan?.states[1 - focus].pose : undefined,
+      diagnostic ??
+        (overlay.checked ? plan?.states[1 - focus].pose : undefined),
     );
     document
       .querySelectorAll(".steps span")

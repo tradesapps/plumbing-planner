@@ -10,7 +10,7 @@ export function shiftedPair(
 ) {
   const trial = moveAfterA(a, shift);
   const result = commit ? acceptMoved(a, trial, raw) : null;
-  const base = { ...a, ends: [a.ends[0], trial.goal] };
+  const base = { ...a, minimum: trial.minimum, ends: [a.ends[0], trial.goal] };
   const prev = a.plan!,
     next = trial.plan;
   if (!next) {

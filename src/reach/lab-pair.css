@@ -147,3 +147,36 @@
   font-size: 12px;
   white-space: normal;
 }
+#closest {
+  background: #f0f5f6;
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+#closest p {
+  margin-top: 5px;
+}
+.missRow {
+  background: white;
+  border-radius: 9px;
+  padding: 10px;
+  text-align: left;
+  font-size: 13px;
+  width: 100%;
+  margin-top: 7px;
+  color: #213c4a;
+}
+.missRow > * {
+  display: block;
+}
+.missRow span {
+  margin: 3px 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+.missRow[aria-pressed="true"] {
+  border-color: #7042bd;
+  background: #f4efff;
+  color: #513597;
+}

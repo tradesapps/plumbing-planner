@@ -44,3 +44,20 @@ it("leaves A available when B fails and protects the source", () => {
     /changed/,
   );
 });
+
+import { ghostPose } from "../src/reach/miss-view";
+import { build } from "../src/reach/model";
+it("shows the nominal closest position without creating an accepted command", () => {
+  const miss = shiftedPair(a, [0.25, 0, 0]);
+  for (const choice of [miss.minimum.kept!, miss.minimum.best!]) {
+    const pose = ghostPose(a.accepted.pose, choice);
+    const point = build(pose).point.toArray();
+    expect(pose.gap).toBe(a.accepted.pose.gap);
+    expect(
+      Math.hypot(...point.map((x, i) => x - miss.ends[1].point[i])),
+    ).toBeLessThanOrEqual(choice.radius);
+    expect(choice.radius).toBeGreaterThan(a.limits.tolerance);
+  }
+  expect(miss.steps.commands).toHaveLength(1);
+  expect(miss.plan).toBeNull();
+});
