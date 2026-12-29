@@ -1749,3 +1749,17 @@ Open **Examples → Keep the pipe or cut a new one?** or go straight to `/?demo=
 Choose **Accept shifted B** to record B in this tab. **Restart example** resets only this example. Your normal pair and lab save stay separate.
 
 ![Direct comparison of keeping an outlet and cutting a new piece](reach/miss-demo.png)
+
+### Would an arbitrary outlet length help?
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/nearest-free.json`. For **Miss**, nine trials bound the smallest movement over all stock lengths between 0.01265003″ and 0.01265045″. The witnessed outlet is about 7.27995438″. A 7 9/32″ tape cut needs 0.01271209″ or less, so unlimited cut precision could save **less than 0.000063″** of movement here. These numbers refer to the model.
+
+At the closest allowable roll, each possible tip at an error corner moves along a straight line with outlet length. Project the target onto the common balls for a probe length. The full solver independently checks a proposed correction across the entire error box before accepting it as an upper bound.
+
+For each corner i, take a unit normal nᵢ from its center Cᵢ toward the projected position. At every length L, a legal position X must satisfy nᵢ · (X − Cᵢ(L)) ≤ radius. Multiply by nonnegative weights and sum. The result bounds the distance from the requested position G below by
+
+    Σ wᵢ (nᵢ · (G − Cᵢ(L)) − radius) / |Σ wᵢ nᵢ|
+
+for nonzero denominator. This is a line in L. The maximum of these lines underestimates the required movement over all stock lengths. The search probes where that maximum is smallest, retaining every earlier bound. A pair of tips farther apart than the diameter can also exclude lengths by projecting their separation onto a fixed direction.
+
+A **bounded** result has a distance gap no greater than the requested resolution. A cutoff or unresolved result may include a verified witness without a tight bound. Use the full replay, including the exact cut, when comparing it to a tape mark.

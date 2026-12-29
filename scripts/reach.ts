@@ -1,3 +1,4 @@
+import {nearestFree} from "../src/reach/nearest-free"
 import {nearestMark} from "../src/reach/nearest-mark"
 import {nearestHeld} from "../src/reach/nearest-held"
 import {correctAxis} from "../src/reach/correct-axis"
@@ -116,6 +117,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="nearestFree"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use nearestFree as the final command.")
+      return nearestFree(state,cmd,cmd.shift,cmd.resolution,cmd.budget)
     }
     if(cmd.type==="nearestMark"){
       if(cmd!==doc.commands.at(-1))throw Error("Use nearestMark as the final command.")
