@@ -7,6 +7,20 @@ export const cutPlot = `<div id="linkPlot" hidden>
 <div class="row"><label for="linkCut">New cut (in)</label><input type="number" id="linkCut" step="any"></div>
 <div class="row"><button type="button" class="plain" id="linkAlign">Use aligned cut</button><select aria-label="Sixteenth inch cut marks" id="linkTicks"></select></div>
 </div>`;
+// Hide binary noise in generated settings without rounding a boundary
+// during replay. An edit always replaces the generated value.
+const generated = new WeakMap<HTMLInputElement, number>();
+function edited(this: HTMLInputElement) {
+  generated.delete(this);
+}
+export function suggest(field: HTMLInputElement, value: number) {
+  field.value = String(Number(value.toFixed(10)));
+  generated.set(field, value);
+  field.addEventListener("input", edited, true);
+}
+export function reading(field: HTMLInputElement) {
+  return generated.get(field) ?? field.valueAsNumber;
+}
 const fmt = (v: number) => Number(v.toFixed(7));
 const x = (u: number) => 65 + u * 226,
   y = (v: number) => 15 + v * 118;
@@ -42,7 +56,7 @@ export function connectCutPlot(change: () => void) {
     turn = el("linkAngle") as HTMLInputElement;
   let map: CutMap | undefined;
   function choose(value: number) {
-    cut.value = String(value);
+    suggest(cut, value);
     change();
   }
   cut.oninput = change;
@@ -63,7 +77,7 @@ export function connectCutPlot(change: () => void) {
       b = (p.y - 15) / 118;
     if (a < 0 || a > 1 || b < 0 || b > 1) return;
     const point = map.sample(a, b);
-    turn.value = String(point.turn);
+    suggest(turn, point.turn);
     choose(point.cut);
   };
   return {
@@ -76,15 +90,15 @@ export function connectCutPlot(change: () => void) {
         "Tap a cut and roll. " +
         map.rows.length +
         " samples across this interval. Each choice is rechecked.";
-      cut.value = String(map.aligned);
+      suggest(cut, map.aligned);
     },
     value() {
-      return map ? cut.valueAsNumber : undefined;
+      return map ? reading(cut) : undefined;
     },
     update() {
       if (!map) return;
-      const a = turn.valueAsNumber,
-        c = cut.valueAsNumber;
+      const a = reading(turn),
+        c = reading(cut);
       const r =
         Number.isFinite(a) && a >= map.low && a <= map.high
           ? map.evaluate(a)

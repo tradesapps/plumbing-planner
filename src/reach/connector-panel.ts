@@ -1,11 +1,17 @@
-import { cutPlot, connectCutPlot } from "./cut-plot";
-import { build, type Pose } from "./model";
+import { firstAt } from "./pair-map";
+import {
+  searchConnector,
+  rankPicks,
+  applyConnectorPick,
+  type Pick,
+} from "./connector-search";
+import { cutPlot, connectCutPlot, reading, suggest } from "./cut-plot";
+import { build, fixedBy, type Pose } from "./model";
 import type { Session } from "./session";
 import {
   connectorBlock,
   planConnector,
   previewConnector,
-  keepConnector,
   type Mode,
   type Plan,
 } from "./lab-connector";
@@ -19,13 +25,20 @@ const fields = [
   ["axis", "Axis error (°)", 1],
 ] as const;
 export const connectorPanel = `<details id="labConnector">
- <summary>Finish from a fixed first elbow</summary>
+ <summary id="linkHeading">Finish from a fixed first elbow</summary>
  <div id="linkIntro"></div>
  <div id="linkTools" hidden>
  <div id="linkFields">${fields.map(([id, name, val]) => `<label>${name}<input id="link-${id}" type="number" min="0" step="any" value="${val}" required></label>`).join("")}</div>
  <button id="linkCompare">Compare connector cuts</button>
- <small>Measured pipe uses its current length. Saw error applies only to a new cut. Both options keep the first elbow, tail length and remembered end.</small>
+ <small>Measured pipe uses its current length. Saw error applies only to a new cut. Both keep the inlet, tail length and remembered end.</small>
  <div id="linkResults" hidden>
+  <div id="linkFinder" hidden>
+   <div id="linkCount"></div>
+   <details><summary>Possible first rolls before replay</summary><div id="linkDomains"></div></details>
+   <label for="linkRanks">Starting options · measured pipe first</label>
+   <select id="linkRanks"></select>
+   <div class="row"><label for="linkFirst">First roll (°)</label><input type="number" step="any" min="-180" max="180" id="linkFirst"></div>
+  </div>
   <div id="linkComparison"></div>
   <label for="linkChoices">Starting option · edits preview in blue</label><select id="linkChoices"></select>
   <div id="linkWork" hidden>
@@ -33,6 +46,7 @@ export const connectorPanel = `<details id="labConnector">
    ${cutPlot}
    <div id="linkRange"></div>
    <div id="linkCheck"></div>
+   <button id="linkFirstPin" hidden>Apply &amp; pin first elbow only</button>
    <div class="row presets"><button id="linkKeep"></button><button id="linkPin">Apply &amp; pin connector</button></div>
   </div>
   <button id="linkCancel" class="plain">Discard comparison</button>
@@ -54,11 +68,16 @@ const statusText = {
 export function connectConnector(
   current: () => Session,
   paint: () => void,
-  accept: (s: Session, pin: boolean) => void,
+  accept: (s: Session, pin?: "first" | "pipe") => void,
 ) {
   const el = (id: string) => document.getElementById(id)!;
   const panel = el("labConnector") as HTMLDetailsElement;
   const select = el("linkChoices") as HTMLSelectElement;
+  const first = el("linkFirst") as HTMLInputElement;
+  const ranks = el("linkRanks") as HTMLSelectElement;
+  const free = () => !fixedBy(current().locks, "first");
+  let picks: Pick[] = [];
+  let source: Session | undefined;
   const angle = el("linkAngle") as HTMLInputElement;
   const button = (id: string) => el(id) as HTMLButtonElement;
   const notice = el("linkNotice");
@@ -74,6 +93,8 @@ export function connectConnector(
   function clear() {
     trial = undefined;
     plan = undefined;
+    source = undefined;
+    picks = [];
     options.length = 0;
     el("linkResults").hidden = true;
     notice.textContent = "";
@@ -93,7 +114,8 @@ export function connectConnector(
   function same() {
     return (
       plan &&
-      plan.source === current() &&
+      source === current() &&
+      (!free() || reading(first) === plan.source.pose.roll) &&
       JSON.stringify(plan.request) === JSON.stringify(readRequest())
     );
   }
@@ -104,7 +126,7 @@ export function connectConnector(
     el("linkWork").hidden = !item;
     if (!item || !plan) return;
     const replace = item.mode === "new";
-    if (reset) angle.value = String(item.turn);
+    if (reset) suggest(angle, item.turn);
     button("linkKeep").textContent = replace ? "Apply new cut" : "Apply turn";
     button("linkPin").hidden = plan.held;
     button("linkPin").textContent = replace ? "Cut & pin" : "Apply & pin";
@@ -118,10 +140,10 @@ export function connectConnector(
       if (reset) plot.open(plan, replace ? item.arc : undefined);
       plot.update();
       const choice = previewConnector(
-        current(),
+        plan.source,
         plan,
         item.mode,
-        angle.valueAsNumber,
+        reading(angle),
         plot.value(),
       );
       const lengths = choice.range?.interval;
@@ -147,13 +169,80 @@ export function connectConnector(
     } catch (error) {
       notice.textContent = (error as Error).message;
     }
-    button("linkKeep").disabled = button("linkPin").disabled = !trial;
+    button("linkFirstPin").disabled =
+      button("linkKeep").disabled =
+      button("linkPin").disabled =
+        !trial;
   }
   function compare() {
     clear();
     try {
       if (blocked || !panel.open) return;
-      plan = planConnector(current(), readRequest());
+      source = current();
+      el("linkFinder").hidden = button("linkFirstPin").hidden = !free();
+      el("linkResults").hidden = false;
+      if (free()) {
+        const result = searchConnector(source, readRequest());
+        const count = result.rows.filter(
+          (row) => row.choices.length > 0,
+        ).length;
+        const text = (arcs: number[][]) =>
+          arcs.map((x) => span(x) + "°").join(", ") || "none";
+        el("linkCount").textContent =
+          count +
+          " of " +
+          result.tested +
+          " first rolls matched. Sampled search. Try any first roll below.";
+        el("linkDomains").textContent =
+          "Measured · " +
+          text(result.bounds.measured) +
+          "\nNew · " +
+          text(result.bounds.replacement) +
+          "\nThese ranges can include misses.";
+        picks = result.rows.flatMap((x) => x.choices).sort(rankPicks);
+        ranks.replaceChildren(
+          new Option("Custom first roll", ""),
+          ...picks.map(
+            (p, i) =>
+              new Option(
+                [
+                  p.mode === "new" ? "New" : "Reuse",
+                  num(p.roll) + "°",
+                  num(p.turn) + "°",
+                  num(p.cut) + "″",
+                ].join(" · "),
+                String(i),
+              ),
+          ),
+        );
+        ranks.disabled = !picks.length;
+        ranks.selectedIndex = picks.length ? 1 : 0;
+        suggest(first, picks[0]?.roll ?? source.pose.roll);
+      }
+      row(picks[0]);
+      el("linkResults").scrollIntoView({ block: "nearest" });
+    } catch (error) {
+      clear();
+      notice.textContent = (error as Error).message;
+    }
+    paint();
+  }
+  function row(pick?: Pick) {
+    options.length = 0;
+    trial = undefined;
+    plan = undefined;
+    notice.textContent = el("linkComparison").textContent = "";
+    const label = el("linkResults").querySelector(
+      'label[for="linkChoices"]',
+    ) as HTMLLabelElement;
+    select.hidden = label.hidden = el("linkWork").hidden = true;
+    try {
+      if (!source || source !== current())
+        throw Error("Compare the assembly again.");
+      plan = planConnector(
+        free() ? firstAt(source, reading(first)) : source,
+        readRequest(),
+      );
       const { current: cut, existing, replacement } = plan;
       const lines = [
         "Measured " +
@@ -195,27 +284,33 @@ export function connectConnector(
       } else lines.push("Connector held. Only the second roll can change.");
       el("linkComparison").textContent = lines.join("\n");
       el("linkResults").hidden = false;
-      select.hidden = el("linkResults").querySelector("label")!.hidden =
-        !options.length;
+      select.hidden = label.hidden = !options.length;
+      if (pick) {
+        const i = options.findIndex(
+          (o) => o.mode === pick.mode && o.turn === pick.turn,
+        );
+        if (i < 0) throw Error("Recheck this first roll.");
+        select.selectedIndex = i;
+      }
       inspect(true);
-      el("linkResults").scrollIntoView({ block: "nearest" });
     } catch (error) {
-      clear();
       notice.textContent = (error as Error).message;
     }
-    paint();
   }
-  function commit(pin: boolean) {
+  function commit(pin?: "first" | "pipe") {
     if (!plan || blocked || !panel.open || !trial) return;
     try {
       if (!same()) throw Error("Compare again after changing inputs.");
-      const next = keepConnector(
+      const next = applyConnectorPick(
         current(),
-        plan,
-        options[select.selectedIndex].mode,
-        angle.valueAsNumber,
+        plan.request,
+        {
+          mode: options[select.selectedIndex].mode,
+          roll: plan.source.pose.roll,
+          turn: reading(angle),
+          cut: plot.value(),
+        },
         pin,
-        plot.value(),
       );
       clear();
       accept(next, pin);
@@ -234,6 +329,17 @@ export function connectConnector(
     paint();
   };
   button("linkCompare").onclick = compare;
+  ranks.onchange = () => {
+    const pick = picks[ranks.selectedIndex - 1];
+    if (pick) suggest(first, pick.roll);
+    row(pick);
+    paint();
+  };
+  first.oninput = () => {
+    ranks.selectedIndex = 0;
+    row();
+    paint();
+  };
   select.onchange = () => {
     inspect(true);
     paint();
@@ -246,26 +352,39 @@ export function connectConnector(
     clear();
     paint();
   };
-  button("linkKeep").onclick = () => commit(false);
-  button("linkPin").onclick = () => commit(true);
+  button("linkKeep").onclick = () => commit();
+  button("linkPin").onclick = () => commit("pipe");
+  button("linkFirstPin").onclick = () => commit("first");
   return (busy: boolean) => {
     const s = current();
     const reason = busy
       ? "Finish the active comparison first."
-      : connectorBlock(s);
+      : free() && s.outlet
+        ? ""
+        : connectorBlock(s);
+    el("linkHeading").textContent = free()
+      ? "Find both rolls and a connector cut"
+      : "Finish from a fixed first elbow";
+    el("linkCompare").textContent = free()
+      ? "Find connector options"
+      : "Compare connector cuts";
     blocked = !!reason;
-    const held = s.locks.pipe !== "free";
+    const held = !!fixedBy(s.locks, "pipe");
     input("stock").disabled = input("saw").disabled = held;
     el("linkIntro").textContent =
       reason ||
-      "First " +
-        s.pose.roll +
-        "° held · " +
-        num(build(s.pose).cut) +
-        "″ connector" +
-        (held ? " held" : "");
+      (free()
+        ? "First roll free · trial settings assumed exact. Generated values display rounded. Roll error applies to the second elbow only. Current cut " +
+          num(build(s.pose).cut) +
+          "″."
+        : "First " +
+          s.pose.roll +
+          "° held · " +
+          num(build(s.pose).cut) +
+          "″ connector" +
+          (held ? " held" : ""));
     el("linkTools").hidden = blocked;
-    if (blocked || !panel.open || (plan && plan.source !== s)) clear();
+    if (blocked || !panel.open || (source && source !== s)) clear();
     return trial;
   };
 }

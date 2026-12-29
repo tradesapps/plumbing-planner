@@ -1747,3 +1747,25 @@ select {
   font-size: 12px;
   color: #43565e;
 }
+#linkFinder {
+  border-bottom: 1px solid #bddbd6;
+  padding-bottom: 8px;
+}
+#linkFinder details {
+  font-size: 12px;
+  margin: 6px 0 10px;
+}
+#linkDomains {
+  white-space: pre-line;
+}
+#linkRanks,
+#linkFirstPin {
+  width: 100%;
+  margin: 4px 0 8px;
+}
+#linkResults #linkFirst {
+  width: 55%;
+}
+#linkCount {
+  font-weight: 600;
+}

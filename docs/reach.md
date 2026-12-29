@@ -824,3 +824,16 @@ At the first probe, the nominal second-turn window is about −75.9142° to −7
 To apply, put the returned `best` object in the last command as `choice` and optionally add `"pin": "first"` to that command. This replays the selected measurements before updating the assembly. Only the requested pin is saved. Leave out `choice` to query without changing the job. The budget counts first-roll probes from 0 to 513.
 
 **Geometry.** Subtract the exit leg along the target axis from the goal and measure the resulting vector q from the first elbow center. Point tolerance and the maximum movement of the exit leg together give a radius R. At center spacing D along connector direction v, a necessary condition is q·v ≥ (D² + |q|² − R²) / (2D). Minimize this threshold by clamping √max(0, |q|² − R²) to the possible positive distances. This single circle test covers an entire range of lengths. Repeat for both saw extremes and intersect the resulting ranges with the bend-angle constraint and connector fall. Probing the projected direction before subdivision helps find tight fits away from regular marks. The original trap, lead and tail stay in place throughout.
+
+## Previewing both elbows in the lab
+
+In a fresh lab, add the trap. Set the first roll to 23.456°, the gap to 2.75″ and the second roll to −75°. Choose **Remember end**. Now try starting from −28°, 3.25″ and 0°. Leave both elbows free.
+
+1. Open **Find both rolls and a connector cut** below the target controls. Set maximum stock to 4.5″ and roll error to 0.5°. Keep ±1/32″ for the saw, 1/16″ for end miss, 1° for the axis and ¼″ per foot for fall.
+2. Choose **Find connector options**. Inspect the blue trial. The ranked list gives the type of pipe, first roll, second roll and total cut. A first roll can have several second-turn arcs. The count at the top counts each tested first setting once. The first elbow is assumed to be placed exactly. The stated roll error applies to the second.
+3. Try −28° as the first roll. Then type 23.45789° to try a setting between probes. The selected first setting is held during the calculation only. You can discard the whole comparison.
+4. Select the top result again. Set the cut to 4.25″ and second roll to −75°. Choose **Apply & pin first elbow only**. Reload. Only the first elbow and its upstream parts are held. Now open **Finish from a fixed first elbow** and compare again. The accepted pipe is offered for reuse.
+
+![Comparing free elbow settings in the lab](reach/first-options.png)
+
+The model treats the current cut as measured during reuse. A proposed stock cut includes its saw allowance until applied. If you are still choosing how to cut, keep it as a trial. A pin records an intended setting and can be released. Recording a part as installed remains a separate decision.

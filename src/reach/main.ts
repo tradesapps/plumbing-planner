@@ -360,9 +360,11 @@ const labConnector = demo
         previous = session.pose;
         changed(next);
         say(
-          pin
-            ? "Connector pinned. Second elbow stays adjustable."
-            : "Applied connector trial. Save to keep this assembly.",
+          pin === "first"
+            ? "First elbow pinned. Connector and second elbow stay adjustable."
+            : pin
+              ? "Connector pinned. Second elbow stays adjustable."
+              : "Applied connector trial. Save to keep this assembly.",
         );
         if (pin) save();
       },

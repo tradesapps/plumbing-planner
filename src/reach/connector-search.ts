@@ -103,6 +103,12 @@ export type Pick = {
   mode: Mode;
   arc: Span;
 };
+export function rankPicks(a: Pick, b: Pick) {
+  const width = (x: Pick) => x.arc[1] - x.arc[0];
+  return (
+    Number(a.mode === "new") - Number(b.mode === "new") || width(b) - width(a)
+  );
+}
 export function searchConnector(s: Session, r: LabRequest, budget = 41) {
   if (!Number.isInteger(budget) || budget < 0 || budget > 513)
     throw Error("Use a first-roll budget from 0 to 513.");
@@ -163,14 +169,7 @@ export function searchConnector(s: Session, r: LabRequest, budget = 41) {
       });
     return { roll, choices };
   });
-  const width = (x: Pick) => x.arc[1] - x.arc[0];
-  const best = rows
-    .flatMap((x) => x.choices)
-    .sort(
-      (a, b) =>
-        Number(a.mode === "new") - Number(b.mode === "new") ||
-        width(b) - width(a),
-    )[0];
+  const best = rows.flatMap((x) => x.choices).sort(rankPicks)[0];
   const incomplete = bands.some(([a, b]) => a < b) || probes.size > rows.length;
   return {
     bounds,
