@@ -1,0 +1,162 @@
+import { trial, type Trial, type PipeId } from "./layout";
+import { createScene, type View } from "./scene";
+import "./style.css";
+
+const n = (v: number, d = 3) => (Math.abs(v) < 1e-10 ? 0 : v).toFixed(d);
+const get = (key: string) => document.getElementById(key)!;
+const gradeList = [0.25, 0.125, 0, 0.26, 0.3, 0.375, 0.5];
+const modes = {
+  original: [
+    "Existing holes",
+    "Plumb risers",
+    "The drain and vent stay plumb. The pipe axes show the connections the fittings would need to make.",
+  ],
+  larger: [
+    "Wider vent hole",
+    "2⅛″ trial",
+    "Only the vent diameter changes. Check which fitting conflicts remain.",
+  ],
+  rigid: [
+    "Rigid angles",
+    "Existing deck",
+    "The trap and vent tee use 90° axes. The wye uses a true 45°. The two risers can tilt about their fixed endpoints.",
+  ],
+  control: [
+    "New deck",
+    "Control only",
+    "Trial openings are centered on the rigid ¼″/ft layout. The shower and vent terminals are points with free direction. The original deck stays unchanged.",
+  ],
+};
+const names: Record<PipeId, string> = {
+  drop: "Shower drop",
+  arm: "Trap arm",
+  branch: "To wye",
+  vent: "Vent",
+  before: "Main inlet",
+  after: "Main outlet",
+};
+let selected: Trial = "original",
+  view: View = "iso",
+  active: PipeId | undefined;
+document.title = "Reach · Floor shower";
+get("app").innerHTML =
+  `<header><nav><a href="./">Reach</a><span>Routing study</span></nav><a href="https://github.com/tradesapps/plumbing-planner/issues/230">Issue #230 ↗</a></header>
+<main><div class="intro"><div><small>01 &nbsp; / &nbsp; FLOOR SHOWER</small><h1>From shower to main</h1><p>2″ ABS drain · 1½″ vent · 3″ graded main</p></div><button id="reset">Reset to original</button></div>
+<div class="trials" aria-label="Choose layout">${Object.entries(modes)
+    .map(
+      ([id, [label, detail]], i) =>
+        `<button data-trial="${id}"><small>0${i + 1}</small><span>${label}</span><i>${detail}</i></button>`,
+    )
+    .join("")}</div>
+<div class="panels"><section class="drawing">
+<div class="cameras">${Object.entries({
+    iso: "3D",
+    plan: "Plan",
+    drain: "Trap",
+    vent: "Vent hole",
+    all: "Full height",
+  })
+    .map(([name, label]) => `<button data-view="${name}">${label}</button>`)
+    .join(
+      "",
+    )}<label><input type="checkbox" id="deck" checked> Deck</label></div>
+<div id="scene"></div>
+<div class="key"><span>Drain</span><span>Vent</span><span>Main & fittings</span><span>Hole conflict</span></div>
+<p class="hint">Drag to orbit · Scroll to zoom · Select a view to recenter. Bodies are schematic.</p></section>
+<section class="diagnosis">
+<div id="summary" aria-live="polite"></div>
+<div class="adjust"><label>Branch fall<select id="grade">${gradeList.map((g) => `<option value="${g}">${g}″ / ft</option>`).join("")}</select></label>
+<label>Vent tee run<select id="reverse"><option value="0">Short end first</option><option value="1">Long end first</option></select></label></div>
+<div id="issues"></div></section></div>
+<div class="panels lower"><section><h2>Pipe lengths</h2><p>Inches · Select a pipe to highlight it in 3D. Calculations only.</p><table><thead><tr><th>Run</th><th>Full cut</th><th>Exposed</th><th>OD</th></tr></thead><tbody id="cuts"></tbody></table></section>
+<section><h2>Through the deck</h2><p>¾″ subfloor · ⅛″ extra diameter required</p><div id="bores"></div></section></div>
+<details><summary>What changed from Lane 3?</summary><p>Lane 3’s saved shower has coincident trap ports. Here the 706 X outlet face sits 7.34375″ from the inlet axis and the inlet face sits 1.75″ below the outlet axis. The point model also offsets the vent vertically by ⅛″. Here the tee axes intersect.</p><p>The 401 reducing tee and 601 wye use the dimensions in <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf">DC-DWV</a> on pages 10, 37, 52 and 57. A square tee and trap are explicit assumptions. A factory pitch would need confirmation. No allowance for joint movement. Main fall is fixed at ¼″ per foot.</p></details>
+<footer>Geometry experiment only. Verify fitting selection, body clearance, terminal directions, assembly access, venting and code separately. No drilling or cut instructions.</footer></main>`;
+const grade = get("grade") as HTMLSelectElement,
+  reverse = get("reverse") as HTMLSelectElement,
+  deck = get("deck") as HTMLInputElement;
+let show: ReturnType<typeof createScene> | undefined;
+try {
+  show = createScene(get("scene"));
+} catch {
+  get("scene").textContent =
+    "3D unavailable. See the dimensions and checks below.";
+}
+function render(reset = false) {
+  const l = trial(selected, Number(grade.value), reverse.value === "1");
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-trial]")
+    .forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.trial === selected)),
+    );
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-view]")
+    .forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.view === view)),
+    );
+  const count = l.findings.length;
+  get("summary").innerHTML =
+    `<small>${selected === "control" ? "SYNTHETIC CONTROL" : selected === "original" && grade.value === "0.25" && reverse.value === "0" ? "ORIGINAL SITE" : "TRIAL"}</small>
+ <h2>${count ? `${count} conflict${count > 1 ? "s" : ""}` : "Checked dimensions fit"}</h2><p>${modes[selected][2]}</p>`;
+  get("issues").innerHTML =
+    l.findings
+      .map(
+        (e) =>
+          `<article><div><b>${e.label}</b><strong>${n(e.residual, 4)}${e.unit === "in" ? "″" : e.unit === "°" ? "°" : "″/ft"}</strong></div><p>${e.detail}</p></article>`,
+      )
+      .join("") ||
+    '<p class="clear">Axes, holes, fall and hub spacing fit in this model. Physical clearance remains unverified.</p>';
+  get("cuts").innerHTML = l.pipes
+    .map(
+      (p) =>
+        `<tr><th><button data-pipe="${p.id}" aria-pressed="${p.id === active}">${names[p.id]}</button></th><td>${n(p.cut)}</td><td class="${p.gap < 0 ? "bad" : ""}">${n(p.gap)}</td><td>${n(p.od)}</td></tr>`,
+    )
+    .join("");
+  get("bores").innerHTML = l.openings
+    .map(
+      (o, i) =>
+        `<article><div><b>${i ? "Vent" : "Drain"} · Ø ${n(o.bore.diameterIn)}″</b><span class="${o.diameterMargin < -1e-9 ? "bad" : ""}">${n(o.diameterMargin)}″ margin</span></div><p>Center (${n(o.bore.center.x)}, ${n(o.bore.center.z)}) · Axis shift ${n(o.centerShift)}″</p><p>Pipe needs Ø ${n(o.physical)}″ at this center. Including clearance, Ø ${n(o.required)}″.</p></article>`,
+    )
+    .join("");
+  show?.(l, view, deck.checked, active, reset);
+}
+get("cuts").onclick = (e) => {
+  const button = (e.target as HTMLElement).closest("button");
+  if (!button) return;
+  const part = button.dataset.pipe as PipeId;
+  active = part === active ? undefined : part;
+  for (const b of Array.from(get("cuts").querySelectorAll("button")))
+    b.setAttribute("aria-pressed", String(b.dataset.pipe === active));
+  show?.(
+    trial(selected, Number(grade.value), reverse.value === "1"),
+    view,
+    deck.checked,
+    active,
+    false,
+  );
+};
+document.querySelectorAll<HTMLButtonElement>("[data-trial]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      selected = b.dataset.trial as Trial;
+      render();
+    }),
+);
+document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      view = b.dataset.view as View;
+      render(true);
+    }),
+);
+grade.onchange = reverse.onchange = deck.onchange = () => render();
+get("reset").onclick = () => {
+  selected = "original";
+  view = "iso";
+  active = undefined;
+  grade.value = "0.25";
+  reverse.value = "0";
+  deck.checked = true;
+  render(true);
+};
+render(true);
