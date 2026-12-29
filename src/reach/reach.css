@@ -1458,3 +1458,32 @@ select {
   background: #006a64;
   color: white;
 }
+#printSheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: letter landscape;
+    margin: 0.4in;
+  }
+  html:has(#printSheet),
+  body:has(#printSheet) {
+    width: auto;
+    height: auto;
+    overflow: visible;
+    display: block;
+    background: white;
+  }
+  body:has(#printSheet) > :not(#printSheet) {
+    display: none !important;
+  }
+  #printSheet {
+    display: block;
+    width: 10in;
+    height: 7in;
+    margin: 0 auto;
+  }
+  #printSheet svg {
+    display: block;
+  }
+}

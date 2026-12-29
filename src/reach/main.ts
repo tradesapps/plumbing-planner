@@ -1,3 +1,5 @@
+import { wrapSheet } from "./wrap-sheet";
+import { circumference } from "./wrap-panel";
 import { connectWrapTrials } from "./wrap-trial";
 import { clockPanel, drawClock } from "./clock-panel";
 import type { Elbow } from "./clocking";
@@ -1969,6 +1971,30 @@ on("export", () =>
     "application/json",
   ),
 );
+function outputWrap(print: boolean) {
+  const note = $("printNote");
+  try {
+    const svg = wrapSheet(
+      session,
+      circumference("wrapFirst"),
+      circumference("wrapLast"),
+    );
+    note.textContent = "Accepted only. Print at 100% and verify the 2″ scale.";
+    if (!print)
+      return download("reach-wraps.svg", svg, "image/svg+xml;charset=utf-8");
+    document.getElementById("printSheet")?.remove();
+    const sheet = document.createElement("div");
+    sheet.id = "printSheet";
+    sheet.innerHTML = svg;
+    document.body.appendChild(sheet);
+    window.addEventListener("afterprint", () => sheet.remove(), { once: true });
+    window.print();
+  } catch (e) {
+    note.textContent = (e as Error).message;
+  }
+}
+on("printWrap", () => outputWrap(true));
+on("getWrap", () => outputWrap(false));
 on("downloadCuts", () =>
   download("reach-cuts.txt", cutSheet(session), "text/plain;charset=utf-8"),
 );

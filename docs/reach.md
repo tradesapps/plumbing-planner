@@ -510,3 +510,15 @@ Open **/?demo=marks → Rolls only → Apply**, then **Elbow marks → Second �
 At 1/16″ position and 1° direction allowance, independently rounding both marks gives 13/32″ and 21/32″ counterclockwise. That misses by 0.08725″. Keep the first and move the second back one tick to ⅝″. The shift drops to 0.05568″ and direction error increases from 0.3665° to 0.7631°. Both now fit. Only one of 57,600 pairs passed. The blue trial is temporary until **Apply pair**. Close the panel or discard to leave the solid unchanged. Save retains the resulting angles. The temporary wrap measurements stay out of the job.
 
 `npm run reach -- examples/wrap-pairs.json` reproduces this run. Positive distances are clockwise downstream. Add `"rank": 1` to apply the first result. The optional `"target": "saved"` requires a remembered outlet. Each joint uses signed tape ticks through the first tick at or past half a revolution. Equivalent marks count once. Pinned and installed parts retain their exact angles, as does a first elbow without a modeled inlet pipe. The trap and lengths stay fixed. The comparison tests up to 100,000 pairs and lists the six fits with the smallest worst fraction of the entered limits. A miss says nothing about positions between the ticks.
+
+## Printing the accepted wraps
+
+Open **Elbow marks → Measure around the pipe** and enter the measured circumference of each straight pipe. **Print accepted wraps** uses the solid accepted angles even during a trial. Apply a proposal first to print its new settings. **Save SVG** downloads a drawing with physical dimensions. Run `npm run --silent reach -- examples/wrap-sheet.json > wraps.svg` to generate a standalone example.
+
+![Letter sheet for the two accepted marks with a calibration line](reach/wrap-sheet.png)
+
+1. Select Letter landscape, 100% scale and no fit-to-page. Check that the line at top right measures exactly two inches and that each strip width matches the corresponding pipe circumference. Discard a scaled print.
+2. Retain the arrow and part number when cutting the strip. Wrap it around the loose straight pipe with text out and the arrow pointing downstream. Bring both zero edges together on the reference line without stretching. Confirm the sense looking along the flow before using the bend line.
+3. The strip shows the calculated angle. It does not round to nearby tape ticks. A fully seated piece may hide the mark. Verify the actual parts, access and insertion. Installed parts are listed for reference only.
+
+The drawing omits the first strip without an inlet piece and rejects circumferences over 9½″. Its 10 × 7 inch SVG includes a scale check. Printer scaling and real fit remain unverified.

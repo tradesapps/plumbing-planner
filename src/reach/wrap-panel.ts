@@ -9,6 +9,8 @@ export const wrapPanel = `<details id="wrapPanel">
 <div class="row" id="wrapLastRow"><label for="wrapLast">Connector wrap (in)</label><input type="number" id="wrapLast" step="any" placeholder="${pipeWrap.toFixed(4)}"></div>
 <div class="row"><label for="wrapTick">Tape marks</label><select id="wrapTick"><option value="16">1/16″</option><option value="32">1/32″</option></select></div>
 <div id="wrapResult" role="status"></div>
+<div class="row presets"><button id="printWrap">Print accepted wraps</button><button id="getWrap">Save SVG</button></div>
+<small id="printNote" role="status">Accepted only. Print at 100% and verify the 2″ scale.</small>
 <section id="wrapSearch">
 <strong>Try both marks together</strong>
 <div class="row"><label for="wrapTarget">Match</label><select id="wrapTarget"><option value="solid">Current outlet</option><option value="saved">Remembered end</option></select></div>

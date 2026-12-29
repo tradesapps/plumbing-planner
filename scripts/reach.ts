@@ -1,3 +1,4 @@
+import { wrapSheet } from "../src/reach/wrap-sheet";
 import { wrapPairs } from "../src/reach/wrap-pairs";
 import { wrapMark } from "../src/reach/wrap-mark";
 import { clockSheet, clocking } from "../src/reach/clocking";
@@ -122,6 +123,10 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
+    }
+    if (cmd.type === "wrapSheet") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request wrap sheet last.");
+      return wrapSheet(state, cmd.lead, cmd.connector);
     }
     if (cmd.type === "wrapPairs") {
       if (cmd.target !== undefined && cmd.target !== "saved")
@@ -457,7 +462,10 @@ function run(path: string) {
   return state;
 }
 try {
-  console.log(JSON.stringify(run(process.argv[2]), null, 2));
+  const result = run(process.argv[2]);
+  console.log(
+    typeof result === "string" ? result : JSON.stringify(result, null, 2),
+  );
 } catch (e) {
   console.error((e as Error).message);
   process.exitCode = 1;

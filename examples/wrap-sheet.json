@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 65, "roll": -20, "turn": 31, "gap": 3.5 }
+    },
+    { "type": "wrapSheet", "lead": 7.5, "connector": 7.5 }
+  ]
+}
