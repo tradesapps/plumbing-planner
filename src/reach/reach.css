@@ -1406,3 +1406,26 @@ select {
 .tag.clockZero {
   background: #146693;
 }
+#wrapPanel {
+  margin-top: 12px;
+  border-top: 1px solid #d9e5e9;
+  padding: 10px 0 2px;
+}
+#wrapPanel[open] summary {
+  margin-bottom: 6px;
+}
+#wrapPanel .row {
+  margin: 8px 0;
+}
+#wrapResult {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+#wrapResult svg {
+  width: 100%;
+  display: block;
+}
+#wrapResult small {
+  display: block;
+  margin-top: 6px;
+}

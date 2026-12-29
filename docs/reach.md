@@ -490,3 +490,13 @@ Open **Elbow marks** in **/?demo=marks**. Choose **Rolls only**, apply, then sel
 Look from the upstream end along the incoming pipe. Put the blue reference at twelve o’clock. Orange points toward the outgoing bend. For a vertical inlet the first reference is room +X. After the trap it is straight down. For elbow two, imagine turning it until the outlet is parallel to the original inlet and points the same way. That's zero. Transfer this plane to the connector before rotating. At 180° the two senses land at the same point.
 
 The dial measures the projected bend, so its sign can differ from the model control. In the screenshot the second control reads +31° and the downstream instruction is **31° counterclockwise**. Run `npm run reach -- examples/clocking.json` for a different pair with 20° and 3° counterclockwise. The CLI includes the three-dimensional reference vectors. Precision on the dial describes geometry only.
+
+## Measuring around a straight pipe
+
+In **/?demo=marks**, use **Rolls only → Apply**, then **Elbow marks → Second → Measure around the pipe**. Enter the full circumference in inches. A blank uses π × 2.375″ for the modeled straight pipe. Each pipe has its own temporary measurement. These readings leave the assembly, saved job and nominal fitting dimensions unchanged.
+
+![Downstream dial and wrap distance for elbow two](reach/wrap.png)
+
+For a 7½″ wrap, each inch is 48°. The second elbow's 31° counterclockwise mark is 31/48″ from zero. The closest 1/32″ tick is 21/32″, which gives 31½° counterclockwise. Error is −0.5° because clockwise is positive. The two distances start from the same zero and end at the same line. The strip illustrates one revolution with zero in the middle. Use the numerical distances for layout.
+
+Run `npm run reach -- examples/wrap.json` for both readings. No inlet pipe means no first wrap. Zero face gap means the mark will be hidden after seating. These are reference marks on straight pipe. Hub diameter, actual access and fit still need field verification.

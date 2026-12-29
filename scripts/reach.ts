@@ -1,3 +1,4 @@
+import { wrapMark } from "../src/reach/wrap-mark";
 import { clockSheet, clocking } from "../src/reach/clocking";
 import { compareErrors } from "../src/reach/compare-errors";
 import { sawRange } from "../src/reach/saw-range";
@@ -120,6 +121,13 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
+    }
+    if (cmd.type === "wrap") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request wrap last.");
+      return {
+        first: wrapMark(state, "first", cmd.lead, cmd.division),
+        second: wrapMark(state, "last", cmd.connector, cmd.division),
+      };
     }
     if (cmd.type === "clocking") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request clocking last.");

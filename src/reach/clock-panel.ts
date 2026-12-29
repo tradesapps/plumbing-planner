@@ -1,3 +1,4 @@
+import { drawWrap, wrapPanel } from "./wrap-panel";
 import { clocking, type Elbow } from "./clocking";
 import type { Session } from "./session";
 import { RAD } from "./model";
@@ -8,6 +9,7 @@ export const clockPanel = `
  <div class="row presets"><button id="clockFirst">1 · First</button><button id="clockLast">2 · Second</button></div>
  <div id="clockInfo" role="status"></div>
  <small id="clockHelp"></small>
+ ${wrapPanel}
 </details>`;
 
 function dial(angle: number) {
@@ -51,5 +53,6 @@ export function drawClock(s: Session, part: Elbow, source: string) {
     (part === "first"
       ? "Zero is " + c.reference.toLowerCase().replace("+x", "+X") + "."
       : "Zero is the direction that returns the outlet parallel to the first inlet. Mark that plane on the connector before turning.");
+  drawWrap(s, part);
   return c;
 }
