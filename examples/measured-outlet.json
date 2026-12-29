@@ -1,0 +1,84 @@
+{
+  "start": {
+    "version": 4,
+    "pose": {
+      "angle": 22.5,
+      "roll": 0,
+      "turn": 60.217682431503476,
+      "gap": 3.0625,
+      "trap": 0,
+      "lead": 1,
+      "tail": null
+    },
+    "locks": {
+      "trap": "free",
+      "lead": "free",
+      "first": "installed",
+      "pipe": "installed",
+      "last": "installed",
+      "tail": "free"
+    },
+    "outlet": [
+      22.139945917182544,
+      2.661930432376792,
+      -1.8100251437823993,
+      0.9258895021985639,
+      0.332741304047099,
+      -0.17891856890644844
+    ],
+    "pendingFinish": {
+      "original": {
+        "version": 4,
+        "pose": {
+          "angle": 22.5,
+          "roll": 0,
+          "turn": 60,
+          "gap": 3.0625,
+          "trap": 0,
+          "lead": 1,
+          "tail": 6.25
+        },
+        "locks": {
+          "trap": "free",
+          "lead": "free",
+          "first": "installed",
+          "pipe": "installed",
+          "last": "free",
+          "tail": "free"
+        },
+        "outlet": [
+          22.139945917182544,
+          2.661930432376792,
+          -1.8100251437823993,
+          0.9258895021985639,
+          0.332741304047099,
+          -0.17891856890644844
+        ]
+      },
+      "request": {
+        "limits": {
+          "minCut": 0.8125,
+          "maxCut": 8.75,
+          "tolerance": 0.0345,
+          "degrees": 1,
+          "minimumFall": 0.25,
+          "minConnector": 1.5,
+          "maxConnector": 10,
+          "errors": {
+            "connector": 0.01,
+            "outlet": 0.01,
+            "turn": 0.25
+          }
+        },
+        "denominator": 16,
+        "strategy": "either"
+      }
+    }
+  },
+  "commands": [
+    {
+      "type": "measuredOutlet",
+      "cut": 7
+    }
+  ]
+}

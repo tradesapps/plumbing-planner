@@ -1,3 +1,4 @@
+import {measuredOutlet} from "../src/reach/measured-outlet"
 import {attachFinish,readPending} from "../src/reach/pending-finish"
 import {labBend} from "../src/reach/lab-bend"
 import {commonWindow} from "../src/reach/common-window"
@@ -172,6 +173,10 @@ function run(path: string) {
     if(cmd.type==="saveBend"){
       if(cmd!==doc.commands.at(-1))throw Error("Use saveBend as the final command.")
       return attachFinish(JSON.stringify(state),cmd)
+    }
+    if(cmd.type==="measuredOutlet"){
+      if(doc.commands.length!==1||!doc.start?.pendingFinish)throw Error("Use measuredOutlet alone on a saved pin with two options.")
+      return measuredOutlet(state,doc.start.pendingFinish,cmd.cut)
     }
     if(cmd.type==="resumeBend"){
       if(doc.commands.length!==1)throw Error("Open a saved pin with resumeBend alone.")

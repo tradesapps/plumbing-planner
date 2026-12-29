@@ -1907,3 +1907,9 @@ Open `/?demo=choose`. All saves in this walkthrough stay in this tab. Use **Comp
 You can select **Record bend as installed** in the example and confirm. Preview A for 7″ and B for 7½″. Only the outlet length changes. Accept one, save and reload. **Restart** starts the example over without affecting the ordinary lab job. The trap link is level in the model. Fall checks here apply to the connector and final outlet.
 
 ![Two alternative pipes at an installed bend](reach/choose.png)
+
+### Check a pipe in hand
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/measured-outlet.json` and change `cut` to the measured full length in inches. Each destination reports the continuous interval after the existing errors, grade and stock bounds. A negative difference is short of the nearest acceptable length, a positive one exceeds it. No cutting procedure is implied. A pipe at or below the ¾″ insertion depth cannot project past the socket face.
+
+The example has a 7″ piece. A accepts it with 6¼″ showing. B is about 0.49388″ short of the minimum and has no placement command. At 7½″ the fit switches to B, with 6¾″ showing. A and B share the same stop and axis. A valid command starts from the installed bend, and only the outlet exposure changes. An empty common interval rules out using one unchanged length at both ends for this pin and these limits.
