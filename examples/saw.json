@@ -1,0 +1,32 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": {
+        "trap": 65,
+        "lead": 1,
+        "roll": -19.49,
+        "gap": 3.5,
+        "turn": 30.51,
+        "tail": 3.923924923367718
+      }
+    },
+    { "type": "remember" },
+    { "type": "lock", "part": "trap", "state": "pin" },
+    { "type": "place", "change": { "roll": 0, "turn": 0 } },
+    {
+      "type": "markedCuts",
+      "target": "saved",
+      "step": 1,
+      "division": 16,
+      "rank": 1
+    },
+    {
+      "type": "saw",
+      "target": "saved",
+      "error": 0.012,
+      "first": 0.1,
+      "second": 0.1
+    }
+  ]
+}

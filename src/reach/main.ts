@@ -508,6 +508,7 @@ function aimPreview() {
         recall(session),
         position,
         direction,
+        input("holdLink").checked,
       );
       $("aimNote").textContent =
         "Blue trial · " +

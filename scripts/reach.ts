@@ -1,3 +1,4 @@
+import { saw } from "../src/reach/saw";
 import { markedCuts } from "../src/reach/marked-cuts";
 import { setting } from "../src/reach/setting";
 import { markedPairs } from "../src/reach/marks";
@@ -140,7 +141,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "markedCuts" ||
+      (cmd.type === "saw" ||
+        cmd.type === "markedCuts" ||
         cmd.type === "setting" ||
         cmd.type === "marks" ||
         cmd.type === "boundRolls" ||
@@ -164,6 +166,21 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "saw") {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Use saw as the last command.");
+        return saw(
+          state,
+          target,
+          cmd.error,
+          cmd.holdConnector,
+          cmd.position,
+          cmd.direction,
+          cmd.first,
+          cmd.second,
+          cmd.budget,
+        );
+      }
       if (cmd.type === "markedCuts") {
         const result = markedCuts(
           state,

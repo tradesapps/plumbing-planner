@@ -438,3 +438,13 @@ Try the [whole-degree example](#choosing-both-angle-marks). Choose **Cuts + roll
 The list shows the best pair for each usable combination of adjacent cuts. Use **Keep connector cut exact** if it is already cut but can still rotate. A pin or installed lock fixes its upstream geometry too. Inspect the blue trial, the table and the setting error check. **Apply cuts and rolls** adopts the selected lengths and angles. Save to retain them. Check slope and access separately.
 
 Run `npm run reach -- examples/marked-cuts.json`. Set `"rank": 1` in the last command to adopt the first cut set. Set `"holdConnector": true` to keep its length or change `division` to 8, 16, 32 or 64. The search considers only the adjacent marks on existing free pieces. A miss leaves other cuts and angles open.
+
+## Including saw error
+
+With the [first marked plan](#choosing-cuts-and-rolls-together) selected, leave **Keep connector cut exact** off and open **Saw and elbow setting error**. Enter 0.012″ for each free cut and ±0.1° for both rolls. The allowed point miss is 1/16″, or 0.0625″.
+
+![Saw and roll errors that together exceed the limit](reach/saw.png)
+
+Either the cut errors alone or the roll errors alone stay within the limits. Together they can miss by 0.063517″. The failing combination uses 2.512″ for the trap link, 5.012″ for the connector, 4.6995″ for the outlet pipe and rolls of −20.1° and 30.9°. These are example errors, with full insertion assumed. They do not describe a manufacturer's tolerances.
+
+Run `npm run reach -- examples/saw.json`. The `saw` command checks the current trial against its target. It omits held lengths, including the connector if `holdConnector` is true on this command. For fixed rolls the outlet is affine in the cut lengths. Its distance to the target is convex, so at least one extreme combination attains the worst distance. The direction is independent of length. Each extreme combination gets its own angular check budget. Any inconclusive checks leave coverage unresolved unless a definite miss is found.

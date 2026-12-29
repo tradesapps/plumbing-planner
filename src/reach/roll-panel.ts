@@ -6,7 +6,7 @@ import type { Part } from "./model";
 
 export const rollPanel = `
  <details class="block" id="rollRoom"><summary id="rollSummary">Roll allowance</summary>
- <p>Change one dry joint at a time. Example limits relative to this pose, independent of the solver.</p>
+ <p>Limits apply to the current pose, or to the remembered target while aiming.</p>
  <div class="row"><label for="pointLimit">Outlet shift (in)</label><input id="pointLimit" type="number" value="0.0625" min="0" step="any"></div>
  <div class="row"><label for="dirLimit">Direction change (°)</label><input id="dirLimit" type="number" value="1" min="0" max="180" step="any"></div>
  <div id="aimTool" hidden>
@@ -26,6 +26,8 @@ export const rollPanel = `
     <details id="jointError" hidden><summary>Setting error on both elbows</summary>
      <div class="row"><label for="firstError">First ± (°)</label><input type="number" min="0" max="180" step="any" id="firstError" value="0.1"></div>
      <div class="row"><label for="secondError">Second ± (°)</label><input type="number" min="0" max="180" step="any" id="secondError" value="0.1"></div>
+     <div class="row" id="sawRow" hidden><label for="sawError">Each free cut ± (in)</label><input type="number" min="0" step="any" id="sawError" value="0"></div>
+     <small id="sawPieces"></small>
      <div id="errorFacts" role="status"></div>
      <small>Independent errors around the trial. Held rolls stay fixed. Geometry only.</small>
     </details>

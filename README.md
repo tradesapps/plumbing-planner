@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Saw and elbow setting error** [checks cuts and angles together](docs/reach.md#including-saw-error).
 - **Cuts + rolls** [finds tape and elbow marks that work together](docs/reach.md#choosing-cuts-and-rolls-together).
 - **Setting error on both elbows** [checks two imperfect angles together](docs/reach.md#checking-simultaneous-setting-error).
 - **Elbow marks** [finds pairs on whole-degree marks](docs/reach.md#choosing-both-angle-marks).
