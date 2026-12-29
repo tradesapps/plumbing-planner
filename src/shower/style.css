@@ -416,3 +416,27 @@ footer {
     grid-column: span 2;
   }
 }
+#sources {
+  margin-bottom: 16px;
+}
+#comparison {
+  max-width: 740px;
+  font-variant-numeric: tabular-nums;
+}
+#comparison caption {
+  text-align: left;
+  color: var(--soft);
+  margin-bottom: 10px;
+}
+@media (max-width: 460px) {
+  #comparison table {
+    font-size: 12px;
+  }
+  #comparison th:first-child {
+    max-width: 75px;
+  }
+  .lower th button {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}

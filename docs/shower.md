@@ -68,3 +68,27 @@ node_modules/.bin/vite-node scripts/shower.ts original shower-offset.json
 ```
 
 Export the free-direction, ¼″/ft trial for this example. The three commands report a nominal pass, a plumb shower conflict, then two bore conflicts. The file retains any plumb shower requirement selected at export. The CLI can also impose that requirement independently.
+
+## A1 · Keep the same cuts under a different reference
+
+Open **Catalog vs. Revit** under the replay panel. All three families are published in Charlotte's product library. Their metadata names Charlotte Pipe and Foundry as manufacturer and SMARTBIM, LLC as the object creator. The families are Revit 2017 files updated in 2019. Use the [actual nominal row for each size](../src/shower/bim.json), regardless of the free-text description on the saved instance.
+
+| ABS part | Catalog | Embedded row | With virtual fitting centers fixed |
+| --- | --- | --- | --- |
+| [706 X 2″ trap](https://charlottepipe.archbase.io/products/4b76fc43-f85d-4ee4-b990-71dba48919f6) | A 6.59375, B 4.75, C 2.25 | A 6.81, B 4.88, C 2.38 | B − C = 2.50 in both. Arm shortens by 0.21625″. |
+| [601 3 × 3 × 2″ wye](https://charlottepipe.archbase.io/products/0c705438-6ce9-4e73-84bc-c4dc5756c4ea) | A 5, B 0.8125, C 4.65625 | A 5, B 0.88, C 4.63 | Main inlet gains 0.0675″, main outlet loses 0.0675″, branch gains 0.02625″. |
+| [321 1½″ elbow](https://charlottepipe.archbase.io/products/618e014b-1699-4491-a48f-f37efec3b430) | A 1.125 | A 1.13 | Difference consistent with rounding. Each adjacent pipe loses 0.005″ per end at an elbow. |
+
+These are calculations under the same stop convention. The table fields do not establish that a regenerated solid uses that convention. Socket depths match the selected HL fields. The 401 reducing tee stays at catalog values because we could not verify a matching ABS family. The 400 same-size tee, 404 street tee and PVC models cannot substitute for it. Pipe outside diameters stay unchanged. Model placement flags and these lookup columns do not measure molded angles. A separate section through the exact part's connector axes would be needed to test factory pitch.
+
+The first check holds the cuts **and their endpoints**. Under the second reference the inferred centers no longer agree at the trap, wye or four elbows. The second check holds all fitting centers and terminal positions and recalculates the lengths in a separate copy. The same 14 routes again meet the modeled checks on the wider deck with a free shower direction. Those hypothetical lengths no longer use the same sixteenth-inch grid. Neither set meets the original hole requirements or the plumb shower condition. The scene and downloads always use the catalog.
+
+Download the Revit ZIP for each linked part into a directory as `706X.zip`, `601.zip`, and `321.zip`. The extractor checks the recorded RFA digests, lookup names, column order and row labels against the numeric sizes. In a Python virtual environment, run
+
+```sh
+python3 -m pip install olefile==0.47
+python3 scripts/read-shower-bim.py /path/to/zips | diff -u src/shower/bim.json -
+node_modules/.bin/vite-node scripts/shower.ts wider shower-offset.json table
+```
+
+The diff should be empty. The CLI tests the original exported cut endpoints under the table hypothesis and should reject them. Only the UI and tests run the separate recalculation.

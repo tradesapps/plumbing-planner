@@ -1,3 +1,4 @@
+import { compare } from "./compare";
 import { witness, replay } from "./replay";
 import { downloadJSON } from "../reach/outlet-handoff";
 import { ventRoutes } from "./routes";
@@ -5,7 +6,8 @@ import { site, trial, jobFor, type Layout, type PipeId } from "./layout";
 import { createScene, type View } from "./scene";
 import "./style.css";
 
-const n = (v: number, d = 3) => (Math.abs(v) < 1e-10 ? 0 : v).toFixed(d);
+const n = (v: number, d = 3) =>
+  (Math.abs(v) < 1e-10 ? 0 : Number(v.toFixed(10))).toFixed(d);
 const get = (key: string) => document.getElementById(key)!;
 const gradeList = [0.25, 0.125, 0, 0.26, 0.3, 0.375, 0.5];
 const modes = {
@@ -90,6 +92,11 @@ get("app").innerHTML =
 <section><h2>Through the deck</h2><p>¾″ subfloor · ⅛″ extra diameter required</p><div id="bores"></div></section></div>
 <section class="replay"><div class="intro"><h2>Independent replay</h2><button id="export">Download cuts · JSON</button></div>
 <div id="results"></div><p>Rebuilt from cut endpoints. Pipe clearance includes the embedded ends. Fitting bodies and installation space remain unchecked.</p></section>
+<details id="sources"><summary>Catalog vs. Revit · Do these cuts still fit?</summary>
+<p>We compared Charlotte Pipe’s ABS <a href="https://charlottepipe.archbase.io/products/4b76fc43-f85d-4ee4-b990-71dba48919f6">706X trap</a>, <a href="https://charlottepipe.archbase.io/products/0c705438-6ce9-4e73-84bc-c4dc5756c4ea">601 wye</a> and <a href="https://charlottepipe.archbase.io/products/618e014b-1699-4491-a48f-f37efec3b430">321 bend</a> tables with the print catalog. The 401 tee stays at its catalog dimensions. SMARTBIM, LLC created these families.</p>
+<div id="comparison"></div>
+<p>Both trap references put the inlet stop 2.5″ below the outlet axis. Neither lookup lengths nor the Revit placement flag establish the molded angle. This comparison assumes the same square trap and tee, identical sockets and fixed fitting centers. The scene and download use catalog dimensions throughout.</p>
+</details>
 <details><summary>What changed from Lane 3?</summary><p>Lane 3’s saved shower has coincident trap ports. Here the 706 X outlet face sits 7.34375″ from the inlet axis and the inlet face sits 1.75″ below the outlet axis. The point model also offsets the vent vertically by ⅛″. Here the tee axes intersect.</p><p>The 401 reducing tee and 601 wye use the dimensions in <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf">DC-DWV</a> on pages 10, 37, 52 and 57. A square tee and trap are explicit assumptions. A factory pitch would need confirmation. No allowance for joint movement. Main fall is fixed at ¼″ per foot.</p></details>
 <footer>Geometry experiment only. Verify fitting selection, body clearance, terminal directions, assembly access, venting and code separately. No drilling or cut instructions.</footer></main>`;
 const grade = get("grade") as HTMLSelectElement,
@@ -109,6 +116,9 @@ try {
 function render(reset = false) {
   const bent = selected === "offset";
   get("alternatives").hidden = !bent;
+  document.querySelector<HTMLButtonElement>('[data-view="return"]')!.hidden =
+    !bent;
+  get("sources").hidden = false;
   get("scene").style.visibility = "";
   get("export").removeAttribute("disabled");
   const fall = Number(grade.value),
@@ -161,6 +171,8 @@ function render(reset = false) {
     get("summary").innerHTML =
       "<h2>No return in this family</h2><p>Zero fall misses the grade requirement. Choose ¼″/ft to compare the offsets.</p>";
     get("scene").style.visibility = "hidden";
+    get("sources").hidden = true;
+    get("comparison").replaceChildren();
     get("export").setAttribute("disabled", "");
     get("export").onclick = null;
     for (const key of ["cuts", "bores", "issues", "results"])
@@ -172,6 +184,12 @@ function render(reset = false) {
   const original = replay(site(), data);
   const report = (r: typeof check) =>
     r.ok ? "Checked dimensions fit" : r.failed.join(" · ");
+  const other = compare(l);
+  get("comparison").innerHTML = `
+   <p><b>Keep the cuts and endpoints</b> · ${report(other.original)}</p>
+   <p><b>Recalculate lengths only</b> · ${report(other.recut)}</p>
+   <table><caption>Calculated cuts in inches · table values are hypothetical</caption><thead><tr><th>Pipe</th><th>Catalog</th><th>Revit</th><th>Change</th></tr></thead><tbody>
+   ${other.rows.map((r) => `<tr><th>${names[r.id]}</th><td>${n(r.catalog, 4)}</td><td>${n(r.hypothetical, 4)}</td><td>${r.delta > 1e-9 ? "+" : ""}${n(r.delta, 5)}</td></tr>`).join("")}</tbody></table>`;
   const tight = l.space.pairs[0];
   get("results").innerHTML =
     `<article><b>Selected deck</b><p class="${check.ok ? "" : "bad"}">${report(check)}</p></article>
@@ -196,13 +214,13 @@ function render(reset = false) {
   get("cuts").innerHTML = l.pipes
     .map(
       (p) =>
-        `<tr><th><button data-pipe="${p.id}" aria-pressed="${p.id === active}">${names[p.id]}</button></th><td>${n(p.cut)}</td><td class="${p.gap < 0 ? "bad" : ""}">${n(p.gap)}</td><td>${n(p.od)}</td></tr>`,
+        `<tr><th><button data-pipe="${p.id}" aria-pressed="${p.id === active}">${names[p.id]}</button></th><td>${n(p.cut, 4)}</td><td class="${p.gap < 0 ? "bad" : ""}">${n(p.gap)}</td><td>${n(p.od)}</td></tr>`,
     )
     .join("");
   get("bores").innerHTML = l.openings
     .map(
       (o, i) =>
-        `<article><div><b>${i ? "Vent" : "Drain"} · Ø ${n(o.bore.diameterIn)}″</b><span class="${o.diameterMargin < -1e-9 ? "bad" : ""}">${n(o.diameterMargin)}″ margin</span></div><p>Center (${n(o.bore.center.x)}, ${n(o.bore.center.z)}) · Axis shift ${n(o.centerShift)}″</p><p>Pipe needs Ø ${n(o.physical)}″ at this center. Including clearance, Ø ${n(o.required)}″.</p></article>`,
+        `<article><div><b>${i ? "Vent" : "Drain"} · Ø ${n(o.bore.diameterIn, 4)}″</b><span class="${o.diameterMargin < -1e-9 ? "bad" : ""}">${n(o.diameterMargin)}″ margin</span></div><p>Center (${n(o.bore.center.x)}, ${n(o.bore.center.z)}) · Axis shift ${n(o.centerShift)}″</p><p>Pipe needs Ø ${n(o.physical)}″ at this center. Including clearance, Ø ${n(o.required)}″.</p></article>`,
     )
     .join("");
   show?.(l, view, deck.checked, active, reset);
@@ -250,6 +268,7 @@ get("reset").onclick = () => {
   deck.checked = true;
   plumb.checked = wider.checked = false;
   route.replaceChildren();
+  (get("sources") as HTMLDetailsElement).open = false;
   render(true);
 };
 render(true);

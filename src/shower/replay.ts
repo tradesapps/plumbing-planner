@@ -1,4 +1,5 @@
 import { Vector3 as V } from "three";
+import tables from "./bim.json";
 import type { Job, Layout, PipeId } from "./layout";
 
 // Use only reported pipe cuts and separating directions. Reconstruct the
@@ -108,7 +109,20 @@ function boreCheck(p: Item, i: number, site: Job["site"]) {
   return "";
 }
 
-export function replay(job: Job, data: Witness, requirePlumb = false) {
+export function replay(
+  job: Job,
+  data: Witness,
+  requirePlumb = false,
+  reference: "catalog" | "table" = "catalog",
+) {
+  const useTable = reference === "table";
+  const trap = useTable
+    ? tables["706X"].row
+    : { A: 6 + 19 / 32, B: 4.75, C: 2.25 };
+  const wye = useTable
+    ? tables["601"].row
+    : { A: 5, B: 13 / 16, C: 4 + 21 / 32 };
+  const elbow = useTable ? tables["321"].row.A : 1.125;
   const failed: string[] = [];
   const bent = data.schema === "reach.floor-shower.offset.v1";
   const count = bent ? 10 : 6;
@@ -145,7 +159,7 @@ export function replay(job: Job, data: Witness, requirePlumb = false) {
     for (let i = 1; i < riser.length; i++) {
       const a = riser[i - 1],
         b = riser[i];
-      close("bend " + i + " center", a.past(1.125), b.back(1.125));
+      close("bend " + i + " center", a.past(elbow), b.back(elbow));
       match("bend " + i + " turn", a.u.dot(b.u), Math.SQRT1_2);
       if (b.u.y <= 0) failed.push(b.id + " rise");
       if (extrema(b, new V(0, 1, 0))[0] < job.site.members[0].box.max.y - eps)
@@ -162,7 +176,7 @@ export function replay(job: Job, data: Witness, requirePlumb = false) {
   close("main inlet", before.start, new V().copy(job.mainDrainStart));
   close("main outlet", after.end, new V().copy(job.mainDrainTerminal.point));
   // The trap inlet stop is B-C below the virtual corner.
-  close("trap centers", drop.past(-2.5), arm.back(6 + 19 / 32));
+  close("trap centers", drop.past(trap.C - trap.B), arm.back(trap.A));
   match("trap angle", drop.u.dot(arm.u), 0);
   close("drain direction", arm.u, branch.u);
   const leg = data.reverseTee ? 1 + 15 / 16 : 1 + 1 / 16;
@@ -170,8 +184,8 @@ export function replay(job: Job, data: Witness, requirePlumb = false) {
   close("vent center", arm.past(leg), vent.back(2 + 3 / 16));
   match("vent angle", arm.u.dot(vent.u), 0);
   close("main direction", before.u, after.u);
-  close("wye run", before.past(5 - 13 / 16), after.back(13 / 16));
-  close("wye branch", branch.past(4 + 21 / 32), after.back(13 / 16));
+  close("wye run", before.past(wye.A - wye.B), after.back(wye.B));
+  close("wye branch", branch.past(wye.C), after.back(wye.B));
   match("wye angle", before.u.dot(branch.u), Math.SQRT1_2);
   if (drop.u.y >= 0 || vent.u.y <= 0) failed.push("riser direction");
   for (const [i, p] of [drop, vent].entries()) {

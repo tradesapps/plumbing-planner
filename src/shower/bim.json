@@ -1,0 +1,62 @@
+{
+  "706X": {
+    "file": "Pipe-Fitting_P-Trap_ABS-DWV_706-X_Charlotte_2017.rfa",
+    "sha256": "6873e7def64d4f5465ffe5ce568032ab29c740d044945709fd08af35313767ac",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "updated": "2019-09-06T16:28:22Z",
+    "table": "ABS-706-X",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "PID": 2.37,
+      "A": 6.81,
+      "B": 4.88,
+      "HL": 0.75,
+      "C": 2.38
+    }
+  },
+  "601": {
+    "file": "Pipe-Fitting_Wye-Reducing_ABS-DWV_601_Charlotte_2017.rfa",
+    "sha256": "945ca99d3349ab84024b4e13ba39303e012e571f0f8450ae0b284af30cc2450b",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "updated": "2019-08-26T17:20:05Z",
+    "table": "ABS-601",
+    "size": "3x3x2",
+    "row": {
+      "ND1": 3.0,
+      "ND2": 3.0,
+      "ND3": 2.0,
+      "POD1": 3.62,
+      "PID1": 3.49,
+      "POD2": 3.62,
+      "PID2": 3.49,
+      "POD3": 2.49,
+      "PID3": 2.37,
+      "A": 5.0,
+      "B": 0.88,
+      "HL": 1.5,
+      "HL1": 1.5,
+      "HL2": 0.75,
+      "C": 4.63
+    }
+  },
+  "321": {
+    "file": "Pipe-Fitting_Eight-Bend_ABS-DWV_321_Charlotte_2017.rfa",
+    "sha256": "1926665cf45a0528447c4133399da58a6506fa4110ec86b2231a27a1f1a7ba2e",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "updated": "2019-08-26T17:20:12Z",
+    "table": "ABS-321",
+    "size": "1.5",
+    "row": {
+      "ND": 1.5,
+      "POD": 1.92,
+      "PID": 1.895,
+      "HL": 0.687,
+      "A": 1.13
+    }
+  }
+}
