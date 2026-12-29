@@ -1,3 +1,5 @@
+import { pipeDatums, type Straight } from "./pipe-datums";
+import { partLabel } from "./outlet-handoff";
 import { travelPanel } from "./pin-travel-panel";
 import { View } from "./view";
 import { exampleDialog } from "./examples";
@@ -42,8 +44,8 @@ id("app").innerHTML = `
 <nav><button id="examplesButton">Examples</button><button id="reset">Start over</button></nav></header>
 <main><section class="stage" aria-label="Interactive 3D assembly">
 <div id="view"></div>
-<div class="sceneHead"><strong>2″ ABS · 22.5° pair</strong><div><button id="iso">3D</button><button id="front">Front</button><button id="top">Top</button></div></div>
-<div class="legend"><span>Installed elbow</span><span id="linkState"></span><label><input type="checkbox" id="show" checked> Overlay accepted</label></div>
+<div class="sceneHead"><select id="inspectCut" aria-label="Inspect pipe cuts"><option value="">Inspect cuts</option><option value="lead">Trap link</option><option value="pipe">Connector</option><option value="tail">Outlet</option></select><div><button id="iso">3D</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div id="cutStrip" hidden></div><div class="legend" id="legend"><span>Installed elbow</span><span id="linkState"></span><label><input type="checkbox" id="show" checked> Overlay accepted</label></div>
 </section><aside>
 <div class="steps" aria-label="Progress"><span>01 · Pick</span><span>02 · Move</span><span>03 · Save</span></div>
 <h1 id="title"></h1>
@@ -59,7 +61,7 @@ id("app").innerHTML = `
 <button id="action"></button>
 <div class="tools"><button id="back">Discard preview</button><button id="job">Export job</button></div>
 <details><summary>Dimensions and limits</summary>
-<p>Charlotte 324 elbows with a rigid 706 X trap. Cut lengths include ¾″ for each engaged socket. The first elbow is installed. Orange indicates a planned pin.</p>
+<p id="cutCoords"></p><p>2″ ABS · 22.5° pair. Charlotte 324 elbows with a rigid 706 X trap. Cut lengths include ¾″ for each engaged socket. The first elbow is installed. Orange indicates a planned pin.</p>
 <p>Example limits are illustrative. Connector up to 4 9/16″, outlet up to 8¾″. Both saw cuts ±0.01″ and final roll ±0.25°. Tip within 0.0345″ and exit within 1°. Minimum fall on both runs ¼″ per foot.</p>
 <p id="detail"></p><p>Nominal geometry only. Check stock, fit, clearance and local code separately.</p>
 <a href="?demo=cone&case=marks" target="_blank" rel="noopener">Open the full example separately ↗</a></details>
@@ -124,11 +126,55 @@ function draw() {
   const check = shifted?.check ?? selected.check;
   const ok = !!check.covered;
   const w = check.position;
+  const selectedCut = (id("inspectCut") as HTMLSelectElement).value as
+    Straight | "";
+  const measure = selectedCut
+    ? pipeDatums(pose, s.locks, selectedCut)
+    : undefined;
+  id("legend").hidden = !!measure;
+  id("cutStrip").hidden = !measure;
+  id("cutCoords").hidden = !measure;
+  if (measure) {
+    const { before, after, length, shown, heldBy, lock, cutStart, cutEnd } =
+      measure;
+    const label = heldBy
+      ? (lock === "installed" ? "Installed through " : "Pinned through ") +
+        partLabel[heldBy]
+      : "Free pipe";
+    const hidden = (n: number) => "<b>" + fmt(n) + "″ in hub</b>";
+    id("cutStrip").innerHTML =
+      "<strong>" +
+      fmt(length, 7) +
+      "″ cut · " +
+      label +
+      "</strong><div>" +
+      [
+        before ? hidden(before) : "",
+        "<span>" + fmt(shown, 7) + "″ exposed</span>",
+        after ? hidden(after) : "",
+      ]
+        .filter(Boolean)
+        .join(" + ") +
+      "</div>";
+    const xyz = (v: typeof cutStart) =>
+      v
+        .toArray()
+        .map((n) => fmt(n, 6))
+        .join(", ");
+    id("cutCoords").textContent =
+      "Cut ends in inches (" +
+      xyz(cutStart) +
+      ") to (" +
+      xyz(cutEnd) +
+      "). Full socket engagement assumed. Exterior shapes are schematic.";
+  }
   view.showOutlet(
     { ...s, pose },
-    !done && show.checked ? s.pose : undefined,
+    !measure && !done && show.checked ? s.pose : undefined,
     { mode: "cone", curves: [], caption: "" },
-    goal,
+    measure ? undefined : goal,
+    undefined,
+    measure,
   );
   id("linkState").style.setProperty("--link", start ? "#008682" : "#ed8525");
   id("linkState").textContent = start ? "Free connector" : "Pinned connector";
@@ -254,7 +300,11 @@ id("returnTarget").onclick = () => {
   fine = false;
   draw();
 };
-id("reset").onclick = () => set([]);
+id("inspectCut").onchange = draw;
+id("reset").onclick = () => {
+  (id("inspectCut") as HTMLSelectElement).value = "";
+  set([]);
+};
 id("show").onchange = draw;
 id("fineChoice").onclick = () => {
   fine = !fine;

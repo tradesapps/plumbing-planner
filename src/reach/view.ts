@@ -1,3 +1,4 @@
+import type { PipeDatums } from "./pipe-datums";
 import type { OutletGuide } from "./outlet-guide";
 import type { clocking } from "./clocking";
 import * as T from "three";
@@ -128,6 +129,46 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
   mark("tail");
   return m;
 }
+function reveal(root: Group, measure: PipeDatums) {
+  for (const child of root.children) {
+    if (!(child instanceof T.Mesh)) continue;
+    if (child.userData.part === measure.part) child.visible = false;
+    else {
+      child.material.transparent = true;
+      child.material.depthWrite = false;
+      child.material.opacity = 0.105;
+      child.material.side = T.FrontSide;
+    }
+  }
+  const { start, end, cutStart, cutEnd, axis, before, after } = measure;
+  const insert = 0xe89628;
+  const exposed = 0x007e7d;
+  tube(root, cutStart, start, 1.1875, insert);
+  tube(root, start, end, 1.1875, exposed);
+  tube(root, end, cutEnd, 1.1875, insert);
+  tube(root, cutStart, cutEnd, 1.0335, 0x173448);
+  for (const [pos, color] of [
+    [cutStart, before ? insert : exposed],
+    [cutEnd, after ? insert : exposed],
+  ] as const) {
+    const cap = solid(root, new T.RingGeometry(1.0335, 1.1875, 56), color);
+    cap.position.copy(pos);
+    cap.quaternion.setFromUnitVectors(Z, axis);
+  }
+  for (const [face, depth] of [
+    [start, before],
+    [end, after],
+  ] as const) {
+    if (!depth) continue;
+    const ring = solid(
+      root,
+      new T.TorusGeometry(1.195, 0.028, 10, 56),
+      0xffffff,
+    );
+    ring.position.copy(face);
+    ring.quaternion.setFromUnitVectors(Z, axis);
+  }
+}
 function line(root: Group, ps: V[], color: number, dashed = false) {
   const mat = dashed
     ? new T.LineDashedMaterial({ color, dashSize: 0.18, gapSize: 0.12 })
@@ -161,6 +202,7 @@ export class View {
     guide?: OutletGuide,
     rejected?: number[],
     alternative?: Pose,
+    measure?: PipeDatums,
   ) {
     const fit = this.outlet?.mode !== guide?.mode;
     this.outlet = guide;
@@ -175,6 +217,9 @@ export class View {
       undefined,
       undefined,
       alternative ? { pose: alternative, active: 1, whole: true } : undefined,
+      undefined,
+      false,
+      measure,
     );
     if (fit) this.preset("keep");
   }
@@ -344,6 +389,7 @@ export class View {
     overlay?: { pose: Pose; active: number; whole?: boolean },
     guide?: ReturnType<typeof clocking>,
     showTrialAxis = false,
+    measure?: PipeDatums,
   ) {
     const fit =
       this.segment !== segment ||
@@ -363,6 +409,7 @@ export class View {
       this.labels.push({ el, p });
     };
     const m = assembly(this.root, data.pose, data.locks);
+    if (measure) reveal(this.root, measure);
     // Snapshot just the solid parts before drawing the overlay, ghost and map.
     this.bodies = this.root.children.filter((obj) => obj.userData.part);
     if (selected)
@@ -378,8 +425,10 @@ export class View {
     grid.material.transparent = true;
     grid.material.opacity = 0.42;
     this.root.add(grid);
-    tag(new V(), "IN", "in");
-    tag(m.point, "OUT", "out");
+    if (!measure) {
+      tag(new V(), "IN", "in");
+      tag(m.point, "OUT", "out");
+    }
     const { rows, caption } = this.outlet
       ? { rows: [], caption: "" }
       : sample(data, sweep);

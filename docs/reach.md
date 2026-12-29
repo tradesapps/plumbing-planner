@@ -1443,3 +1443,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/held-cuts.json`. The 
 On a portrait phone the controls scroll below the 3D assembly. Try the **+** step after pinning B. Use **Move target** to preview the nearest covered location or **Keep target** to try a finer cut. **Return to request** restores the exact location from before the adjustment. The travel strip always refers to 1/16″ marks. A different choice can remain valid in a gap on that strip.
 
 ![Compare a finer cut while keeping the 3D model in view](reach/pin-phone.png)
+
+## Inspect the buried ends
+
+Use **Inspect cuts** over the 3D assembly at `/?demo=pin`. Select **Connector**, choose B and pin it. The amber ends each go ¾″ into the two sockets. Teal shows the 3″ between the faces, giving a 4½″ cut. Select **Outlet** and try +¼″. Only one end is inserted. The 5 5/16″ visible portion needs a 6 1/16″ cut. Choose **Inspect cuts** again for the normal view.
+
+Expand **Dimensions and limits** for cut endpoint coordinates in inches in the assembly frame. Measurements assume full socket engagement using the nominal catalog dimensions above. The ghosted exteriors are schematic. The inspection changes neither the part nor its pin.
+
+![Stop-to-stop connector inside the two sockets](reach/pin-insertion.png)

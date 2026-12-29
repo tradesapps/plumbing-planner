@@ -495,3 +495,51 @@ summary {
     padding: 12px;
   }
 }
+#inspectCut {
+  border: 1px solid #bacfd1;
+  color: #075e59;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px;
+  font: 600 13px system-ui;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#cutStrip {
+  position: absolute;
+  bottom: 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.55;
+  width: fit-content;
+  max-width: 98%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fffffff2;
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  border-radius: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#cutStrip b {
+  color: #995006;
+}
+#cutStrip span {
+  color: #00645d;
+  font-weight: 650;
+}
+@media (max-width: 800px), (max-height: 520px) {
+  #inspectCut {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #cutStrip {
+    bottom: 3px;
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+  .stage:has(#cutStrip:not([hidden])) #view {
+    inset: 22px 0 31px;
+  }
+}
