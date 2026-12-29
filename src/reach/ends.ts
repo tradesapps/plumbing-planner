@@ -1,5 +1,5 @@
 import { fixedBy, leg, MAX_GAP, RAD, type Pose, type Target } from "./model";
-import { option, slide, type Option } from "./compare";
+import { option, slide, rangedOption, type Option } from "./compare";
 import type { Session } from "./session";
 
 // For parallel axes the translation is free. Otherwise v, the middle
@@ -30,9 +30,20 @@ export function fitEnds(
   const c = Math.cos(angle * RAD),
     k = c / (1 + cos),
     q2 = 1 - 2 * c * k;
-  if (q2 <= 1e-12)
-    return reject("At the bend limit · coplanar range unresolved.");
+
   const transverse = (p.x * u.y - p.y * u.x) / sin;
+  const axialOut = (p.x * u.x + p.y * u.y) / (sin * sin);
+  const axialIn = -p.z - axialOut * cos;
+  if (Math.abs(cos - Math.cos(2 * angle * RAD)) <= 1e-14) {
+    if (Math.abs(transverse) > 1e-8)
+      return reject(
+        "At full turn the end lies " +
+          Math.abs(transverse).toPrecision(3) +
+          " in outside the bend plane.",
+      );
+    return fullTurn(s, target, angle, axialIn, axialOut, station);
+  }
+  if (q2 <= 1e-12) return reject("Near the bend limit · placement unresolved.");
   const distance = Math.abs(transverse) / Math.sqrt(q2);
   const f = leg(angle),
     gap = distance - 2 * f,
@@ -42,9 +53,8 @@ export function fitEnds(
       "Required connector gap " + gap.toFixed(3) + " in outside 0–12 in.",
     );
   // P = (lead + F + kD)i + (tail + F + kD)u ± qD n.
-  const axialOut = (p.x * u.x + p.y * u.y) / (sin * sin);
   const tail = axialOut - f - k * distance;
-  let lead = -p.z - axialOut * cos - f - k * distance;
+  let lead = axialIn - f - k * distance;
   if (Math.min(lead, tail) < 0.25 - eps || Math.max(lead, tail) > 36 + eps)
     return reject(
       "Outer exposures " +
@@ -68,4 +78,27 @@ export function fitEnds(
   // with the same forward construction as the direct and sliding tools.
   lead = Math.max(0.25, Math.min(36, lead));
   return option({ ...s, pose: { ...s.pose, lead } }, target, angle);
+}
+
+// At twice the bend angle the bisector v = k(i+u) is unique, but
+// the connector length is free. The outer cuts grow together.
+function fullTurn(
+  s: Session,
+  t: Target,
+  angle: Pose["angle"],
+  axialIn: number,
+  axialOut: number,
+  station?: number,
+) {
+  const f = leg(angle),
+    k = 1 / (2 * Math.cos(angle * RAD));
+  const delta = axialOut - axialIn;
+  // inlet = x, outlet = x + delta, connector = (atTouch - x)/k.
+  const atTouch = axialIn - f - 2 * f * k;
+  const lo = Math.max(0.25, 0.25 - delta, atTouch - k * MAX_GAP);
+  const hi = Math.min(36, 36 - delta, atTouch);
+  // At this crossing the shorter outer exposure equals the connector.
+  // Clamping to the feasible interval maximizes the shortest exposure.
+  const best = (atTouch - k * Math.min(0, delta)) / (1 + k);
+  return rangedOption(s, t, angle, lo, hi, best, station);
 }

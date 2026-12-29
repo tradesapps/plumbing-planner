@@ -107,7 +107,7 @@ export function slide(
   const min = 0.25,
     max = 36,
     eps = 1e-9;
-  let lo = Math.max(min, total - max),
+  const lo = Math.max(min, total - max),
     hi = Math.min(max, total - min);
   if (lo > hi + eps)
     return reject(
@@ -115,6 +115,21 @@ export function slide(
         ? "Too little room for two ¼ in ends."
         : "Outer pipes exceed the 36 in limits.",
     );
+  return rangedOption(s, target, angle, lo, hi, (lo + hi) / 2, station);
+}
+
+export function rangedOption(
+  s: Session,
+  target: Target,
+  angle: Pose["angle"],
+  lo: number,
+  hi: number,
+  preferred: number,
+  station?: number,
+): Option {
+  const eps = 1e-9;
+  const reject = (reason: string) => ({ angle, reason });
+  if (lo > hi + eps) return reject("No common range for the three cuts.");
   if (hi < lo) hi = lo;
   if (fixedBy(s.locks, "lead")) {
     const fixed = s.pose.lead;
@@ -128,7 +143,7 @@ export function slide(
     (!Number.isFinite(station) || station < lo - eps || station > hi + eps)
   )
     return reject("Inlet outside the available range.");
-  const lead = Math.max(lo, Math.min(hi, station ?? (lo + hi) / 2));
+  const lead = Math.max(lo, Math.min(hi, station ?? preferred));
   const fit = option({ ...s, pose: { ...s.pose, lead } }, target, angle);
   if ("reason" in fit) return fit;
   return { ...fit, interval: [lo, hi] };

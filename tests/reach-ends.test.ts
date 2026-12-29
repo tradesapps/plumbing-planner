@@ -77,7 +77,9 @@ it("distinguishes limits, wrong lengths, unresolved directions and parallel trav
   expect(
     fitEnds(fresh(), targetFrom([4, 0, -14, 1e-8, 0, -1]), 45),
   ).toMatchObject({ reason: expect.stringContaining("unresolved") });
-  expect(fitEnds(fresh(), targetFrom([4, 0, -14, 1, 0, 0]), 45)).toMatchObject({
+  expect(
+    fitEnds(fresh(), targetFrom([4, 0, -14, 1, 0, -1e-13]), 45),
+  ).toMatchObject({
     reason: expect.stringContaining("unresolved"),
   });
   expect(
@@ -89,4 +91,75 @@ it("distinguishes limits, wrong lengths, unresolved directions and parallel trav
   expect(
     fitEnds(fresh(), targetFrom(walk({ ...base, lead: 0.21 })), 45),
   ).toHaveProperty("reason");
+});
+
+for (const angle of [45, 22.5] as const)
+  it(
+    "covers a full turn and maximizes its shortest exposure at " + angle + "°",
+    () => {
+      const witness = {
+        ...base,
+        angle,
+        roll: -55,
+        turn: 180,
+        lead: 5,
+        tail: 3,
+        gap: 3.75,
+      };
+      const xs = walk(witness);
+      const goal = targetFrom(xs);
+      const best = fitEnds(fresh(), goal, angle);
+      if ("reason" in best) throw Error(best.reason);
+      const [lo, hi] = best.interval!;
+      expect(lo).toBeCloseTo(2.25, 8);
+      expect(hi).toBeCloseTo(
+        5 + 3.75 / (2 * Math.cos((angle * Math.PI) / 180)),
+        8,
+      );
+      expect(best.pose.tail).toBeCloseTo(best.pose.gap, 8);
+      for (const x of [lo, 3.01237, 5, hi]) {
+        const fit = fitEnds(fresh(), goal, angle, x);
+        if ("reason" in fit) throw Error(fit.reason);
+        expect(fit.margin).toBeLessThanOrEqual(best.margin + 1e-9);
+        expect(fit.pose.lead).toBeCloseTo(x, 8);
+        expect(fit.pose.tail).toBeCloseTo(x - 2, 8);
+        const actual = walk({
+          ...fit.pose,
+          lead: fit.leadCut! - 0.75,
+          tail: fit.tailCut - 0.75,
+          gap: fit.connectorCut - 1.5,
+        });
+        actual.forEach((v, i) => expect(v).toBeCloseTo(xs[i], 8));
+      }
+      expect(fitEnds(fresh(), goal, angle, lo - 0.001)).toHaveProperty(
+        "reason",
+      );
+      expect(fitEnds(fresh(), goal, angle, hi + 0.001)).toHaveProperty(
+        "reason",
+      );
+    },
+  );
+it("reproduces the 12 by 12 corner by hand and fixes a station", () => {
+  const corner = targetFrom([12, 0, -12, 1, 0, 0]);
+  const fit = fitEnds(fresh(), corner, 45);
+  if ("reason" in fit) throw Error(fit.reason);
+  const high = 9.75 - 4.5 / Math.SQRT2;
+  expect(fit.interval).toEqual([0.25, expect.closeTo(high, 8)]);
+  expect(fit.margin).toBeCloseTo(high / (1 + 1 / Math.SQRT2), 8);
+  const saved = apply(apply(fresh(), { type: "place", change: fit.pose }), {
+    type: "lock",
+    part: "lead",
+    state: "installed",
+  });
+  expect(fitEnds(saved, corner, 45, 1)).toHaveProperty("reason");
+  const ext = fitEnds(saved, targetFrom([13, 0, -12, 1, 0, 0]), 45);
+  if ("reason" in ext) throw Error(ext.reason);
+  expect(ext.interval).toEqual([fit.pose.lead, fit.pose.lead]);
+  expect(ext.tailCut).toBeCloseTo(fit.tailCut + 1, 8);
+  expect(fitEnds(fresh(), targetFrom([12, 1, -12, 1, 0, 0]), 45)).toMatchObject(
+    { reason: expect.stringContaining("plane") },
+  );
+  expect(fitEnds(fresh(), targetFrom([3, 0, -3, 1, 0, 0]), 45)).toHaveProperty(
+    "reason",
+  );
 });

@@ -1,5 +1,7 @@
 # Reach · Lane 4 experiment
 
+Choose **90° corner** to [slide two 45° elbows around a fixed turn](docs/reach.md#right-angle-turn-with-two-45-elbows) and maximize the shortest exposed pipe.
+
 Select **Try rolled** to see [two pairs reach the same tilted outlet](docs/reach.md#rolled-offsets-between-nonparallel-ends). Compare the cuts and rolls, then apply one or cancel.
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Try **First elbow → Pin**, then **Change length → Solve connection**. Use the **Roll × gap** map with the first elbow free to see how changing the connecting pipe changes the possible outlets.

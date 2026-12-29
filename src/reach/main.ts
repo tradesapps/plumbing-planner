@@ -60,7 +60,8 @@ $("app").innerHTML = `
  </section>
  <aside>
   <div class="block compare">
-    <div class="row"><h2>Fixed pipe end</h2><div class="samples"><button id="rolled" class="plain">Try rolled</button><button id="example" class="plain">Try 4″ × 14″</button></div></div>
+    <div class="row"><h2>Fixed pipe end</h2><small>Examples</small></div>
+    <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
     <div id="compareIntro"><small>Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
@@ -449,7 +450,9 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
     const active = button(c.angle === 45 ? "opt45" : "opt22");
     active.onclick = () => choose(c);
     describe(active, c);
+    $("travel").hidden = !c.interval;
     if (c.interval) {
+      button("center").textContent = parallel ? "Balance" : "Maximize minimum";
       const [lo, hi] = c.interval;
       $("travel").hidden = false;
       const slider = input("station"),
@@ -534,6 +537,7 @@ function showOptions(t: Target, sliding = session.pose.lead !== null) {
   }
   $("options").closest("aside")!.scrollTop = 0;
 }
+on("corner", () => showOptions(targetFrom([12, 0, -12, 1, 0, 0]), true));
 on("rolled", () => {
   // Only the observed point and direction enter this inverse problem.
   showOptions(
