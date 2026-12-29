@@ -7,7 +7,7 @@ import type { Span } from "./segment";
 
 // Shrink the physical arc before cutting it at the dial seam. A complete
 // circle has no boundary, even with ±180° setting error.
-function inset(spans: Span[], error: number): Span[] {
+export function inset(spans: Span[], error: number): Span[] {
   if (!spans.length || !error) return spans;
   const [a, b] = spans[0],
     [c, d] = spans.at(-1)!;

@@ -737,3 +737,11 @@ In **/?demo=grid**, start with both joints free. Open **Record a glued first elb
 There are 11 verified second marks in this example. **Widest allowance** suggests −30°. Apply it and reload. The first roll remains 6.375°, without rounding to a tape tick. To correct a mistaken measurement, open **Installed first elbow**, choose **Correct installed record** and confirm. That leaves a pin. **Release first pin** is a separate action.
 
 Try **17.75°** instead. No connector tick passes with the ±0.5° error allowance, although the nominal second roll can run from about −41.2689° to −38.7947°. At **100°** the connector itself misses the minimum fall. Turning only the exit cannot repair that. All three trials use the same remembered end, cuts and generous demo tolerances.
+
+### Recover a second roll between marks
+
+After recording **17.75°**, the 1/16″ grid is empty. Choose **Preview −40.0318°**, then **Apply second roll** to keep the midpoint. Reload to see the first elbow still installed at 17.75°. The actual value saved uses the full computed precision. The same fittings, cuts, end and error limits stay in force.
+
+The allowed nominal arc is about −41.268940° to −38.794656°. Allowing ±0.5° of error on the second elbow leaves −40.768940° to −39.294656°. On the example wrap, ticks are 3° apart. Both neighboring ticks (−42° and −39°) are outside this smaller interval. A finer angular reference would be needed to set the trial in practice.
+
+Run `npm run reach -- examples/fixed-turn.json` for the interval and midpoint replay. This CLI example uses a pin. Add `"turn": -40` to the final command to apply an exact user choice. The command requires a held first joint and an adjustable second. It intersects the point, direction and fall arcs at the fixed cuts, joins pieces across ±180° and removes the specified error from each physical boundary. A full circle has no boundary. The applied turn is rechecked over its full error interval. An unresolved replay cannot be applied.

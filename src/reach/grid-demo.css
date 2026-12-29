@@ -428,3 +428,20 @@ details p {
   font-size: 13px;
   margin: 4px 0 12px;
 }
+#between {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: #edf7f6;
+  border-left: 3px solid #00756f;
+  font-size: 13px;
+}
+#between p {
+  margin: 4px 0;
+}
+#between button {
+  margin-top: 6px;
+}
+#applyTurn {
+  background: #006e67;
+  color: white;
+}

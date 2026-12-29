@@ -1,6 +1,7 @@
 import { build } from "./model";
 import {
   gridExample,
+  exampleLimits,
   gridMiss,
   measuredFirst,
   remainingTurns,
@@ -9,7 +10,8 @@ import {
   keepGrid,
   type Study,
 } from "./grid-example";
-import { KEY, read, recall, apply } from "./session";
+import { fixedTurn, tryFixedTurn } from "./fixed-turn";
+import { KEY, adopt, read, recall, apply } from "./session";
 import { View } from "./view";
 import { fraction } from "./wrap-panel";
 import "./grid-demo.css";
@@ -31,6 +33,12 @@ el("app").innerHTML = `
  <div class="line"><h2 id="count"></h2><span id="lock"></span></div>
  <p id="hint"></p>
  <p id="turnRange" hidden></p>
+ <section id="between" hidden>
+ <b>Between marks · ±0.5° allowed</b>
+ <p id="usable"></p>
+ <button id="midpoint">Preview midpoint</button>
+ <button id="applyTurn" hidden>Apply second roll</button>
+ </section>
  <div class="group filters" id="filters"><button id="near">Closest end</button><button id="wide">Widest allowance</button></div>
  <div id="diagram" role="group" aria-label="Verified pairs by signed lead and connector tape ticks"></div>
  <div class="line legend" id="legend"><span>Less tolerance</span><i></i><span>More tolerance</span></div>
@@ -79,6 +87,9 @@ try {
 }
 const actualInput = el("actual") as HTMLInputElement;
 let measured: typeof accepted | undefined;
+const { minimum, limits, second } = exampleLimits;
+let custom: number | undefined;
+let midpoint: number | undefined;
 let study = gridStudy(accepted),
   selected = study.initial,
   original = false,
@@ -162,9 +173,11 @@ function paint() {
   const trial = selected && gridTrial(accepted, study, selected);
   const failure = inspecting ? gridMiss(accepted, study, selected) : undefined;
   const p =
-    measured?.pose ??
-    failure?.pose ??
-    (original || !trial ? accepted.pose : trial.pose);
+    custom !== undefined
+      ? tryFixedTurn(accepted, minimum, limits, second, custom).pose
+      : (measured?.pose ??
+        failure?.pose ??
+        (original || !trial ? accepted.pose : trial.pose));
   const info = el("explain");
   info.hidden = !failure;
   if (failure) {
@@ -206,19 +219,29 @@ function paint() {
   el("miss").textContent = fmt(actual.point.distanceTo(point)) + "″";
   el("tilt").textContent =
     fmt((actual.axis.angleTo(axis) * 180) / Math.PI) + "°";
-  el("kind").textContent = measured
-    ? "MEASUREMENT PREVIEW"
-    : failure
-      ? "MISSED LIMIT · 2″ ABS"
-      : original || !trial
-        ? "ACCEPTED · 2″ ABS"
-        : "PREVIEW · 2″ ABS";
+  el("kind").textContent =
+    custom !== undefined
+      ? "BETWEEN MARKS · PREVIEW"
+      : measured
+        ? "MEASUREMENT PREVIEW"
+        : failure
+          ? "MISSED LIMIT · 2″ ABS"
+          : original || !trial
+            ? "ACCEPTED · 2″ ABS"
+            : "PREVIEW · 2″ ABS";
   el("swap").textContent = original ? "Show preview" : "Show accepted";
   const empty = !trial;
-  btn("swap").hidden = empty || !!measured;
-  btn("releaseGrid").disabled = damaged || !!failure;
-  btn("correctGrid").disabled = damaged || !!failure;
-  btn("tryActual").disabled = damaged || !!failure;
+  const preview = custom !== undefined;
+  btn("swap").hidden = empty || !!measured || preview;
+  btn("midpoint").disabled = !!failure;
+  btn("midpoint").textContent = preview
+    ? "Cancel"
+    : "Preview " + fmt(midpoint ?? 0) + "°";
+  btn("applyTurn").hidden = !preview;
+  btn("applyTurn").disabled = damaged;
+  btn("releaseGrid").disabled = damaged || !!failure || preview;
+  btn("correctGrid").disabled = damaged || !!failure || preview;
+  btn("tryActual").disabled = damaged || !!failure || preview;
   el("confirmRow").hidden = !measured;
   for (const id of [
     "diagram",
@@ -228,8 +251,9 @@ function paint() {
     "acceptGrid",
     "pinGrid",
   ])
-    el(id).hidden = empty || !!measured || (id === "pinGrid" && !!study.held);
-  if (empty || measured) return;
+    el(id).hidden =
+      empty || !!measured || preview || (id === "pinGrid" && !!study.held);
+  if (empty || measured || preview) return;
   el("diagram")
     .querySelectorAll("circle")
     .forEach((c) =>
@@ -269,7 +293,7 @@ function paint() {
     );
   btn("acceptGrid").disabled = btn("pinGrid").disabled =
     original || !!failure || damaged;
-  btn("releaseGrid").disabled = damaged || !!failure;
+  btn("releaseGrid").disabled = damaged || !!failure || preview;
 }
 function pick(row: Row) {
   inspecting = false;
@@ -279,6 +303,8 @@ function pick(row: Row) {
 }
 function refresh(message: string) {
   measured = undefined;
+  custom = undefined;
+  midpoint = undefined;
   study = gridStudy(accepted);
   el("note").textContent = damaged
     ? "Stored job cannot be read. Saving is disabled."
@@ -294,7 +320,7 @@ function refresh(message: string) {
       study.result.tested +
       " tested. " +
       study.result.unresolved +
-      " unresolved. Showing accepted assembly."
+      " unresolved."
     : study.held
       ? "First elbow fixed at " + angle + ". Choose another connector mark."
       : "Pick a dot. Lead ticks increase upward, connector ticks to the right.";
@@ -303,9 +329,24 @@ function refresh(message: string) {
     : study.held
       ? "First pinned"
       : "Two free joints";
+  el("between").hidden = true;
   el("turnRange").hidden = free;
   if (study.held) {
     const r = remainingTurns(accepted);
+    const robust = fixedTurn(accepted, minimum, limits, second);
+    if (r.intervals.length) {
+      el("between").hidden = false;
+      el("usable").textContent = robust.intervals.length
+        ? "Second roll (approx.) " +
+          robust.intervals
+            .map(([a, b]) => fmt(a) + "° to " + fmt(b) + "°")
+            .join(" or ")
+        : "No interval remains for this setting error.";
+      midpoint = robust.choices.find((c) => c.status === "covered")?.turn;
+      btn("midpoint").hidden = midpoint === undefined;
+      if (robust.intervals.length && midpoint === undefined)
+        el("usable").textContent += " Midpoint replay unresolved.";
+    }
     el("turnRange").textContent = r.intervals.length
       ? "Nominal second roll before errors (approx.) " +
         r.intervals
@@ -331,6 +372,14 @@ function refresh(message: string) {
   if (study.rows.length) drawGrid();
   else el("diagram").replaceChildren();
   pick(study.initial);
+  if (
+    study.held &&
+    study.initial &&
+    study.initial.choice.turn !== accepted.pose.turn
+  ) {
+    original = true;
+    paint();
+  }
 }
 function store(next: typeof accepted, message: string) {
   try {
@@ -378,6 +427,18 @@ btn("releaseGrid").onclick = () =>
     apply(accepted, { type: "lock", part: "first", state: "free" }),
     "First pin released. Angles preserved.",
   );
+btn("midpoint").onclick = () => {
+  custom = custom === undefined ? midpoint : undefined;
+  paint();
+};
+btn("applyTurn").onclick = () => {
+  if (custom === undefined || damaged) return;
+  const checked = tryFixedTurn(accepted, minimum, limits, second, custom);
+  store(
+    adopt(accepted, checked.pose),
+    "Second roll saved at " + fmt(custom) + "°. First elbow unchanged.",
+  );
+};
 function cancelMeasurement() {
   measured = undefined;
   el("recordNote").textContent = "";
@@ -415,4 +476,4 @@ btn("correctGrid").onclick = () => {
     "Corrected to a pin. Release separately to change the angle.",
   );
 };
-refresh("Preview only. Changes save to this tab when applied.");
+refresh("Only applied changes save in this tab.");

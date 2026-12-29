@@ -1,0 +1,16 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 0, "lead": 1, "roll": 0, "turn": -15 }
+    },
+    { "type": "remember" },
+    { "type": "place", "change": { "roll": 17.75 } },
+    { "type": "lock", "part": "first", "state": "pin" },
+    {
+      "type": "fixedTurn",
+      "error": 0.5,
+      "limits": { "position": 1.2, "direction": 20 }
+    }
+  ]
+}

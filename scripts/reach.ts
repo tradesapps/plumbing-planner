@@ -1,3 +1,4 @@
+import { fixedTurn, tryFixedTurn } from "../src/reach/fixed-turn";
 import { gridAllowance } from "../src/reach/grid-allowance";
 import { compareAllowance, rollAllowance } from "../src/reach/roll-allowance";
 import { fallPairs } from "../src/reach/fall-pairs";
@@ -238,6 +239,17 @@ function run(path: string) {
         cmd.budget,
         cmd.resolution,
       );
+    }
+    if (cmd.type === "fixedTurn") {
+      const minimum = cmd.minimum === undefined ? 0.25 : cmd.minimum;
+      if (cmd.turn === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Choose a second roll before applying.");
+        return fixedTurn(state, minimum, cmd.limits, cmd.error);
+      }
+      const fit = tryFixedTurn(state, minimum, cmd.limits, cmd.error, cmd.turn);
+      state = adopt(state, fit.pose, cmd.pin);
+      continue;
     }
     if (cmd.type === "fallError" || cmd.type === "fallRange") {
       if (cmd !== doc.commands.at(-1))
