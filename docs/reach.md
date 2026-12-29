@@ -33,6 +33,20 @@ Run `npm run --silent reach -- examples/bench.json` or substitute the exported f
 
 For a counterexample, leave A and the uncertainty alone, change B to 3¼″, C to 5½″ and D to 10″. One gap explains the geometry but requires too much combined insertion for the manufacturer’s dry-fit reference. The worksheet flags the difference. Both sets of readings are synthetic.
 
+### Compare two setups
+
+[Try the paired example](/?demo=bench&case=compare) or run `npm run --silent reach -- examples/bench-change.json`. Both examples are simulations. Use two different dry connector lengths with the same elbows in the same order, or records already taken before and after final assembly. Keep the open axes parallel, recheck the face planes and keep the measuring direction the same.
+
+1. Enter or open the first record. Choose **Keep as first** under **Compare two setups**. The upper form is still editable.
+2. Enter or open the second record. The comparison always subtracts first from second. Negative values mean a decrease. A pair with incompatible models is blocked. Example and observation records are separate.
+3. Choose **Export both** for one replayable file. **Export** in the header saves just the current record. Opening a pair restores both readings. Use **Release first** when changing fittings.
+
+An increase of 4″ in exposed pipe at 45° predicts 2.82843″ more offset and advance. The example records 2.8125″ for each, a difference of −0.01593″ per axis. All readings allow a common change between 3.9375″ and 4.0625″. Change the second offset to 8″ to see the overlap disappear.
+
+![The two outlet distances imply overlapping changes in the connector gap](reach/bench-change.png)
+
+This test uses the change in B and projections along C and D. Fixed fitting lengths cancel. It does not depend on the socket depth or the cut. The possible change from each dimension is its second interval minus its first. Divide the offset range by sin θ and the advance range by cos θ. Intersect all three ranges. If the visible gaps could be identical, a compatible result is inconclusive. A common bias in both measurements can cancel too. The two independent checks above the plot still matter.
+
 ## Pin and solve the rest
 
 **Start with `/?demo=remainder`.** This tab has its own save. The first elbow is already installed, the connector is loose and the last bend can still rotate. The remembered point and direction come from a separate socket-by-socket calculation. The solver does not receive the desired roll.

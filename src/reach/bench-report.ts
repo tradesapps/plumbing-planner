@@ -28,9 +28,9 @@ export function format(n: number) {
       : Number(n.toFixed(3))) + "″"
   );
 }
-const signed = (n: number) =>
+export const signed = (n: number) =>
   Math.abs(n) < 1e-10 ? "0″" : (n > 0 ? "+" : "−") + format(Math.abs(n));
-function span(r: [number, number] | null) {
+export function span(r: [number, number] | null) {
   if (!r) return "None";
   if (Math.abs(r[1] - r[0]) < 1e-10) return format(r[0]);
   return r.map((n) => Number(n.toFixed(5)) + "″").join(" to ");

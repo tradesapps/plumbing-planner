@@ -1,0 +1,29 @@
+{
+  "schema": "reach.bench-change.v1",
+  "first": {
+    "schema": "reach.bench.v1",
+    "source": "example",
+    "condition": "dry",
+    "model": "321",
+    "units": "in",
+    "cut": 4.5,
+    "gap": 3.625,
+    "offset": 5.75,
+    "advance": 10.25,
+    "error": 0.03125,
+    "note": "Illustrative readings only. No physical pair was measured."
+  },
+  "second": {
+    "schema": "reach.bench.v1",
+    "source": "example",
+    "condition": "dry",
+    "model": "321",
+    "units": "in",
+    "cut": 8.5,
+    "gap": 7.625,
+    "offset": 8.5625,
+    "advance": 13.0625,
+    "error": 0.03125,
+    "note": "Illustrative readings only. No physical pair was measured."
+  }
+}

@@ -1,3 +1,6 @@
+import demoChange from "../../examples/bench-change.json";
+import { benchChange, changeSchema } from "./bench-change";
+import { changePanel } from "./bench-change-panel";
 import example from "../../examples/bench.json";
 import {
   compareBench,
@@ -70,6 +73,7 @@ id("app").innerHTML =
 </details></section>
 <section class="check"><div id="result" aria-live="polite"></div></section>
 </div>
+<section id="changes"></section>
 <footer><span>Nominal comparison only. No change to your lab save. Check fit, grade, access and code separately.</span>
 <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener">DC-DWV · pp. 10, 32–33</a></footer>
 </main>`;
@@ -131,6 +135,18 @@ const drafts = {
 let source: BenchRecord["source"] = "example";
 let ready: BenchRecord | undefined;
 let revision = 0;
+const panel = changePanel(
+  id("changes"),
+  () => {
+    revision++;
+  },
+  () => {
+    panel.set("example", readBench(demoChange.first));
+    drafts.example = draft(readBench(demoChange.second));
+    show("example");
+    id("changes").scrollIntoView();
+  },
+);
 function notice(message = "") {
   id("notice").hidden = !message;
   id("notice").textContent = message;
@@ -209,6 +225,8 @@ function update() {
     field("save").disabled = false;
   } catch (e) {
     id("result").textContent = (e as Error).message;
+  } finally {
+    panel.display(source, ready);
   }
 }
 function show(s: BenchRecord["source"]) {
@@ -252,16 +270,25 @@ field("file").onchange = async () => {
   const current = ++revision;
   try {
     if (file.size > 65536) throw Error("Choose a bench record under 64 KiB.");
-    const r = readBench(JSON.parse(await file.text()));
+    const raw = JSON.parse(await file.text());
+    const pair = raw?.schema === changeSchema ? benchChange(raw) : null;
+    const r = pair?.second ?? readBench(raw);
     if (current !== revision) return;
     if (
       r.source === "observation" &&
-      [...readings, "note" as const].some((k) => drafts.observation[k]) &&
-      !confirm("Replace this tab’s measurements with the file?")
+      ([...readings, "note" as const].some((k) => drafts.observation[k]) ||
+        (pair && panel.hasFirst(r.source))) &&
+      !confirm(
+        pair
+          ? "Replace the held and current readings with the pair in this file?"
+          : "Replace the current reading with this file? Your held reading stays fixed.",
+      )
     )
       return;
+    if (pair) panel.set(r.source, pair.first);
     drafts[r.source] = draft(r);
     show(r.source);
+    if (pair) id("changes").scrollIntoView();
   } catch (e) {
     if (current === revision)
       notice("Could not open this record. " + (e as Error).message);
@@ -274,3 +301,6 @@ show(
     ? "observation"
     : "example",
 );
+
+if (new URLSearchParams(location.search).get("case") === "compare")
+  id("tryChange").click();
