@@ -32,9 +32,9 @@ function run(path: string) {
       if (cmd.roll === undefined) {
         if (cmd !== doc.commands.at(-1))
           throw Error("Choose a roll before continuing");
-        return rollRanges(state, point);
+        return rollRanges(state, point, cmd.cut);
       }
-      const result = atRoll(state, point, cmd.roll);
+      const result = atRoll(state, point, cmd.roll, cmd.cut);
       if (cmd.apply !== true) {
         if (cmd !== doc.commands.at(-1))
           throw Error("Apply the roll before continuing");

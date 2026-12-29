@@ -1,17 +1,42 @@
 import { Vector3 as V } from "three";
-import { build, fixedBy, frame, leg, MAX_GAP, RAD, wrap } from "./model";
+import { DEPTH, build, fixedBy, frame, leg, MAX_GAP, RAD, wrap } from "./model";
 import { land } from "./land";
 import type { Session } from "./session";
 import type { Span } from "./segment";
 
-export function atRoll(s: Session, point: number[], roll: number) {
+export function atRoll(
+  s: Session,
+  point: number[],
+  roll: number,
+  cut?: number,
+) {
   if (!Number.isFinite(roll) || Math.abs(roll) > 180)
     throw Error("Choose a roll from −180° to 180°.");
   if (fixedBy(s.locks, "first") && s.pose.roll !== roll)
     throw Error("First elbow held.");
-  return land({ ...s, pose: { ...s.pose, roll } }, point);
+  const candidate = { ...s, pose: { ...s.pose, roll } };
+  const result = land(candidate, point);
+  if (cut === undefined || !result.fit) return result;
+  if (
+    !Number.isFinite(cut) ||
+    Math.abs(result.fit.connectorCut - cut) > 1e-8 ||
+    cut < 2 * DEPTH ||
+    cut > MAX_GAP + 2 * DEPTH
+  )
+    return { reason: "Connector cut does not match this roll." } as const;
+  if (fixedBy(s.locks, "pipe")) return result;
+  // Carry the requested length exactly. This trial constraint is never
+  // written to the session's actual locks.
+  return land(
+    {
+      pose: { ...candidate.pose, gap: cut - 2 * DEPTH },
+      locks: { ...s.locks, pipe: "pin" },
+      version: 4,
+    },
+    point,
+  );
 }
-export function rollRanges(s: Session, point: number[]) {
+function freeArcs(s: Session, point: number[]) {
   if (
     !Array.isArray(point) ||
     point.length !== 3 ||
@@ -81,5 +106,63 @@ export function rollRanges(s: Session, point: number[]) {
       else result.unresolved = true;
     }
   }
+  return result;
+}
+
+// Cut grows with the connector projection. Its extrema are at arc
+// endpoints or aligned/opposed with the local transverse target.
+export function rollRanges(s: Session, point: number[], cut?: number) {
+  if (cut !== undefined && !Number.isFinite(cut))
+    throw Error("Enter a finite connector cut.");
+  const free = freeArcs(s, point);
+  const p = s.pose;
+  const h = new V(...point).sub(build(p).first);
+  const { i, zero, side } = frame(p.trap, p.lead);
+  const x = h.dot(zero),
+    y = h.dot(side),
+    phase = Math.atan2(y, x) / RAD;
+  const a = p.angle * RAD,
+    k = Math.sin(a),
+    c = Math.cos(a);
+  const lengths: number[] = [];
+  for (const [lo, hi] of free.spans) {
+    for (const t of [lo, hi, phase, wrap(phase + 180)]) {
+      if (t < lo || t > hi) continue;
+      const fit = atRoll(s, point, t).fit;
+      if (fit) lengths.push(fit.connectorCut);
+    }
+  }
+  const limits: Span | undefined = lengths.length
+    ? [Math.min(...lengths), Math.max(...lengths)]
+    : undefined;
+  const result = { ...free, limits, cut };
+  if (cut === undefined || !limits) return result;
+  result.spans = [];
+  if (
+    cut < limits[0] - 1e-8 ||
+    cut > limits[1] + 1e-8 ||
+    cut < 2 * DEPTH ||
+    cut > MAX_GAP + 2 * DEPTH
+  )
+    return result;
+  const add = (roll: number) => {
+    if (atRoll(s, point, roll, cut).fit) result.spans.push([roll, roll]);
+  };
+  if (fixedBy(s.locks, "first")) add(p.roll);
+  else {
+    // R²=D²+L²+2DL cos(a). Only the positive L can be used.
+    const D = cut + 2 * (leg(p.angle) - DEPTH);
+    const L = Math.sqrt(Math.max(0, h.lengthSq() - (D * k) ** 2)) - D * c;
+    const cosine = (D + L * c - h.dot(i) * c) / (k * Math.hypot(x, y));
+    if (!Number.isFinite(cosine)) {
+      result.unresolved = true;
+      return result;
+    }
+    const delta = Math.acos(Math.max(-1, Math.min(1, cosine))) / RAD;
+    add(wrap(phase - delta));
+    if (delta > 1e-7 && 180 - delta > 1e-7) add(wrap(phase + delta));
+    result.spans.sort(([a], [b]) => a - b);
+  }
+  if (!result.spans.length) result.unresolved = true;
   return result;
 }

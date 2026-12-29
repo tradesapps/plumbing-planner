@@ -246,3 +246,18 @@ Click **Done** to return to map selection. With **Add trap** on an unlocked asse
 ![Picking the accepted trap](reach/pick-trap.png)
 
 Drag to orbit. Only the current solid assembly participates in picking. The ghost, grid, target and map dots are excluded. For hidden or flush pieces use the part list in **Keep in place** or **Apply fit and pin a part** in the preview. The displayed bodies are schematic.
+
+## Using a loose connector
+
+Start with the 45° pair without an inlet pipe or trap. Under **Reach a point**, leave (7, 4, −13) in place, enter **5** for **Connector cut** and click **Explore first roll**. The cut includes ¾″ in each hub, leaving 3½″ exposed. Choose either contact in the list.
+
+| First roll | Second roll | Outlet direction |
+| ---: | ---: | --- |
+| 1.397558° | 55.979° | (0.206, 0.591, −0.780) |
+| 58.092205° | −55.979° | (0.614, −0.123, −0.780) |
+
+![Two placements using the same loose connector](reach/loose.png)
+
+Both reach the same point, with a 5.032″ outlet cut. **Apply fit** leaves the connector free to move. **Apply & pin** holds its position if you choose the connector. A blank length restores the roll ranges. The trial length applies only to **Explore first roll** and **Explore saved XYZ**. The model allows connector cuts from 1.5″ to 8.401754″ at this target. The lower limit means touching hub faces. Measure actual components and assembly access.
+
+Run `npm run --silent reach -- examples/loose.json`. Pass the full precision first roll from a returned contact as `roll` to replay. For cut C and socket depth H, the distance between bend centers is D = C + 2(F − H). Let R be the distance from the first center to the target. The positive final leg length is L = √(R² − D² sin² a) − D cos a. The required projection along the connector is D + L cos a. Invert the same cosine as for the first roll ranges. The two possible signs give different outlet directions unless the solutions coincide.

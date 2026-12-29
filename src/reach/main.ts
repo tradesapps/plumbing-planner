@@ -99,6 +99,8 @@ $("app").innerHTML = `
      <small>Enter XYZ in inches. Preview holds the first elbow. Explore varies its roll while keeping the inlet and trap in place.</small>
      <div class="fields">${[7, 4, -13].map((x, i) => `<label>${fields[i]}<input type="number" step="any" id="land${i}" value="${x}"></label>`).join("")}</div>
      <div class="row presets"><button id="landTry">Preview point</button><button id="landSaved">Use saved XYZ</button></div>
+     <div class="row"><label for="looseCut">Connector cut (in)</label><input id="looseCut" type="number" step="any" placeholder="Optional"></div>
+     <small>For roll exploration only. Includes both sockets. Leave blank to vary the length.</small>
      <div class="row presets"><button id="rollTry">Explore first roll</button><button id="rollSaved">Explore saved XYZ</button></div>
      <small id="landError" role="status"></small>
     </details>
@@ -641,7 +643,7 @@ function pickStation(x: number, typing = false) {
   const angular = "point" in active;
   const point = angular ? active.point : position(active, x);
   const r = angular
-    ? atRoll(session, point, x)
+    ? atRoll(session, point, x, active.cut)
     : stationFit(session, active, x);
   if (!r.fit) return miss(r.reason);
   lineRange.value = String(x);
@@ -678,6 +680,14 @@ function openRanges(line: RangeStudy) {
   const offset = angular ? -180 : 0;
   const width = angular ? 360 : line.length;
   $("gradeNote").hidden = true;
+  if (angular && line.limits) {
+    $("gradeNote").hidden = false;
+    $("gradeNote").textContent =
+      cutLimits(line.limits) +
+      (line.cut === undefined
+        ? ""
+        : " Using " + fmt(line.cut) + "″ in this trial.");
+  }
   if (!angular && line.geometric) {
     $("gradeNote").hidden = false;
     $("gradeNote").textContent =
@@ -780,9 +790,33 @@ on("tryLine", () => {
     $("lineError").textContent = (e as Error).message;
   }
 });
+function cutLimits([a, b]: [number, number]) {
+  return (
+    "Connector cut at this point · " +
+    (b - a < 1e-8 ? fmt(a) : fmt(a) + "–" + fmt(b)) +
+    "″."
+  );
+}
 function exploreRolls(point: number[]) {
   try {
-    const result = rollRanges(session, point);
+    const length = input("looseCut");
+    if (length.validity.badInput)
+      throw Error("Enter the full connector cut in inches.");
+    const result = rollRanges(
+      session,
+      point,
+      length.value === "" ? undefined : length.valueAsNumber,
+    );
+    if (!result.spans.length && result.limits && result.cut !== undefined) {
+      const [lo, hi] = result.limits;
+      const diff =
+        result.cut < lo
+          ? " Short by " + fmt(lo - result.cut) + "″."
+          : result.cut > hi
+            ? " Long by " + fmt(result.cut - hi) + "″."
+            : " Boundary unresolved.";
+      throw Error(cutLimits(result.limits) + diff);
+    }
     if (!result.spans.length)
       throw Error(
         result.unresolved

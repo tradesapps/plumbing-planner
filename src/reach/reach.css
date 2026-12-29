@@ -910,3 +910,9 @@ select {
     padding: 6px;
   }
 }
+#looseCut {
+  width: 42%;
+}
+#landing .row {
+  margin: 8px 0;
+}
