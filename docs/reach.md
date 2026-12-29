@@ -261,3 +261,20 @@ Start with the 45° pair without an inlet pipe or trap. Under **Reach a point**,
 Both reach the same point, with a 5.032″ outlet cut. **Apply fit** leaves the connector free to move. **Apply & pin** holds its position if you choose the connector. A blank length restores the roll ranges. The trial length applies only to **Explore first roll** and **Explore saved XYZ**. The model allows connector cuts from 1.5″ to 8.401754″ at this target. The lower limit means touching hub faces. Measure actual components and assembly access.
 
 Run `npm run --silent reach -- examples/loose.json`. Pass the full precision first roll from a returned contact as `roll` to replay. For cut C and socket depth H, the distance between bend centers is D = C + 2(F − H). Let R be the distance from the first center to the target. The positive final leg length is L = √(R² − D² sin² a) − D cos a. The required projection along the connector is D + L cos a. Invert the same cosine as for the first roll ranges. The two possible signs give different outlet directions unless the solutions coincide.
+
+## Turning the trap with a known cut
+
+Choose **Add trap → Reach a point → Load 5″ example**. The 45° pair has a 2.500″ trap link cut and a 5.000″ connector cut. Target (7, 18, −8) is missed at the initial 0° trap heading. **Explore trap turns** finds a numerical heading range from 36.040334° to 101.458655°. Enter **65** and switch the roll pair. Both options have the same 4.673925″ outlet cut, but different directions.
+
+| Option | First roll | Second roll | Outlet unit direction |
+| --- | ---: | ---: | --- |
+| [1](reach/loose-trap-a.png) | −18.975154° | 91.219498° | (−0.2486, 0.6559, −0.7128) |
+| [2](reach/loose-trap-b.png) | 33.736668° | −91.219498° | (0.4826, 0.3149, −0.8173) |
+
+![Second fit at 65 degrees](reach/loose-trap-b.png)
+
+Pin just the trap at 65°. Both choices remain at that one heading. Pinning the first elbow as well retains only the selected roll. The nominal trap outlet is level. This study checks geometric reach with free outlet direction.
+
+Run `npm run --silent reach -- examples/trap-cut.json`. Add `"heading":65` to list the two choices and optionally `"rank":2` to apply the second. The numeric calculation holds the link length constant and uses one rigid trap. Let K be the horizontal distance to the first bend center, B the squared target distance from the trap axis at outlet elevation, x the projection of the target onto the trap heading, D the center spacing, a the bend angle, and L the final center-to-end distance. Then 2Kx = B + K² − D² − L² − 2DL cos a. Compatibility requires (D + L cos a − (x−K) cos a)² ≤ (B − x²) sin² a.
+
+Substitution gives a quartic in L. The solver partitions at derivative roots, bisects sign changes, maps boundaries back to headings and replays the cut at boundaries and between them. The coverage is numerical. Near-coincident roots and extreme coordinates are subject to floating-point tolerances. A near-axis case or failed boundary replay can remain unresolved. No claim of general impossibility follows from an empty result.

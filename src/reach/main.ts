@@ -24,6 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { trapCut, atTrapCut } from "./trap-cut";
 import { atRoll, rollRanges } from "./rolls";
 import { segment, position, stationFit, type Segment } from "./segment";
 import { land } from "./land";
@@ -102,6 +103,10 @@ $("app").innerHTML = `
      <div class="row"><label for="looseCut">Connector cut (in)</label><input id="looseCut" type="number" step="any" placeholder="Optional"></div>
      <small>For roll exploration only. Includes both sockets. Leave blank to vary the length.</small>
      <div class="row presets"><button id="rollTry">Explore first roll</button><button id="rollSaved">Explore saved XYZ</button></div>
+     <div id="cutHeadingTools">
+       <small>Keep the trap link and connector cut. Turn the trap and both bends.</small>
+       <div class="row presets"><button id="turnCut">Explore trap turns</button><button id="cutExample" class="plain">Load 5″ example</button></div>
+     </div>
      <small id="landError" role="status"></small>
     </details>
     <details id="lineInput"><summary>Reach along a line · direction free</summary>
@@ -126,6 +131,7 @@ $("app").innerHTML = `
         <select id="lineSelect"></select>
         <div class="row"><label for="lineValue">Station</label><input type="number" id="lineValue" step="any"></div>
         <input type="range" id="lineRange" step="any" aria-label="Move along stretch">
+        <div id="pairRow" hidden><label for="pairChoice">Roll pair · first / second</label><select id="pairChoice"></select></div>
         <small id="gradeNote" hidden></small>
         <small id="lineNote" role="status"></small>
       </div>
@@ -224,7 +230,8 @@ function blockFit() {
   button("pinPicked").disabled = true;
 }
 let comparing: Target | undefined;
-type RangeStudy = Segment | ReturnType<typeof rollRanges>;
+type RangeStudy =
+  Segment | ReturnType<typeof rollRanges> | ReturnType<typeof trapCut>;
 let study: RangeStudy | undefined;
 let invalid = false,
   damaged = false;
@@ -378,6 +385,7 @@ function paint() {
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
   const trapped = p.trap !== null;
+  $("cutHeadingTools").hidden = !trapped;
   $("narrow").hidden = !trapped || !!comparing || !!fixedBy(l, "trap");
   $("hint").textContent = trapped
     ? "Examples start at the trap outlet. Try 4″ × 14″ to vary the link between two hubs."
@@ -638,14 +646,43 @@ function pickStation(x: number, typing = false) {
     blockFit();
     $("lineNote").textContent = message + " Last preview retained.";
   }
-  if (!Number.isFinite(x) || x < lo || x > hi)
+  if (!Number.isFinite(x) || x < lo - 1e-9 || x > hi + 1e-9)
     return miss("Choose a value in this range.");
+  x = Math.max(lo, Math.min(hi, x));
   const angular = "point" in active;
   const point = angular ? active.point : position(active, x);
-  const r = angular
-    ? atRoll(session, point, x, active.cut)
-    : stationFit(session, active, x);
-  if (!r.fit) return miss(r.reason);
+  const pair = $<HTMLSelectElement>("pairChoice");
+  const trial =
+    "coverage" in active ? atTrapCut(session, point, active.cut, x) : undefined;
+  const idx = Math.max(
+    0,
+    Math.min(pair.selectedIndex, (trial?.length ?? 1) - 1),
+  );
+  if (trial) {
+    pair.replaceChildren(
+      ...trial.map(
+        (r, j) =>
+          new Option(
+            j +
+              1 +
+              " · " +
+              fmt(r.fit!.pose.roll) +
+              "° / " +
+              fmt(r.fit!.pose.turn) +
+              "°",
+            String(j),
+          ),
+      ),
+    );
+    pair.selectedIndex = idx;
+    pair.disabled = trial.length < 2;
+  }
+  const r = trial
+    ? trial[idx]
+    : angular
+      ? atRoll(session, point, x, active.cut)
+      : stationFit(session, active, x);
+  if (!r?.fit) return miss(r?.reason ?? "Heading boundary unresolved.");
   lineRange.value = String(x);
   if (!typing)
     lineValue.value =
@@ -674,13 +711,26 @@ function chooseStretch() {
 lineRange.oninput = () => pickStation(lineRange.valueAsNumber);
 lineValue.oninput = () => pickStation(lineValue.valueAsNumber, true);
 stretches.onchange = chooseStretch;
+$<HTMLSelectElement>("pairChoice").onchange = () =>
+  pickStation(lineValue.valueAsNumber, true);
 function openRanges(line: RangeStudy) {
   study = line;
   const angular = "point" in line;
   const offset = angular ? -180 : 0;
   const width = angular ? 360 : line.length;
   $("gradeNote").hidden = true;
-  if (angular && line.limits) {
+  const turns = "coverage" in line;
+  $("pairRow").hidden = !turns;
+  if (turns) {
+    $("pairChoice").replaceChildren();
+    $("gradeNote").hidden = false;
+    $("gradeNote").textContent =
+      (line.coverage === "held" ? "Trap held" : "Numerical heading range") +
+      " · " +
+      fmt(line.cut) +
+      "″ connector cut.";
+  }
+  if ("limits" in line && line.limits) {
     $("gradeNote").hidden = false;
     $("gradeNote").textContent =
       cutLimits(line.limits) +
@@ -697,11 +747,17 @@ function openRanges(line: RangeStudy) {
       line.minimumFall +
       " in/ft on connector and outlet only.";
   }
-  const title = angular ? "First roll · degrees" : "Reachable from A · inches";
+  const title = turns
+    ? "Trap heading · degrees"
+    : angular
+      ? "First roll · degrees"
+      : "Reachable from A · inches";
   document.querySelector("label[for=lineSelect]")!.textContent = title;
-  document.querySelector("label[for=lineValue]")!.textContent = angular
-    ? "First roll"
-    : "Station";
+  document.querySelector("label[for=lineValue]")!.textContent = turns
+    ? "Trap heading"
+    : angular
+      ? "First roll"
+      : "Station";
   $("lineChart").setAttribute("aria-label", title);
   lineRange.setAttribute("aria-label", title);
   $("lineChart").replaceChildren(
@@ -797,6 +853,31 @@ function cutLimits([a, b]: [number, number]) {
     "″."
   );
 }
+on("cutExample", () => {
+  [7, 18, -8].forEach((v, i) => (input("land" + i).value = String(v)));
+  input("looseCut").value = "5";
+  $("landError").textContent =
+    "Reference uses 45° elbows and 1″ of trap link showing.";
+});
+on("turnCut", () => {
+  try {
+    const r = trapCut(
+      session,
+      [0, 1, 2].map((i) => input("land" + i).valueAsNumber),
+      input("looseCut").valueAsNumber,
+    );
+    if (!r.spans.length)
+      throw Error(
+        r.coverage === "held"
+          ? "No fit at the held heading."
+          : "No verified heading for this cut and point.",
+      );
+    $("landError").textContent = "";
+    openRanges(r);
+  } catch (e) {
+    $("landError").textContent = (e as Error).message;
+  }
+});
 function exploreRolls(point: number[]) {
   try {
     const length = input("looseCut");
@@ -1008,7 +1089,11 @@ function showOptions(
       : " · trap held at " + fmt(trial.pose.trap) + "°");
   if (landing)
     $("cutOrder").textContent =
-      (study && "point" in study ? "Inlet held" : "First elbow held") +
+      (study && "coverage" in study
+        ? "Link and cut held"
+        : study && "point" in study
+          ? "Inlet held"
+          : "First elbow held") +
       " · Direction free · Result axis " +
       xyz(t.axis);
   function describe(b: HTMLButtonElement, c: Choice) {

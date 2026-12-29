@@ -15,6 +15,7 @@ import { fitEnds } from "../src/reach/ends";
 import { improve } from "../src/reach/improve";
 import { refine } from "../src/reach/refine";
 import { headings } from "../src/reach/headings";
+import { trapCut, atTrapCut } from "../src/reach/trap-cut";
 import { atRoll, rollRanges } from "../src/reach/rolls";
 import { segment, stationFit } from "../src/reach/segment";
 import { land } from "../src/reach/land";
@@ -26,6 +27,26 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if (cmd.type === "trapCut") {
+      const point =
+        cmd.point === "saved" ? recall(state).point.toArray() : cmd.point;
+      if (cmd.heading === undefined) {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Choose a heading before continuing");
+        return trapCut(state, point, cmd.cut);
+      }
+      const alternatives = atTrapCut(state, point, cmd.cut, cmd.heading);
+      if (cmd.rank === undefined) {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Choose an alternative before continuing");
+        return alternatives;
+      }
+      const fit = alternatives[cmd.rank - 1]?.fit;
+      if (!Number.isInteger(cmd.rank) || !fit)
+        throw Error("Choose an available roll pair, starting at 1");
+      state = adopt(state, fit.pose, cmd.pin);
+      continue;
+    }
     if (cmd.type === "rolls") {
       const point =
         cmd.point === "saved" ? recall(state).point.toArray() : cmd.point;
@@ -169,7 +190,7 @@ function run(path: string) {
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(
-        "Replay accepts placement, pin, remember, forget, cuts, land, segment, rolls, compare, slide, ends, headings, refine, improve and solve commands only",
+        "Replay accepts placement, pin, remember, forget, cuts, land, segment, rolls, trapCut, compare, slide, ends, headings, refine, improve and solve commands only",
       );
   }
   return state;

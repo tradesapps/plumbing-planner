@@ -916,3 +916,15 @@ select {
 #landing .row {
   margin: 8px 0;
 }
+#pairChoice {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  border: 1px solid #b8ced2;
+  background: #effaf9;
+  padding: 6px;
+  border-radius: 6px;
+}
+#pairRow {
+  margin-top: 8px;
+}

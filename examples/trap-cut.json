@@ -1,0 +1,6 @@
+{
+  "commands": [
+    { "type": "place", "change": { "trap": 0 } },
+    { "type": "trapCut", "point": [7, 18, -8], "cut": 5 }
+  ]
+}
