@@ -1,0 +1,287 @@
+import regular from "../../examples/three-cuts.json";
+import parallel from "../../examples/three-parallel.json";
+import tangent from "../../examples/three-tangent.json";
+import {
+  threeCuts,
+  threeCutsAt,
+  useThreeCuts,
+  type Placement,
+} from "./three-cuts";
+import { fresh, read, availablePins } from "./session";
+import { build, inletCut, type Part } from "./model";
+import { partLabel, fixedSummary, exportPlacement } from "./outlet-handoff";
+import { targetFrom } from "./solve";
+import { View } from "./view";
+import "./reach.css";
+import "./volume.css";
+import "./sweep.css";
+
+const get = (id: string) => document.getElementById(id)!;
+const input = (id: string) => get(id) as HTMLInputElement;
+const fmt = (x: number) => String(+x.toFixed(4));
+const name = new URLSearchParams(location.search).get("case");
+const example =
+  name === "parallel" ? parallel : name === "tangent" ? tangent : regular;
+const key =
+  "dwv.reach.v1.demo.sweep." + (example === regular ? "regular" : name);
+let s = fresh(),
+  values = example.commands[1].target!.slice(),
+  heading = 23.456,
+  station: number | undefined;
+s.pose = { ...s.pose, trap: 0, lead: 1, tail: 2 };
+try {
+  const data = JSON.parse(sessionStorage.getItem(key) ?? "null");
+  if (
+    data?.s?.pose?.trap != null &&
+    data.s.pose.tail != null &&
+    Array.isArray(data.values) &&
+    data.values.length === 6 &&
+    data.values.every(Number.isFinite)
+  ) {
+    s = read(JSON.stringify(data.s));
+    values = data.values;
+    heading = s.pose.trap!;
+    station = inletCut(s.pose);
+  }
+} catch {}
+document.body.className = "volume sweep";
+document.title = "Reach · Three cuts";
+get("app").innerHTML =
+  `<header><div class="brand">Reach <span>Three cuts</span></div><div class="tools"><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
+<main><section class="stage"><div id="viewport"></div>
+<div class="float top"><div><div class="kicker">2 IN · ABS · TWO 45° BENDS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
+<div class="metrics">${["Heading", "Inlet cut", "Connector", "Outlet cut"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
+<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
+<p id="coverage"></p><div id="chart"></div>
+<div class="row"><label>Trap heading (°) <input type="number" step="any" id="heading"></label><button id="special">Use slide</button></div>
+<label class="bearing" id="gridBar">Nearest sample<input id="grid" type="range" min="0" step="1"><output id="sample"></output></label>
+<div id="slide"><div class="row"><label>Inlet cut (in) <input id="station" type="number" step="any"></label><button id="midpoint">Midpoint</button></div>
+<input type="range" id="length" aria-label="Slide inlet cut" step="any"><div id="interval"></div><small id="rate"></small></div>
+<div id="status" role="status"></div>
+<div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="resolve">Accept fit</button></div><p id="holds"></p>
+</div>
+<div class="block"><div class="row"><h2>Outlet target</h2><button id="accepted">Use accepted end</button></div>
+<div class="coords">${["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"].map((t, i) => "<label>" + t + '<input type="number" id="x' + i + '" step="any"></label>').join("")}</div>
+<small>XYZ in inches. The direction is normalized. Previewing leaves the accepted placement unchanged.</small></div>
+<div class="block"><button id="export">Export accepted JSON</button><p id="receipt"></p><small>Saved in this tab only. Nominal geometry. Check clearance, fall and code separately.</small></div></aside></main>`;
+const view = new View(
+  get("viewport"),
+  () => {},
+  () => {},
+);
+const fields = values.map((_, i) => input("x" + i));
+const cases = get("cases") as HTMLSelectElement;
+cases.value = example === regular ? "regular" : name!;
+cases.onchange = () => {
+  location.search = "?demo=sweep&case=" + cases.value;
+};
+get("reset").onclick = () => {
+  sessionStorage.removeItem(key);
+  location.reload();
+};
+for (const id of ["iso", "front", "top"])
+  get(id).onclick = () => view.preset(id);
+const pin = get("pin") as HTMLSelectElement;
+const target = () => targetFrom(fields.map((x) => x.valueAsNumber));
+function fill() {
+  fields.forEach((f, i) => (f.value = String(values[i])));
+  input("heading").value = String(heading);
+  get("resolve").textContent = "Accept fit";
+  pin.replaceChildren(
+    new Option("No new pin", ""),
+    ...availablePins(s, s.pose).map(
+      (k) => new Option("Pin " + partLabel[k], k),
+    ),
+  );
+  get("holds").textContent = fixedSummary(s) || "All parts adjustable";
+}
+let scan: ReturnType<typeof threeCuts> | undefined;
+function plot(choices: Placement[], angle: number) {
+  const chart = get("chart");
+  if (!choices.length) {
+    chart.replaceChildren();
+    return;
+  }
+  const left = choices[0].pose.trap!,
+    right = choices.at(-1)!.pose.trap!;
+  const x = (a: number) =>
+    left === right ? 162 : 12 + (300 * (a - left)) / (right - left);
+  const max = Math.max(
+    ...choices.flatMap((r) => [r.leadCut, r.connectorCut, r.tailCut]),
+  );
+  chart.innerHTML = `<svg viewBox="-26 0 350 114" role="img" aria-label="Cut lengths at verified samples, by heading"><text x="5" y="14" text-anchor="end">${max.toFixed(1)}″</text><text x="5" y="51" text-anchor="end">${(max / 2).toFixed(1)}″</text><text x="5" y="88" text-anchor="end">0″</text><path d="M12 10H312M12 47H312M12 84H312" stroke="#dae4e8"/>${angle >= left && angle <= right ? '<path d="M' + x(angle) + ' 5v83" stroke="#556775" stroke-dasharray="3 2"/>' : ""}${choices.map((r) => [r.leadCut, r.connectorCut, r.tailCut].map((y, i) => '<circle cx="' + x(r.pose.trap!) + '" cy="' + (84 - (74 * y) / max) + '" r="2.15" fill="' + ["#6350ac", "#007572", "#b95711"][i] + '"/>').join("")).join("")}<text x="12" y="103">${fmt(left)}°</text><text x="312" y="103" text-anchor="end">${fmt(right)}°</text></svg><div class="key"><span>● Inlet</span><span>● Connector</span><span>● Outlet</span></div>`;
+}
+function draw(rescan = false) {
+  input("resolve").disabled = true;
+  let result: Placement | undefined,
+    message = "";
+  const a = input("heading").valueAsNumber;
+  get("slide").hidden = true;
+  try {
+    if (rescan) scan = undefined;
+    if (!fields.every((f) => Number.isFinite(f.valueAsNumber)))
+      throw Error("Enter all six target values.");
+    const t = target();
+    scan ??= threeCuts(s, t);
+    const r = threeCutsAt(s, t, a);
+    if ("span" in r) {
+      const {
+        min,
+        max,
+        minOpen,
+        maxOpen,
+        midpoint,
+        connectorPerInlet,
+        tailPerInlet,
+      } = r.span;
+      get("slide").hidden = false;
+      const length = input("length");
+      length.min = String(
+        minOpen ? min + Math.min(0.0001, (max - min) / 4) : min,
+      );
+      length.max = String(
+        maxOpen ? max - Math.min(0.0001, (max - min) / 4) : max,
+      );
+      station ??= midpoint.leadCut;
+      if (document.activeElement !== input("station"))
+        input("station").value = Number.isFinite(station)
+          ? String(station)
+          : "";
+      length.value = String(station);
+      length.disabled = input("station").disabled = min === max;
+      get("interval").textContent =
+        min === max
+          ? "Held at " + fmt(min) + "″"
+          : (minOpen ? "(" : "[") +
+            fmt(min) +
+            ", " +
+            fmt(max) +
+            (maxOpen ? ")" : "]") +
+            (minOpen || maxOpen
+              ? " in · ( ) excludes the limit"
+              : " in · both limits included");
+      get("rate").textContent =
+        "Per +1″ inlet · connector " +
+        fmt(connectorPerInlet) +
+        "″ · outlet " +
+        (tailPerInlet > 0 ? "+" : "") +
+        tailPerInlet +
+        "″";
+      const fit = threeCutsAt(s, t, a, station);
+      if (fit.status === "found") result = fit.choice;
+      else message = "Enter an inlet cut inside the interval.";
+    } else if (r.status === "found") result = r.choice;
+    else message = "No verified fit at this heading · " + r.status;
+  } catch (e) {
+    message = (e as Error).message;
+  }
+  const choices = scan?.choices ?? [],
+    trades = scan?.trades ?? [];
+  get("coverage").textContent = scan
+    ? (scan.step === null
+        ? "Held heading"
+        : choices.length + " fits on the 1° grid · gaps untested") +
+      (trades.length ? " · slide available" : "")
+    : "Check the outlet target.";
+  get("special").hidden = !trades.length;
+  get("gridBar").hidden = !choices.length || scan?.step === null;
+  const grid = input("grid");
+  grid.max = String(Math.max(0, choices.length - 1));
+  if (choices.length) {
+    const near = choices.reduce(
+      (p, r, i) =>
+        Math.abs(r.pose.trap! - a) < Math.abs(choices[p].pose.trap! - a)
+          ? i
+          : p,
+      0,
+    );
+    grid.value = String(near);
+    get("sample").textContent = fmt(choices[near].pose.trap!) + "°";
+  }
+  plot(choices, a);
+  const p = result?.pose ?? s.pose;
+  get("status").textContent = result
+    ? "Verified · rolls " +
+      fmt(p.roll) +
+      "° / " +
+      fmt(p.turn) +
+      "° · miss < 0.000001″"
+    : message;
+  input("resolve").disabled = !result;
+  get("legend").textContent = result
+    ? "Preview · fixed XYZ and axis"
+    : "Showing accepted";
+  const m = build(p);
+  [p.trap!, inletCut(p)!, m.cut, m.tailCut!].forEach(
+    (v, i) => (get("m" + i).textContent = fmt(v) + (i ? "″" : "°")),
+  );
+  view.showOutlet(
+    { ...s, pose: p },
+    result && input("ghost").checked ? s.pose : undefined,
+  );
+}
+function choose(a: number) {
+  input("heading").value = String(a);
+  station = undefined;
+  draw();
+}
+input("grid").oninput = () =>
+  choose(scan!.choices[input("grid").valueAsNumber].pose.trap!);
+input("heading").oninput = () => {
+  station = undefined;
+  draw();
+};
+get("special").onclick = () => choose(scan!.trades[0].heading);
+get("midpoint").onclick = () => {
+  station = undefined;
+  draw();
+};
+for (const id of ["station", "length"])
+  input(id).oninput = () => {
+    station = input(id).valueAsNumber;
+    draw();
+  };
+input("ghost").onchange = () => draw();
+for (const f of fields)
+  f.oninput = () => {
+    station = undefined;
+    draw(true);
+  };
+get("accepted").onclick = () => {
+  const m = build(s.pose);
+  values = [...m.point, ...m.axis];
+  heading = s.pose.trap!;
+  station = inletCut(s.pose);
+  fill();
+  draw(true);
+};
+get("export").onclick = () => exportPlacement(s);
+pin.onchange = () =>
+  (get("resolve").textContent = pin.value ? "Accept & pin" : "Accept fit");
+get("resolve").onclick = () => {
+  try {
+    const t = target(),
+      a = input("heading").valueAsNumber;
+    const next = useThreeCuts(
+      s,
+      t,
+      a,
+      (pin.value || undefined) as Part | undefined,
+      "span" in threeCutsAt(s, t, a) ? station : undefined,
+    );
+    values = fields.map((f) => f.valueAsNumber);
+    sessionStorage.setItem(key, JSON.stringify({ s: next, values }));
+    s = next;
+    heading = a;
+    fill();
+    get("resolve").textContent = "Accept fit";
+    get("receipt").textContent = "Accepted at " + fmt(a) + "° in this tab.";
+    draw(true);
+  } catch (e) {
+    get("status").textContent = (e as Error).message;
+  }
+};
+fill();
+draw(true);
+view.preset();

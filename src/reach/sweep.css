@@ -1,0 +1,92 @@
+.sweep #chart {
+  background: #f6fafb;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+.sweep #chart svg {
+  display: block;
+  max-height: 155px;
+  width: 100%;
+  font-size: 11px;
+  fill: #526574;
+}
+.sweep .key {
+  display: flex;
+  justify-content: space-evenly;
+  font-weight: 650;
+  font-size: 12px;
+  padding-bottom: 10px;
+  color: #007572;
+}
+.sweep .key span:first-child {
+  color: #6350ac;
+}
+.sweep .key span:last-child {
+  color: #b95711;
+}
+.sweep .coords {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.sweep .coords label {
+  display: grid;
+  min-width: 0;
+}
+.sweep .coords input,
+.sweep #length {
+  width: 100%;
+  min-width: 0;
+}
+.sweep #heading,
+.sweep #station {
+  width: 116px;
+  margin-left: 8px;
+}
+.sweep #status {
+  margin: 14px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sweep #slide {
+  background: #eff8f6;
+  padding: 12px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+.sweep #length {
+  margin: 12px 0;
+}
+.sweep .actions > * {
+  flex: 1;
+  min-width: 0;
+}
+.sweep p {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.sweep #holds {
+  color: var(--a);
+}
+@media (max-width: 800px) {
+  .sweep .stage {
+    height: 42dvh;
+    min-height: 300px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .sweep .lower {
+    bottom: 70px;
+  }
+  .sweep .metrics strong {
+    font-size: 14px;
+  }
+  .sweep .block {
+    padding: 14px;
+  }
+  .sweep .kicker {
+    display: none;
+  }
+}

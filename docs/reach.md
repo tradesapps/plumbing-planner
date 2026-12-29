@@ -1161,3 +1161,13 @@ The `trades` array finds special headings independently of the sampling grid. Ea
 For parallel ends the lateral offset fixes the connector and both end pipes share the remaining axial run. At maximum deflection the connector bisects the two axes, and its projection onto each axis in that basis is 1/(2 cos bend). The point must be in that plane. The lengths vary linearly, so intersecting the three pipe limits gives the entire interval at that heading. Numerically near-singular cases use a forward verification threshold of 1e−7″ and 1e−6°.
 
 Add `"applyHeading": 23.456, "inletCut": 8, "pin": "lead"` to the last command in either example. A held inlet reduces the slide to one point. The explicit station is required when adopting a sliding solution. Use the full precision values from the command when testing closed endpoints.
+
+## Try three cuts in 3D
+
+Open `/?demo=sweep`. The three series show cut lengths in inches against trap heading. Drag **Nearest sample** to step through verified 1° choices, or type a fractional heading such as 23.456°. The dashed line tracks the heading being tested. A dot is one verified sample. Gaps need separate checks. The three cuts below the 3D view include insertion.
+
+Select **Parallel pipes** or **Full bend**. At the example heading, change **Inlet cut** to 8″ or move its slider. Try **Pin inlet link** and **Accept & pin**. The interval then shrinks to the held length. **Use slide** takes you back to a sliding heading from the regular samples. Verify clearance and fall separately.
+
+Each example has its own accepted geometry in this tab. **Show accepted** overlays it. Change the outlet XYZ or direction for a fresh solve. Invalid entries block acceptance. **Export accepted JSON** transfers the last accepted placement to the lab. **Reset example** clears only the active demo.
+
+![Three cut lengths as the trap heading changes](reach/three-cuts.png)
