@@ -1789,3 +1789,15 @@ Open **Examples → Finish an installed bend** or `/?demo=finish`. The blue-gree
 Choose **Accept outlet** to save the result in this tab. Download **Accepted steps** for CLI replay or **Export job** for the lab. To use your own assembly, remember a target, pin the last elbow or mark it installed, leave the outlet free and save. Open `/?demo=finish&case=job` for a copy. A changed lab save requires a fresh copy before acceptance.
 
 ![Buried and exposed lengths on the outlet pipe](reach/finish-socket.png)
+
+### Which turns leave a finish possible?
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/pin-window.json`. Start with an installed connector and a loose final bend at 43°. With the example errors the usable interval is 59.68343484° to 60.31656516°. A single 6.99997209″ model cut works across that interval. At the center, the simpler 7″ mark also works. A common cut over the full range and a convenient cut for one setting answer different questions.
+
+Let q run from the last intersection to the requested end, v along the connector and u along the outlet. Let L be the nominal outlet cut plus the catalog intersection-to-stop dimension. For connector and outlet errors a and b, define K = |q − a v|² − R² for the desired tip allowance R. Each extreme requires
+
+    2 q · u ≥ L + b + 2 a cos(bend) + K / (L + b)
+
+The right side depends only on length. Minimize its maximum over the four corners. Possible optima occur at stock ends, a stationary point L + b = √K or a crossing of two corners. Multiplying a crossing by the two positive denominators leaves a quadratic. The winning cut minimizes the projection requirement for **every** turn. Intersect its angular windows with grade and direction limits and account for roll uncertainty across the ±180° seam.
+
+The query returns the feasible intervals and a replay near the preferred roll. The three commands move only the free elbow, pin it, then check the outlet cut under the same error ranges. The bare outlet stays bare until the final step. This is a dry geometry check, not permission to glue the fitting.
