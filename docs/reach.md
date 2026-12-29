@@ -646,3 +646,11 @@ Select **Preview −20.94569°**. The worst exit now gives 0.352249 in/ft. The c
 ![Previewing a setting that keeps the minimum fall](reach/fall-range.png)
 
 If the connector can miss, turning the second elbow cannot fix that. Otherwise for a horizontal trap start the first-angle range is confined to ±90°. At fixed second setting the exit vertical component is A cos b + B sin b with A ≤ 0. Its maximum over this first-angle range is attained at an endpoint because any interior stationary point is a minimum or the expression is flat. For a vertical start the grades are independent of b. Intersect the allowed second settings at both endpoints after shortening each arc at each end by the second-setting error. The ±180° seam is inside a wrapped arc and a whole circle has no boundary to shorten. Finally intersect with the nominal target limits where selected.
+
+### Keeping both fall and outlet through errors
+
+In the [same −17° case](#correcting-the-second-setting), choose **Keep both fall and end under error**. It tightens the range to a verified −23.548736° through −17.818069° with 0.001527° still unresolved. Preview −20.6834° for a worst exit of 0.34302 in/ft. Check the trial before applying. Editing the error limits clears this result.
+
+![Range that covers both checks](reach/fall-envelope.png)
+
+Run `npm run reach -- examples/fall-envelope.json`. Each interval already keeps both grades throughout the roll errors and meets the nominal end. For each smaller cell of half-width h, the solver checks its middle setting with second uncertainty widened by h. A passing box covers all allowed errors for the whole cell. To exclude a cell it looks for an actual error at the middle whose miss persists when shifted by up to h. The end displacement from shifting is at most 2 × outlet leg including tail × sin(bend angle) × sin(h/2), and the axis turns at most h. The same relative error then demonstrates failure at each setting. Uncertain cells are split until the width or budget stop. The command defaults to 256 cells and 0.001° resolution. Each coverage check uses up to 64 error boxes, each exclusion check up to 16. Budget zero keeps the separate nominal choices and leaves their intervals unresolved.

@@ -16,6 +16,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 - [Check between samples](docs/reach.md#checking-between-samples) to see how much first-roll travel a changing second setting can recover.
 - [Check how roll errors affect fall](docs/reach.md#fall-under-roll-error) even when the end still matches.
 - [Preview a different second setting](docs/reach.md#correcting-the-second-setting) to restore fall under roll error.
+- [Narrow the turn range](docs/reach.md#keeping-both-fall-and-outlet-through-errors) to keep both outlet and fall under error.
 - **Sampled matches** [checks both elbows against a saved end and grade](docs/reach.md#sampling-both-rolls-against-the-remembered-end).
 - **Also match remembered end** [intersects fall and landing limits at a fixed first roll](docs/reach.md#combining-fall-with-a-remembered-end).
 - **Map both** [finds alternatives when the connector rises](docs/reach.md#mapping-two-rolls-by-fall).

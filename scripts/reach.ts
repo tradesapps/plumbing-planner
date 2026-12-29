@@ -1,3 +1,4 @@
+import { fallEnvelope } from "../src/reach/fall-envelope";
 import { fallRange } from "../src/reach/fall-range";
 import { fallError } from "../src/reach/fall-error";
 import { fallCoverage, coveredPair } from "../src/reach/fall-coverage";
@@ -126,6 +127,19 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request roll allowance last");
       return rollRoom(state, cmd.position, cmd.direction);
+    }
+    if (cmd.type === "fallEnvelope") {
+      if (cmd !== doc.commands.at(-1) || !cmd.limits)
+        throw Error("Request the envelope last with end limits.");
+      return fallEnvelope(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.first,
+        cmd.second,
+        cmd.limits,
+        cmd.budget,
+        cmd.resolution,
+      );
     }
     if (cmd.type === "fallError" || cmd.type === "fallRange") {
       if (cmd !== doc.commands.at(-1))

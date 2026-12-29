@@ -1,3 +1,4 @@
+import { fallEnvelope } from "./fall-envelope";
 import { fallRange } from "./fall-range";
 import { fallError } from "./fall-error";
 import type { Limits } from "./fall-aim";
@@ -113,6 +114,55 @@ export function drawDrift(
         button.onclick = () => preview(turn);
         choices.append(button);
       });
+      if (limits && range.intervals.length) {
+        const solve = document.createElement("button");
+        solve.id = "checkEnvelope";
+        solve.type = "button";
+        solve.textContent = "Keep both fall and end under error";
+        choices.append(solve);
+        solve.onclick = () => {
+          const summary = document.createElement("small");
+          summary.id = "envelopeWidths";
+          solve.replaceWith(summary);
+          try {
+            const result = fallEnvelope(
+              pose ? { ...s, pose } : s,
+              minimum,
+              r.first,
+              r.second,
+              limits,
+            );
+            const { covered, excluded, unresolved } = result.widths;
+            const width = (v: number) =>
+              v > 0 && v < 1e-5 ? "<0.00001°" : number(v) + "°";
+            summary.textContent =
+              "Within the settings above · " +
+              width(covered) +
+              " covered · " +
+              width(excluded) +
+              " excluded · " +
+              width(unresolved) +
+              " unresolved.";
+            result.choices.forEach(({ turn }, i) => {
+              const [a, b] = result.groups[i];
+              const pick = document.createElement("button");
+              pick.type = "button";
+              pick.className = "envelopeChoice";
+              pick.textContent =
+                number(a) +
+                "° to " +
+                number(b) +
+                "°\nPreview " +
+                number(turn) +
+                "° · both covered";
+              pick.onclick = () => preview(turn);
+              choices.append(pick);
+            });
+          } catch (e) {
+            summary.textContent = (e as Error).message;
+          }
+        };
+      }
     }
   } catch (e) {
     out.dataset.state = "open";

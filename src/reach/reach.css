@@ -1615,3 +1615,8 @@ select {
   line-height: 1.45;
   font-size: 12px;
 }
+#driftChoices .envelopeChoice {
+  background: #e3f8f2;
+  color: #005e51;
+  border-color: #89bcad;
+}
