@@ -1,3 +1,4 @@
+import { cutWindow } from "./cut-window";
 import { recutOptions, recutAt, type Recuts } from "./recut";
 import { build } from "./model";
 import {
@@ -46,7 +47,7 @@ el("app").innerHTML = `
   <div class="line"><b id="stockCount"></b><div class="group"><button aria-label="Previous cut" id="prevCut">←</button><button aria-label="Next cut" id="nextCut">→</button></div></div>
   <strong id="cutLabel"></strong>
   <p id="cutInfo" role="status"></p>
-  <p id="testedCuts"></p>
+  <p id="cutSpan"></p><p id="testedCuts"></p>
   <div class="actions"><button id="cancelCut">Cancel</button><button id="applyCut">Apply cut &amp; roll</button></div>
  </div>
  </section>
@@ -315,6 +316,28 @@ function paint() {
         explanation +
         " Saves full precision. Check actual parts before cutting.";
     }
+    const range =
+      cutPose &&
+      cutWindow(
+        accepted,
+        { ...cuts.request, cut: build(cutPose).cut },
+        cutPose.turn,
+      );
+    el("cutSpan").textContent = range?.interval
+      ? "At this roll, cuts ≈" +
+        range.interval[0].toFixed(6) +
+        "″ to " +
+        range.interval[1].toFixed(6) +
+        "″. " +
+        range.ticks.length +
+        " cut ticks. Nearest limit ≈" +
+        range.margin!.toFixed(6) +
+        "″ away. Peak lateral miss ≈" +
+        range.peakDistance.toFixed(6) +
+        "″ at " +
+        range.distanceTurn.toFixed(5) +
+        "°."
+      : "";
     el("testedCuts").textContent =
       cuts.tested +
       " cut and wrap pairs · " +

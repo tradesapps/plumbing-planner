@@ -775,3 +775,11 @@ Repeat the preceding comparison in a fresh demo tab with **18.25°** installed. 
 The nearest marks are **4¼″ and −42°**. Even before adding errors, their outlet direction misses by 20.576883°, over the 20° demo limit. The small theoretical interval does not establish that actual fittings can be placed to this precision. Check measured parts, socket seating and available instruments.
 
 To reproduce, change the first-roll placement after `remember` in `examples/connector-turn.json` from 18 to 18.25. Run the CLI on that copy. Compare the result with `"cut": 4.25` and `"turn": -42` added to the last command. The rounded combination is rejected.
+
+### Cut range at one roll
+
+Run `npm run reach -- examples/cut-window.json`, or follow [the shorter-piece comparison](#compare-shorter-pieces-in-3d). A held first elbow at 18° and second roll at −39° allow nominal cuts from about 4.143900″ to 4.306417″. The 4¼″ choice has 0.056417″ of additional room toward the nearest limit after reserving the errors. The same interval contains 4 3/16″. A negative CLI margin means the selected length is outside the interval.
+
+At 18.25° with the second roll fixed at −40.68258879992144°, the range shrinks to 4.218283″–4.219365″ with no 1/16″ mark. These intervals hold for one selected roll and the given error bounds. They cannot be freely combined with a roll range computed at another cut.
+
+The peak lateral miss is perpendicular to the connector axis. Its square varies as a constant plus a sinusoid of the second turn. Evaluate both ends of the allowed error arc and any interior maximum. Check direction the same way using the squared chord between unit axes, and check both falls. The square root of the remaining squared position allowance gives the acceptable axial error. Subtract the saw allowance and intersect with the stock limits, also reduced at both ends. The displayed endpoints are rounded floating-point results. Using a boundary on actual parts calls for independent measurement.

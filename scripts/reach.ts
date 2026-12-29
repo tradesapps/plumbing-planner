@@ -1,3 +1,4 @@
+import { cutWindow } from "../src/reach/cut-window";
 import { connectorTurn, tryConnectorTurn } from "../src/reach/connector-turn";
 import { fixedTurn, tryFixedTurn } from "../src/reach/fixed-turn";
 import { gridAllowance } from "../src/reach/grid-allowance";
@@ -240,6 +241,10 @@ function run(path: string) {
         cmd.budget,
         cmd.resolution,
       );
+    }
+    if (cmd.type === "cutWindow") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request cut window last.");
+      return cutWindow(state, cmd, cmd.turn);
     }
     if (cmd.type === "connectorTurn") {
       if (cmd.turn === undefined) {

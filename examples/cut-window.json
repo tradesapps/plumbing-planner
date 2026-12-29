@@ -1,0 +1,20 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 0, "lead": 1, "roll": 0, "turn": -15 }
+    },
+    { "type": "remember" },
+    { "type": "place", "change": { "roll": 18 } },
+    { "type": "lock", "part": "first", "state": "pin" },
+    {
+      "type": "cutWindow",
+      "turn": -39,
+      "cut": 4.25,
+      "saw": 0.03125,
+      "maxCut": 4.5,
+      "error": 0.5,
+      "limits": { "position": 1.2, "direction": 20 }
+    }
+  ]
+}
