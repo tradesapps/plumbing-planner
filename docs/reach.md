@@ -1801,3 +1801,11 @@ Let q run from the last intersection to the requested end, v along the connector
 The right side depends only on length. Minimize its maximum over the four corners. Possible optima occur at stock ends, a stationary point L + b = √K or a crossing of two corners. Multiplying a crossing by the two positive denominators leaves a quadratic. The winning cut minimizes the projection requirement for **every** turn. Intersect its angular windows with grade and direction limits and account for roll uncertainty across the ±180° seam.
 
 The query returns the feasible intervals and a replay near the preferred roll. The three commands move only the free elbow, pin it, then check the outlet cut under the same error ranges. The bare outlet stays bare until the final step. This is a dry geometry check, not permission to glue the fitting.
+
+### Pin just the elbow
+
+Open **Examples → Choose the bend before pinning** or `/?demo=finish&case=pin`. At each edge of the narrow roll window the cut interval collapses to a single model length. The two edge buttons use the exact computed angles. At 60° the example permits a 7″ cut with more margin.
+
+Choose **Pin elbow only**. The pipe remains a preview. Download **Export job** at this point for the bare outlet, or try changing the target and length. **Accept outlet** records the last piece. The accepted steps download starts at the installed connector and includes the setting and pin, then the final cut only once accepted. **Fresh copy** restarts this example.
+
+![Choose a roll inside the allowable window](reach/before-pin.png)

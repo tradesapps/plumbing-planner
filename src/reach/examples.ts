@@ -16,6 +16,12 @@ export const examples = [
         "Start with a pinned connector. Compare the smallest moves at different tape marks.",
       ],
       [
+        "finish&case=pin",
+        "openBend",
+        "Choose the bend before pinning",
+        "Compare rolls that reach the same goal. Pin only the bend and fit the last pipe.",
+      ],
+      [
         "finish",
         "openFinish",
         "Finish an installed bend",

@@ -1,3 +1,4 @@
+import { bendStep, clearBend } from "./before-pin";
 import { Vector3 } from "three";
 import sample from "../../examples/finish.json";
 import { KEY, read, recall } from "./session";
@@ -15,7 +16,9 @@ import "./lab-pair.css";
 import "./finish.css";
 
 const fromLab = new URLSearchParams(location.search).get("case") === "job";
-const key = "dwv.reach.finish." + (fromLab ? "job" : "sample");
+const pinCase = new URLSearchParams(location.search).get("case") === "pin";
+const key =
+  "dwv.reach.finish." + (fromLab ? "job" : pinCase ? "pin" : "sample");
 const id = (k: string) => document.getElementById(k) as HTMLButtonElement;
 const field = (k: string) => document.getElementById(k) as HTMLInputElement;
 const fmt = (n: number) => Number(n.toFixed(7)) + "″";
@@ -52,13 +55,18 @@ id("fresh").onclick = () => {
     !confirm("Discard this tab’s accepted outlet and open a fresh copy?")
   )
     return;
+  if (pinCase) clearBend();
   sessionStorage.removeItem(key);
   location.reload();
 };
 function open() {
+  const prior = pinCase ? bendStep() : null;
+  if (pinCase && !prior) return;
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   const raw = () =>
-    fromLab ? localStorage.getItem(KEY) : JSON.stringify(sample.start);
+    fromLab
+      ? localStorage.getItem(KEY)
+      : JSON.stringify(prior?.locked ?? sample.start);
   const source = saved?.source ?? raw();
   if (!source) throw Error("No saved assembly.");
   const s = read(source),
@@ -129,7 +137,7 @@ function open() {
     id("step").textContent = saved ? "02 · Accepted" : "02 · Fit pipe";
     id("action").disabled = true;
     id("action").hidden = !!saved;
-    id("exports").hidden = !saved;
+    id("exports").hidden = !saved && !prior;
     id("span").textContent = "";
     id("cut").textContent = id("shown").textContent = "—";
     id("coords").textContent = "";
@@ -229,13 +237,20 @@ function open() {
       ? "Orange · ¾″ inside socket"
       : "Fixed last elbow · " + s.pose.turn + "°";
   }
-  if (saved) {
+  if (saved || prior) {
+    id("exports").hidden = false;
     id("replay").onclick = () =>
       downloadJSON(
-        { start: s, commands: [saved.command] },
+        {
+          start: prior?.start ?? s,
+          commands: [
+            ...(prior?.commands ?? []),
+            ...(saved ? [saved.command] : []),
+          ],
+        },
         "finish-steps.json",
       );
-    id("job").onclick = () => exportPlacement(accepted!);
+    id("job").onclick = () => exportPlacement(accepted ?? s);
   }
   for (const [k, x, y] of [
     ["reset", 0, 0],
