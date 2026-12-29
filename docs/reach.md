@@ -1110,3 +1110,17 @@ Open [Fixed outlet example](/?demo=axis). Two pairs of 22.5° bends, shown in so
 Select the second path and **Pin inlet**. Only that path should remain. **Export accepted** preserves the two new cuts. Release the inlet to recover both alternatives. Uncheck **Match outgoing direction** to explore more paths to the same point with the accepted lengths. Check it again to match the displayed outlet axis while allowing both upstream lengths to change. The direct example uses a separate tab save from the four-path example and the lab.
 
 ![Two 22.5 degree paths arrive at one face in the same direction](reach/fixed-exit.png)
+
+### Compare elbow pairs at the same end
+
+Try [Compare elbow pairs](/?demo=swap) or `npm run reach -- examples/exit-families.json`. The input pieces measure 8″ and 9½″. The outlet face and direction stay the same for all three alternatives. Select path 2 to see the 45° pair in solid against the purple 22.5° pair.
+
+| Pair | Inlet cut | Connector cut | Inlet spare | Connector spare | Connector fall |
+|---|---:|---:|---:|---:|---:|
+| 22.5° | 8″ | 9.5″ | 0″ | 0″ | 4.955 in/ft |
+| 45° | 6.2542″ | 8.8523″ | +1.7458″ | +0.6477″ | 3.849 in/ft |
+| 45° | 10.8083″ | 3.8380″ | −2.8083″ | +5.6620″ | 7.488 in/ft |
+
+Spare compares the saved pieces with the proposed cuts before kerf. A negative number means that piece is too short. The outlet direction falls 5.048 in/ft. The rigid trap link remains level. No outlet pipe has been added. This checks geometry only. Pinning the first elbow holds its family. In the CLI, use `"rank": 2, "pin": "first"` to choose path 2. To compare your own target, select **Match outgoing direction** and **Compare 22.5° and 45° pairs**.
+
+![A 45° path and a 22.5° path arriving at the same face](reach/exit-families.png)

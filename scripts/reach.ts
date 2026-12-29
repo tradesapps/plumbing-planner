@@ -1,3 +1,4 @@
+import { exitFamilies, useExitFamily } from "../src/reach/exit-families";
 import { fixedExit, useFixedExit } from "../src/reach/fixed-exit";
 import { inletCuts, withInlet, useInletCut } from "../src/reach/inlet-cuts";
 import {
@@ -721,6 +722,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "exitFamilies" ||
         cmd.type === "fixedExit" ||
         cmd.type === "compare" ||
         cmd.type === "slide" ||
@@ -732,13 +734,19 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
-      if (cmd.type === "fixedExit") {
+      if (cmd.type === "fixedExit" || cmd.type === "exitFamilies") {
+        const both = cmd.type === "exitFamilies";
         if (cmd.rank === undefined) {
           if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
             throw Error("Choose a verified placement before continuing.");
-          return fixedExit(state, target);
+          return both ? exitFamilies(state, target) : fixedExit(state, target);
         }
-        state = useFixedExit(state, target, cmd.rank, cmd.pin);
+        state = (both ? useExitFamily : useFixedExit)(
+          state,
+          target,
+          cmd.rank,
+          cmd.pin,
+        );
         continue;
       }
       if (cmd.type === "compareErrors") {

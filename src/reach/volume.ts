@@ -1,5 +1,7 @@
+import swapCase from "../../examples/exit-families.json";
+import { exitFamilies, useExitFamily } from "./exit-families";
 import example from "../../examples/fixed-exit.json";
-import { fixedExit, useFixedExit } from "./fixed-exit";
+import { useFixedExit } from "./fixed-exit";
 import { targetFrom } from "./solve";
 import {
   openLabCopy,
@@ -34,16 +36,26 @@ import { suggest, reading } from "./cut-plot";
 import "./reach.css";
 import "./volume.css";
 
-const directed = new URLSearchParams(location.search).get("demo") === "axis";
-const key = "dwv.reach.v1.demo." + (directed ? "axis" : "volume");
-const twin = example.commands[1].target!;
+const demo = new URLSearchParams(location.search).get("demo");
+const swap = demo === "swap",
+  directed = demo === "axis" || swap;
+const key = "dwv.reach.v1.demo." + (directed ? demo : "volume");
+const twin = (swap ? swapCase : example).commands[1].target!;
+let both = swap;
 let requireAxis = directed;
 let axis = directed ? twin.slice(3) : [1, 0, 0];
 let previewAxis: number[] | undefined;
 function initial(angle: 45 | 22.5 = 45) {
   const s = apply(fresh(), {
     type: "place",
-    change: { trap: 0, lead: 1, gap: 2.75, angle, roll: 15, turn: 0 },
+    change: {
+      trap: swap ? 23 : 0,
+      lead: swap ? 6.5 : 1,
+      gap: swap ? 8 : 2.75,
+      angle,
+      roll: 15,
+      turn: 0,
+    },
   });
   const xyz =
     angle === 45
@@ -62,6 +74,7 @@ function restore() {
       data.xyz.every(Number.isFinite)
     ) {
       requireAxis = data.requireAxis === true;
+      both = data.both === true;
       if (
         Array.isArray(data.axis) &&
         data.axis.length === 3 &&
@@ -106,7 +119,9 @@ el("app").innerHTML = `<header>
  <div id="axisInputs">${["X", "Y", "Z"].map((k, i) => "<label>Axis " + k + '<input type="number" step="any" id="axis' + i + '"></label>').join("")}</div>
  <p id="endType"></p>
  <small>Both upstream cuts can change unless held. Direction is normalized. Lengths in inches.</small>
- <label id="compareAxis"><input type="checkbox" id="altFit" checked> Overlay other path in purple</label>
+ <label class="modeAxis"><input type="checkbox" id="bothPairs"> Compare 22.5° and 45° pairs</label>
+ <div id="pairStats"></div><a id="swapDemo" href="?demo=swap" target="_blank" rel="noopener">Try a two-family example</a>
+ <label id="compareAxis"><input type="checkbox" id="altFit" checked> <span id="otherPath">Overlay other path in purple</span></label>
  </div>
  <div id="freePane">
  <label class="bearing">Bearing <input id="bearing" type="range" min="-180" max="180" step=".1"><output id="bearingText"></output></label>
@@ -121,7 +136,7 @@ el("app").innerHTML = `<header>
 <div class="block" id="routes">
  <div class="row"><h2 id="count"></h2><button class="plain" id="accepted">Use accepted end</button></div>
  <div id="paths"></div>
- <div id="direction"></div>
+ <div id="direction"></div><div id="spare"></div>
  <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinLead">Pin inlet</button><button id="pinFirst">Pin first elbow</button><button id="pinPipe">Pin connector</button></div>
  <div id="feedback" role="status"></div>
  <div id="locks"></div>
@@ -159,7 +174,7 @@ function save() {
   try {
     sessionStorage.setItem(
       key,
-      JSON.stringify({ s, xyz, copied, requireAxis, axis }),
+      JSON.stringify({ s, xyz, copied, requireAxis, axis, both }),
     );
   } catch {
     warn("Session storage unavailable. Keep this tab open.");
@@ -201,14 +216,32 @@ function update(setFields = true) {
   const trial = trialSession(),
     p = trial.pose;
   const data = envelope(trial, valid ? xyz : build(p).point.toArray());
-  const matches =
+  const familyReport =
     requireAxis &&
     valid &&
     validAxis() &&
     Number.isFinite(Math.hypot(...xyz)) &&
     Math.hypot(...xyz) < 1e100
-      ? fixedExit(s, aim()).choices
-      : [];
+      ? exitFamilies(s, aim(), both)
+      : undefined;
+  const matches = familyReport?.choices ?? [];
+  field("bothPairs").checked = both;
+  el("swapDemo").hidden = swap;
+  el("pairStats").textContent =
+    both && familyReport
+      ? familyReport.summary
+          .map(
+            (g) =>
+              g.angle +
+              "° · " +
+              (g.blockedBy
+                ? "held by " + partLabel[g.blockedBy]
+                : g.paths + " path" + (g.paths === 1 ? "" : "s")),
+          )
+          .join("    ")
+      : "";
+  el("pair45").parentElement!.hidden = requireAxis;
+
   const rows = requireAxis
     ? matches.map((m) => ({
         pose: m.pose,
@@ -218,11 +251,17 @@ function update(setFields = true) {
     : valid && cutValid
       ? data.options
       : [];
-  el("compareAxis").hidden = matches.length !== 2;
+  el("compareAxis").hidden = matches.length < 2;
   if (rank >= rows.length) rank = 0;
   const selected = rows[rank],
     pose = selected?.pose ?? s.pose;
   previewAxis = selected?.axis;
+  const other = matches.findIndex((m) => m.pose.angle !== pose.angle);
+  const altIndex =
+    other >= 0 ? other : (rank + 1) % Math.max(1, matches.length);
+  el("otherPath").textContent = "Overlay path " + (altIndex + 1) + " in purple";
+  el("spare").textContent = "";
+
   const section = sectionView(p, valid ? xyz : build(p).point.toArray());
   const held = !!fixedBy(s.locks, "trap"),
     first = !!fixedBy(s.locks, "first");
@@ -336,7 +375,8 @@ function update(setFields = true) {
     b.innerHTML =
       "<b>" +
       (i + 1) +
-      "</b><span>Trap " +
+      "</b><span>" +
+      (requireAxis && both ? row.pose.angle + "° · " : "Trap ") +
       fmt(row.pose.trap!) +
       "°</span><span>" +
       fmt(row.pose.roll) +
@@ -367,6 +407,20 @@ function update(setFields = true) {
     : "Accepted assembly unchanged";
   if (matches[rank]) {
     const m = matches[rank];
+    const spare = (v: number) =>
+      v === 0 ? "exact" : fmt(Math.abs(v)) + "″ " + (v < 0 ? "short" : "spare");
+    const grade = (v: number | null) =>
+      v === null ? "vertical" : fmt(v) + " in/ft";
+    el("spare").textContent =
+      "Inlet " +
+      spare(m.inletSpare) +
+      " · connector " +
+      spare(m.connectorSpare) +
+      " (before kerf)\nFall · connector " +
+      grade(m.connectorGrade) +
+      " · exit " +
+      grade(m.exitGrade) +
+      "\nInlet link level. Negative fall rises.";
     el("direction").textContent =
       "Shortest exposure " +
       fmt(m.margin) +
@@ -380,7 +434,7 @@ function update(setFields = true) {
     ? "Path " + (rank + 1) + " of " + rows.length
     : "Accepted assembly";
   el("legend").textContent = selected
-    ? "Solid preview · " + p.angle + "° elbows"
+    ? "Solid preview · " + pose.angle + "° elbows"
     : "No preview";
   field("ghost").disabled = !selected;
   el("parts").textContent =
@@ -391,7 +445,7 @@ function update(setFields = true) {
     "″ · exposed " +
     fmt(pose.gap) +
     "″. Face to center " +
-    leg(p.angle) +
+    leg(pose.angle) +
     "″." +
     (p.tail === null ? "" : " Outlet pipe cut " + fmt(p.tail + DEPTH) + "″.");
   el("savedParts").textContent =
@@ -450,8 +504,8 @@ function update(setFields = true) {
     selected && field("ghost").checked ? s.pose : undefined,
     guide,
     !selected && valid && cutValid ? xyz : undefined,
-    matches.length === 2 && field("altFit").checked
-      ? matches[1 - rank].pose
+    matches.length > 1 && field("altFit").checked
+      ? matches[altIndex].pose
       : undefined,
   );
 }
@@ -464,7 +518,7 @@ function target(point: number[], fill = true) {
 function commit(pin?: Part) {
   const use = link === "lead" ? useInletCut : useOutletCut;
   s = requireAxis
-    ? useFixedExit(s, aim(), rank + 1, pin)
+    ? (both ? useExitFamily : useFixedExit)(s, aim(), rank + 1, pin)
     : use(s, xyz, pending ?? acceptedCut(s, link), rank + 1, pin);
   pending = null;
   rank = acceptedRank();
@@ -498,6 +552,12 @@ for (const f of directions)
     warn("");
     update(false);
   };
+field("bothPairs").onchange = () => {
+  both = field("bothPairs").checked;
+  rank = 0;
+  warn("");
+  update(false);
+};
 field("altFit").onchange = () => update(false);
 for (const f of fields) f.oninput = () => target(fields.map(reading), false);
 field("bearing").oninput = () => {
@@ -547,6 +607,7 @@ function reset(angle: 45 | 22.5, example = false) {
   copied = false;
   ({ s, xyz } = initial(angle));
   requireAxis = example;
+  both = swap && example;
   if (example) {
     xyz = twin.slice(0, 3);
     axis = twin.slice(3);
@@ -597,10 +658,11 @@ el("importLab").onclick = () => {
 function acceptedRank() {
   const rows =
     requireAxis && validAxis()
-      ? fixedExit(s, aim()).choices
+      ? exitFamilies(s, aim(), both).choices
       : envelope(s, xyz).options;
   const savedRank = rows.findIndex(
     (x) =>
+      x.pose.angle === s.pose.angle &&
       Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
       Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&
       Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,

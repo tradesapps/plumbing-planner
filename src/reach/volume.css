@@ -332,3 +332,13 @@
   gap: 6px;
   margin: 10px 0 5px;
 }
+.volume #spare:not(:empty),
+.volume #pairStats:not(:empty) {
+  white-space: pre-wrap;
+  font-size: 12px;
+  background: #eef7f6;
+  color: #23504f;
+  padding: 8px;
+  margin: 8px 0;
+  border-radius: 7px;
+}
