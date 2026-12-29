@@ -286,3 +286,11 @@ In the regular lab, choose **Try trap demo** to open **/?demo=trap** in a separa
 ![Demo with two available axes](reach/demo.png)
 
 The regular job stays in its original tab and local storage. The demo uses separate tab storage for Save, automatic lock saves and reopening files. Reload restores the last saved demo assembly. Unsaved previews are temporary. **Export** downloads the accepted demo assembly as reach-demo.json. Export before closing the tab if you need it later. Use **Return to lab** for the locally saved job, or switch back to the original tab to continue an unsaved edit. [Phone layout](reach/demo-phone.png).
+
+## Seeing both paths together
+
+Open **/?demo=trap** in a fresh tab. At 65°, **Show both paths** draws the selected roll pair solid and the other one violet. Switch the pair to change which path you can pick. Turn off the overlay for a single path. Use **Front → Pick part**, select the solid second elbow, then **Apply & pin**. Reopen **Reach a point → Explore trap turns**. The lock leaves one pair. Regular comparisons still have their separate **Previous** control.
+
+![Two roll pairs at the same point with a five-inch cut](reach/both-paths.png)
+
+The second elbow centers are 5.0226734″ apart. The outlet directions differ by 48.0035597°. Both runs use a 2.500″ trap link, 5.000″ connector and 4.673925″ outlet cut. Their shortest exposure is the same 1.000″ on the link. A change of roll moves the center around a circle with radius 8 sin(45°), giving the center displacement from the chord between rolls. The same chord follows from the outlet angle and the 6.173925″ distance back to each center. This displacement compares two possible placements. It does not measure obstruction clearance. A common point alone will not align two pipes.

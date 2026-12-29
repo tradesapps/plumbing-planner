@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { fresh, adopt } from "../src/reach/session";
-import { trapCut, atTrapCut } from "../src/reach/trap-cut";
+import { trapCut, atTrapCut, separation } from "../src/reach/trap-cut";
 import { replay, witnesses } from "./reach/reference";
 const point = [7, 18, -8];
 it("finds two ways to use a loose cut and a single held trap heading", () => {
@@ -63,3 +63,49 @@ for (const [j, w] of witnesses.entries())
       ).toBe(!!atTrapCut(s, xyz, cut, yaw).length);
     }
   });
+
+it("compares the two 65° placements by both independent chord lengths", () => {
+  const s = fresh();
+  s.pose.trap = 0;
+  s.pose.lead = 1;
+  const [a, b] = atTrapCut(s, point, 5, 65).map((r) => r.fit!);
+  const sep = separation(a.pose, b.pose);
+  const rad = Math.PI / 180;
+  expect(sep.degrees).toBeCloseTo(48.00355966171586, 9);
+  expect(sep.centers).toBeCloseTo(5.02267340433787, 9);
+  expect(sep.centers).toBeCloseTo(
+    2 *
+      8 *
+      Math.sin(45 * rad) *
+      Math.sin(((b.pose.roll - a.pose.roll) * rad) / 2),
+    9,
+  );
+  expect(sep.centers).toBeCloseTo(
+    2 * (4.673924923367718 + 1.5) * Math.sin((sep.degrees * rad) / 2),
+    9,
+  );
+  expect(a.tailCut).toBeCloseTo(b.tailCut, 9);
+  expect(separation(b.pose, a.pose)).toEqual(sep);
+  expect(separation(a.pose, a.pose)).toEqual({ centers: 0, degrees: 0 });
+});
+it("compares a 22.5° pair against a separate walk back from both end faces", () => {
+  const w = witnesses[9],
+    p = replay(w);
+  const xyz = p.slice(0, 3).map((x, i) => x + 5 * p[i + 3]);
+  const s = fresh();
+  s.pose = { ...s.pose, trap: 0, lead: 1, angle: 22.5 };
+  const [a, b] = atTrapCut(s, xyz, w.gap + 1.5, w.trap!).map(
+    (r) => r.fit!.pose,
+  );
+  const pa = replay(a),
+    pb = replay(b);
+  const sep = separation(a, b);
+  const dot = pa.slice(3).reduce((sum, x, i) => sum + x * pb[i + 3], 0);
+  expect(sep.degrees).toBeCloseTo((Math.acos(dot) * 180) / Math.PI, 9);
+  expect(sep.centers).toBeCloseTo(
+    Math.hypot(
+      ...xyz.map((_, i) => pa[i] - pb[i] - 1.25 * (pa[i + 3] - pb[i + 3])),
+    ),
+    9,
+  );
+});

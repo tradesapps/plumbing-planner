@@ -1,6 +1,6 @@
 # Reach · Lane 4 experiment
 
-Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [Switch the two roll pairs at 65° and pin a piece](docs/reach.md#opening-a-separate-trap-demo) without touching the regular job.
+Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [See both paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together) without touching the regular job.
 
 <details>
 <summary>More experiments and walkthroughs</summary>

@@ -158,6 +158,7 @@ export class View {
   private bounds = new T.Box3();
   private pending?: Target;
   private segment?: Segment;
+  private otherCenter?: V;
   private autofit = true;
   constructor(
     private host: HTMLElement,
@@ -272,6 +273,7 @@ export class View {
       m.point,
       ...this.samples.map((t) => t.point),
     ]);
+    if (this.otherCenter) box.expandByPoint(this.otherCenter);
     if (this.data.pose.trap !== null) box.expandByPoint(new V(0, 0, -4));
     if (this.pending && this.pending.point.distanceTo(m.point) < 36)
       box.expandByPoint(this.pending.point);
@@ -288,7 +290,9 @@ export class View {
           ? new V(0, -0.001, 1)
           : mode === "front"
             ? new V(0, -1, 0)
-            : new V(0.47, -1, 0.53);
+            : mode === "pair"
+              ? new V(-0.48, 1, 1.15)
+              : new V(0.47, -1, 0.53);
     this.span = Math.max(14, box.getSize(new V()).length() * 0.89 + 6);
     this.camera.position.copy(center).addScaledVector(dir, 80);
     this.camera.zoom = 1;
@@ -304,6 +308,7 @@ export class View {
     sweep: Sweep | "auto",
     segment?: Segment,
     selected?: Part,
+    overlay?: { pose: Pose; active: number },
   ) {
     const fit =
       this.segment !== segment ||
@@ -367,6 +372,31 @@ export class View {
     arrow.line.geometry = arrow.line.geometry.clone();
     arrow.cone.geometry = arrow.cone.geometry.clone();
     this.root.add(arrow);
+    this.otherCenter = undefined;
+    if (overlay) {
+      const other = new T.Group();
+      const alt = assembly(other, overlay.pose, data.locks);
+      this.otherCenter = alt.last;
+      this.root.add(other);
+      for (const body of other.children) {
+        if (body.userData.part === "trap" || body.userData.part === "lead")
+          body.visible = false;
+        if (body instanceof T.Mesh) {
+          body.material.color.set(0x8455d9);
+          body.material.depthWrite = false;
+          body.material.transparent = true;
+          body.material.opacity = 0.33;
+        }
+      }
+      line(
+        this.root,
+        [alt.first, alt.last, alt.point, along(alt.point, alt.axis, 1.7)],
+        0x6032af,
+      );
+      line(this.root, [m.last, alt.last], 0x674aae, true);
+      tag(m.last, String(overlay.active), "in");
+      tag(alt.last, String(3 - overlay.active), "alt");
+    }
     if (previous) {
       const old = build(previous);
       const trace = new T.Group();
@@ -432,6 +462,7 @@ export class View {
       this.autofit &&
       [
         m.point,
+        ...(this.otherCenter ? [this.otherCenter] : []),
         ...this.samples.map((t) => t.point),
         ...(target && target.point.distanceTo(m.point) < 36
           ? [target.point]

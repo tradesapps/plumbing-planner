@@ -24,7 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
-import { trapCut, atTrapCut } from "./trap-cut";
+import { trapCut, atTrapCut, separation } from "./trap-cut";
 import { atRoll, rollRanges } from "./rolls";
 import { segment, position, stationFit, type Segment } from "./segment";
 import { land } from "./land";
@@ -138,7 +138,9 @@ $("app").innerHTML = `
         <select id="lineSelect"></select>
         <div class="row"><label for="lineValue">Station</label><input type="number" id="lineValue" step="any"></div>
         <input type="range" id="lineRange" step="any" aria-label="Move along stretch">
-        <div id="pairRow" hidden><label for="pairChoice">Roll pair · first / second</label><select id="pairChoice"></select></div>
+        <div id="pairRow" hidden><label for="pairChoice">Roll pair · first / second</label><select id="pairChoice"></select>
+          <div id="pairSummary"><label id="overlayLabel"><input type="checkbox" id="overlay" checked> Show both paths</label>
+          <div id="pairFacts" role="status"></div></div></div>
         <small id="gradeNote" hidden></small>
         <small id="lineNote" role="status"></small>
       </div>
@@ -240,6 +242,7 @@ let comparing: Target | undefined;
 type RangeStudy =
   Segment | ReturnType<typeof rollRanges> | ReturnType<typeof trapCut>;
 let study: RangeStudy | undefined;
+let otherPair: Choice | undefined;
 let restoredSession = false;
 let invalid = false,
   damaged = false;
@@ -501,35 +504,45 @@ function paint() {
       option.value !== "auto" && !available(session, option.value as Sweep);
   if (sweep.selectedOptions[0]?.disabled) sweep.value = "auto";
   sweep.hidden = !input("map").checked;
+  const turns = study && "coverage" in study;
+  const overlay = turns && input("overlay").checked ? otherPair : undefined;
+  const activePair = $<HTMLSelectElement>("pairChoice").selectedIndex + 1;
   const caption = view.show(
     { ...session, pose: p },
     comparing ?? goal,
-    comparing
-      ? preview && input("ghost").checked
-        ? session.pose
-        : undefined
-      : previous && input("ghost").checked
-        ? previous
-        : undefined,
+    turns
+      ? undefined
+      : comparing
+        ? preview && input("ghost").checked
+          ? session.pose
+          : undefined
+        : previous && input("ghost").checked
+          ? previous
+          : undefined,
     input("map").checked && !comparing,
     sweep.value as Sweep | "auto",
     study && "start" in study ? study : undefined,
     picked,
+    overlay ? { pose: overlay.pose, active: activePair } : undefined,
   );
-  $("ghostLabel").hidden = comparing ? !preview : !previous;
+  $("ghostLabel").hidden = turns || (comparing ? !preview : !previous);
   input("map").disabled = !!comparing;
   sweep.hidden ||= !!comparing;
   $("mapInfo").textContent = view.picking
     ? "Click a part · Drag to orbit"
-    : study
-      ? "start" in study
-        ? "Violet · reachable from A toward B"
-        : "First roll · fixed landing point"
-      : comparing
-        ? "Orange ring · fixed pipe end"
-        : sweep.hidden
-          ? "Drag to orbit · Scroll to zoom"
-          : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+    : overlay
+      ? "Solid " + activePair + " · Violet " + (3 - activePair)
+      : turns
+        ? "Trap heading · fixed landing point"
+        : study
+          ? "start" in study
+            ? "Violet · reachable from A toward B"
+            : "First roll · fixed landing point"
+          : comparing
+            ? "Orange ring · fixed pipe end"
+            : sweep.hidden
+              ? "Drag to orbit · Scroll to zoom"
+              : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
@@ -610,7 +623,7 @@ for (const k of parts) {
   });
 }
 for (const mode of ["iso", "top", "front"]) on(mode, () => view.preset(mode));
-for (const id of ["map", "ghost"]) input(id).onchange = paint;
+for (const id of ["map", "ghost", "overlay"]) input(id).onchange = paint;
 on("b45", () => place({ angle: 45 }));
 on("b22", () => place({ angle: 22.5 }));
 input("hasTrap").onchange = () =>
@@ -693,6 +706,28 @@ function pickStation(x: number, typing = false) {
       ? atRoll(session, point, x, active.cut)
       : stationFit(session, active, x);
   if (!r?.fit) return miss(r?.reason ?? "Heading boundary unresolved.");
+  otherPair = trial?.[1 - idx]?.fit;
+  if (trial) {
+    $("overlayLabel").hidden = !otherPair;
+    const pairInfo = $("pairFacts");
+    if (otherPair) {
+      const a = trial[0].fit!,
+        b = trial[1].fit!;
+      const diff = separation(a.pose, b.pose);
+      pairInfo.textContent =
+        fmt(diff.centers) +
+        "″ between second centers · " +
+        fmt(diff.degrees) +
+        "° between outlets. " +
+        "Shortest exposed ① " +
+        fmt(a.margin) +
+        "″ ② " +
+        fmt(b.margin) +
+        "″. Same three cuts.";
+    } else
+      pairInfo.textContent =
+        "One pair at this heading with current locks and cut.";
+  }
   lineRange.value = String(x);
   if (!typing)
     lineValue.value =
@@ -1387,6 +1422,6 @@ if (demo) {
     const line = trapCut(session, [7, 18, -8], 5);
     openRanges(line);
     pickStation(65);
-    view.preset();
+    view.preset("pair");
   }
 }

@@ -1,4 +1,6 @@
 import {
+  build,
+  type Pose,
   DEPTH,
   fixedBy,
   leg,
@@ -154,4 +156,17 @@ export function trapCut(s: Session, point: number[], cut: number) {
     else report.unresolved = true;
   }
   return report;
+}
+
+// Compare two independently replayed poses in one frame. Center distance is
+// a displacement between alternatives, never a gap between installed parts.
+export function separation(a: Pose, b: Pose) {
+  const m = build(a),
+    n = build(b);
+  return {
+    centers: m.last.distanceTo(n.last),
+    degrees:
+      Math.atan2(m.axis.clone().cross(n.axis).length(), m.axis.dot(n.axis)) /
+      RAD,
+  };
 }

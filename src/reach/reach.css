@@ -982,3 +982,27 @@ select {
     letter-spacing: 0.5px;
   }
 }
+.tag.alt {
+  background: #6334ac;
+}
+#pairSummary {
+  border-left: 3px solid #8758db;
+  padding: 6px 10px;
+  margin: 8px 0;
+  background: #f4f0ff;
+  border-radius: 4px;
+  color: #493575;
+}
+#overlayLabel {
+  font-weight: 600;
+  color: #533395;
+  cursor: pointer;
+}
+#overlay {
+  accent-color: #6237a7;
+  vertical-align: middle;
+}
+#pairFacts {
+  font-size: 12px;
+  line-height: 1.45;
+}
