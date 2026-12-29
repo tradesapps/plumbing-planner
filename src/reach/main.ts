@@ -24,6 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { fitStock, moveLink } from "./fit-stock";
 import { compareStock, stockDifference } from "./find-cut";
 import { alignCut } from "./align-cut";
 import { trapCut, atTrapCut, separation } from "./trap-cut";
@@ -106,13 +107,13 @@ $("app").innerHTML = `
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
     <details id="alignment" hidden><summary>Fit a cut to a fixed pipe end</summary>
-      <small>Hold the trap link length. Turn the trap and elbows to match XYZ and the outgoing direction. Use full precision for the axis.</small>
+      <small>Match a fixed point and outgoing direction. Enter the unrounded axis. The first option holds both lengths.</small>
       <div class="fields">${fields.map((s, i) => `<label>${s}<input id="align${i}" type="number" step="any"></label>`).join("")}</div>
       <div class="row"><label for="alignLength">Connector cut (in)</label><input id="alignLength" type="number" step="any" value="5"></div>
       <div class="row presets"><button id="alignExample" class="plain">Load twin example</button><button id="alignSaved" class="plain">Use saved end</button></div>
       <button id="alignTry">Find matching headings</button>
-      <button class="plain" id="findCut">Find other cut lengths</button>
-      <small>Other lengths use the entered cut as stock for comparison. Leave it blank for new pipe.</small>
+      <div class="row presets"><button class="plain" id="fitStock">Vary trap link</button><button class="plain" id="findCut">Find other cut lengths</button></div>
+      <small>Vary trap link keeps the exact connector. Other cut lengths keep the link and compare with your stock. Leave blank for new pipe.</small>
       <small id="alignError" role="status"></small>
     </details>
     <details id="landing"><summary>Reach a point · direction free</summary>
@@ -926,15 +927,22 @@ function loadEnd(t: Target) {
   );
   $("alignError").textContent = "";
 }
-function align(t: Target, cut: number | undefined, free = false) {
+type AlignMode = "both" | "freeCut" | "freeLink";
+function align(t: Target, cut: number | undefined, mode: AlignMode = "both") {
+  const free = mode === "freeCut",
+    link = mode === "freeLink";
   const { choices, reason } = free
     ? compareStock(session, t, cut)
-    : alignCut(session, t, cut!);
+    : link
+      ? fitStock(session, t, cut!)
+      : alignCut(session, t, cut!);
   if (!choices.length) throw Error(reason);
   $("alignError").textContent = "";
-  $("alignedTitle").textContent = free
-    ? "Fixed axis · largest minimum exposure first"
-    : "Verified trap headings · fixed cut and axis";
+  $("alignedTitle").textContent = link
+    ? "Keep connector · solve outer lengths"
+    : free
+      ? "Fixed axis · largest minimum exposure first"
+      : "Verified trap headings · fixed cut and axis";
   const drop = $<HTMLSelectElement>("alignedSelect");
   drop.replaceChildren(
     ...choices.map(
@@ -961,18 +969,39 @@ function align(t: Target, cut: number | undefined, free = false) {
   function chooseHeading() {
     study = undefined;
     const fit = choices[drop.selectedIndex];
-    showOptions(t, false, undefined, fit);
+    function describeChange(c: Choice) {
+      const stock = $("stockInfo");
+      stock.hidden = false;
+      stock.classList.toggle("tight", c.margin < 0.125);
+      const change = c.leadCut! - inletCut(session.pose)!;
+      const delta =
+        Math.abs(change) < 1e-9
+          ? "unchanged"
+          : (change > 0 ? "+" : "−") + Math.abs(change).toFixed(6) + "″";
+      stock.textContent =
+        "Link cut " +
+        c.leadCut!.toFixed(6) +
+        "″ (" +
+        delta +
+        "). Outlet cut " +
+        c.tailCut.toFixed(6) +
+        "″. " +
+        (fixedBy(session.locks, "trap")
+          ? "Held heading."
+          : "Numerical matches · coverage unresolved.");
+    }
+    showOptions(t, false, undefined, fit, link ? describeChange : undefined);
     $("aligned").hidden = false;
     $("otherCuts").hidden = free;
     $("otherCuts").onclick = () => {
       try {
-        align(t, cut, true);
+        align(t, cut, "freeCut");
       } catch (e) {
         $("optionNote").textContent = (e as Error).message;
       }
     };
     const stock = $("stockInfo");
-    stock.hidden = !free;
+    stock.hidden = !free && !link;
     if (free) {
       const delta = cut === undefined ? undefined : stockDifference(fit, cut);
       const note =
@@ -998,8 +1027,11 @@ function align(t: Target, cut: number | undefined, free = false) {
           : "Numerical matches · coverage unresolved.");
     }
     $("cutOrder").textContent =
-      (free ? "Link held · Axis " : "Link and cut held · Axis ") +
-      xyz(t.axis.clone().normalize());
+      (link
+        ? "Connector held · Axis "
+        : free
+          ? "Link held · Axis "
+          : "Link and cut held · Axis ") + xyz(t.axis.clone().normalize());
   }
   drop.onchange = chooseHeading;
   chooseHeading();
@@ -1019,7 +1051,7 @@ on("alignExample", () => {
     "Twin example uses 45° elbows and 1″ of trap link showing.";
 });
 on("alignSaved", () => loadEnd(recall(session)));
-function fitEnteredEnd(free: boolean) {
+function fitEnteredEnd(mode: AlignMode) {
   try {
     const length = input("alignLength");
     if (length.validity.badInput)
@@ -1027,14 +1059,15 @@ function fitEnteredEnd(free: boolean) {
     align(
       targetFrom(fields.map((_, i) => input("align" + i).valueAsNumber)),
       length.value === "" ? undefined : length.valueAsNumber,
-      free,
+      mode,
     );
   } catch (e) {
     $("alignError").textContent = (e as Error).message;
   }
 }
-on("alignTry", () => fitEnteredEnd(false));
-on("findCut", () => fitEnteredEnd(true));
+on("alignTry", () => fitEnteredEnd("both"));
+on("findCut", () => fitEnteredEnd("freeCut"));
+on("fitStock", () => fitEnteredEnd("freeLink"));
 on("matchAxis", () => {
   if (
     !comparing ||
@@ -1207,6 +1240,7 @@ function showOptions(
   sliding = session.pose.lead !== null,
   scan?: Scan,
   landing?: Choice,
+  onStation?: (fit: Choice) => void,
 ) {
   picked = undefined;
   $("aligned").hidden = true;
@@ -1258,7 +1292,9 @@ function showOptions(
   input("sliding").checked = sliding;
   const trapped = trial.pose.trap !== null;
   const parallel =
-    frame(trial.pose.trap).i.distanceTo(t.axis.clone().normalize()) <= 1e-10;
+    frame(landing?.pose.trap ?? trial.pose.trap).i.distanceTo(
+      t.axis.clone().normalize(),
+    ) <= 1e-10;
   $("travel").querySelector("label")!.textContent = trapped
     ? "Exposed trap link (in)"
     : "Exposed inlet (in)";
@@ -1345,7 +1381,9 @@ function showOptions(
           ? "Fixed at " + asText(lo) + " in"
           : asText(lo) + "–" + asText(hi) + " in";
       function move(x?: number, typing = false) {
-        const result = fitEnds(trial, t, c.angle, x);
+        const result = landing
+          ? moveLink(session, t, c, x)
+          : fitEnds(trial, t, c.angle, x);
         if ("reason" in result) {
           blockFit();
           $("optionNote").textContent = result.reason;
@@ -1358,6 +1396,7 @@ function showOptions(
       button("center").onclick = () => move();
     }
     preview = c;
+    onStation?.(c);
     const available = availablePins(session, c.pose);
     const selected = pinPart.value as Part;
     pinPart.replaceChildren(

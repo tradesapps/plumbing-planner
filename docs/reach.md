@@ -323,3 +323,13 @@ The first fit preserves more working space. Both reach the same point and axis w
 `npm run reach -- examples/find-cut.json` lists both. Use `"target": "saved"` for a remembered end. Omit `stock` for new pipe. Specify a one-based `rank` and optional `pin` to apply. Choices are ordered by their shortest exposure, largest first, without assuming available stock is binding.
 
 For a horizontal trap heading h, subtract the first elbow center from the target. Project the result perpendicular to outgoing unit axis u, giving W. If the center distance is D and bend angle is a, then |W| = D sin(a) and W·h = D cos(a)(1 − h·u). Eliminate D, square and isolate roots over two bounded half-angle charts. Reconstruct and replay each candidate to remove spurious signs. The solver uses the same cut limits and replay tolerances as fixed-cut alignment. Numerical roots can coalesce. The reported set is a comparison of recovered placements, with unresolved coverage.
+
+## Keeping the entire connector
+
+Try the same 5.01″ example as above. This time choose **Vary trap link**. The solver keeps the full connector, changes the trap heading to 65.032256°, and uses a link cut of 2.495817″ and outlet cut of 4.665906″. The first and second rolls are −19.005343° and +91.187082°. The link is shorter by 0.004183″. These differences are nominal and may be smaller than practical measuring accuracy. A held link blocks this change. An installed connector holds all upstream geometry as well.
+
+Run `npm run reach -- examples/fit-stock.json` to reproduce. For a sliding example use a 5″ cut and target `[24.50060424949238, 0, -3.9068542494923806, 1, 0, 0]`. The 0° heading permits a continuous 0.25–6.75″ of exposed trap link. Use `"rank": 1, "station": 2, "pin": "lead"` to take the 2″ station and pin the link. That gives cuts of 3.5″, 5″ and 5.75″. **Balance** returns to 3.5″ of exposed link before pinning.
+
+![Selecting the two-inch station while keeping a five-inch connector](reach/stock-slide.png)
+
+With q measured from the trap rise datum, trap heading h, outlet direction u, elbow spacing D and bend angle a, put d = h·u. Both unknown outer lengths vanish on projection onto h×u. The remaining equation is (h·(u×q))² = D² (1−d)(d−cos(2a)). Solve in two bounded half-angle charts, project back for the outer cuts and replay. Parallel ends allow a slide. Near-parallel numerical coverage is unresolved. The free outer pieces each require ¼–36″ exposed in this trial. Only geometric alignment is checked.

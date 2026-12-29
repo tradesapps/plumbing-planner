@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Vary trap link** [uses the full connector with different outer cuts](docs/reach.md#keeping-the-entire-connector).
 - **Find other cut lengths** [compares working space and stock at the same fixed pipe end](docs/reach.md#finding-the-connector-length).
 - **Add trap → Fit a cut to a fixed pipe end** [finds two trap headings for the same point, direction and cut](docs/reach.md#matching-a-pipe-with-a-known-cut).
 

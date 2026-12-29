@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { fitStock, moveLink } from "../src/reach/fit-stock";
 import { compareStock } from "../src/reach/find-cut";
 import { alignCut } from "../src/reach/align-cut";
 import { compare, slide } from "../src/reach/compare";
@@ -123,6 +124,7 @@ function run(path: string) {
     } else if (
       (cmd.type === "solve" ||
         cmd.type === "remember" ||
+        cmd.type === "fitStock" ||
         cmd.type === "findCut" ||
         cmd.type === "alignCut" ||
         cmd.type === "headings" ||
@@ -143,6 +145,7 @@ function run(path: string) {
         continue;
       }
       if (
+        cmd.type === "fitStock" ||
         cmd.type === "findCut" ||
         cmd.type === "alignCut" ||
         cmd.type === "headings" ||
@@ -150,19 +153,21 @@ function run(path: string) {
         cmd.type === "improve"
       ) {
         const report =
-          cmd.type === "findCut"
-            ? compareStock(state, target, cmd.stock)
-            : cmd.type === "alignCut"
-              ? alignCut(state, target, cmd.cut)
-              : cmd.type === "improve"
-                ? improve(
-                    state,
-                    target,
-                    refine(state, target, cmd.step, cmd.budget),
-                  )
-                : cmd.type === "refine"
-                  ? refine(state, target, cmd.step, cmd.budget)
-                  : headings(state, target, cmd.step);
+          cmd.type === "fitStock"
+            ? fitStock(state, target, cmd.cut)
+            : cmd.type === "findCut"
+              ? compareStock(state, target, cmd.stock)
+              : cmd.type === "alignCut"
+                ? alignCut(state, target, cmd.cut)
+                : cmd.type === "improve"
+                  ? improve(
+                      state,
+                      target,
+                      refine(state, target, cmd.step, cmd.budget),
+                    )
+                  : cmd.type === "refine"
+                    ? refine(state, target, cmd.step, cmd.budget)
+                    : headings(state, target, cmd.step);
         if (cmd.rank === undefined) {
           if (cmd !== doc.commands.at(-1))
             throw Error("Choose a heading rank before continuing");
@@ -170,7 +175,13 @@ function run(path: string) {
         }
         if (!Number.isInteger(cmd.rank) || !report.choices[cmd.rank - 1])
           throw Error("Choose a listed heading rank, starting at 1");
-        state = adopt(state, report.choices[cmd.rank - 1].pose, cmd.pin);
+        let choice = report.choices[cmd.rank - 1];
+        if (cmd.type === "fitStock" && cmd.station !== undefined) {
+          const moved = moveLink(state, target, choice, cmd.station);
+          if ("reason" in moved) throw Error(moved.reason);
+          choice = moved;
+        }
+        state = adopt(state, choice.pose, cmd.pin);
         continue;
       }
       if (

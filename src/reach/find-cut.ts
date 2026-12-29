@@ -13,20 +13,7 @@ import {
 import type { Session } from "./session";
 import { replayAt } from "./align-cut";
 import type { Choice } from "./compare";
-import { roots } from "./polynomial";
-
-function sum(a: number[], b: number[], scale = 1) {
-  return Array.from(
-    { length: Math.max(a.length, b.length) },
-    (_, i) => (a[i] ?? 0) + scale * (b[i] ?? 0),
-  );
-}
-function product(a: number[], b: number[]) {
-  const out = Array(a.length + b.length - 1).fill(0) as number[];
-  for (let i = 0; i < a.length; i++)
-    for (let j = 0; j < b.length; j++) out[i + j] += a[i] * b[j];
-  return out;
-}
+import { roots, product, sum } from "./polynomial";
 
 // In a frame with +X along the horizontal component of u, express the
 // target seen from the first elbow center as H = q - K h = D v + L u.

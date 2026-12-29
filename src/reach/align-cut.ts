@@ -93,10 +93,15 @@ export function replayAt(
   trap: number,
   gap: number,
   tail: number,
+  lead = s.pose.lead,
 ): Choice | undefined {
   const { pose: p, locks } = s;
   const u = target.axis.clone().normalize();
-  const result = solve({ ...p, trap, tail }, { ...locks, trap: "pin" }, target);
+  const result = solve(
+    { ...p, trap, tail, lead },
+    { ...locks, trap: "pin" },
+    target,
+  );
   if (result.status !== "fit") return;
   const pose = { ...result.pose, gap };
   if (conflict(p, pose, locks)) return;
@@ -108,11 +113,11 @@ export function replayAt(
   return {
     pose,
     angle: p.angle,
-    leadCut: inletCut(p),
+    leadCut: inletCut(pose),
     connectorCut: m.cut,
     tailCut: m.tailCut!,
     error,
     degrees,
-    margin: Math.min(tail, gap, p.lead ?? LINK),
+    margin: Math.min(tail, gap, pose.lead ?? LINK),
   };
 }

@@ -35,3 +35,16 @@ export function roots(p: number[], lo: number, hi: number): number[] {
   }
   return [...new Set(found)].sort((x, y) => x - y);
 }
+
+export function sum(a: number[], b: number[], scale = 1) {
+  return Array.from(
+    { length: Math.max(a.length, b.length) },
+    (_, i) => (a[i] ?? 0) + scale * (b[i] ?? 0),
+  );
+}
+export function product(a: number[], b: number[]) {
+  const out = Array(a.length + b.length - 1).fill(0) as number[];
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < b.length; j++) out[i + j] += a[i] * b[j];
+  return out;
+}
