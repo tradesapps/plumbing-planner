@@ -379,3 +379,13 @@ While aiming at the remembered trap-demo end with the connector held, move the s
 ![Trying 91 degrees without moving the installed connector](reach/aim-mark.png)
 
 Use `npm run reach -- examples/aim-mark.json` to apply 91° to the equivalent pinned job. The shortcut uses the closest whole degree to the suggested angle *inside this interval*. It does not round other angles. Changing limits or choosing another interval restores the closest point. The solid pose stays unchanged until **Apply this angle**.
+
+## Mapping both rolls with fixed cuts
+
+In a fresh **/?demo=trap**, choose **Remember target**. Under **Apply fit and pin a part**, pick the trap and apply. Set both rolls to 0°. Open **Roll allowance** and aim at the remembered end. Neither joint alone can recover it. Choose **Map both rolls**.
+
+![Exact pair and second-roll windows in the trap demo](reach/pair-map.png)
+
+Each teal line shows the full second-roll range at one first roll. Tap a column or type −19° as the first roll, then try a second angle and inspect the blue trial. The orange point restores the original fit. The first roll is sampled, so blank space between columns remains unresolved. With both limits at zero and a 15° step, all 24 grid rows miss. **Exact pair** recovers −18.975154° and 91.219498° from the target pose. **Apply both rolls** changes only the free rotations. The 5″ connector, pinned trap and other cuts stay put.
+
+Run `npm run reach -- examples/pair-map.json`. Add `"rank": 1` to the last command to apply the first interval of the recommended row. For another trial set `"roll": -19, "position": 0.0625, "direction": 1` instead of the zero limits. Set `"angle"` with a rank to try a particular second roll within that interval. A pin on the first bend or connector fixes the first roll. An installed part stays fixed throughout.

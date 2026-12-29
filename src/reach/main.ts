@@ -24,6 +24,8 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { choosePair } from "./pair-map";
+import { drawPair, resetRow, rowAngle, wirePair } from "./pair-panel";
 import { aim, chooseAim, wholeMark } from "./aim";
 import { drawRoom, rollPanel } from "./roll-panel";
 import { tapePanel, drawTape } from "./tape-panel";
@@ -415,13 +417,50 @@ const jointLabel = {
   roll: "First roll",
   turn: "Second roll",
 };
+let jointMap = false;
+function changeRow(index: number) {
+  trialAngle = undefined;
+  rowIndex = index;
+  paint();
+}
+let rowIndex: number | undefined;
+wirePair(changeRow);
+function mode(both: boolean) {
+  jointMap = both;
+  resetRow();
+  changeRow(0);
+}
+on("singleJoint", () => mode(false));
+on("bothJoints", () => mode(true));
 function aimReport() {
+  if (jointMap)
+    return drawPair(
+      session,
+      recall(session),
+      input("pointLimit").valueAsNumber,
+      input("dirLimit").valueAsNumber,
+      changeRow,
+    );
   return aim(
     session,
     recall(session),
     input("pointLimit").valueAsNumber,
     input("dirLimit").valueAsNumber,
   );
+}
+function trialResult(report: ReturnType<typeof aim>) {
+  const rank = aimChoice.selectedIndex + 1;
+  return jointMap
+    ? choosePair(
+        session,
+        recall(session),
+        rowAngle(),
+        report.position,
+        report.direction,
+        rank,
+        trialAngle,
+      )
+    : chooseAim(session, recall(session), report, rank, trialAngle);
 }
 function aimPreview() {
   $("aimTool").hidden = !!comparing || !session.outlet;
@@ -433,7 +472,17 @@ function aimPreview() {
   button("aimStart").setAttribute("aria-pressed", String(aiming));
   $("aimTrial").hidden = !aiming;
   if (!aiming) return;
-  const index = Math.max(0, aimChoice.selectedIndex);
+  $("pairPanel").hidden = !jointMap;
+  $("singleJoint").setAttribute("aria-pressed", String(!jointMap));
+  $("bothJoints").setAttribute("aria-pressed", String(jointMap));
+  $("aimLabel").textContent = jointMap
+    ? "Second roll · inlet and cuts held"
+    : "Move one joint · accepted cuts held";
+  button("aimApply").textContent = jointMap
+    ? "Apply both rolls"
+    : "Apply this angle";
+  const index = rowIndex ?? Math.max(0, aimChoice.selectedIndex);
+  rowIndex = undefined;
   button("aimApply").hidden = $("aimControls").hidden = aimChoice.hidden = true;
   try {
     const report = aimReport();
@@ -451,8 +500,9 @@ function aimPreview() {
       ),
     );
     if (!report.choices.length) {
-      $("aimNote").textContent =
-        "No single free rotation meets both limits. Accepted assembly unchanged.";
+      $("aimNote").textContent = jointMap
+        ? "No available second rotation for this row. Accepted assembly unchanged."
+        : "No single free rotation meets both limits. Accepted assembly unchanged.";
       return;
     }
     aimChoice.selectedIndex = Math.min(index, report.choices.length - 1);
@@ -470,16 +520,11 @@ function aimPreview() {
       if (!(typingAngle && control.id === "aimAngle") && Number.isFinite(x))
         control.value = String(x);
     }
-    const result = chooseAim(
-      session,
-      recall(session),
-      report,
-      aimChoice.selectedIndex + 1,
-      trialAngle,
-    );
+    const result = trialResult(report);
     button("aimApply").hidden = aimChoice.hidden = false;
     $("aimNote").textContent =
       "Blue trial · " +
+      (jointMap ? "First " + asText(result.pose.roll) + "° · " : "") +
       jointLabel[c.joint] +
       " " +
       asText(result.pose[c.joint]!) +
@@ -497,6 +542,8 @@ function aimPreview() {
 }
 on("aimStart", () => {
   trialAngle = undefined;
+  jointMap = false;
+  resetRow();
   aiming = !aiming;
   aimChoice.selectedIndex = 0;
   paint();
@@ -510,28 +557,26 @@ on("aimWhole", () => setTrial(wholeAngle));
 on("aimBest", () => setTrial());
 $("rollRoom").ontoggle = paint;
 $("rollRoom").oninput = (e) => {
-  if (e.target === aimChoice) return;
+  if (e.target === aimChoice || $("pairPanel").contains(e.target as Node))
+    return;
   if (e.target === input("aimAngle") || e.target === input("aimSlider")) {
     typingAngle = e.target === input("aimAngle");
     setTrial((e.target as HTMLInputElement).valueAsNumber);
     typingAngle = false;
-  } else setTrial();
+  } else {
+    resetRow();
+    setTrial();
+  }
 };
 on("aimApply", () => {
   if (!aiming || comparing || button("aimApply").hidden) return;
   try {
-    const result = chooseAim(
-      session,
-      recall(session),
-      aimReport(),
-      aimChoice.selectedIndex + 1,
-      trialAngle,
-    );
+    const result = trialResult(aimReport());
     const next = apply(session, { type: "place", change: result.pose });
     previous = session.pose;
     changed(next);
     say(
-      "Applied one rotation. Miss " +
+      (jointMap ? "Applied two rolls. Miss " : "Applied one rotation. Miss ") +
         asText(result.distance) +
         "″ / " +
         asText(result.degrees) +
@@ -711,7 +756,9 @@ function paint() {
     ? "Click a part · Drag to orbit"
     : aiming
       ? aimed
-        ? "Blue · one-joint trial"
+        ? jointMap
+          ? "Blue · two-roll trial"
+          : "Blue · one-joint trial"
         : "Remembered end"
       : overlay
         ? "Solid " + activePair + " · Violet " + (3 - activePair)

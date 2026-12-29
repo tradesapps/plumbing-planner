@@ -1,3 +1,4 @@
+import { pairPanel } from "./pair-panel";
 import { rollRoom } from "./roll-room";
 import type { Session } from "./session";
 import type { Part } from "./model";
@@ -10,7 +11,9 @@ export const rollPanel = `
  <div id="aimTool" hidden>
   <button id="aimStart" aria-pressed="false">Aim at remembered end</button>
   <div id="aimTrial" hidden>
-    <label for="aimChoice">Move one joint · accepted cuts held</label>
+    <div class="row presets"><button id="singleJoint">One joint</button><button id="bothJoints">Map both rolls</button></div>
+    ${pairPanel}
+    <label id="aimLabel" for="aimChoice">Move one joint · accepted cuts held</label>
     <select id="aimChoice"></select>
     <div id="aimControls">
      <div class="row"><label for="aimAngle">Trial angle (°)</label><input type="number" id="aimAngle" step="any"></div>

@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { pairMap, pairAt, choosePair } from "../src/reach/pair-map";
 import { aim, chooseAim } from "../src/reach/aim";
 import { rollRoom } from "../src/reach/roll-room";
 import { tape } from "../src/reach/tape";
@@ -135,7 +136,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "aim" ||
+      (cmd.type === "pairMap" ||
+        cmd.type === "aim" ||
         cmd.type === "solve" ||
         cmd.type === "remember" ||
         cmd.type === "fitStock" ||
@@ -154,6 +156,32 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "pairMap") {
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Select a verified roll pair first");
+          return cmd.roll === undefined
+            ? pairMap(state, target, cmd.position, cmd.direction, cmd.step)
+            : pairAt(state, target, cmd.roll, cmd.position, cmd.direction);
+        }
+        const roll =
+          cmd.roll === undefined
+            ? pairMap(state, target, cmd.position, cmd.direction, cmd.step)
+                .recommended?.roll
+            : cmd.roll;
+        if (roll === undefined) throw Error("No verified first roll.");
+        const result = choosePair(
+          state,
+          target,
+          roll,
+          cmd.position,
+          cmd.direction,
+          cmd.rank,
+          cmd.angle,
+        );
+        state = apply(state, { type: "place", change: result.pose });
+        continue;
+      }
       if (cmd.type === "aim") {
         const r = aim(state, target, cmd.position, cmd.direction);
         if (cmd.rank === undefined) {

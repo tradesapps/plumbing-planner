@@ -1146,3 +1146,32 @@ select {
 #aimControls {
   margin-bottom: 8px;
 }
+#pairPanel {
+  margin: 8px 0 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #c9dcea;
+}
+#rollRoom #firstTrial {
+  width: 52%;
+}
+#rollChart {
+  display: block;
+  width: 100%;
+  font: 10px system-ui;
+  fill: #315574;
+  cursor: crosshair;
+}
+#rollChart[hidden] {
+  display: none;
+}
+#gridStep {
+  margin-left: auto;
+  padding: 3px 8px;
+  background: white;
+  border: 1px solid #b4cdd1;
+  border-radius: 5px;
+}
+#aimTrial button[aria-pressed="true"] {
+  background: #42679d;
+  color: white;
+}
