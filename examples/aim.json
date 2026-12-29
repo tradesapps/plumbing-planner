@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"type":"place", "change":{"turn":72.125,"tail":4}},
+    {"type":"remember"},
+    {"type":"lock","part":"pipe","state":"pin"},
+    {"type":"place","change":{"turn":0}},
+    {"type":"aim","target":"saved","position":0.0625,"direction":1}
+  ]
+}

@@ -24,6 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { aim, chooseAim } from "./aim";
 import { drawRoom, rollPanel } from "./roll-panel";
 import { tapePanel, drawTape } from "./tape-panel";
 import { fitStock, moveLink } from "./fit-stock";
@@ -404,8 +405,110 @@ function updateRoom() {
     labels,
   );
 }
-$("rollRoom").ontoggle = updateRoom;
-$("rollRoom").oninput = updateRoom;
+let aiming = false;
+const aimChoice = $<HTMLSelectElement>("aimChoice");
+const jointLabel = {
+  trap: "Trap heading",
+  roll: "First roll",
+  turn: "Second roll",
+};
+function aimReport() {
+  return aim(
+    session,
+    recall(session),
+    input("pointLimit").valueAsNumber,
+    input("dirLimit").valueAsNumber,
+  );
+}
+function aimPreview() {
+  $("aimTool").hidden = !!comparing || !session.outlet;
+  if ($("aimTool").hidden || !$<HTMLDetailsElement>("rollRoom").open)
+    aiming = false;
+  button("aimStart").textContent = aiming
+    ? "Stop aiming"
+    : "Aim at remembered end";
+  button("aimStart").setAttribute("aria-pressed", String(aiming));
+  $("aimTrial").hidden = !aiming;
+  if (!aiming) return;
+  const index = Math.max(0, aimChoice.selectedIndex);
+  button("aimApply").hidden = aimChoice.hidden = true;
+  try {
+    const report = aimReport();
+    aimChoice.replaceChildren(
+      ...report.choices.map(
+        (c) =>
+          new Option(
+            jointLabel[c.joint] +
+              " · " +
+              asText(c.span[0]) +
+              "° to " +
+              asText(c.span[1]) +
+              "°",
+          ),
+      ),
+    );
+    if (!report.choices.length) {
+      $("aimNote").textContent =
+        "No single free rotation meets both limits. Accepted assembly unchanged.";
+      return;
+    }
+    aimChoice.selectedIndex = Math.min(index, report.choices.length - 1);
+    const c = report.choices[aimChoice.selectedIndex];
+    const result = chooseAim(
+      session,
+      recall(session),
+      report,
+      aimChoice.selectedIndex + 1,
+    );
+    button("aimApply").hidden = aimChoice.hidden = false;
+    $("aimNote").textContent =
+      "Blue trial · " +
+      jointLabel[c.joint] +
+      " " +
+      asText(result.pose[c.joint]!) +
+      "°. Miss " +
+      asText(result.distance) +
+      "″ / " +
+      asText(result.degrees) +
+      "°. Closest point in this interval. Solid parts remain accepted.";
+    return result.pose;
+  } catch (e) {
+    $("aimNote").textContent = (e as Error).message;
+  }
+}
+on("aimStart", () => {
+  aiming = !aiming;
+  aimChoice.selectedIndex = 0;
+  paint();
+});
+aimChoice.onchange = paint;
+$("rollRoom").ontoggle = paint;
+$("rollRoom").oninput = (e) => {
+  if (e.target !== aimChoice) paint();
+};
+on("aimApply", () => {
+  if (!aiming || comparing || button("aimApply").hidden) return;
+  try {
+    const result = chooseAim(
+      session,
+      recall(session),
+      aimReport(),
+      aimChoice.selectedIndex + 1,
+    );
+    const next = apply(session, { type: "place", change: result.pose });
+    previous = session.pose;
+    changed(next);
+    say(
+      "Applied one rotation. Miss " +
+        asText(result.distance) +
+        "″ / " +
+        asText(result.degrees) +
+        "°. Save to retain it.",
+    );
+  } catch (e) {
+    $("aimNote").textContent = (e as Error).message;
+  }
+});
 function updateTape() {
   drawTape({ ...session, pose: preview?.pose ?? session.pose }, !!preview);
 }
@@ -416,8 +519,9 @@ function paint() {
     l = session.locks,
     m = build(p);
   const savedEnd = session.outlet ? recall(session) : undefined;
+  const aimed = aimPreview();
   button("recall").hidden = button("forget").hidden = !savedEnd;
-  button("remember").disabled = invalid && !comparing;
+  button("remember").disabled = aiming || (invalid && !comparing);
   button("remember").textContent =
     (savedEnd ? "Replace" : "Remember") +
     (comparing || goal ? " target" : " current end");
@@ -549,45 +653,53 @@ function paint() {
   const activePair = $<HTMLSelectElement>("pairChoice").selectedIndex + 1;
   const caption = view.show(
     { ...session, pose: p },
-    comparing ?? goal,
-    turns
-      ? undefined
-      : comparing
-        ? preview && input("ghost").checked
-          ? session.pose
-          : undefined
-        : previous && input("ghost").checked
-          ? previous
-          : undefined,
-    input("map").checked && !comparing,
+    aiming ? savedEnd : (comparing ?? goal),
+    aiming
+      ? aimed
+      : turns
+        ? undefined
+        : comparing
+          ? preview && input("ghost").checked
+            ? session.pose
+            : undefined
+          : previous && input("ghost").checked
+            ? previous
+            : undefined,
+    input("map").checked && !comparing && !aiming,
     sweep.value as Sweep | "auto",
     study && "start" in study ? study : undefined,
     picked,
     overlay ? { pose: overlay.pose, active: activePair } : undefined,
   );
-  $("ghostLabel").hidden = turns || (comparing ? !preview : !previous);
-  input("map").disabled = !!comparing;
-  sweep.hidden ||= !!comparing;
+  $("ghostLabel").hidden =
+    aiming || turns || (comparing ? !preview : !previous);
+  input("map").disabled = aiming || !!comparing;
+  sweep.hidden ||= aiming || !!comparing;
   $("mapInfo").textContent = view.picking
     ? "Click a part · Drag to orbit"
-    : overlay
-      ? "Solid " + activePair + " · Violet " + (3 - activePair)
-      : turns
-        ? "Trap heading · fixed landing point"
-        : study
-          ? "start" in study
-            ? "Violet · reachable from A toward B"
-            : "First roll · fixed landing point"
-          : comparing
-            ? "Orange ring · fixed pipe end"
-            : sweep.hidden
-              ? "Drag to orbit · Scroll to zoom"
-              : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+    : aiming
+      ? aimed
+        ? "Blue · one-joint trial"
+        : "Remembered end"
+      : overlay
+        ? "Solid " + activePair + " · Violet " + (3 - activePair)
+        : turns
+          ? "Trap heading · fixed landing point"
+          : study
+            ? "start" in study
+              ? "Violet · reachable from A toward B"
+              : "First roll · fixed landing point"
+            : comparing
+              ? "Orange ring · fixed pipe end"
+              : sweep.hidden
+                ? "Drag to orbit · Scroll to zoom"
+                : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
 function clearOptions() {
+  aiming = false;
   picked = undefined;
   study = undefined;
   comparing = undefined;

@@ -1110,3 +1110,28 @@ select {
 #allowances strong {
   font-size: 13px;
 }
+#aimStart,
+#aimApply,
+#aimChoice {
+  width: 100%;
+  margin: 6px 0;
+}
+#aimChoice {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #b4cdd1;
+  border-radius: 5px;
+  background: white;
+}
+#aimTrial {
+  background: #ecf4ff;
+  padding: 10px;
+  border-radius: 7px;
+  color: #264d82;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#aimStart[aria-pressed="true"] {
+  color: white;
+  background: #42679d;
+}

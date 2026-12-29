@@ -361,3 +361,13 @@ Open **Roll allowance** on the first pair in a fresh trap demo, or run `npm run 
 The position limit binds all three. Changing the examples to 3″ and 0.1° makes direction the binding limit. Pin the connector and only the second roll is adjustable. A held joint lists its holder. The panel follows the preview and returns to the accepted pose on cancellation.
 
 For distance R from the outlet point to the joint axis, a rotation by θ displaces the endpoint by 2R sin(|θ|/2) up to a half-turn. Use the same formula for the outgoing unit vector's distance from a parallel axis through the origin, converting allowed tilt β to chord 2 sin(β/2). Take the smaller of the two half-ranges. Full turn means all angular positions satisfy both limits. The allowances cannot be added together. There is no tolerance for collision, socket variation or field assembly implied here.
+
+## Aiming a remaining dry joint
+
+In a fresh trap demo with the first pair selected, choose **Remember target**. Expand **Apply fit and pin a part**, choose **Connector** and apply the pin. Set the second roll to 0°. Open **Roll allowance → Aim at remembered end**. The target ring marks the remembered end. The solid assembly is still accepted and the blue trial shows the single change. With 1/16″ and 1° limits the second roll can be 90.399222° through 92.039774°. **Apply this angle** returns it to 91.219498° to display precision. The target and connector lock remain. Save to retain the resulting angle.
+
+![Returning to the remembered outlet by turning the remaining free joint](reach/aim.png)
+
+Run `npm run reach -- examples/aim.json` for a no-trap case. A connector pin leaves one window of 71.314709° through 72.935291°. Add `"rank": 1` to the last command for the closest point in that window, or include `"angle": 72` to choose a different allowed position. Out-of-window requests are rejected. Set both limits to zero to request coincidence within floating-point precision.
+
+For each free rotation, downstream XYZ and the unit direction travel on two circles. Three cardinal poses determine each circle's center and basis. If R is the circle radius and r the projected distance of the target from its center, the squared miss above the minimum is 4Rr sin²(Δ/2), where Δ is measured from the closest angle. Use the resulting arcs for position and direction together. An arc crossing ±180° is split for selection. The tool reports actual residuals relative to the remembered end. A miss says only that a single free joint could not satisfy both limits with the other angles and cuts held.

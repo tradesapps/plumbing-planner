@@ -7,6 +7,15 @@ export const rollPanel = `
  <p>Change one dry joint at a time. Example limits relative to this pose, independent of the solver.</p>
  <div class="row"><label for="pointLimit">Outlet shift (in)</label><input id="pointLimit" type="number" value="0.0625" min="0" step="any"></div>
  <div class="row"><label for="dirLimit">Direction change (°)</label><input id="dirLimit" type="number" value="1" min="0" max="180" step="any"></div>
+ <div id="aimTool" hidden>
+  <button id="aimStart" aria-pressed="false">Aim at remembered end</button>
+  <div id="aimTrial" hidden>
+    <label for="aimChoice">Move one joint · accepted cuts held</label>
+    <select id="aimChoice"></select>
+    <div id="aimNote" role="status"></div>
+    <button id="aimApply">Apply this angle</button>
+  </div>
+ </div>
  <div id="allowances" role="status"></div>
  <small>All other angles and cuts stay fixed. Limits cannot be added. Check clearance separately.</small>
  </details>`;

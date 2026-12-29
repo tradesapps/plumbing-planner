@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { aim, chooseAim } from "../src/reach/aim";
 import { rollRoom } from "../src/reach/roll-room";
 import { tape } from "../src/reach/tape";
 import { fitStock, moveLink } from "../src/reach/fit-stock";
@@ -134,7 +135,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "solve" ||
+      (cmd.type === "aim" ||
+        cmd.type === "solve" ||
         cmd.type === "remember" ||
         cmd.type === "fitStock" ||
         cmd.type === "findCut" ||
@@ -152,6 +154,17 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "aim") {
+        const r = aim(state, target, cmd.position, cmd.direction);
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Select a joint window before continuing");
+          return r;
+        }
+        const result = chooseAim(state, target, r, cmd.rank, cmd.angle);
+        state = apply(state, { type: "place", change: result.pose });
+        continue;
+      }
       if (cmd.type === "remember") {
         state = remember(state, target);
         continue;
