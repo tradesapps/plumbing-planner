@@ -182,6 +182,7 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
+    <button hidden id="tryFinish">Fit pipe to fixed elbow</button>
     <button hidden id="tryBend">Can I keep this pipe?</button>
     ${!demo ? connectorPanel : ""}
     <details id="alignment" hidden><summary>Fit a cut to a fixed pipe end</summary>
@@ -898,6 +899,14 @@ function paint() {
       );
     }
   }
+  button("tryFinish").hidden =
+    !!demo ||
+    !savedEnd ||
+    l.last === "free" ||
+    l.tail !== "free" ||
+    !!comparing ||
+    !!aimed ||
+    !!preview;
   button("tryBend").hidden =
     (!!demo && !showChoiceDemo) ||
     !savedEnd ||
@@ -1338,37 +1347,41 @@ on("remember", () => {
     say((e as Error).message, true);
   }
 });
-on("tryBend", async () => {
-  if (button("tryBend").hidden || document.getElementById("bendDialog")) return;
-  try {
-    const { tryBend } = await import("./bend-dialog");
-    if (button("tryBend").hidden || document.getElementById("bendDialog"))
-      return;
-    tryBend(
-      () => session,
-      (next, pending) => {
-        outletPanel.load(pending);
-        previous = undefined;
-        closeUp = undefined;
-        view.picking = true;
-        changed(next);
-        picked = next.pose.tail === null ? "last" : "tail";
-        paint();
-        $("partInspector").closest("aside")!.scrollTop = 0;
-        say(
-          next.pose.tail === null
-            ? "Elbow pinned. Outlet socket left open. Save to keep this pin."
-            : "Elbow pinned and pipe fitted. Save to keep this assembly.",
-        );
-      },
-    );
-  } catch (e) {
-    say(
-      e instanceof Error ? e.message : "Cannot open the current assembly.",
-      true,
-    );
-  }
-});
+for (const trigger of ["tryBend", "tryFinish"])
+  on(trigger, async () => {
+    if (button(trigger).hidden || document.getElementById("bendDialog")) return;
+    try {
+      const { tryBend } = await import("./bend-dialog");
+      if (button(trigger).hidden || document.getElementById("bendDialog"))
+        return;
+      tryBend(
+        () => session,
+        (next, pending) => {
+          outletPanel.load(pending);
+          previous = undefined;
+          closeUp = undefined;
+          view.picking = true;
+          changed(next);
+          picked = next.pose.tail === null ? "last" : "tail";
+          paint();
+          $("partInspector").closest("aside")!.scrollTop = 0;
+          say(
+            trigger === "tryFinish"
+              ? "Outlet fitted. Remembered end unchanged. Save to keep the pipe."
+              : next.pose.tail === null
+                ? "Elbow pinned. Outlet socket left open. Save to keep this pin."
+                : "Elbow pinned and pipe fitted. Save to keep this assembly.",
+          );
+        },
+        trigger === "tryFinish" ? "finish" : "bend",
+      );
+    } catch (e) {
+      say(
+        e instanceof Error ? e.message : "Cannot open the current assembly.",
+        true,
+      );
+    }
+  });
 on("recall", () => showOptions(recall(session)));
 on("forget", () => {
   session = forget(session);

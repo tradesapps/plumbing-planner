@@ -1919,3 +1919,11 @@ The example has a 7″ piece. A accepts it with 6¼″ showing. B is about 0.493
 In `/?demo=choose`, compare the ends, pin the bend only and use the bare pin. Open **Check a pipe in hand**. Enter the entire loose piece, including the ¾″ that will sit inside the hub. For example, 7.502″ leaves 6.752″ exposed and fits B. A has about 0.496″ too much. The bars locate the cut relative to the two saved ranges. The side view shows the hidden section in orange. Choose the end explicitly to accept it. Replay uses the entered length without rounding it to a tape mark.
 
 ![Checking both possible ends with the same loose pipe](reach/measure-pipe.png)
+
+### Fit pipe to a fixed elbow in the lab
+
+With the last elbow pinned or installed, an end remembered and the outlet unlocked, choose **Fit pipe to fixed elbow** in the lab. This works with an empty hub or a loose outlet. It takes a copy of current unsaved changes. A separate comparison made before pinning is optional.
+
+To reproduce the example, open [fixed-lab.json](../examples/fixed-lab.json) with **Open** in a fresh lab. The 60° last roll is already installed. Select **⅛″ sideways** to see why a straight piece cannot land there within the current limits. Select **+¼″ along**, type 7.251 and try **Socket**. The ¾″ insertion leaves 6.501″ showing. **Accept outlet** records a trial in the dialog and unlocks its replay download. **Use finish** checks the job and trial again and returns only the fitted pipe to the lab. The goal offsets appear in the dialog, and the original remembered point and axis stay in the job. Cancel leaves the assembly unchanged. Save separately to keep the result across reloads.
+
+![Installed elbow trial with a shifted goal and explicit return](reach/fixed-lab.png)

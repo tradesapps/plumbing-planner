@@ -1,8 +1,10 @@
 import { bendStep, clearBend } from "./before-pin";
 import { Vector3 } from "three";
 import sample from "../../examples/finish.json";
-import { KEY, read, recall } from "./session";
-import { build } from "./model";
+import { bendInput, bendOutput } from "./bend-return";
+import { outletFrame } from "./finish-return";
+import { KEY, read } from "./session";
+
 import { View } from "./view";
 import { finish, finishWindow, finishCut } from "./finish";
 import { pipeDatums } from "./pipe-datums";
@@ -17,8 +19,12 @@ import "./finish.css";
 
 const fromLab = new URLSearchParams(location.search).get("case") === "job";
 const pinCase = new URLSearchParams(location.search).get("case") === "pin";
-const key =
-  "dwv.reach.finish." + (fromLab ? "job" : pinCase ? "pin" : "sample");
+const embedded =
+  window.parent !== window &&
+  new URLSearchParams(location.search).get("case") === "current";
+const key = embedded
+  ? bendOutput
+  : "dwv.reach.finish." + (fromLab ? "job" : pinCase ? "pin" : "sample");
 const id = (k: string) => document.getElementById(k) as HTMLButtonElement;
 const field = (k: string) => document.getElementById(k) as HTMLInputElement;
 const fmt = (n: number) => Number(n.toFixed(7)) + "″";
@@ -48,7 +54,11 @@ id("app").innerHTML =
 <p class="foot">2″ ABS · Full ¾″ insertion assumed. Fitting bodies are schematic. Check actual parts and clearance separately.</p>
 <a id="otherPair" target="_blank" rel="noopener" href="${fromLab ? "?demo=finish" : "?demo=finish&case=job"}">${fromLab ? "Try the example" : "Open my lab save"}</a>
 </aside></main>`;
-exampleDialog(id("examplesButton"));
+if (embedded) {
+  document.body.classList.add("embedded");
+  document.querySelector("header")!.hidden = true;
+  id("otherPair").hidden = true;
+} else exampleDialog(id("examplesButton"));
 id("fresh").onclick = () => {
   if (
     sessionStorage.getItem(key) &&
@@ -64,19 +74,17 @@ function open() {
   if (pinCase && !prior) return;
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   const raw = () =>
-    fromLab
-      ? localStorage.getItem(KEY)
-      : JSON.stringify(prior?.locked ?? sample.start);
+    embedded
+      ? sessionStorage.getItem(bendInput)
+      : fromLab
+        ? localStorage.getItem(KEY)
+        : JSON.stringify(prior?.locked ?? sample.start);
   const source = saved?.source ?? raw();
   if (!source) throw Error("No saved assembly.");
   const s = read(source),
-    end = recall(s);
+    frame = outletFrame(s);
   if (s.locks.last === "free" || s.locks.tail !== "free")
     throw Error("The bend must be fixed and its outlet free.");
-  const original = build(s.pose),
-    across = original.axis.clone().cross(new Vector3(0, 0, 1));
-  if (across.length() < 1e-9) across.set(1, 0, 0);
-  across.normalize();
   const defaults = sample.commands[0].request;
   let limits: LabLimits = saved?.limits ?? defaults,
     invalid = "",
@@ -84,7 +92,7 @@ function open() {
   const accepted = saved ? finishCut(s, saved.command).next : null;
   id("body").hidden = false;
   id("intro").textContent =
-    (fromLab ? "Lab copy" : "Example") +
+    (embedded ? "Current lab" : fromLab ? "Lab copy" : "Example") +
     " · " +
     s.pose.angle +
     "° pair. Last bend " +
@@ -94,7 +102,14 @@ function open() {
     "°. Only the straight outlet can change.";
   id("locks").textContent = fixedSummary(s);
   field("along").value = String(saved?.along ?? 0);
-  field("across").value = String(saved?.across ?? 0);
+  // Older trials saved the basis vector here. Recover the displacement from the requested point.
+  field("across").value = String(
+    saved && typeof saved.across === "object"
+      ? new Vector3(...saved.command.request.point)
+          .sub(frame.end.point)
+          .dot(frame.sideAxis)
+      : (saved?.across ?? 0),
+  );
   const picker = document.querySelector<HTMLFieldSetElement>("#picker")!,
     movement = document.querySelector<HTMLFieldSetElement>("#movement")!;
   const view = new View(
@@ -120,15 +135,7 @@ function open() {
   function draw(exact?: number) {
     const along = field("along").valueAsNumber,
       side = field("across").valueAsNumber;
-    const requested = end.point
-      .clone()
-      .addScaledVector(original.axis, along)
-      .addScaledVector(across, side);
-    const r = {
-      ...limits,
-      point: requested.toArray(),
-      axis: end.axis.toArray(),
-    };
+    const r = frame.request(limits, along, side);
     const stale = source !== raw();
     editor.disabled = movement.disabled = picker.disabled = !!saved || stale;
     const info = id("info");
@@ -199,7 +206,7 @@ function open() {
           finishCut(s, command);
           sessionStorage.setItem(
             key,
-            JSON.stringify({ source, along, across, limits, command }),
+            JSON.stringify({ source, along, across: side, limits, command }),
           );
           location.reload();
         } catch (e) {
@@ -274,7 +281,7 @@ function open() {
       draw(input.valueAsNumber);
       view.preset(k === "iso" ? "cone" : "front");
     };
-  if (fromLab)
+  if (fromLab || embedded)
     window.addEventListener("storage", () => draw(input.valueAsNumber));
   draw();
   view.preset("cone");

@@ -47,3 +47,9 @@
 .finish .legend span:before {
   background: #dd782c;
 }
+
+@media (min-width: 801px) {
+  .embedded main.finish {
+    height: 100dvh;
+  }
+}
