@@ -39,3 +39,55 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+#settings {
+  border: 1px solid #d4e1e4;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+#limitPanel fieldset {
+  border: none;
+  padding: 0;
+  margin: 14px 0 0;
+  min-width: 0;
+}
+#limitPanel legend {
+  font-weight: bold;
+  padding: 0;
+}
+.limitFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.limitFields input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #bcced1;
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 16px;
+  color: var(--ink);
+  margin-top: 3px;
+}
+#limitPanel label {
+  font-size: 12px;
+  color: #435969;
+}
+#limitPanel input:disabled {
+  background: #f1f6f7;
+}
+#limitPanel button {
+  font-size: 12px;
+  white-space: normal;
+}
+#limitError {
+  color: #934202;
+  font-weight: 600;
+}
+#query {
+  width: 100%;
+  font-size: 13px;
+}

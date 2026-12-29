@@ -1,3 +1,4 @@
+import { editLimits } from "./lab-limits";
 import { advancePair, labPair } from "./lab-pair";
 import { KEY } from "./session";
 import { changedSource } from "./sweep-job";
@@ -31,6 +32,8 @@ id("app").innerHTML =
 <div class="steps"><span>01 · Compare</span><span>02 · Keep A</span><span>03 · Fit B</span></div>
 <h1>Two ends, one connector</h1>
 <p id="intro"></p><p id="stale" hidden class="bad" role="status">Lab save changed. This copy keeps its accepted steps. Open a fresh copy to continue.</p>
+<details id="settings"><summary id="scope"></summary><div id="limitPanel"></div><p id="profile"></p>
+<p>Geometry only. Check actual dimensions, clearance and local requirements separately.</p><button id="query">Export query</button></details>
 <div id="summary"><span>Connector<strong id="cut"></strong></span><span>Outlet pipe<strong id="cutAction"></strong></span></div>
 <div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
 <div id="endView"></div>
@@ -38,8 +41,6 @@ id("app").innerHTML =
 <div class="tools" id="exports"><button id="commands">Accepted steps</button><button id="job">Export job</button></div>
 <p id="pairNote"></p>
 <details><summary>Targets and locks</summary><p id="coords"></p><p id="locks"></p></details>
-<details><summary>Limits and stock</summary><p id="profile"></p>
-<p>Geometry only. Both straight runs must fall at least ¼″/ft. Check actual dimensions, clearance and local requirements separately.</p></details>
 <a id="otherPair"></a>
 </aside></main>`;
 exampleDialog(id("examplesButton"));
@@ -65,7 +66,7 @@ function open() {
   const prior = JSON.parse(sessionStorage.getItem(key) ?? "null");
   let report = labPair(
     prior ? prior.source : raw(),
-    reference,
+    prior?.limits ?? reference,
     prior?.step ?? 0,
   );
   if (prior && JSON.stringify(report.steps) !== JSON.stringify(prior.steps))
@@ -84,10 +85,59 @@ function open() {
     focus = index;
     draw();
   };
+  let message = "";
+  const editor = editLimits(
+    id("limitPanel"),
+    report.limits,
+    reference,
+    (limits) => {
+      report = labPair(report.source, limits);
+      message = "";
+      draw();
+    },
+    (reason) => {
+      message = reason;
+      draw();
+    },
+  );
   function draw() {
     const { plan, ends, step, accepted, steps, held, cuts, source, windows } =
       report;
     const stale = changedSource(source, raw());
+    id("stale").hidden = !stale;
+    editor.disabled = !!step || stale;
+    const { limits } = report;
+    id("scope").textContent = message
+      ? "Check limits before continuing"
+      : (step ? "Fixed limits" : "Edit limits") +
+        " · " +
+        (limits.minimumFall === undefined
+          ? "fall unchecked"
+          : limits.minimumFall + "″/ft fall") +
+        " · " +
+        fmt(limits.tolerance) +
+        " tip";
+    id("query").disabled = !!message;
+    id("query").onclick = () =>
+      downloadJSON(
+        { start: steps.start, commands: [{ type: "labPair", ...limits }] },
+        "lab-pair-query.json",
+      );
+    for (const k of ["summary", "pair", "endView"]) id(k).hidden = !!message;
+    if (message) {
+      id("active").textContent = "Original assembly";
+      id("intro").textContent = "Fix the limits to compare again.";
+      id("action").hidden = true;
+      id("info").className = "bad";
+      id("info").textContent = message;
+      overlay.parentElement!.hidden = true;
+      view.showOutlet(steps.start, undefined, {
+        mode: "cone",
+        curves: [],
+        caption: "",
+      });
+      return;
+    }
     const active = plan?.states[focus] ?? accepted;
     const lock = accepted.locks.pipe;
     const target = focus ? "B · Remembered" : "A · Current";
@@ -201,7 +251,10 @@ function open() {
     id("profile").textContent =
       "2″ ABS · Charlotte " +
       (accepted.pose.angle === 45 ? "321" : "324") +
-      " pair and 706 X. Connector 1½–10″. Outlet 13/16–8¾″. Both cuts ±0.01″. Last roll ±0.25°. Tip within 0.0345″ and axis within 1°.";
+      " pair and 706 X. Lengths include insertion. Connector uncertainty applies even to a pinned or installed piece. " +
+      (limits.minimumFall === undefined
+        ? "Fall unchecked."
+        : "Check fall over the entire roll uncertainty.");
     action.onclick = () => {
       if (step !== focus) {
         choose(step);
@@ -211,7 +264,12 @@ function open() {
         const next = advancePair(report, raw());
         sessionStorage.setItem(
           key,
-          JSON.stringify({ source, step: next.step, steps: next.steps }),
+          JSON.stringify({
+            source,
+            limits,
+            step: next.step,
+            steps: next.steps,
+          }),
         );
         report = next;
         choose(1);

@@ -1642,3 +1642,11 @@ Open `/?demo=pair` for the example. For your own assembly, open **Examples → C
 3. Reload to return to accepted steps, then export the job or replay those steps in the CLI. If the original save changes, this copy blocks new acceptances. Export any steps you want to keep before choosing **Fresh copy**.
 
 ![Lab copy with a current and remembered outlet](reach/lab-pair.png)
+
+### Change the limits before accepting A
+
+In the two-end comparison, expand **Edit limits**. Enter full cut lengths including buried ends. For an installed connector, the ± value is uncertainty in the measurement. The nominal connector stays fixed. **No cut or roll error** sets just those three uncertainties to zero. The tip radius and direction allowance still apply. Clearing **Check fall** skips grade entirely. An enabled minimum of zero still rejects uphill runs.
+
+Try a maximum outlet of 6″ on the example. B cannot fit. Increase the maximum to 8″. With the original uncertainties the outlet for B is 7.03125″. With no cut or roll error the coarser 7.0625″ mark fits. Reset to the documented limits to compare. A missing or invalid value blocks acceptance and query export. Once you accept A the limits stay fixed for B.
+
+Use **Export query** to reproduce the comparison, including misses, with the CLI. The query contains the initial assembly and both targets via the current and remembered ends. **Accepted steps** records only choices you have actually taken.
