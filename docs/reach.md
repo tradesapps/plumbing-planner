@@ -1883,3 +1883,9 @@ Open the lab at `/`. With a trap, a loose last elbow and an outlet pipe, choose 
 Choose **Pin bend only** in the comparison. **Use bare pin** returns a held elbow with the socket empty. Or choose A or B, accept the pipe and select **Use finish**. The lab replays the verified steps against the source before applying anything. The inspector opens on the resulting part. Only **Save** replaces the lab save.
 
 ![Returning a pin to an unsaved assembly](reach/return-bend.png)
+
+### Save a bare pin with both choices
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/resume-bend.json`. The example begins after an elbow was pinned, then recorded as installed. Each of the two plans has a single replay command, **finishCut**. The accepted result retains the installed elbow. Neither option needs to rotate it again.
+
+To create this kind of job from the loose pipe example, change the labBend command to **saveBend**. The result remains a version 4 assembly with optional `pendingFinish` data containing the original job and request. The reader reconstructs the accepted pin, compares the geometry, locks and remembered target, then checks both lengths again against the current job. Unusable extra data leaves the basic assembly readable. An older reader can discard the choices when it saves.

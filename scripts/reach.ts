@@ -1,3 +1,4 @@
+import {attachFinish,readPending} from "../src/reach/pending-finish"
 import {labBend} from "../src/reach/lab-bend"
 import {commonWindow} from "../src/reach/common-window"
 import {sharedMark} from "../src/reach/shared-mark"
@@ -167,6 +168,16 @@ function run(path: string) {
     if(cmd.type==="retarget"){
       if(cmd!==doc.commands.at(-1))throw Error("Use retarget as the final command.")
       return retarget(state,cmd,cmd.shift,cmd.requestedCut)
+    }
+    if(cmd.type==="saveBend"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use saveBend as the final command.")
+      return attachFinish(JSON.stringify(state),cmd)
+    }
+    if(cmd.type==="resumeBend"){
+      if(doc.commands.length!==1)throw Error("Open a saved pin with resumeBend alone.")
+      const r=readPending(JSON.stringify(doc.start))
+      if(!r)throw Error("No verified pending finishes for this assembly.")
+      return r
     }
     if(cmd.type==="labBend"){
       if(cmd!==doc.commands.at(-1))throw Error("Use labBend as the final command.")
