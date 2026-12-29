@@ -1,13 +1,22 @@
+import { twoSlice } from "./two-windows";
+import { fixedBy } from "./model";
 import { adopt, type Session } from "./session";
 import { coneCuts, type ConeQuery } from "./cone-window";
 import { DEPTH } from "./model";
 export type PlaceOutlet = ConeQuery & {
-  type: "placeOutlet";
   point: number[];
   turn: number;
   cut: number;
-  pin?: "last" | "tail";
-};
+} & (
+    | { type: "placeOutlet"; pin?: "last" | "tail" }
+    | {
+        type: "placeTwo";
+        minConnector: number;
+        maxConnector: number;
+        connector: number;
+        pin?: "last" | "tail" | "pipe";
+      }
+  );
 const keys = new Set([
   "type",
   "point",
@@ -24,17 +33,43 @@ const keys = new Set([
 export function placeOutlet(s: Session, cmd: PlaceOutlet) {
   if (
     !cmd ||
-    cmd.type !== "placeOutlet" ||
-    Object.keys(cmd).some((k) => !keys.has(k)) ||
+    (cmd.type !== "placeOutlet" && cmd.type !== "placeTwo") ||
+    Object.keys(cmd).some(
+      (k) =>
+        !keys.has(k) &&
+        !(
+          cmd.type === "placeTwo" &&
+          ["connector", "minConnector", "maxConnector"].includes(k)
+        ),
+    ) ||
     !Number.isFinite(cmd.cut) ||
     !Number.isFinite(cmd.turn) ||
-    (cmd.pin !== undefined && cmd.pin !== "last" && cmd.pin !== "tail")
+    (cmd.pin !== undefined &&
+      cmd.pin !== "last" &&
+      cmd.pin !== "tail" &&
+      !(cmd.type === "placeTwo" && cmd.pin === "pipe"))
   )
-    throw Error(
-      "Use a concrete turn and cut. Only the second elbow or outlet pipe can be pinned.",
-    );
+    throw Error("Use explicit cuts and turn with an available downstream pin.");
   if (s.locks.tail !== "free" && cmd.cut !== s.pose.tail! + DEPTH)
     throw Error("Cannot change the held outlet cut.");
+  if (cmd.type === "placeTwo") {
+    if (!Number.isFinite(cmd.connector) || fixedBy(s.locks, "pipe"))
+      throw Error("Choose a free connector and specify its cut.");
+    const { fit } = twoSlice(
+      s,
+      cmd.point,
+      cmd,
+      cmd.turn,
+      cmd.connector,
+      cmd.cut,
+    );
+    if (
+      Math.abs(fit.connector - cmd.connector) > 1e-10 ||
+      Math.abs(fit.outlet - cmd.cut) > 1e-10
+    )
+      throw Error("Cuts disagree with the verified placement.");
+    return adopt(s, fit.pose, cmd.pin);
+  }
   const { fit } = coneCuts(s, cmd.point, cmd, cmd.turn, cmd.cut);
   if (Math.abs(fit.cut - cmd.cut) > 1e-10)
     throw Error("Cut disagrees with the verified placement.");

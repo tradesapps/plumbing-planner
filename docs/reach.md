@@ -1351,3 +1351,14 @@ Run `npm run reach -- examples/two-cuts.json`. Here only the first elbow is inst
 **Why this covers every roll.** Let D be bend-center spacing, L the distance from the second center to the tip, **v** the connector direction, **u** the outlet direction, **q** the requested displacement from the first center and c the bend cosine. The dot product **u**·**v** stays at c. The roll maximizing **q**·**u** minimizes the miss for every positive D and L. At the best roll, minimize |**q** − D**v** − L**u**|² over the rectangle of lengths by testing the interior optimum and the closest point on each edge.
 
 For coverage at radius R, the required **q**·**u** is Dc + (|**q** − D**v**|² + L² − R²)/(2L). The easiest D at each L is **q**·**v** − Lc clamped to the connector bounds. This leaves two fixed-D pieces and one interior piece. Check both joins, both stock limits and each stationary length. At the minimizing pair, intersect its outlet circle with the ball and the permitted grade, direction and locks. At a selected roll, the ball intersects the cut plane in an ellipse or a limiting point. Project its stock-clipped section onto D, then intersect the chosen outlet ray with the ball. Each proposed endpoint is checked by forward placement.
+
+## Pin one cut and finish the other
+
+Open `/?demo=cone&case=two` or **Examples → Fit two cuts together**. The first elbow is already installed. The two length sliders work together. Changing the turn resets both lengths to their nearest fit. Changing just the connector recomputes the outlet interval. The green guide shows the section at the selected connector length. Each endpoint button uses the unrounded limit.
+
+1. Under **Other fits** choose a 61° roll, 4.5″ connector and 5.75″ outlet. The tip misses by 0.04174″ and the axis by 0.38268°. Both fit this example's limits.
+2. Inspect **What changes?** and select **Pin connector**. **Download proposal** records the selection before acceptance. `npm run reach -- examples/place-two.json` reproduces the same placement. Reopening the downloaded proposal checks it against the accepted job.
+3. Choose **Accept end**, then reload. The connector remains at 4.5″. Set **Allow angle** to 0°. The solver changes the last bend back to 60° to meet the same target direction. The installed first elbow and the connector stay put. Select **Pin second elbow** to keep that turn.
+4. In a saved job with a free connector, enable **Adjust connector cut too**. The accepted prefix through the first bend is the reference for that calculation. Pinning the connector returns the controls to the last bend and outlet. If the connector is already pinned or installed, the option is hidden.
+
+![A 61° turn with two chosen cuts](reach/two-cuts.png)

@@ -102,7 +102,7 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1)) throw Error("Use outletShortfall as the final command.");
       return outletShortfall(state,cmd.point,cmd);
     }
-    if (cmd.type === "placeOutlet") {
+    if (cmd.type === "placeOutlet"||cmd.type==="placeTwo") {
       state = placeOutlet(state, cmd);
       continue;
     }

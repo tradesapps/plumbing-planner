@@ -12,10 +12,10 @@ export function previewProposal(s: Session, raw: string) {
     Object.keys(doc).some((k) => k !== "start" && k !== "commands") ||
     !Array.isArray(doc.commands) ||
     doc.commands.length !== 1 ||
-    doc.commands[0]?.type !== "placeOutlet"
+    !["placeOutlet", "placeTwo"].includes(doc.commands[0]?.type)
   )
     throw Error(
-      "Choose a proposal with one placeOutlet command and its starting job.",
+      "Choose a proposal with one placeOutlet or placeTwo command and its starting job.",
     );
   if (identity(s) !== identity(doc.start))
     throw Error(

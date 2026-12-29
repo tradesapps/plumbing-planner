@@ -120,3 +120,21 @@
 .cone #shortfall #exitComparison {
   text-align: center;
 }
+.cone #oldCuts {
+  white-space: pre-line;
+  font-size: 13px;
+  font-weight: 580;
+  margin: 10px 0;
+  line-height: 1.65;
+}
+.cone #linkLimits {
+  align-items: end;
+  grid-template-columns: 1fr 1fr 85px;
+}
+.cone #coupleOption {
+  font-weight: 620;
+  color: #005850;
+}
+.cone [hidden] {
+  display: none !important;
+}

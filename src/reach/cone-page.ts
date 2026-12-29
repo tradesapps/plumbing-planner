@@ -1,3 +1,7 @@
+import twoDemo from "../../examples/two-cuts.json";
+import { nearestTwo } from "./two-cuts";
+import { fixedBy } from "./model";
+import { read as readSession } from "./session";
 import { shortfallPanel } from "./shortfall-panel";
 import { jobCopy, changedSource } from "./sweep-job";
 import { KEY } from "./session";
@@ -26,7 +30,8 @@ const get = (id: string) => document.getElementById(id)!;
 const field = (id: string) => get(id) as HTMLInputElement;
 const fmt = (n: number) => String(+n.toFixed(5));
 const job = new URLSearchParams(location.search).get("case") === "job";
-const key = "dwv.reach.v1.demo.cone" + (job ? ".job" : "");
+const two = new URLSearchParams(location.search).get("case") === "two";
+const key = "dwv.reach.v1.demo.cone" + (job ? ".job" : two ? ".two" : "");
 const sourceKey = key + ".source";
 const source = job
   ? (sessionStorage.getItem(sourceKey) ??
@@ -42,11 +47,15 @@ function stale() {
 const start = fresh();
 start.pose = { ...start.pose, trap: 0, lead: 1, tail: 2, roll: 0 };
 start.locks.pipe = "pin";
-let s = copyJob?.s ?? start,
+let s =
+    copyJob?.s ?? (two ? readSession(JSON.stringify(twoDemo.start)) : start),
   selected = false;
 const axes = ["ax", "ay", "az"];
-let constrained = job;
+let constrained = job || two,
+  coupled = two;
 const values: Record<string, number> = {
+  minConnector: 1.5,
+  maxConnector: 13.5,
   x: 22,
   y: 2,
   z: -4,
@@ -59,6 +68,24 @@ const values: Record<string, number> = {
   az: 0,
   degrees: 0,
 };
+if (two) {
+  const cmd = twoDemo.commands[0];
+  const [x, y, z] = cmd.point,
+    [ax, ay, az] = cmd.axis;
+  Object.assign(values, {
+    x,
+    y,
+    z,
+    ax,
+    ay,
+    az,
+    minCut: cmd.minCut,
+    maxCut: cmd.maxCut,
+    maxConnector: cmd.maxConnector,
+    degrees: cmd.degrees,
+    tolerance: cmd.tolerance,
+  });
+}
 if (copyJob) {
   const [x, y, z, ax, ay, az] = copyJob.values;
   const cut = build(s.pose).tailCut!;
@@ -81,6 +108,7 @@ try {
     if (copy.pose.tail !== null) {
       s = copy;
       selected = saved.selected === true;
+      coupled = saved.coupled === true;
       if (typeof saved.constrained === "boolean")
         constrained = saved.constrained;
       if (Number.isFinite(saved.fields.fall)) values.fall = saved.fields.fall;
@@ -105,13 +133,15 @@ document.title = "Reach · Last bend";
 get("app").innerHTML =
   `<header><div class="brand">Reach <span>Last bend</span></div><div class="tools"><button id="examplesButton">Examples</button><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
 <main><section class="stage"><div id="viewport"></div>
-<div class="float top"><div><div class="kicker">2 IN · ABS · ${s.pose.angle}° PAIR</div><h1>Last bend</h1></div><div class="switch views"><button id="cone">Cone</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div class="float top"><div><div class="kicker">2 IN · ABS · ${s.pose.angle}° PAIR</div><h1 id="bench">Last bend</h1></div><div class="switch views"><button id="cone">Cone</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox" checked> Show accepted</label></div>
 <div class="metrics">${["Last roll", "Outlet cut", "Miss", "Allowed"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
 <aside><div class="block">
 <div id="jobNote" hidden><strong>Saved job · separate copy</strong><p id="jobState" role="status"></p><button id="remembered">Use remembered end</button> <a href="?demo=cone&case=job" target="_blank" rel="noopener">Open fresh copy</a></div>
 <div class="row"><h2>Reach a point</h2><button id="accepted">Use accepted end</button></div>
-<p>The connector stays put. Only the last bend and outlet cut can change.</p>
+<p id="prefix"></p>
+<label id="coupleOption"><input type="checkbox" id="coupled"> Adjust connector cut too</label>
+<div id="linkLimits" class="coords">${num("minConnector", "Min link (in)")}${num("maxConnector", "Max link (in)")}<small>Both sockets included</small></div>
 <div class="coords">${num("x", "X (in)")}${num("y", "Y (in)")}${num("z", "Z (in)")}</div>
 <div class="coords">${num("minCut", "Min cut (in)")}${num("maxCut", "Max cut (in)")}${num("fall", "Fall (in/ft)")}</div>
 <small>Include ¾″ insertion. Minimum fall applies to the connector and outlet. Clear it to allow any slope.</small>
@@ -123,7 +153,7 @@ get("app").innerHTML =
 <div class="block"><div class="row"><h2 id="endTitle">Closest end</h2><button id="loadProposal">Open proposal</button></div>
 <input hidden type="file" id="proposalFile" accept=".json,application/json">
 <p id="importNote" role="status"></p>
-<div id="direction"></div>
+<div id="oldCuts" hidden></div><div id="direction"></div>
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
 <div id="status" role="status"></div><div id="shortfall" hidden></div><div id="conePicker" hidden></div><div id="changeReport"></div>
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
@@ -142,6 +172,7 @@ const pins = get("pin") as HTMLSelectElement;
 const coord = ["x", "y", "z"];
 const point = () => coord.map((k) => field(k).valueAsNumber);
 field("constrained").checked = constrained;
+field("coupled").checked = coupled;
 get("jobNote").hidden = !job;
 get("remembered").hidden = !s.outlet;
 get("reset").hidden = job;
@@ -173,6 +204,16 @@ function draw() {
   reader.cancel();
   get("axisFields").hidden = !field("constrained").checked;
   get("noAxis").hidden = field("constrained").checked;
+  const linkHeld = !!fixedBy(s.locks, "pipe");
+  if (linkHeld) field("coupled").checked = false;
+  const pair = field("coupled").checked;
+  get("coupleOption").hidden = linkHeld;
+  get("linkLimits").hidden = !pair;
+  get("oldCuts").hidden = true;
+  get("bench").textContent = pair ? "Two cuts" : "Last bend";
+  get("prefix").textContent = pair
+    ? "The first bend stays put. Choose a turn, then a connector and an outlet cut."
+    : "The connector stays put. Only the last bend and outlet cut can change.";
   const outdated = stale();
   get("jobState").textContent = outdated
     ? "Lab save changed. Open a fresh copy to continue."
@@ -191,7 +232,7 @@ function draw() {
   const current = pins.value;
   pins.replaceChildren(new Option("No new pin", ""));
   for (const part of availablePins(s, s.pose))
-    if (part === "last" || part === "tail")
+    if (part === "last" || part === "tail" || (pair && part === "pipe"))
       pins.add(new Option("Pin " + partLabel[part], part));
   pins.value = current;
   if (!pins.value) pins.selectedIndex = 0;
@@ -199,8 +240,35 @@ function draw() {
     const r = read(),
       p = point(),
       t = tol();
-    const { domain, fit: nearest } = nearestOutlet(s, p, r);
+    const joint = pair
+      ? {
+          ...r,
+          tolerance: t,
+          minConnector: field("minConnector").valueAsNumber,
+          maxConnector: field("maxConnector").valueAsNumber,
+        }
+      : undefined;
+    const trial = joint ? nearestTwo(s, p, joint) : undefined;
+    const single = trial ? undefined : nearestOutlet(s, p, r);
+    const nearest = trial
+      ? trial.fit
+        ? { ...trial.fit, cut: trial.fit.outlet, tied: "unique" }
+        : null
+      : single!.fit;
+    if (trial?.fit) {
+      get("oldCuts").hidden = false;
+      const miss = (x: typeof trial.keepConnector) =>
+        x ? fmt(x.miss) + "″" : "outside stock";
+      get("oldCuts").textContent =
+        "Smallest miss · both cuts " +
+        fmt(trial.fit.miss) +
+        "″\nKeep connector " +
+        miss(trial.keepConnector) +
+        " · keep outlet " +
+        miss(trial.keepOutlet);
+    }
     const comparison =
+      !pair &&
       r.axis &&
       Number.isFinite(t) &&
       t >= 0 &&
@@ -212,14 +280,21 @@ function draw() {
       get("conePicker").hidden = true;
     }
     if (!nearest && !comparison)
-      throw Error("No allowed end · " + domain.failure);
+      throw Error(
+        "No allowed end · " + (trial?.failure ?? single?.domain.failure),
+      );
     const choice =
       !comparison && nearest && Number.isFinite(t) && t >= 0
-        ? picker.options(s, p, { ...r, tolerance: t }, nearest.pose.turn)
+        ? picker.options(
+            s,
+            p,
+            joint ?? { ...r, tolerance: t },
+            nearest.pose.turn,
+          )
         : undefined;
     const fit = comparison?.fit ?? choice ?? nearest!;
     const guide = coneGuide(
-      s,
+      pair ? { ...s, pose: fit.pose } : s,
       comparison?.keepPoint ? { ...r, axis: undefined, degrees: undefined } : r,
     );
     view.showOutlet(
@@ -228,11 +303,13 @@ function draw() {
       guide,
       fit.miss > 1e-9 ? p : undefined,
     );
-    get("legend").textContent = comparison
-      ? comparison.keepPoint
-        ? "Direction exceeds limit"
-        : "Miss exceeds limit"
-      : guide.caption;
+    get("legend").textContent = pair
+      ? "Connector " + fmt(build(fit.pose).cut) + "″ · section"
+      : comparison
+        ? comparison.keepPoint
+          ? "Direction exceeds limit"
+          : "Miss exceeds limit"
+        : guide.caption;
     changes(s, fit.pose);
     const valid = Number.isFinite(t) && t >= 0;
     [
@@ -272,7 +349,13 @@ function draw() {
                 : "Within allowance · check direction";
     if (ok) {
       preview = {
-        type: "placeOutlet",
+        ...(joint
+          ? {
+              type: "placeTwo" as const,
+              ...joint,
+              connector: build(fit.pose).cut,
+            }
+          : { type: "placeOutlet" as const }),
         point: p,
         ...r,
         tolerance: t,
@@ -295,8 +378,8 @@ function proposed() {
   if (!preview) throw Error("Choose a valid outlet first.");
   return outletProposal(s, {
     ...preview,
-    pin: (pins.value || undefined) as "last" | "tail" | undefined,
-  });
+    pin: pins.value || undefined,
+  } as PlaceOutlet);
 }
 get("proposal").onclick = () =>
   stale() ? draw() : downloadJSON(proposed().replay, "reach-proposal.json");
@@ -304,9 +387,17 @@ get("apply").onclick = () => {
   if (stale()) return draw();
   const { next } = proposed();
   const fields = Object.fromEntries(
-    [...coord, ...axes, "degrees", "minCut", "maxCut", "fall", "tolerance"].map(
-      (k) => [k, field(k).valueAsNumber],
-    ),
+    [
+      ...coord,
+      ...axes,
+      "minConnector",
+      "maxConnector",
+      "degrees",
+      "minCut",
+      "maxCut",
+      "fall",
+      "tolerance",
+    ].map((k) => [k, field(k).valueAsNumber]),
   );
   sessionStorage.setItem(
     key,
@@ -314,6 +405,7 @@ get("apply").onclick = () => {
       s: next,
       fields,
       constrained: field("constrained").checked,
+      coupled: field("coupled").checked,
       selected: picker.custom,
     }),
   );
@@ -387,6 +479,11 @@ fileInput.onchange = async () => {
     if (!result) return;
     if (stale()) return draw();
     const { cmd, next } = result;
+    field("coupled").checked = cmd.type === "placeTwo";
+    if (cmd.type === "placeTwo") {
+      field("minConnector").value = String(cmd.minConnector);
+      field("maxConnector").value = String(cmd.maxConnector);
+    }
     field("constrained").checked = !!cmd.axis;
     if (cmd.axis) {
       fillAxis(cmd.axis);
@@ -398,8 +495,8 @@ fileInput.onchange = async () => {
     field("fall").value = String(cmd.minimumFall ?? "");
     resetChoice();
     picker.showAccepted(next);
-    pins.value = cmd.pin ?? "";
     draw();
+    pins.value = cmd.pin ?? "";
     notice.textContent =
       "Preview only · " +
       (cmd.axis

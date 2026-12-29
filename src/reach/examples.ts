@@ -27,6 +27,12 @@ export const examples = [
     "Where can the end go?",
     [
       [
+        "cone&case=two",
+        "openTwo",
+        "Fit two cuts together",
+        "Try a different connector, pin it and finish the outlet.",
+      ],
+      [
         "cone",
         "openCone",
         "Finish a pinned connector",

@@ -1,3 +1,5 @@
+import { twoWindows, twoSlice } from "./two-windows";
+import type { TwoRequest } from "./two-cuts";
 import { DEPTH } from "./model";
 import { coneCuts, coneWindows, type ConeQuery } from "./cone-window";
 import type { Session } from "./session";
@@ -9,7 +11,7 @@ function html(name: string, label: string) {
  <div><button id="${name}Lo"></button><input type="range" step="any" id="${name}Slider" aria-label="${label} slider"><button id="${name}Hi"></button></div></div>`;
 }
 export function conePicker(root: HTMLElement, redraw: () => void) {
-  root.innerHTML = `<div class="row"><strong>Other fits</strong><button id="closest">Use closest</button></div><div id="intervals"></div>${html("chooseTurn", "Roll (°)")}${html("chooseCut", "Outlet cut (in)")}<small id="cutHint">Roll changes reset the cut to the closest one at that roll.</small>`;
+  root.innerHTML = `<div class="row"><strong>Other fits</strong><button id="closest">Use closest</button></div><div id="intervals"></div>${html("chooseTurn", "Roll (°)")}${html("chooseConnector", "Connector (in)")}${html("chooseCut", "Outlet cut (in)")}<small id="cutHint">Changing a setting resets the following cuts to their closest fit.</small>`;
   const byId = (id: string) => root.querySelector<HTMLInputElement>("#" + id)!;
   function control(name: string, choose: (n: number) => void) {
     const field = byId(name),
@@ -37,13 +39,20 @@ export function conePicker(root: HTMLElement, redraw: () => void) {
   let turn: number | undefined,
     cut: number | undefined,
     range = 0;
+  let connector: number | undefined;
   function reset() {
-    turn = cut = undefined;
+    turn = connector = cut = undefined;
     range = 0;
     root.hidden = true;
   }
   const angle = control("chooseTurn", (n) => {
     turn = n;
+    connector = undefined;
+    cut = undefined;
+    redraw();
+  });
+  const link = control("chooseConnector", (n) => {
+    connector = n;
     cut = undefined;
     redraw();
   });
@@ -55,8 +64,14 @@ export function conePicker(root: HTMLElement, redraw: () => void) {
     reset();
     redraw();
   };
-  function options(s: Session, p: number[], r: ConeQuery, preferred: number) {
-    const { turns } = coneWindows(s, p, r);
+  function options(
+    s: Session,
+    p: number[],
+    r: ConeQuery | TwoRequest,
+    preferred: number,
+  ) {
+    const both = "minConnector" in r;
+    const { turns } = both ? twoWindows(s, p, r) : coneWindows(s, p, r);
     root.hidden = !turns.length;
     if (!turns.length) return;
     const v = turn ?? preferred;
@@ -71,6 +86,7 @@ export function conePicker(root: HTMLElement, redraw: () => void) {
         btn.setAttribute("aria-pressed", String(i === index));
         btn.onclick = () => {
           turn = (a + b) / 2;
+          connector = undefined;
           cut = undefined;
           redraw();
         };
@@ -79,11 +95,22 @@ export function conePicker(root: HTMLElement, redraw: () => void) {
     );
     list.hidden = turns.length < 2;
     angle(turns[range], v);
+    link(undefined, 0);
     length(undefined, 0);
     if (index < 0)
       throw Error(
         "Roll outside the allowed range. Choose a boundary or use closest.",
       );
+    if (both) {
+      const base = twoSlice(s, p, r, v);
+      link(base.connector, connector ?? base.fit.connector);
+      const at =
+        connector === undefined ? base : twoSlice(s, p, r, v, connector);
+      length(at.outlet, cut ?? at.fit.outlet);
+      const chosen =
+        cut === undefined ? at.fit : twoSlice(s, p, r, v, connector, cut).fit;
+      return { ...chosen, cut: chosen.outlet };
+    }
     const base = coneCuts(s, p, r, v);
     length([base.min.cut, base.max.cut], cut ?? base.fit.cut);
     if (turn === undefined && cut === undefined) return;
@@ -95,10 +122,11 @@ export function conePicker(root: HTMLElement, redraw: () => void) {
     reset,
     showAccepted(s: Session) {
       turn = s.pose.turn;
+      connector = s.pose.gap + 2 * DEPTH;
       cut = s.pose.tail! + DEPTH;
     },
     get custom() {
-      return turn !== undefined || cut !== undefined;
+      return turn !== undefined || cut !== undefined || connector !== undefined;
     },
   };
 }
