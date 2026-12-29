@@ -1595,3 +1595,9 @@ In **One cut, two targets**, choose **Roll only**. Look downstream along the con
 For the trap example, A has model roll 60° and B has model roll 43°. The projected direction of the last elbow moves **17° clockwise** from A to B. Reversing the comparison changes the sign. **Replace outlet** also needs a B outlet 1.28125″ longer. A blocked target has no bend setting to show. These are loose joint positions only. A change in preview never releases a pin.
 
 ![Downstream view with two loose bend settings](reach/shared-clock.png)
+
+### Extra room on the dial
+
+Select a ray to see the additional turn allowed in either direction from that setting. Both cuts stay fixed. The readout already includes ±0.01″ on each cut and ±0.25° at the loose elbow. The figures stop at the first excluded turn in each direction, even when another angle would work further around the dial.
+
+In **Roll only**, A has about 0.176° extra in either direction. B has only 0.060°. In **Move B → Tight → Travel on tape marks**, preview the 1/128″ adjustment and select B. It lands on a numerical boundary. Do not count on additional rotation there. These are predicted limits for a model, with no allowance for fitting variation beyond the stated inputs.

@@ -1,8 +1,9 @@
+import { settingRoom } from "./setting-room";
 import { showRoll } from "./shared-clock";
 import { View } from "./view";
 import { exampleDialog } from "./examples";
 import { downloadJSON, exportPlacement } from "./outlet-handoff";
-import { type Scenario, sharedWalk } from "./shared-walk";
+import { type Scenario, sharedWalk, limits } from "./shared-walk";
 import { build } from "./model";
 import "./pin.css";
 import "./shared.css";
@@ -273,6 +274,41 @@ function draw() {
     focus = n;
     draw();
   });
+  if (final) {
+    const label = document.createElement("div");
+    label.id = "settingRoom";
+    label.setAttribute("aria-live", "polite");
+    const end = ends[focus];
+    const show = (x: number) =>
+      x < 0.0001 ? "<0.0001°" : Math.floor(x * 10000) / 10000 + "°";
+    label.textContent =
+      "At the numerical boundary. No extra adjustment verified.";
+    try {
+      const room = settingRoom(
+        active,
+        end.point,
+        { ...limits, axis: end.axis },
+        limits.errors,
+      );
+      if (room)
+        label.textContent =
+          (focus ? "B" : "A") +
+          " · Extra room with errors included" +
+          (Math.min(room.counter, room.clockwise) < 0.0001
+            ? " · near limit"
+            : "") +
+          "\n↶ " +
+          show(room.counter) +
+          " counterclockwise  /  ↷ " +
+          show(room.clockwise) +
+          " clockwise";
+    } catch (error) {
+      console.warn("Roll limits unavailable", error);
+      label.textContent =
+        "Adjustment limits unavailable. Keep the preview setting.";
+    }
+    id("endView").append(label);
+  }
   id("info").className = blocked ? "bad" : "good";
   id("info").textContent = blocked
     ? "A works. B needs at least " +

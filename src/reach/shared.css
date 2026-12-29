@@ -193,3 +193,19 @@
 #endView strong {
   color: #055d58;
 }
+#endView {
+  flex-wrap: wrap;
+}
+#endView svg + div {
+  flex: 1;
+  min-width: 0;
+}
+#settingRoom {
+  flex-basis: 100%;
+  border-top: 1px solid #cadbde;
+  padding: 8px 4px 2px;
+  white-space: pre-line;
+  color: #194955;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
