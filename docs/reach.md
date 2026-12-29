@@ -1670,3 +1670,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/retarget.json`. The f
 | +0.25, 0, 0 | No fit for the held connector under these limits. A stays intact. |
 
 The returned `plan.replay` starts after pinning. It uses a single placement command with the full shifted point and the unchanged axis. The remembered end remains the original reference for later moves.
+
+### Try the move on your saved pair
+
+In `/?demo=pair` accept A, then expand **Move B after pinning**. Try **Reuse**, **Replace** and **Miss**. Tap **Original B** to discard the shift. The buttons supply example coordinates. On a saved job use the X, Y and Z fields instead. Positive Z moves upward. Enter all three offsets from the remembered point in inches.
+
+A missed or partial entry keeps the accepted assembly. **Export query** uses the accepted A command followed by the shifted target request. **Accepted steps** includes B only after **Accept shifted B**. Reload keeps the accepted move. The job export keeps the original remembered target so the next move has the same reference.
+
+![Shifted B with a pinned connector and reused outlet](reach/move-b.png)

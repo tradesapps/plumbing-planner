@@ -116,3 +116,34 @@
   margin: 8px 0;
   padding-top: 8px;
 }
+#movement {
+  margin: 10px 0;
+}
+#shiftFields {
+  border: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.shiftFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.shiftFields input {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  border: 1px solid #aac2c8;
+  border-radius: 7px;
+  padding: 7px;
+}
+#shiftStatus {
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+#shiftFields button {
+  font-size: 12px;
+  white-space: normal;
+}

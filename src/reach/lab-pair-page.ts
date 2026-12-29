@@ -1,3 +1,4 @@
+import { shiftedPair, shiftQuery } from "./moved-pair";
 import { showMargin } from "./lab-margin-view";
 import { editLimits } from "./lab-limits";
 import { advancePair, labPair } from "./lab-pair";
@@ -35,6 +36,10 @@ id("app").innerHTML =
 <p id="intro"></p><p id="stale" hidden class="bad" role="status">Lab save changed. This copy keeps its accepted steps. Open a fresh copy to continue.</p>
 <details id="settings"><summary id="scope"></summary><div id="limitPanel"></div><p id="profile"></p>
 <p>Geometry only. Check actual dimensions, clearance and local requirements separately.</p><button id="query">Export query</button></details>
+<details id="movement" hidden><summary id="moveTitle">Move B after pinning</summary>
+<fieldset id="shiftFields"><legend>Shift from remembered B · inches</legend>
+<div class="shiftFields">${["X", "Y", "Z"].map((k) => "<label>" + k + '<input id="shift' + k + '" inputmode="text" type="number" step="any" value="0"></label>').join("")}</div>
+<div class="tools">${fromLab ? "" : '<button id="moveKeep">Reuse</button><button id="moveSwap">Replace</button><button id="moveMiss">Miss</button>'}<button id="moveUndo">Original B</button></div></fieldset><p id="shiftStatus" role="status"></p></details>
 <div id="summary"><span>Connector<strong id="cut"></strong></span><span>Outlet pipe<strong id="cutAction"></strong></span></div>
 <div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
 <div id="endView"></div><div id="measurements" aria-live="polite"></div>
@@ -68,9 +73,12 @@ function open() {
   let report = labPair(
     prior ? prior.source : raw(),
     prior?.limits ?? reference,
-    prior?.step ?? 0,
+    prior?.shift ? 1 : (prior?.step ?? 0),
   );
-  if (prior && JSON.stringify(report.steps) !== JSON.stringify(prior.steps))
+  let shift: number[] | null = prior?.shift ?? null;
+  let committed = !!shift;
+  const restored = shift ? shiftedPair(report, shift, true) : report;
+  if (prior && JSON.stringify(restored.steps) !== JSON.stringify(prior.steps))
     throw Error("The saved steps no longer replay. Open a fresh copy.");
   let focus = report.step ? 1 : 0;
   id("body").hidden = false;
@@ -101,39 +109,104 @@ function open() {
       draw();
     },
   );
+  const inputs = ["X", "Y", "Z"].map(
+    (k) => document.getElementById("shift" + k) as HTMLInputElement,
+  );
+  const moves = document.getElementById("shiftFields") as HTMLFieldSetElement;
+  const write = (v: number[]) =>
+    inputs.forEach((input, i) => (input.value = String(v[i])));
+  if (shift) write(shift);
+  function updateShift() {
+    if (report.step !== 1 || committed) return;
+    focus = 1;
+    const values = inputs.map((x) => x.valueAsNumber);
+    message = values.every(Number.isFinite)
+      ? ""
+      : "Enter three signed offsets in inches.";
+    shift = message || values.every((x) => x === 0) ? null : values;
+    draw();
+  }
+  moves.oninput = updateShift;
+  for (const [k, v] of Object.entries({
+    moveKeep: [-1.25, -0.32, 0.12],
+    moveSwap: [-1.25, -0.33, 0.12],
+    moveMiss: [0.25, 0, 0],
+    moveUndo: [0, 0, 0],
+  })) {
+    if (id(k))
+      id(k).onclick = () => {
+        write(v);
+        updateShift();
+      };
+  }
   function draw() {
+    let showing: ReturnType<typeof shiftedPair> | typeof report = report;
+    if (shift) {
+      try {
+        showing = shiftedPair(report, shift, committed);
+      } catch (e) {
+        message = e instanceof Error ? e.message : "Cannot replay shift.";
+      }
+    }
     const { plan, ends, step, accepted, steps, held, cuts, source, windows } =
-      report;
+      showing;
     const stale = changedSource(source, raw());
     id("stale").hidden = !stale;
     editor.disabled = !!step || stale;
+    id("movement").hidden = step !== 1 && !shift;
+    moves.disabled = step !== 1 || stale;
+    id("moveTitle").textContent = shift
+      ? (committed ? "Accepted B shift" : "Preview B shift") +
+        " · " +
+        shift.map((v) => fmt(v)).join(", ")
+      : "Move B after pinning";
+    id("shiftStatus").textContent =
+      message && step
+        ? message
+        : !step
+          ? ""
+          : (shift ? "Shifted" : "Original") +
+            " B · XYZ " +
+            ends[1].point.map((v) => fmt(v)).join(", ") +
+            ". Direction fixed. " +
+            (plan
+              ? plan.sameOutlet
+                ? "Keep both cuts."
+                : "Use " + fmt(plan.outlets[1]) + " outlet."
+              : showing.failure);
+    id("shiftStatus").className = plan && !message ? "" : "bad";
     const { limits } = report;
-    id("scope").textContent = message
-      ? "Check limits before continuing"
-      : (step ? "Fixed limits" : "Edit limits") +
-        " · " +
-        (limits.minimumFall === undefined
-          ? "fall unchecked"
-          : limits.minimumFall + "″/ft fall") +
-        " · " +
-        fmt(limits.tolerance) +
-        " tip";
+    id("scope").textContent =
+      message && !step
+        ? "Check limits before continuing"
+        : (step ? "Fixed limits" : "Edit limits") +
+          " · " +
+          (limits.minimumFall === undefined
+            ? "fall unchecked"
+            : limits.minimumFall + "″/ft fall") +
+          " · " +
+          fmt(limits.tolerance) +
+          " tip";
     id("query").disabled = !!message;
     id("query").onclick = () =>
       downloadJSON(
-        { start: steps.start, commands: [{ type: "labPair", ...limits }] },
+        shift
+          ? shiftQuery(report, shift)
+          : { start: steps.start, commands: [{ type: "labPair", ...limits }] },
         "lab-pair-query.json",
       );
     for (const k of ["summary", "pair", "endView"]) id(k).hidden = !!message;
     if (message) {
       showMargin(id("measurements"), undefined, focus);
-      id("active").textContent = "Original assembly";
-      id("intro").textContent = "Fix the limits to compare again.";
+      id("active").textContent = step ? "A · Accepted" : "Original assembly";
+      id("intro").textContent = step
+        ? "Keep A. Enter all offsets to try B."
+        : "Fix the limits to compare again.";
       id("action").hidden = true;
       id("info").className = "bad";
       id("info").textContent = message;
       overlay.parentElement!.hidden = true;
-      view.showOutlet(steps.start, undefined, {
+      view.showOutlet(accepted, undefined, {
         mode: "cone",
         curves: [],
         caption: "",
@@ -142,8 +215,18 @@ function open() {
     }
     const active = plan?.states[focus] ?? accepted;
     const lock = accepted.locks.pipe;
-    const target = focus ? "B · Remembered" : "A · Current";
-    id("active").textContent = plan ? target : "Original assembly";
+    const target = focus
+      ? shift
+        ? "B · Shifted"
+        : "B · Remembered"
+      : step
+        ? "A · Accepted"
+        : "A · Current";
+    id("active").textContent = plan
+      ? target
+      : step
+        ? "A · Accepted"
+        : "Original assembly";
     id("other").textContent = focus ? "Purple · A" : "Purple · B";
     overlay.parentElement!.hidden = !plan;
     id("linkState").textContent =
@@ -174,9 +257,13 @@ function open() {
     id("stale").hidden = !stale;
     id("cut").textContent = plan
       ? (plan.keepConnector ? "Keep " : "Change to ") + fmt(plan.connector)
-      : fmt(cuts.connector);
+      : step
+        ? fmt(report.plan!.connector)
+        : fmt(cuts.connector);
     id("cutAction").textContent = !plan
-      ? fmt(cuts.outlet)
+      ? step
+        ? fmt(report.plan!.outlets[0])
+        : fmt(cuts.outlet)
       : plan.keepOutlet
         ? "Keep " + fmt(cuts.outlet)
         : plan.sameOutlet
@@ -184,15 +271,24 @@ function open() {
           : "Swap for B";
     for (const i of [0, 1]) {
       const button = id(i ? "chooseB" : "chooseA");
-      const label = i ? "Remembered" : "Current";
-      const pose = plan?.states[i].pose;
+      const label = i
+        ? shift
+          ? "Shifted"
+          : "Remembered"
+        : step
+          ? "Accepted"
+          : "Current";
+      const pose =
+        plan?.states[i].pose ?? (step && !i ? report.accepted.pose : undefined);
       button.innerHTML =
         "<b>" +
         (i ? "B" : "A") +
         "</b><span>" +
         label +
         "<strong>" +
-        (plan ? fmt(plan.outlets[i]) + " outlet" : "Show goal") +
+        (pose
+          ? fmt((plan ?? report.plan!).outlets[i]) + " outlet"
+          : "Show goal") +
         "</strong></span><span>" +
         (pose
           ? "Last roll<strong>" + Number(pose.turn.toFixed(5)) + "°</strong>"
@@ -214,7 +310,9 @@ function open() {
     const info = id("info");
     info.className = plan ? "good" : "bad";
     info.textContent = !plan
-      ? [report.failure, windows[focus].reason].filter(Boolean).join(" · ")
+      ? [showing.failure, shift ? null : windows[focus].reason]
+          .filter(Boolean)
+          .join(" · ")
       : step === 0
         ? held
           ? "Keep the " +
@@ -226,12 +324,17 @@ function open() {
           : "B accepted. Both steps are saved in this tab.";
     const action = id("action");
     action.hidden = !plan || step === 2;
+    if (!plan && shift)
+      id("info").textContent =
+        "A stays fixed. " + (showing.failure ?? "Try another offset.");
     action.disabled = stale;
     action.textContent =
       focus !== step
         ? "Preview " + (step ? "B" : "A")
         : step
-          ? "Accept B"
+          ? shift
+            ? "Accept shifted B"
+            : "Accept B"
           : held
             ? "Accept A"
             : "Accept A & pin connector";
@@ -264,17 +367,21 @@ function open() {
         return;
       }
       try {
-        const next = advancePair(report, raw());
+        const next = shift
+          ? shiftedPair(report, shift, true, raw())
+          : advancePair(report, raw());
         sessionStorage.setItem(
           key,
           JSON.stringify({
             source,
             limits,
+            shift,
             step: next.step,
             steps: next.steps,
           }),
         );
-        report = next;
+        if (shift) committed = true;
+        else report = next as typeof report;
         choose(1);
       } catch (error) {
         draw();
