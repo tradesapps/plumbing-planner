@@ -1,3 +1,4 @@
+import { headingWindow, placeHeading } from "../src/reach/heading-window";
 import { assemblyCheck } from "../src/reach/assembly-check";
 import { markSearch } from "../src/reach/mark-search";
 import { firstMap } from "../src/reach/first-map";
@@ -248,6 +249,40 @@ function run(path: string) {
         cmd.first,
         cmd.second,
         cmd.limits,
+        cmd.budget,
+        cmd.resolution,
+      );
+    }
+    if (cmd.type === "headingWindow") {
+      const {
+        limits,
+        minimum = 0.25,
+        error,
+        firstError = 0,
+        saw,
+        maxCut,
+      } = cmd;
+      const request = { limits, minimum, error, firstError, saw, maxCut };
+      if (cmd.heading !== undefined) {
+        if (cmd.pin !== undefined && cmd.pin !== "trap")
+          throw Error("Only the trap can be pinned here.");
+        state = placeHeading(
+          state,
+          request,
+          cmd.mode,
+          cmd.trapError,
+          cmd.heading,
+          cmd.pin === "trap",
+        );
+        continue;
+      }
+      if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+        throw Error("Choose the heading before pinning.");
+      return headingWindow(
+        state,
+        request,
+        cmd.mode,
+        cmd.trapError,
         cmd.budget,
         cmd.resolution,
       );

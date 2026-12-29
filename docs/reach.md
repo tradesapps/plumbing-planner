@@ -1007,3 +1007,9 @@ In [the connector demo](/?demo=connector), start at **±0.4°** and scroll to **
 ![A small trap rotation causes a miss and blocks the apply buttons](reach/trap-check.png)
 
 While enabled, a miss or an unresolved check disables applying and pinning, including the demo shortcut. Change the trial or switch off the check to return explicitly to the fixed-heading assumption. Preview changes are checked again. A pin at or after the trap keeps its heading fixed. This allowance is a trial input and is not stored with the job.
+
+## Recover a trap heading from the same cuts and rolls
+
+Run `npm run reach -- examples/heading-window.json`. The job starts at −20° with the target stored in world coordinates. The current 4¼″ connector, ±1/32″ saw allowance, both roll settings and ±0.005° trap allowance are fixed inputs. A checked range is approximately 13.1191123° to 13.1302983°. Two boundary strips about 0.0000055° wide remain unresolved. Use the unrounded `best` field as `heading` on the last command and add `"pin": "trap"` to replay with both elbows loose. At ±0.05° no heading in this setup survives the necessary constraints.
+
+Whole-trap rotation leaves both slopes unchanged. At sampled combinations of roll and saw errors the point and axis each trace a circle. Intersect the allowable arcs, joining the dial seam before shrinking by the trap allowance. Each remaining heading interval must still pass the full combined check using the interval's midpoint and its half-width plus the requested error. A failing roll and length can remove further headings using their own circles. A cutoff preserves a checked single heading separately from verified intervals. Pending edges may contain additional placements. A locked trap is checked only at its recorded heading.
