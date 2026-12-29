@@ -1,3 +1,5 @@
+import { KEY } from "./session";
+import { jobCopy, readJobCopy, changedSource } from "./sweep-job";
 import gradeCase from "../../examples/three-grade.json";
 import { fallThreshold, gradeOf } from "./three-grade";
 import pairCase from "../../examples/three-families.json";
@@ -25,6 +27,8 @@ const get = (id: string) => document.getElementById(id)!;
 const input = (id: string) => get(id) as HTMLInputElement;
 const fmt = (x: number) => String(+x.toFixed(4));
 const name = new URLSearchParams(location.search).get("case");
+const job = name === "job";
+let source: string | undefined;
 const example =
   name === "grade"
     ? gradeCase
@@ -40,7 +44,8 @@ const example =
               ? tangent
               : regular;
 const key =
-  "dwv.reach.v1.demo.sweep." + (example === regular ? "regular" : name);
+  "dwv.reach.v1.demo.sweep." +
+  (job ? "job" : example === regular ? "regular" : name);
 let savedMinimum =
   example === gradeCase ? gradeCase.commands[1].minimum : undefined;
 let caps: CutLimits =
@@ -50,24 +55,44 @@ let s = fresh(),
   heading = example === pairCase || example === gradeCase ? 30 : 23.456,
   station: number | undefined;
 s.pose = { ...s.pose, trap: 0, lead: 1, tail: 2 };
-try {
-  const data = JSON.parse(sessionStorage.getItem(key) ?? "null");
+if (job) {
+  const previous = sessionStorage.getItem(key);
+  const data =
+    previous === null
+      ? jobCopy(localStorage.getItem(KEY))
+      : readJobCopy(previous);
+  if (previous === null) sessionStorage.setItem(key, JSON.stringify(data));
+  s = data.s;
+  source = data.source;
+  values = data.values;
+  caps = data.caps ?? {};
+  savedMinimum = data.minimum;
+  heading = s.pose.trap!;
+  const actual = build(s.pose);
   if (
-    data?.s?.pose?.trap != null &&
-    data.s.pose.tail != null &&
-    Array.isArray(data.values) &&
-    data.values.length === 6 &&
-    data.values.every(Number.isFinite)
-  ) {
-    if (data.minimum !== undefined) fallThreshold(data.minimum);
-    savedMinimum = data.minimum;
-    caps = checkLimits(data.caps ?? {});
-    s = read(JSON.stringify(data.s));
-    values = data.values;
-    heading = s.pose.trap!;
+    actual.point.distanceTo(targetFrom(values).point) < 1e-7 &&
+    actual.axis.distanceTo(targetFrom(values).axis) < 2e-8
+  )
     station = inletCut(s.pose);
-  }
-} catch {}
+} else
+  try {
+    const data = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (
+      data?.s?.pose?.trap != null &&
+      data.s.pose.tail != null &&
+      Array.isArray(data.values) &&
+      data.values.length === 6 &&
+      data.values.every(Number.isFinite)
+    ) {
+      if (data.minimum !== undefined) fallThreshold(data.minimum);
+      savedMinimum = data.minimum;
+      caps = checkLimits(data.caps ?? {});
+      s = read(JSON.stringify(data.s));
+      values = data.values;
+      heading = s.pose.trap!;
+      station = inletCut(s.pose);
+    }
+  } catch {}
 document.body.className = "volume sweep";
 document.title = "Reach · Three cuts";
 get("app").innerHTML =
@@ -77,7 +102,10 @@ get("app").innerHTML =
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
 <div class="metrics">${["Heading", "Inlet cut", "Connector", "Outlet cut"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
 <aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="grade">Check fall</option><option value="pairs">Compare bends</option><option value="stock">Pieces on hand</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
-<div id="families"></div><div id="fallPanel"><label>Minimum fall (in/ft) <input id="sweepFall" type="number" min="0" step="any" placeholder="Off"></label>
+<div id="jobNote" hidden><strong>Saved job · tab copy</strong>
+ <p>Export the accepted JSON and open it in the lab to take a fit back. Only Save in the lab updates the original.</p>
+ <button id="remembered">Use remembered outlet</button><p id="jobState" role="status"></p></div>
+ <div id="families"></div><div id="fallPanel"><label>Minimum fall (in/ft) <input id="sweepFall" type="number" min="0" step="any" placeholder="Off"></label>
  <small>Connector and outlet only. Trap link stays level.</small><div id="gradeIssue" role="status"></div></div>
  <div id="stockPanel"></div><p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
 <div class="row"><label>Trap heading (°) <input type="number" step="any" id="heading"></label><button id="special">Use slide</button></div>
@@ -115,12 +143,53 @@ const view = new View(
 );
 const fields = values.map((_, i) => input("x" + i));
 const cases = get("cases") as HTMLSelectElement;
-cases.value = example === regular ? "regular" : name!;
+cases.add(new Option("Saved job", "job"));
+cases.value = job ? "job" : example === regular ? "regular" : name!;
+function isStale() {
+  if (!source) return false;
+  try {
+    return changedSource(source, localStorage.getItem(KEY));
+  } catch {
+    return true;
+  }
+}
+if (job) {
+  document.title = "Reach · Saved job copy";
+  get("jobNote").hidden = false;
+  get("reset").textContent = "Refresh copy";
+  get("remembered").hidden = !s.outlet;
+  get("remembered").onclick = () => {
+    if (!s.outlet) return;
+    values = [...s.outlet];
+    heading = s.pose.trap!;
+    station = undefined;
+    angle = s.pose.angle;
+    fill();
+    draw(true);
+  };
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEY || event.key === null) draw();
+  });
+}
 cases.onchange = () => {
   location.search = "?demo=sweep&case=" + cases.value;
 };
 get("reset").onclick = () => {
-  sessionStorage.removeItem(key);
+  if (job) {
+    try {
+      const copy = jobCopy(localStorage.getItem(KEY), s);
+      if (
+        !confirm(
+          "Replace this tab copy and its limits with the saved lab job? Existing holds must still match.",
+        )
+      )
+        return;
+      sessionStorage.setItem(key, JSON.stringify(copy));
+    } catch (e) {
+      get("jobState").textContent = (e as Error).message;
+      return;
+    }
+  } else sessionStorage.removeItem(key);
   location.reload();
 };
 for (const id of ["iso", "front", "top"])
@@ -325,7 +394,14 @@ function draw(rescan = false) {
       fmt(p.turn) +
       "° · miss < 0.000001″"
     : message;
-  input("resolve").disabled = !result;
+  const stale = isStale();
+  if (job)
+    get("jobState").textContent = stale
+      ? "The lab save changed. Refresh this copy or open a new tab before accepting another fit."
+      : s.outlet
+        ? "Remembered outlet available."
+        : "Target starts at the saved end.";
+  input("resolve").disabled = !result || stale;
   get("legend").textContent = result
     ? "Preview · fixed XYZ and axis"
     : "Showing accepted";
@@ -384,6 +460,10 @@ get("export").onclick = () => exportPlacement(s);
 pin.onchange = () =>
   (get("resolve").textContent = pin.value ? "Accept & pin" : "Accept fit");
 get("resolve").onclick = () => {
+  if (isStale()) {
+    draw();
+    return;
+  }
   try {
     const t = target(),
       a = input("heading").valueAsNumber;
@@ -405,7 +485,7 @@ get("resolve").onclick = () => {
     values = fields.map((f) => f.valueAsNumber);
     sessionStorage.setItem(
       key,
-      JSON.stringify({ s: next, values, caps: limits, minimum }),
+      JSON.stringify({ s: next, values, caps: limits, minimum, source }),
     );
     s = next;
     heading = a;

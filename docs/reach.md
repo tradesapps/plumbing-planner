@@ -1233,3 +1233,13 @@ Open `/?demo=sweep&case=grade` or choose **Check fall**. The level connector at 
 A minimum of 10 in/ft rejects that fixed outlet direction regardless of the chosen heading. Changing a filter does not modify the accepted assembly. Accepting a placement stores the minimum in this tab. JSON exports contain the accepted parts and locks. The level trap link is outside the two-run test. This does not verify clearance or code compliance.
 
 ![A 32 degree heading with both outgoing grades verified](reach/sweep-grade.png)
+
+## Solve a copy of a saved job
+
+In the main lab, use a rigid trap, a link to the first bend, a connector, and an outlet pipe. **Remember end** stores an outlet point and direction. Place or pin the parts you want to keep, then **Save**. Choose **Solve a copy of the saved job** or open `/?demo=sweep&case=job` on the same origin. The copy reads the last save, so save any edits you want to include first.
+
+The copy proposes a fit to the remembered outlet if present. **Use accepted end** restores the target to the accepted geometry. **Use remembered outlet** retries the original destination. The preview cannot change an installed or pinned prefix. If the lab save changes in another tab, acceptance pauses. **Refresh copy** replaces this tab's progress only after confirmation and only when all held records agree. A fresh tab starts from the latest lab save.
+
+To return a fit, use **Export accepted JSON**. In the lab choose **Open**, select that file, and check the result before **Save**. The import checks the current locks. The explorer never writes the lab job. It keeps the remembered outlet, while the limits and preview target stay in this tab.
+
+![Separate copy with an installed trap and a remembered outlet](reach/sweep-job.png)
