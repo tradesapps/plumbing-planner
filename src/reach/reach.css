@@ -928,3 +928,57 @@ select {
 #pairRow {
   margin-top: 8px;
 }
+.demoBadge {
+  color: #574394;
+  background: #efeaff;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.demoBand {
+  padding: 14px 22px;
+  background: #f1edff;
+  color: #4c378b;
+}
+.demoBand small {
+  display: block;
+  margin-top: 5px;
+  color: #534970;
+}
+.demoBand a,
+#openDemo {
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 500px) {
+  .brand:has(.demoBadge) svg {
+    display: none;
+  }
+  .demoBand {
+    padding: 10px 14px;
+  }
+  .demoBand small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 500px) and (min-height: 580px) {
+  main:has(#options:not([hidden])) .float.top > div:first-child {
+    max-width: 39vw;
+  }
+  main:has(#options:not([hidden])) .views {
+    gap: 0;
+  }
+  main:has(#options:not([hidden])) .views button {
+    padding: 5px;
+    font-size: 11px;
+  }
+  main:has(#options:not([hidden])) #showFall {
+    font-size: 10px;
+    max-width: 38vw;
+  }
+  main:has(#options:not([hidden])) .kicker {
+    font-size: 8px;
+    letter-spacing: 0.5px;
+  }
+}

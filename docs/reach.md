@@ -278,3 +278,11 @@ Pin just the trap at 65°. Both choices remain at that one heading. Pinning the 
 Run `npm run --silent reach -- examples/trap-cut.json`. Add `"heading":65` to list the two choices and optionally `"rank":2` to apply the second. The numeric calculation holds the link length constant and uses one rigid trap. Let K be the horizontal distance to the first bend center, B the squared target distance from the trap axis at outlet elevation, x the projection of the target onto the trap heading, D the center spacing, a the bend angle, and L the final center-to-end distance. Then 2Kx = B + K² − D² − L² − 2DL cos a. Compatibility requires (D + L cos a − (x−K) cos a)² ≤ (B − x²) sin² a.
 
 Substitution gives a quartic in L. The solver partitions at derivative roots, bisects sign changes, maps boundaries back to headings and replays the cut at boundaries and between them. The coverage is numerical. Near-coincident roots and extreme coordinates are subject to floating-point tolerances. A near-axis case or failed boundary replay can remain unresolved. No claim of general impossibility follows from an empty result.
+
+## Opening a separate trap demo
+
+In the regular lab, choose **Try trap demo** to open **/?demo=trap** in a separate tab. It starts at the [65° example](#turning-the-trap-with-a-known-cut). Switch **Roll pair** and watch the last leg change direction. Slide the trap heading. To keep a piece, choose **Pick part**, click the visible connector and choose **Apply & pin**. Install only with the separate **Installed** control.
+
+![Demo with two available axes](reach/demo.png)
+
+The regular job stays in its original tab and local storage. The demo uses separate tab storage for Save, automatic lock saves and reopening files. Reload restores the last saved demo assembly. Unsaved previews are temporary. **Export** downloads the accepted demo assembly as reach-demo.json. Export before closing the tab if you need it later. Use **Return to lab** for the locally saved job, or switch back to the original tab to continue an unsaved edit. [Phone layout](reach/demo-phone.png).

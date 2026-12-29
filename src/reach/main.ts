@@ -58,10 +58,16 @@ const sliders = [
 const fmt = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : x.toFixed(3));
 const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
 const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
+const demo = new URLSearchParams(location.search).get("demo") === "trap";
+const storageKey = demo ? KEY + ".demo.trap" : KEY;
+function storage() {
+  return demo ? window.sessionStorage : window.localStorage;
+}
+if (demo) document.title = "Reach · 5″ connector demo";
 $("app").innerHTML = `
 <header>
   <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M6 10h8m8 16h8" stroke="white" stroke-width="2"/></svg>
-    Reach <span>DWV assembly lab</span></div>
+    Reach ${demo ? '<b class="demoBadge">Demo</b>' : "<span>DWV assembly lab</span>"}</div>
   <div class="tools"><span id="saved"></span><input id="import" type="file" accept=".json,application/json" hidden><button id="open">Open</button><button id="export">Export</button><button id="save">Save</button></div>
 </header>
 <main>
@@ -83,15 +89,16 @@ $("app").innerHTML = `
   <div class="metrics">${["Link cut", "Face gap", "Offset", "Vertical Δ"].map((s, j) => `<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
  </section>
  <aside>
+  ${demo ? `<div class="demoBand"><div class="row"><strong>5″ connector · trap demo</strong><a href="./" id="returnLab">Return to lab</a></div><small>Try both roll pairs or slide the heading. Saves stay in this tab. Export to keep a copy.</small></div>` : ""}
   <div id="partInspector" class="block" hidden>
     <div class="row"><strong id="partName">Pick a part</strong><button id="endPick" class="plain">Done</button></div>
     <div id="partInfo" role="status"></div>
     <div class="row"><small id="partStatus"></small><button id="pinPicked" hidden>Pin</button></div>
   </div>
   <div class="block compare">
-    <div class="row"><h2>Fixed pipe end</h2><small>Examples</small></div>
+    <div class="row"><h2>Fixed pipe end</h2>${demo ? "<small>Examples</small>" : '<a href="?demo=trap" target="_blank" rel="noopener" id="openDemo">Try trap demo</a>'}</div>
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
-    <button class="plain" id="narrow">Try a fit missed by ¼° steps ↗</button>
+    <button class="plain" id="narrow">Try a fit missed by ¼° steps</button>
     <button id="continuePin" hidden>Compare from pin</button>
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
@@ -190,7 +197,7 @@ $("app").innerHTML = `
    <div id="message" role="status"></div>
    <details><summary>Dimensions &amp; limits</summary><p id="dim"></p>
    <p>Full insertion assumed. The gap measures spare length between hub faces. Schematic bodies. Geometry only. Check access, physical conflicts and required grades separately.</p>
-   <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener">Charlotte DC-DWV · April 7, 2026 ↗</a></details>
+   <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener">Charlotte DC-DWV · April 7, 2026</a></details>
   </div>
  </aside>
 </main>`;
@@ -233,12 +240,14 @@ let comparing: Target | undefined;
 type RangeStudy =
   Segment | ReturnType<typeof rollRanges> | ReturnType<typeof trapCut>;
 let study: RangeStudy | undefined;
+let restoredSession = false;
 let invalid = false,
   damaged = false;
 try {
-  const saved = localStorage.getItem(KEY);
+  const saved = storage().getItem(storageKey);
   if (saved) {
     session = read(saved);
+    restoredSession = true;
     $("saved").textContent = "Restored";
   }
 } catch {
@@ -346,8 +355,9 @@ function displayGrades(p: Pose) {
   const { rows } = cutPlan({ ...session, pose: p });
   const flags = rows.filter((r) => r.slope !== "falling");
   $("showFall").hidden = !flags.length;
-  $("showFall").textContent =
-    flags.map((r) => r.label + " " + r.slope).join(" · ") + " ↗";
+  $("showFall").textContent = flags
+    .map((r) => r.label + " " + r.slope)
+    .join(" · ");
   $("fallTitle").textContent =
     (preview ? "Preview" : "Accepted") + " · straight pipe grades";
   $("fallRows").replaceChildren(
@@ -1313,8 +1323,8 @@ on("accept", () => {
 function save() {
   if (damaged) return say("Storage unavailable. Export a copy instead.", true);
   try {
-    localStorage.setItem(KEY, JSON.stringify(session));
-    $("saved").textContent = "Saved locally";
+    storage().setItem(storageKey, JSON.stringify(session));
+    $("saved").textContent = demo ? "Tab saved" : "Saved locally";
   } catch {
     say("Save failed. Export a copy instead.", true);
   }
@@ -1349,7 +1359,11 @@ input("import").onchange = async () => {
   }
 };
 on("export", () =>
-  download("reach.json", JSON.stringify(session, null, 2), "application/json"),
+  download(
+    demo ? "reach-demo.json" : "reach.json",
+    JSON.stringify(session, null, 2),
+    "application/json",
+  ),
 );
 on("downloadCuts", () =>
   download("reach-cuts.txt", cutSheet(session), "text/plain;charset=utf-8"),
@@ -1361,6 +1375,18 @@ function download(name: string, text: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+if (demo && !restoredSession)
+  session = apply(session, { type: "place", change: { trap: 0, lead: 1 } });
 fill(build(session.pose));
 paint();
 say("Choose a target on the map or use a preset.");
+if (demo) {
+  button("cutExample").click();
+  $("landError").textContent = "";
+  if (!restoredSession) {
+    const line = trapCut(session, [7, 18, -8], 5);
+    openRanges(line);
+    pickStation(65);
+    view.preset();
+  }
+}

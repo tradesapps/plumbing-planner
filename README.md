@@ -1,6 +1,9 @@
 # Reach · Lane 4 experiment
 
-Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
+Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [Switch the two roll pairs at 65° and pin a piece](docs/reach.md#opening-a-separate-trap-demo) without touching the regular job.
+
+<details>
+<summary>More experiments and walkthroughs</summary>
 
 - **Add trap → Reach a point → Load 5″ example → Explore trap turns** [compares two paths at the same heading and cut](docs/reach.md#turning-the-trap-with-a-known-cut).
 - **Reach a point → Connector cut → Explore first roll** [finds placements for a loose piece before pinning](docs/reach.md#using-a-loose-connector).
@@ -21,6 +24,8 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 - **90° corner** lets you [slide two 45° elbows around a fixed turn](docs/reach.md#right-angle-turn-with-two-45-elbows) and maximize the shortest exposed pipe.
 - **Try 4″ × 14″** without a trap compares [two cuts for the same pipe end](docs/reach.md#fixed-pipe-end). Turn on **Slide bends between fixed ends** to [move the pair without changing either endpoint](docs/reach.md#sliding-an-offset). Apply a fit, pin the first elbow and try **Compare with outlet pipe → Extend 1″**.
 - **Roll × gap** maps sampled outlets with the first elbow free.
+
+</details>
 
 [Dimension audit, interactive walkthrough, command replay and limits](docs/reach.md) · [Issue #28](https://github.com/tradesapps/plumbing-planner/issues/28)
 
