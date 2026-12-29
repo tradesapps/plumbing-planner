@@ -1720,3 +1720,16 @@ The admissible rolls depend on direction and fall. At each distance along and aw
 For that nominal roll, each possible tip requires the translated target to lie inside a ball with the specified radius. The two lengths vary affinely, so only the four cut corners matter. With roll error below 90° and tolerance smaller than the least forward radial projection of a corner, the endpoint balls keep the target within 90° of the nominal azimuth. The farthest roll then occurs at an endpoint. With zero roll error no such size restriction is needed.
 
 The closest point in the common region is the request itself, a sphere projection, a projection to a pairwise circle or an intersection of three sphere surfaces. Every candidate must satisfy every ball. A positive result replays the full error range. **Empty** requires two tips farther apart than the diameter. **Unsupported** or **unresolved** makes no such claim. Model precision does not guarantee field accuracy.
+
+### Pick the outlet on a tape grid
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/nearest-mark.json`. Choose a denominator of 16, 32, 64 or 128. The held connector is the same in every comparison. For **Miss** the results in inches are
+
+| Outlet choice | Cut | Smallest 3D target change |
+| --- | ---: | ---: |
+| Keep A | 5¾ | 1.511996 |
+| Sixteenths | 7¼ | 0.028555 |
+| Thirty-seconds | 7 9/32 | 0.012712 |
+| Sixty-fourths or finer through 1/128 | 7 9/32 | 0.012712 |
+
+The outlet limits apply after including saw error. For each eligible mark the nominal tip at the nearest allowed roll gives a lower bound on movement after subtracting the position allowance. Marks whose bounds cannot improve the best result are skipped. The example projects two of 126 sixteenths. An unresolved mark that could improve the result leaves the search **incomplete**. Use `best.plan.replay` for the exact tape choice and `same` for the comparison to the old cut. Every successful replay begins with A.
