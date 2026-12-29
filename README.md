@@ -9,6 +9,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Also match remembered end** [intersects fall and landing limits at a fixed first roll](docs/reach.md#combining-fall-with-a-remembered-end).
 - **Map both** [finds alternatives when the connector rises](docs/reach.md#mapping-two-rolls-by-fall).
 - **Find roll intervals** [keeps the connector and outlet falling while you try a turn](docs/reach.md#rolling-the-exit-with-a-minimum-fall).
 - **Print accepted wraps** [gives two full-size strips with a scale check](docs/reach.md#printing-the-accepted-wraps).

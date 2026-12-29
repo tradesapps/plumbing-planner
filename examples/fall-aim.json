@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 0, "lead": 1, "roll": 0, "turn": 0 }
+    },
+    { "type": "remember" },
+    { "type": "lock", "part": "pipe", "state": "pin" },
+    { "type": "fallAim", "minimum": 0.25, "position": 0.5, "direction": 13 }
+  ]
+}

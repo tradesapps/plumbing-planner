@@ -1,3 +1,4 @@
+import { fallAim, tryFallAim } from "./fall-aim";
 import { fixedBy } from "./model";
 import { chartPanel, gradeChart } from "./fall-chart";
 import { fallMap, fallPair, fallRow } from "./fall-map";
@@ -8,6 +9,12 @@ import type { Pose } from "./model";
 export const fallPanel = `<section id="fallTurn">
 <strong>Find rolls by fall</strong>
 <div class="row"><label for="fallRate">Min. fall (in/ft)</label><input type="number" id="fallRate" min="0" value="0.25" step="any"></div>
+<div id="fallMatch" hidden>
+<label><input id="fallSaved" type="checkbox"> Also match remembered end</label>
+<div id="fallLimits" hidden>
+<div class="row"><label for="fallDistance">Max miss (in)</label><input type="number" id="fallDistance" step="any" min="0" value="0.0625"></div>
+<div class="row"><label for="fallDegrees">Max angle (°)</label><input type="number" id="fallDegrees" step="any" min="0" max="180" value="1"></div>
+</div></div>
 <div class="row presets"><button id="findFall">Find roll intervals</button><button id="mapFall">Map both</button></div>
 <small id="fallHint">Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.</small>
 ${chartPanel}
@@ -43,6 +50,15 @@ export function connectFall(
   const status = el("fallStatus");
   const map = el("mapFall") as HTMLButtonElement;
   const first = input("fallFirst");
+  const saved = input("fallSaved");
+  const limits = () => ({
+    position: input("fallDistance").valueAsNumber,
+    direction: input("fallDegrees").valueAsNumber,
+  });
+  el("fallMatch").oninput = () => {
+    clear();
+    repaint();
+  };
   let chartSource: Session | undefined;
   let chart: ReturnType<typeof gradeChart> | undefined;
   let result:
@@ -75,10 +91,14 @@ export function connectFall(
     try {
       if (!Number.isFinite(turn) || turn < a || turn > b)
         throw Error("Enter an angle inside the selected interval.");
+      const matched = saved.checked
+        ? tryFallAim(source, report.minimum, limits(), turn)
+        : undefined;
       const r =
-        result.roll === undefined
+        matched ??
+        (result.roll === undefined
           ? tryFall(source, report.minimum, turn)
-          : fallPair(source, report.minimum, result.roll, turn);
+          : fallPair(source, report.minimum, result.roll, turn));
       chart?.(r.pose.roll, turn);
       slider.value = String(a === b ? 0 : (1000 * (turn - a)) / (b - a));
       el("fallValue").textContent =
@@ -88,7 +108,14 @@ export function connectFall(
         slope(r.exit) +
         "\nXYZ " +
         r.point.map(number).join(", ") +
-        " in";
+        " in" +
+        (matched
+          ? "\nMiss " +
+            number(matched.distance) +
+            "″ / " +
+            number(matched.degrees) +
+            "°"
+          : "");
       pin.disabled = apply.disabled = false;
       return r.pose;
     } catch (e) {
@@ -110,10 +137,14 @@ export function connectFall(
     el("fallTrial").hidden = true;
     try {
       const minimum = rate.valueAsNumber;
+      const aimed = saved.checked
+        ? fallAim(source, minimum, limits())
+        : undefined;
       const report =
-        roll === undefined
+        aimed ??
+        (roll === undefined
           ? fallTurns(source, minimum)
-          : fallRow(source, minimum, roll);
+          : fallRow(source, minimum, roll));
       result = { source, report, roll };
       const {
         intervals,
@@ -129,15 +160,17 @@ export function connectFall(
         slope(connector) +
         (roll === undefined ? " · exit " + slope(exit) : "") +
         "\n" +
-        (!connectorOK
-          ? "Connector misses. A second turn cannot change it."
-          : held
-            ? "Held by " +
-              held +
-              (exitOK ? " · meets limit" : " · misses limit")
-            : !intervals.length
-              ? "No second roll meets this limit."
-              : number(totalDegrees) + "° available across the full turn.");
+        (aimed?.reason
+          ? aimed.reason
+          : !connectorOK
+            ? "Connector misses. A second turn cannot change it."
+            : held
+              ? "Held by " +
+                held +
+                (exitOK ? " · meets limit" : " · misses limit")
+              : !intervals.length
+                ? "No second roll meets this limit."
+                : number(totalDegrees) + "° available across the full turn.");
       if (held && intervals.length) chart?.(source.pose.roll, source.pose.turn);
       if (!held && intervals.length) {
         span.replaceChildren(
@@ -255,11 +288,17 @@ export function connectFall(
     }
   };
   return (blocked: boolean) => {
-    map.disabled = find.disabled = blocked;
+    if (!current().outlet) saved.checked = false;
+    el("fallMatch").hidden = !current().outlet;
+    el("fallLimits").hidden = !saved.checked;
+    find.disabled = blocked;
+    map.disabled = blocked || saved.checked;
     if (chartSource && chartSource !== current()) clear();
     el("fallHint").textContent = blocked
       ? "Finish the active trial to use the accepted assembly."
-      : "Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.";
+      : saved.checked
+        ? "Matching the remembered end with first roll, trap and all cuts fixed."
+        : "Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.";
     if (blocked) clear();
     return trial();
   };

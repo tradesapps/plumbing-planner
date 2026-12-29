@@ -558,3 +558,13 @@ Open **/?demo=fall** or **Try pinning a falling pair** from the regular lab. The
 ![Holding the first elbow while trying another second turn](reach/fall-pin.png)
 
 Run `npm run --silent reach -- examples/fall-demo.json` for the same assembly and locks. Pinning the first elbow also holds its upstream parts. No installation is recorded.
+
+## Combining fall with a remembered end
+
+In the regular lab choose two 45° bends, add a trap, set both rolls to 0°, leave the outlet pipe absent and pin the connector. Choose **Remember end**. Open the grade warning and select **Also match remembered end**. Try **0.25 in/ft**, **0.5″** and **13°**, then **Find roll intervals**. The first elbow stays fixed. Pick the positive interval and enter 17.1°. Compare the blue exit with the target ring before applying.
+
+![Two small windows satisfy both grade and endpoint limits](reach/fall-aim.png)
+
+The level outlet at zero hits the target exactly and fails the requested fall. Position alone permits ±18.081262°. The minimum fall requires at least 16.596029° of second roll in either direction. A 17.1° trial gives 0.26531 in/ft, 0.47307″ and 12.06900° of miss. Tighten the position limit to 0.4″. Now the maximum turn is 14.443273°, so the two requirements no longer overlap. These conclusions apply at the fixed first roll and current cuts.
+
+Run `npm run reach -- examples/fall-aim.json` to compare the geometry and combined intervals. Add `"turn": 17.1` to apply a checked choice. Position, direction and both fall checks run again on application. The horizontal trap link remains outside the filter.

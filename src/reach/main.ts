@@ -939,7 +939,10 @@ function paint() {
     : undefined;
   const caption = view.show(
     { ...session, pose: p },
-    wrapChoice?.target ?? (aiming ? savedEnd : (comparing ?? goal)),
+    wrapChoice?.target ??
+      (aiming || (fallChoice && input("fallSaved").checked)
+        ? savedEnd
+        : (comparing ?? goal)),
     shortTrial
       ? shortTrial
       : aiming
