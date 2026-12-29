@@ -1,3 +1,4 @@
+import { fallTurns, tryFall } from "../src/reach/fall-turn";
 import { wrapSheet } from "../src/reach/wrap-sheet";
 import { wrapPairs } from "../src/reach/wrap-pairs";
 import { wrapMark } from "../src/reach/wrap-mark";
@@ -123,6 +124,20 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
+    }
+    if (cmd.type === "fallTurns") {
+      if (cmd.turn === undefined) {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Choose a second roll first.");
+        return fallTurns(state, cmd.minimum);
+      }
+      const trial = tryFall(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.turn,
+      );
+      state = adopt(state, trial.pose, cmd.pin);
+      continue;
     }
     if (cmd.type === "wrapSheet") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request wrap sheet last.");

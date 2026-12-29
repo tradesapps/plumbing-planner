@@ -311,6 +311,7 @@ export class View {
     selected?: Part,
     overlay?: { pose: Pose; active: number },
     guide?: ReturnType<typeof clocking>,
+    showTrialAxis = false,
   ) {
     const fit =
       this.segment !== segment ||
@@ -401,6 +402,12 @@ export class View {
     }
     if (previous) {
       const old = build(previous);
+      if (showTrialAxis) {
+        // A small roll can hide the whole preview inside the solid hub.
+        const end = along(old.point, old.axis, 3.5);
+        tube(this.root, old.point, end, 0.056, 0x1a6db1);
+        tag(end, "TRIAL", "clockZero");
+      }
       const trace = new T.Group();
       this.root.add(trace);
       assembly(trace, previous, data.locks);

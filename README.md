@@ -7,6 +7,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Find roll intervals** [keeps the connector and outlet falling while you try a turn](docs/reach.md#rolling-the-exit-with-a-minimum-fall).
 - **Print accepted wraps** [gives two full-size strips with a scale check](docs/reach.md#printing-the-accepted-wraps).
 - **Compare tape marks** [finds a pair that fits when independent rounding misses](docs/reach.md#trying-both-wrap-marks-together).
 - **Measure around the pipe** [transfers each elbow angle to a tape mark](docs/reach.md#measuring-around-a-straight-pipe).

@@ -1487,3 +1487,36 @@ select {
     display: block;
   }
 }
+#fallTurn {
+  margin: 14px 0;
+  padding: 12px;
+  background: #eff8f7;
+  border-radius: 8px;
+}
+#fallTurn .row,
+#fallTurn small {
+  display: flex;
+  margin: 8px 0;
+}
+#fallTurn button,
+#fallSpan,
+#fallSlide {
+  width: 100%;
+}
+#fallSpan {
+  margin: 6px 0;
+}
+#fallValue,
+#fallStatus {
+  white-space: pre-line;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+}
+#fallValue {
+  color: #165878;
+}
+#applyFall {
+  background: #006a64;
+  color: white;
+}

@@ -522,3 +522,15 @@ Open **Elbow marks → Measure around the pipe** and enter the measured circumfe
 3. The strip shows the calculated angle. It does not round to nearby tape ticks. A fully seated piece may hide the mark. Verify the actual parts, access and insertion. Installed parts are listed for reference only.
 
 The drawing omits the first strip without an inlet piece and rejects circumferences over 9½″. Its 10 × 7 inch SVG includes a scale check. Printer scaling and real fit remain unverified.
+
+## Rolling the exit with a minimum fall
+
+In the regular lab, use two 45° elbows and **Add trap**. Set the first and second rolls to 0°. Pin the connector. Open **Straight pipe grades** (or click **Trap link level** in the viewport) and choose **Find roll intervals**. With 0.25 in/ft requested, pick the positive interval and enter 45°. Blue shows the trial exit. **Apply turn** changes only the second elbow roll. The first elbow, trap, cuts and pins stay put.
+
+![Grade interval trial at 45 degrees with a pinned connector](reach/fall-turns.png)
+
+The connector drops 12 in/ft. The exit is level at zero. Its vertical direction is (cos t − 1)/2, so a minimum of 0.25 in/ft requires |t| ≥ 16.596029°. The two displayed ranges meet at ±180°, one physical orientation. At 45° the exit drops about 1.7765 in/ft. An exit without a tail is a direction, not a measured pipe run. The trap link upstream is still level. This comparison checks only the connector and exit axis.
+
+In general the exit vertical component has the form C + A cos t + B sin t. Values at 0°, 90° and 180° determine the coefficients. The tool solves for directions at or below −g / hypot(12,g), where g is the requested fall. The full interval includes its boundaries. The slider samples it and the number field permits intermediate angles. Use the slider endpoints for exact boundaries. A downstream hold permits only the accepted turn.
+
+Run `npm run reach -- examples/fall-turns.json` for the ranges. Add `"turn": 45` to the final command to apply a checked angle, with an optional `"pin": "last"`.

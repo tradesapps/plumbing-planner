@@ -1,3 +1,4 @@
+import { fallPanel, connectFall } from "./fall-panel";
 import { wrapSheet } from "./wrap-sheet";
 import { circumference } from "./wrap-panel";
 import { connectWrapTrials } from "./wrap-trial";
@@ -218,6 +219,7 @@ $("app").innerHTML = `
     <summary id="fallTitle">Straight pipe grades</summary>
     <p>Flow from inlet to outlet. Positive fall goes down. A negative value means the pipe rises.</p>
     <div id="fallRows"></div>
+    ${fallPanel}
     <small>Full cuts, including socket insertion. Excludes the trap body and curves. Verify actual pitch and code separately.</small>
   </details>
   <details class="block" id="cuts"><summary>Accepted cut list</summary>
@@ -329,6 +331,17 @@ on("clockLast", () => {
   guidePart = "last";
   paint();
 });
+let fallActive = false;
+const fallTrial = connectFall(
+  () => session,
+  paint,
+  (pose) => {
+    const next = apply(session, { type: "place", change: pose });
+    previous = session.pose;
+    changed(next);
+    say("Applied the second turn. All lengths are unchanged.");
+  },
+);
 let picked: Part | undefined;
 const view = new View($("viewport"), setTarget, (part) => {
   picked = part;
@@ -873,16 +886,23 @@ function paint() {
   const overlay = turns && input("overlay").checked ? otherPair : undefined;
   const activePair = $<HTMLSelectElement>("pairChoice").selectedIndex + 1;
   const wrapChoice = wrapTrial(
-    aiming || !!comparing || !!study,
+    aiming || !!comparing || !!study || fallActive,
     guidePanel.open,
   );
+  const fallChoice = fallTrial(
+    aiming || !!comparing || !!study || !!wrapChoice,
+  );
+  if (fallActive && !fallChoice)
+    wrapTrial(aiming || !!comparing || !!study, guidePanel.open);
+  fallActive = !!fallChoice;
+  const shortTrial = fallChoice ?? wrapChoice?.pose;
   const guide = guidePanel.open
     ? drawClock(
         { ...session, pose: p },
         guidePart,
         preview
           ? "Solid preview"
-          : aimed || wrapChoice
+          : aimed || shortTrial
             ? "Accepted solid"
             : "Accepted",
       )
@@ -890,8 +910,8 @@ function paint() {
   const caption = view.show(
     { ...session, pose: p },
     wrapChoice?.target ?? (aiming ? savedEnd : (comparing ?? goal)),
-    wrapChoice
-      ? wrapChoice.pose
+    shortTrial
+      ? shortTrial
       : aiming
         ? aimed
         : turns
@@ -903,42 +923,45 @@ function paint() {
             : previous && input("ghost").checked
               ? previous
               : undefined,
-    input("map").checked && !comparing && !aiming && !wrapChoice,
+    input("map").checked && !comparing && !aiming && !shortTrial,
     sweep.value as Sweep | "auto",
     study && "start" in study ? study : undefined,
     picked,
     overlay ? { pose: overlay.pose, active: activePair } : undefined,
     guide,
+    !!shortTrial,
   );
   $("ghostLabel").hidden =
-    !!wrapChoice || aiming || turns || (comparing ? !preview : !previous);
-  input("map").disabled = aiming || !!comparing || !!wrapChoice;
-  sweep.hidden ||= aiming || !!comparing || !!wrapChoice;
+    !!shortTrial || aiming || turns || (comparing ? !preview : !previous);
+  input("map").disabled = aiming || !!comparing || !!shortTrial;
+  sweep.hidden ||= aiming || !!comparing || !!shortTrial;
   $("mapInfo").textContent = view.picking
     ? "Click a part · Drag to orbit"
-    : wrapChoice
-      ? "Blue · wrap marks"
-      : aiming
-        ? aimed
-          ? cutMode
-            ? "Blue · cuts and rolls"
-            : jointMap
-              ? "Blue · two-roll trial"
-              : "Blue · one-joint trial"
-          : "Remembered end"
-        : overlay
-          ? "Solid " + activePair + " · Violet " + (3 - activePair)
-          : turns
-            ? "Trap heading · fixed landing point"
-            : study
-              ? "start" in study
-                ? "Violet · reachable from A toward B"
-                : "First roll · fixed landing point"
-              : comparing
-                ? "Orange ring · fixed pipe end"
-                : sweep.hidden
-                  ? "Drag to orbit · Scroll to zoom"
-                  : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+    : fallChoice
+      ? "Blue · second roll and fall"
+      : wrapChoice
+        ? "Blue · wrap marks"
+        : aiming
+          ? aimed
+            ? cutMode
+              ? "Blue · cuts and rolls"
+              : jointMap
+                ? "Blue · two-roll trial"
+                : "Blue · one-joint trial"
+            : "Remembered end"
+          : overlay
+            ? "Solid " + activePair + " · Violet " + (3 - activePair)
+            : turns
+              ? "Trap heading · fixed landing point"
+              : study
+                ? "start" in study
+                  ? "Violet · reachable from A toward B"
+                  : "First roll · fixed landing point"
+                : comparing
+                  ? "Orange ring · fixed pipe end"
+                  : sweep.hidden
+                    ? "Drag to orbit · Scroll to zoom"
+                    : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
