@@ -1209,3 +1209,11 @@ Acceptance stores the three limits and geometry in this tab. A preview or an inv
 Run `npm run reach -- examples/three-families.json`. Both pairs match this XYZ and direction. Two 22.5° elbows give a heading range around 11.17°–33.81°. Two 45° elbows give two separate ranges near 28.50°–36.88° and 49.71°–52.52°. See the returned endpoint flags for inclusion. The example connector grades at the three interior witnesses are 4.43, 11.00 and 3.11 in/ft respectively. Each outlet falls 2.51 in/ft. Positive means down and null is vertical. The trap link is level. No grade or clearance filter is applied here.
 
 Add `"limits": {"inlet":{"max":9.55},"connector":{"max":7.55},"outlet":{"max":9.8}}` to the last command. Only the 22.5° pair returns a range, around 23.383°–23.593°. Add `"angle":22.5,"applyHeading":23.456,"pin":"first"` to accept that nominal fit. At a shared heading like 30° with limits removed, holding the trap alone permits both pairs. Pinning the first elbow fixes the family.
+
+## Overlay the two elbow pairs
+
+Open `/?demo=sweep&case=pairs` or choose **Compare bends**. The first view shows two paths with 30° trap heading. Both end at the requested XYZ along the same axis. The purple pair is a separate verified solution. Its cuts are listed in inlet, connector, outlet order. The connector falls 11.389 in/ft for the 45° pair and 4.912 in/ft for the 22.5° pair. The outlet falls 2.5115 in/ft for both.
+
+Click a pair to preview it. When no verified alternate exists at the same heading the explorer tries an interior witness and shows its actual heading. **Show accepted** turns the comparison off. Entering stock caps of 9.55″, 7.55″ and 9.8″ leaves the 22.5° path near 23.456°. Accept that fit with **Pin first elbow**. The 45° button now identifies the hold. Reload and export keep the accepted pair.
+
+![Two equal-angle families reaching one fixed outlet at the same trap heading](reach/sweep-pairs.png)

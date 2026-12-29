@@ -1,3 +1,6 @@
+import pairCase from "../../examples/three-families.json";
+import { familyPanel } from "./family-panel";
+import { bendTrial, useThreeFamily } from "./three-families";
 import stockCase from "../../examples/three-stock.json";
 import { stockPanel } from "./stock-panel";
 import { checkLimits, type CutLimits } from "./cut-limits";
@@ -6,12 +9,7 @@ import { headingSelector } from "./heading-selector";
 import regular from "../../examples/three-cuts.json";
 import parallel from "../../examples/three-parallel.json";
 import tangent from "../../examples/three-tangent.json";
-import {
-  threeCuts,
-  threeCutsAt,
-  useThreeCuts,
-  type Placement,
-} from "./three-cuts";
+import { threeCuts, threeCutsAt, type Placement } from "./three-cuts";
 import { fresh, read, availablePins } from "./session";
 import { build, inletCut, type Part } from "./model";
 import { partLabel, fixedSummary, exportPlacement } from "./outlet-handoff";
@@ -26,22 +24,24 @@ const input = (id: string) => get(id) as HTMLInputElement;
 const fmt = (x: number) => String(+x.toFixed(4));
 const name = new URLSearchParams(location.search).get("case");
 const example =
-  name === "stock"
-    ? stockCase
-    : name === "narrow"
-      ? narrow
-      : name === "parallel"
-        ? parallel
-        : name === "tangent"
-          ? tangent
-          : regular;
+  name === "pairs"
+    ? pairCase
+    : name === "stock"
+      ? stockCase
+      : name === "narrow"
+        ? narrow
+        : name === "parallel"
+          ? parallel
+          : name === "tangent"
+            ? tangent
+            : regular;
 const key =
   "dwv.reach.v1.demo.sweep." + (example === regular ? "regular" : name);
 let caps: CutLimits =
   example === stockCase ? stockCase.commands[1].limits! : {};
 let s = fresh(),
   values = example.commands[1].target!.slice(),
-  heading = 23.456,
+  heading = example === pairCase ? 30 : 23.456,
   station: number | undefined;
 s.pose = { ...s.pose, trap: 0, lead: 1, tail: 2 };
 try {
@@ -65,11 +65,11 @@ document.title = "Reach · Three cuts";
 get("app").innerHTML =
   `<header><div class="brand">Reach <span>Three cuts</span></div><div class="tools"><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
 <main><section class="stage"><div id="viewport"></div>
-<div class="float top"><div><div class="kicker">2 IN · ABS · TWO 45° BENDS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div class="float top"><div><div class="kicker" id="bendTitle">2 IN · ABS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
 <div class="metrics">${["Heading", "Inlet cut", "Connector", "Outlet cut"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
-<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="stock">Pieces on hand</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
-<div id="stockPanel"></div><p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
+<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="pairs">Compare bends</option><option value="stock">Pieces on hand</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
+<div id="families"></div><div id="stockPanel"></div><p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
 <div class="row"><label>Trap heading (°) <input type="number" step="any" id="heading"></label><button id="special">Use slide</button></div>
 <label class="bearing" id="gridBar">Nearest sample<input id="grid" type="range" min="0" step="1"><output id="sample"></output></label>
 <div id="slide"><div class="row"><label>Inlet cut (in) <input id="station" type="number" step="any"></label><button id="midpoint">Midpoint</button></div>
@@ -112,6 +112,21 @@ function fill() {
   );
   get("holds").textContent = fixedSummary(s) || "All parts adjustable";
 }
+let angle = s.pose.angle;
+const family = familyPanel(
+  get("families"),
+  (next, a) => {
+    angle = next;
+    station = undefined;
+    if (a !== undefined) input("heading").value = String(a);
+    draw(true);
+  },
+  () => {
+    input("ghost").checked = false;
+    draw();
+  },
+  example === pairCase,
+);
 const stock = stockPanel(get("stockPanel"), caps, () => {
   station = undefined;
   draw(true);
@@ -135,6 +150,7 @@ function plot(choices: Placement[], angle: number) {
 }
 function draw(rescan = false) {
   input("resolve").disabled = true;
+  let alternative: typeof s.pose | undefined;
   let result: Placement | undefined,
     message = "";
   const a = input("heading").valueAsNumber;
@@ -143,17 +159,23 @@ function draw(rescan = false) {
   try {
     if (rescan) {
       scan = undefined;
+      family.hide();
       get("arcPanel").hidden = true;
     }
     if (!fields.every((f) => Number.isFinite(f.valueAsNumber)))
       throw Error("Enter all six target values.");
     const t = target(),
       limits = stock.read();
+    const trial = bendTrial(s, angle);
     if (!scan) {
-      scan = threeCuts(s, t, 1, [], limits);
-      arcs.refresh(s, t, limits);
+      scan = threeCuts(trial, t, 1, [], limits);
+      family.refresh(s, t, limits);
+      arcs.refresh(trial, t, limits);
     }
-    const r = threeCutsAt(s, t, a, undefined, limits);
+    const r =
+      Number.isFinite(a) && Math.abs(a) <= 180
+        ? threeCutsAt(trial, t, a, undefined, limits)
+        : { status: "enter −180° to 180°" as const };
     if ("span" in r) {
       const {
         min,
@@ -197,7 +219,7 @@ function draw(rescan = false) {
         (tailPerInlet > 0 ? "+" : "") +
         tailPerInlet +
         "″";
-      const fit = threeCutsAt(s, t, a, station, limits);
+      const fit = threeCutsAt(trial, t, a, station, limits);
       if (fit.status === "found") result = fit.choice;
       else message = "Enter an inlet cut inside the interval.";
     } else if (r.status === "found") result = r.choice;
@@ -213,6 +235,7 @@ function draw(rescan = false) {
         : "No verified fit within these limits.";
     } else message = "No verified fit at this heading · " + r.status;
     if (result) stock.report(result);
+    alternative = family.draw(s, t, limits, angle, a, result);
   } catch (e) {
     message = (e as Error).message;
   }
@@ -242,6 +265,7 @@ function draw(rescan = false) {
   plot(choices, a);
   arcs.sync(a);
   const p = result?.pose ?? s.pose;
+  get("bendTitle").textContent = "2 IN · ABS · TWO " + p.angle + "° BENDS";
   get("status").textContent = result
     ? "Verified · rolls " +
       fmt(p.roll) +
@@ -260,6 +284,9 @@ function draw(rescan = false) {
   view.showOutlet(
     { ...s, pose: p },
     result && input("ghost").checked ? s.pose : undefined,
+    undefined,
+    undefined,
+    alternative,
   );
 }
 function choose(a: number) {
@@ -283,7 +310,10 @@ for (const id of ["station", "length"])
     station = input(id).valueAsNumber;
     draw();
   };
-input("ghost").onchange = () => draw();
+input("ghost").onchange = () => {
+  family.clear();
+  draw();
+};
 for (const f of fields)
   f.oninput = () => {
     station = undefined;
@@ -293,6 +323,7 @@ get("accepted").onclick = () => {
   const m = build(s.pose);
   values = [...m.point, ...m.axis];
   heading = s.pose.trap!;
+  angle = s.pose.angle;
   station = inletCut(s.pose);
   fill();
   draw(true);
@@ -305,12 +336,15 @@ get("resolve").onclick = () => {
     const t = target(),
       a = input("heading").valueAsNumber;
     const limits = stock.read();
-    const next = useThreeCuts(
+    const next = useThreeFamily(
       s,
       t,
+      angle,
       a,
       (pin.value || undefined) as Part | undefined,
-      "span" in threeCutsAt(s, t, a, undefined, limits) ? station : undefined,
+      "span" in threeCutsAt(bendTrial(s, angle), t, a, undefined, limits)
+        ? station
+        : undefined,
       limits,
     );
     values = fields.map((f) => f.valueAsNumber);

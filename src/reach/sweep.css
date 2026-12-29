@@ -172,3 +172,34 @@
   background: #ffebdc;
   color: #9f4111;
 }
+.sweep .pairTabs {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+.sweep .pairTabs button {
+  flex: 1;
+  padding: 6px;
+}
+.sweep .pairTabs small {
+  display: block;
+  font-weight: 500;
+}
+.sweep .pairTabs button[aria-pressed="true"] {
+  background: #ecfaf6;
+  border-color: var(--a);
+  color: var(--a);
+}
+.sweep #grades,
+.sweep #otherMetrics {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sweep #otherLabel {
+  margin: 6px 0;
+  color: #68409c;
+  font-size: 13px;
+}
+.sweep #otherMetrics {
+  color: #623493;
+}
