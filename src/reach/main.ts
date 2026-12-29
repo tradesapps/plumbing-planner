@@ -26,7 +26,7 @@ import { solve, targetAt, targetFrom } from "./solve";
 import { atRoll, rollRanges } from "./rolls";
 import { segment, position, type Segment } from "./segment";
 import { land } from "./land";
-import { cutSheet } from "./cuts";
+import { cutSheet, cutPlan, describeSlope } from "./cuts";
 import { maps, available, type Sweep } from "./map";
 import { improve, atHeading, type Improved } from "./improve";
 import { refine, type Refined } from "./refine";
@@ -65,7 +65,7 @@ $("app").innerHTML = `
 <main>
  <section class="stage">
   <div id="viewport" aria-label="3D pipe assembly. Drag to orbit, scroll to zoom."></div>
-  <div class="float top"><div><div class="kicker">02 IN &nbsp;/&nbsp; ABS &nbsp;·&nbsp; HUB × HUB</div><h1 id="family"></h1></div>
+  <div class="float top"><div><div class="kicker">02 IN &nbsp;/&nbsp; ABS &nbsp;·&nbsp; HUB × HUB</div><h1 id="family"></h1><button id="showFall" hidden></button></div>
     <div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div>
   </div>
   <div class="float lower">
@@ -138,6 +138,12 @@ $("app").innerHTML = `
       <small id="optionNote" role="status"></small>
     </div>
   </div>
+  <details class="block" id="fall">
+    <summary id="fallTitle">Straight pipe grades</summary>
+    <p>Flow from inlet to outlet. Positive fall goes down. A negative value means the pipe rises.</p>
+    <div id="fallRows"></div>
+    <small>Full cuts, including socket insertion. Excludes the trap body and curves. Verify actual pitch and code separately.</small>
+  </details>
   <details class="block" id="cuts"><summary>Accepted cut list</summary>
    <small id="acceptedOnly">Preview excluded. Apply a fit to change this list.</small>
    <pre id="cutText"></pre><button id="downloadCuts">Download cut list</button>
@@ -166,7 +172,7 @@ $("app").innerHTML = `
    <button id="resolve">Solve connection <span>→</span></button>
    <div id="message" role="status"></div>
    <details><summary>Dimensions &amp; limits</summary><p id="dim"></p>
-   <p>Full insertion assumed. The gap measures spare length between hub faces. Schematic bodies. Geometry only. Grade, access, physical conflicts and code remain unchecked.</p>
+   <p>Full insertion assumed. The gap measures spare length between hub faces. Schematic bodies. Geometry only. Check access, physical conflicts and required grades separately.</p>
    <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener">Charlotte DC-DWV · April 7, 2026 ↗</a></details>
   </div>
  </aside>
@@ -223,6 +229,32 @@ try {
 const view = new View($("viewport"), setTarget);
 const asText = (x: number) => String(Number(x.toFixed(6)));
 const sweep = $<HTMLSelectElement>("sweep");
+on("showFall", () => {
+  const panel = $<HTMLDetailsElement>("fall");
+  panel.open = true;
+  panel.scrollIntoView({ block: "nearest" });
+});
+function displayGrades(p: Pose) {
+  const { rows } = cutPlan({ ...session, pose: p });
+  const flags = rows.filter((r) => r.slope !== "falling");
+  $("showFall").hidden = !flags.length;
+  $("showFall").textContent =
+    flags.map((r) => r.label + " " + r.slope).join(" · ") + " ↗";
+  $("fallTitle").textContent =
+    (preview ? "Preview" : "Accepted") + " · straight pipe grades";
+  $("fallRows").replaceChildren(
+    ...rows.map((r) => {
+      const row = document.createElement("div"),
+        label = document.createElement("strong"),
+        values = document.createElement("div");
+      row.className = r.slope;
+      label.textContent = r.label;
+      values.textContent = describeSlope(r);
+      row.append(label, values);
+      return row;
+    }),
+  );
+}
 function paint() {
   const p = preview?.pose ?? session.pose,
     l = session.locks,
@@ -239,6 +271,7 @@ function paint() {
   $("bookmark").title = savedEnd ? "Axis " + xyz(savedEnd.axis) : "";
   $("acceptedOnly").hidden = !comparing;
   $("cutText").textContent = cutSheet(session);
+  displayGrades(p);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;

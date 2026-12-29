@@ -214,3 +214,13 @@ The first bend center and inlet remain fixed. Let R be the distance from this ce
 **Compare from pin** reopens the accepted end under the current locks. Cancel that comparison and change Y from 4 to 5 under **Reach a point**. **Preview point → Apply fit** keeps the first roll exactly 120°. The second roll changes from 56.615° to 59.903° and the connector cut from 4.661″ to 6.021″. **Save** and reload to continue.
 
 Run `npm run --silent reach -- examples/pin-fit.json`. Add a `pin` part identifier to a selected comparison, heading rank or applied point, segment or roll. Only adjustable parts present in that fit are eligible. An invalid request fails before the new session is returned.
+
+## Straight-pipe fall and grade
+
+Try the [improved rolled fit](#choosing-an-exact-heading). Click **Trap link level · Outlet pipe rising** in the viewport to see the proposed straight pieces. The 3.4127″ trap link is horizontal in this rigid trap model. The connector falls 2.5066″ over 11.9727″ horizontal run. The outlet **rises 0.3280″** over 2.6425″ horizontal run. The second piece drops farther than the last piece rises, so looking only at the combined change in height hides the reversal. This is a geometric demonstration with no drainage sign-off.
+
+![Grade of each straight piece during a rolled preview](reach/grades.png)
+
+For a unit flow direction u and nominal cut length C, fall = −C u_z and run = C hypot(u_x,u_y). A positive grade means downward travel, measured as 12 × fall / run in inches per horizontal foot. A vertical pipe has no finite grade and stores null. Components below 10⁻¹² in magnitude are treated as zero. Each straight includes insertion into the adjoining hub or hubs. The calculation excludes fitting curves and the internal water seal.
+
+**Accepted cut list** and its text download stay on the accepted pose during preview. **Apply fit** updates them. Run `npm run --silent reach -- examples/cuts.json` to get the directions, fall, run and grade without display rounding.

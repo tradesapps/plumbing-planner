@@ -2,6 +2,7 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
+- **Straight pipe grades** [flags rising and level pieces in each preview](docs/reach.md#straight-pipe-fall-and-grade).
 - **Apply fit and pin a part** [adopts a suggestion and holds the piece you choose](docs/reach.md#pinning-part-of-a-suggestion).
 - **Reach a point → Explore first roll** [finds the roll ranges that reach one fixed point](docs/reach.md#first-roll-ranges-for-one-point).
 - **Reach along a line → Find stretches** [shows where the outlet can land and how a pin changes its range](docs/reach.md#reaching-a-line-after-the-first-elbow).

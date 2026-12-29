@@ -1,0 +1,30 @@
+import { it, expect } from "vitest";
+import { cutPlan, cutSheet } from "../src/reach/cuts";
+import { apply, fresh, read } from "../src/reach/session";
+import ex from "../examples/cuts.json";
+it("reports vertical, level, up and down from socket stop to stop", () => {
+  const p = apply(fresh(), { type: "place", change: { lead: 1, tail: 2 } });
+  const [inlet, middle, tail] = cutPlan(p).rows;
+  expect(inlet.grade).toBeNull();
+  expect(inlet.fall).toBe(1.75);
+  expect(tail.grade).toBeNull();
+  expect(tail.fall).toBeCloseTo(2.75, 12);
+  expect(middle.run).toBeCloseTo(4.5 / Math.sqrt(2), 12);
+  expect(middle.grade).toBeCloseTo(12, 12);
+  const trap = apply(p, { type: "place", change: { trap: 0, roll: 180 } });
+  const rows = cutPlan(trap).rows;
+  expect(rows[0].run).toBe(2.5);
+  expect(rows[0].slope).toBe("level");
+  expect(rows[1].grade).toBeCloseTo(-12, 12);
+  expect(rows[1].slope).toBe("rising");
+  expect(rows[2].grade).toBe(0);
+});
+it("keeps a rising outlet explicit even when the connector drops farther", () => {
+  const s = read(JSON.stringify(ex.start));
+  const [link, middle, out] = cutPlan(s).rows;
+  expect(link.grade).toBe(0);
+  expect(middle.fall + out.fall).toBeGreaterThan(0);
+  expect(out.slope).toBe("rising");
+  expect(out.fall).toBeCloseTo(-0.12317351595567788 * 2.6627280829238043, 10);
+  expect(cutSheet(s)).toContain("rising");
+});

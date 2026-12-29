@@ -838,3 +838,32 @@ select {
   width: 100%;
   margin: 6px 0;
 }
+#showFall {
+  color: #923f08;
+  background: #fff2df;
+  border: 1px solid #efcda9;
+  margin-top: 5px;
+  padding: 4px 7px;
+  font-size: 12px;
+  max-width: min(345px, 74vw);
+}
+#fallRows > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0;
+  white-space: pre-line;
+  background: #f3f7f9;
+  border-radius: 5px;
+}
+#fallRows .rising,
+#fallRows .level {
+  color: #873b09;
+  background: #fff2df;
+}
+#fallRows > div > div {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
