@@ -1,3 +1,4 @@
+import { exitMarks, useExitMarks } from "../src/reach/exit-marks";
 import { exitFamilies, useExitFamily } from "../src/reach/exit-families";
 import { fixedExit, useFixedExit } from "../src/reach/fixed-exit";
 import { inletCuts, withInlet, useInletCut } from "../src/reach/inlet-cuts";
@@ -722,6 +723,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "exitMarks" ||
         cmd.type === "exitFamilies" ||
         cmd.type === "fixedExit" ||
         cmd.type === "compare" ||
@@ -734,6 +736,19 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "exitMarks") {
+        const { path, maxInlet, maxConnector, tolerance } = cmd;
+        const limits = { maxInlet, maxConnector, tolerance };
+        if (cmd.apply !== true) {
+          if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+            throw Error(
+              "Opt into the tape result before pinning or continuing.",
+            );
+          return exitMarks(state, target, path, limits);
+        }
+        state = useExitMarks(state, target, path, limits, cmd.pin);
+        continue;
+      }
       if (cmd.type === "fixedExit" || cmd.type === "exitFamilies") {
         const both = cmd.type === "exitFamilies";
         if (cmd.rank === undefined) {

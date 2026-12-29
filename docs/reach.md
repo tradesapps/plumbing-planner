@@ -1124,3 +1124,11 @@ Try [Compare elbow pairs](/?demo=swap) or `npm run reach -- examples/exit-famili
 Spare compares the saved pieces with the proposed cuts before kerf. A negative number means that piece is too short. The outlet direction falls 5.048 in/ft. The rigid trap link remains level. No outlet pipe has been added. This checks geometry only. Pinning the first elbow holds its family. In the CLI, use `"rank": 2, "pin": "first"` to choose path 2. To compare your own target, select **Match outgoing direction** and **Compare 22.5° and 45° pairs**.
 
 ![A 45° path and a 22.5° path arriving at the same face](reach/exit-families.png)
+
+## Choose both tape marks together
+
+Run `npm run reach -- examples/exit-marks.json`. The exact inlet and connector lengths for path 1 are 2.527″ and 4.276″. Rounding each to the nearest sixteenth picks 2.5″ and 4.25″ and misses the point by 0.051982″. The closest pair for the same joint angles is **2.5625″ and 4.25″**. It moves the outlet by (+0.011479, −0.006533, +0.007505)″, a miss of 0.015191″. The axis is unchanged. The example tolerance of 1/32″ is illustrative.
+
+For every connector mark, project the remaining 3D error onto the unit inlet-link direction. Squared miss is a convex quadratic in the inlet cut, so testing the two bracketing marks suffices. At a stock limit clip to the nearest allowed endpoint. This covers all 576 × 193 pairs here by replaying 255 candidates. The optimum applies only to the selected exact path's rotations and this grid. A held length remains unchanged even between marks.
+
+The command uses the path number from `exitFamilies`. Optional `maxInlet` and `maxConnector` are usable lengths in inches including insertions. The vector is trial minus requested. A tolerance is optional for measurement. To accept this approximate point explicitly, provide a covering `tolerance` and `"apply": true`. With `"pin": "pipe"` this also pins the measured connector. This is a nominal check without saw, kerf or dry-joint errors.
