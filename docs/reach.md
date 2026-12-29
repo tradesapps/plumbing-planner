@@ -418,3 +418,13 @@ Set **Elbow marks** to 1°. Rounding both angles individually gives −19° and 
 Each pair is ranked by whichever miss takes up the bigger fraction of its limit. Lower is better. The list shows up to six, counting ±180° once. A pinned first roll stays at its actual angle. A blank result for 5° marks leaves finer angles available.
 
 Run `npm run reach -- examples/marks.json` and add `"rank": 2` to the final command to replay the second choice. The rank in each output row identifies its conditional second-roll interval for `pairMap`. The input rank for `marks` selects from the sorted pair list.
+
+## Checking simultaneous setting error
+
+Use the [whole-degree example](#choosing-both-angle-marks), and try −19° and 30°. Before applying, expand **Setting error on both elbows**. Each ± value is the most that joint may drift from its trial mark, in either direction. The trap and cuts stay fixed. A pinned or installed prefix has zero adjustment.
+
+![Checking simultaneous errors on the two dry elbows](reach/setting.png)
+
+At ±0.1° on each, the modeled end stays within 0.050402″ and 0.516142° of the remembered target. Increase the second to ±1° to see a pair that misses. The controls leave the trial intact. Reproduce with `npm run reach -- examples/setting.json`. In the last command, `first` and `second` are half-widths in degrees.
+
+The check bounds the distance of both the outlet point and the unit direction vector from their targets. For fixed roll on either elbow, changing the other traces a circle. Linear interpolation across a half-width h in radians has error at most R h² / 2 for a radius bounded by R. Interpolate in both variables and add the two errors to the largest corner miss. Split ambiguous boxes. A failing pair is replayable. Any boxes left at the budget or numerical cutoff keep the result unresolved. The check covers geometric setting error only, with nominal part dimensions.

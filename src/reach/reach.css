@@ -1223,3 +1223,27 @@ select {
 #tryMarks[hidden] {
   display: none;
 }
+#jointError {
+  border: 1px solid #cbdceb;
+  background: white;
+  padding: 9px 10px;
+  margin: 8px 0;
+  border-radius: 7px;
+}
+#jointError summary {
+  font-size: 13px;
+  color: #23466d;
+  cursor: pointer;
+}
+#jointError .row[hidden] {
+  display: none;
+}
+#errorFacts {
+  font-size: 13px;
+  font-weight: 600;
+  color: #97500e;
+  margin: 9px 0;
+}
+#errorFacts[data-state="covered"] {
+  color: #006e61;
+}

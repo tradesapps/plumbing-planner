@@ -1,3 +1,4 @@
+import { drawError } from "./setting-panel";
 import {
   build,
   frame,
@@ -472,6 +473,7 @@ function aimPreview() {
   button("aimStart").setAttribute("aria-pressed", String(aiming));
   $("aimTrial").hidden = !aiming;
   if (!aiming) return;
+  $("jointError").hidden = true;
   $("pairPanel").hidden = !jointMap;
   $("singleJoint").setAttribute("aria-pressed", String(!jointMap));
   $("bothJoints").setAttribute("aria-pressed", String(jointMap));
@@ -535,6 +537,13 @@ function aimPreview() {
       "°. " +
       (trialAngle === undefined ? "Closest point in this interval. " : "") +
       "Solid parts remain accepted.";
+    if (jointMap)
+      drawError(
+        { ...session, pose: result.pose },
+        recall(session),
+        report.position,
+        report.direction,
+      );
     return result.pose;
   } catch (e) {
     $("aimNote").textContent = (e as Error).message;
@@ -555,8 +564,13 @@ function setTrial(angle?: number) {
 aimChoice.onchange = () => setTrial();
 on("aimWhole", () => setTrial(wholeAngle));
 on("aimBest", () => setTrial());
+$("jointError").ontoggle = paint;
 $("rollRoom").ontoggle = paint;
 $("rollRoom").oninput = (e) => {
+  if ($("jointError").contains(e.target as Node)) {
+    paint();
+    return;
+  }
   if (e.target === aimChoice || $("pairPanel").contains(e.target as Node))
     return;
   if (e.target === input("aimAngle") || e.target === input("aimSlider")) {

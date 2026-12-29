@@ -21,6 +21,12 @@ export const rollPanel = `
      <div class="row presets"><button id="aimWhole">Whole degree</button><button id="aimBest">Closest point</button></div>
     </div>
     <div id="aimNote" role="status"></div>
+    <details id="jointError" hidden><summary>Setting error on both elbows</summary>
+     <div class="row"><label for="firstError">First ± (°)</label><input type="number" min="0" max="180" step="any" id="firstError" value="0.1"></div>
+     <div class="row"><label for="secondError">Second ± (°)</label><input type="number" min="0" max="180" step="any" id="secondError" value="0.1"></div>
+     <div id="errorFacts" role="status"></div>
+     <small>Independent errors around the trial. Held rolls stay fixed. Geometry only.</small>
+    </details>
     <button id="aimApply">Apply this angle</button>
   </div>
  </div>

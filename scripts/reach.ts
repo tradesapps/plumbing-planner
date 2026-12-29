@@ -1,3 +1,4 @@
+import { setting } from "../src/reach/setting";
 import { markedPairs } from "../src/reach/marks";
 // Pure command replay on an isolated session. No storage or UI dependency.
 import { readFileSync } from "node:fs";
@@ -138,7 +139,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "marks" ||
+      (cmd.type === "setting" ||
+        cmd.type === "marks" ||
         cmd.type === "boundRolls" ||
         cmd.type === "pairMap" ||
         cmd.type === "aim" ||
@@ -160,6 +162,19 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "setting") {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Use setting as the last command.");
+        return setting(
+          state,
+          target,
+          cmd.position,
+          cmd.direction,
+          cmd.first,
+          cmd.second,
+          cmd.budget,
+        );
+      }
       if (cmd.type === "marks") {
         const result = markedPairs(
           state,
