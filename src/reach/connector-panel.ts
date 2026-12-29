@@ -1,3 +1,4 @@
+import { connectDrift, driftPanel } from "./drift-panel";
 import { markPanel, connectMarkPanel } from "./mark-panel";
 import { firstPanel, connectFirstPanel } from "./first-panel";
 import { commonPanel, connectCommonPanel } from "./common-panel";
@@ -57,6 +58,7 @@ export const connectorPanel = `<details id="labConnector">
    ${turnPanel}
    <div id="linkRange"></div>
    <div id="linkCheck"></div>
+   ${driftPanel}
    <button id="linkFirstPin" hidden>Apply &amp; pin first elbow only</button>
    <div class="row presets"><button id="linkKeep"></button><button id="linkPin">Apply &amp; pin connector</button></div>
   </div>
@@ -233,7 +235,12 @@ export function connectConnector(
       JSON.stringify(plan.request) === JSON.stringify(readRequest())
     );
   }
+  const drift = connectDrift(() => {
+    inspect(false);
+    paint();
+  });
   function inspect(reset: boolean, keepTurns = false) {
+    drift.reset(current());
     el("firstMessage").textContent = el("marksMessage").textContent = "";
     if (!keepTurns) {
       clearTurns();
@@ -328,6 +335,8 @@ export function connectConnector(
           max("degrees") +
           "°";
       }
+      const yaw = drift.check(current(), choice.pose, plan.request, item.mode);
+      if (yaw) el("linkCheck").textContent += "\n" + yaw;
       trial = choice.pose;
     } catch (error) {
       notice.textContent = (error as Error).message;
@@ -474,6 +483,12 @@ export function connectConnector(
     if (!plan || blocked || !panel.open || !trial) return;
     try {
       if (!same()) throw Error("Compare again after changing inputs.");
+      drift.check(
+        current(),
+        trial,
+        plan.request,
+        options[select.selectedIndex].mode,
+      );
       const next = applyConnectorPick(
         current(),
         plan.request,

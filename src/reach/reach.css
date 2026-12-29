@@ -1980,3 +1980,30 @@ select {
 #marksMessage:not(:empty) {
   margin-top: 6px;
 }
+#yawPanel {
+  margin: 8px 0;
+  padding: 9px;
+  border: 1px solid #cae0df;
+  border-radius: 6px;
+  background: white;
+}
+#yawPanel label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+#yawPanel input[type="checkbox"] {
+  width: auto;
+}
+#yawStatus {
+  font-variant-numeric: tabular-nums;
+  white-space: pre-line;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#yawStatus[data-state="fail"] {
+  color: #993906;
+}
+#yawStatus[data-state="covered"] {
+  color: #006d68;
+}

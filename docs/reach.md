@@ -999,3 +999,11 @@ Run `npm run reach -- examples/assembly-check.json`. This checks the accepted as
 At the 4¼″ cut the two roll errors (±0.4° and ±0.5°) and saw error (±1/32″) fit within a 1/16″ point allowance with the trap held. Add ±0.05° at the trap and the short cut at −0.05°, 23.056°, −75.5° misses by 0.07255″. Set `trapError` to 0.005° to try a tighter placement. A measured connector uses `mode: "existing"` and has no new saw error. A pin or installation removes uncertainty at that joint and upstream.
 
 For each pair of actual elbow rolls, the point and axis rotate on horizontal circles. Check the ends of the trap arc and the headings directly opposite each target projection if inside. Point and direction need not peak at the same heading. The two-roll interpolation bound holds at every heading because rotation preserves norms. Saw variation is linear in the endpoint coordinates, so its extremes suffice. A failed sample records an actual pose. Unresolved bounds leave the result open.
+
+## Before pinning the first elbow
+
+In [the connector demo](/?demo=connector), start at **±0.4°** and scroll to **Check trap rotation too** below the second-roll controls. The standard search keeps the trap heading fixed. This extra check includes a whole-trap angular allowance on the selected trial. Try 0.05° and inspect the reported outlet miss. Change to 0.005° to see the passing bounds for the same cut and rolls.
+
+![A small trap rotation causes a miss and blocks the apply buttons](reach/trap-check.png)
+
+While enabled, a miss or an unresolved check disables applying and pinning, including the demo shortcut. Change the trial or switch off the check to return explicitly to the fixed-heading assumption. Preview changes are checked again. A pin at or after the trap keeps its heading fixed. This allowance is a trial input and is not stored with the job.
