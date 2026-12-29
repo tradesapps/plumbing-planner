@@ -62,6 +62,15 @@ export function sharedMark(
         : "No common cut and roll on this grid.",
     };
   const { turn, cut, room } = choice;
+  return { ...base, plan: commonPlan(s, ends, turn, cut, room), failure: null };
+}
+export function commonPlan(
+  s: Session,
+  ends: FinishRequest[],
+  turn: number,
+  cut: number,
+  room: number,
+) {
   const place = { type: "place" as const, change: { turn } },
     pin = {
       type: "lock" as const,
@@ -79,9 +88,5 @@ export function sharedMark(
       replay: { start: s, commands: [place, pin, ...out.replay.commands] },
     };
   });
-  return {
-    ...base,
-    plan: { turn, room, locked, same: cut, plans },
-    failure: null,
-  };
+  return { turn, room, locked, same: cut, plans };
 }

@@ -1,3 +1,4 @@
+import {commonWindow} from "../src/reach/common-window"
 import {sharedMark} from "../src/reach/shared-mark"
 import {sharedBend} from "../src/reach/shared-bend"
 import {pinWindow} from "../src/reach/pin-window"
@@ -114,6 +115,10 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if(cmd.type==="commonWindow"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use commonWindow as the final command.")
+      return commonWindow(state,cmd.ends,cmd.prefer)
+    }
     if(cmd.type==="sharedMark"){
       if(cmd!==doc.commands.at(-1))throw Error("Use sharedMark as the final command.")
       return sharedMark(state,cmd.ends,cmd.denominator,cmd.cut)

@@ -1839,3 +1839,15 @@ Open `/?demo=options&case=mark` and toggle **Bend only** and **Same pipe**. Each
 **Pin bend only** leaves the last socket empty. Both previews now use your chosen mark at the same bend setting, and switching destinations leaves the saved job alone. Accept a finish to add the actual pipe. The two goals allow a 0.065″ miss, so it is possible for one assembly to serve either one. A finer screen grid alone does not increase field accuracy.
 
 ![The shared pipe range and two worst misses](reach/shared-mark.png)
+
+### When a tape grid misses
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/common-window.json`. The `commonWindow` query considers continuous outlet stock. The two goals are alternatives for one installed connector, one shared bend and one shared final cut. Read these three outputs separately.
+
+- `turns` covers 60.043431° through 60.156947°. Each setting allows some shared cut, which can vary with the roll.
+- `plan.span` gives the cut range at the chosen roll. Near 60.100189° the range is 7.026805″ through 7.027183″. Supply a `prefer` angle inside the band to inspect another slice.
+- `plan.fixed` gives the much smaller band for that specific midpoint cut, about 60.093975° through 60.106402°. The two replays yield identical assemblies.
+
+For these inputs there is no shared 1/128″ mark on the full dial. Move the two reference cuts from 7.017″ and 7.037″ to 7.020″ and 7.040″ and the center still misses every mark, but a 7 1/32″ cut works at 60.059051°. The examples test the solver’s resolution. They do not imply that the field measurements support those digits.
+
+Inside the roll overlap for individual ends, each end permits a closed interval of lengths. A change in their intersection requires a common boundary or contact with stock. Each limiting error corner gives a quadratic in cut length. The solver eliminates length between pairs of quadratics using a local tangent half-angle variable, checks stock crossings, then tests roots and intervening intervals against the fixed-bend calculation. It also tests angular-error extrema. This is floating-point event isolation with replay. Extremely close contacts remain subject to numerical tolerances.
