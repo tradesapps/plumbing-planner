@@ -1377,3 +1377,13 @@ Open `/?demo=cone&case=marks` or run `npm run reach -- examples/two-marks.json`.
 The optimal turn from the continuous calculation also minimizes miss for every mark pair. At that turn, the closest point on each outlet line gives its preferred cut. Intersect the line with the tip allowance, count the integer sixteenths inside it and check the endpoints by forward placement. A pinned piece off the tape grid stays in place. A zero count does not rule out a continuous fit.
 
 ![Two choices at nominal tape marks](reach/two-marks.png)
+
+## Check both saw cuts and the last roll together
+
+In `/?demo=cone&case=marks`, click **Best pair** and then **Require full error range**. Enter independent symmetric limits for the two cuts (inches) and the last turn (degrees). Run `npm run reach -- examples/two-error.json` to inspect the same setting numerically.
+
+At the illustrative ±0.01″ on each cut and ±0.25° on the roll, the 4 9/16″ and 5 3/4″ pair has a worst positional miss of 0.031321″. The other pair reaches 0.031489″. Both are below 0.0345″ in this model. The tape chooser lists nominal fits. The extra check applies to the specific setting in the preview. Increasing the roll error to 1° blocks acceptance and proposal download at the first pair. A guarded proposal carries its error limits into CLI replay and file preview. The accepted assembly stores nominal dimensions. A later calculation with a pinned part treats its geometry as fixed.
+
+For a fixed turn, squared distance is convex in the two lengths. Its maximum over the cut rectangle is attained at a corner. At each of four corners it suffices to inspect the roll endpoints and the interior minimum of the axis projection onto the target displacement. The worst direction and shallowest fall may occur at other turns, so each gets its own check. Stock must contain the entire length range. These are geometric bounds for the entered errors. They do not account for fitting variation, partial insertion or movement of the fixed prefix.
+
+![Worst misses across both cuts and the roll](reach/two-errors.png)

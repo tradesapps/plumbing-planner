@@ -1,3 +1,5 @@
+import { twoErrorPanel } from "./two-error-panel";
+import type { Errors } from "./two-error";
 import { markPanel } from "./two-mark-panel";
 import markDemo from "../../examples/two-marks.json";
 import twoDemo from "../../examples/two-cuts.json";
@@ -61,6 +63,7 @@ let s =
 const axes = ["ax", "ay", "az"];
 let constrained = job || two,
   coupled = two;
+let savedErrors: Errors | undefined;
 const values: Record<string, number> = {
   minConnector: 1.5,
   maxConnector: 13.5,
@@ -117,6 +120,7 @@ try {
       s = copy;
       selected = saved.selected === true;
       coupled = saved.coupled === true;
+      savedErrors = saved.errors;
       if (typeof saved.constrained === "boolean")
         constrained = saved.constrained;
       if (Number.isFinite(saved.fields.fall)) values.fall = saved.fields.fall;
@@ -163,7 +167,7 @@ get("app").innerHTML =
 <p id="importNote" role="status"></p>
 <div id="oldCuts" hidden></div><div id="direction"></div>
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
-<div id="status" role="status"></div><div id="shortfall" hidden></div><details id="twoMarks" hidden></details><div id="conePicker" hidden></div><div id="changeReport"></div>
+<div id="status" role="status"></div><div id="shortfall" hidden></div><details id="twoMarks" hidden></details><div id="conePicker" hidden></div><div id="twoGuard" hidden></div><div id="changeReport"></div>
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
 <p id="holds"></p><div class="actions"><button id="proposal">Download proposal</button><button id="export">Export accepted JSON</button></div>
 <small>The proposal replays this preview and pin choice from the accepted job. Downloading changes nothing.</small><p id="receipt" role="status"></p>
@@ -201,6 +205,8 @@ const read = () => ({
 const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
 const picker = conePicker(get("conePicker"), draw);
+const guard = twoErrorPanel(get("twoGuard"), draw);
+guard.load(savedErrors);
 const marks = markPanel(get("twoMarks"), (pose) => {
   picker.showAccepted({ ...s, pose });
   draw();
@@ -222,6 +228,7 @@ function draw() {
   const pair = field("coupled").checked;
   get("coupleOption").hidden = linkHeld;
   get("linkLimits").hidden = !pair;
+  guard.clear(pair);
   get("oldCuts").hidden = true;
   get("twoMarks").hidden = true;
   get("bench").textContent = pair ? "Two cuts" : "Last bend";
@@ -363,11 +370,18 @@ function draw() {
                 ? "Position and direction within limits"
                 : "Within allowance · check direction";
     if (ok) {
+      const tested = joint ? guard.check(s, p, joint, fit.pose) : undefined;
+      if (tested && !tested.covered) {
+        field("apply").disabled = true;
+        get("status").textContent = "Nominal fit only · check error range";
+        return;
+      }
       preview = {
         ...(joint
           ? {
               type: "placeTwo" as const,
               ...joint,
+              errors: tested?.errors,
               connector: build(fit.pose).cut,
             }
           : { type: "placeOutlet" as const }),
@@ -422,6 +436,7 @@ get("apply").onclick = () => {
       constrained: field("constrained").checked,
       coupled: field("coupled").checked,
       selected: picker.custom,
+      errors: preview?.type === "placeTwo" ? preview.errors : undefined,
     }),
   );
   s = next;
@@ -471,7 +486,7 @@ if (job)
 for (const id of ["cone", "top", "front"])
   get(id).onclick = () => view.preset(id);
 document.querySelectorAll("input").forEach((x) => {
-  if (!x.closest("#conePicker") && x.type !== "file")
+  if (!x.closest("#conePicker, #twoGuard") && x.type !== "file")
     x.oninput = () => {
       if (x.id !== "ghost") resetChoice();
       draw();
@@ -495,6 +510,7 @@ fileInput.onchange = async () => {
     if (stale()) return draw();
     const { cmd, next } = result;
     field("coupled").checked = cmd.type === "placeTwo";
+    guard.load(cmd.type === "placeTwo" ? cmd.errors : undefined);
     if (cmd.type === "placeTwo") {
       field("minConnector").value = String(cmd.minConnector);
       field("maxConnector").value = String(cmd.maxConnector);

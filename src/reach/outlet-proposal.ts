@@ -1,3 +1,4 @@
+import { twoError, type Errors } from "./two-error";
 import { twoSlice } from "./two-windows";
 import { fixedBy } from "./model";
 import { adopt, type Session } from "./session";
@@ -11,6 +12,7 @@ export type PlaceOutlet = ConeQuery & {
     | { type: "placeOutlet"; pin?: "last" | "tail" }
     | {
         type: "placeTwo";
+        errors?: Errors;
         minConnector: number;
         maxConnector: number;
         connector: number;
@@ -39,7 +41,7 @@ export function placeOutlet(s: Session, cmd: PlaceOutlet) {
         !keys.has(k) &&
         !(
           cmd.type === "placeTwo" &&
-          ["connector", "minConnector", "maxConnector"].includes(k)
+          ["connector", "minConnector", "maxConnector", "errors"].includes(k)
         ),
     ) ||
     !Number.isFinite(cmd.cut) ||
@@ -68,6 +70,11 @@ export function placeOutlet(s: Session, cmd: PlaceOutlet) {
       Math.abs(fit.outlet - cmd.cut) > 1e-10
     )
       throw Error("Cuts disagree with the verified placement.");
+    if (cmd.errors !== undefined) {
+      const guard = twoError(s, cmd.point, cmd, fit.pose, cmd.errors);
+      if (!guard.covered)
+        throw Error("Selected errors exceed " + guard.reason + ".");
+    }
     return adopt(s, fit.pose, cmd.pin);
   }
   const { fit } = coneCuts(s, cmd.point, cmd, cmd.turn, cmd.cut);
