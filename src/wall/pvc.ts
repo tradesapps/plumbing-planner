@@ -1,3 +1,4 @@
+import { bodies, type Fitting } from "./bodies";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { at, type Result, type Id, type Pipe } from "./model";
@@ -33,18 +34,10 @@ const plastic = (color: number, roughness = 0.35) =>
   new T.MeshStandardMaterial({ color, roughness });
 const basis = (x: V, y: V) =>
   new T.Matrix4().makeBasis(x, y, new V().crossVectors(x, y));
-export const fittingLabels = {
-  K: "Inlet elbow",
-  T: "Reducing tee",
-  H: "Wall elbow",
-  S: "Long sweep",
-  J: "Reducing wye",
-};
-export type Fitting = keyof typeof fittingLabels;
+export { fittingLabels, type Fitting } from "./bodies";
 export type Part = Id | Fitting;
 export function plumbing(m: Result) {
-  const root = new T.Group(),
-    { pipe: p, centers: c } = m;
+  const root = new T.Group();
   function install(
     id: Part,
     g: T.BufferGeometry,
@@ -157,52 +150,17 @@ export function plumbing(m: Result) {
       decal.castShadow = false;
     }
   }
-  function socket(id: Fitting, q: Pipe, atStart: boolean) {
-    const u = q.axis.clone().multiplyScalar(atStart ? 1 : -1);
-    const stop = atStart ? q.a : q.z,
-      depth = atStart ? q.entry : q.exit,
-      r = q.od / 2;
-    sleeve(id, stop, u, r + 0.18, -0.08, depth, white);
-    sleeve(id, stop, u, r + 0.205, depth - 0.16, depth - 0.045, white);
-    sleeve(id, stop, u, r + 0.19, -0.07, 0.045, white);
-    sleeve(id, stop, u, r + 0.013, depth, depth + 0.047, joint);
-  }
-  function turn(id: Fitting, C: V, i: V, o: V, R: number, r: number) {
-    const center = at(at(C, i, -R), o, R);
-    install(
-      id,
-      new T.TorusGeometry(R, r, 48, 54, Math.PI / 2),
-      plastic(white),
-      center,
-      basis(o.clone().negate(), i),
-    );
-  }
-  function bend(id: "K" | "H" | "S", a: Pipe, b: Pipe) {
-    turn(id, c[id], a.axis, b.axis, c[id].distanceTo(a.z), a.od / 2 + 0.055);
-    socket(id, a, false);
-    socket(id, b, true);
-  }
   m.parts.forEach(tube);
-  bend("K", p.stub, p.arm);
-  bend("H", p.wall, p.drop);
-  bend("S", p.drop, p.branch);
-  barrel("T", p.arm.z, p.wall.a, p.arm.od / 2 + 0.07, white);
-  barrel("T", c.T, p.vent.a, p.vent.od / 2 + 0.075, white);
-  turn(
-    "T",
-    c.T,
-    p.vent.axis.clone().negate(),
-    p.wall.axis,
-    1.92,
-    p.vent.od / 2 + 0.07,
-  );
-  socket("T", p.arm, false);
-  socket("T", p.wall, true);
-  socket("T", p.vent, true);
-  barrel("J", p.lead.z, p.tail.a, p.lead.od / 2 + 0.06, white);
-  barrel("J", p.branch.z, c.J, p.branch.od / 2 + 0.07, white);
-  socket("J", p.branch, false);
-  socket("J", p.lead, false);
-  socket("J", p.tail, true);
+  for (const b of bodies(m)) {
+    if (b.type === "bend")
+      install(
+        b.id,
+        new T.TorusGeometry(b.R, b.radius, 48, 54, Math.PI / 2),
+        plastic(white),
+        b.center,
+        basis(b.x, b.y),
+      );
+    else barrel(b.id, b.a, b.z, b.radius, b.finish === "white" ? white : joint);
+  }
   return root;
 }

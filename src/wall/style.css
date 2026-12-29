@@ -748,3 +748,79 @@ footer {
 .settings {
   margin-top: 18px;
 }
+#sectionButton {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 10px 14px;
+}
+#sectionButton span {
+  color: var(--mint);
+  border-left: 1px solid #ffffff4d;
+  padding-left: 12px;
+  margin-left: 4px;
+}
+#sectionButton svg {
+  color: var(--mint);
+}
+#slice {
+  background: #162935;
+  color: white;
+  padding: 0;
+  border: 1px solid #5a737f;
+  border-radius: 16px;
+  max-width: min(94vw, 470px);
+  box-shadow: 0 24px 80px #08152080;
+}
+#slice::backdrop {
+  background: #08192599;
+  backdrop-filter: blur(3px);
+}
+#slice form {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+#slice button:hover {
+  background: #ffffff20;
+}
+.slice {
+  text-align: center;
+  padding: 22px 24px;
+}
+.slice h2 {
+  font-size: 17px;
+  justify-content: center;
+  padding-inline: 16px;
+}
+.slice svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 12px;
+}
+.slice p {
+  color: #e3ecf3;
+  margin: 6px auto 10px;
+  max-width: 345px;
+}
+.slice small {
+  color: #afc3d2;
+}
+.slice strong {
+  font-size: 17px;
+}
+@media (max-width: 780px) {
+  #sectionButton {
+    bottom: 58px;
+    padding: 7px 10px;
+  }
+  .slice {
+    padding: 18px 9px;
+  }
+  .slice h2 {
+    font-size: 15px;
+  }
+}

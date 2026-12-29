@@ -98,3 +98,71 @@ describe("wall fixture to joist crossing", () => {
     ).toHaveLength(1);
   });
 });
+
+import { bodies, support } from "../src/wall/bodies";
+import { slice } from "../src/wall/section";
+import { flowPath } from "../src/wall/flow";
+describe("viewer geometry", () => {
+  it("reproduces rim distances from the axial section at both board faces", () => {
+    for (const trial of ["original", "layout", "shallow"] as const)
+      for (const m of options(trial))
+        for (const joist of [false, true]) {
+          const s = slice(m, joist);
+          const shift = Math.max(
+            Math.abs(s.pos(s.top)),
+            Math.abs(s.pos(s.bottom)),
+          );
+          expect(s.hole - s.radius - shift).toBeCloseTo(s.item.radialGap, 10);
+          expect(2 * (shift + s.outer)).toBeCloseTo(s.item.required, 10);
+        }
+  });
+  it("bounds each sweep over the full quadrant including the rim", () => {
+    const m = evaluate(initial);
+    for (const b of bodies(m))
+      if (b.type === "bend") {
+        const normal = new V().crossVectors(b.x, b.y);
+        for (const n of [
+          new V(1, 0, 0),
+          new V(0, -1, 0),
+          new V(-1, 0.4, 0.7).normalize(),
+          new V(0, 0, 1),
+        ]) {
+          const bound = support(b, n);
+          let value = -Infinity;
+          for (let i = 0; i <= 400; i++) {
+            const theta = (i * Math.PI) / 800;
+            const radial = b.x
+              .clone()
+              .multiplyScalar(Math.cos(theta))
+              .addScaledVector(b.y, Math.sin(theta));
+            const axis = b.center.clone().addScaledVector(radial, b.R);
+            const phi = Math.atan2(normal.dot(n), radial.dot(n));
+            const point = axis
+              .addScaledVector(radial, b.radius * Math.cos(phi))
+              .addScaledVector(normal, b.radius * Math.sin(phi));
+            value = Math.max(value, point.dot(n));
+          }
+          expect(value).toBeLessThanOrEqual(bound + 1e-9);
+          expect(bound - value).toBeLessThan(0.00002);
+        }
+      }
+  });
+  it("exposes the near miss at the right stud and replayable fixture-to-main flow", () => {
+    const m = evaluate({
+      ...initial,
+      trial: "layout",
+      station: 26,
+      grade: 0.5,
+    });
+    expect(m.profile.fitting).toBe("H");
+    expect(m.profile.wood).toBe("stud-29");
+    expect(m.profile.gap).toBeCloseTo(0.01211135, 7);
+    const path = flowPath(m);
+    expect(path.getPoint(0).distanceTo(m.pipe.stub.a)).toBeLessThan(1e-9);
+    expect(path.getPoint(1).distanceTo(m.pipe.tail.z)).toBeLessThan(1e-9);
+    for (let i = 1; i <= 150; i++)
+      expect(path.getPoint(i / 150).y).toBeLessThan(
+        path.getPoint((i - 1) / 150).y,
+      );
+  });
+});

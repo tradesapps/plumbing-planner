@@ -1,3 +1,4 @@
+import { section } from "./section";
 import { viewport, views, type View, type Layer } from "./scene";
 import {
   initial,
@@ -50,6 +51,8 @@ $("app").innerHTML = `
    <button class="glass" id="trace" aria-pressed="false" title="Show schematic flow on the selected geometry">${svg("flow")}Flow</button>
   </div>
   <div class="zoom glass">${icon("plus", "Zoom in")}${icon("minus", "Zoom out")}${icon("focus", "Recenter view")}</div>
+  <button id="sectionButton" class="glass" hidden></button>
+  <dialog id="slice"><form method="dialog"><button aria-label="Close section">${svg("close")}</button></form><div id="axial"></div></dialog>
   <div id="selected" class="glass" hidden></div>
   <nav class="glass" id="views" aria-label="Camera">${buttons(views, "view")}</nav>
  </section>
@@ -78,7 +81,29 @@ const viewNav = () =>
     .forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.view === camera)),
     );
+const slice = $("slice") as HTMLDialogElement;
+$("sectionButton").onclick = () => {
+  $("axial").innerHTML = section(current, camera === "joist");
+  slice.showModal();
+};
+slice.onclick = (e) => {
+  if (e.target === slice) slice.close();
+};
+function boreButton() {
+  const button = $("sectionButton");
+  button.hidden =
+    active !== null || !(camera === "plate" || camera === "joist");
+  if (button.hidden) return;
+  const item = current.bores[camera === "joist" ? 2 : 1];
+  button.innerHTML =
+    inch(Math.abs(item.radialGap)) +
+    (item.radialGap < 0 ? " overlap" : " gap") +
+    "<span>See section</span>" +
+    svg("arrow");
+}
 function view(v: View) {
+  if ((v === "plate" || v === "joist") && active) pick(null);
+
   camera = v;
   if (
     (v === "below" && layer.value === "full") ||
@@ -89,10 +114,12 @@ function view(v: View) {
   }
   scene.view(v);
   viewNav();
+  boreButton();
 }
 function picked() {
   const card = $("selected");
   card.hidden = !active;
+  boreButton();
   scene.emphasize(
     active,
     holds.map((h) => h.id),
@@ -130,26 +157,31 @@ function status() {
   const { choice: c, bores, pipe: p, ok } = current;
   const tight = bores[2].radialGap < 0,
     slow = p.branch.fall < 0.25;
-  const issue = tight
-    ? "Joist interference"
-    : p.wall.gap < 0
-      ? "Sockets overlap"
-      : slow
-        ? "Branch too flat"
-        : ok
-          ? "Nominal checks pass"
-          : "Two tight openings";
-  const details = tight
-    ? `The 3½″ pipe cannot pass through this 2½″ bore. The joist stays fixed.`
-    : p.wall.gap < 0
-      ? `The wall sockets overlap by ${inch(-p.wall.gap)}. The branch is also too flat.`
-      : slow
-        ? `The branch falls ${inch(p.branch.fall)}/ft. Try ⅜″/ft at the wall to reach ¼″/ft below.`
-        : ok
-          ? `The ${c.station}″ drop clears both proposed 2⅝″ holes. The joist bore stays unchanged.`
-          : `Both 2½″ holes clear the pipe. Each needs ${inch(bores[0].required)} to keep the ⅛″ allowance.`;
-  return `<section class="verdict ${tight || p.wall.gap < 0 ? "bad" : ok ? "good" : "warn"}">
- <div>${svg(ok ? "check" : "warn")}<b>${issue}</b></div>
+  const near = ok && current.profile.gap < 1 / 8;
+  const issue = near
+    ? "Check the elbow at the stud"
+    : tight
+      ? "Joist interference"
+      : p.wall.gap < 0
+        ? "Sockets overlap"
+        : slow
+          ? "Branch too flat"
+          : ok
+            ? "Nominal checks pass"
+            : "Two tight openings";
+  const details = near
+    ? `The modeled elbow clears the right stud by only ${inch(current.profile.gap)}. Check the molded body or try the 24″ drop.`
+    : tight
+      ? `The 3½″ pipe cannot pass through this 2½″ bore. The joist stays fixed.`
+      : p.wall.gap < 0
+        ? `The wall sockets overlap by ${inch(-p.wall.gap)}. The branch is also too flat.`
+        : slow
+          ? `The branch falls ${inch(p.branch.fall)}/ft. Try ⅜″/ft at the wall to reach ¼″/ft below.`
+          : ok
+            ? `The ${c.station}″ drop clears both proposed 2⅝″ holes. The joist bore stays unchanged.`
+            : `Both 2½″ holes clear the pipe. Each needs ${inch(bores[0].required)} to keep the ⅛″ allowance.`;
+  return `<section class="verdict ${tight || p.wall.gap < 0 ? "bad" : ok && !near ? "good" : "warn"}">
+ <div>${svg(ok && !near ? "check" : "warn")}<b>${issue}</b></div>
  <p>${details}</p></section>`;
 }
 function boreList() {
@@ -243,6 +275,8 @@ function proof() {
  <h2>Assembly</h2>
  <p>Floor branch ${inch(m.pipe.branch.fall)}/ft · main ¼″/ft. The vent and drop lean ${((Math.atan(m.choice.grade / 12) * 180) / Math.PI).toFixed(2)}° in the plane of the wall. The 90° sweep and 45° wye mate without joint play.</p>
  <p>${m.pairs.length} pipe pairs. Minimum separation bound ${inch(lower.lower)} between ${names[lower.first].toLowerCase()} and ${names[lower.last].toLowerCase()}, against ¼″ required.</p>
+ <h2>Modeled fitting clearance</h2>
+ <p>The closest bound to lumber is ${inch(m.profile.gap)} at the ${fittingLabels[m.profile.fitting].toLowerCase()} near the ${m.profile.wood === "deck" ? "deck" : m.profile.wood === "stud-5" ? "left stud" : "right stud"}. This uses the illustrated hub and sweep profiles. A gap under ⅛″ is highlighted for inspection.</p>
  <h2>Scope</h2>
  <p>Photo-inspired example using the fixed terminal points of the <a href="https://github.com/tradesapps/plumbing-planner/issues/26" target="_blank" rel="noopener">#26 sites</a>. Directions are free. Each layout tests one of four grades. Only the trial changes the drop station. This model starts after the trap.</p>
  <p>The <a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener">catalog</a> sets nominal pipe stops. Molded shapes, pitch, vent tee use, nail plates, structural changes and code compliance need separate verification. Flow is schematic.</p>`;

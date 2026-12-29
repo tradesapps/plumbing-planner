@@ -1,3 +1,4 @@
+import { fitSpace } from "./bodies";
 import { Vector3 as V } from "three";
 import wall from "./wall-pvc.json";
 import shallow from "./bracket-pvc.json";
@@ -194,6 +195,7 @@ export function evaluate(c: Choice, held: Hold[] = []) {
     .flatMap((p, i) => parts.slice(i + 1).map((q) => separate(p, q)))
     .sort((a, b) => a.lower - b.lower);
   const timber = frameChecks(frame);
+  const profile = fitSpace(frame)[0];
   const conflicts = held.filter((h) => {
     const p = pipe[h.id];
     return (
@@ -210,6 +212,7 @@ export function evaluate(c: Choice, held: Hold[] = []) {
   if (pairs[0].lower < job.site.pipeClearanceIn)
     issues.push("Pipe spacing unresolved");
   if (timber[0].gap < 0) issues.push("Frame clearance unresolved");
+  if (profile.gap < 0) issues.push("Fitting clearance unresolved");
   for (const o of bores)
     if (!o.ok)
       issues.push(
@@ -225,6 +228,7 @@ export function evaluate(c: Choice, held: Hold[] = []) {
     pairs,
     bores,
     timber,
+    profile,
     conflicts,
     issues,
     ok: issues.length === 0,
