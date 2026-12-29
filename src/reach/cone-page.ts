@@ -205,7 +205,10 @@ const read = () => ({
 const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
 const picker = conePicker(get("conePicker"), draw);
-const guard = twoErrorPanel(get("twoGuard"), draw);
+const guard = twoErrorPanel(get("twoGuard"), draw, (pose) => {
+  picker.showAccepted({ ...s, pose });
+  draw();
+});
 guard.load(savedErrors);
 const marks = markPanel(get("twoMarks"), (pose) => {
   picker.showAccepted({ ...s, pose });
@@ -270,6 +273,7 @@ function draw() {
         }
       : undefined;
     if (joint) marks(s, p, joint);
+    const errors = joint ? guard.search(s, p, joint) : undefined;
     const trial = joint ? nearestTwo(s, p, joint) : undefined;
     const single = trial ? undefined : nearestOutlet(s, p, r);
     const nearest = trial
@@ -370,7 +374,9 @@ function draw() {
                 ? "Position and direction within limits"
                 : "Within allowance · check direction";
     if (ok) {
-      const tested = joint ? guard.check(s, p, joint, fit.pose) : undefined;
+      const tested = joint
+        ? guard.check(s, p, joint, fit.pose, errors)
+        : undefined;
       if (tested && !tested.covered) {
         field("apply").disabled = true;
         get("status").textContent = "Nominal fit only · check error range";

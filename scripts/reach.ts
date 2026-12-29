@@ -1,3 +1,4 @@
+import {twoGuardedMarks} from "../src/reach/two-guarded-marks"
 import {checkTwoSetting} from "../src/reach/two-error"
 import {twoMarks} from "../src/reach/two-marks"
 import {nearestTwo} from "../src/reach/two-cuts"
@@ -97,6 +98,10 @@ function run(path: string) {
     if (cmd.type === "twoError") {
       if(cmd!==doc.commands.at(-1))throw Error("Use twoError as the final command.")
       return checkTwoSetting(state,cmd.point,cmd,cmd.turn,cmd.connector,cmd.cut,cmd.errors)
+    }
+    if (cmd.type === "twoGuardedMarks") {
+      if(cmd!==doc.commands.at(-1))throw Error("Use twoGuardedMarks as the final command.")
+      return twoGuardedMarks(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors)
     }
     if (cmd.type === "twoMarks") {
       if(cmd!==doc.commands.at(-1))throw Error("Use twoMarks as the final command.")

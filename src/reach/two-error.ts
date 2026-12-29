@@ -7,7 +7,11 @@ import { twoGeometry, type TwoRequest } from "./two-cuts";
 import { twoSlice } from "./two-windows";
 
 export type Errors = { connector: number; outlet: number; turn: number };
-function minimumProjection(pose: Pose, direction: Vector3, error: number) {
+export function minimumProjection(
+  pose: Pose,
+  direction: Vector3,
+  error: number,
+) {
   if (error === 0) return pose.turn;
   const dot = (turn: number) => direction.dot(build({ ...pose, turn }).axis);
   const zero = dot(0),
@@ -29,16 +33,7 @@ export function twoError(
   p: Pose,
   e: Errors,
 ) {
-  if (
-    !e ||
-    typeof e !== "object" ||
-    Object.keys(e).some((k) => !["connector", "outlet", "turn"].includes(k)) ||
-    ![e.turn, e.connector, e.outlet].every(
-      (x) => Number.isFinite(x) && x >= 0,
-    ) ||
-    e.turn > 180
-  )
-    throw Error("Use nonnegative saw errors and a roll error up to 180°.");
+  validateErrors(e);
   const g = twoGeometry(s, point, r);
   if (g.failure) throw Error(g.failure);
   if (
@@ -123,4 +118,17 @@ export function checkTwoSetting(
     throw Error("Enter both cuts and a roll.");
   const { fit } = twoSlice(s, point, r, turn, connector, cut);
   return { fit, range: twoError(s, point, r, fit.pose, errors) };
+}
+
+export function validateErrors(e: Errors) {
+  if (
+    !e ||
+    typeof e !== "object" ||
+    Object.keys(e).some((k) => !["connector", "outlet", "turn"].includes(k)) ||
+    ![e.turn, e.connector, e.outlet].every(
+      (x) => Number.isFinite(x) && x >= 0,
+    ) ||
+    e.turn > 180
+  )
+    throw Error("Use nonnegative saw errors and a roll error up to 180°.");
 }

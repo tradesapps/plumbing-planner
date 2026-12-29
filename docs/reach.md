@@ -1387,3 +1387,11 @@ At the illustrative ±0.01″ on each cut and ±0.25° on the roll, the 4 9/16�
 For a fixed turn, squared distance is convex in the two lengths. Its maximum over the cut rectangle is attained at a corner. At each of four corners it suffices to inspect the roll endpoints and the interior minimum of the axis projection onto the target displacement. The worst direction and shallowest fall may occur at other turns, so each gets its own check. Stock must contain the entire length range. These are geometric bounds for the entered errors. They do not account for fitting variation, partial insertion or movement of the fixed prefix.
 
 ![Worst misses across both cuts and the roll](reach/two-errors.png)
+
+## Find the best pair across the full error range
+
+At `/?demo=cone&case=marks`, set **Max link** to 4.5625″. Select **Best pair** and enable **Require full error range**. With the illustrative ±0.01″ on both cuts and ±0.25° on the last turn, the nominal best connector has no stock to spare. Choose **Preview best covered pair**. The 4½″ link and 5 13/16″ outlet at 60° leave a worst miss of 0.031489″ within the 0.0345″ allowance. Only **Accept end** changes the example. Try ±1° instead and inspect the smallest worst miss among the remaining marks.
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/two-guarded-marks.json`. The count covers all 1/16″ pairs in range. For a roll center at circular distance d from peak projection, the worst separation is min(180°, d + roll error). Choose the nearest allowed center after shrinking the physical direction and fall arcs. Every length pair shares this choice because the connector projection onto the outlet axis is constant. Check both connector extremes and the farther outlet extreme at each. Replay the best setting with the full error test. A zero count applies only to this tape grid and these bounds.
+
+![Alternative with room for saw error](reach/two-guarded-marks.png)

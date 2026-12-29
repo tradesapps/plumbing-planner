@@ -1,9 +1,15 @@
+import { fraction } from "./two-mark-panel";
+import { twoGuardedMarks } from "./two-guarded-marks";
 import { twoError, type Errors } from "./two-error";
 import type { Pose } from "./model";
 import type { Session } from "./session";
 import type { TwoRequest } from "./two-cuts";
 const fmt = (x: number) => String(+x.toFixed(6));
-export function twoErrorPanel(el: HTMLElement, draw: () => void) {
+export function twoErrorPanel(
+  el: HTMLElement,
+  draw: () => void,
+  select: (p: Pose) => void,
+) {
   el.innerHTML = `<label><input type="checkbox" id="guard"> Require full error range</label>
  <div id="limitsBox" hidden><small>Use your own ± limits. These example values are illustrative.</small>
  <div class="coords">${[
@@ -20,11 +26,14 @@ export function twoErrorPanel(el: HTMLElement, draw: () => void) {
        '"></label>',
    )
    .join("")}</div>
+ <p id="safeCount"></p><button id="safePreview">Preview best covered pair</button>
  <p id="rangeResult" role="status"></p></div>`;
   const field = (id: string) => el.querySelector<HTMLInputElement>("#" + id)!;
   const guard = field("guard"),
     fields = field("limitsBox"),
     report = field("rangeResult");
+  const preview = el.querySelector<HTMLButtonElement>("#safePreview")!,
+    count = field("safeCount");
   const inputs = [field("linkSaw"), field("endSaw"), field("jointSetting")];
   function load(value?: Errors) {
     guard.checked = !!value;
@@ -39,11 +48,46 @@ export function twoErrorPanel(el: HTMLElement, draw: () => void) {
     el.hidden = !enabled;
     fields.hidden = !guard.checked;
     report.textContent = "";
+    count.textContent = "";
+    preview.hidden = true;
+    preview.onclick = null;
   }
-  function check(s: Session, p: number[], r: TwoRequest, pose: Pose) {
+  function search(s: Session, p: number[], r: TwoRequest) {
     if (!guard.checked) return;
     const [connector, outlet, turn] = inputs.map((i) => i.valueAsNumber);
     const errors = { connector, outlet, turn };
+    const result = twoGuardedMarks(s, p, r, errors);
+    const best = result.best;
+    count.textContent =
+      result.count +
+      " tape " +
+      (result.count === 1 ? "pair" : "pairs") +
+      " covering all errors" +
+      (best
+        ? " · " +
+          fraction(best.fit.connector) +
+          " + " +
+          fraction(best.fit.outlet) +
+          " at " +
+          fmt(best.fit.pose.turn) +
+          "° gives the smallest worst miss of " +
+          fmt(best.range.position!.miss) +
+          "″."
+        : " · " + result.failure);
+    if (best?.range.covered) {
+      preview.hidden = false;
+      preview.onclick = () => select(best.fit.pose);
+    }
+    return errors;
+  }
+  function check(
+    s: Session,
+    p: number[],
+    r: TwoRequest,
+    pose: Pose,
+    errors?: Errors,
+  ) {
+    if (!errors) return;
     const x = twoError(s, p, r, pose, errors),
       w = x.position;
     const rows = [
@@ -86,5 +130,5 @@ export function twoErrorPanel(el: HTMLElement, draw: () => void) {
     report.className = x.covered ? "pass" : "stop";
     return { errors, covered: x.covered };
   }
-  return { check, clear, load };
+  return { check, clear, load, search };
 }
