@@ -48,8 +48,13 @@ export function headingSelector(
     low.textContent = r.includeFrom ? "Use lower" : "Lower open";
     high.textContent = r.includeTo ? "Use upper" : "Upper open";
   }
-  function refresh(s: Session, t: Target, limits?: CutLimits) {
-    ranges = threeRanges(s, t, limits).intervals;
+  function refresh(
+    s: Session,
+    t: Target,
+    limits?: CutLimits,
+    minimum?: number,
+  ) {
+    ranges = threeRanges(s, t, limits, minimum).intervals;
     get("arcs").replaceChildren(
       ...ranges.map((r) => {
         const button = document.createElement("button");

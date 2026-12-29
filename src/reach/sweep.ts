@@ -1,3 +1,5 @@
+import gradeCase from "../../examples/three-grade.json";
+import { fallThreshold, gradeOf } from "./three-grade";
 import pairCase from "../../examples/three-families.json";
 import { familyPanel } from "./family-panel";
 import { bendTrial, useThreeFamily } from "./three-families";
@@ -24,24 +26,28 @@ const input = (id: string) => get(id) as HTMLInputElement;
 const fmt = (x: number) => String(+x.toFixed(4));
 const name = new URLSearchParams(location.search).get("case");
 const example =
-  name === "pairs"
-    ? pairCase
-    : name === "stock"
-      ? stockCase
-      : name === "narrow"
-        ? narrow
-        : name === "parallel"
-          ? parallel
-          : name === "tangent"
-            ? tangent
-            : regular;
+  name === "grade"
+    ? gradeCase
+    : name === "pairs"
+      ? pairCase
+      : name === "stock"
+        ? stockCase
+        : name === "narrow"
+          ? narrow
+          : name === "parallel"
+            ? parallel
+            : name === "tangent"
+              ? tangent
+              : regular;
 const key =
   "dwv.reach.v1.demo.sweep." + (example === regular ? "regular" : name);
+let savedMinimum =
+  example === gradeCase ? gradeCase.commands[1].minimum : undefined;
 let caps: CutLimits =
   example === stockCase ? stockCase.commands[1].limits! : {};
 let s = fresh(),
   values = example.commands[1].target!.slice(),
-  heading = example === pairCase ? 30 : 23.456,
+  heading = example === pairCase || example === gradeCase ? 30 : 23.456,
   station: number | undefined;
 s.pose = { ...s.pose, trap: 0, lead: 1, tail: 2 };
 try {
@@ -53,6 +59,8 @@ try {
     data.values.length === 6 &&
     data.values.every(Number.isFinite)
   ) {
+    if (data.minimum !== undefined) fallThreshold(data.minimum);
+    savedMinimum = data.minimum;
     caps = checkLimits(data.caps ?? {});
     s = read(JSON.stringify(data.s));
     values = data.values;
@@ -68,8 +76,10 @@ get("app").innerHTML =
 <div class="float top"><div><div class="kicker" id="bendTitle">2 IN · ABS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
 <div class="metrics">${["Heading", "Inlet cut", "Connector", "Outlet cut"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
-<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="pairs">Compare bends</option><option value="stock">Pieces on hand</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
-<div id="families"></div><div id="stockPanel"></div><p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
+<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="grade">Check fall</option><option value="pairs">Compare bends</option><option value="stock">Pieces on hand</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
+<div id="families"></div><div id="fallPanel"><label>Minimum fall (in/ft) <input id="sweepFall" type="number" min="0" step="any" placeholder="Off"></label>
+ <small>Connector and outlet only. Trap link stays level.</small><div id="gradeIssue" role="status"></div></div>
+ <div id="stockPanel"></div><p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
 <div class="row"><label>Trap heading (°) <input type="number" step="any" id="heading"></label><button id="special">Use slide</button></div>
 <label class="bearing" id="gridBar">Nearest sample<input id="grid" type="range" min="0" step="1"><output id="sample"></output></label>
 <div id="slide"><div class="row"><label>Inlet cut (in) <input id="station" type="number" step="any"></label><button id="midpoint">Midpoint</button></div>
@@ -81,6 +91,23 @@ get("app").innerHTML =
 <div class="coords">${["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"].map((t, i) => "<label>" + t + '<input type="number" id="x' + i + '" step="any"></label>').join("")}</div>
 <small>XYZ in inches. The direction is normalized. Previewing leaves the accepted placement unchanged.</small></div>
 <div class="block"><button id="export">Export accepted JSON</button><p id="receipt"></p><small>Saved in this tab only. Nominal geometry. Check clearance, fall and code separately.</small></div></aside></main>`;
+const minimumField = input("sweepFall");
+minimumField.value = savedMinimum === undefined ? "" : String(savedMinimum);
+minimumField.oninput = () => {
+  station = undefined;
+  draw(true);
+};
+function readMinimum() {
+  if (minimumField.validity.badInput)
+    throw Error("Enter a nonnegative minimum.");
+  if (minimumField.value === "") return undefined;
+  const n = minimumField.valueAsNumber;
+  fallThreshold(n);
+  return n;
+}
+function describeGrade(n: ReturnType<typeof gradeOf>) {
+  return typeof n === "string" ? n : fmt(n) + " in/ft";
+}
 const view = new View(
   get("viewport"),
   () => {},
@@ -155,6 +182,7 @@ function draw(rescan = false) {
     message = "";
   const a = input("heading").valueAsNumber;
   stock.report();
+  get("gradeIssue").textContent = "";
   get("slide").hidden = true;
   try {
     if (rescan) {
@@ -165,16 +193,17 @@ function draw(rescan = false) {
     if (!fields.every((f) => Number.isFinite(f.valueAsNumber)))
       throw Error("Enter all six target values.");
     const t = target(),
-      limits = stock.read();
+      limits = stock.read(),
+      minimum = readMinimum();
     const trial = bendTrial(s, angle);
     if (!scan) {
-      scan = threeCuts(trial, t, 1, [], limits);
-      family.refresh(s, t, limits);
-      arcs.refresh(trial, t, limits);
+      scan = threeCuts(trial, t, 1, [], limits, minimum);
+      family.refresh(s, t, limits, minimum);
+      arcs.refresh(trial, t, limits, minimum);
     }
     const r =
       Number.isFinite(a) && Math.abs(a) <= 180
-        ? threeCutsAt(trial, t, a, undefined, limits)
+        ? threeCutsAt(trial, t, a, undefined, limits, minimum)
         : { status: "enter −180° to 180°" as const };
     if ("span" in r) {
       const {
@@ -219,7 +248,7 @@ function draw(rescan = false) {
         (tailPerInlet > 0 ? "+" : "") +
         tailPerInlet +
         "″";
-      const fit = threeCutsAt(trial, t, a, station, limits);
+      const fit = threeCutsAt(trial, t, a, station, limits, minimum);
       if (fit.status === "found") result = fit.choice;
       else message = "Enter an inlet cut inside the interval.";
     } else if (r.status === "found") result = r.choice;
@@ -234,8 +263,31 @@ function draw(rescan = false) {
           "″"
         : "No verified fit within these limits.";
     } else message = "No verified fit at this heading · " + r.status;
+    if (scan.fall.blocked) {
+      message = "The fixed outlet misses the required fall.";
+      get("gradeIssue").textContent =
+        "Outlet " +
+        describeGrade(scan.fall.outlet) +
+        " · change the outlet direction to meet this minimum.";
+    } else if (r.status === "connector fall") {
+      const plain = threeCutsAt(trial, t, a);
+      const fit =
+        plain.status === "found"
+          ? plain.choice
+          : "span" in plain
+            ? plain.span.midpoint
+            : undefined;
+      if (fit)
+        get("gradeIssue").textContent =
+          "Connector " +
+          describeGrade(gradeOf(build(fit.pose).v)) +
+          " · below " +
+          minimum +
+          " in/ft at this heading.";
+      message = "The connector misses the required fall.";
+    }
     if (result) stock.report(result);
-    alternative = family.draw(s, t, limits, angle, a, result);
+    alternative = family.draw(s, t, limits, angle, a, result, minimum);
   } catch (e) {
     message = (e as Error).message;
   }
@@ -335,22 +387,25 @@ get("resolve").onclick = () => {
   try {
     const t = target(),
       a = input("heading").valueAsNumber;
-    const limits = stock.read();
+    const limits = stock.read(),
+      minimum = readMinimum();
     const next = useThreeFamily(
       s,
       t,
       angle,
       a,
       (pin.value || undefined) as Part | undefined,
-      "span" in threeCutsAt(bendTrial(s, angle), t, a, undefined, limits)
+      "span" in
+        threeCutsAt(bendTrial(s, angle), t, a, undefined, limits, minimum)
         ? station
         : undefined,
       limits,
+      minimum,
     );
     values = fields.map((f) => f.valueAsNumber);
     sessionStorage.setItem(
       key,
-      JSON.stringify({ s: next, values, caps: limits }),
+      JSON.stringify({ s: next, values, caps: limits, minimum }),
     );
     s = next;
     heading = a;

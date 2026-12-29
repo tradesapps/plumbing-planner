@@ -1225,3 +1225,11 @@ Run `npm run reach -- examples/three-grade.json`. This uses an illustrative 0.25
 Use `minimum` on `threeCuts`, `threeRanges` and `threeFamilies`, including when applying a choice. Omit it to disable the filter. Zero permits level or downward runs. Vertical down satisfies a finite minimum. Vertical up fails. A fixed outlet failing the test cannot be repaired by a change of heading. A connector failure can depend on the heading. Stock and installed constraints still apply.
 
 With threshold z = −minimum / hypot(12, minimum), test the signed vertical components of the built unit vectors. To partition the connector range, include the roots of (z(1+d)−c u.z)²(1−d) = (d−b)((h×u).z)² using the same notation as the heading equations above. Test the original signed inequalities after isolating the roots. This is a geometric filter, with no code or installation determination.
+
+## Compare geometry and fall in 3D
+
+Open `/?demo=sweep&case=grade` or choose **Check fall**. The level connector at 30° fails the example minimum of 0.25 in/ft. Clear the minimum to see the unrestricted geometry. A value of zero still excludes uphill segments. Restore 0.25 and try 32°. The connector now falls 0.255 in/ft. The outlet stays at 9.2952 in/ft.
+
+A minimum of 10 in/ft rejects that fixed outlet direction regardless of the chosen heading. Changing a filter does not modify the accepted assembly. Accepting a placement stores the minimum in this tab. JSON exports contain the accepted parts and locks. The level trap link is outside the two-run test. This does not verify clearance or code compliance.
+
+![A 32 degree heading with both outgoing grades verified](reach/sweep-grade.png)

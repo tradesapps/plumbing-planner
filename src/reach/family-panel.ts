@@ -30,8 +30,13 @@ export function familyPanel(
     text = root.querySelector<HTMLElement>("#otherMetrics")!,
     grades = root.querySelector<HTMLElement>("#grades")!;
   let groups: ReturnType<typeof threeFamilies>["groups"] = [];
-  function refresh(s: Session, t: Target, limits?: CutLimits) {
-    groups = threeFamilies(s, t, limits).groups;
+  function refresh(
+    s: Session,
+    t: Target,
+    limits?: CutLimits,
+    minimum?: number,
+  ) {
+    groups = threeFamilies(s, t, limits, minimum).groups;
     root.hidden = false;
   }
   function draw(
@@ -41,6 +46,7 @@ export function familyPanel(
     angle: Angle,
     h: number,
     fit?: Placement,
+    minimum?: number,
   ) {
     let alt: Placement | undefined;
     for (const g of groups) {
@@ -61,7 +67,7 @@ export function familyPanel(
       if (angle === g.angle || g.blockedBy) continue;
       const probe =
         Number.isFinite(h) && Math.abs(h) <= 180
-          ? threeCutsAt(bendTrial(s, g.angle), t, h, undefined, limits)
+          ? threeCutsAt(bendTrial(s, g.angle), t, h, undefined, limits, minimum)
           : null;
       const slide = g.trades[0];
       alt =
