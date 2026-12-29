@@ -1,6 +1,7 @@
+import { fittingDatums, socketReport, catalog } from "./fitting-datums";
 import { chooseDemo, choiceGuide } from "./choose-demo";
 import { pendingPanel } from "./pending-panel";
-import { pipeDatums, type Straight } from "./pipe-datums";
+import { pipeDatums } from "./pipe-datums";
 import { exampleDialog } from "./examples";
 import {
   connectorDemo,
@@ -167,8 +168,17 @@ $("app").innerHTML = `
   <div id="partInspector" class="block" hidden>
     <div class="row"><strong id="partName">Pick a part</strong><button id="endPick" class="plain">Done</button></div>
     <div id="inspectPipes" class="row"><span>See inside</span><button id="inspect-lead">Inlet</button><button id="inspect-pipe">Connector</button><button id="inspect-tail">Outlet</button></div>
+    <div id="inspectFittings" class="row"><span>Sockets</span><button id="inspect-trap">Trap</button><button id="inspect-first">First bend</button><button id="inspect-last">Last bend</button></div>
     <div id="partInfo" role="status"></div>
     <div id="cutReadout" hidden><div id="cutEnds"></div>
+      <section id="sockets" hidden>
+      <div class="socketKey"><b>Face</b><b>Stop</b><span>¾″ insertion</span></div>
+      <div id="socketIn"></div><div id="socketOut"></div>
+      <p id="socketSize"></p>
+      <details><summary>XYZ and directions</summary><div id="socketPoints"></div>
+      <button id="socketFile">All sockets · JSON</button></details>
+      <a id="sourceHub" href="${catalog.url}" rel="noopener" target="_blank"></a>
+      <p>Nominal dimensions · schematic shell</p></section>
     <div class="row"><button id="cutFit">Side view</button><button id="cutExit">Whole assembly</button></div></div>
     <div class="row"><small id="partStatus"></small><button id="pinPicked" hidden>Pin</button></div>
   </div>
@@ -444,8 +454,8 @@ const fallTrial = connectFall(
     }
   },
 );
-let closeUp: Straight | undefined;
-let focused: Straight | undefined;
+let closeUp: Part | undefined;
+let focused: Part | undefined;
 let picked: Part | undefined;
 const view = new View($("viewport"), setTarget, (part) => {
   closeUp = undefined;
@@ -464,13 +474,24 @@ function picking(value: boolean) {
   paint();
   if (value) $("partInspector").closest("aside")!.scrollTop = 0;
 }
-for (const part of ["lead", "pipe", "tail"] as const)
+for (const part of parts)
   on("inspect-" + part, () => {
     if (!view.picking) return;
     picked = closeUp = part;
     focused = undefined;
     paint();
   });
+on("socketFile", () =>
+  download(
+    "sockets.json",
+    JSON.stringify(
+      socketReport({ ...session, pose: preview?.pose ?? session.pose }),
+      null,
+      2,
+    ),
+    "application/json",
+  ),
+);
 on("cutExit", () => {
   closeUp = undefined;
   paint();
@@ -504,6 +525,11 @@ function describePicked(p: Pose) {
   for (const k of ["lead", "pipe", "tail"] as const) {
     const select = button("inspect-" + k);
     select.hidden = !plan.rows.some((row) => row.part === k);
+    select.setAttribute("aria-pressed", String(k === closeUp && k === picked));
+  }
+  for (const k of ["trap", "first", "last"] as const) {
+    const select = button("inspect-" + k);
+    select.hidden = k === "trap" && p.trap === null;
     select.setAttribute("aria-pressed", String(k === closeUp && k === picked));
   }
   const part = picked;
@@ -1133,6 +1159,63 @@ function paint() {
     : undefined;
   if (!view.picking || !picked || picked !== closeUp) closeUp = undefined;
   $("cutReadout").hidden = !closeUp;
+  const socket =
+    closeUp === "first" || closeUp === "last" || closeUp === "trap";
+  $("sockets").hidden = !socket;
+  $("cutEnds").hidden = socket;
+  if (closeUp === "first" || closeUp === "last" || closeUp === "trap") {
+    const data = { ...session, pose: p },
+      d = fittingDatums(data, closeUp);
+    const xyz = (v: number[]) => v.map(asText).join(", ");
+    const describe = (c: typeof d.inlet.connection) =>
+      c
+        ? (c.pipe === "lead" && p.trap !== null
+            ? "Trap link"
+            : labels[c.pipe]) +
+          " · " +
+          asText(c.length) +
+          "″ cut"
+        : "Open socket";
+    $("socketIn").textContent = "In · " + describe(d.inlet.connection);
+    $("socketOut").textContent = "Out · " + describe(d.outlet.connection);
+    $("socketSize").textContent = d.intersection
+      ? "Center to stop " +
+        d.dimensions.A +
+        "″ · to face " +
+        d.dimensions.faceLeg +
+        "″"
+      : "Inlet axis to outlet stop " +
+        d.dimensions.A +
+        "″ · rise " +
+        d.dimensions.rise +
+        "″";
+    $("socketPoints").textContent = [
+      ...[d.inlet, d.outlet].map((port) =>
+        [
+          port.port === "inlet" ? "Inlet" : "Outlet",
+          "Face (in) " + xyz(port.face),
+          "Stop (in) " + xyz(port.stop),
+          "Outward " + xyz(port.normal),
+        ].join("\n"),
+      ),
+      d.intersection
+        ? "Leg intersection (in) " + xyz(d.intersection)
+        : "Rigid trap",
+    ].join("\n\n");
+    $("sourceHub").textContent =
+      "Charlotte · " + d.model + " · pp. 10, " + d.page + " ↗";
+    view.showCut(data, d);
+    if (focused !== closeUp) view.focusCut(d);
+    focused = closeUp;
+    $("mapInfo").textContent =
+      (preview ? "Preview" : "Accepted") +
+      " · " +
+      d.model +
+      " · " +
+      labels[d.part];
+    $("ghostLabel").hidden = sweep.hidden = input("map").disabled = true;
+    return;
+  }
   if (closeUp) {
     const measure = pipeDatums(p, l, closeUp);
     const xyz = (v: typeof m.point) =>

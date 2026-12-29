@@ -1,3 +1,4 @@
+import type { FittingDatums } from "./fitting-datums";
 import { cutFrame, type PipeDatums } from "./pipe-datums";
 import type { OutletGuide } from "./outlet-guide";
 import type { clocking } from "./clocking";
@@ -177,6 +178,71 @@ function line(root: Group, ps: V[], color: number, dashed = false) {
   l.computeLineDistances();
   root.add(l);
 }
+function revealFitting(
+  root: Group,
+  d: FittingDatums,
+  tag: (p: V, label: string, kind: string) => void,
+) {
+  for (const body of root.children) {
+    if (!(body instanceof T.Mesh)) continue;
+    body.material.transparent = true;
+    body.material.depthWrite = false;
+    body.material.side = T.FrontSide;
+    body.material.opacity = body.userData.part === d.part ? 0.29 : 0.065;
+  }
+  for (const port of [d.inlet, d.outlet]) {
+    const n = new V(...port.normal),
+      face = new V(...port.face),
+      stop = new V(...port.stop);
+    for (const [center, radius, color] of [
+      [face, 1.1875, 0x008080],
+      [stop, 1.08, 0xef8216],
+    ] as const) {
+      const ring = solid(
+        root,
+        new T.TorusGeometry(radius, 0.047, 10, 72),
+        color,
+      );
+      ring.position.copy(center);
+      ring.quaternion.setFromUnitVectors(Z, n);
+      solid(root, new T.SphereGeometry(0.078, 16, 10), color).position.copy(
+        center,
+      );
+    }
+    const label = along(face, n, 1.0);
+    line(root, [stop, label], 0x344453);
+    tag(
+      label,
+      port.port === "inlet" ? "IN" : "OUT",
+      port.port === "inlet" ? "in" : "out",
+    );
+    if (d.intersection)
+      line(root, [new V(...d.intersection), stop], 0x526677, true);
+  }
+  if (d.intersection)
+    solid(
+      root,
+      new T.SphereGeometry(0.08, 16, 10),
+      0x5434b3,
+    ).position.fromArray(d.intersection);
+}
+
+function fittingFrame(d: FittingDatums) {
+  const a = new V(...d.inlet.normal),
+    b = new V(...d.outlet.normal);
+  const center = new V(...d.inlet.face).lerp(new V(...d.outlet.face), 0.5);
+  const sight = a.clone().cross(b).normalize();
+  if (sight.z < 0) sight.negate();
+  // A small oblique view makes the two rims readable even on horizontal bends.
+  sight.addScaledVector(b.clone().sub(a).normalize(), 0.34).normalize();
+  if (d.part === "trap") center.z -= 1.15;
+  return {
+    center,
+    sight,
+    span: d.part === "trap" ? 14 : d.model === "321" ? 10 : 8,
+  };
+}
+
 function clear(root: Group) {
   root.traverse((o) => {
     if (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points) {
@@ -202,7 +268,7 @@ export class View {
     guide?: OutletGuide,
     rejected?: number[],
     alternative?: Pose,
-    measure?: PipeDatums,
+    measure?: PipeDatums | FittingDatums,
   ) {
     const fit = this.outlet?.mode !== guide?.mode;
     this.outlet = guide;
@@ -334,8 +400,9 @@ export class View {
     this.camera.updateProjectionMatrix();
     this.render();
   }
-  focusCut(measure: PipeDatums) {
-    const { center, sight, span } = cutFrame(measure);
+  focusCut(measure: PipeDatums | FittingDatums) {
+    const { center, sight, span } =
+      "inlet" in measure ? fittingFrame(measure) : cutFrame(measure);
     this.autofit = false;
     this.span = span;
     this.camera.position.copy(center).addScaledVector(sight, 80);
@@ -344,7 +411,7 @@ export class View {
     this.controls.update();
     this.resize();
   }
-  showCut(data: Session, measure: PipeDatums) {
+  showCut(data: Session, measure: PipeDatums | FittingDatums) {
     this.show(
       data,
       undefined,
@@ -414,7 +481,7 @@ export class View {
     overlay?: { pose: Pose; active: number; whole?: boolean },
     guide?: ReturnType<typeof clocking>,
     showTrialAxis = false,
-    measure?: PipeDatums,
+    measure?: PipeDatums | FittingDatums,
   ) {
     const fit =
       this.segment !== segment ||
@@ -434,7 +501,8 @@ export class View {
       this.labels.push({ el, p });
     };
     const m = assembly(this.root, data.pose, data.locks);
-    if (measure) reveal(this.root, measure);
+    if (measure && "inlet" in measure) revealFitting(this.root, measure, tag);
+    else if (measure) reveal(this.root, measure);
     // Snapshot just the solid parts before drawing the overlay, ghost and map.
     this.bodies = this.root.children.filter((obj) => obj.userData.part);
     if (selected)

@@ -1935,3 +1935,13 @@ Run `npm run --silent reach -- examples/sockets.json`. In another replay, put `{
 In [the fixture](../examples/sockets.json), the 706 X outlet stop is at [6.59375, 0, 1.75]. The first 324 inlet stop is at [9.09375, 0, 1.75]. The connecting pipe therefore measures 2.5″ with 1″ showing. The installed last bend has an empty outlet at [15.891301, 0.414267, −0.599647] with its stop at [15.196218, 0.165707, −0.467065]. The report retains the unrounded coordinates.
 
 Each occupied connection checks the modeled cut end, exposed endpoint, insertion depth and pipe axis against the socket. The theoretical intersection for an elbow places its legs. A rigid trap has no single elbow intersection. See the [dimension audit](#dimension-audit) for the catalog source and assumptions. These checks concern nominal centerlines. Verify field dimensions, body clearance and assembly access separately.
+
+### Look into a fitting
+
+In the lab choose **Pick part**, then **First bend**, **Last bend** or **Trap** when present. The teal rings mark the faces. The amber rings mark the stops ¾″ in. Both ring centers and their planes come from the nominal sockets, while their drawing widths and the translucent fitting bodies are illustrative. The violet dot is the theoretical intersection of the elbow legs. A rigid trap uses its catalog offsets instead.
+
+Drag to orbit, use **Side view** to refit, or select the neighboring pipe to see its buried ends. Under **XYZ and directions**, download the same socket report available through the CLI. When inspecting a fit preview the report describes the preview. **Whole assembly** returns to the wider view. Inspection changes no pipe, pin or saved job.
+
+![Last elbow with an open outlet and fitted connector](reach/bend-stops.png)
+
+[Trap socket view on a phone](reach/trap-stops.png)

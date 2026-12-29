@@ -577,27 +577,27 @@ select {
   font-family: monospace;
 }
 @media (max-width: 800px) and (min-height: 580px) {
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .stage {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) .stage {
     position: sticky;
     top: 0;
     z-index: 2;
     height: 36dvh;
     box-shadow: 0 2px 6px #17374714;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) #viewport {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) #viewport {
     bottom: 0;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .metrics,
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) #mapInfo,
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]))
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) .metrics,
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) #mapInfo,
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden]))
     .toggles
     label:has(#map) {
     display: none;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .lower {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) .lower {
     bottom: 8px;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) h1 {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) h1 {
     font-size: 14px;
     max-width: 110px;
   }
@@ -970,23 +970,23 @@ select {
   }
 }
 @media (max-width: 500px) and (min-height: 580px) {
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]))
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden]))
     .float.top
     > div:first-child {
     max-width: 39vw;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .views {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) .views {
     gap: 0;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .views button {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) .views button {
     padding: 5px;
     font-size: 11px;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) #showFall {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) #showFall {
     font-size: 10px;
     max-width: 38vw;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .kicker {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]), #partInspector:not([hidden])) .kicker {
     font-size: 8px;
     letter-spacing: 0.5px;
   }
@@ -2044,3 +2044,17 @@ select {
 #choiceGuide button{font-size:12px;padding:6px 9px}
 #choiceGuide #tryBend{font-size:14px;background:#007572;color:white;padding:10px}
 #choiceGuide .row{margin:5px 0;flex-wrap:wrap}
+#inspectFittings,.socketKey{display:flex;align-items:center;gap:5px;font-size:12px;flex-wrap:wrap;justify-content:start}
+#inspectFittings button[aria-pressed=true]{background:var(--a);color:white}
+#sockets{font-size:13px;color:#224450;line-height:1.5}
+.socketKey{margin-bottom:7px;gap:9px}
+.socketKey b::before{display:inline-block;vertical-align:middle;margin-right:5px;content:"";border-radius:50%;width:10px;height:10px;border:3px solid teal}
+.socketKey b+b::before{border-color:#e57a00}
+#sockets p{font-size:12px;color:#526778;margin:5px 0}
+#sockets details{margin:6px 0}
+#sockets summary{cursor:pointer;font-weight:600}
+#socketPoints{white-space:pre-line;font:12px/1.4 ui-monospace,monospace;margin:8px 0}
+#sourceHub{color:#006d65;font-size:12px}
+@media (max-width:800px) and (min-height:580px) {
+  #partInspector :is(button,summary,a){scroll-margin-top:37dvh}
+}
