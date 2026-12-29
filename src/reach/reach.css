@@ -747,3 +747,11 @@ select {
   font-size: 11px;
   padding: 2px 5px;
 }
+#cutText {
+  white-space: pre-wrap;
+  font: 12px/1.55 ui-monospace, monospace;
+  color: #294756;
+}
+#cuts[open] summary {
+  margin-bottom: 10px;
+}

@@ -20,6 +20,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { cutSheet } from "./cuts";
 import { maps, available, type Sweep } from "./map";
 import { improve, atHeading, type Improved } from "./improve";
 import { refine, type Refined } from "./refine";
@@ -96,6 +97,10 @@ $("app").innerHTML = `
       <small id="optionNote" role="status"></small>
     </div>
   </div>
+  <details class="block" id="cuts"><summary>Accepted cut list</summary>
+   <small id="acceptedOnly">Preview excluded. Apply a fit to change this list.</small>
+   <pre id="cutText"></pre><button id="downloadCuts">Download cut list</button>
+  </details>
   <div class="block" id="assembly">
     <div class="row"><h2>Assembly</h2><button id="reset" class="plain">Reset free parts</button></div>
     <div class="row"><div class="switch angle"><button id="b45">2 × 45°</button><button id="b22">2 × 22.5°</button></div>
@@ -166,6 +171,8 @@ function paint() {
     ? "Remembered · " + xyz(savedEnd.point) + " in"
     : "";
   $("bookmark").title = savedEnd ? "Axis " + xyz(savedEnd.axis) : "";
+  $("acceptedOnly").hidden = !comparing;
+  $("cutText").textContent = cutSheet(session);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
@@ -766,15 +773,19 @@ input("import").onchange = async () => {
       say((e as Error).message, true);
   }
 };
-on("export", () => {
+on("export", () =>
+  download("reach.json", JSON.stringify(session, null, 2), "application/json"),
+);
+on("downloadCuts", () =>
+  download("reach-cuts.txt", cutSheet(session), "text/plain;charset=utf-8"),
+);
+function download(name: string, text: string, type: string) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(session, null, 2)], { type: "application/json" }),
-  );
-  a.download = "reach.json";
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-});
+}
 fill(build(session.pose));
 paint();
 say("Choose a target on the map or use a preset.");

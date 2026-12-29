@@ -2,6 +2,7 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
+- **Accepted cut list** [shows what remains to cut after marking a pipe installed](docs/reach.md#accepted-cut-list).
 - **Add trap → Try rolled → Remember target → Cancel** [keeps one outlet for later comparisons](docs/reach.md#remembering-the-same-outlet).
 - **Add trap → Try rolled → Explore trap rotation → Search between samples → Improve shortest piece** [compares the tightest gaps at one fixed end](docs/reach.md#choosing-an-exact-heading).
 - **Add trap → Try a fit missed by ¼° steps → Search between samples** [finds a narrow heading range](docs/reach.md#finding-a-fit-between-samples).

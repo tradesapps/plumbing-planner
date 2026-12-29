@@ -157,3 +157,11 @@ Run `npm run --silent reach -- examples/improve.json`. Add `"rank": 1` to the im
 With no active target, **Remember current end** captures the accepted outlet. **Replace** and **Clear** update that single bookmark. Bookmark changes automatically save the accepted pose and locks locally. A preview stays a preview until applied. **Export** and **Open** carry the same optional bookmark in version 4 files.
 
 Run `npm run --silent reach -- examples/remember.json` to remember a target, change the trap angle and recover a fit. Omit the target on a `remember` command to store the current end. Use `"target":"saved"` with solve or comparison commands and `{"type":"forget"}` to remove the bookmark.
+
+## Accepted cut list
+
+After applying [the improved rolled fit](#choosing-an-exact-heading), mark the connector installed and pin the outlet pipe. **Accepted cut list → Download cut list** shows 18.3077″ of total pipe. The connector consumes 12.2322″ and is already installed. Both the trap link and pinned outlet still count toward 6.0755″ remaining. The entire list follows the accepted assembly during a comparison. Apply the alternative to update it.
+
+![Accepted lengths and locks after reload](reach/cuts.png)
+
+Run `npm run --silent reach -- examples/cuts.json` for unrounded rows in flow order. The last command is `{"type":"cuts"}`. A pipe locked indirectly by a later part stays in the remaining total until explicitly marked installed. Full insertion is assumed. Check actual parts, accessibility, fit and field dimensions before cutting. Stock totals omit waste and kerf.
