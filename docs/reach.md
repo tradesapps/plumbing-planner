@@ -850,3 +850,16 @@ Use the preceding example or run `npm run reach -- examples/connector-error.json
 Set the first allowance to 0.5° and run the comparison. Type the nominal 23.456°, −75° and 4.25″ to reproduce the failure. Reduce the allowance to 0.4° and compare again. The ranked list contains checked midpoints. A missing row leaves other settings open. The chart and cut range still assume the first setting is exact. The combined check runs independently on the actual selection before either apply button or pin is allowed.
 
 The connector moves the endpoint linearly for any fixed pair of roll angles. Bounding point miss at both length extremes covers every intermediate cut. The algorithm bounds the full angular rectangle at each extreme by subdivision and also checks the worst connector and exit grades. If the checker cannot resolve the box within its budget the proposal is withheld. Reusing measured pipe removes saw error. Model allowances are illustrative and require confirmation against the actual parts.
+
+## Try a shorter connector
+
+Open **Try a shorter connector** from the lab, or use `/?demo=connector`. This demo has a separate save in the current tab. The trap heading stays fixed. The solid 4¾″ trial assembly starts off target. Blue shows the proposed route to the remembered outlet.
+
+![A shorter cut proposed for the same end](reach/shorter-demo.png)
+
+1. Start at **±0.4°**. The search returns a 4¼″ connector with 2¾″ exposed, and the two placement angles appear above the other controls.
+2. Tap **±0.5°**. The demo tests the same proposal with a larger first-roll error. The failure message gives a specific saw cut, both actual angles and the resulting miss. The solid assembly remains unchanged.
+3. Go back to **±0.4°**, then **Apply & pin first**. The demo applies the checked assembly, holds the first elbow and searches the free remainder again. The accepted connector is now treated as measured. The first roll is held exactly.
+4. Reload to check the pin. **Restart demo** restores the original problem in this tab. **Return to lab** opens the main locally saved job.
+
+Both settings use the same solver. The demo computes the preferred proposal from the smaller error allowance and rechecks it when the allowance changes. A failed proposal leaves other possible turns and cuts unresolved. The example illustrates geometry, without clearance or code approval.

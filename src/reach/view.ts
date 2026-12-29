@@ -415,7 +415,7 @@ export class View {
       trace.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.material.transparent = true;
-          o.material.opacity = 0.105;
+          o.material.opacity = showTrialAxis ? 0.36 : 0.105;
           o.material.depthWrite = false;
           o.material.color.set(0x4175ad);
         }

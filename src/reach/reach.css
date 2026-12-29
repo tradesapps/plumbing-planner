@@ -1769,3 +1769,34 @@ select {
 #linkCount {
   font-weight: 600;
 }
+#connectorGuide {
+  scroll-margin-top: 72px;
+}
+#guidedCheck {
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: #f3f8f8;
+  font-variant-numeric: tabular-nums;
+}
+#guidedCheck[data-state="fail"] {
+  background: #fff1e2;
+  color: #923b0c;
+}
+#guidedCheck[data-state="pass"] {
+  background: #daf4ee;
+  color: #03514e;
+}
+#changeDrift [aria-pressed="true"],
+#guidedPin {
+  background: var(--a);
+  color: white;
+}
+@media (max-width: 800px) {
+  #connectorGuide {
+    scroll-margin-top: 38dvh;
+  }
+}
