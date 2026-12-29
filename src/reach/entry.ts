@@ -1,5 +1,6 @@
 const demo = new URLSearchParams(location.search).get("demo");
-if (demo === "pair") void import("./lab-pair-page");
+if (demo === "finish") void import("./finish-page");
+else if (demo === "pair") void import("./lab-pair-page");
 else if (demo === "shared") void import("./shared-page");
 else if (demo === "pin") void import("./pin-page");
 else if (demo === "cone" || demo === "sweep") {

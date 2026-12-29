@@ -16,6 +16,12 @@ export const examples = [
         "Start with a pinned connector. Compare the smallest moves at different tape marks.",
       ],
       [
+        "finish",
+        "openFinish",
+        "Finish an installed bend",
+        "Select the last pipe cut and inspect the buried end without turning the elbow.",
+      ],
+      [
         "shared",
         "openShared",
         "One cut, two targets",

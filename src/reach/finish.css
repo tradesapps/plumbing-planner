@@ -1,0 +1,49 @@
+.finish h1 {
+  font-size: 26px;
+  margin: 16px 0 4px;
+}
+.finish fieldset {
+  min-width: 0;
+  border: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.finish #movement {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 24px;
+}
+.finish legend {
+  font-size: 13px;
+  font-weight: 650;
+}
+.finish fieldset:not(#limitPanel fieldset) > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.finish fieldset > label input[type="number"] {
+  width: 45%;
+  font-size: 16px;
+  padding: 7px;
+  border: 1px solid #aac2c8;
+  border-radius: 6px;
+}
+.finish #span,
+.finish #intro,
+.finish .foot {
+  font-size: 13px;
+  color: var(--muted);
+}
+.finish .foot {
+  margin: 12px 0;
+}
+.finish .steps span {
+  border-color: var(--a);
+}
+.finish .legend span:before {
+  background: #dd782c;
+}

@@ -1779,3 +1779,13 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/finish.json`. The 22.
 The roll uncertainty describes measurement around the fixed orientation. The last elbow never rotates in the placement. Each extreme connector length supplies an allowable interval along the limiting outlet line. Intersect the intervals with stock, then inset by the saw uncertainty. The direction and fall checks use their own worst turns over the full uncertainty range.
 
 A `finish` command takes a request and an optional exact cut. Without a cut it keeps the existing piece when possible, then checks tape marks from 1/16″ to 1/128″ before using the midpoint. Run the returned `plan.replay` through the same CLI. The `finishCut` step checks the original pose and locks, recomputes the allowable interval and checks the physical cut before changing only the outlet extension. A locked outlet or a loose last elbow requires a different operation.
+
+### Inspect the last pipe in 3D
+
+Open **Examples → Finish an installed bend** or `/?demo=finish`. The blue-green pipe is a preview. Select **Socket** to inspect the ¾″ buried end in orange, then **3D** to return. Compare **Shortest**, **Suggested** and **Longest**. Enter a cut directly to check it. The displayed interval is rounded. Its buttons use the original endpoints.
+
+**+¼″ along** changes the suggested cut from 7″ to 7¼″. **⅛″ sideways** cannot be solved by changing length. **Original** returns to the remembered target. Measurement and stock controls let you check a different tolerance or available pipe.
+
+Choose **Accept outlet** to save the result in this tab. Download **Accepted steps** for CLI replay or **Export job** for the lab. To use your own assembly, remember a target, pin the last elbow or mark it installed, leave the outlet free and save. Open `/?demo=finish&case=job` for a copy. A changed lab save requires a fresh copy before acceptance.
+
+![Buried and exposed lengths on the outlet pipe](reach/finish-socket.png)
