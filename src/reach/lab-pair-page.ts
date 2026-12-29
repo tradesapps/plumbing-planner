@@ -1,3 +1,4 @@
+import { axisChoices } from "./axis-choices";
 import { showMiss, type Ghost } from "./miss-view";
 import { shiftedPair, shiftQuery } from "./moved-pair";
 import { showMargin } from "./lab-margin-view";
@@ -40,7 +41,7 @@ id("app").innerHTML =
 <details id="movement" hidden><summary id="moveTitle">Move B after pinning</summary>
 <fieldset id="shiftFields"><legend>Shift from remembered B · inches</legend>
 <div class="shiftFields">${["X", "Y", "Z"].map((k) => "<label>" + k + '<input id="shift' + k + '" inputmode="text" type="number" step="any" value="0"></label>').join("")}</div>
-<div class="tools">${fromLab ? "" : '<button id="moveKeep">Reuse</button><button id="moveSwap">Replace</button><button id="moveMiss">Miss</button>'}<button id="moveUndo">Original B</button></div></fieldset><p id="shiftStatus" role="status"></p></details>
+<div class="tools">${fromLab ? "" : '<button id="moveKeep">Reuse</button><button id="moveSwap">Replace</button><button id="moveMiss">Miss</button>'}<button id="moveUndo">Original B</button></div></fieldset><p id="shiftStatus" role="status"></p><div id="corrections" hidden></div></details>
 <div id="closest" hidden></div>
 <div id="summary"><span>Connector<strong id="cut"></strong></span><span>Outlet pipe<strong id="cutAction"></strong></span></div>
 <div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
@@ -120,7 +121,11 @@ function open() {
   const write = (v: number[]) =>
     inputs.forEach((input, i) => (input.value = String(v[i])));
   if (shift) write(shift);
-  function updateShift() {
+  const axes = axisChoices(id("corrections"), (values) => {
+    write(values);
+    updateShift(true);
+  });
+  function updateShift(preview = false) {
     if (report.step !== 1 || committed) return;
     focus = 1;
     ghost = null;
@@ -128,10 +133,11 @@ function open() {
     message = values.every(Number.isFinite)
       ? ""
       : "Enter three signed offsets in inches.";
-    shift = message || values.every((x) => x === 0) ? null : values;
-    draw();
+    shift =
+      message || (!preview && values.every((x) => x === 0)) ? null : values;
+    draw(!preview);
   }
-  moves.oninput = updateShift;
+  moves.oninput = () => updateShift();
   for (const [k, v] of Object.entries({
     moveKeep: [-1.25, -0.32, 0.12],
     moveSwap: [-1.25, -0.33, 0.12],
@@ -144,7 +150,7 @@ function open() {
         updateShift();
       };
   }
-  function draw() {
+  function draw(resetAxes = false) {
     let showing: ReturnType<typeof shiftedPair> | typeof report = report;
     if (shift) {
       try {
@@ -160,6 +166,7 @@ function open() {
     editor.disabled = !!step || stale;
     id("movement").hidden = step !== 1 && !shift;
     moves.disabled = step !== 1 || stale;
+    axes(report, moves.disabled || message ? null : shift, resetAxes);
     id("moveTitle").textContent = shift
       ? (committed ? "Accepted B shift" : "Preview B shift") +
         " · " +
@@ -413,7 +420,7 @@ function open() {
       }
     };
   }
-  overlay.onchange = draw;
+  overlay.onchange = () => draw();
   if (fromLab)
     window.addEventListener("storage", (event) => {
       if (!event.key || event.key === KEY) draw();

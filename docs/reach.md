@@ -1702,3 +1702,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/correct-axis.json`. F
 The result gives a witnessed distance, a lower bound and the gap in inches. Every fixed setting's worst tip error changes by at most the translation length. The same bound holds after choosing the best setting because the axis, fall, stock and error constraints stay fixed. Each trial excludes the neighborhood inside its excess miss minus a 2e−9″ numerical guard. The search splits the closest remaining intervals until the gap is at most `resolution`, the trial budget runs out or the numerical floor is reached.
 
 **Bounded** means a fit within the requested distance gap. **Blocked** means a position change cannot fix a separate constraint. **Excluded** applies only inside this travel and reuse policy. **Budget exhausted** and **unresolved** may still include a usable proposal in `best.plan.replay`. Use the full precision coordinates for replay. Display digits describe a model, not achievable field precision.
+
+### Try nearby positions in 3D
+
+Open `/?demo=pair` and choose **Accept A**, **Move B after pinning**, **Miss**, then **Find nearby fits**. Each row changes one coordinate of that request. Switch rows to compare the previews or choose **Restore request** to return to the miss. The search uses the signed shifts in the inputs when you press Find. Manual edits clear the rows.
+
+Try **Replace**, check **Find with same outlet cut** and run the search again. A small move in X or Y lets the example keep both pieces. The checkbox filters search results only. **Accept shifted B** commits the visible proposal to this tab. The lab and its remembered end stay unchanged.
+
+![Three possible changes with the connector held and Z selected](reach/nearby-b.png)

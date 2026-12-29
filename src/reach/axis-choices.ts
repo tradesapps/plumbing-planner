@@ -1,0 +1,95 @@
+import { correctAxis } from "./correct-axis";
+import type { labPair } from "./lab-pair";
+type Report = ReturnType<typeof labPair>;
+
+export function axisChoices(
+  host: HTMLElement,
+  preview: (offset: number[]) => void,
+) {
+  host.innerHTML = `<div class="tools"><button id="findAxes">Find nearby fits</button>
+  <label><input id="reuseAxis" type="checkbox"> Find with same outlet cut</label></div>
+  <p>Move one coordinate up to ¼″ either way. Up to 256 trials per axis. Aim for a distance gap below 0.00001″.</p>
+  <div id="axisResults" aria-live="polite"></div>`;
+  const find = host.querySelector<HTMLButtonElement>("#findAxes")!;
+  const same = host.querySelector<HTMLInputElement>("#reuseAxis")!;
+  const results = host.querySelector<HTMLElement>("#axisResults")!;
+  const clear = () => results.replaceChildren();
+  same.onchange = clear;
+  return (a: Report, offset: number[] | null, reset: boolean) => {
+    if (reset || !offset) clear();
+    host.hidden = !offset;
+    if (!offset) return;
+    find.onclick = () => {
+      clear();
+      const title = document.createElement("p");
+      title.textContent =
+        "Changes from (" + offset.join(", ") + ")″. Choose a row to preview.";
+      results.append(title);
+      const rows: HTMLButtonElement[] = [];
+      function select(button: HTMLButtonElement, next: number[]) {
+        for (const row of rows)
+          row.setAttribute("aria-pressed", String(row === button));
+        preview(next);
+      }
+      const restore = document.createElement("button");
+      restore.id = "restoreB";
+      restore.textContent = "Restore request";
+      restore.onclick = () => select(restore, offset);
+      for (const [axisIndex, axis] of ["X", "Y", "Z"].entries()) {
+        const row = document.createElement("button");
+        rows.push(row);
+        row.id = "axis" + axis;
+        row.className = "missRow";
+        row.disabled = true;
+        const label = document.createElement("strong"),
+          detail = document.createElement("span");
+        row.append(label, detail);
+        results.append(row);
+        try {
+          const r = correctAxis(a.accepted, a.limits, offset, {
+            axisIndex,
+            travel: 0.25,
+            resolution: 0.00001,
+            budget: 256,
+            reuse: same.checked,
+          });
+          const { best, status, uncertainty } = r;
+          const note = r.trials + " trials · " + status;
+          if (best) {
+            row.disabled = false;
+            label.textContent =
+              axis +
+              " " +
+              (best.adjust > 0 ? "+" : "") +
+              Number(best.adjust.toFixed(8)) +
+              "″ · " +
+              (best.plan.keep
+                ? "Keep outlet"
+                : "Cut " + Number(best.plan.outlet.toFixed(6)) + "″");
+            detail.textContent =
+              note +
+              " · distance gap ≤ " +
+              Math.ceil(uncertainty! * 1e8) / 1e8 +
+              "″";
+            row.onclick = () => select(row, best.shift);
+          } else {
+            label.textContent =
+              axis +
+              " · " +
+              (status === "excluded"
+                ? "No fit within ±¼″"
+                : status === "blocked"
+                  ? "Blocked"
+                  : "Still unknown");
+            detail.textContent = r.reason ?? note;
+          }
+        } catch (err) {
+          label.textContent = axis + " · Check unavailable";
+          detail.textContent =
+            err instanceof Error ? err.message : "Check inputs.";
+        }
+      }
+      if (rows.some((row) => !row.disabled)) results.append(restore);
+    };
+  };
+}

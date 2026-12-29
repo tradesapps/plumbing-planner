@@ -180,3 +180,20 @@
   background: #f4efff;
   color: #513597;
 }
+#corrections {
+  border-top: 1px solid #d1dfe2;
+  padding: 10px 0 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#corrections .tools {
+  align-items: center;
+}
+#corrections .missRow:disabled {
+  opacity: 1;
+  background: #f1f5f6;
+  cursor: default;
+}
+#restoreB {
+  margin-top: 8px;
+}
