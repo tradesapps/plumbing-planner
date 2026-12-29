@@ -188,6 +188,8 @@ export function readJobForm(root: HTMLElement): JobInput {
   return {
     name: text("name"),
     wallLength: text("wallLength"),
+    studOffset: text("studOffset"),
+    joistOffset: text("joistOffset"),
     studKind: text("studKind") as JobInput["studKind"],
     studSpacingIn: Number(text("studSpacingIn")),
     bearing: root.querySelector<HTMLInputElement>('[data-field="bearing"]')?.checked ?? false,
