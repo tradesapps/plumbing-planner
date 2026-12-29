@@ -2,6 +2,8 @@ import { build } from "./model";
 import {
   gridExample,
   gridMiss,
+  measuredFirst,
+  remainingTurns,
   gridStudy,
   gridTrial,
   keepGrid,
@@ -28,9 +30,10 @@ el("app").innerHTML = `
 <aside>
  <div class="line"><h2 id="count"></h2><span id="lock"></span></div>
  <p id="hint"></p>
- <div class="group filters"><button id="near">Closest end</button><button id="wide">Widest allowance</button></div>
+ <p id="turnRange" hidden></p>
+ <div class="group filters" id="filters"><button id="near">Closest end</button><button id="wide">Widest allowance</button></div>
  <div id="diagram" role="group" aria-label="Verified pairs by signed lead and connector tape ticks"></div>
- <div class="line legend"><span>Less tolerance</span><i></i><span>More tolerance</span></div>
+ <div class="line legend" id="legend"><span>Less tolerance</span><i></i><span>More tolerance</span></div>
  <div id="pick">
   <div class="line"><b id="selection"></b><div class="group"><button aria-label="Previous pair" id="prev">←</button><button aria-label="Next pair" id="next">→</button></div></div>
   <div class="marks"><div>Lead<strong id="lead"></strong></div><div>Connector<strong id="connector"></strong></div></div>
@@ -40,6 +43,15 @@ el("app").innerHTML = `
  </div>
  <div class="actions"><button id="acceptGrid">Apply</button><button id="pinGrid">Apply &amp; pin first</button><button hidden id="releaseGrid">Release first pin</button></div>
  <small id="note" role="status"></small>
+ <details id="record"><summary id="recordTitle">Record a glued first elbow</summary>
+ <div id="freeRecord">
+ <p>Look downstream on the lead. Start at straight down, positive clockwise. Enter the actual roll. This keeps the accepted second roll, even if it misses.</p>
+ <div class="line"><label>First roll (°) <input id="actual" type="number" min="-180" max="180" step="any" required></label>
+ <button id="tryActual">Preview</button></div>
+ <div id="confirmRow" hidden><button id="install">Record as installed</button> <button id="cancelActual">Cancel</button></div>
+ </div>
+ <div id="fixedRecord" hidden><p id="gluedInfo"></p><button id="correctGrid">Correct installed record</button></div>
+ <small id="recordNote" role="status"></small></details>
  <details><summary>Geometry and measuring references</summary>
  <p>Illustrative 2″ ABS assembly with a rigid 706 X trap, two 321 elbows, 1″ exposed lead and 3″ exposed connector. The remembered end comes from 0° / −15°.</p>
  <p>Each step is 1/16″ on a 7½″ circumference. Look downstream along each straight pipe. Lead zero is straight down. Connector zero follows the first inlet projected onto its cross-section. Positive marks run clockwise.</p>
@@ -65,6 +77,8 @@ try {
 } catch {
   damaged = true;
 }
+const actualInput = el("actual") as HTMLInputElement;
+let measured: typeof accepted | undefined;
 let study = gridStudy(accepted),
   selected = study.initial,
   original = false,
@@ -100,9 +114,11 @@ function drawGrid() {
       '<path d="M34 ' +
       y(v) +
       'H390"/>' +
-      ((v - y0) % 2 === 0 || v === y1
-        ? '<text x="18" y="' + (y(v) + 4) + '">' + v + "</text>"
-        : "");
+      (study.held
+        ? ""
+        : (v - y0) % 2 === 0 || v === y1
+          ? '<text x="18" y="' + (y(v) + 4) + '">' + v + "</text>"
+          : "");
   }
   const max = Math.max(0.01, ...rows.map((r) => r.lower?.width ?? 0));
   el("diagram").innerHTML =
@@ -143,9 +159,12 @@ function drawGrid() {
     });
 }
 function paint() {
-  const trial = gridTrial(accepted, study, selected);
+  const trial = selected && gridTrial(accepted, study, selected);
   const failure = inspecting ? gridMiss(accepted, study, selected) : undefined;
-  const p = failure?.pose ?? (original ? accepted.pose : trial.pose);
+  const p =
+    measured?.pose ??
+    failure?.pose ??
+    (original || !trial ? accepted.pose : trial.pose);
   const info = el("explain");
   info.hidden = !failure;
   if (failure) {
@@ -170,7 +189,7 @@ function paint() {
       " / second " +
       sign(second);
   }
-  btn("inspectMiss").hidden = !selected.failure;
+  btn("inspectMiss").hidden = !selected?.failure;
   btn("inspectMiss").textContent = failure ? "Back to pair" : "See miss";
   el("kind").classList.toggle("failure", !!failure);
   view.show(
@@ -182,17 +201,35 @@ function paint() {
   );
   const { point, axis } = recall(accepted);
   const actual = build(p);
-  el("roll").textContent = fmt(p.roll) + "°";
+  el("roll").textContent = (failure ? fmt(p.roll) : p.roll) + "°";
   el("turn").textContent = fmt(p.turn) + "°";
   el("miss").textContent = fmt(actual.point.distanceTo(point)) + "″";
   el("tilt").textContent =
     fmt((actual.axis.angleTo(axis) * 180) / Math.PI) + "°";
-  el("kind").textContent = failure
-    ? "MISSED LIMIT · 2″ ABS"
-    : original
-      ? "ACCEPTED · 2″ ABS"
-      : "PREVIEW · 2″ ABS";
+  el("kind").textContent = measured
+    ? "MEASUREMENT PREVIEW"
+    : failure
+      ? "MISSED LIMIT · 2″ ABS"
+      : original || !trial
+        ? "ACCEPTED · 2″ ABS"
+        : "PREVIEW · 2″ ABS";
   el("swap").textContent = original ? "Show preview" : "Show accepted";
+  const empty = !trial;
+  btn("swap").hidden = empty || !!measured;
+  btn("releaseGrid").disabled = damaged || !!failure;
+  btn("correctGrid").disabled = damaged || !!failure;
+  btn("tryActual").disabled = damaged || !!failure;
+  el("confirmRow").hidden = !measured;
+  for (const id of [
+    "diagram",
+    "filters",
+    "legend",
+    "pick",
+    "acceptGrid",
+    "pinGrid",
+  ])
+    el(id).hidden = empty || !!measured || (id === "pinGrid" && !!study.held);
+  if (empty || measured) return;
   el("diagram")
     .querySelectorAll("circle")
     .forEach((c) =>
@@ -203,7 +240,11 @@ function paint() {
     );
   el("selection").textContent =
     "Allowance rank " + selected.rank + " of " + study.rows.length;
-  el("lead").textContent = signed(selected.y) + (study.held ? " · pinned" : "");
+  el("lead").textContent = study.held
+    ? accepted.pose.roll +
+      "° · " +
+      (accepted.locks.first === "installed" ? "installed" : "pinned")
+    : signed(selected.y);
   el("connector").textContent = signed(selected.x);
   el("room").textContent = selected.lower
     ? "±" +
@@ -237,19 +278,58 @@ function pick(row: Row) {
   paint();
 }
 function refresh(message: string) {
+  measured = undefined;
   study = gridStudy(accepted);
   el("note").textContent = damaged
     ? "Stored job cannot be read. Saving is disabled."
     : message;
   el("count").textContent = study.rows.length + " verified pairs";
-  el("hint").textContent = study.held
-    ? "First elbow fixed. Choose another connector mark."
-    : "Pick a dot. Lead ticks increase upward, connector ticks to the right.";
-  el("lock").textContent = study.held ? "First pinned" : "Two free joints";
-  btn("pinGrid").hidden = !!study.held;
+  const installed = accepted.locks.first === "installed";
+  const free = !study.held;
+  const angle = accepted.pose.roll + "°";
+  el("hint").textContent = !study.rows.length
+    ? "No verified connector marks for " +
+      angle +
+      " among " +
+      study.result.tested +
+      " tested. " +
+      study.result.unresolved +
+      " unresolved. Showing accepted assembly."
+    : study.held
+      ? "First elbow fixed at " + angle + ". Choose another connector mark."
+      : "Pick a dot. Lead ticks increase upward, connector ticks to the right.";
+  el("lock").textContent = installed
+    ? "First installed"
+    : study.held
+      ? "First pinned"
+      : "Two free joints";
+  el("turnRange").hidden = free;
+  if (study.held) {
+    const r = remainingTurns(accepted);
+    el("turnRange").textContent = r.intervals.length
+      ? "Nominal second roll before errors (approx.) " +
+        r.intervals
+          .map(([lo, hi]) => fmt(lo) + "° to " + fmt(hi) + "°")
+          .join(" or ")
+      : !r.connectorOK
+        ? "Fixed connector misses the fall minimum."
+        : r.reason;
+  }
   btn("releaseGrid").hidden = accepted.locks.first !== "pin";
-
-  drawGrid();
+  el("recordTitle").textContent = installed
+    ? "Installed first elbow · " + angle
+    : "Record a glued first elbow";
+  el("record").hidden = !installed && !free;
+  el("freeRecord").hidden = !free;
+  el("fixedRecord").hidden = !installed;
+  el("gluedInfo").textContent =
+    "The first elbow stays at " +
+    angle +
+    ". Correcting this record turns it into a pin. Release the pin separately before entering a new measurement.";
+  el("recordNote").textContent = "";
+  actualInput.value = String(accepted.pose.roll);
+  if (study.rows.length) drawGrid();
+  else el("diagram").replaceChildren();
   pick(study.initial);
 }
 function store(next: typeof accepted, message: string) {
@@ -298,4 +378,41 @@ btn("releaseGrid").onclick = () =>
     apply(accepted, { type: "lock", part: "first", state: "free" }),
     "First pin released. Angles preserved.",
   );
+function cancelMeasurement() {
+  measured = undefined;
+  el("recordNote").textContent = "";
+  paint();
+}
+actualInput.oninput = cancelMeasurement;
+btn("cancelActual").onclick = cancelMeasurement;
+btn("tryActual").onclick = () => {
+  if (!actualInput.reportValidity()) return;
+  measured = measuredFirst(accepted, actualInput.valueAsNumber);
+  el("recordNote").textContent =
+    "First " +
+    measured.pose.roll +
+    "° with second " +
+    measured.pose.turn +
+    "°. Recording fixes the first elbow and upstream parts.";
+  paint();
+};
+btn("install").onclick = () => {
+  if (!measured || damaged || measured.pose.roll !== actualInput.valueAsNumber)
+    return;
+  store(
+    measured,
+    "First elbow installed. Second roll unchanged until you apply.",
+  );
+};
+btn("correctGrid").onclick = () => {
+  if (
+    accepted.locks.first !== "installed" ||
+    !confirm("Correct the installed first elbow to a pin at the same angle?")
+  )
+    return;
+  store(
+    apply(accepted, { type: "correct", part: "first" }),
+    "Corrected to a pin. Release separately to change the angle.",
+  );
+};
 refresh("Preview only. Changes save to this tab when applied.");

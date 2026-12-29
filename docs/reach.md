@@ -729,3 +729,11 @@ This tab saves the demo separately from your regular job. The chart shows 75 dis
 Choose **Widest allowance** with both joints free, then **See miss**. The dots and tape marks still describe the intended pair. The model shows a demonstrated miss with the first roll shifted by +8.752487° and the second by −8.752487°. The axis error reaches 20.00002104°, just beyond 20°. The detailed readout shows the excess even when the compact metrics round to the limit. For this pair every combination inside ±8.7523° passes. The exact boundary lies between the proven width and the demonstrated miss.
 
 Choose **Back to pair** to restore the nominal trial. A miss can never be applied or pinned. After pinning the first elbow its error stays at zero, including in the failure example. A setting without a demonstrated failure has no miss to display.
+
+### Record the actual glued angle
+
+In **/?demo=grid**, start with both joints free. Open **Record a glued first elbow**, enter **6.375** and choose **Preview**. Check the actual first angle and the accepted second angle. Only **Record as installed** saves the measurement. This represents work already done. The record keeps the previous second roll and target even if they no longer work together.
+
+There are 11 verified second marks in this example. **Widest allowance** suggests −30°. Apply it and reload. The first roll remains 6.375°, without rounding to a tape tick. To correct a mistaken measurement, open **Installed first elbow**, choose **Correct installed record** and confirm. That leaves a pin. **Release first pin** is a separate action.
+
+Try **17.75°** instead. No connector tick passes with the ±0.5° error allowance, although the nominal second roll can run from about −41.2689° to −38.7947°. At **100°** the connector itself misses the minimum fall. Turning only the exit cannot repair that. All three trials use the same remembered end, cuts and generous demo tolerances.

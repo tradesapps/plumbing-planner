@@ -1,3 +1,4 @@
+import { fallAim } from "./fall-aim";
 import { adopt, apply, fresh, recall, remember, type Session } from "./session";
 import { targetAt } from "./solve";
 import { gridAllowance } from "./grid-allowance";
@@ -110,4 +111,18 @@ export function gridMiss(s: Session, study: Study, row: Study["rows"][number]) {
   if (!(grade ? value < limit : value > limit))
     throw Error("Cannot reproduce the reported miss.");
   return { pose, first, second, value, limit, reason, grade };
+}
+
+// A measurement records the real first joint even when there is no
+// possible matching second tick. Never substitute a suggested turn here.
+export function measuredFirst(s: Session, roll: number) {
+  if (fixedBy(s.locks, "first")) throw Error("First elbow already held.");
+  if (!Number.isFinite(roll) || Math.abs(roll) > 180)
+    throw Error("Use a first roll from −180° to 180°.");
+  const measured = apply(s, { type: "place", change: { roll } });
+  return apply(measured, { type: "lock", part: "first", state: "installed" });
+}
+export function remainingTurns(s: Session) {
+  const { minimum, limits } = exampleLimits;
+  return fallAim(s, minimum, limits);
 }

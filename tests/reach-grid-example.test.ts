@@ -87,3 +87,71 @@ it("independently reproduces all demonstrated misses, including with a fixed fir
   expect(gridMiss(s, a, a.initial)?.value).toBeCloseTo(20.000021040133397, 9);
   expect(s.pose.roll).toBe(0);
 });
+
+import { measuredFirst, remainingTurns } from "../src/reach/grid-example";
+it("holds the measured installation off-grid and checks every remaining mark independently", () => {
+  const s = gridExample();
+  const installed = read(JSON.stringify(measuredFirst(s, 6.375)));
+  expect(installed.pose).toEqual({ ...s.pose, roll: 6.375 });
+  expect(installed.outlet).toEqual(s.outlet);
+  const study = gridStudy(installed);
+  const target = replay(s.pose);
+  const valid: number[] = [];
+  for (let turn = -180; turn < 180; turn += 3) {
+    // Independent sample check at 0.01° spacing including both error limits.
+    let pass = true;
+    for (let k = -50; k <= 50; k++) {
+      const [x, y, z, u, v, w] = replay({
+        ...installed.pose,
+        turn: turn + k / 100,
+      });
+      if (
+        (-12 * w) / Math.hypot(u, v) < 0.25 ||
+        Math.hypot(x - target[0], y - target[1], z - target[2]) > 1.2 ||
+        u * target[3] + v * target[4] + w * target[5] <
+          Math.cos((20 * Math.PI) / 180)
+      ) {
+        pass = false;
+        break;
+      }
+    }
+    if (pass) valid.push(turn);
+  }
+  expect(valid.length).toBeGreaterThan(1);
+  expect(study.rows.map((r) => r.choice.turn).sort((a, b) => a - b)).toEqual(
+    valid,
+  );
+  for (const r of study.rows) {
+    const next = keepGrid(installed, study, r);
+    expect(next.pose.roll).toBe(6.375);
+    expect(next.locks.first).toBe("installed");
+    expect(next.outlet).toEqual(s.outlet);
+  }
+  expect(() => measuredFirst(installed, 6)).toThrow();
+  const corrected = apply(installed, { type: "correct", part: "first" });
+  expect(corrected.locks.first).toBe("pin");
+  expect(() => measuredFirst(corrected, 6)).toThrow();
+  expect(() =>
+    apply(installed, { type: "lock", part: "first", state: "free" }),
+  ).toThrow();
+  for (const v of [Infinity, NaN, 180.1, -181])
+    expect(() => measuredFirst(s, v)).toThrow();
+});
+it("keeps the actual record even when all 120 marks miss", () => {
+  const s = measuredFirst(gridExample(), 100);
+  expect(gridStudy(s).rows).toHaveLength(0);
+  expect(remainingTurns(s).connectorOK).toBe(false);
+  expect(s.pose.turn).toBe(-15);
+  expect(s.locks.first).toBe("installed");
+});
+it("distinguishes the empty tape grid from a continuous nominal turn", () => {
+  const s = measuredFirst(gridExample(), 17.75);
+  expect(gridStudy(s).result).toMatchObject({
+    verified: 0,
+    tested: 120,
+    unresolved: 0,
+  });
+  const [[lo, hi]] = remainingTurns(s).intervals;
+  expect(lo).toBeCloseTo(-41.26894, 4);
+  expect(hi).toBeCloseTo(-38.79466, 4);
+});

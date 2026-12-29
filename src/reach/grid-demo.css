@@ -407,3 +407,24 @@ details p {
   background: #fff2e7;
   font-size: 13px;
 }
+#record .line,
+#confirmRow,
+#fixedRecord button {
+  margin-top: 10px;
+}
+#actual {
+  padding: 7px;
+  width: 110px;
+  font-size: 16px;
+  border: 1px solid #afc6cb;
+  border-radius: 6px;
+}
+#install {
+  background: #006e67;
+  color: white;
+}
+#turnRange {
+  color: #365164;
+  font-size: 13px;
+  margin: 4px 0 12px;
+}
