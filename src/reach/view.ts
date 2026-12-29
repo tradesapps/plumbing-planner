@@ -321,9 +321,11 @@ export class View {
           ? new V(0, -0.001, 1)
           : mode === "front"
             ? new V(0, -1, 0)
-            : mode === "pair"
-              ? new V(-0.48, 1, 1.15)
-              : new V(0.47, -1, 0.53);
+            : mode === "cone"
+              ? new V(-0.5, -1, 1.15)
+              : mode === "pair"
+                ? new V(-0.48, 1, 1.15)
+                : new V(0.47, -1, 0.53);
     this.span = Math.max(14, box.getSize(new V()).length() * 0.89 + 6);
     this.camera.position.copy(center).addScaledVector(dir, 80);
     this.camera.zoom = 1;
@@ -410,7 +412,13 @@ export class View {
           new T.LineBasicMaterial({
             color: circle ? 0x6442bf : 0x007267,
             transparent: true,
-            opacity: circle ? 1 : this.outlet.mode === "band" ? 0.67 : 0.45,
+            opacity: circle
+              ? 1
+              : this.outlet.mode === "cone"
+                ? 0.84
+                : this.outlet.mode === "band"
+                  ? 0.67
+                  : 0.45,
             depthWrite: false,
             depthTest: !circle,
           }),
@@ -430,7 +438,7 @@ export class View {
       cross.position.copy(this.miss);
       this.root.add(cross);
       line(this.root, [m.point, this.miss], ORANGE, true);
-      tag(this.miss, "MISS", "alt");
+      tag(this.miss, this.outlet?.mode === "cone" ? "GOAL" : "MISS", "alt");
     }
     const arrow = new T.ArrowHelper(m.axis, m.point, 1.5, TEAL, 0.4, 0.25);
     // ArrowHelper shares global geometry. Give the disposable scene its own.

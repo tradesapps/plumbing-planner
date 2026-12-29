@@ -4,7 +4,7 @@ import { fixedBy, build, RISE } from "./model";
 import { dimensions, radialSection, remainingCircle } from "./envelope";
 
 export type OutletGuide = {
-  mode: "volume" | "band" | "circle";
+  mode: "volume" | "band" | "circle" | "cone";
   curves: V[][];
   caption: string;
 };

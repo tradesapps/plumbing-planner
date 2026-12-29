@@ -1271,3 +1271,13 @@ Run `npm run reach -- examples/nearest-outlet.json`. Keep the pose through the c
 The read-only command takes a three-component point in inches or `"saved"` for just the remembered point. Both cut bounds are required, above ¾″ and at most 36¾″, including one socket. Equal bounds mean a pre-cut outlet. Omit `minimumFall` to allow both rising and falling outlets. A held bend fixes its turn, a held pipe also fixes its cut. An incompatible hold or grade has no candidate. For tied rolls the report gives one representative, preferring the current turn when possible.
 
 The tip moves on a section of a cone. Let **q** be the requested point relative to the last elbow center, **u** the unit outlet direction, and L the bend leg plus cut minus insertion. Squared miss is |**q**|² + L² − 2L(**q**·**u**). Every allowed L is positive. Thus maximize the sinusoid **q**·**u** over the allowed roll intervals first, then clamp that projection to the allowed L range. Only the sinusoid peak and interval endpoints are needed. Nominal geometry only. No collision, code or installation check.
+
+## Finish a pinned connector in 3D
+
+Open `/?demo=cone` or **Examples → Finish a pinned connector**. The orange connector stays fixed. Green lines outline where the outlet tip can go. Rotate the 3D view or switch to Front and Top. Use equal cut bounds for a single arc. The lines illustrate the surface, while an analytic calculation finds the closest tip. The target marker is omitted for points 40″ or farther from the origin. Read the signed error and axis for the numerical result.
+
+1. Try **Use accepted end** to see whether the accepted placement meets the current grade. Clear Fall to allow a level outlet.
+2. Reset the example. The initial 0.11282″ miss is outside the zero allowance. **Allow ⅛″** admits the position. Inspect **What changes?** and the new direction. A socket at a fixed direction needs a different check.
+3. Choose **Pin second elbow** and **Accept end**. Reach shrinks to a line. Pin the outlet pipe too and one point remains. Change Max cut to 3″ to see the stock conflict. Only accepted states persist on reload. **Export accepted JSON** leaves the lab save alone.
+
+![Pinned connector with outlet reach](reach/outlet-cone.png)

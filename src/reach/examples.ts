@@ -27,6 +27,12 @@ export const examples = [
     "Where can the end go?",
     [
       [
+        "cone",
+        "openCone",
+        "Finish a pinned connector",
+        "Swivel the last bend and vary one cut. Check the closest point before accepting.",
+      ],
+      [
         "volume",
         "openVolume",
         "Four paths to one point",

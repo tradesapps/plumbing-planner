@@ -1,4 +1,6 @@
-if (new URLSearchParams(location.search).get("demo") === "sweep") {
+if (new URLSearchParams(location.search).get("demo") === "cone") {
+  void import("./cone-page");
+} else if (new URLSearchParams(location.search).get("demo") === "sweep") {
   void import("./sweep").catch((error: Error) => {
     if (new URLSearchParams(location.search).get("case") !== "job") throw error;
     document.title = "Reach · Saved job";

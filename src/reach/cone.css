@@ -1,0 +1,29 @@
+.cone #direction {
+  line-height: 1.85;
+  color: #124c50;
+  background: #eaf6f5;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.cone #direction:empty {
+  display: none;
+}
+.cone #tolerance {
+  width: 93px;
+  margin-left: 6px;
+}
+.cone #status {
+  color: #006b65;
+}
+.cone #status.stop {
+  color: #92410c;
+}
+.cone #apply:disabled {
+  background: #dce5e5;
+  color: #48606a;
+  opacity: 1;
+}
+.cone #receipt {
+  color: #006b65;
+  font-weight: 600;
+}
