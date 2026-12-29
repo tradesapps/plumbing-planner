@@ -41,3 +41,13 @@ The script accepts only the two recorded RFA digests. It reads one compressed me
 1. Open each family in Revit. In Family Types, use Manage Lookup Tables → Export as described in [Charlotte Pipe’s guide](https://www.charlottepipe.com/uploads/documents/technical/RVT-HOW-TO.pdf). Check ND = 2, HL and A against the table above.
 2. Use a 2″ instance and verify Main Nominal Diameter after regeneration. Section through both connector axes. Extend the axes to intersect and measure along each axis from the intersection to the hub lip. Measure lip to stop separately if an actual shoulder is present. A connector origin may lie inside the socket.
 3. If the solid omits the shoulder, mark that distance unknown. Even a modeled stop gives no dry insertion depth. Confirm critical dimensions with Charlotte Pipe for the exact 2″ ABS 324 before using the result for a cut.
+
+## Measure the construction
+
+Open `/?demo=bim` for the 324 comparison or `/?demo=bim&model=321` for the 45° check. The bench page also links to this view. Try a 4½″ cut, then 7¼″. The gap grows by 2¾″. The displacement between the two predicted outlets stays the same. A 1½″ cut is the zero-gap limit. The drawing shows theoretical axes and ignores body clearance.
+
+Select a point or use **Inspect** for its coordinates. Forward is X, sideways is Y, and the inlet face center is (0, 0). The long ticks are hub faces and the short ticks are socket stops. **To stop** and **To face** are measured from the nearest theoretical axis intersection. Tick widths are symbols only. The input accepts inches as decimals or fractions such as `4 1/2`.
+
+**Download DXF** includes both constructions regardless of the visible selection. In CAD, set units to inches. Isolate CATALOG or TABLE, then use endpoint snaps along the centerline. For the supplied example, measure 4.5″ between the two inner stops and 3″ between the inner faces. The difference is the sum of both insertions. Both layers coincide for 321.
+
+![The 324 catalog and Revit table constructions on the same axes](bim.png)

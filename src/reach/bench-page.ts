@@ -70,7 +70,7 @@ id("app").innerHTML =
 <li>Record the full connector length before assembly. Measure exposed pipe between facing hub lips along the connector. Stripes show hidden pipe schematically.</li>
 <li>Measure C between parallel axes. Measure D between open face planes along the inlet direction. A square helps transfer both to paper. Do not include extra stubs.</li>
 <li>Use known measurements only. Never force a dry joint to the stop. A dry fit does not establish final insertion.</li></ol>
-</details></section>
+</details><a href="?demo=bim" target="_blank" rel="noopener">Compare catalog and Revit dimensions ↗</a></section>
 <section class="check"><div id="result" aria-live="polite"></div></section>
 </div>
 <section id="changes"></section>
