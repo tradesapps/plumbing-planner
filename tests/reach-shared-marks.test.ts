@@ -94,3 +94,29 @@ it.each([45, 22.5] as const)(
     }
   },
 );
+it("checks every B stop against the requested translation and replays both commands", () => {
+  const baseline = sharedWalk(false, 0, "reuse");
+  const v = [Math.cos(Math.PI / 8), 0, -Math.sin(Math.PI / 8)];
+  const kinds = { replace: 0, tape: 0, continuous: 0 };
+  for (let n = -45; n <= 60; n++) {
+    const x = sharedWalk(false, 2, "move", n);
+    x.ends[1].point.forEach((a, i) =>
+      expect(a).toBeCloseTo(baseline.ends[1].point[i] + (v[i] * n) / 1000, 10),
+    );
+    expect(x.ends[1].axis).toEqual(baseline.ends[1].axis);
+    expect(x.pinned.pose.gap).toBe(x.final!.pose.gap);
+    expect(x.final!.locks).toEqual(x.pinned.locks);
+    expect(x.steps.commands.reduce(placeOutlet, x.steps.start)).toEqual(
+      x.accepted,
+    );
+    expect(x.pinned.pose.tail === x.final!.pose.tail).toBe(!!x.selected);
+    if (n === -16) expect(x.connector).toBe(4 + 35 / 64);
+    if (n === 30) expect(x.same!.tape!.choice).toBeNull();
+    if (n === 50) expect(x.selected).toBeNull();
+    kinds[
+      x.same?.tape?.choice ? "tape" : x.selected ? "continuous" : "replace"
+    ]++;
+  }
+  console.log(kinds);
+  expect(() => sharedWalk(false, 1, "move", 61)).toThrow();
+}, 15000);

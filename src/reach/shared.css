@@ -99,3 +99,21 @@
   color: #215268;
   line-height: 1.5;
 }
+.shared #motion label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.shared #motion {
+  margin: 10px 0;
+}
+.shared #motion button {
+  padding: 7px 4px;
+}
+.shared #motion input {
+  margin: 8px 0;
+}
+.shared #motion:not([hidden]) + #intro {
+  font-size: 13px;
+  margin-bottom: 6px;
+}

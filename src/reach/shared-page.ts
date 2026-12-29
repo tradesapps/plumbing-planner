@@ -8,6 +8,7 @@ import "./shared.css";
 const key = "dwv.reach.shared.1";
 const id = (k: string) => document.getElementById(k) as HTMLButtonElement;
 let scenario: Scenario = "change";
+let shift = 0;
 let short = false,
   step = 0,
   focus = 0,
@@ -15,7 +16,8 @@ let short = false,
 try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   if (saved) {
-    sharedWalk(saved.short, saved.step, saved.scenario);
+    sharedWalk(saved.short, saved.step, saved.scenario, saved.shift);
+    shift = saved.shift ?? 0;
     scenario = saved.scenario ?? "change";
     short = saved.short;
     step = saved.step;
@@ -33,7 +35,12 @@ id("app").innerHTML = `
 <div class="legend"><span>Installed elbow</span><span id="linkState"></span><label><input type="checkbox" id="overlay" checked> <b id="other"></b></label></div></section>
 <aside><div class="steps"><span>01 · Compare</span><span>02 · Pin A</span><span>03 · Fit B</span></div>
 <h1>One cut, two targets</h1>
-<label class="scenario">Second target<select id="scenario"><option value="change">Replace outlet</option><option value="reuse">Roll only</option><option value="tight">Tight fit</option></select></label>
+<label class="scenario">Second target<select id="scenario"><option value="change">Replace outlet</option><option value="reuse">Roll only</option><option value="move">Move B</option><option value="tight">Tight fit</option></select></label>
+<div id="motion" hidden>
+<label for="slide">Move B along connector <strong id="shift"></strong></label>
+<input id="slide" type="range" step="1" min="-45" max="60">
+<div class="tools"><button id="easy">Easy</button><button id="small">Finer</button><button id="narrow">Tight</button><button id="different">Replace</button></div>
+</div>
 <p id="intro"></p><div id="spans" aria-label="Connector cut ranges in inches"></div>
 <div class="tools" id="choiceRow"><button id="shortCut">4½″ · A only</button><button id="jointCut">4 9/16″ · Both</button></div>
 <p id="sameLengths"></p><div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
@@ -51,16 +58,31 @@ const overlay = document.querySelector<HTMLInputElement>("#overlay")!;
 const cases = document.querySelector<HTMLSelectElement>("#scenario")!;
 cases.onchange = () => {
   if (step) return;
+  shift = 0;
   scenario = cases.value as Scenario;
   short = false;
   focus = 0;
   draw();
 };
+const slider = document.querySelector<HTMLInputElement>("#slide")!;
+function moveTo(n: number) {
+  if (!step && scenario === "move") {
+    shift = n;
+    draw();
+  }
+}
+slider.oninput = () => moveTo(slider.valueAsNumber);
+const stops = { easy: 0, small: -16, narrow: 30, different: 50 };
+for (const [name, n] of Object.entries(stops))
+  id(name).onclick = () => moveTo(n);
 const fmt = (n: number) => Number(n.toFixed(6)) + "″";
 function save(n: number) {
-  sharedWalk(short, n, scenario);
+  sharedWalk(short, n, scenario, shift);
   if (n)
-    sessionStorage.setItem(key, JSON.stringify({ short, step: n, scenario }));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ short, step: n, scenario, shift }),
+    );
   else sessionStorage.removeItem(key);
   step = n;
   focus = n ? 1 : 0;
@@ -68,8 +90,17 @@ function save(n: number) {
   draw();
 }
 function draw() {
-  const { ends, same, both, pinned, final, connector, steps, accepted } =
-    sharedWalk(short, step, scenario);
+  const {
+    ends,
+    selected,
+    same,
+    both,
+    pinned,
+    final,
+    connector,
+    steps,
+    accepted,
+  } = sharedWalk(short, step, scenario, shift);
   const blocked = !final;
   const active = focus && final ? final : pinned;
   const other = focus ? pinned : final;
@@ -102,13 +133,22 @@ function draw() {
   id("jointCut").setAttribute("aria-pressed", String(!short));
   cases.disabled = !!step;
   cases.value = scenario;
+  id("motion").hidden = scenario !== "move";
+  slider.disabled = !!step;
+  slider.value = String(shift);
+  id("shift").textContent = (shift > 0 ? "+" : "") + fmt(shift / 1000);
+  slider.setAttribute("aria-valuetext", id("shift").textContent!);
+  for (const [name, n] of Object.entries(stops)) {
+    id(name).disabled = !!step;
+    id(name).setAttribute("aria-pressed", String(n === shift));
+  }
   id("choiceRow").hidden = !!same;
-  id("sameLengths").hidden = !same;
-  if (same?.plan) {
+  id("sameLengths").hidden = !selected;
+  if (selected) {
     if (!step)
       id("intro").textContent =
         "Both pieces stay the same length. Compare the last bend at A and B.";
-    const { interval, outlet } = same.plan;
+    const { interval, outlet } = selected;
     id("sameLengths").textContent =
       "Connector " +
       fmt(connector) +
@@ -121,14 +161,14 @@ function draw() {
       " wide).";
   }
   const bands = [...both.windows.map((x) => x.span!), same?.span ?? both.span!];
-  const lo = bands[0][0] - 0.01,
-    hi = bands[1][1] + 0.01;
+  const lo = Math.min(...bands.map((x) => x[0])) - 0.01,
+    hi = Math.max(...bands.map((x) => x[1])) + 0.01;
   const percent = (x: number) => ((x - lo) / (hi - lo)) * 100 + "%";
   id("spans").innerHTML = bands
     .map(
       ([a, b], i) =>
         "<div><b>" +
-        ["A", "B", same ? "Pair" : "Both"][i] +
+        ["A", "B", selected ? "Pair" : "Both"][i] +
         '</b><span><i style="left:' +
         percent(a) +
         ";width:" +
@@ -173,12 +213,37 @@ function draw() {
     : "Both ends work with " +
       fmt(connector) +
       ". Only the last roll and outlet cut change.";
-  if (same) {
+  if (selected) {
     id("info").className = scenario === "tight" ? "bad" : "good";
     id("info").textContent =
       scenario === "tight"
         ? "Between marks through 1/128″. This narrow interval is a model result. Check field precision."
         : "Keep both cuts. Only the last elbow rolls, from 60° to 43°.";
+  }
+  if (scenario === "move") {
+    const tape = same?.tape,
+      q = tape?.choice;
+    if (!step)
+      id("intro").textContent = tape
+        ? "Pairs · " +
+          tape.totals
+            .map((t) => t.count + " at 1/" + t.denominator + "″")
+            .join(" · ")
+        : "No common pair. Both rows below use the same connector.";
+    id("info").className = q ? "good" : "bad";
+    id("info").textContent = q
+      ? "Keep " +
+        q.connector +
+        " + " +
+        q.outlet +
+        ". Shared marks at 1/" +
+        q.denominator +
+        "″. Only roll changes."
+      : selected
+        ? "Continuous pair only. No common marks through 1/128″. Check field precision."
+        : "Keep " +
+          fmt(connector) +
+          " connector. B requires a different outlet cut.";
   }
   id("action").textContent =
     step === 2
@@ -222,6 +287,7 @@ overlay.onchange = draw;
 id("reset").onclick = () => {
   short = false;
   scenario = "change";
+  shift = 0;
   save(0);
 };
 for (const k of ["iso", "front", "top"])

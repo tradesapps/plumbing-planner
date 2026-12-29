@@ -8,14 +8,19 @@ import { cutRegion } from "./two-covered";
 import { placeOutlet, type PlaceOutlet } from "./outlet-proposal";
 import { heldCuts } from "./held-cuts";
 export const limits = doc.commands[0];
-export type Scenario = "change" | "reuse" | "tight";
+export type Scenario = "change" | "reuse" | "tight" | "move";
 export function sharedWalk(
   short: boolean,
   step: number,
   scenario: Scenario = "change",
+  shift = 0,
 ) {
   if (
-    !["change", "reuse", "tight"].includes(scenario) ||
+    !Number.isInteger(shift) ||
+    shift < -45 ||
+    shift > 60 ||
+    (shift !== 0 && scenario !== "move") ||
+    !["change", "reuse", "tight", "move"].includes(scenario) ||
     (short && scenario !== "change")
   )
     throw Error("Choose a compatible example.");
@@ -26,21 +31,26 @@ export function sharedWalk(
   const ends = structuredClone(
     scenario === "change" ? limits.ends : twin.commands[0].ends,
   );
-  if (scenario === "reuse") {
+  if (scenario === "reuse" || scenario === "move") {
     const v = build(start.pose).v.toArray();
-    ends[1].point = ends[1].point.map((a, i) => a - 0.03 * v[i]);
+    ends[1].point = ends[1].point.map(
+      (a, i) => a + (shift / 1000 - 0.03) * v[i],
+    );
   }
   const same =
     scenario === "change" ? null : sharedPieces(start, ends, limits, errors);
-  if (same && !same.plan) throw Error("Check roll example.");
+  if (same && !same.plan && scenario !== "move")
+    throw Error("Check roll example.");
   const both = sharedConnector(start, ends, limits, errors);
   if (!both.plan || !both.span) throw Error("Check shared example.");
+  const selected =
+    (scenario === "move" ? same?.tape?.choice?.witness : null) ?? same?.plan;
   const [a, b] = ends;
   const first = cutRegion(start, a.point, { ...limits, axis: a.axis }, errors);
   if (!first.span) throw Error(first.failure);
   const commands: PlaceOutlet[] = short
     ? [{ ...first.preview(4.5, 5.8125).cmd, pin: "pipe" }]
-    : (same?.plan?.replay.commands ?? both.plan.replay.commands);
+    : (selected?.replay.commands ?? both.plan.replay.commands);
   const pinned = placeOutlet(start, commands[0]);
   const final = commands[1] ? placeOutlet(pinned, commands[1]) : null;
   const second = heldCuts(pinned, b.point, { ...limits, axis: b.axis }, errors);
@@ -49,12 +59,13 @@ export function sharedWalk(
   const accepted = step === 2 ? final! : step === 1 ? pinned : start;
   return {
     both,
+    selected,
     ends,
     same,
     pinned,
     final,
     accepted,
-    connector: short ? 4.5 : (same?.plan?.connector ?? both.plan.connector),
+    connector: short ? 4.5 : (selected?.connector ?? both.plan.connector),
     steps: { start, commands: commands.slice(0, step) },
   };
 }

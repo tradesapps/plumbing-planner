@@ -1551,3 +1551,18 @@ Choose **Start over → Tight fit**. The B target is 0.03″ farther along the c
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/paired-target-marks.json`. Choosing the connector first gives 4½″, with a possible outlet range of about 5.792632″–5.793733″. That row misses every tested tape mark. Counting across all rows instead gives 0, 0, 2 and 4 pairs on the 1/16″, 1/32″, 1/64″ and 1/128″ grids. The chosen 4 35/64″ connector serves both ends with a 5¾″ outlet.
 
 The original continuous plan remains under `plan`. Use `tape.choice.witness.replay` for the tape pair. With a specified connector or a held one, counts refer to outlet marks at that exact connector only. A free pair uses the larger of the two worst squared misses for ranking after preferring one cut on sixteenths. This maximum remains convex along each connector row. Each placement is checked against its own target and limits.
+
+## Slide the second target
+
+At `/?demo=shared` choose **Move B**. This shifts the requested point along the connector without changing the requested axis. The controls move in thousandths of an inch to make narrow numerical differences visible. The range spans −0.045″ to +0.060″ relative to the roll-only target.
+
+| Stop | Shift | What can stay |
+| --- | ---: | --- |
+| Easy | 0″ | Both pieces at 1/16″ marks |
+| Finer | −0.016″ | Both at 1/64″, with a 4 35/64″ connector and 5¾″ outlet |
+| Tight | +0.030″ | Both if lengths between tested marks are allowed |
+| Replace | +0.050″ | Same connector, different outlet |
+
+Across the 106 displayed stops, 43 have paired marks, nine require continuous lengths and 54 require different outlets. Each stop is evaluated independently. Changing the target is a preview until accepting A, which fixes the target choice for the second placement. **Start over** restarts this example. Actual work precision and access are separate checks.
+
+![Moving B to a finer pair](reach/move-b.png)
