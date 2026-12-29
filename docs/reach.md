@@ -654,3 +654,20 @@ In the [same −17° case](#correcting-the-second-setting), choose **Keep both f
 ![Range that covers both checks](reach/fall-envelope.png)
 
 Run `npm run reach -- examples/fall-envelope.json`. Each interval already keeps both grades throughout the roll errors and meets the nominal end. For each smaller cell of half-width h, the solver checks its middle setting with second uncertainty widened by h. A passing box covers all allowed errors for the whole cell. To exclude a cell it looks for an actual error at the middle whose miss persists when shifted by up to h. The end displacement from shifting is at most 2 × outlet leg including tail × sin(bend angle) × sin(h/2), and the axis turns at most h. The same relative error then demonstrates failure at each setting. Uncertain cells are split until the width or budget stop. The command defaults to 256 cells and 0.001° resolution. Each coverage check uses up to 64 error boxes, each exclusion check up to 16. Budget zero keeps the separate nominal choices and leaves their intervals unresolved.
+
+### Checking connector marks for fall and end
+
+Open **Try connector marks** under **Check roll errors** in the [−17° example](#fall-under-roll-error). Enter 7.5″ for the full straight-pipe circumference. Choose **Check marks for fall and end**. The first proposed roll remains at zero. The calculation includes the stated ±0.5° errors on both dry rolls.
+
+![Checking the tape increments for both limits](reach/fall-ticks.png)
+
+Look downstream along the connector. The zero reference is the first inlet axis projected into the connector cross-section. For this horizontal trap start, clockwise distances correspond to negative second turns. A vertical start reverses that relationship. Use loose pipe for a connector that will be hidden between sockets. Use the straight pipe circumference, measured separately from its cut length.
+
+|Mark clockwise|Second turn|Least exit fall, in/ft|
+|---|---:|---:|
+|⅜″|−18°|0.25548|
+|7/16″|−21°|0.35417|
+
+Both pass the end and fall checks. At 1/16″, each tick is 3° and 2 of 120 signed marks pass. At 1/32″ the −19.5° and −22.5° marks also pass. Select a mark to preview. **Apply turn** and **Save** keep the pose. The wrap measurement is temporary.
+
+Run `npm run reach -- examples/fall-ticks.json`. Positive inches are clockwise, negative counterclockwise, and a held setting has no new mark. Each tick is checked directly, including marks in regions where the continuous calculation stopped early. An unresolved error bound is counted separately. A zero count applies only to this first setting, grid and stated limits.

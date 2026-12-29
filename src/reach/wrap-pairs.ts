@@ -5,7 +5,7 @@ import type { Elbow } from "./clocking";
 import { wrapMark } from "./wrap-mark";
 
 type Tick = { inches: number | null; angle: number };
-function ticks(
+export function ticks(
   s: Session,
   part: Elbow,
   circumference: number | undefined,

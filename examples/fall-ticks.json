@@ -1,0 +1,18 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 0, "lead": 1, "roll": 0, "turn": -17 }
+    },
+    { "type": "remember" },
+    {
+      "type": "fallTicks",
+      "circumference": 7.5,
+      "division": 16,
+      "first": 0.5,
+      "second": 0.5,
+      "minimum": 0.25,
+      "limits": { "position": 0.4, "direction": 5 }
+    }
+  ]
+}

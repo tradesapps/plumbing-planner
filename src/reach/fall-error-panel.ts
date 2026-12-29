@@ -1,3 +1,4 @@
+import { tickPanel, drawTicks } from "./fall-tick-panel";
 import { fallEnvelope } from "./fall-envelope";
 import { fallRange } from "./fall-range";
 import { fallError } from "./fall-error";
@@ -11,7 +12,7 @@ export const errorPanel = `<div id="gradeRisk">
 <div class="row"><label for="driftFirst">First ±°</label><input id="driftFirst" type="number" min="0" max="180" step="any" value="0.5"></div>
 <div class="row"><label for="driftSecond">Second ±°</label><input id="driftSecond" type="number" min="0" max="180" step="any" value="0.5"></div>
 <div id="driftResult" role="status"></div>
-<div id="driftChoices"></div>
+<div id="driftChoices"></div>${tickPanel}
 <small>Fixed lengths. Held rolls have zero drift. This check leaves the assembly unchanged.</small>
 </div></div>`;
 
@@ -28,6 +29,7 @@ export function drawDrift(
   if (!enabled) return;
   const choices = document.getElementById("driftChoices")!;
   choices.replaceChildren();
+  input("driftTape").hidden = true;
   const first = input("driftFirst"),
     second = input("driftSecond");
   first.disabled = !!fixedBy(s.locks, "first");
@@ -114,6 +116,15 @@ export function drawDrift(
         button.onclick = () => preview(turn);
         choices.append(button);
       });
+      if (limits)
+        drawTicks(
+          pose ? { ...s, pose } : s,
+          minimum,
+          r.first,
+          r.second,
+          limits,
+          preview,
+        );
       if (limits && range.intervals.length) {
         const solve = document.createElement("button");
         solve.id = "checkEnvelope";

@@ -1620,3 +1620,10 @@ select {
   color: #005e51;
   border-color: #89bcad;
 }
+#driftTape {
+  padding: 8px 0;
+}
+#tickPreview {
+  width: 100%;
+  font-size: 13px;
+}

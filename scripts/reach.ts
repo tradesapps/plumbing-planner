@@ -1,3 +1,4 @@
+import { fallTicks } from "../src/reach/fall-ticks";
 import { fallEnvelope } from "../src/reach/fall-envelope";
 import { fallRange } from "../src/reach/fall-range";
 import { fallError } from "../src/reach/fall-error";
@@ -127,6 +128,19 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request roll allowance last");
       return rollRoom(state, cmd.position, cmd.direction);
+    }
+    if (cmd.type === "fallTicks") {
+      if (cmd !== doc.commands.at(-1) || !cmd.limits)
+        throw Error("Request connector marks last with end limits.");
+      return fallTicks(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.first,
+        cmd.second,
+        cmd.limits,
+        cmd.circumference,
+        cmd.division,
+      );
     }
     if (cmd.type === "fallEnvelope") {
       if (cmd !== doc.commands.at(-1) || !cmd.limits)
