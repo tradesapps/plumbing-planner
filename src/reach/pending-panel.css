@@ -1,0 +1,53 @@
+#pendingOutlet {
+  border: 1px solid #95c6bd;
+  border-radius: 12px;
+  background: #f3fbf9;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+#pendingOutlet p {
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+#pendingOutlet .endList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#pendingOutlet .endList button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  font-size: 12px;
+  padding: 10px 8px;
+}
+#pendingOutlet .endList button[aria-pressed="true"] {
+  border-color: #1869b0;
+  box-shadow: 0 0 0 1px #1869b0;
+  color: #124a80;
+}
+#pendingOutlet strong {
+  font-size: 17px;
+}
+#pendingOutlet small {
+  font-size: 11px;
+  font-weight: 500;
+}
+#pendingActions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+#pendingActions[hidden],
+#pendingOutlet[hidden] {
+  display: none;
+}
+#pendingActions button {
+  font-size: 12px;
+  flex: 1;
+  padding: 9px 4px;
+}
+#pendingActions #useOutlet {
+  color: white;
+  background: #006d65;
+}

@@ -1889,3 +1889,13 @@ Choose **Pin bend only** in the comparison. **Use bare pin** returns a held elbo
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/resume-bend.json`. The example begins after an elbow was pinned, then recorded as installed. Each of the two plans has a single replay command, **finishCut**. The accepted result retains the installed elbow. Neither option needs to rotate it again.
 
 To create this kind of job from the loose pipe example, change the labBend command to **saveBend**. The result remains a version 4 assembly with optional `pendingFinish` data containing the original job and request. The reader reconstructs the accepted pin, compares the geometry, locks and remembered target, then checks both lengths again against the current job. Unusable extra data leaves the basic assembly readable. An older reader can discard the choices when it saves.
+
+### Leave the socket empty and finish later
+
+After **Use bare pin**, select **Save** or **Export**. The choices belong to this exact job. On reload or import look for **Finish this socket** above the part inspector. You can record the elbow as installed and still choose the loose pipe afterward.
+
+Select A or B for a blue preview. You can download its **Replay file**. The ordinary job export and local save still have a bare socket until you explicitly accept a pipe. **Cancel** returns to the bare pin. **Accept A** or **Accept B** places the pipe and clears the pending choices. Save the result to keep it.
+
+Changing the target, changing the held geometry, releasing the pin or fitting another pipe invalidates the pending choices. A stronger installed lock stays installed when the pipe is accepted.
+
+![Choosing a last pipe after installation and reload](reach/pending-outlet.png)

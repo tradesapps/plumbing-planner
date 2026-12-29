@@ -1,8 +1,12 @@
 import { bendInput, bendOutput, returnBend } from "./bend-return";
+import { attachFinish } from "./pending-finish";
 import type { Session } from "./session";
 import "./bend-dialog.css";
 
-export function tryBend(current: () => Session, adopt: (s: Session) => void) {
+export function tryBend(
+  current: () => Session,
+  adopt: (s: Session, pending: string | null) => void,
+) {
   const source = JSON.stringify(current());
   sessionStorage.removeItem(bendOutput);
   sessionStorage.setItem(bendInput, source);
@@ -41,8 +45,12 @@ export function tryBend(current: () => Session, adopt: (s: Session) => void) {
       if (!verified || verified !== sessionStorage.getItem(bendOutput))
         throw Error("Result changed. Restart this comparison.");
       const checked = returnBend(current(), source, verified);
+      const pending =
+        checked.pose.tail === null
+          ? JSON.stringify(attachFinish(source, JSON.parse(verified).request))
+          : null;
       modal.close();
-      adopt(checked);
+      adopt(checked, pending);
     } catch (e) {
       accept.disabled = true;
       note.textContent =

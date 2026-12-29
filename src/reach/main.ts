@@ -1,3 +1,4 @@
+import { pendingPanel } from "./pending-panel";
 import { pipeDatums, type Straight } from "./pipe-datums";
 import { exampleDialog } from "./examples";
 import {
@@ -152,6 +153,7 @@ $("app").innerHTML = `
             ? `<div class="demoBand"><div class="row"><strong>5″ connector · trap demo</strong><a href="./" id="returnLab">Return to lab</a></div><small>Try both roll pairs or slide the heading. Saves stay in this tab. Export to keep a copy.</small></div>`
             : ""
   }
+  <div id="pendingOutlet" hidden></div>
   <div id="partInspector" class="block" hidden>
     <div class="row"><strong id="partName">Pick a part</strong><button id="endPick" class="plain">Done</button></div>
     <div id="inspectPipes" class="row"><span>See inside</span><button id="inspect-lead">Inlet</button><button id="inspect-pipe">Connector</button><button id="inspect-tail">Outlet</button></div>
@@ -330,6 +332,27 @@ type RangeStudy =
   Segment | ReturnType<typeof rollRanges> | ReturnType<typeof trapCut>;
 let study: RangeStudy | undefined;
 let otherPair: Choice | undefined;
+const outletPanel = pendingPanel(
+  () => session,
+  paint,
+  () => {
+    clearOptions();
+    view.picking = false;
+    closeUp = undefined;
+    goal = undefined;
+    previous = undefined;
+    fill(build(session.pose));
+    invalid = false;
+  },
+  (next) => {
+    previous = undefined;
+    changed(next);
+    view.picking = true;
+    picked = "tail";
+    paint();
+    say("Outlet accepted. The bend stays fixed. Save to keep this finish.");
+  },
+);
 let restoredSession = false;
 let invalid = false,
   damaged = false;
@@ -337,6 +360,7 @@ try {
   const saved = storage().getItem(storageKey);
   if (saved) {
     session = read(saved);
+    if (!demo) outletPanel.load(saved);
     restoredSession = true;
     $("saved").textContent = "Restored";
   }
@@ -1050,7 +1074,18 @@ function paint() {
     aiming || !!comparing || !!study || !!fallChoice || !!wrapChoice,
   );
   if (showConnectorDemo) showConnectorGuide(session, connectorChoice);
-  const shortTrial = connectorChoice ?? fallChoice ?? wrapChoice?.pose;
+  const outletTrial = outletPanel.draw(
+    !!demo ||
+      !!study ||
+      !!comparing ||
+      aiming ||
+      !!fallChoice ||
+      !!wrapChoice ||
+      !!connectorChoice ||
+      !!closeUp,
+  );
+  const shortTrial =
+    outletTrial?.pose ?? connectorChoice ?? fallChoice ?? wrapChoice?.pose;
   const guide = guidePanel.open
     ? drawClock(
         { ...session, pose: p },
@@ -1089,7 +1124,8 @@ function paint() {
   }
   const caption = view.show(
     { ...session, pose: p },
-    wrapChoice?.target ??
+    outletTrial?.target ??
+      wrapChoice?.target ??
       (aiming || connectorChoice || (fallChoice && input("fallSaved").checked)
         ? savedEnd
         : (comparing ?? goal)),
@@ -1122,40 +1158,43 @@ function paint() {
     !!shortTrial || aiming || turns || (comparing ? !preview : !previous);
   input("map").disabled = aiming || !!comparing || !!shortTrial;
   sweep.hidden ||= aiming || !!comparing || !!shortTrial;
-  $("mapInfo").textContent = view.picking
-    ? "Click a part · Drag to orbit"
-    : connectorChoice
-      ? "Blue · connector trial"
-      : fallChoice
-        ? "Blue · roll and fall"
-        : wrapChoice
-          ? "Blue · wrap marks"
-          : aiming
-            ? aimed
-              ? cutMode
-                ? "Blue · cuts and rolls"
-                : jointMap
-                  ? "Blue · two-roll trial"
-                  : "Blue · one-joint trial"
-              : "Remembered end"
-            : overlay
-              ? "Solid " + activePair + " · Violet " + (3 - activePair)
-              : turns
-                ? "Trap heading · fixed landing point"
-                : study
-                  ? "start" in study
-                    ? "Violet · reachable from A toward B"
-                    : "First roll · fixed landing point"
-                  : comparing
-                    ? "Orange ring · fixed pipe end"
-                    : sweep.hidden
-                      ? "Drag to orbit · Scroll to zoom"
-                      : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+  $("mapInfo").textContent = outletTrial
+    ? "Blue · outlet preview"
+    : view.picking
+      ? "Click a part · Drag to orbit"
+      : connectorChoice
+        ? "Blue · connector trial"
+        : fallChoice
+          ? "Blue · roll and fall"
+          : wrapChoice
+            ? "Blue · wrap marks"
+            : aiming
+              ? aimed
+                ? cutMode
+                  ? "Blue · cuts and rolls"
+                  : jointMap
+                    ? "Blue · two-roll trial"
+                    : "Blue · one-joint trial"
+                : "Remembered end"
+              : overlay
+                ? "Solid " + activePair + " · Violet " + (3 - activePair)
+                : turns
+                  ? "Trap heading · fixed landing point"
+                  : study
+                    ? "start" in study
+                      ? "Violet · reachable from A toward B"
+                      : "First roll · fixed landing point"
+                    : comparing
+                      ? "Orange ring · fixed pipe end"
+                      : sweep.hidden
+                        ? "Drag to orbit · Scroll to zoom"
+                        : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
 function clearOptions() {
+  outletPanel.cancel();
   aiming = false;
   picked = undefined;
   study = undefined;
@@ -1272,12 +1311,14 @@ on("tryBend", async () => {
       return;
     tryBend(
       () => session,
-      (next) => {
-        previous = session.pose;
+      (next, pending) => {
+        outletPanel.load(pending);
+        previous = undefined;
         closeUp = undefined;
         view.picking = true;
-        picked = next.pose.tail === null ? "last" : "tail";
         changed(next);
+        picked = next.pose.tail === null ? "last" : "tail";
+        paint();
         $("partInspector").closest("aside")!.scrollTop = 0;
         say(
           next.pose.tail === null
@@ -2170,7 +2211,7 @@ on("accept", () => {
 function save() {
   if (damaged) return say("Storage unavailable. Export a copy instead.", true);
   try {
-    storage().setItem(storageKey, JSON.stringify(session));
+    storage().setItem(storageKey, JSON.stringify(outletPanel.file()));
     $("saved").textContent = demo ? "Tab saved" : "Saved locally";
   } catch {
     say("Save failed. Export a copy instead.", true);
@@ -2198,6 +2239,7 @@ input("import").onchange = async () => {
     )
       return;
     previous = undefined;
+    if (!demo) outletPanel.load(copy);
     changed(next);
     view.preset();
   } catch (e) {
@@ -2208,7 +2250,7 @@ input("import").onchange = async () => {
 on("export", () =>
   download(
     demo ? "reach-demo.json" : "reach.json",
-    JSON.stringify(session, null, 2),
+    JSON.stringify(outletPanel.file(), null, 2),
     "application/json",
   ),
 );
