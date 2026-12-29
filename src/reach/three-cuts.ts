@@ -1,3 +1,10 @@
+import {
+  checkLimits,
+  margins,
+  restrictedSlide,
+  type CutLimits,
+  type Shortfall,
+} from "./cut-limits";
 import { Vector3 } from "three";
 import {
   build,
@@ -31,6 +38,7 @@ type Status =
 export type Probe = { heading: number } & (
   | { status: "found"; choice: Placement }
   | { status: Status }
+  | { status: "stock"; failed: Shortfall[] }
   | {
       status: "parallel" | "tangent";
       span: {
@@ -214,6 +222,39 @@ export function threeCutsAt(
   t: Target,
   heading: number,
   station?: number,
+  limits?: CutLimits,
+): Probe {
+  if (limits !== undefined) checkLimits(limits);
+  const r = unlimited(s, t, heading, station);
+  if (limits === undefined) return r;
+  if (r.status === "found") {
+    const failed = margins(r.choice, limits).filter((x) => x.spare < -1e-8);
+    return failed.length ? { heading, status: "stock", failed } : r;
+  }
+  if (!("span" in r)) return r;
+  const x = restrictedSlide(r.span, limits);
+  const reject: Probe = {
+    heading,
+    status: "stock",
+    failed: margins(r.span.midpoint, limits).filter((x) => x.spare < -1e-8),
+  };
+  if (!x) return reject;
+  const minOpen = r.span.minOpen && x.min === r.span.min,
+    maxOpen = r.span.maxOpen && x.max === r.span.max;
+  if (x.min === x.max && (minOpen || maxOpen)) return reject;
+  const mid = threeCutsAt(s, t, heading, (x.min + x.max) / 2, limits);
+  if (mid.status !== "found") return reject;
+  return {
+    ...r,
+    span: { ...r.span, ...x, minOpen, maxOpen, midpoint: mid.choice },
+  };
+}
+
+function unlimited(
+  s: Session,
+  t: Target,
+  heading: number,
+  station?: number,
 ): Probe {
   const p = s.pose;
   if (p.trap === null || p.tail === null)
@@ -277,6 +318,7 @@ export function threeCuts(
   t: Target,
   step = 1,
   probes: number[] = [],
+  limits?: CutLimits,
 ) {
   if (
     !Number.isFinite(step) ||
@@ -290,7 +332,7 @@ export function threeCuts(
   const grid = held
     ? [s.pose.trap!]
     : Array.from({ length: Math.ceil(360 / step) }, (_, i) => -180 + i * step);
-  const checks = grid.map((h) => threeCutsAt(s, t, h));
+  const checks = grid.map((h) => threeCutsAt(s, t, h, undefined, limits));
   const counts: Record<string, number> = {};
   for (const r of checks) counts[r.status] = (counts[r.status] ?? 0) + 1;
   return {
@@ -299,9 +341,9 @@ export function threeCuts(
     counts,
     choices: checks.flatMap((r) => (r.status === "found" ? [r.choice] : [])),
     trades: specialHeadings(s, t)
-      .map((h) => threeCutsAt(s, t, h))
+      .map((h) => threeCutsAt(s, t, h, undefined, limits))
       .filter((r) => "span" in r),
-    probes: probes.map((h) => threeCutsAt(s, t, h)),
+    probes: probes.map((h) => threeCutsAt(s, t, h, undefined, limits)),
   };
 }
 export function useThreeCuts(
@@ -310,8 +352,9 @@ export function useThreeCuts(
   heading: number,
   pin?: Part,
   station?: number,
+  limits?: CutLimits,
 ) {
-  const r = threeCutsAt(s, t, heading, station);
+  const r = threeCutsAt(s, t, heading, station, limits);
   if (r.status !== "found")
     throw Error("No verified placement at this heading (" + r.status + ").");
   return adopt(s, r.choice.pose, pin);

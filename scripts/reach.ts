@@ -747,7 +747,7 @@ function run(path: string) {
           cmd.applyHeading !== undefined
         )
           throw Error("Use threeCuts to adopt a verified heading.");
-        return threeRanges(state, target);
+        return threeRanges(state, target, cmd.limits);
       }
       if (cmd.type === "threeCuts") {
         if (cmd.applyHeading === undefined) {
@@ -757,7 +757,7 @@ function run(path: string) {
             cmd.inletCut !== undefined
           )
             throw Error("Choose a verified heading before continuing.");
-          return threeCuts(state, target, cmd.step, cmd.probes);
+          return threeCuts(state, target, cmd.step, cmd.probes, cmd.limits);
         }
         state = useThreeCuts(
           state,
@@ -765,6 +765,7 @@ function run(path: string) {
           cmd.applyHeading,
           cmd.pin,
           cmd.inletCut,
+          cmd.limits,
         );
         continue;
       }

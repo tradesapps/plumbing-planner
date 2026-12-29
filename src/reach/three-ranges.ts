@@ -1,7 +1,9 @@
+import { type CutLimits } from "./cut-limits";
 import { Vector3 } from "three";
 import {
   leg,
   MAX_GAP,
+  DEPTH,
   RISE,
   TRAP_FACE,
   RAD,
@@ -25,7 +27,12 @@ const sub = (p: number[], q: number[]) => sum(p, q, -1);
 
 // h is horizontal. With t=tan((heading-center)/2), every h component
 // has denominator M. Two semicircles keep |t| <= 1.
-function boundaries(s: Session, target: Target, center: number) {
+function boundaries(
+  s: Session,
+  target: Target,
+  center: number,
+  limits?: CutLimits,
+) {
   const u = target.axis.clone().normalize(),
     q = target.point.clone();
   q.z -= RISE;
@@ -46,26 +53,42 @@ function boundaries(s: Session, target: Target, center: number) {
   // D² = (q·(h×u))² / ((1-h·u)(h·u-b)). For K and L,
   // multiply by 1-(h·u)², isolate D c (1-h·u), then square.
   const system = [oneMinus, delta, Z];
-  for (const D of [2 * f, 2 * f + MAX_GAP])
+  function ends(name: keyof CutLimits, depth: number, max: number) {
+    const band = limits?.[name];
+    return [
+      ...new Set([
+        0,
+        max,
+        ...[band?.min, band?.max].flatMap((v) =>
+          v !== undefined && v >= depth && v <= depth + max ? [v - depth] : [],
+        ),
+      ]),
+    ];
+  }
+  for (const x of ends("connector", 2 * DEPTH, MAX_GAP)) {
+    const D = 2 * f + x;
     system.push(sub(sq(Z), scale(mul(oneMinus, delta), D * D)));
+  }
   const right = scale(mul(mul(sq(Z), oneMinus), sq(M)), c * c);
   const K = mul(sub(H, scale(d, U)), M),
     L = sub(scale(sq(M), U), mul(d, H));
-  for (const x of [0, 36]) {
-    for (const p of [
-      sub(K, scale(den, TRAP_FACE + f + x)),
-      sub(L, scale(den, f + x)),
-    ])
+  for (const [name, coord, offset, depth] of [
+    ["inlet", K, TRAP_FACE + f, 2 * DEPTH],
+    ["outlet", L, f, DEPTH],
+  ] as const) {
+    for (const x of ends(name, depth, 36)) {
+      const p = sub(coord, scale(den, offset + x));
       system.push(sub(mul(sq(p), delta), right));
+    }
   }
   return system.flatMap((p) =>
     roots(p, -1, 1).map((x) => center + (2 * Math.atan(x)) / RAD),
   );
 }
 
-export function threeRanges(s: Session, t: Target) {
+export function threeRanges(s: Session, t: Target, limits?: CutLimits) {
   const held = fixedBy(s.locks, "trap"),
-    special = threeCuts(s, t, 180).trades;
+    special = threeCuts(s, t, 180, [], limits).trades;
   const points = held
     ? [s.pose.trap!]
     : [
@@ -74,13 +97,13 @@ export function threeRanges(s: Session, t: Target) {
         0,
         90,
         180,
-        ...boundaries(s, t, -90),
-        ...boundaries(s, t, 90),
+        ...boundaries(s, t, -90, limits),
+        ...boundaries(s, t, 90, limits),
         ...special.map((x) => x.heading),
       ];
   const cuts = [...new Set(points)].sort((a, b) => a - b);
   const probe = (a: number) => {
-    const r = threeCutsAt(s, t, a);
+    const r = threeCutsAt(s, t, a, undefined, limits);
     return r.status === "found" ? r.choice : undefined;
   };
   const intervals: Interval[] = [];

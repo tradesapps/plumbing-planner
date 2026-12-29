@@ -1187,3 +1187,11 @@ Open `/?demo=sweep&case=narrow` or select **Between samples**. The grid finds ze
 When several ranges exist, each has a separate row. Changing the range keeps the previous acceptance until you accept again. A pin freezes the anchored prefix and can reduce the choices to one heading. **Use slide** is separate when a single heading allows many inlet cuts. The limits use numerical root isolation. A dot, range or slide represents nominal geometry only.
 
 ![Preview of a verified fit between whole-degree samples](reach/narrow-sweep.png)
+
+## Fit the three pieces on hand
+
+Run `npm run reach -- examples/three-stock.json`. This uses the same outlet as `three-cuts.json`. Three usable lengths of 9.51″, 7.51″ and 9.76″ reduce the heading range to about **[23.426937°, 23.502125°]**. No whole-degree heading remains. Using an inlet piece already cut to 9.5″ further reduces it to **23.456°**.
+
+Both `threeRanges` and `threeCuts` accept optional `limits` keyed by `inlet`, `connector` and `outlet`. Each accepts a nonnegative `min`, `max` or both, measured in inches including insertion. Supply usable length after trim and kerf. For a pre-cut piece set min and max equal. These limits apply to the current command. Repeat them when adopting a placement. A pin or installation preserves accepted geometry in later commands.
+
+For a direct check, replace the type with `threeCuts` and add `"probes": [23.456, 24]`. A stock rejection lists each failing bound and signed remaining margin. Negative means the piece misses the limit. To accept add `"applyHeading": 23.456, "pin": "pipe"`. A 7.3″ connector now blocks the operation by 0.2″. Regular ranges use the extra length boundaries in the heading equations. Sliding ranges intersect the affine cut changes with each supplied limit. Cut comparison tolerance is 1e−8″ for floating-point arithmetic only.
