@@ -1601,3 +1601,18 @@ For the trap example, A has model roll 60° and B has model roll 43°. The proje
 Select a ray to see the additional turn allowed in either direction from that setting. Both cuts stay fixed. The readout already includes ±0.01″ on each cut and ±0.25° at the loose elbow. The figures stop at the first excluded turn in each direction, even when another angle would work further around the dial.
 
 In **Roll only**, A has about 0.176° extra in either direction. B has only 0.060°. In **Move B → Tight → Travel on tape marks**, preview the 1/128″ adjustment and select B. It lands on a numerical boundary. Do not count on additional rotation there. These are predicted limits for a model, with no allowance for fitting variation beyond the stated inputs.
+
+## Choose cuts for a forgiving last roll
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-allowance.json`. The final command `sharedAllowance` asks how far the last elbow can be off in either direction at **both** ends. It varies the cut pair together, retains the independent ±0.01″ saw errors and tests position, direction, fall and stock. The two targets are alternatives. Only one setting is installed.
+
+In this example, the minimum is ±0.25°. Set `denominator` to the marks available on the tape. Set it to `null` for continuous lengths. A held connector retains its exact length on every grid.
+
+| Grid | Connector | Outlet | Total roll error covered on both |
+| --- | ---: | ---: | ---: |
+| 1/16″ or 1/32″ | 4.5625″ | 5.75″ | ±0.31048° |
+| 1/64″ | 4.53125″ | 5.765625″ | ±0.49036° |
+| 1/128″ | 4.5546875″ | 5.75″ | ±0.58784° |
+| Continuous | ≈4.53934″ | ≈5.76320″ | ±0.62353° |
+
+Larger error boxes contain smaller ones. Each trial therefore removes or retains a nested set of possible pairs. Bisection keeps the last verified `plan.replay` and brackets the limit between `covered` and `rejected` within 0.00001° for a bounded result. Replay with the full JSON lengths. Rounding the continuous values in this table may lose the guarantee. A minimum miss applies to the requested grid and constraints. A numerical interruption yields an unresolved result, and ±180° is the full-circle cap.

@@ -1,3 +1,4 @@
+import {sharedAllowance} from "../src/reach/shared-allowance"
 import {sharedTravel} from "../src/reach/shared-travel"
 import {sharedPieces} from "../src/reach/shared-pieces"
 import {sharedConnector} from "../src/reach/shared-connector"
@@ -110,6 +111,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="sharedAllowance"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use sharedAllowance as the final command.")
+      return sharedAllowance(state,cmd.ends,cmd,cmd.errors,cmd.denominator)
     }
     if(cmd.type==="sharedTravel"){
       if(cmd!==doc.commands.at(-1))throw Error("Use sharedTravel as the final command.")
