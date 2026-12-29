@@ -24,6 +24,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { tapePanel, drawTape } from "./tape-panel";
 import { fitStock, moveLink } from "./fit-stock";
 import { compareStock, stockDifference } from "./find-cut";
 import { alignCut } from "./align-cut";
@@ -180,6 +181,7 @@ $("app").innerHTML = `
       <small id="optionNote" role="status"></small>
     </div>
   </div>
+  ${tapePanel}
   <details class="block" id="fall">
     <summary id="fallTitle">Straight pipe grades</summary>
     <p>Flow from inlet to outlet. Positive fall goes down. A negative value means the pipe rises.</p>
@@ -393,6 +395,11 @@ function displayGrades(p: Pose) {
     }),
   );
 }
+function updateTape() {
+  drawTape({ ...session, pose: preview?.pose ?? session.pose }, !!preview);
+}
+$("tape").ontoggle = updateTape;
+$("tape").onchange = updateTape;
 function paint() {
   const p = preview?.pose ?? session.pose,
     l = session.locks,
@@ -410,6 +417,7 @@ function paint() {
   $("acceptedOnly").hidden = !comparing;
   $("cutText").textContent = cutSheet(session);
   displayGrades(p);
+  updateTape();
   describePicked(p);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";

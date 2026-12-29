@@ -333,3 +333,15 @@ Run `npm run reach -- examples/fit-stock.json` to reproduce. For a sliding examp
 ![Selecting the two-inch station while keeping a five-inch connector](reach/stock-slide.png)
 
 With q measured from the trap rise datum, trap heading h, outlet direction u, elbow spacing D and bend angle a, put d = h·u. Both unknown outer lengths vanish on projection onto h×u. The remaining equation is (h·(u×q))² = D² (1−d)(d−cos(2a)). Solve in two bounded half-angle charts, project back for the outer cuts and replay. Parallel ends allow a slide. Near-parallel numerical coverage is unresolved. The free outer pieces each require ¼–36″ exposed in this trial. Only geometric alignment is checked.
+
+## Tape marks and outlet shift
+
+Open **Tape marks and outlet shift** on a preview or the accepted assembly. Pick ⅛, 1/16, 1/32 or 1/64″. A held or installed prefix stays exact. Check **Keep connector length exact** if that piece is already cut but still loose. Only this calculation holds it. No lengths or joint states are changed by the comparison.
+
+For the 5.01″ example, keep the connector exact and choose 1/16″. The nominal outer cuts of 2.495817″ and 4.665906″ round to 2.500000″ and 4.687500″. With fixed rolls and socket insertion, the outlet shifts by (−0.003603, +0.017955, −0.015392)″, or 0.023922″ total. This shift is relative to the nominal pose. Its axis stays unchanged.
+
+![Measuring a rounded pair of outer cuts](reach/tape.png)
+
+Run `npm run reach -- examples/tape.json` for a case where the two end pipes are parallel. Rounding each independently moves the outlet 0.055″. Taking the outlet down one mark instead gives 0.0075″. The comparison considers only the marks immediately above and below each free length, up to eight combinations, and prefers more exposed pipe on a distance tie. The length checks exclude missing outer pieces and negative connector gaps. Contact and exposures below ⅛″ are flagged separately. These are geometric comparisons, with no implied field tolerance.
+
+To measure the pre-cut piece via CLI, add `"rank": 1` to the fitStock command in examples/fit-stock.json and append `{"type":"tape","division":16,"holdConnector":true}` to the commands.

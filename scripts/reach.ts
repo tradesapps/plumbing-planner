@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { tape } from "../src/reach/tape";
 import { fitStock, moveLink } from "../src/reach/fit-stock";
 import { compareStock } from "../src/reach/find-cut";
 import { alignCut } from "../src/reach/align-cut";
@@ -98,6 +99,11 @@ function run(path: string) {
       if (!result.fit) throw Error(result.reason);
       state = adopt(state, result.fit.pose, cmd.pin);
       continue;
+    }
+    if (cmd.type === "tape") {
+      if (cmd !== doc.commands.at(-1))
+        throw Error("Request tape comparison last");
+      return tape(state, cmd.division, cmd.holdConnector);
     }
     if (cmd.type === "cuts") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request cuts last");

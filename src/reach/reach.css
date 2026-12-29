@@ -1038,3 +1038,49 @@ select {
   background: #fff2dc;
   color: #904406;
 }
+#tape .row {
+  margin: 10px 0;
+}
+#tick {
+  padding: 4px 10px;
+  border: 1px solid #b2c9cb;
+  border-radius: 5px;
+  background: white;
+}
+#tapeResult {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  margin: 8px 0;
+}
+#tapeResult table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: clamp(10px, 2.85vw, 12px);
+}
+#tapeResult th,
+#tapeResult td {
+  text-align: right;
+  padding: 5px 1px;
+  border-bottom: 1px solid #dfe9ed;
+}
+#tapeResult th:first-child {
+  text-align: left;
+}
+#tapeResult tr > :last-child {
+  color: #007663;
+}
+#tapeResult section {
+  padding: 8px 10px;
+  background: #edf3f5;
+  margin: 8px 0;
+  border-radius: 5px;
+  line-height: 1.55;
+}
+#tapeResult section + section {
+  background: #e4f6f2;
+  color: #005c51;
+}
+#tapeResult .badMark {
+  color: #974503;
+  background: #fff1db;
+}

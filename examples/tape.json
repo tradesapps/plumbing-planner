@@ -1,0 +1,6 @@
+{
+  "commands": [
+    { "type": "place", "change": { "trap": 0, "lead": 1.035, "gap": 3.5, "tail": 3.035, "turn": 0 } },
+    { "type": "tape", "division": 16 }
+  ]
+}
