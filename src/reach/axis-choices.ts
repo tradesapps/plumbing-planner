@@ -1,3 +1,6 @@
+import { nearestFree } from "./nearest-free";
+import { showMovementFilter } from "./move-filter-view";
+import type { MoveOption } from "./move-filter";
 import { tapeLabel, movementLabel } from "./tape-label";
 import { nearestMark } from "./nearest-mark";
 import { nearestHeld } from "./nearest-held";
@@ -13,7 +16,7 @@ export function axisChoices(
   <label><input id="reuseAxis" type="checkbox"> Keep cut for one-axis search</label></div>
   <p>Move one coordinate up to ¼″ either way. Up to 256 trials per axis. Aim for a distance gap below 0.00001″.</p>
   <button id="markChoices">Compare 3D moves</button>
-  <p>Move in any direction with no travel cap. Keep the outlet or cut to a tape mark.</p>
+  <p>Compare keeping the outlet with tape marks and a custom cut.</p>
   <div id="axisResults" aria-live="polite"></div>`;
   const find = host.querySelector<HTMLButtonElement>("#findAxes")!;
   const same = host.querySelector<HTMLInputElement>("#reuseAxis")!;
@@ -51,22 +54,40 @@ export function axisChoices(
       restore.onclick = () => select(restore, offset!, requestedCut);
       if (tape) {
         const unique = new Map<string, string>();
-        for (const d of [0, 16, 32, 64, 128]) {
+        const options: MoveOption[] = [];
+        for (const d of [0, 16, 32, 64, 128, -1]) {
+          const custom = d === -1;
           const row = document.createElement("button");
           rows.push(row);
-          row.id = "gridChoice" + d;
+          row.id = custom ? "custom" : "gridChoice" + d;
           row.className = "missRow";
           row.disabled = true;
           const label = document.createElement("strong"),
             detail = document.createElement("span");
           row.append(label, detail);
           results.append(row);
-          const name = d ? "1/" + d + "″" : "Keep";
+          const name = custom ? "Custom" : d ? "1/" + d + "″" : "Keep";
           try {
-            const r = d
-              ? nearestMark(a.accepted, a.limits, offset, d)
-              : nearestHeld(a.accepted, a.limits, offset);
+            const r = custom
+              ? nearestFree(a.accepted, a.limits, offset)
+              : d
+                ? nearestMark(a.accepted, a.limits, offset, d)
+                : nearestHeld(a.accepted, a.limits, offset);
             const b = r.best;
+            const description = b
+              ? custom
+                ? "Custom " + Number(b.plan.outlet.toFixed(8)) + "″"
+                : d
+                  ? name + " grid · " + tapeLabel(b.plan.outlet)
+                  : "Keep " + tapeLabel(b.plan.outlet)
+              : name;
+            options.push({
+              key: row.id,
+              label: description,
+              distance: b?.distance ?? null,
+              status: r.status,
+              lower: "lower" in r ? r.lower : undefined,
+            });
             if (!b) {
               label.textContent = name + " · " + r.status;
               detail.textContent = r.reason;
@@ -81,13 +102,17 @@ export function axisChoices(
               name +
               " · " +
               (b.plan.keep && d ? "Keep " : "") +
-              tapeLabel(cut) +
+              (custom ? Number(cut.toFixed(8)) + "″" : tapeLabel(cut)) +
               " · " +
               (b.distance === 0
                 ? "No move"
                 : "Move " + Number(b.distance.toFixed(7)) + "″");
             detail.textContent =
-              (r.status === "incomplete" ? "Best found · " : "") +
+              (["incomplete", "budget exhausted", "unresolved"].includes(
+                r.status,
+              )
+                ? "Best found · "
+                : "") +
               (prior
                 ? "Same result as " + prior
                 : b.distance === 0
@@ -100,6 +125,7 @@ export function axisChoices(
               e instanceof Error ? e.message : "Check inputs.";
           }
         }
+        showMovementFilter(results, options);
       } else
         for (const [axisIndex, axis] of ["X", "Y", "Z"].entries()) {
           const row = document.createElement("button");

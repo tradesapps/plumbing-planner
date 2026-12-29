@@ -1763,3 +1763,11 @@ For each corner i, take a unit normal nᵢ from its center Cᵢ toward the proje
 for nonzero denominator. This is a line in L. The maximum of these lines underestimates the required movement over all stock lengths. The search probes where that maximum is smallest, retaining every earlier bound. A pair of tips farther apart than the diameter can also exclude lengths by projecting their separation onto a fixed direction.
 
 A **bounded** result has a distance gap no greater than the requested resolution. A cutoff or unresolved result may include a verified witness without a tight bound. Use the full replay, including the exact cut, when comparing it to a tape mark.
+
+### How much may the target move?
+
+In `/?demo=pair&case=miss`, set **Movement limit** to the maximum translation of B, in inches. This is a comparison filter only. It does not relax tip tolerance, change the job, select a row or prevent you from previewing the other choices. The suggestion prefers the original outlet, then the coarsest verified grid, then a custom length.
+
+For **Miss**, 1/32″ of movement permits a 7¼″ outlet. At 1/64″ the suggestion is 7 9/32″. Enter 0.01266 to see the custom length. At zero the continuous lower bound excludes a fit. Enter 0.0126502 for an example with insufficient precision to decide. **Any** removes the filter. A row with zero movement already serves the requested point.
+
+![Movement limit and verified cut suggestion](reach/movement-limit.png)

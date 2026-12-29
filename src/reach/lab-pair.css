@@ -214,3 +214,41 @@
 .labPair #axisResults .missRow span {
   font-size: 12px;
 }
+.moveFilter {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.moveFilter label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.moveFilter input {
+  min-width: 0;
+  width: 118px;
+  padding: 6px;
+  font-size: 16px;
+  border: 1px solid #a7bec0;
+  border-radius: 6px;
+}
+.moveFilter .tools button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.moveFilter small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.moveFilter small:empty {
+  display: none;
+}
+.moveFilter strong {
+  color: #005448;
+}
+.labPair #axisResults .suggest {
+  box-shadow: inset 4px 0 #008878;
+  padding-left: 13px;
+}
