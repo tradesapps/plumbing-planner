@@ -1,0 +1,214 @@
+import { View } from "./view";
+import { exampleDialog } from "./examples";
+import { pinPairs, pinLimits, replayWalk, shiftOutlet } from "./pin-walk";
+import { downloadJSON, exportPlacement } from "./outlet-handoff";
+import { fraction } from "./two-mark-panel";
+import { build } from "./model";
+import "./pin.css";
+
+const id = (k: string) => document.getElementById(k)!;
+const button = (k: string) => id(k) as HTMLButtonElement;
+const key = "dwv.reach.pin.walk.1";
+const pairs = pinPairs();
+const fmt = (n: number, d = 5) => String(Number(n.toFixed(d)));
+const signed = (n: number) => (n > 0 ? "+" : "") + fmt(n) + "″";
+let steps: number[] = [];
+let restored = false;
+try {
+  const saved = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+  replayWalk(saved);
+  steps = saved;
+} catch {
+  restored = true;
+}
+let choice = steps[0] ?? 0,
+  ticks = steps[1] ?? 0;
+let state = replayWalk(steps);
+document.title = "Reach · Pin a pipe";
+id("app").innerHTML = `
+<header><a href="./" aria-label="Reach lab" class="wordmark"><svg width="27" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 24V12a8 8 0 0 1 8-8h12M12 24v-8a4 4 0 0 1 4-4h8"/></svg>Reach</a>
+<nav><button id="examplesButton">Examples</button><button id="reset">Start over</button></nav></header>
+<main><section class="stage" aria-label="Interactive 3D assembly">
+<div id="view"></div>
+<div class="sceneHead"><strong>2″ ABS · 22.5° pair</strong><div><button id="iso">3D</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div class="legend"><span>Installed elbow</span><span id="linkState"></span><label><input type="checkbox" id="show" checked> Overlay accepted</label></div>
+</section><aside>
+<div class="steps" aria-label="Progress"><span>01 · Pick</span><span>02 · Move</span><span>03 · Save</span></div>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<section id="pair">${pairs.map((x, i) => '<button id="pair' + i + '"><b>' + String.fromCharCode(65 + i) + "</b><span>Connector<strong>" + fraction(x.connector) + "</strong></span><span>Outlet<strong>" + fraction(x.cut) + "</strong></span><span>Tip miss<strong>" + fmt(x.miss) + "″</strong></span></button>").join("")}</section>
+<section id="move" hidden>
+<div class="read"><label for="slide">Shift along outlet axis</label><strong id="shift"></strong></div>
+<input id="slide" type="range" min="-96" max="128" step="1">
+<div class="jumps"><button id="minus" aria-label="Back one thirty-second">−</button><button id="zero">Original</button><button id="quarter">+¼″</button><button id="inch">+1″</button><button id="plus" aria-label="Forward one thirty-second">+</button></div>
+</section>
+<section id="lengths" hidden></section>
+<div id="info" role="status"></div>
+<button id="action"></button>
+<div class="tools"><button id="back">Discard preview</button><button id="job">Export job</button></div>
+<details><summary>Dimensions and limits</summary>
+<p>Charlotte 324 elbows with a rigid 706 X trap. Cut lengths include ¾″ for each engaged socket. The first elbow is installed. Orange indicates a planned pin.</p>
+<p>Example limits are illustrative. Connector up to 4 9/16″, outlet up to 8¾″. Both saw cuts ±0.01″ and final roll ±0.25°. Tip within 0.0345″ and exit within 1°. Minimum fall on both runs ¼″ per foot.</p>
+<p id="detail"></p><p>Nominal geometry only. Check stock, fit, clearance and local code separately.</p>
+<a href="?demo=cone&case=marks" target="_blank" rel="noopener">Open the full example separately ↗</a></details>
+<small id="note"></small>
+</aside></main>`;
+exampleDialog(id("examplesButton"));
+const view = new View(
+  id("view"),
+  () => {},
+  () => {},
+);
+const slider = id("slide") as HTMLInputElement;
+const show = id("show") as HTMLInputElement;
+let accept: () => void;
+function set(next: number[]) {
+  const checked = replayWalk(next);
+  sessionStorage.setItem(key, JSON.stringify(next));
+  state = checked;
+  steps = next;
+  ticks = next[1] ?? 0;
+  choice = next[0] ?? 0;
+  restored = false;
+  draw();
+}
+function draw() {
+  const step = steps.length,
+    done = step === 2,
+    start = step === 0;
+  const { s, replay } = state;
+  const selected = pairs[choice];
+  const shifted = start ? null : shiftOutlet(s, ticks);
+  const pose = shifted?.pose ?? selected.pose;
+  const data = build(pose);
+  const goal = shifted?.point ?? pinLimits.point;
+  const check = shifted?.check ?? selected.check;
+  const ok = !!check.covered;
+  const w = check.position;
+  view.showOutlet(
+    { ...s, pose },
+    !done && show.checked ? s.pose : undefined,
+    { mode: "cone", curves: [], caption: "" },
+    goal,
+  );
+  id("linkState").style.setProperty("--link", start ? "#008682" : "#ed8525");
+  id("linkState").textContent = start ? "Free connector" : "Pinned connector";
+  show.parentElement!.hidden = done;
+  document
+    .querySelectorAll(".steps span")
+    .forEach((node, i) => node.classList.toggle("current", i === step));
+  id("title").textContent = start
+    ? "Pin a connector"
+    : done
+      ? "Outlet saved"
+      : "Move the target";
+  id("intro").textContent = start
+    ? "Both pairs reach the target. Choose one with room for a saw error."
+    : done
+      ? "The first elbow stayed installed. The connector stayed pinned. Replay both placements or export the final job."
+      : "The connector stays fixed. Try +¼″ to fit a longer outlet, or step by 1/32″ to find gaps between tape marks.";
+  id("pair").hidden = !start;
+  id("move").hidden = step !== 1;
+  pairs.forEach((_, i) =>
+    id("pair" + i).setAttribute("aria-pressed", String(choice === i)),
+  );
+  slider.value = String(ticks);
+  id("shift").textContent = signed(ticks / 32);
+  slider.setAttribute("aria-valuetext", signed(ticks / 32));
+  button("minus").disabled = ticks <= -96;
+  button("plus").disabled = ticks >= 128;
+  id("lengths").hidden = start;
+  id("lengths").innerHTML =
+    "<span>Held<strong>" +
+    fraction(data.cut) +
+    "</strong></span><span>Outlet<strong>" +
+    fraction(data.tailCut!) +
+    "</strong></span><span>Change<strong>" +
+    signed(data.tailCut! - pairs[choice].cut) +
+    "</strong></span>";
+  id("info").className = ok ? "good" : "bad";
+  const headline = ok
+    ? "Within all limits"
+    : start
+      ? "Connector can exceed stock"
+      : "No covered 1/16″ outlet mark";
+  const description = w
+    ? "Worst tip miss " + fmt(w.miss) + "″ of 0.0345″."
+    : "A long cut could exceed the stock by " +
+      fmt(-check.stock.connector) +
+      "″. Try the other pair.";
+  id("info").innerHTML =
+    "<strong>" + headline + "</strong><p>" + description + "</p>";
+  id("detail").textContent =
+    "Last roll " +
+    fmt(pose.turn, 4) +
+    "°." +
+    (shifted?.turns.length
+      ? " Allowed settings " +
+        shifted.turns
+          .map(([a, b]) => fmt(a, 4) + "° to " + fmt(b, 4) + "°")
+          .join(" or ") +
+        "."
+      : "") +
+    " Target in inches (" +
+    goal.map((v) => fmt(v, 4)).join(", ") +
+    ").";
+  button("action").disabled = !ok || (step === 1 && ticks === 0);
+  button("action").textContent = start
+    ? "Accept & pin connector"
+    : done
+      ? "Download both steps"
+      : "Accept outlet";
+  accept = () => {
+    if (!ok) return;
+    if (done) downloadJSON(replay, "reach-two-steps.json");
+    else if (start) set([choice]);
+    else if (ticks) set([choice, ticks]);
+  };
+  id("back").textContent = done ? "Try another move" : "Discard preview";
+  button("back").disabled = step === 1 && ticks === 0;
+  id("back").hidden = start;
+  id("job").hidden = start;
+  id("note").textContent = restored
+    ? "Saved steps could not be verified. Showing the original example."
+    : done
+      ? "Saved in this tab. Downloads can be replayed locally."
+      : "Only accepted steps are saved in this tab.";
+}
+pairs.forEach(
+  (_, i) =>
+    (id("pair" + i).onclick = () => {
+      choice = i;
+      draw();
+    }),
+);
+for (const camera of ["iso", "front", "top"])
+  id(camera).onclick = () => view.preset(camera === "iso" ? "cone" : camera);
+id("action").onclick = () => accept();
+id("job").onclick = () => exportPlacement(state.s);
+id("back").onclick = () => {
+  if (steps.length === 2) set([choice]);
+  else {
+    ticks = 0;
+    draw();
+  }
+};
+id("reset").onclick = () => set([]);
+id("show").onchange = draw;
+slider.oninput = () => {
+  ticks = slider.valueAsNumber;
+  draw();
+};
+for (const [k, v] of [
+  ["minus", -1],
+  ["plus", 1],
+  ["quarter", 8],
+  ["inch", 32],
+  ["zero", 0],
+] as const)
+  id(k).onclick = () => {
+    ticks = Math.abs(v) === 1 ? ticks + v : v;
+    draw();
+  };
+draw();
+view.preset("cone");

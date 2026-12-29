@@ -1411,3 +1411,13 @@ Enable **Require full error range**. Below the check, try the two roll boundarie
 The `keptTurns` command intersects the physical turn range for direction and grade with the position ranges at all four saw extremes. For a fixed roll, every intermediate endpoint lies in their convex hull. Eroding the resulting arcs by the specified ± roll error gives the allowed settings, with −180° and +180° representing the same point. An empty answer concerns these lengths and limits only.
 
 ![Last roll with both cuts unchanged](reach/kept-turns.png)
+
+## Pin and move in three clicks
+
+Open the walkthrough at `/?demo=pin` or choose **Pin a pipe and move the target** from **Examples**. This uses the 22.5° pair with a rigid trap and an installed first elbow. Choose **B**, **Accept & pin connector**, then **+¼″**. The 4½″ connector stays orange. The preview changes the 5 13/16″ outlet to 6 1/16″. Try one 1/32″ step and see why the new target misses on this tape grid. **Discard preview** returns to the original target. Only accepting changes the assembly.
+
+Choose **+¼″** again, then **Accept outlet**. Download both steps and run `node_modules/.bin/vite-node scripts/reach.ts reach-two-steps.json`. The result matches **Export job**. **Try another move** returns to the connector pin. This example stores accepted decisions only in this tab. An independent check of 126 outlet marks per position found 95 covered positions among 225 sampled stops between −3″ and +4″. This count describes those sample stops.
+
+![Choose two cuts in the walkthrough](reach/pin-start.png)
+
+![Retarget a pinned assembly](reach/pin-move.png)

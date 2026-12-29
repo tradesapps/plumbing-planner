@@ -1,5 +1,6 @@
 const demo = new URLSearchParams(location.search).get("demo");
-if (demo === "cone" || demo === "sweep") {
+if (demo === "pin") void import("./pin-page");
+else if (demo === "cone" || demo === "sweep") {
   const showJobError = (error: Error) => {
     if (new URLSearchParams(location.search).get("case") !== "job") throw error;
     document.title = "Reach · Saved job";
