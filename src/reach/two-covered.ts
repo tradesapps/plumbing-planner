@@ -137,8 +137,15 @@ export function coveredLengths(...args: Parameters<typeof cutRegion>) {
   return { ...result, tape: region.span ? pairedTicks(region) : null };
 }
 
-type Region = Extract<ReturnType<typeof cutRegion>, { span: Span }>;
-export function pairedTicks(region: Region) {
+export function pairedTicks<W>(
+  region: {
+    span: Span;
+    section: (c: number) => Span;
+    score: (c: number, l: number) => number;
+    preview: (c: number, l: number) => W;
+  },
+  fixed?: number,
+) {
   const { span, section, preview, score } = region;
   const totals: { denominator: number; count: number }[] = [];
   const eps = 1e-11;
@@ -155,11 +162,11 @@ export function pairedTicks(region: Region) {
       connector = 0,
       outlet = 0;
     for (
-      let i = Math.ceil((span[0] - eps) * n);
-      i <= (span[1] + eps) * n;
+      let i = fixed !== undefined ? 0 : Math.ceil((span[0] - eps) * n);
+      i <= (fixed !== undefined ? 0 : (span[1] + eps) * n);
       i++
     ) {
-      const c = i / n;
+      const c = fixed ?? i / n;
       const [a, b] = section(Math.max(span[0], Math.min(c, span[1])));
       const low = Math.ceil((a - eps) * n),
         high = Math.floor((b + eps) * n);
@@ -196,7 +203,8 @@ export function pairedTicks(region: Region) {
       );
       choice = {
         denominator: n,
-        connector: inchLabel(connector),
+        connector:
+          fixed === undefined ? inchLabel(connector) : String(fixed) + "″",
         outlet: inchLabel(outlet),
         witness,
       };

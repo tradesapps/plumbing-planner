@@ -1545,3 +1545,9 @@ At `/?demo=shared`, choose **Roll only** under **Second target**. A and B show t
 Choose **Start over → Tight fit**. The B target is 0.03″ farther along the connector direction, with the same requested axis as the roll-only case. Check the selected connector and the width of its outlet range. No mark through 1/128″ lies in that outlet interval. The app reports this narrow numerical result separately. The target selector locks once A is pinned.
 
 ![Only the last roll changes](reach/shared-roll.png)
+
+## Look across all shared tape pairs
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/paired-target-marks.json`. Choosing the connector first gives 4½″, with a possible outlet range of about 5.792632″–5.793733″. That row misses every tested tape mark. Counting across all rows instead gives 0, 0, 2 and 4 pairs on the 1/16″, 1/32″, 1/64″ and 1/128″ grids. The chosen 4 35/64″ connector serves both ends with a 5¾″ outlet.
+
+The original continuous plan remains under `plan`. Use `tape.choice.witness.replay` for the tape pair. With a specified connector or a held one, counts refer to outlet marks at that exact connector only. A free pair uses the larger of the two worst squared misses for ranking after preferring one cut on sixteenths. This maximum remains convex along each connector row. Each placement is checked against its own target and limits.
