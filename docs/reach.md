@@ -1961,3 +1961,11 @@ Open `/?demo=place`, then **Place a pipe**. The elbow is already installed. Ente
 In the main lab the same control works with no remembered end. Choose **Connector** and try 1.25″ to see a ¼″ shortfall. Try 4.511″ to leave 3.011″ between the two faces. Changing an upstream length also moves the free parts downstream. The tool disables lengths held by an installed part or a pin. A bare pin with pending outlet choices has its own **Check a pipe in hand** control.
 
 ![Inspecting a measured outlet before accepting it](reach/place-piece.png)
+
+### Which single cut gets closest?
+
+Run `npm run --silent reach -- examples/nearest-piece.json`. The installed first elbow holds the trap link. The remaining end is 0.269″ from its remembered point. A 4.811023594″ connector leaves about 0.102942″ of error. A 7.019″ outlet lands on the point to numerical precision. At 1/16″, the closest outlet mark is 7″ with a 0.019″ miss.
+
+The fixed rotations make end movement linear in the change of one cut. Project the goal displacement onto that straight's direction and clamp to its bounds. Only the adjacent grid marks can minimize distance. Marks tied within 10⁻¹²″ of the half step are both reported. Each candidate includes a placement replay and a signed cut change, or null for a new extension. The original assembly competes unchanged even if a length falls between marks. Positions within 10⁻¹⁰″ of the best miss share rank. The common direction error stays in `keep.degrees`.
+
+A zero-exposure extension is excluded. Its limiting distance can be closer than every actual cut. In that case the continuous result reports an unattained bound, with no invented cut at that length. No roll, grade, fitting type or second length varies in this comparison. A small positional error alone cannot establish a connection.

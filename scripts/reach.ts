@@ -1,3 +1,4 @@
+import { nearestPiece } from "../src/reach/nearest-piece";
 import { tryPiece, placePiece } from "../src/reach/place-piece";
 import { socketReport } from "../src/reach/fitting-datums";
 import {measuredOutlet} from "../src/reach/measured-outlet"
@@ -867,6 +868,10 @@ function run(path: string) {
     if (cmd.type === "placePiece") {
       state = placePiece(state, cmd);
       continue;
+    }
+    if (cmd.type === "nearestPiece") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request nearestPiece last.");
+      return nearestPiece(state, cmd.division);
     }
     if (cmd.type === "tryPiece") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request tryPiece last.");
