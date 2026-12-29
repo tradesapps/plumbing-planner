@@ -1,3 +1,5 @@
+import narrow from "../../examples/three-ranges.json";
+import { headingSelector } from "./heading-selector";
 import regular from "../../examples/three-cuts.json";
 import parallel from "../../examples/three-parallel.json";
 import tangent from "../../examples/three-tangent.json";
@@ -21,7 +23,13 @@ const input = (id: string) => get(id) as HTMLInputElement;
 const fmt = (x: number) => String(+x.toFixed(4));
 const name = new URLSearchParams(location.search).get("case");
 const example =
-  name === "parallel" ? parallel : name === "tangent" ? tangent : regular;
+  name === "narrow"
+    ? narrow
+    : name === "parallel"
+      ? parallel
+      : name === "tangent"
+        ? tangent
+        : regular;
 const key =
   "dwv.reach.v1.demo.sweep." + (example === regular ? "regular" : name);
 let s = fresh(),
@@ -52,8 +60,8 @@ get("app").innerHTML =
 <div class="float top"><div><div class="kicker">2 IN · ABS · TWO 45° BENDS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
 <div class="metrics">${["Heading", "Inlet cut", "Connector", "Outlet cut"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
-<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
-<p id="coverage"></p><div id="chart"></div>
+<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
+<p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
 <div class="row"><label>Trap heading (°) <input type="number" step="any" id="heading"></label><button id="special">Use slide</button></div>
 <label class="bearing" id="gridBar">Nearest sample<input id="grid" type="range" min="0" step="1"><output id="sample"></output></label>
 <div id="slide"><div class="row"><label>Inlet cut (in) <input id="station" type="number" step="any"></label><button id="midpoint">Midpoint</button></div>
@@ -96,6 +104,7 @@ function fill() {
   );
   get("holds").textContent = fixedSummary(s) || "All parts adjustable";
 }
+const arcs = headingSelector(get("arcPanel"), choose);
 let scan: ReturnType<typeof threeCuts> | undefined;
 function plot(choices: Placement[], angle: number) {
   const chart = get("chart");
@@ -119,11 +128,17 @@ function draw(rescan = false) {
   const a = input("heading").valueAsNumber;
   get("slide").hidden = true;
   try {
-    if (rescan) scan = undefined;
+    if (rescan) {
+      scan = undefined;
+      get("arcPanel").hidden = true;
+    }
     if (!fields.every((f) => Number.isFinite(f.valueAsNumber)))
       throw Error("Enter all six target values.");
     const t = target();
-    scan ??= threeCuts(s, t);
+    if (!scan) {
+      scan = threeCuts(s, t);
+      arcs.refresh(s, t);
+    }
     const r = threeCutsAt(s, t, a);
     if ("span" in r) {
       const {
@@ -181,7 +196,7 @@ function draw(rescan = false) {
   get("coverage").textContent = scan
     ? (scan.step === null
         ? "Held heading"
-        : choices.length + " fits on the 1° grid · gaps untested") +
+        : choices.length + " fits on the 1° grid") +
       (trades.length ? " · slide available" : "")
     : "Check the outlet target.";
   get("special").hidden = !trades.length;
@@ -200,6 +215,7 @@ function draw(rescan = false) {
     get("sample").textContent = fmt(choices[near].pose.trap!) + "°";
   }
   plot(choices, a);
+  arcs.sync(a);
   const p = result?.pose ?? s.pose;
   get("status").textContent = result
     ? "Verified · rolls " +

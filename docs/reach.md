@@ -1179,3 +1179,11 @@ Run `npm run reach -- examples/three-ranges.json`. No whole-degree heading works
 Let d = h·u, b = cos(2a), c = cos(a), Z = q·(h×u), with q measured from the trap outlet height. Away from singular headings the connector center distance satisfies D² = Z²/((1−d)(d−b)). For inlet center coordinate K, set A = q·h − d(q·u) − K(1−d²). For outlet coordinate L exchange h and u and replace K by L. The respective boundary equation is A²(d−b) = c² Z²(1−d).
 
 Substitute the tangent of half the angle relative to each semicircle center to isolate roots on [−1,1]. Test each boundary and each intervening midpoint with the unsquared forward model. Extra roots only split the partition. Adjacent verified intervals can join at a verified common endpoint. The angle wrap is split at ±180°. Parallel and tangent slides appear separately. Results are numerical, including a 1e−10″ guard against roundoff at zero exposure for regular headings. Very close roots and singular limits can be ill-conditioned. An empty result does not prove infeasibility.
+
+## Explore a narrow range in 3D
+
+Open `/?demo=sweep&case=narrow` or select **Between samples**. The grid finds zero fits. **Heading ranges** offers a 0.3386° interval. Press its row to preview the interior witness. Use the slider to change heading within the range, or type an exact value. Each selected angle is checked directly. Parentheses mark excluded limits. Use **Use upper** to reach the closed limit without copying a rounded angle.
+
+When several ranges exist, each has a separate row. Changing the range keeps the previous acceptance until you accept again. A pin freezes the anchored prefix and can reduce the choices to one heading. **Use slide** is separate when a single heading allows many inlet cuts. The limits use numerical root isolation. A dot, range or slide represents nominal geometry only.
+
+![Preview of a verified fit between whole-degree samples](reach/narrow-sweep.png)

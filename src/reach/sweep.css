@@ -90,3 +90,42 @@
     display: none;
   }
 }
+.sweep #arcPanel {
+  background: #f4f8fa;
+  border-radius: 10px;
+  margin: 8px 0 14px;
+  padding: 12px;
+  font-size: 13px;
+}
+.sweep #arcs {
+  display: grid;
+  gap: 4px;
+  max-height: 145px;
+  overflow: auto;
+  margin: 8px 0;
+}
+.sweep #arcs button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding: 8px;
+}
+.sweep #arcs button[aria-pressed="true"] {
+  background: #e7f6f1;
+  border-color: var(--a);
+  color: #006f69;
+}
+.sweep #probeBar {
+  margin-bottom: 7px;
+}
+.sweep #probe {
+  width: 100%;
+  margin: 6px 0 10px;
+}
+.sweep #probeBar button {
+  font-size: 12px;
+  padding: 5px 9px;
+}
