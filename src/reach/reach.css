@@ -577,32 +577,33 @@ select {
   font-family: monospace;
 }
 @media (max-width: 800px) and (min-height: 580px) {
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) .stage {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .stage {
     position: sticky;
     top: 0;
     z-index: 2;
     height: 36dvh;
     box-shadow: 0 2px 6px #17374714;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) #viewport {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) #viewport {
     bottom: 0;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) .metrics,
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) #mapInfo,
-  main:has(#options:not([hidden]), #linkResults:not([hidden]))
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .metrics,
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) #mapInfo,
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]))
     .toggles
     label:has(#map) {
     display: none;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) .lower {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .lower {
     bottom: 8px;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) h1 {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) h1 {
     font-size: 14px;
     max-width: 110px;
   }
   #linkResults,
   #labConnector *,
+  #pendingOutlet *,
   #options * {
     scroll-margin-top: 37dvh;
   }
@@ -969,23 +970,23 @@ select {
   }
 }
 @media (max-width: 500px) and (min-height: 580px) {
-  main:has(#options:not([hidden]), #linkResults:not([hidden]))
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden]))
     .float.top
     > div:first-child {
     max-width: 39vw;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) .views {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .views {
     gap: 0;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) .views button {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .views button {
     padding: 5px;
     font-size: 11px;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) #showFall {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) #showFall {
     font-size: 10px;
     max-width: 38vw;
   }
-  main:has(#options:not([hidden]), #linkResults:not([hidden])) .kicker {
+  main:has(#options:not([hidden]), #linkResults:not([hidden]), #pendingOutlet:not([hidden])) .kicker {
     font-size: 8px;
     letter-spacing: 0.5px;
   }

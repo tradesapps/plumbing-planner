@@ -51,3 +51,75 @@
   color: white;
   background: #006d65;
 }
+#pendingActions {
+  flex-wrap: wrap;
+}
+#pendingActions button {
+  white-space: nowrap;
+}
+#measurePiece {
+  font-size: 13px;
+  margin: 12px 0;
+}
+#measurePiece summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #006d65;
+}
+#measurePiece label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+#measurePiece input {
+  width: 48%;
+  font-size: 16px;
+}
+#measurePiece .row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#measurePiece button {
+  font-size: 12px;
+  flex: 1;
+  padding: 7px 4px;
+  white-space: nowrap;
+}
+#tapeBars {
+  margin: 10px 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.measureLine {
+  position: relative;
+  height: 9px;
+  background: #d6e5e7;
+  border-radius: 4px;
+  margin: 6px 2px 10px;
+}
+.measureLine > * {
+  position: absolute;
+  height: 100%;
+  left: 0;
+}
+.measureLine i {
+  background: #ed984b;
+  border-radius: 4px 0 0 4px;
+}
+.measureLine b {
+  background: #007d73;
+  min-width: 2px;
+}
+.measureLine em {
+  background: #112e48;
+  height: 17px;
+  top: -4px;
+  width: 2px;
+}
+#pendingOutlet button:disabled {
+  opacity: 0.8;
+  color: #714924;
+  background: #fff8ef;
+}

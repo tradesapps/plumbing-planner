@@ -1147,6 +1147,16 @@ function paint() {
     $("ghostLabel").hidden = sweep.hidden = input("map").disabled = true;
     return;
   }
+  if (outletTrial?.close) {
+    const data = { ...session, pose: outletTrial.pose };
+    const measure = pipeDatums(data.pose, l, "tail");
+    view.showCut(data, measure);
+    view.focusCut(measure);
+    focused = "tail";
+    $("mapInfo").textContent = "Preview · orange inside hub";
+    $("ghostLabel").hidden = sweep.hidden = input("map").disabled = true;
+    return;
+  }
   const caption = view.show(
     { ...session, pose: p },
     outletTrial?.target ??
