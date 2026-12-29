@@ -1899,3 +1899,11 @@ Select A or B for a blue preview. You can download its **Replay file**. The ordi
 Changing the target, changing the held geometry, releasing the pin or fitting another pipe invalidates the pending choices. A stronger installed lock stays installed when the pipe is accepted.
 
 ![Choosing a last pipe after installation and reload](reach/pending-outlet.png)
+
+### Pin now and decide later
+
+Open `/?demo=choose`. All saves in this walkthrough stay in this tab. Use **Compare ends and pin the bend**, **Pin bend only**, then **Use bare pin**. Both alternatives preserve the installed 4 9/16″ connector. Save the pin and reload.
+
+You can select **Record bend as installed** in the example and confirm. Preview A for 7″ and B for 7½″. Only the outlet length changes. Accept one, save and reload. **Restart** starts the example over without affecting the ordinary lab job. The trap link is level in the model. Fall checks here apply to the connector and final outlet.
+
+![Two alternative pipes at an installed bend](reach/choose.png)

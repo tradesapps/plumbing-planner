@@ -4,6 +4,12 @@ export const examples = [
     "Start here",
     [
       [
+        "choose",
+        "openChoose",
+        "Pin now, choose the last pipe later",
+        "Start with an installed connector. Keep a bend and decide on a 7″ or 7½″ finish.",
+      ],
+      [
         "loose",
         "openLoose",
         "Keep my loose pipe",

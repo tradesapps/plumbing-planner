@@ -1,3 +1,4 @@
+import { chooseDemo, choiceGuide } from "./choose-demo";
 import { pendingPanel } from "./pending-panel";
 import { pipeDatums, type Straight } from "./pipe-datums";
 import { exampleDialog } from "./examples";
@@ -88,26 +89,33 @@ const fmt = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : x.toFixed(3));
 const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
 const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
 const exampleName = new URLSearchParams(location.search).get("demo");
+const showChoiceDemo = exampleName === "choose";
 const showMarksDemo = exampleName === "marks";
 const showRecoverDemo = exampleName === "recover";
 const showFallDemo = exampleName === "fall" || showRecoverDemo;
 const showConnectorDemo = exampleName === "connector";
 const demo =
-  showConnectorDemo || exampleName === "trap" || showMarksDemo || showFallDemo;
+  showChoiceDemo ||
+  showConnectorDemo ||
+  exampleName === "trap" ||
+  showMarksDemo ||
+  showFallDemo;
 const storageKey = demo ? KEY + ".demo." + exampleName : KEY;
 function storage() {
   return demo ? window.sessionStorage : window.localStorage;
 }
 if (demo)
-  document.title = showConnectorDemo
-    ? "Reach · Try a shorter connector"
-    : showRecoverDemo
-      ? "Reach · Recover a missed pair"
-      : showFallDemo
-        ? "Reach · Keep the first elbow"
-        : showMarksDemo
-          ? "Reach · Cut and roll trial"
-          : "Reach · 5″ connector demo";
+  document.title = showChoiceDemo
+    ? "Reach · One pin and two finishes"
+    : showConnectorDemo
+      ? "Reach · Try a shorter connector"
+      : showRecoverDemo
+        ? "Reach · Recover a missed pair"
+        : showFallDemo
+          ? "Reach · Keep the first elbow"
+          : showMarksDemo
+            ? "Reach · Cut and roll trial"
+            : "Reach · 5″ connector demo";
 $("app").innerHTML = `
 <header>
   <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M6 10h8m8 16h8" stroke="white" stroke-width="2"/></svg>
@@ -134,24 +142,26 @@ $("app").innerHTML = `
  </section>
  <aside>
   ${
-    showConnectorDemo
-      ? connectorGuide + connectorPanel
-      : showFallDemo
-        ? `<div class="demoBand" id="fallBand">
+    showChoiceDemo
+      ? choiceGuide
+      : showConnectorDemo
+        ? connectorGuide + connectorPanel
+        : showFallDemo
+          ? `<div class="demoBand" id="fallBand">
     <div class="row"><strong>${showRecoverDemo ? "Recover a missed pair" : "Keep the first elbow"}</strong><a href="./" id="returnLab">Return to lab</a></div>
     <small id="fallSteps"></small>
     ${showRecoverDemo ? `<div class="row presets"><button id="recoverExact">Exact end</button><button id="recoverRange">0.4″ and 5°</button></div><small id="recoverSummary" role="status"></small>` : ""}
     </div>`
-        : showMarksDemo
-          ? `<div class="demoBand" id="marksBand">
+          : showMarksDemo
+            ? `<div class="demoBand" id="marksBand">
     <div class="row"><strong>Cut and roll trial</strong><a href="./" id="returnLab">Return to lab</a></div>
     <small>Compare ±0.012″ cuts and ±0.1° rolls. Blue is the proposal. Saves stay in this tab.</small>
     <div class="row presets"><button id="sawOnly">Saw only</button><button id="rollsOnly">Rolls only</button><button id="together">Together</button></div>
     <div id="demoResult" role="status"></div>
   </div>`
-          : demo
-            ? `<div class="demoBand"><div class="row"><strong>5″ connector · trap demo</strong><a href="./" id="returnLab">Return to lab</a></div><small>Try both roll pairs or slide the heading. Saves stay in this tab. Export to keep a copy.</small></div>`
-            : ""
+            : demo
+              ? `<div class="demoBand"><div class="row"><strong>5″ connector · trap demo</strong><a href="./" id="returnLab">Return to lab</a></div><small>Try both roll pairs or slide the heading. Saves stay in this tab. Export to keep a copy.</small></div>`
+              : ""
   }
   <div id="pendingOutlet" hidden></div>
   <div id="partInspector" class="block" hidden>
@@ -360,7 +370,7 @@ try {
   const saved = storage().getItem(storageKey);
   if (saved) {
     session = read(saved);
-    if (!demo) outletPanel.load(saved);
+    if (!demo || showChoiceDemo) outletPanel.load(saved);
     restoredSession = true;
     $("saved").textContent = "Restored";
   }
@@ -889,7 +899,7 @@ function paint() {
     }
   }
   button("tryBend").hidden =
-    !!demo ||
+    (!!demo && !showChoiceDemo) ||
     !savedEnd ||
     session.pose.trap === null ||
     session.pose.tail === null ||
@@ -1075,7 +1085,7 @@ function paint() {
   );
   if (showConnectorDemo) showConnectorGuide(session, connectorChoice);
   const outletTrial = outletPanel.draw(
-    !!demo ||
+    (!!demo && !showChoiceDemo) ||
       !!study ||
       !!comparing ||
       aiming ||
@@ -1084,6 +1094,21 @@ function paint() {
       !!connectorChoice ||
       !!closeUp,
   );
+  if (showChoiceDemo) {
+    const open = !$("pendingOutlet").hidden;
+    $("glueBend").hidden = !open || l.last !== "pin";
+    $("choiceInfo").textContent = open
+      ? "The last socket is empty. Preview A or B below. You can save and reload, or record the bend as installed before deciding."
+      : fixedBy(l, "last") && m.tailCut !== null
+        ? "The elbow stays " +
+          (l.last === "installed" ? "installed" : "fixed") +
+          ". The outlet cut is " +
+          asText(m.tailCut) +
+          "″. Save to keep this finish in the tab."
+        : !$("tryBend").hidden
+          ? "The connector is installed. Compare A and B, choose Pin bend only, then Use bare pin. You can choose the last pipe later."
+          : "Restart to try the two original outlets, 7″ and 7½″.";
+  }
   const shortTrial =
     outletTrial?.pose ?? connectorChoice ?? fallChoice ?? wrapChoice?.pose;
   const guide = guidePanel.open
@@ -2239,7 +2264,7 @@ input("import").onchange = async () => {
     )
       return;
     previous = undefined;
-    if (!demo) outletPanel.load(copy);
+    if (!demo || showChoiceDemo) outletPanel.load(copy);
     changed(next);
     view.preset();
   } catch (e) {
@@ -2288,7 +2313,23 @@ function download(name: string, text: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-if (showConnectorDemo && !restoredSession) session = connectorDemo();
+if (showChoiceDemo) {
+  if (!restoredSession) session = chooseDemo();
+  $("tryHere").append($("tryBend"));
+  $("tryBend").textContent = "Compare ends and pin the bend";
+  on("restartChoice", () => {
+    if (
+      !confirm(
+        "Restart this tab’s example? This clears only its trial and saved choice.",
+      )
+    )
+      return;
+    storage().removeItem(storageKey);
+    location.reload();
+  });
+  on("glueBend", () => button("last2").click());
+  input("map").checked = false;
+} else if (showConnectorDemo && !restoredSession) session = connectorDemo();
 else if (showRecoverDemo && !restoredSession) session = recoverDemo();
 else if (showFallDemo && !restoredSession) session = fallDemo();
 else if (showMarksDemo && !restoredSession) session = marksDemo();
@@ -2349,6 +2390,8 @@ if (showConnectorDemo) {
   on("together", () => preset(0.1, 0.012));
   if (!restoredSession) preset(0.1, 0.012);
   view.preset("pair");
+} else if (showChoiceDemo) {
+  view.preset("cone");
 } else if (demo) {
   button("cutExample").click();
   $("landError").textContent = "";
