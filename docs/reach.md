@@ -1195,3 +1195,11 @@ Run `npm run reach -- examples/three-stock.json`. This uses the same outlet as `
 Both `threeRanges` and `threeCuts` accept optional `limits` keyed by `inlet`, `connector` and `outlet`. Each accepts a nonnegative `min`, `max` or both, measured in inches including insertion. Supply usable length after trim and kerf. For a pre-cut piece set min and max equal. These limits apply to the current command. Repeat them when adopting a placement. A pin or installation preserves accepted geometry in later commands.
 
 For a direct check, replace the type with `threeCuts` and add `"probes": [23.456, 24]`. A stock rejection lists each failing bound and signed remaining margin. Negative means the piece misses the limit. To accept add `"applyHeading": 23.456, "pin": "pipe"`. A 7.3″ connector now blocks the operation by 0.2″. Regular ranges use the extra length boundaries in the heading equations. Sliding ranges intersect the affine cut changes with each supplied limit. Cut comparison tolerance is 1e−8″ for floating-point arithmetic only.
+
+## Enter pieces on hand
+
+Open `/?demo=sweep&case=stock`. In **Usable pieces**, the lengths include insertion. Blank removes the cap. **Exact** uses a pre-cut piece without trimming. The starting position leaves +0.01″ nominal spare on each pipe. Set the connector to 7.3″ to see a 0.2″ shortfall. Restore 7.51″, enter 9.5″ for the inlet and select **Exact**. The heading range reduces to a single fit. A pin holds the accepted geometry through that part.
+
+Acceptance stores the three limits and geometry in this tab. A preview or an invalid change leaves the accepted job intact. JSON export carries the accepted parts and locks only. Limits on spare material stay with the example. The displayed length differences use nominal dimensions without allowance for cutting, assembly or grade.
+
+![Three usable lengths with a small remaining heading range](reach/sweep-stock.png)

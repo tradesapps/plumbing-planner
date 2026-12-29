@@ -1,3 +1,6 @@
+import stockCase from "../../examples/three-stock.json";
+import { stockPanel } from "./stock-panel";
+import { checkLimits, type CutLimits } from "./cut-limits";
 import narrow from "../../examples/three-ranges.json";
 import { headingSelector } from "./heading-selector";
 import regular from "../../examples/three-cuts.json";
@@ -23,15 +26,19 @@ const input = (id: string) => get(id) as HTMLInputElement;
 const fmt = (x: number) => String(+x.toFixed(4));
 const name = new URLSearchParams(location.search).get("case");
 const example =
-  name === "narrow"
-    ? narrow
-    : name === "parallel"
-      ? parallel
-      : name === "tangent"
-        ? tangent
-        : regular;
+  name === "stock"
+    ? stockCase
+    : name === "narrow"
+      ? narrow
+      : name === "parallel"
+        ? parallel
+        : name === "tangent"
+          ? tangent
+          : regular;
 const key =
   "dwv.reach.v1.demo.sweep." + (example === regular ? "regular" : name);
+let caps: CutLimits =
+  example === stockCase ? stockCase.commands[1].limits! : {};
 let s = fresh(),
   values = example.commands[1].target!.slice(),
   heading = 23.456,
@@ -46,6 +53,7 @@ try {
     data.values.length === 6 &&
     data.values.every(Number.isFinite)
   ) {
+    caps = checkLimits(data.caps ?? {});
     s = read(JSON.stringify(data.s));
     values = data.values;
     heading = s.pose.trap!;
@@ -60,8 +68,8 @@ get("app").innerHTML =
 <div class="float top"><div><div class="kicker">2 IN · ABS · TWO 45° BENDS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
 <div class="metrics">${["Heading", "Inlet cut", "Connector", "Outlet cut"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
-<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
-<p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
+<aside><div class="block"><div class="row"><h2>Explore cuts</h2><select id="cases" aria-label="Example"><option value="regular">Free heading</option><option value="stock">Pieces on hand</option><option value="narrow">Between samples</option><option value="parallel">Parallel pipes</option><option value="tangent">Full bend</option></select></div>
+<div id="stockPanel"></div><p id="coverage"></p><div id="chart"></div><div id="arcPanel" hidden></div>
 <div class="row"><label>Trap heading (°) <input type="number" step="any" id="heading"></label><button id="special">Use slide</button></div>
 <label class="bearing" id="gridBar">Nearest sample<input id="grid" type="range" min="0" step="1"><output id="sample"></output></label>
 <div id="slide"><div class="row"><label>Inlet cut (in) <input id="station" type="number" step="any"></label><button id="midpoint">Midpoint</button></div>
@@ -104,6 +112,10 @@ function fill() {
   );
   get("holds").textContent = fixedSummary(s) || "All parts adjustable";
 }
+const stock = stockPanel(get("stockPanel"), caps, () => {
+  station = undefined;
+  draw(true);
+});
 const arcs = headingSelector(get("arcPanel"), choose);
 let scan: ReturnType<typeof threeCuts> | undefined;
 function plot(choices: Placement[], angle: number) {
@@ -126,6 +138,7 @@ function draw(rescan = false) {
   let result: Placement | undefined,
     message = "";
   const a = input("heading").valueAsNumber;
+  stock.report();
   get("slide").hidden = true;
   try {
     if (rescan) {
@@ -134,12 +147,13 @@ function draw(rescan = false) {
     }
     if (!fields.every((f) => Number.isFinite(f.valueAsNumber)))
       throw Error("Enter all six target values.");
-    const t = target();
+    const t = target(),
+      limits = stock.read();
     if (!scan) {
-      scan = threeCuts(s, t);
-      arcs.refresh(s, t);
+      scan = threeCuts(s, t, 1, [], limits);
+      arcs.refresh(s, t, limits);
     }
-    const r = threeCutsAt(s, t, a);
+    const r = threeCutsAt(s, t, a, undefined, limits);
     if ("span" in r) {
       const {
         min,
@@ -183,11 +197,22 @@ function draw(rescan = false) {
         (tailPerInlet > 0 ? "+" : "") +
         tailPerInlet +
         "″";
-      const fit = threeCutsAt(s, t, a, station);
+      const fit = threeCutsAt(s, t, a, station, limits);
       if (fit.status === "found") result = fit.choice;
       else message = "Enter an inlet cut inside the interval.";
     } else if (r.status === "found") result = r.choice;
-    else message = "No verified fit at this heading · " + r.status;
+    else if (r.status === "stock") {
+      stock.report(undefined, r.failed);
+      const issue = r.failed[0];
+      message = issue
+        ? "Outside " +
+          issue.piece +
+          " limit by " +
+          Number(Math.abs(issue.spare).toFixed(5)) +
+          "″"
+        : "No verified fit within these limits.";
+    } else message = "No verified fit at this heading · " + r.status;
+    if (result) stock.report(result);
   } catch (e) {
     message = (e as Error).message;
   }
@@ -279,15 +304,20 @@ get("resolve").onclick = () => {
   try {
     const t = target(),
       a = input("heading").valueAsNumber;
+    const limits = stock.read();
     const next = useThreeCuts(
       s,
       t,
       a,
       (pin.value || undefined) as Part | undefined,
-      "span" in threeCutsAt(s, t, a) ? station : undefined,
+      "span" in threeCutsAt(s, t, a, undefined, limits) ? station : undefined,
+      limits,
     );
     values = fields.map((f) => f.valueAsNumber);
-    sessionStorage.setItem(key, JSON.stringify({ s: next, values }));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ s: next, values, caps: limits }),
+    );
     s = next;
     heading = a;
     fill();

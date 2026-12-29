@@ -1,3 +1,4 @@
+import type { CutLimits } from "./cut-limits";
 import { threeRanges } from "./three-ranges";
 import type { Session } from "./session";
 import type { Target } from "./model";
@@ -47,8 +48,8 @@ export function headingSelector(
     low.textContent = r.includeFrom ? "Use lower" : "Lower open";
     high.textContent = r.includeTo ? "Use upper" : "Upper open";
   }
-  function refresh(s: Session, t: Target) {
-    ranges = threeRanges(s, t).intervals;
+  function refresh(s: Session, t: Target, limits?: CutLimits) {
+    ranges = threeRanges(s, t, limits).intervals;
     get("arcs").replaceChildren(
       ...ranges.map((r) => {
         const button = document.createElement("button");

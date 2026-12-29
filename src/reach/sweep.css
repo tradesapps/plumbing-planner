@@ -129,3 +129,46 @@
   font-size: 12px;
   padding: 5px 9px;
 }
+.sweep #stock {
+  border-block: 1px solid var(--line);
+  margin: 12px 0;
+  padding: 9px 0;
+}
+.sweep #stock summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 620;
+}
+.sweep #limitSummary {
+  float: right;
+  color: var(--a);
+}
+.sweep #stock label {
+  text-transform: capitalize;
+  display: block;
+}
+.sweep #stock input[type="number"] {
+  display: block;
+  margin: 4px 0 7px;
+}
+.sweep #stock input[type="checkbox"] {
+  width: auto;
+  vertical-align: middle;
+}
+.sweep #spare {
+  font-size: 12px;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.sweep #spare div {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #e2f5ee;
+  color: #006457;
+}
+.sweep #spare div[data-short="true"] {
+  background: #ffebdc;
+  color: #9f4111;
+}
