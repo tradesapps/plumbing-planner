@@ -1,3 +1,4 @@
+import {finish,finishCut} from "../src/reach/finish"
 import {nearestFree} from "../src/reach/nearest-free"
 import {nearestMark} from "../src/reach/nearest-mark"
 import {nearestHeld} from "../src/reach/nearest-held"
@@ -110,6 +111,14 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if(cmd.type==="finishCut"){
+      state=finishCut(state,cmd).next
+      continue
+    }
+    if(cmd.type==="finish"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use finish as the final command.")
+      return finish(state,cmd.request,cmd.cut)
+    }
     if (cmd.type === "twoError") {
       if(cmd!==doc.commands.at(-1))throw Error("Use twoError as the final command.")
       return checkTwoSetting(state,cmd.point,cmd,cmd.turn,cmd.connector,cmd.cut,cmd.errors)

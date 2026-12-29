@@ -1771,3 +1771,11 @@ In `/?demo=pair&case=miss`, set **Movement limit** to the maximum translation of
 For **Miss**, 1/32″ of movement permits a 7¼″ outlet. At 1/64″ the suggestion is 7 9/32″. Enter 0.01266 to see the custom length. At zero the continuous lower bound excludes a fit. Enter 0.0126502 for an example with insufficient precision to decide. **Any** removes the filter. A row with zero movement already serves the requested point.
 
 ![Movement limit and verified cut suggestion](reach/movement-limit.png)
+
+### Finish a fixed last elbow
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/finish.json`. The 22.5° pair’s last elbow is installed at 60°. The outlet is still open. A 7″ cut puts ¾″ inside the socket and leaves 6¼″ exposed. Under the example limits the full interval is approximately 6.98731314″ through 7.01267200″. The 7″ cut’s worst modeled miss is 0.023277″ against a 0.0345″ allowance.
+
+The roll uncertainty describes measurement around the fixed orientation. The last elbow never rotates in the placement. Each extreme connector length supplies an allowable interval along the limiting outlet line. Intersect the intervals with stock, then inset by the saw uncertainty. The direction and fall checks use their own worst turns over the full uncertainty range.
+
+A `finish` command takes a request and an optional exact cut. Without a cut it keeps the existing piece when possible, then checks tape marks from 1/16″ to 1/128″ before using the midpoint. Run the returned `plan.replay` through the same CLI. The `finishCut` step checks the original pose and locks, recomputes the allowable interval and checks the physical cut before changing only the outlet extension. A locked outlet or a loose last elbow requires a different operation.

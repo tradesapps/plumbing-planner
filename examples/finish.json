@@ -1,0 +1,60 @@
+{
+  "start": {
+    "version": 4,
+    "pose": {
+      "angle": 22.5,
+      "roll": 0,
+      "turn": 60,
+      "gap": 3.0625,
+      "trap": 0,
+      "lead": 1,
+      "tail": null
+    },
+    "locks": {
+      "trap": "free",
+      "lead": "free",
+      "first": "installed",
+      "pipe": "free",
+      "last": "installed",
+      "tail": "free"
+    },
+    "outlet": [
+      21.68365511431881,
+      2.485601805266939,
+      -1.7045018072555886,
+      0.9267766952966369,
+      0.3314135740355918,
+      -0.17677669529663687
+    ]
+  },
+  "commands": [
+    {
+      "type": "finish",
+      "request": {
+        "point": [
+          21.68365511431881,
+          2.485601805266939,
+          -1.7045018072555886
+        ],
+        "turn": 60.00000000000002,
+        "minCut": 0.8125,
+        "maxCut": 8.75,
+        "tolerance": 0.0345,
+        "axis": [
+          0.9267766952966369,
+          0.3314135740355918,
+          -0.17677669529663687
+        ],
+        "degrees": 1,
+        "minimumFall": 0.25,
+        "minConnector": 1.5,
+        "maxConnector": 10,
+        "errors": {
+          "connector": 0.01,
+          "outlet": 0.01,
+          "turn": 0.25
+        }
+      }
+    }
+  ]
+}
