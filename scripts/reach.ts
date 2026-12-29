@@ -16,7 +16,7 @@ import { improve } from "../src/reach/improve";
 import { refine } from "../src/reach/refine";
 import { headings } from "../src/reach/headings";
 import { atRoll, rollRanges } from "../src/reach/rolls";
-import { segment, position } from "../src/reach/segment";
+import { segment, stationFit } from "../src/reach/segment";
 import { land } from "../src/reach/land";
 import { cutPlan } from "../src/reach/cuts";
 import { parts } from "../src/reach/model";
@@ -45,13 +45,13 @@ function run(path: string) {
       continue;
     }
     if (cmd.type === "segment") {
-      const line = segment(state, cmd.start, cmd.end);
+      const line = segment(state, cmd.start, cmd.end, cmd.minimumFall);
       if (cmd.station === undefined) {
         if (cmd !== doc.commands.at(-1))
           throw Error("Select a station before continuing");
         return line;
       }
-      const result = land(state, position(line, cmd.station));
+      const result = stationFit(state, line, cmd.station);
       if (cmd.apply !== true) {
         if (cmd !== doc.commands.at(-1))
           throw Error("Apply the station before continuing");

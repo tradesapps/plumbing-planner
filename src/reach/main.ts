@@ -24,7 +24,7 @@ import {
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { atRoll, rollRanges } from "./rolls";
-import { segment, position, type Segment } from "./segment";
+import { segment, position, stationFit, type Segment } from "./segment";
 import { land } from "./land";
 import { cutSheet, cutPlan, describeSlope } from "./cuts";
 import { maps, available, type Sweep } from "./map";
@@ -107,7 +107,9 @@ $("app").innerHTML = `
             `<div class="fields">${row.map((v, i) => `<label>${j ? "B" : "A"} · ${fields[i]}<input type="number" step="any" id="line${j}${i}" value="${v}"></label>`).join("")}</div>`,
         )
         .join("")}
-      <button id="tryLine">Find stretches</button><small id="lineError" role="status"></small>
+      <div class="row"><label for="minFall">Min. fall (in/ft)</label><input id="minFall" type="number" min="0" step="any" placeholder="Optional"></div>
+      <small>Connector and outlet only. Blank allows any grade. Zero allows level pipe.</small>
+      <div class="row presets"><button id="tryLine">Find stretches</button><button id="fallExample" class="plain">Load grade example</button></div><small id="lineError" role="status"></small>
     </details>
     <div id="options" hidden>
       <div id="lineControl" hidden>
@@ -116,6 +118,7 @@ $("app").innerHTML = `
         <select id="lineSelect"></select>
         <div class="row"><label for="lineValue">Station</label><input type="number" id="lineValue" step="any"></div>
         <input type="range" id="lineRange" step="any" aria-label="Move along stretch">
+        <small id="gradeNote" hidden></small>
         <small id="lineNote" role="status"></small>
       </div>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
@@ -536,7 +539,9 @@ function pickStation(x: number, typing = false) {
     return miss("Choose a value in this range.");
   const angular = "point" in active;
   const point = angular ? active.point : position(active, x);
-  const r = angular ? atRoll(session, point, x) : land(session, point);
+  const r = angular
+    ? atRoll(session, point, x)
+    : stationFit(session, active, x);
   if (!r.fit) return miss(r.reason);
   lineRange.value = String(x);
   if (!typing)
@@ -571,6 +576,16 @@ function openRanges(line: RangeStudy) {
   const angular = "point" in line;
   const offset = angular ? -180 : 0;
   const width = angular ? 360 : line.length;
+  $("gradeNote").hidden = true;
+  if (!angular && line.geometric) {
+    $("gradeNote").hidden = false;
+    $("gradeNote").textContent =
+      "Before fall filter · " +
+      describeSpans(line.geometric) +
+      ". Violet meets " +
+      line.minimumFall +
+      " in/ft on connector and outlet only.";
+  }
   const title = angular ? "First roll · degrees" : "Reachable from A · inches";
   document.querySelector("label[for=lineSelect]")!.textContent = title;
   document.querySelector("label[for=lineValue]")!.textContent = angular
@@ -614,11 +629,44 @@ function openRanges(line: RangeStudy) {
   chooseStretch();
   $("options").closest("aside")!.scrollTop = 0;
 }
+function describeSpans(spans: Segment["spans"]) {
+  return spans
+    .map(([a, b]) => (a === b ? fmt(a) + "″" : fmt(a) + "–" + fmt(b) + "″"))
+    .join(", ");
+}
+on("fallExample", () => {
+  [
+    [10, -3, -7.25],
+    [10, 3, -7.25],
+  ].forEach((row, j) =>
+    row.forEach((v, i) => (input("line" + j + i).value = String(v))),
+  );
+  input("minFall").value = "0.25";
+  $("lineError").textContent =
+    "Example coordinates loaded. Use 45° bends, no trap or inlet pipe and first roll 0° for the reference result.";
+});
 on("tryLine", () => {
   const point = (j: number) =>
     [0, 1, 2].map((i) => input("line" + j + i).valueAsNumber);
   try {
-    const line = segment(session, point(0), point(1));
+    const minimum = input("minFall");
+    if (minimum.validity.badInput)
+      throw Error("Check minimum fall in inches per foot.");
+    const line = segment(
+      session,
+      point(0),
+      point(1),
+      minimum.value === "" ? undefined : minimum.valueAsNumber,
+    );
+    if (!line.spans.length && line.geometric?.length)
+      throw Error(
+        "Geometric reach · " +
+          describeSpans(line.geometric) +
+          ". No verified station meets " +
+          line.minimumFall +
+          " in/ft on both straights." +
+          (line.unresolved ? " Numerical boundary unresolved." : ""),
+      );
     if (!line.spans.length)
       throw Error(
         line.unresolved

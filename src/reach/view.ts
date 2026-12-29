@@ -349,6 +349,15 @@ export class View {
       line(this.root, [a, b], INK, true);
       tag(a, "A", "target");
       tag(b, "B", "target");
+      for (const [lo, hi] of segment.geometric ?? []) {
+        tube(
+          this.root,
+          new V(...position(segment, lo)),
+          new V(...position(segment, hi)),
+          0.065,
+          0x879bac,
+        );
+      }
       for (const [lo, hi] of segment.spans) {
         const start = new V(...position(segment, lo)),
           end = new V(...position(segment, hi));

@@ -867,3 +867,17 @@ select {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+#minFall {
+  width: 42%;
+}
+#lineInput .row {
+  margin-top: 10px;
+}
+#lineInput #tryLine {
+  margin: 0;
+}
+#gradeNote {
+  display: block;
+  color: #574394;
+  padding: 5px 0;
+}

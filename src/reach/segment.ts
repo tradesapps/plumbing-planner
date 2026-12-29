@@ -10,6 +10,8 @@ export type Segment = {
   length: number;
   spans: Span[];
   unresolved: boolean;
+  minimumFall?: number;
+  geometric?: Span[];
 };
 const eps = 1e-8;
 export function position(line: Segment, x: number) {
@@ -19,7 +21,37 @@ export function position(line: Segment, x: number) {
     .lerp(new V(...line.end), x / line.length)
     .toArray();
 }
-export function segment(s: Session, start: number[], end: number[]): Segment {
+// A minimum fall g in inches per horizontal foot corresponds to a
+// unit flow axis with z <= -g / hypot(12,g). Vertical down is allowed.
+function downward(g: number) {
+  return g / Math.hypot(12, g);
+}
+export function stationFit(
+  s: Session,
+  line: Segment,
+  x: number,
+): ReturnType<typeof land> {
+  const fit = land(s, position(line, x));
+  if (!fit.fit || line.minimumFall === undefined) return fit;
+  const bound = -downward(line.minimumFall) + 1e-11;
+  if (build(fit.fit.pose).v.z > bound)
+    return { reason: "Connector misses the requested fall." };
+  if (fit.axis[2] > bound)
+    return { reason: "Outlet misses the requested fall." };
+  return fit;
+}
+export function segment(
+  s: Session,
+  start: number[],
+  end: number[],
+  minimumFall?: number,
+): Segment {
+  if (
+    minimumFall !== undefined &&
+    (!Number.isFinite(minimumFall) || minimumFall < 0)
+  )
+    throw Error("Minimum fall must be a finite, nonnegative number.");
+
   for (const p of [start, end])
     if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))
       throw Error("Enter two finite XYZ points.");
@@ -30,7 +62,13 @@ export function segment(s: Session, start: number[], end: number[]): Segment {
     throw Error("Choose a nonzero segment up to 1000 inches.");
   d.normalize();
   const spans: Span[] = [];
-  const result = { start, end, length, spans, unresolved: false as boolean };
+  const result: Segment = { start, end, length, spans, unresolved: false };
+  if (minimumFall !== undefined) {
+    const reference = segment(s, start, end);
+    result.geometric = reference.spans;
+    result.unresolved = reference.unresolved;
+    result.minimumFall = minimumFall;
+  }
   const m = build(s.pose),
     f = leg(s.pose.angle),
     angle = s.pose.angle * RAD;
@@ -47,10 +85,10 @@ export function segment(s: Session, start: number[], end: number[]): Segment {
   };
   // Crossings of |w+x dw| = r + x dr. Squaring also introduces
   // the reflected cone. Replay of both intervals and roots filters it.
-  function crossings(r: number, dr: number) {
-    const a = dw.lengthSq() - dr * dr,
-      b = 2 * (dw.dot(w) - dr * r),
-      c = w.lengthSq() - r * r;
+  function crossings(r: number, dr: number, scale = 1) {
+    const a = scale * dw.lengthSq() - dr * dr,
+      b = 2 * (scale * dw.dot(w) - dr * r),
+      c = scale * w.lengthSq() - r * r;
     if (Math.abs(a) < 1e-15) {
       if (Math.abs(b) > 1e-13) add(-c / b);
       return;
@@ -59,7 +97,7 @@ export function segment(s: Session, start: number[], end: number[]): Segment {
     const tol =
       64 *
       Number.EPSILON *
-      (b * b + 4 * Math.abs(a) * (w.lengthSq() + r * r) + 1);
+      (b * b + 4 * Math.abs(a) * (scale * w.lengthSq() + r * r) + 1);
     if (det < -tol) return;
     if (Math.abs(det) <= tol) {
       add(-b / (2 * a));
@@ -69,6 +107,17 @@ export function segment(s: Session, start: number[], end: number[]): Segment {
     const q = -0.5 * (b + Math.sign(b || 1) * Math.sqrt(det));
     add(q / a);
     if (q !== 0) add(c / q);
+  }
+  if (minimumFall !== undefined) {
+    const zLimit = -downward(minimumFall);
+    if (v.z > zLimit + 1e-11) return result;
+    // At the threshold, cos(a)*v.z + sin(a)*w.z/|w| = zLimit.
+    // Squared crossings partition the line. Test the original signs below.
+    const factor = (zLimit - Math.cos(angle) * v.z) / Math.sin(angle);
+    if (Math.abs(factor) < 1e-14) {
+      if (dw.z !== 0) add(-w.z / dw.z);
+    } else if (Math.abs(factor) <= 1 + 1e-12)
+      crossings(w.z, dw.z, factor * factor);
   }
   let pointsOnly = false;
   if (fixedBy(s.locks, "last")) {
@@ -110,7 +159,7 @@ export function segment(s: Session, start: number[], end: number[]): Segment {
     }
   }
   const sorted = [...new Set(stations)].sort((a, b) => a - b);
-  const fits = (x: number) => !!land(s, position(result, x)).fit;
+  const fits = (x: number) => !!stationFit(s, result, x).fit;
   function append(lo: number, hi: number) {
     const last = spans.at(-1);
     if (last && last[1] === lo) last[1] = hi;

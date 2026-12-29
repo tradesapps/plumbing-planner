@@ -224,3 +224,13 @@ Try the [improved rolled fit](#choosing-an-exact-heading). Click **Trap link lev
 For a unit flow direction u and nominal cut length C, fall = −C u_z and run = C hypot(u_x,u_y). A positive grade means downward travel, measured as 12 × fall / run in inches per horizontal foot. A vertical pipe has no finite grade and stores null. Components below 10⁻¹² in magnitude are treated as zero. Each straight includes insertion into the adjoining hub or hubs. The calculation excludes fitting curves and the internal water seal.
 
 **Accepted cut list** and its text download stay on the accepted pose during preview. **Apply fit** updates them. Run `npm run --silent reach -- examples/cuts.json` to get the directions, fall, run and grade without display rounding.
+
+## Minimum fall on a target line
+
+Use two 45° bends with no inlet pipe or trap. Set **First roll** to 0°. Under **Reach along a line**, click **Load grade example → Find stretches**. This fills the target and minimum fields without moving any accepted parts. The 6″ line runs from (10, −3, −7.25) to (10, 3, −7.25). All six inches are geometrically reachable. The outlet is level at the center. Requesting 0.25 in/ft on both downstream straights keeps stations 0–1.946278″ and 4.053722–6″. The middle 2.107443″ falls short. At station 1.5″ the outlet drops 0.4769 in/ft.
+
+![Geometric and filtered reaches](reach/grade-line.png)
+
+Clear **Min. fall** to remove the filter. Zero allows level pipe but excludes a rise. This field concerns only the connector and outlet during this line comparison. It is a user-selected geometric constraint. It does not set a job rule or evaluate upstream pieces, fitting profiles, the trap or code.
+
+Run `npm run --silent reach -- examples/fall.json`. Optional `minimumFall` is in inches per horizontal foot. At a requested station the limit applies again before adoption. For a unit flow direction u, the threshold is u_z ≤ −g / hypot(12, g). On a line the outlet direction equals cos(a) v + sin(a) w / |w|, where v is the connector direction and w is the perpendicular residual. Intersect that expression with the threshold by squaring, then test the original signed condition. Near numerical tangency, coverage may remain unresolved.
