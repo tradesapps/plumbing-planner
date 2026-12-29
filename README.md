@@ -5,6 +5,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Elbow marks** [finds pairs on whole-degree marks](docs/reach.md#choosing-both-angle-marks).
 - **Check between rows** [bounds the working range when the target moves](docs/reach.md#checking-between-rows).
 - **Map both rolls** [finds combinations with every cut held](docs/reach.md#mapping-both-rolls-with-fixed-cuts).
 - **Try 91°** [checks a marked angle inside a verified window](docs/reach.md#trying-an-angle-inside-a-window).

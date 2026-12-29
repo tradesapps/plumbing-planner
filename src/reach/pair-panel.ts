@@ -1,3 +1,4 @@
+import { markedPairs } from "./marks";
 import { boundRolls } from "./pair-bounds";
 import { pairAt, pairMap } from "./pair-map";
 import type { Session } from "./session";
@@ -8,6 +9,11 @@ export const pairPanel = `
 <div id="pairPanel" hidden>
  <div class="row"><label for="gridStep">First roll step</label>
  <select id="gridStep"><option>15</option><option selected>2</option><option>1</option><option>0.25</option></select>°</div>
+ <div class="row"><label for="markStep">Elbow marks</label>
+ <select id="markStep"><option value="0">Off</option><option value="1">1°</option><option value="5">5°</option><option value="15">15°</option></select></div>
+ <div id="markPanel" hidden><small id="markCount"></small>
+ <select id="markPairs" aria-label="Marked roll pair"></select>
+ <button id="tryMarks">Try these marks</button></div>
  <button id="boundRolls" aria-pressed="false">Check between rows</button>
  <div id="boundPanel" hidden>
  <div id="rollWidths" role="status"></div>
@@ -26,6 +32,54 @@ type Chart = ReturnType<typeof pairMap>;
 let cached: { key: string; chart: Chart } | undefined;
 let roll: number | undefined;
 let bounding = false;
+const markStep = () => Number((el("markStep") as HTMLSelectElement).value);
+const choicesList = () => el("markPairs") as HTMLSelectElement;
+let marks: { key: string; report: ReturnType<typeof markedPairs> } | undefined;
+function showMarks(
+  key: string,
+  s: Session,
+  t: Target,
+  position: number,
+  direction: number,
+) {
+  const step = markStep();
+  el("markPanel").hidden = !step;
+  if (!step) return;
+  key += ":" + step;
+  if (key === marks?.key) return;
+  const report = markedPairs(s, t, position, direction, step);
+  marks = { key, report };
+  const n = report.count;
+  const fmt = (v: number) => Number(v.toFixed(4));
+  el("markCount").textContent = report.lastHeld
+    ? "Both joints held."
+    : (report.firstHeld ? "First roll held. " : "") +
+      (n
+        ? n +
+          " marked " +
+          (n === 1 ? "fit" : "fits") +
+          ". " +
+          (n > 6 ? "Top six. " : "") +
+          "Sorted by the larger share of either limit used."
+        : "No fit on these marks. Finer angles may work.");
+  const list = choicesList();
+  list.replaceChildren(
+    ...report.choices.map(
+      (c) =>
+        new Option(
+          fmt(c.roll) +
+            "° / " +
+            fmt(c.turn) +
+            "° · " +
+            fmt(c.distance) +
+            "″ / " +
+            fmt(c.degrees) +
+            "°",
+        ),
+    ),
+  );
+  list.hidden = el("tryMarks").hidden = !n;
+}
 type Bounds = ReturnType<typeof boundRolls>;
 let bounded: { key: string; result: Bounds } | undefined;
 function showBounds(r: Bounds, refresh: (index: number) => void) {
@@ -88,10 +142,17 @@ export function resetRow() {
 export function rowAngle() {
   return first().valueAsNumber;
 }
-export function wirePair(refresh: (index: number) => void) {
+export function wirePair(refresh: (index: number, turn?: number) => void) {
   const select = (value?: number, index = 0) => {
     roll = value;
     refresh(index);
+  };
+  el("markStep").onchange = () => select(roll);
+  el("tryMarks").onclick = () => {
+    const m = marks?.report.choices[choicesList().selectedIndex];
+    if (!m) return;
+    roll = m.roll;
+    refresh(m.rank - 1, m.turn);
   };
   el("boundRolls").onclick = () => {
     bounding = !bounding;
@@ -208,6 +269,7 @@ export function drawPair(
       ? cached.chart
       : pairMap(s, t, position, direction, step);
   cached = { key, chart };
+  showMarks(key, s, t, position, direction);
   const enabled = bounding && !chart.held;
   el("boundRolls").hidden = !!chart.held;
   el("boundRolls").setAttribute("aria-pressed", String(enabled));

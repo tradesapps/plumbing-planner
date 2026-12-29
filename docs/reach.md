@@ -401,3 +401,20 @@ Tap the strip or type a first angle. Teal means that at least one second roll wo
 Run `npm run reach -- examples/bound-rolls.json`. Each covered band includes one second angle that works throughout that band. To replay the candidate, change the last command type to `pairMap`, supply its first angle as `roll` and set `rank` to 1. On this example the candidate has just one second-roll window.
 
 For a half-width h, every downstream point moves at most 2R sin(h/2) from its midpoint pose. R bounds the distance from the first joint axis using the inter-center length times sin(bend angle) plus the remaining length times sin(twice that angle). Direction moves at most h. A missing overlap even with those margins added excludes the band. A working angle with the margins subtracted covers it. Marginal bands split until `resolution` (default 0.001°) or `budget` (1,024 midpoint checks). All leftover widths stay unresolved. A recovered point may exist even if the covered width is zero. These are geometry checks only.
+
+## Choosing both angle marks
+
+Open **/?demo=trap** in a fresh tab and apply the fit with the trap pinned. Set the two rolls to −19.49° and 30.51°. Choose **Use current** and **Remember target**. Zero both rolls. Under **Roll allowance**, aim at the remembered end and choose **Map both rolls**. Keep 1/16″ and 1° as the limits.
+
+Set **Elbow marks** to 1°. Rounding both angles individually gives −19° and 31°, missing by 0.0854″. Two other pairs work. Select one and press **Try these marks** to see a trial. Use **Apply both rolls** to commit.
+
+| First | Second | Point miss | Axis miss |
+| ---: | ---: | ---: | ---: |
+| −19° | 30° | 0.03996″ | 0.43093° |
+| −20° | 31° | 0.04226″ | 0.42449° |
+
+![Selecting two working whole-degree angles](reach/marks.png)
+
+Each pair is ranked by whichever miss takes up the bigger fraction of its limit. Lower is better. The list shows up to six, counting ±180° once. A pinned first roll stays at its actual angle. A blank result for 5° marks leaves finer angles available.
+
+Run `npm run reach -- examples/marks.json` and add `"rank": 2` to the final command to replay the second choice. The rank in each output row identifies its conditional second-roll interval for `pairMap`. The input rank for `marks` selects from the sorted pair list.

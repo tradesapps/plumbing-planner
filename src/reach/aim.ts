@@ -63,7 +63,7 @@ function split({ phase, limit }: Arc): Span[] {
     ];
   return [[lo, hi]];
 }
-function residual(pose: Pose, t: Target) {
+export function residual(pose: Pose, t: Target) {
   const m = build(pose);
   return {
     pose,

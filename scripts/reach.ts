@@ -1,3 +1,4 @@
+import { markedPairs } from "../src/reach/marks";
 // Pure command replay on an isolated session. No storage or UI dependency.
 import { readFileSync } from "node:fs";
 import {
@@ -137,7 +138,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "boundRolls" ||
+      (cmd.type === "marks" ||
+        cmd.type === "boundRolls" ||
         cmd.type === "pairMap" ||
         cmd.type === "aim" ||
         cmd.type === "solve" ||
@@ -158,6 +160,34 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "marks") {
+        const result = markedPairs(
+          state,
+          target,
+          cmd.position,
+          cmd.direction,
+          cmd.step,
+        );
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Select a marked pair first.");
+          return result;
+        }
+        const c = result.choices[cmd.rank - 1];
+        if (!c || !Number.isInteger(cmd.rank))
+          throw Error("Select an available marked pair.");
+        const fit = choosePair(
+          state,
+          target,
+          c.roll,
+          cmd.position,
+          cmd.direction,
+          c.rank,
+          c.turn,
+        );
+        state = apply(state, { type: "place", change: fit.pose });
+        continue;
+      }
       if (cmd.type === "boundRolls") {
         if (cmd !== doc.commands.at(-1))
           throw Error("Use pairMap with a selected first roll to continue.");

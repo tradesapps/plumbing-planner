@@ -418,8 +418,8 @@ const jointLabel = {
   turn: "Second roll",
 };
 let jointMap = false;
-function changeRow(index: number) {
-  trialAngle = undefined;
+function changeRow(index: number, turn?: number) {
+  trialAngle = turn;
   rowIndex = index;
   paint();
 }

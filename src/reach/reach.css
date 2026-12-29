@@ -1164,6 +1164,7 @@ select {
 #rollChart[hidden] {
   display: none;
 }
+#markStep,
 #gridStep {
   margin-left: auto;
   padding: 3px 8px;
@@ -1198,4 +1199,27 @@ select {
   width: 100%;
   font: 11px system-ui;
   fill: #264767;
+}
+
+#markPanel {
+  background: white;
+  border-radius: 7px;
+  padding: 8px;
+  margin: 5px 0;
+}
+#tryMarks,
+#markPairs {
+  width: 100%;
+  margin-top: 6px;
+}
+#markPairs {
+  font: 12px system-ui;
+  color: #264767;
+  padding: 6px;
+  border: 1px solid #c9dcea;
+  border-radius: 5px;
+}
+#markPairs[hidden],
+#tryMarks[hidden] {
+  display: none;
 }
