@@ -1,3 +1,4 @@
+import { connectWrapTrials } from "./wrap-trial";
 import { clockPanel, drawClock } from "./clock-panel";
 import type { Elbow } from "./clocking";
 import { marksDemo } from "./marks-demo";
@@ -308,6 +309,16 @@ try {
 let guidePart: Elbow = "first";
 const guidePanel = $<HTMLDetailsElement>("clockPanel");
 guidePanel.ontoggle = paint;
+const wrapTrial = connectWrapTrials(
+  () => session,
+  paint,
+  (pose) => {
+    const next = apply(session, { type: "place", change: pose });
+    previous = session.pose;
+    changed(next);
+    say("Applied the two tape marks. Save to retain the angles.");
+  },
+);
 on("clockFirst", () => {
   guidePart = "first";
   paint();
@@ -859,28 +870,38 @@ function paint() {
   const turns = study && "coverage" in study;
   const overlay = turns && input("overlay").checked ? otherPair : undefined;
   const activePair = $<HTMLSelectElement>("pairChoice").selectedIndex + 1;
+  const wrapChoice = wrapTrial(
+    aiming || !!comparing || !!study,
+    guidePanel.open,
+  );
   const guide = guidePanel.open
     ? drawClock(
         { ...session, pose: p },
         guidePart,
-        preview ? "Solid preview" : aimed ? "Accepted solid" : "Accepted",
+        preview
+          ? "Solid preview"
+          : aimed || wrapChoice
+            ? "Accepted solid"
+            : "Accepted",
       )
     : undefined;
   const caption = view.show(
     { ...session, pose: p },
-    aiming ? savedEnd : (comparing ?? goal),
-    aiming
-      ? aimed
-      : turns
-        ? undefined
-        : comparing
-          ? preview && input("ghost").checked
-            ? session.pose
-            : undefined
-          : previous && input("ghost").checked
-            ? previous
-            : undefined,
-    input("map").checked && !comparing && !aiming,
+    wrapChoice?.target ?? (aiming ? savedEnd : (comparing ?? goal)),
+    wrapChoice
+      ? wrapChoice.pose
+      : aiming
+        ? aimed
+        : turns
+          ? undefined
+          : comparing
+            ? preview && input("ghost").checked
+              ? session.pose
+              : undefined
+            : previous && input("ghost").checked
+              ? previous
+              : undefined,
+    input("map").checked && !comparing && !aiming && !wrapChoice,
     sweep.value as Sweep | "auto",
     study && "start" in study ? study : undefined,
     picked,
@@ -888,32 +909,34 @@ function paint() {
     guide,
   );
   $("ghostLabel").hidden =
-    aiming || turns || (comparing ? !preview : !previous);
-  input("map").disabled = aiming || !!comparing;
-  sweep.hidden ||= aiming || !!comparing;
+    !!wrapChoice || aiming || turns || (comparing ? !preview : !previous);
+  input("map").disabled = aiming || !!comparing || !!wrapChoice;
+  sweep.hidden ||= aiming || !!comparing || !!wrapChoice;
   $("mapInfo").textContent = view.picking
     ? "Click a part · Drag to orbit"
-    : aiming
-      ? aimed
-        ? cutMode
-          ? "Blue · cuts and rolls"
-          : jointMap
-            ? "Blue · two-roll trial"
-            : "Blue · one-joint trial"
-        : "Remembered end"
-      : overlay
-        ? "Solid " + activePair + " · Violet " + (3 - activePair)
-        : turns
-          ? "Trap heading · fixed landing point"
-          : study
-            ? "start" in study
-              ? "Violet · reachable from A toward B"
-              : "First roll · fixed landing point"
-            : comparing
-              ? "Orange ring · fixed pipe end"
-              : sweep.hidden
-                ? "Drag to orbit · Scroll to zoom"
-                : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+    : wrapChoice
+      ? "Blue · wrap marks"
+      : aiming
+        ? aimed
+          ? cutMode
+            ? "Blue · cuts and rolls"
+            : jointMap
+              ? "Blue · two-roll trial"
+              : "Blue · one-joint trial"
+          : "Remembered end"
+        : overlay
+          ? "Solid " + activePair + " · Violet " + (3 - activePair)
+          : turns
+            ? "Trap heading · fixed landing point"
+            : study
+              ? "start" in study
+                ? "Violet · reachable from A toward B"
+                : "First roll · fixed landing point"
+              : comparing
+                ? "Orange ring · fixed pipe end"
+                : sweep.hidden
+                  ? "Drag to orbit · Scroll to zoom"
+                  : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));

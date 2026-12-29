@@ -500,3 +500,13 @@ In **/?demo=marks**, use **Rolls only → Apply**, then **Elbow marks → Second
 For a 7½″ wrap, each inch is 48°. The second elbow's 31° counterclockwise mark is 31/48″ from zero. The closest 1/32″ tick is 21/32″, which gives 31½° counterclockwise. Error is −0.5° because clockwise is positive. The two distances start from the same zero and end at the same line. The strip illustrates one revolution with zero in the middle. Use the numerical distances for layout.
 
 Run `npm run reach -- examples/wrap.json` for both readings. No inlet pipe means no first wrap. Zero face gap means the mark will be hidden after seating. These are reference marks on straight pipe. Hub diameter, actual access and fit still need field verification.
+
+## Trying both wrap marks together
+
+Open **/?demo=marks → Rolls only → Apply**, then **Elbow marks → Second → Measure around the pipe**. Enter 7.5 for both circumferences, choose 1/32″ and **Compare tape marks**. Match **Current outlet** to measure the shift from the solid assembly. **Remembered end** uses the original destination instead.
+
+![One of 57,600 pairs works](reach/wrap-pairs.png)
+
+At 1/16″ position and 1° direction allowance, independently rounding both marks gives 13/32″ and 21/32″ counterclockwise. That misses by 0.08725″. Keep the first and move the second back one tick to ⅝″. The shift drops to 0.05568″ and direction error increases from 0.3665° to 0.7631°. Both now fit. Only one of 57,600 pairs passed. The blue trial is temporary until **Apply pair**. Close the panel or discard to leave the solid unchanged. Save retains the resulting angles. The temporary wrap measurements stay out of the job.
+
+`npm run reach -- examples/wrap-pairs.json` reproduces this run. Positive distances are clockwise downstream. Add `"rank": 1` to apply the first result. The optional `"target": "saved"` requires a remembered outlet. Each joint uses signed tape ticks through the first tick at or past half a revolution. Equivalent marks count once. Pinned and installed parts retain their exact angles, as does a first elbow without a modeled inlet pipe. The trap and lengths stay fixed. The comparison tests up to 100,000 pairs and lists the six fits with the smallest worst fraction of the entered limits. A miss says nothing about positions between the ticks.

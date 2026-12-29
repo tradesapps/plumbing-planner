@@ -8,9 +8,22 @@ export const wrapPanel = `<details id="wrapPanel">
 <div class="row" id="wrapFirstRow"><label for="wrapFirst">Lead wrap (in)</label><input type="number" id="wrapFirst" step="any" placeholder="${pipeWrap.toFixed(4)}"></div>
 <div class="row" id="wrapLastRow"><label for="wrapLast">Connector wrap (in)</label><input type="number" id="wrapLast" step="any" placeholder="${pipeWrap.toFixed(4)}"></div>
 <div class="row"><label for="wrapTick">Tape marks</label><select id="wrapTick"><option value="16">1/16″</option><option value="32">1/32″</option></select></div>
-<div id="wrapResult" role="status"></div></details>`;
+<div id="wrapResult" role="status"></div>
+<section id="wrapSearch">
+<strong>Try both marks together</strong>
+<div class="row"><label for="wrapTarget">Match</label><select id="wrapTarget"><option value="solid">Current outlet</option><option value="saved">Remembered end</option></select></div>
+<div class="row"><label for="wrapPosition">Outlet shift (in)</label><input id="wrapPosition" type="number" min="0" step="any" value="0.0625"></div>
+<div class="row"><label for="wrapDirection">Direction (°)</label><input id="wrapDirection" type="number" min="0" max="180" step="any" value="1"></div>
+<button id="findWrap">Compare tape marks</button>
+<small id="wrapHint">Each way from zero through the first tick at or past a half turn. Cuts and trap held.</small>
+<div id="wrapSummary" role="status"></div>
+<div id="wrapPlans" hidden>
+<label for="wrapPlan">Blue trial · first and second marks</label>
+<select id="wrapPlan"></select><div id="wrapMiss"></div>
+<div class="row presets"><button id="cancelWrap">Discard</button><button id="applyWrap">Apply pair</button></div>
+</div></section></details>`;
 
-function fraction(length: number, division: number) {
+export function fraction(length: number, division: number) {
   const whole = Math.trunc(length);
   let num = Math.round((length - whole) * division);
   if (!num) return String(whole);
@@ -40,8 +53,7 @@ export function circumference(id: string) {
 export function drawWrap(s: Session, part: Elbow) {
   const panel = el("wrapPanel") as HTMLDetailsElement;
   const first = part === "first";
-  el("wrapFirstRow").hidden = !first;
-  el("wrapLastRow").hidden = first;
+  el("wrapFirstRow").hidden = s.pose.trap === null && s.pose.lead === null;
   const output = el("wrapResult");
   const update = () => {
     try {

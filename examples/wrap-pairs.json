@@ -1,0 +1,16 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": {
+        "trap": 65,
+        "lead": 1,
+        "roll": -20,
+        "turn": 31,
+        "gap": 3.5,
+        "tail": 3.9375
+      }
+    },
+    { "type": "wrapPairs", "lead": 7.5, "connector": 7.5, "division": 32 }
+  ]
+}

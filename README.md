@@ -7,6 +7,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Compare tape marks** [finds a pair that fits when independent rounding misses](docs/reach.md#trying-both-wrap-marks-together).
 - **Measure around the pipe** [transfers each elbow angle to a tape mark](docs/reach.md#measuring-around-a-straight-pipe).
 - **Elbow marks** [shows which way to turn each bend looking downstream](docs/reach.md#reading-the-bend-direction).
 - **Compare plans with errors** [checks alternative pairs on the same cuts](docs/reach.md#comparing-more-than-one-pair-per-cut-set).

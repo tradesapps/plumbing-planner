@@ -1,3 +1,4 @@
+import { wrapPairs } from "../src/reach/wrap-pairs";
 import { wrapMark } from "../src/reach/wrap-mark";
 import { clockSheet, clocking } from "../src/reach/clocking";
 import { compareErrors } from "../src/reach/compare-errors";
@@ -121,6 +122,30 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
+    }
+    if (cmd.type === "wrapPairs") {
+      if (cmd.target !== undefined && cmd.target !== "saved")
+        throw Error("Omit target or use saved.");
+      const end = cmd.target === "saved" ? recall(state) : targetAt(state.pose);
+      const report = wrapPairs(
+        state,
+        end,
+        cmd.lead,
+        cmd.connector,
+        cmd.division,
+        cmd.position,
+        cmd.direction,
+      );
+      if (cmd.rank === undefined) {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Choose a wrap pair first.");
+        return report;
+      }
+      const choice = report.choices[cmd.rank - 1];
+      if (!Number.isInteger(cmd.rank) || !choice)
+        throw Error("Choose a verified wrap pair.");
+      state = adopt(state, choice.pose, cmd.pin);
+      continue;
     }
     if (cmd.type === "wrap") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request wrap last.");

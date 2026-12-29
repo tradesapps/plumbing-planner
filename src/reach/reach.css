@@ -1429,3 +1429,32 @@ select {
   display: block;
   margin-top: 6px;
 }
+#wrapSearch {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 13px;
+}
+#wrapSearch button,
+#wrapPlan {
+  width: 100%;
+}
+#wrapSearch small,
+#wrapMiss,
+#wrapSummary {
+  display: block;
+  margin-top: 6px;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+#wrapPlans {
+  margin-top: 8px;
+  color: #185580;
+}
+#wrapPlan {
+  margin-top: 4px;
+}
+#wrapSearch #applyWrap {
+  background: #006a64;
+  color: white;
+}
