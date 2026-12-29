@@ -16,6 +16,12 @@ export const examples = [
         "Start with a pinned connector. Compare the smallest moves at different tape marks.",
       ],
       [
+        "options",
+        "openOptions",
+        "Keep two outlets possible",
+        "Find a last bend setting that still lets you choose between two ends.",
+      ],
+      [
         "finish&case=pin",
         "openBend",
         "Choose the bend before pinning",

@@ -1,0 +1,59 @@
+.options h1 {
+  font-size: 25px;
+  margin: 16px 0 6px;
+}
+.options #intro,
+.options .foot {
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+.options .foot {
+  margin-top: 12px;
+  color: var(--muted);
+}
+#rollChart {
+  background: #f1f6f6;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+#rollChart > div {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  align-items: center;
+  font-size: 13px;
+}
+#rollChart .track {
+  grid-column: 2;
+  position: relative;
+  height: 9px;
+  background: #dce6e7;
+  border-radius: 5px;
+  margin: 6px 0 12px;
+}
+.track i,
+.track em {
+  position: absolute;
+  height: 100%;
+  background: #197cab;
+  border-radius: 5px;
+  min-width: 1px;
+}
+#rollChart > div:nth-child(2) i {
+  background: #8558c6;
+}
+#rollChart > div:last-child i {
+  background: #008578;
+}
+#rollChart .track em {
+  width: 2px;
+  top: -4px;
+  height: 17px;
+  background: #122f42;
+}
+.options #pair button {
+  font-size: 13px;
+}
+.options .scenario {
+  margin: 12px 0;
+}

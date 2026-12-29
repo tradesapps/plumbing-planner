@@ -1817,3 +1817,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-bend.json`. Th
 The discrete query minimizes the same projection requirement over each allowed mark. Omitting `denominator` permits continuous stock. The widest shared interval determines the proposed center, including across the ±180° seam. The `same` result checks for one usable length at that center only. A missing shared length makes no claim about other rolls.
 
 The solver distinguishes a destination that cannot be served individually from two valid destinations whose allowed roll windows never intersect. A search with a tape denominator covers that grid only.
+
+### Keep two finishes open
+
+Open `/?demo=options`. Compare A and B on the same scale. The black tick is the proposed setting. Try **No overlap** to see why picking either individual window can rule out the other finish. Try **Between marks** with continuous stock and with a tape.
+
+In **Two lengths**, choose **Pin bend only** and switch between A and B. The job still ends at the bare elbow. Choose **Accept B** to add the pipe. Reload to see the accepted result, or download the job and replay from this tab. **Start over** only resets the example.
+
+![Alternatives and common roll shown together](reach/options.png)
