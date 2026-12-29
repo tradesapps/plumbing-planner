@@ -1,3 +1,4 @@
+import { compareBench, schema as benchSchema } from "../src/reach/bench";
 import { nearestPiece } from "../src/reach/nearest-piece";
 import { tryPiece, placePiece } from "../src/reach/place-piece";
 import { socketReport } from "../src/reach/fitting-datums";
@@ -118,6 +119,7 @@ import { parts } from "../src/reach/model";
 
 function run(path: string) {
   const doc = JSON.parse(readFileSync(path, "utf8"));
+  if (doc?.schema === benchSchema) return compareBench(doc);
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {

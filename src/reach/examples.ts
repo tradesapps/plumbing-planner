@@ -10,6 +10,12 @@ export const examples = [
         "Place a suggested connector, pin it, then solve only the last elbow to land on the remembered end.",
       ],
       [
+        "bench",
+        "openBench",
+        "Measure a pair of elbows",
+        "Compare the exposed gap and outlet position with nominal socket seating.",
+      ],
+      [
         "single",
         "openSingle",
         "Which cut gets closer?",

@@ -2,6 +2,37 @@
 
 The input datum is the center of the first inlet **face**, at the origin, pointing down. World Z is up. All coordinates are inches. A roll rotates a dry joint around the entering pipe axis. No bend angle changes. This is a geometry study. It does not certify drainage, fit through framing, field tolerances or code compliance.
 
+## Bench check
+
+Open [Measure a pair of elbows](/?demo=bench) or choose it in Examples. **Example** contains simulated readings. **My readings** keeps a separate draft in this tab, including unfinished fractions. Use **Export** to keep a completed record and **Open** to compare it again. The sheet never reads or changes the accepted lab job.
+
+[Print both blank sheets](reach/bench-sheets.pdf) or choose a pair and use Print. Each sheet is a measuring guide. Do not use the sketch as a scale template.
+
+![A simulated 45° pair compared with full seating and the measured gap](reach/bench.png)
+
+### What to record
+
+1. Confirm the markings on two matching Charlotte Pipe 2″ ABS hub × hub elbows, either 321 (45°) or 324 (22.5°). Record the assembly condition, date and part IDs. Measure the full connector **A** end to end before assembly. Leave a reading unknown if it is inaccessible. Do not substitute a planned value.
+2. Set the bends in one plane with the free ends parallel and pointing in the same flow direction. Check with straightedges at two stations. An out-of-plane or nonparallel assembly needs a different test. Keep a dry fit distinct from a completed assembly. Do not force a dry joint to the stop.
+3. Measure **B** along the exposed pipe between hub lips. Total insertion is A − B. This does not identify the individual depths. If independently known from marks on the connector, enter one or both under **Seat marks & notes**.
+4. Trace both open centerlines and both open face planes with a square. Record **C** perpendicular between the axes and **D** along the inlet axis between face planes. Exclude extensions. Give a conservative absolute error for each reading, including alignment, transfer and rounding. The sheet applies the same bound to all dimensions. Zero asks for exact agreement up to floating point roundoff.
+
+### How to read the comparison
+
+The [catalog audit](#dimension-audit) gives a face leg F of 2.25″ for 321 and 1.25″ for 324. The nominal full-depth gap is A − 1.5″. At a possible gap g the offset is (2F + g) sin θ and advance is 2F + (2F + g) cos θ. A negative nominal gap implies overlapping faces. Differences are reading minus prediction.
+
+Both outlet readings must admit the **same** gap within the bounds for B, cut and any seat marks. Expand **Which gaps fit the readings?** to compare three tests.
+
+- **Dry fit** uses Charlotte Pipe’s [Plastics Technical and Installation Manual, Nov 16, 2026, p. 57, step 4](https://www.charlottepipe.com/uploads/documents/technical/TM-PL.pdf#page=57). The light-pressure range of ½ to ⅔ of hub depth corresponds to ⅜″ to ½″ on **each** nominal ¾″ seat. Two unequal marks can have a plausible sum and still violate the individual ranges.
+- **Assembled** compares both seats at their nominal stops, based on the same manual, p. 58, step 8. Dry engagement and completed insertion differ. Do not shorten the permanent cut to compensate for a dry-fit discrepancy.
+- **Geometry only** permits 0 to ¾″ at each end to diagnose seating effects. This mathematical envelope does not specify acceptable engagement. None of the tests establishes joint safety or verifies a physical part against its catalog dimensions.
+
+The CLI reports the general geometric outcome separately from `conditionCompatible`. The latter checks the selected assembly condition. When individual marks are missing, a compatible result means some split could fit, without claiming the actual split.
+
+Run `npm run --silent reach -- examples/bench.json` or substitute the exported file. The example has A = 4½″, B = 3⅝″, C = 5¾″, D = 10¼″ and ±1/32″ on each. Both open-end residuals are +0.44670″ assuming full seating and +0.00476″ using the visible gap. The common gap spans 3.59375″ to 3.65625″. The total hidden length at the central readings is ⅞″. There is no evidence for splitting that equally.
+
+For a counterexample, leave A and the uncertainty alone, change B to 3¼″, C to 5½″ and D to 10″. One gap explains the geometry but requires too much combined insertion for the manufacturer’s dry-fit reference. The worksheet flags the difference. Both sets of readings are synthetic.
+
 ## Pin and solve the rest
 
 **Start with `/?demo=remainder`.** This tab has its own save. The first elbow is already installed, the connector is loose and the last bend can still rotate. The remembered point and direction come from a separate socket-by-socket calculation. The solver does not receive the desired roll.
