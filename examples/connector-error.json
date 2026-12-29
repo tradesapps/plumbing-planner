@@ -1,0 +1,37 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": {
+        "trap": 0,
+        "lead": 1,
+        "roll": 23.456,
+        "turn": -75,
+        "gap": 2.75
+      }
+    },
+    {
+      "type": "remember"
+    },
+    {
+      "type": "place",
+      "change": {
+        "roll": -28,
+        "turn": 0,
+        "gap": 3.25
+      }
+    },
+    {
+      "type": "searchConnector",
+      "saw": 0.03125,
+      "maxCut": 4.5,
+      "error": 0.5,
+      "limits": {
+        "position": 0.0625,
+        "direction": 1
+      },
+      "budget": 3,
+      "firstError": 0.4
+    }
+  ]
+}

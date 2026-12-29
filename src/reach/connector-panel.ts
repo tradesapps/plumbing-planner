@@ -1,3 +1,4 @@
+import { connectorError } from "./connector-error";
 import { firstAt } from "./pair-map";
 import {
   searchConnector,
@@ -19,7 +20,8 @@ import {
 const fields = [
   ["stock", "Max stock (in)", 13.5],
   ["saw", "Saw ± (in)", 0.03125],
-  ["roll", "Roll ± (°)", 0.1],
+  ["firstError", "First roll ± (°)", 0],
+  ["roll", "Second roll ± (°)", 0.1],
   ["grade", "Min fall (in/ft)", 0.25],
   ["point", "End miss (in)", 0.0625],
   ["axis", "Axis error (°)", 1],
@@ -43,6 +45,7 @@ export const connectorPanel = `<details id="labConnector">
   <label for="linkChoices">Starting option · edits preview in blue</label><select id="linkChoices"></select>
   <div id="linkWork" hidden>
    <div class="row"><label for="linkAngle">Second roll (°)</label><input type="number" step="any" id="linkAngle"></div>
+   <small id="linkScope" hidden>Plot, ranges and replay rows assume the first roll is exact. Each choice gets a separate check with both roll errors before applying.</small>
    ${cutPlot}
    <div id="linkRange"></div>
    <div id="linkCheck"></div>
@@ -100,16 +103,22 @@ export function connectConnector(
     notice.textContent = "";
   }
   function readRequest() {
-    const [maxCut, saw, error, minimum, position, direction] = fields.map(
-      ([name, label]) => {
+    const [maxCut, saw, firstError, error, minimum, position, direction] =
+      fields.map(([name, label]) => {
         const x = input(name);
         if (x.disabled) return 0;
         if (!x.validity.valid || !Number.isFinite(x.valueAsNumber))
           throw Error("Check " + label + ".");
         return x.valueAsNumber;
-      },
-    );
-    return { maxCut, saw, error, minimum, limits: { position, direction } };
+      });
+    return {
+      maxCut,
+      saw,
+      firstError,
+      error,
+      minimum,
+      limits: { position, direction },
+    };
   }
   function same() {
     return (
@@ -125,6 +134,7 @@ export function connectConnector(
     const item = options[select.selectedIndex];
     el("linkWork").hidden = !item;
     if (!item || !plan) return;
+    el("linkScope").hidden = !(free() && plan.request.firstError);
     const replace = item.mode === "new";
     if (reset) suggest(angle, item.turn);
     button("linkKeep").textContent = replace ? "Apply new cut" : "Apply turn";
@@ -165,6 +175,47 @@ export function connectConnector(
             "°",
         ),
       ].join("\n");
+      if (free() && plan.request.firstError) {
+        const joint = connectorError(
+          current(),
+          choice.pose,
+          item.mode,
+          plan.request,
+        );
+        const message = el("linkCheck");
+        if (joint.failure) {
+          const { cut, failure: f } = joint.failure;
+          const detail =
+            "distance" in f
+              ? num(f.distance) +
+                "″ miss and " +
+                num(f.degrees) +
+                "° axis error"
+              : f.part + " fall outside limit";
+          throw Error(
+            "Combined errors at " +
+              num(cut) +
+              "″ with rolls " +
+              num(f.roll) +
+              "° and " +
+              num(f.turn) +
+              "° give " +
+              detail +
+              ". Try another setting.",
+          );
+        }
+        if (joint.status !== "covered")
+          throw Error("Combined errors unresolved. Try another setting.");
+        const max = (key: "distance" | "degrees") =>
+          Math.ceil(Math.max(...joint.checks.map((c) => c.upper![key])) * 1e6) /
+          1e6;
+        message.textContent +=
+          "\nBoth rolls and cut checked · ≤" +
+          max("distance") +
+          "″ / ≤" +
+          max("degrees") +
+          "°";
+      }
       trial = choice.pose;
     } catch (error) {
       notice.textContent = (error as Error).message;
@@ -192,7 +243,10 @@ export function connectConnector(
           count +
           " of " +
           result.tested +
-          " first rolls matched. Sampled search. Try any first roll below.";
+          " first rolls matched. Sampled search. Try any first roll below." +
+          (result.firstError
+            ? " Only checked midpoints are listed. Other settings may work."
+            : "");
         el("linkDomains").textContent =
           "Measured · " +
           text(result.bounds.measured) +
@@ -282,6 +336,8 @@ export function connectConnector(
               add("new", c.turn, replacement.intervals[i], replacement.cut);
           });
       } else lines.push("Connector held. Only the second roll can change.");
+      if (free() && plan.request.firstError)
+        lines.unshift("With first roll exact");
       el("linkComparison").textContent = lines.join("\n");
       el("linkResults").hidden = false;
       select.hidden = label.hidden = !options.length;
@@ -370,11 +426,13 @@ export function connectConnector(
       : "Compare connector cuts";
     blocked = !!reason;
     const held = !!fixedBy(s.locks, "pipe");
+    input("firstError").disabled = !free();
+    input("firstError").parentElement!.hidden = !free();
     input("stock").disabled = input("saw").disabled = held;
     el("linkIntro").textContent =
       reason ||
       (free()
-        ? "First roll free · trial settings assumed exact. Generated values display rounded. Roll error applies to the second elbow only. Current cut " +
+        ? "First roll free · enter both allowances. Generated values display rounded. Current cut " +
           num(build(s.pose).cut) +
           "″."
         : "First " +

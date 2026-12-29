@@ -837,3 +837,16 @@ In a fresh lab, add the trap. Set the first roll to 23.456°, the gap to 2.75″
 ![Comparing free elbow settings in the lab](reach/first-options.png)
 
 The model treats the current cut as measured during reuse. A proposed stock cut includes its saw allowance until applied. If you are still choosing how to cut, keep it as a trial. A pin records an intended setting and can be released. Recording a part as installed remains a separate decision.
+
+## Checking both rolls and a new cut
+
+Use the preceding example or run `npm run reach -- examples/connector-error.json`. The new **First roll ±** field defaults to 0°. A pinned or installed first elbow has no adjustable roll. The **Second roll ±** field applies to the second elbow only.
+
+| Trial on the 4¼″ cut at 23.456° and −75° | Result with ±1/32″ saw and ±0.5° second roll |
+| --- | --- |
+| ±0.4° first roll | Checked upper bound on miss is 0.060192″, inside 1/16″ |
+| ±0.5° first roll | At a 4.21875″ cut, 22.956° and −75.5°, the miss reaches about 0.068957″ |
+
+Set the first allowance to 0.5° and run the comparison. Type the nominal 23.456°, −75° and 4.25″ to reproduce the failure. Reduce the allowance to 0.4° and compare again. The ranked list contains checked midpoints. A missing row leaves other settings open. The chart and cut range still assume the first setting is exact. The combined check runs independently on the actual selection before either apply button or pin is allowed.
+
+The connector moves the endpoint linearly for any fixed pair of roll angles. Bounding point miss at both length extremes covers every intermediate cut. The algorithm bounds the full angular rectangle at each extreme by subdivision and also checks the worst connector and exit grades. If the checker cannot resolve the box within its budget the proposal is withheld. Reusing measured pipe removes saw error. Model allowances are illustrative and require confirmation against the actual parts.

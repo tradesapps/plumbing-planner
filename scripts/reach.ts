@@ -248,7 +248,14 @@ function run(path: string) {
     }
     if (cmd.type === "searchConnector") {
       const { limits, minimum = 0.25, error, saw, maxCut } = cmd;
-      const request = { limits, minimum, error, saw, maxCut };
+      const request = {
+        limits,
+        minimum,
+        error,
+        saw,
+        maxCut,
+        firstError: cmd.firstError,
+      };
       if (cmd.choice === undefined) {
         if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
           throw Error("Select a checked connector before pinning.");

@@ -1,3 +1,4 @@
+import { connectorError } from "./connector-error";
 import { build, DEPTH, MAX_GAP, leg, RAD, fixedBy, type Part } from "./model";
 import { circleWindow } from "./aim";
 import { intersect } from "./fall-band";
@@ -25,6 +26,9 @@ export function connectorBounds(s: Session, r: LabRequest) {
     throw Error("Check stock and saw allowance.");
   if (
     !r.limits ||
+    !Number.isFinite(r.firstError ?? 0) ||
+    (r.firstError ?? 0) < 0 ||
+    (r.firstError ?? 0) > 180 ||
     ![r.limits.position, r.limits.direction, r.error].every(Number.isFinite) ||
     r.limits.position < 0 ||
     r.limits.direction < 0 ||
@@ -167,12 +171,37 @@ export function searchConnector(s: Session, r: LabRequest, budget = 41) {
             arc: alt.intervals[i],
           });
       });
-    return { roll, choices };
+    // A midpoint miss says nothing about the other points on that arc.
+    const accepted: Pick[] = [];
+    let missed = 0,
+      unresolved = 0;
+    for (const item of choices) {
+      if (!r.firstError || bounds.firstHeld) {
+        accepted.push(item);
+        continue;
+      }
+      const pose = {
+        ...s.pose,
+        roll,
+        turn: item.turn,
+        gap: item.mode === "existing" ? s.pose.gap : item.cut - 2 * DEPTH,
+      };
+      const result = connectorError(s, pose, item.mode, r);
+      if (result.status === "covered") accepted.push(item);
+      else if (result.status === "miss") missed++;
+      else unresolved++;
+    }
+    return { roll, choices: accepted, missed, unresolved };
   });
   const best = rows.flatMap((x) => x.choices).sort(rankPicks)[0];
-  const incomplete = bands.some(([a, b]) => a < b) || probes.size > rows.length;
+  const firstError = bounds.firstHeld ? 0 : (r.firstError ?? 0);
+  const incomplete =
+    bands.some(([a, b]) => a < b) ||
+    probes.size > rows.length ||
+    (firstError > 0 && rows.length > 0);
   return {
     bounds,
+    firstError,
     rows,
     best,
     budget,
@@ -206,5 +235,12 @@ export function applyConnectorPick(
     choice.turn,
     choice.mode === "new" ? choice.cut : undefined,
   );
+  const joint = connectorError(s, pose, choice.mode, r);
+  if (joint.status !== "covered")
+    throw Error(
+      joint.status === "miss"
+        ? "Combined setting errors miss the limits."
+        : "Combined setting errors unresolved.",
+    );
   return adopt(s, pose, pin);
 }

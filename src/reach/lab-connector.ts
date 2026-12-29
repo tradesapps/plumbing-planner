@@ -7,6 +7,7 @@ import { adopt, type Session } from "./session";
 import type { Limits } from "./fall-aim";
 
 export type LabRequest = {
+  firstError?: number;
   limits: Limits;
   minimum: number;
   error: number;
