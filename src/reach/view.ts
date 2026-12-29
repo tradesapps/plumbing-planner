@@ -77,6 +77,11 @@ function elbow(
 }
 function assembly(root: Group, pose: Pose, locks: Locks) {
   const m = build(pose);
+  let firstMesh = root.children.length;
+  function mark(part: Part) {
+    for (; firstMesh < root.children.length; firstMesh++)
+      root.children[firstMesh].userData.part = part;
+  }
   const locked = (k: Part) => locks[k] !== "free";
   if (pose.trap !== null) {
     const exit = new V(0, 0, RISE).addScaledVector(m.i, TRAP_FACE);
@@ -95,6 +100,7 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
     solid(root, new T.TubeGeometry(path, 80, 1.22, 56, false), INK);
     collar(root, new V(), Z.clone().negate(), locked("trap"));
     collar(root, exit, m.i.clone().negate(), locked("trap"));
+    mark("trap");
     tube(root, exit, m.start, 1.1875, locked("lead") ? ORANGE : 0x247896);
   } else if (pose.lead != null) {
     const color = locked("lead") ? ORANGE : 0x247896;
@@ -102,9 +108,13 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
     tube(root, new V(), m.start, 1.0335, 0x103743);
     solid(root, new T.RingGeometry(1.0335, 1.1875, 56), color);
   }
+  mark("lead");
   elbow(root, m.start, m.i, m.first, m.face1, m.v, locked("first"));
+  mark("first");
   tube(root, m.face1, m.face2, 1.1875, locked("pipe") ? ORANGE : TEAL);
+  mark("pipe");
   elbow(root, m.face2, m.v, m.last, m.face, m.axis, locked("last"));
+  mark("last");
   if (pose.tail !== null) {
     const color = locked("tail") ? ORANGE : 0x247896;
     tube(root, m.face, m.point, 1.1875, color);
@@ -113,6 +123,7 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
     rim.position.copy(m.point);
     rim.quaternion.setFromUnitVectors(Z, m.axis);
   }
+  mark("tail");
   return m;
 }
 function line(root: Group, ps: V[], color: number, dashed = false) {
@@ -140,6 +151,8 @@ export class View {
   private root = new T.Group();
   private labels: { el: HTMLElement; p: V }[] = [];
   private samples: Target[] = [];
+  private bodies: T.Object3D[] = [];
+  picking = false;
   private data: Session | undefined;
   private span = 18;
   private bounds = new T.Box3();
@@ -149,6 +162,7 @@ export class View {
   constructor(
     private host: HTMLElement,
     pick: (target: Target) => void,
+    inspect: (part?: Part) => void,
   ) {
     const canvas = this.renderer.domElement;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -174,13 +188,33 @@ export class View {
     new ResizeObserver(() => this.resize()).observe(host);
     let x = 0,
       y = 0;
+    let dragged = false;
+    canvas.onpointermove = (e) => {
+      if (e.buttons && Math.hypot(e.clientX - x, e.clientY - y) > 5)
+        dragged = true;
+    };
     canvas.onpointerdown = (e) => {
+      dragged = false;
       x = e.clientX;
       y = e.clientY;
     };
     canvas.onclick = (e) => {
-      if (Math.hypot(e.clientX - x, e.clientY - y) > 5) return;
+      if (dragged || Math.hypot(e.clientX - x, e.clientY - y) > 5) return;
       const b = canvas.getBoundingClientRect();
+      if (this.picking) {
+        const ray = new T.Raycaster();
+        ray.setFromCamera(
+          new T.Vector2(
+            (2 * (e.clientX - b.left)) / b.width - 1,
+            1 - (2 * (e.clientY - b.top)) / b.height,
+          ),
+          this.camera,
+        );
+        inspect(
+          ray.intersectObjects(this.bodies, false)[0]?.object.userData.part,
+        );
+        return;
+      }
       let best = 15,
         target: Target | undefined;
       for (const sample of this.samples) {
@@ -269,6 +303,7 @@ export class View {
     map: boolean,
     sweep: Sweep | "auto",
     segment?: Segment,
+    selected?: Part,
   ) {
     const fit =
       this.segment !== segment ||
@@ -288,6 +323,15 @@ export class View {
       this.labels.push({ el, p });
     };
     const m = assembly(this.root, data.pose, data.locks);
+    // Snapshot just the solid parts before drawing the overlay, ghost and map.
+    this.bodies = this.root.children.filter((obj) => obj.userData.part);
+    if (selected)
+      for (const body of this.bodies) {
+        if (body.userData.part === selected && body instanceof T.Mesh) {
+          body.material.emissive.setHex(0x7651cd);
+          body.material.emissiveIntensity = 0.86;
+        }
+      }
     const grid = new T.GridHelper(100, 100, 0x98b4c1, 0xb8cbd1);
     grid.rotation.x = Math.PI / 2;
     grid.position.z = Math.min(m.point.z - 2, m.last.z - 2, -5);

@@ -5,6 +5,7 @@ import {
   fixedBy,
   parts,
   wrap,
+  leg,
   type Part,
   type Pose,
   type Target,
@@ -66,7 +67,7 @@ $("app").innerHTML = `
  <section class="stage">
   <div id="viewport" aria-label="3D pipe assembly. Drag to orbit, scroll to zoom."></div>
   <div class="float top"><div><div class="kicker">02 IN &nbsp;/&nbsp; ABS &nbsp;·&nbsp; HUB × HUB</div><h1 id="family"></h1><button id="showFall" hidden></button></div>
-    <div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div>
+    <div class="switch views"><button id="pickMode" aria-pressed="false">Pick part</button><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div>
   </div>
   <div class="float lower">
     <div class="toggles"><label><input type="checkbox" id="map" checked> Reach map</label><select id="sweep" aria-label="Reach map sweep"><option value="auto">Auto</option>${Object.entries(
@@ -81,6 +82,11 @@ $("app").innerHTML = `
   <div class="metrics">${["Link cut", "Face gap", "Offset", "Vertical Δ"].map((s, j) => `<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
  </section>
  <aside>
+  <div id="partInspector" class="block" hidden>
+    <div class="row"><strong id="partName">Pick a part</strong><button id="endPick" class="plain">Done</button></div>
+    <div id="partInfo" role="status"></div>
+    <div class="row"><small id="partStatus"></small><button id="pinPicked" hidden>Pin</button></div>
+  </div>
   <div class="block compare">
     <div class="row"><h2>Fixed pipe end</h2><small>Examples</small></div>
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
@@ -213,6 +219,7 @@ pinPart.onchange = describePin;
 function blockFit() {
   button("accept").disabled = button("adopt").disabled = true;
   $("keepFit").hidden = true;
+  button("pinPicked").disabled = true;
 }
 let comparing: Target | undefined;
 type RangeStudy = Segment | ReturnType<typeof rollRanges>;
@@ -229,7 +236,96 @@ try {
   damaged = true;
   $("saved").textContent = "Storage unavailable";
 }
-const view = new View($("viewport"), setTarget);
+let picked: Part | undefined;
+const view = new View($("viewport"), setTarget, (part) => {
+  picked = part;
+  paint();
+  $("partInspector").closest("aside")!.scrollTop = 0;
+});
+function picking(value: boolean) {
+  view.picking = value;
+  picked = undefined;
+  paint();
+  if (value) $("partInspector").closest("aside")!.scrollTop = 0;
+}
+on("pickMode", () => picking(!view.picking));
+on("endPick", () => picking(false));
+on("pinPicked", () => {
+  if (!picked || !view.picking || button("pinPicked").disabled) return;
+  if (comparing) {
+    if (
+      !preview ||
+      button("accept").disabled ||
+      !availablePins(session, preview.pose).includes(picked)
+    )
+      return;
+    pinPart.value = picked;
+    button("adopt").click();
+  } else if (!fixedBy(session.locks, picked)) button(picked + "1").click();
+});
+function describePicked(p: Pose) {
+  $("pickMode").setAttribute("aria-pressed", String(view.picking));
+  $("partInspector").hidden = !view.picking;
+  $("viewport").classList.toggle("picking", view.picking);
+  if (!view.picking) return;
+  const pose = { ...session, pose: p };
+  const plan = cutPlan(pose);
+  const part = picked;
+  const item = plan.rows.find((r) => r.part === part);
+  const action = button("pinPicked");
+  if (
+    !part ||
+    (!item &&
+      part !== "first" &&
+      part !== "last" &&
+      !(part === "trap" && p.trap !== null))
+  ) {
+    picked = undefined;
+    $("partName").textContent = "Pick a part";
+    $("partInfo").textContent =
+      "Click a visible fitting or pipe in 3D. Drag to orbit.";
+    $("partStatus").textContent = "";
+    action.hidden = action.disabled = true;
+    return;
+  }
+  $("partName").textContent =
+    (preview ? "Preview" : "Accepted") + " · " + (item?.label ?? labels[part]);
+  $("partInfo").textContent = item
+    ? fmt(item.cut) +
+      "″ cut · " +
+      fmt(item.exposed) +
+      "″ exposed · " +
+      item.sockets +
+      " × ¾″ insertion"
+    : part === "trap"
+      ? "706 X · heading " +
+        fmt(p.trap!) +
+        "° · outlet face 7.34375″ out, 1.75″ up"
+      : plan.elbow +
+        " · " +
+        p.angle +
+        "° bend · roll " +
+        fmt(part === "first" ? p.roll : p.turn) +
+        "° · center to face " +
+        leg(p.angle) +
+        "″";
+  const locked = fixedBy(session.locks, part);
+  const blocked = comparing && (!preview || button("accept").disabled);
+  $("partStatus").textContent = locked
+    ? locked === part
+      ? session.locks[part] === "pin"
+        ? "Pinned"
+        : "Installed"
+      : "Held by " + labels[locked]
+    : blocked
+      ? "No applicable preview."
+      : preview
+        ? "Saves full fit and holds through this part."
+        : "Holds this part and earlier pieces.";
+  action.hidden = action.disabled = !!locked || !!blocked;
+  action.textContent = preview ? "Apply & pin" : "Pin";
+}
+
 const asText = (x: number) => String(Number(x.toFixed(6)));
 const sweep = $<HTMLSelectElement>("sweep");
 on("showFall", () => {
@@ -275,6 +371,7 @@ function paint() {
   $("acceptedOnly").hidden = !comparing;
   $("cutText").textContent = cutSheet(session);
   displayGrades(p);
+  describePicked(p);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
   $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
@@ -397,24 +494,28 @@ function paint() {
     input("map").checked && !comparing,
     sweep.value as Sweep | "auto",
     study && "start" in study ? study : undefined,
+    picked,
   );
   $("ghostLabel").hidden = comparing ? !preview : !previous;
   input("map").disabled = !!comparing;
   sweep.hidden ||= !!comparing;
-  $("mapInfo").textContent = study
-    ? "start" in study
-      ? "Violet · reachable from A toward B"
-      : "First roll · fixed landing point"
-    : comparing
-      ? "Orange ring · fixed pipe end"
-      : sweep.hidden
-        ? "Drag to orbit · Scroll to zoom"
-        : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+  $("mapInfo").textContent = view.picking
+    ? "Click a part · Drag to orbit"
+    : study
+      ? "start" in study
+        ? "Violet · reachable from A toward B"
+        : "First roll · fixed landing point"
+      : comparing
+        ? "Orange ring · fixed pipe end"
+        : sweep.hidden
+          ? "Drag to orbit · Scroll to zoom"
+          : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
 function clearOptions() {
+  picked = undefined;
   study = undefined;
   comparing = undefined;
   preview = undefined;
@@ -793,6 +894,7 @@ function showOptions(
   scan?: Scan,
   landing?: Choice,
 ) {
+  picked = undefined;
   if (!landing) study = undefined;
   $("further").hidden = !!landing;
   const trial = scan?.selected
@@ -902,6 +1004,7 @@ function showOptions(
         "°";
   }
   function choose(c: Choice, typing = false) {
+    picked = undefined;
     button("accept").disabled = false;
     const active = button(c.angle === 45 ? "opt45" : "opt22");
     active.onclick = landing ? null : () => choose(c);

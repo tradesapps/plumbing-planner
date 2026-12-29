@@ -234,3 +234,15 @@ Use two 45° bends with no inlet pipe or trap. Set **First roll** to 0°. Under 
 Clear **Min. fall** to remove the filter. Zero allows level pipe but excludes a rise. This field concerns only the connector and outlet during this line comparison. It is a user-selected geometric constraint. It does not set a job rule or evaluate upstream pieces, fitting profiles, the trap or code.
 
 Run `npm run --silent reach -- examples/fall.json`. Optional `minimumFall` is in inches per horizontal foot. At a requested station the limit applies again before adoption. For a unit flow direction u, the threshold is u_z ≤ −g / hypot(12, g). On a line the outlet direction equals cos(a) v + sin(a) w / |w|, where v is the connector direction and w is the perpendicular residual. Intersect that expression with the threshold by squaring, then test the original signed condition. Near numerical tangency, coverage may remain unresolved.
+
+## Pick a part in 3D
+
+**Try rolled → Pick part**. Click the short connector between the two black elbows. It highlights in violet and the sidebar shows its nominal cut (2.250″), exposure (0.750″) and two insertions. Nothing changes until **Apply & pin**. That action saves the whole proposal and explicitly pins the connector. Both the first elbow and inlet are now held by the connector. The second elbow and outlet can still change.
+
+![Selecting the proposed connector](reach/pick.png)
+
+Click **Done** to return to map selection. With **Add trap** on an unlocked assembly, the U-shaped body and its short link are separate pick targets. A click on the accepted trap offers **Pin**. This keeps the current geometry. Only the separate **Installed** action records a glued joint.
+
+![Picking the accepted trap](reach/pick-trap.png)
+
+Drag to orbit. Only the current solid assembly participates in picking. The ghost, grid, target and map dots are excluded. For hidden or flush pieces use the part list in **Keep in place** or **Apply fit and pin a part** in the preview. The displayed bodies are schematic.

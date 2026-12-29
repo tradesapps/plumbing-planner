@@ -881,3 +881,32 @@ select {
   color: #574394;
   padding: 5px 0;
 }
+#viewport.picking {
+  cursor: crosshair;
+}
+#pickMode[aria-pressed="true"],
+#pinPicked {
+  background: #6241bc;
+  color: white;
+}
+#partInspector {
+  background: #f3efff;
+  color: #422881;
+}
+#partInfo {
+  font-size: 13px;
+  margin: 6px 0;
+}
+#partInspector small {
+  max-width: 60%;
+  color: #513d7a;
+}
+#partInspector button {
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  #pickMode {
+    font-size: 11px;
+    padding: 6px;
+  }
+}
