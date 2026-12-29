@@ -8,6 +8,7 @@ import {
   TRAP_FACE,
   RISE,
   MAX_GAP,
+  DEPTH,
   fixedBy,
   conflict,
   inletCut,
@@ -26,14 +27,22 @@ export type Placement = {
   degrees: number;
 };
 type Status =
-  | "held"
-  | "parallel"
-  | "tangent"
-  | "outside angle"
-  | "length limits"
-  | "unverified";
+  "held" | "off plane" | "outside angle" | "length limits" | "unverified";
 export type Probe = { heading: number } & (
-  { status: "found"; choice: Placement } | { status: Status }
+  | { status: "found"; choice: Placement }
+  | { status: Status }
+  | {
+      status: "parallel" | "tangent";
+      span: {
+        min: number;
+        max: number;
+        minOpen: boolean;
+        maxOpen: boolean;
+        connectorPerInlet: number;
+        tailPerInlet: number;
+        midpoint: Placement;
+      };
+    }
 );
 
 function verify(
@@ -86,7 +95,126 @@ function verify(
   };
 }
 
-export function threeCutsAt(s: Session, t: Target, heading: number): Probe {
+// Use inlet exposure x for both trades. Connector gap and tail
+// exposure are affine in x, with coefficients determined by the axes.
+function trade(
+  s: Session,
+  t: Target,
+  heading: number,
+  h: Vector3,
+  u: Vector3,
+  q: Vector3,
+  parallel: boolean,
+  station?: number,
+): Probe {
+  const a = s.pose.angle * RAD,
+    c = Math.cos(a),
+    f = leg(s.pose.angle);
+  let v: Vector3, g0: number, dg: number, b: number;
+  if (parallel) {
+    const along = q.dot(h),
+      r = q.clone().addScaledVector(h, -along);
+    const D = r.length() / Math.sin(a);
+    g0 = D - 2 * f;
+    dg = 0;
+    if (g0 < -1e-8 || g0 > MAX_GAP + 1e-8)
+      return { heading, status: "length limits" };
+    v = h
+      .clone()
+      .multiplyScalar(c)
+      .addScaledVector(r, 1 / D);
+    b = along - D * c - TRAP_FACE - 2 * f;
+  } else {
+    const n = h.clone().cross(u).normalize();
+    if (Math.abs(n.dot(q)) > 1e-7) return { heading, status: "off plane" };
+    const d = h.dot(u),
+      k = c / (1 + d),
+      B = q.dot(n.cross(h)) / h.clone().cross(u).length(),
+      A = q.dot(h) - B * d;
+    // q = A h + B u, v=k(h+u). Each added inch of inlet
+    // removes 1/k of connector and adds one inch at the outlet.
+    v = h.clone().add(u).multiplyScalar(k);
+    g0 = (A - TRAP_FACE - f) / k - 2 * f;
+    dg = -1 / k;
+    b = B - A + TRAP_FACE;
+  }
+  const dt = parallel ? -1 : 1;
+  let lo = Math.max(
+    0,
+    parallel ? b - 36 : -b,
+    dg ? (MAX_GAP - g0) / dg : -Infinity,
+  );
+  let hi = Math.min(36, parallel ? b : 36 - b, dg ? -g0 / dg : Infinity);
+  if (lo > hi + 1e-9) return { heading, status: "length limits" };
+  if (lo > hi) lo = hi;
+  if (fixedBy(s.locks, "lead")) {
+    const held = s.pose.lead!;
+    if (held < lo - 1e-8 || held > hi + 1e-8)
+      return { heading, status: "held" };
+    lo = hi = held;
+  }
+  const valid = (x: number) => x > 1e-11 && b + dt * x > 1e-11;
+  const min = lo + 2 * DEPTH,
+    max = hi + 2 * DEPTH;
+  const minOpen = !valid(lo),
+    maxOpen = !valid(hi);
+  const at = (x: number) =>
+    verify(s, t, heading, v, x, g0 + dg * x, b + dt * x);
+  if (!valid((lo + hi) / 2)) return { heading, status: "length limits" };
+  if (station !== undefined) {
+    if (
+      !Number.isFinite(station) ||
+      station < min - 1e-10 ||
+      station > max + 1e-10
+    )
+      return { heading, status: "length limits" };
+    const x = Math.min(hi, Math.max(lo, station - 2 * DEPTH));
+    if (!valid(x)) return { heading, status: "length limits" };
+    return at(x);
+  }
+  const mid = at((lo + hi) / 2);
+  if (mid.status !== "found") return mid;
+  return {
+    heading,
+    status: parallel ? "parallel" : "tangent",
+    span: {
+      min,
+      max,
+      minOpen,
+      maxOpen,
+      connectorPerInlet: dg,
+      tailPerInlet: dt,
+      midpoint: mid.choice,
+    },
+  };
+}
+
+function specialHeadings(s: Session, t: Target) {
+  if (fixedBy(s.locks, "trap")) return [s.pose.trap!];
+  const u = t.axis.clone().normalize(),
+    rho = Math.hypot(u.x, u.y),
+    d = Math.cos(2 * s.pose.angle * RAD);
+  // A vertical axis with 45° bends gives tangency at every
+  // heading, but q can lie in the forward plane at only its bearing.
+  if (rho < 1e-12)
+    return s.pose.angle === 45
+      ? [wrap(Math.atan2(t.point.y, t.point.x) / RAD)]
+      : [];
+  const yaw = Math.atan2(u.y, u.x) / RAD;
+  const list = Math.abs(u.z) < 1e-10 ? [wrap(yaw)] : [];
+  if (rho >= d - 1e-13) {
+    const delta = rho <= d + 1e-14 ? 0 : Math.acos(d / rho) / RAD;
+    list.push(wrap(yaw + delta), wrap(yaw - delta));
+  }
+  return [...new Set(list)];
+}
+
+export function threeCutsAt(
+  s: Session,
+  t: Target,
+  heading: number,
+  station?: number,
+): Probe {
   const p = s.pose;
   if (p.trap === null || p.tail === null)
     throw Error("Use a rigid trap and an outlet pipe.");
@@ -110,8 +238,10 @@ export function threeCutsAt(s: Session, t: Target, heading: number): Probe {
     sn = n.length(),
     boundary = Math.cos(2 * p.angle * RAD);
   if (d < boundary - 1e-13) return { heading, status: "outside angle" };
-  if (sn < 1e-10) return { heading, status: "parallel" };
-  if (d <= boundary + 1e-13) return { heading, status: "tangent" };
+  if (sn < 1e-10 || d <= boundary + 1e-13)
+    return trade(s, t, heading, h, u, q, sn < 1e-10, station);
+  if (station !== undefined)
+    throw Error("Only parallel and tangent fits have a sliding station.");
   n.normalize();
   // v lies on both direction cones. The sign of q normal to (h,u)
   // picks one of the two intersections because D must be positive.
@@ -168,6 +298,9 @@ export function threeCuts(
     step: held ? null : step,
     counts,
     choices: checks.flatMap((r) => (r.status === "found" ? [r.choice] : [])),
+    trades: specialHeadings(s, t)
+      .map((h) => threeCutsAt(s, t, h))
+      .filter((r) => "span" in r),
     probes: probes.map((h) => threeCutsAt(s, t, h)),
   };
 }
@@ -176,8 +309,9 @@ export function useThreeCuts(
   t: Target,
   heading: number,
   pin?: Part,
+  station?: number,
 ) {
-  const r = threeCutsAt(s, t, heading);
+  const r = threeCutsAt(s, t, heading, station);
   if (r.status !== "found")
     throw Error("No verified placement at this heading (" + r.status + ").");
   return adopt(s, r.choice.pose, pin);

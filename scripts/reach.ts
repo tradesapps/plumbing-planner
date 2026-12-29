@@ -740,11 +740,21 @@ function run(path: string) {
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
       if (cmd.type === "threeCuts") {
         if (cmd.applyHeading === undefined) {
-          if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          if (
+            cmd !== doc.commands.at(-1) ||
+            cmd.pin !== undefined ||
+            cmd.inletCut !== undefined
+          )
             throw Error("Choose a verified heading before continuing.");
           return threeCuts(state, target, cmd.step, cmd.probes);
         }
-        state = useThreeCuts(state, target, cmd.applyHeading, cmd.pin);
+        state = useThreeCuts(
+          state,
+          target,
+          cmd.applyHeading,
+          cmd.pin,
+          cmd.inletCut,
+        );
         continue;
       }
       if (cmd.type === "exitMarks") {

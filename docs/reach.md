@@ -1148,3 +1148,16 @@ Run `npm run reach -- examples/three-cuts.json`. This keeps the rigid trap inlet
 The example finds 37 verified choices on a 1° grid. The separate **23.456°** probe gives 9.5″ inlet, 7.5″ connector and 9.75″ outlet cuts including insertion. At 6° the same end takes 3.5523″, 12.3353″ and 11.9709″. Change `step` (0.1–180°) or add arbitrary `probes`. To adopt a particular regular solution add `"applyHeading": 23.456, "pin": "pipe"` to that command. This repeats the solve at the requested heading and pins through the connector. An existing hold restricts the grid to the saved heading.
 
 For incoming and outgoing unit vectors h and u, the connector direction v must make the bend angle with both. The two possible v have opposite components normal to the plane of h and u. The displacement normal to that plane picks the sign and determines the bend-center distance. Subtract that connector vector and resolve the remainder along h and u. Remove the trap offset and fitting lengths, check the three pipe domains and replay the complete pose. Lead and tail exposures are positive up to 36″ and connector exposure is 0–12″. The scan labels parallel axes and maximum-deflection tangencies separately. Grid counts exclude extra probes. An empty sample is inconclusive between headings. This is nominal geometry only.
+
+## Slide the cuts at one heading
+
+The `trades` array finds special headings independently of the sampling grid. Each interval is the **inlet cut including both insertions**. An open end excludes that length. The midpoint is a verified example. The two rates give the change in connector and outlet cut per inch added to the inlet.
+
+| Run with `npm run reach --` | Heading | Inlet cut | Connector change | Outlet change |
+|---|---:|---|---:|---:|
+| `examples/three-parallel.json` | 23.456° | (1.5″, 18.5″) | 0 | −1 |
+| `examples/three-tangent.json` | 23.456° | [5.257359…, 13.742641…] | −√2 | +1 |
+
+For parallel ends the lateral offset fixes the connector and both end pipes share the remaining axial run. At maximum deflection the connector bisects the two axes, and its projection onto each axis in that basis is 1/(2 cos bend). The point must be in that plane. The lengths vary linearly, so intersecting the three pipe limits gives the entire interval at that heading. Numerically near-singular cases use a forward verification threshold of 1e−7″ and 1e−6°.
+
+Add `"applyHeading": 23.456, "inletCut": 8, "pin": "lead"` to the last command in either example. A held inlet reduces the slide to one point. The explicit station is required when adopting a sliding solution. Use the full precision values from the command when testing closed endpoints.

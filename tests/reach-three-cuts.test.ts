@@ -85,3 +85,67 @@ it("separates singular axes and unsupported inputs", () => {
   s.pose.tail = null;
   expect(() => threeCutsAt(s, t, 0)).toThrow();
 });
+for (const angle of [45, 22.5] as const)
+  for (const turn of [0, 180])
+    it(
+      "recovers a continuous trade and stations at " + angle + " turn " + turn,
+      () => {
+        const s = job(angle);
+        let checks = 0;
+        for (const roll of [0, 32, 90, -90, 180, -12.3])
+          for (const trap of [-174.256, 23.456, 0, 180])
+            for (const gap of [0, 6, 12]) {
+              const p = { ...s.pose, trap, lead: 8, tail: 9, turn, roll, gap };
+              const t = target(p),
+                scan = threeCuts(s, t, 90);
+              const r = scan.trades[0];
+              if (!r || !("span" in r))
+                throw Error("missed " + JSON.stringify(p));
+              const { min, max, minOpen, maxOpen } = r.span;
+              expect(min).toBeLessThanOrEqual(9.5 + 1e-8);
+              expect(max).toBeGreaterThanOrEqual(9.5 - 1e-8);
+              for (const x of [
+                min,
+                (min * 3 + max) / 4,
+                (min + 3 * max) / 4,
+                max,
+              ]) {
+                if ((x === min && minOpen) || (x === max && maxOpen)) {
+                  expect(() =>
+                    useThreeCuts(s, t, r.heading, undefined, x),
+                  ).toThrow();
+                  continue;
+                }
+                const a = useThreeCuts(s, t, r.heading, "lead", x),
+                  v = target(a.pose);
+                expect(v.point.distanceTo(t.point)).toBeLessThan(1e-7);
+                expect(v.axis.distanceTo(t.axis)).toBeLessThan(2e-8);
+                expect(a.pose.lead! + 1.5).toBeCloseTo(x, 8);
+                const held = threeCutsAt(a, t, r.heading);
+                if (!("span" in held)) throw Error("lost pin");
+                expect(held.span.min).toEqual(held.span.max);
+                expect(() =>
+                  useThreeCuts(a, t, r.heading, undefined, x + 1),
+                ).toThrow();
+                a.locks.tail = "installed";
+                expect(useThreeCuts(a, t, r.heading, undefined, x)).toEqual(a);
+                checks++;
+              }
+            }
+        console.log({ angle, turn, checks });
+      },
+    );
+it("rejects out-of-plane tangent and tests nominal end limits", () => {
+  const s = job(),
+    p = { ...s.pose, trap: 0, turn: 180, roll: 0, lead: 36, tail: 36, gap: 12 },
+    t = target(p);
+  const r = threeCutsAt(s, t, 0);
+  if (!("span" in r)) throw Error("expected singleton");
+  expect(r.span.min).toBeCloseTo(37.5, 8);
+  expect(r.span.max).toBeCloseTo(37.5, 8);
+  t.point.y += 0.25;
+  expect(threeCutsAt(s, t, 0).status).toBe("off plane");
+  expect(() =>
+    useThreeCuts(s, target({ ...p, turn: 90 }), 0, undefined, 5),
+  ).toThrow();
+});
