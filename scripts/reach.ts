@@ -1,3 +1,4 @@
+import {sharedBend} from "../src/reach/shared-bend"
 import {pinWindow} from "../src/reach/pin-window"
 import {finish,finishCut} from "../src/reach/finish"
 import {nearestFree} from "../src/reach/nearest-free"
@@ -112,9 +113,13 @@ function run(path: string) {
   let state = doc.start ? read(JSON.stringify(doc.start)) : fresh();
   if (!Array.isArray(doc.commands)) throw Error("Expected a command list");
   for (const cmd of doc.commands) {
+    if(cmd.type==="sharedBend"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use sharedBend as the final command.")
+      return sharedBend(state,cmd.ends,cmd.denominator)
+    }
     if(cmd.type==="pinWindow"){
       if(cmd!==doc.commands.at(-1))throw Error("Use pinWindow as the final command.")
-      return pinWindow(state,cmd.request,cmd.prefer)
+      return pinWindow(state,cmd.request,cmd.prefer,cmd.denominator)
     }
     if(cmd.type==="finishCut"){
       state=finishCut(state,cmd).next

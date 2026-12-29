@@ -12,7 +12,12 @@ import { roots } from "./polynomial";
 // (a,b) requires 2 q·u >= L + b + 2 a cos(angle) + K/(L+b).
 // Thus the smallest maximum threshold gives ONE length for every legal
 // turn, even after requiring a whole roll interval to remain legal.
-export function pinWindow(s: Session, r: FinishRequest, prefer = s.pose.turn) {
+export function pinWindow(
+  s: Session,
+  r: FinishRequest,
+  prefer = s.pose.turn,
+  denominator?: number,
+) {
   if (!fixedBy(s.locks, "pipe") || fixedBy(s.locks, "last"))
     throw Error("Hold the connector and leave the last elbow loose.");
   const e = r.errors;
@@ -60,13 +65,30 @@ export function pinWindow(s: Session, r: FinishRequest, prefer = s.pose.turn) {
   }
   const threshold = (l: number) =>
     Math.max(...corners.map((x) => l + x.h + x.k / (l + x.b)));
+  if (denominator !== undefined) {
+    if (![16, 32, 64, 128].includes(denominator))
+      throw Error("Choose 16, 32, 64 or 128.");
+    candidates.length = 0;
+    const first = Math.max(
+      Math.floor(0.75 * denominator) + 1,
+      Math.ceil((lo - g.f - 1e-12) * denominator),
+    );
+    const last = Math.floor((hi - g.f + 1e-12) * denominator);
+    for (let i = first; i <= last; i++) candidates.push(i / denominator + g.f);
+    if (!candidates.length)
+      return {
+        turns: [],
+        failure: "No tape marks within stock.",
+        common: null,
+        plan: null,
+      };
+  }
   const L = candidates
     .filter((x) => x >= lo - 1e-12 && x <= hi + 1e-12)
     .reduce((a, b) => (threshold(a) <= threshold(b) ? a : b));
-  const common = Math.max(
-    r.minCut + e.outlet,
-    Math.min(r.maxCut - e.outlet, L - g.f),
-  );
+  const common = denominator
+    ? L - g.f
+    : Math.max(r.minCut + e.outlet, Math.min(r.maxCut - e.outlet, L - g.f));
   const { turns, failure, best } = keptTurns(
     trial,
     r.point,

@@ -1809,3 +1809,11 @@ Open **Examples → Choose the bend before pinning** or `/?demo=finish&case=pin`
 Choose **Pin elbow only**. The pipe remains a preview. Download **Export job** at this point for the bare outlet, or try changing the target and length. **Accept outlet** records the last piece. The accepted steps download starts at the installed connector and includes the setting and pin, then the final cut only once accepted. **Fresh copy** restarts this example.
 
 ![Choose a roll inside the allowable window](reach/before-pin.png)
+
+### Can one roll preserve two outlet options?
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-bend.json`. The two ends represent alternatives. With cuts on sixteenths, the common interval is approximately 60.11918° through 60.31619°. Pinning at 60.21768° leaves about 0.09850° either way **in addition to** the modeled ±0.25° error. A takes a 7″ pipe and B takes a 7½″ pipe. Either replay produces the same bare pin after two steps.
+
+The discrete query minimizes the same projection requirement over each allowed mark. Omitting `denominator` permits continuous stock. The widest shared interval determines the proposed center, including across the ±180° seam. The `same` result checks for one usable length at that center only. A missing shared length makes no claim about other rolls.
+
+The solver distinguishes a destination that cannot be served individually from two valid destinations whose allowed roll windows never intersect. A search with a tape denominator covers that grid only.
