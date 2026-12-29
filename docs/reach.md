@@ -808,3 +808,19 @@ In the fixed-first example above, choose the new cut option. Each teal bar shows
 At −39°, open the 1/16″ menu and choose 4¼″. This leaves 2¾″ exposed. The nearer limit is about 0.0564″ beyond the chosen cut after accounting for both errors. A changed roll keeps the typed length. If it falls outside the new interval, choose another mark or **Use aligned cut**. The interval along the bottom axis includes all lengths. A particular cut may need a much smaller roll interval.
 
 The display samples only for drawing. Each selection is evaluated at its own roll, then replayed at the shortest and longest cuts over the whole second-roll error arc before applying. With the first roll at 18.25°, even the aligned solution has very little margin. A continuous range can exist while the 1/16″ menu has no usable mark.
+
+## Finding a first roll before pinning
+
+Run `npm run reach -- examples/search-connector.json`. This remembers a target, moves both elbows and replaces the pipe with a 4¾″ piece. The CLI searches using only the remembered point and direction, present assembly and limits. In this example the first elbow setting is assumed exact. The second can vary by ±0.5° and a new cut by ±1/32″. The minimum fall is ¼″ per foot for the connector and exit.
+
+| First roll probe | Measured pipe | New stock up to 4½″ |
+| --- | --- | --- |
+| 23.456° | Outside the center bound | 4¼″ at −75° verified |
+| 22.31854° | Outside the center bound | No verified turn at the lower bound |
+| 24.59346° | Outside the center bound | No verified turn at the upper bound |
+
+At the first probe, the nominal second-turn window is about −75.9142° to −74.0858°. The first-roll range is only an outer bound. A roll within it still has to pass the simultaneous checks. The output keeps the best verified candidate even when coverage is incomplete. Measured cuts rank first, then wider verified second-turn intervals. The rank is local to tried settings. A miss within the budget does not prove infeasibility.
+
+To apply, put the returned `best` object in the last command as `choice` and optionally add `"pin": "first"` to that command. This replays the selected measurements before updating the assembly. Only the requested pin is saved. Leave out `choice` to query without changing the job. The budget counts first-roll probes from 0 to 513.
+
+**Geometry.** Subtract the exit leg along the target axis from the goal and measure the resulting vector q from the first elbow center. Point tolerance and the maximum movement of the exit leg together give a radius R. At center spacing D along connector direction v, a necessary condition is q·v ≥ (D² + |q|² − R²) / (2D). Minimize this threshold by clamping √max(0, |q|² − R²) to the possible positive distances. This single circle test covers an entire range of lengths. Repeat for both saw extremes and intersect the resulting ranges with the bend-angle constraint and connector fall. Probing the projected direction before subdivision helps find tight fits away from regular marks. The original trap, lead and tail stay in place throughout.

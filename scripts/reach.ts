@@ -1,3 +1,7 @@
+import {
+  searchConnector,
+  applyConnectorPick,
+} from "../src/reach/connector-search";
 import { cutWindow } from "../src/reach/cut-window";
 import { connectorTurn, tryConnectorTurn } from "../src/reach/connector-turn";
 import { fixedTurn, tryFixedTurn } from "../src/reach/fixed-turn";
@@ -241,6 +245,17 @@ function run(path: string) {
         cmd.budget,
         cmd.resolution,
       );
+    }
+    if (cmd.type === "searchConnector") {
+      const { limits, minimum = 0.25, error, saw, maxCut } = cmd;
+      const request = { limits, minimum, error, saw, maxCut };
+      if (cmd.choice === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Select a checked connector before pinning.");
+        return searchConnector(state, request, cmd.budget);
+      }
+      state = applyConnectorPick(state, request, cmd.choice, cmd.pin);
+      continue;
     }
     if (cmd.type === "cutWindow") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request cut window last.");
