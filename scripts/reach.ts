@@ -1,3 +1,4 @@
+import { outletCuts, checkOutletCut, useOutletCut } from "../src/reach/outlet-cuts";
 import { envelope, chooseEnvelope } from "../src/reach/envelope";
 import { headingWindow, placeHeading } from "../src/reach/heading-window";
 import { assemblyCheck } from "../src/reach/assembly-check";
@@ -253,6 +254,17 @@ function run(path: string) {
         cmd.budget,
         cmd.resolution,
       );
+    }
+    if (cmd.type === "outletCuts") {
+      if (cmd.rank === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Select a cut and path before continuing.");
+        return cmd.cut === undefined
+          ? outletCuts(state, cmd.point)
+          : checkOutletCut(state, cmd.point, cmd.cut);
+      }
+      state = useOutletCut(state, cmd.point, cmd.cut, cmd.rank, cmd.pin);
+      continue;
     }
     if (cmd.type === "envelope") {
       if (cmd.rank === undefined) {

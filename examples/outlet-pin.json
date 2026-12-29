@@ -1,0 +1,19 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": {
+        "trap": 0,
+        "lead": 1,
+        "gap": 2.75
+      }
+    },
+    {
+      "type": "outletCuts",
+      "point": [17, 2, -4.5],
+      "cut": 4.3125,
+      "rank": 2,
+      "pin": "pipe"
+    }
+  ]
+}
