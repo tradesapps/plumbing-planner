@@ -1513,3 +1513,11 @@ In **Pin a pipe** after accepting B, try +¼″ and then **Move sideways instead
 Change depth to zero and the existing 5 13/16″ outlet works again. At +1/32″, a 5 27/32″ piece works. At +4″ every displayed sample misses with the example stock and error limits. The target direction and connector stay fixed. Accepted steps replay the full XYZ target. **Discard preview** clears all three offsets.
 
 ![The shifted map and two held parts](reach/side-depth.png)
+
+## Choose one connector for two possible ends
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-connector.json`. End A permits connector cuts from about 4.460459″ to 4.595651″. End B permits 4.534792″ to 4.665339″. In this example the connector stock limit is 10″, higher than the pin walkthrough's 4 9/16″.
+
+A 4½″ connector works at A but blocks B. The common interval contains 4 9/16″. The first placement uses a 5¾″ outlet at 60° and pins the connector. The second uses 7 1/32″ at 43° and keeps that pin. Save `plan.replay` as JSON and pass it to the same CLI. Only the last bend and outlet change on the second step.
+
+The computation intersects continuous connector projections for the same installed first bend. It prefers the mark nearest the overlap center on the coarsest usable 1/16″ to 1/128″ grid, falling back to the midpoint. Outlet cuts follow the same rule independently. Already pinned or installed connectors are checked at their exact accepted length. Each pose covers both cut errors and final roll uncertainty. These are alternative dry layouts. There is no claim of an unobstructed motion between them.
