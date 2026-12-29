@@ -1,3 +1,4 @@
+import { socketReport } from "../src/reach/fitting-datums";
 import {measuredOutlet} from "../src/reach/measured-outlet"
 import {attachFinish,readPending} from "../src/reach/pending-finish"
 import {labBend} from "../src/reach/lab-bend"
@@ -861,6 +862,10 @@ function run(path: string) {
         first: clocking(state, "first"),
         second: clocking(state, "last"),
       };
+    }
+    if (cmd.type === "sockets") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request sockets last.");
+      return socketReport(state);
     }
     if (cmd.type === "cuts") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request cuts last");

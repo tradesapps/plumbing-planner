@@ -1,0 +1,35 @@
+{
+  "start": {
+    "version": 4,
+    "pose": {
+      "angle": 22.5,
+      "roll": 0,
+      "turn": 60,
+      "gap": 3.0625,
+      "trap": 0,
+      "lead": 1,
+      "tail": null
+    },
+    "locks": {
+      "trap": "free",
+      "lead": "free",
+      "first": "installed",
+      "pipe": "free",
+      "last": "installed",
+      "tail": "free"
+    },
+    "outlet": [
+      21.68365511431881,
+      2.485601805266939,
+      -1.7045018072555886,
+      0.9267766952966369,
+      0.3314135740355918,
+      -0.17677669529663687
+    ]
+  },
+  "commands": [
+    {
+      "type": "sockets"
+    }
+  ]
+}

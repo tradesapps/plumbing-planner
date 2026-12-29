@@ -1927,3 +1927,11 @@ With the last elbow pinned or installed, an end remembered and the outlet unlock
 To reproduce the example, open [fixed-lab.json](../examples/fixed-lab.json) with **Open** in a fresh lab. The 60° last roll is already installed. Select **⅛″ sideways** to see why a straight piece cannot land there within the current limits. Select **+¼″ along**, type 7.251 and try **Socket**. The ¾″ insertion leaves 6.501″ showing. **Accept outlet** records a trial in the dialog and unlocks its replay download. **Use finish** checks the job and trial again and returns only the fitted pipe to the lab. The goal offsets appear in the dialog, and the original remembered point and axis stay in the job. Cancel leaves the assembly unchanged. Save separately to keep the result across reloads.
 
 ![Installed elbow trial with a shifted goal and explicit return](reach/fixed-lab.png)
+
+### Locate the socket stops
+
+Run `npm run --silent reach -- examples/sockets.json`. In another replay, put `{"type":"sockets"}` last. It reports the actual job in inches with Z up. Each unit normal points **out of the fitting**, including on its inlet. The stop is the face center minus 0.75 times that normal. Use the stop for the end of an inserted pipe. Use the face for the start of its visible length. An empty socket has a null connection, irrespective of whether the fitting is held.
+
+In [the fixture](../examples/sockets.json), the 706 X outlet stop is at [6.59375, 0, 1.75]. The first 324 inlet stop is at [9.09375, 0, 1.75]. The connecting pipe therefore measures 2.5″ with 1″ showing. The installed last bend has an empty outlet at [15.891301, 0.414267, −0.599647] with its stop at [15.196218, 0.165707, −0.467065]. The report retains the unrounded coordinates.
+
+Each occupied connection checks the modeled cut end, exposed endpoint, insertion depth and pipe axis against the socket. The theoretical intersection for an elbow places its legs. A rigid trap has no single elbow intersection. See the [dimension audit](#dimension-audit) for the catalog source and assumptions. These checks concern nominal centerlines. Verify field dimensions, body clearance and assembly access separately.
