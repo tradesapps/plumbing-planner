@@ -1,9 +1,8 @@
 import { heldError, twoError, type Errors } from "./two-error";
 import { twoSlice } from "./two-windows";
-import { build, fixedBy } from "./model";
+import { build, fixedBy, DEPTH, MAX_GAP } from "./model";
 import { adopt, type Session } from "./session";
 import { coneCuts, type ConeQuery } from "./cone-window";
-import { DEPTH } from "./model";
 export type PlaceOutlet = ConeQuery & {
   point: number[];
   turn: number;
@@ -81,9 +80,30 @@ export function placeOutlet(s: Session, cmd: PlaceOutlet) {
     )
       throw Error("Cuts disagree with the verified placement.");
     if (cmd.errors !== undefined) {
-      const guard = twoError(s, cmd.point, cmd, fit.pose, cmd.errors);
+      // The projection can round a singleton boundary differently at
+      // each end. Replay the commanded physical lengths, not that rounding.
+      const pose = {
+        ...fit.pose,
+        gap:
+          cmd.connector === s.pose.gap + 2 * DEPTH
+            ? s.pose.gap
+            : cmd.connector - 2 * DEPTH,
+        tail:
+          s.pose.tail !== null && cmd.cut === s.pose.tail + DEPTH
+            ? s.pose.tail
+            : cmd.cut - DEPTH,
+      };
+      if (
+        pose.gap < 0 ||
+        pose.gap > MAX_GAP ||
+        pose.tail <= 0 ||
+        pose.tail > 36
+      )
+        throw Error("Invalid physical cut.");
+      const guard = twoError(s, cmd.point, cmd, pose, cmd.errors);
       if (!guard.covered)
         throw Error("Selected errors exceed " + guard.reason + ".");
+      return adopt(s, pose, cmd.pin);
     }
     return adopt(s, fit.pose, cmd.pin);
   }
@@ -101,9 +121,18 @@ export function placeOutlet(s: Session, cmd: PlaceOutlet) {
       h.connector !== build(s.pose).cut
     )
       throw Error("Specify the exact held connector.");
-    const guard = heldError(s, cmd.point, { ...cmd, ...h }, fit.pose, h.errors);
+    const pose = {
+      ...fit.pose,
+      tail:
+        s.pose.tail !== null && cmd.cut === s.pose.tail + DEPTH
+          ? s.pose.tail
+          : cmd.cut - DEPTH,
+    };
+    if (pose.tail <= 0 || pose.tail > 36) throw Error("Invalid outlet cut.");
+    const guard = heldError(s, cmd.point, { ...cmd, ...h }, pose, h.errors);
     if (!guard.covered)
       throw Error("Selected errors exceed " + guard.reason + ".");
+    return adopt(s, pose, cmd.pin);
   }
   return adopt(s, fit.pose, cmd.pin);
 }

@@ -1624,3 +1624,11 @@ Open `/?demo=shared`, choose **Roll only**, then **Compare roll allowance**. Sel
 The table reports **total** error at both ends. The dial reports **additional** adjustment at one end after reserving ±0.25°. On the 1/128″ row, ±0.5878° total includes that quarter degree. Accept A to pin the connector, then accept B. Reload preserves the selection. Download both placements to replay the full-precision settings with the stricter error guarantee.
 
 ![Roll allowance comparison on a phone](reach/shared-allowance.png)
+
+## Compare a lab save with its remembered outlet
+
+In the lab, include a trap and outlet pipe. Set a possible last elbow position and choose **Remember end**. Try another setting and save. Your current physical tip and direction are **A**. The remembered tip and direction are **B**. Keep the last elbow loose. The solver holds the assembly through the first elbow and looks for one connector that serves both positions. An existing connector pin or installation is binding.
+
+Use `examples/lab-pair-start.json` as a ready-made lab file or run `node_modules/.bin/vite-node scripts/reach.ts examples/lab-pair.json`. This example keeps a 4.5625″ connector. A uses a 5.75″ outlet at 60°. B needs a 7.03125″ outlet at 43°. A loose outlet can be exchanged. A glued outlet cannot.
+
+The terminal command `labPair` returns the unchanged save, each end’s connector range and a proposal if both targets can be covered. If the existing connector works it is tested first as a single exact length. The solver prefers keeping both lengths together and otherwise checks if changing the connector can save a second outlet cut. A retained length is replayed at its commanded value, even at a single-point interval. `plan.replay` accepts A first, pinning a free connector, then applies B. Keep the limits in the command for replay. Numerical tolerances do not account for manufacturing or installation variation.

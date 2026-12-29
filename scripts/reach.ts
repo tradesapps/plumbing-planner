@@ -1,3 +1,4 @@
+import {labPair} from "../src/reach/lab-pair"
 import {sharedAllowance} from "../src/reach/shared-allowance"
 import {sharedTravel} from "../src/reach/shared-travel"
 import {sharedPieces} from "../src/reach/shared-pieces"
@@ -111,6 +112,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="labPair"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use labPair as the final command.")
+      return labPair(JSON.stringify(state),cmd)
     }
     if(cmd.type==="sharedAllowance"){
       if(cmd!==doc.commands.at(-1))throw Error("Use sharedAllowance as the final command.")
