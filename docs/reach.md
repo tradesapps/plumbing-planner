@@ -1710,3 +1710,13 @@ Open `/?demo=pair` and choose **Accept A**, **Move B after pinning**, **Miss**, 
 Try **Replace**, check **Find with same outlet cut** and run the search again. A small move in X or Y lets the example keep both pieces. The checkbox filters search results only. **Accept shifted B** commits the visible proposal to this tab. The lab and its remembered end stay unchanged.
 
 ![Three possible changes with the connector held and Z selected](reach/nearby-b.png)
+
+### Move B in three dimensions with both pieces kept
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/nearest-held.json`. Use the last command’s `shift` of [−1.25, −0.33, 0.12] for **Replace**. Both cuts can stay if the requested position moves roughly (+0.000757, +0.000323, +0.000058)″, a distance of 0.000825″. Change the shift to [0.25, 0, 0] for **Miss**. Keeping both pieces there takes about 1.512″ of movement. This query has no ¼″ travel cap. The axis and all error limits stay fixed.
+
+The admissible rolls depend on direction and fall. At each distance along and away from the connector axis, acceptable target azimuths are symmetric about the nominal outlet azimuth. Moving toward that azimuth can only improve the worst distance over the roll error arc. Therefore the admissible nominal roll closest in azimuth to B also allows the closest translated target. This does not require B itself to lie within the roll range.
+
+For that nominal roll, each possible tip requires the translated target to lie inside a ball with the specified radius. The two lengths vary affinely, so only the four cut corners matter. With roll error below 90° and tolerance smaller than the least forward radial projection of a corner, the endpoint balls keep the target within 90° of the nominal azimuth. The farthest roll then occurs at an endpoint. With zero roll error no such size restriction is needed.
+
+The closest point in the common region is the request itself, a sphere projection, a projection to a pairwise circle or an intersection of three sphere surfaces. Every candidate must satisfy every ball. A positive result replays the full error range. **Empty** requires two tips farther apart than the diameter. **Unsupported** or **unresolved** makes no such claim. Model precision does not guarantee field accuracy.

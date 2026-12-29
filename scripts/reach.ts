@@ -1,3 +1,4 @@
+import {nearestHeld} from "../src/reach/nearest-held"
 import {correctAxis} from "../src/reach/correct-axis"
 import {retarget} from "../src/reach/retarget"
 import {labPair} from "../src/reach/lab-pair"
@@ -114,6 +115,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="nearestHeld"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use nearestHeld as the final command.")
+      return nearestHeld(state,cmd,cmd.shift)
     }
     if(cmd.type==="correctAxis"){
       if(cmd!==doc.commands.at(-1))throw Error("Use correctAxis as the final command.")
