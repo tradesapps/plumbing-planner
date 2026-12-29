@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 0, "lead": 1, "gap": 2.75 }
+    },
+    { "type": "envelope", "point": [16.5, 2, -4.5] }
+  ]
+}

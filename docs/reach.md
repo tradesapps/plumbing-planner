@@ -1021,3 +1021,11 @@ Start in [the connector demo](/?demo=connector) at **±0.4°**, and choose **App
 ![Accepted assembly and a heading preview at the original outlet](reach/swing.png)
 
 Apply and pin the trap to keep that rotation. Both elbows remain loose. The target stays in the original world coordinates. The heading tool always starts from the accepted geometry, so apply any wanted cut or roll trial first.
+
+## Continuous reach with three rotations
+
+Run `npm run reach -- examples/envelope.json`. The target is a **point**, with outlet direction free. Both cuts stay fixed at 2½″ and 4¼″. At Z = −4½″ the free assembly can reach radii from about 16.20116″ through 17.04603″ from the trap axis. Point (16.5, 2, −4.5) has four answers at two trap headings, 16.87076° and −3.04831°. Each offers two different outlet directions. Point (17, 2, −4.5) lies outside. Add `"rank": 1, "pin": "trap"` to select the first placement and hold the trap alone.
+
+Let K be the radius to the first bend center, D the center distance, L the distance from the second center to the endpoint and a the common bend angle. For directions v and w of the connector and exit, v·w = cos(a). The length B of Dv + Lw therefore satisfies B² = D² + L² + 2DL cos(a). Its projection x onto the trap direction ranges from D cos(a) + L cos(2a) through D cos(a) + L, determined by the second roll alone.
+
+At height h relative to the trap outlet axis, also require x² ≤ B² − h². The vertical section has radius squared K² + B² + 2Kx − h². Any intermediate radius is attainable by turning the loose first elbow, then turning the whole trap to the requested azimuth. The inverse recovers x, the two possible trap headings and the two signs of the second roll. The transverse components then determine the first roll. Coincident paths collapse at tangencies. The envelope describes the free assembly. Returned placements respect held joints and are replayed to within 0.0000001″. No direction constraint, grade, obstruction or installation checks apply to this point-only construction.

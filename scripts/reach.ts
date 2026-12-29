@@ -1,3 +1,4 @@
+import { envelope, chooseEnvelope } from "../src/reach/envelope";
 import { headingWindow, placeHeading } from "../src/reach/heading-window";
 import { assemblyCheck } from "../src/reach/assembly-check";
 import { markSearch } from "../src/reach/mark-search";
@@ -252,6 +253,15 @@ function run(path: string) {
         cmd.budget,
         cmd.resolution,
       );
+    }
+    if (cmd.type === "envelope") {
+      if (cmd.rank === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Select a placement before applying the point fit.");
+        return envelope(state, cmd.point);
+      }
+      state = chooseEnvelope(state, cmd.point, cmd.rank, cmd.pin);
+      continue;
     }
     if (cmd.type === "headingWindow") {
       const {

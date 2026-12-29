@@ -1,0 +1,153 @@
+import { Vector3 } from "three";
+import {
+  build,
+  leg,
+  LINK,
+  TRAP_FACE,
+  RISE,
+  fixedBy,
+  wrap,
+  RAD,
+  type Part,
+  type Pose,
+} from "./model";
+import { adopt, type Session } from "./session";
+
+function dimensions(p: Pose) {
+  if (p.trap === null)
+    throw Error("Add the rigid trap before mapping its reach.");
+  const f = leg(p.angle),
+    c = Math.cos(p.angle * RAD),
+    s = Math.sin(p.angle * RAD);
+  const K = TRAP_FACE + (p.lead ?? LINK) + f,
+    D = 2 * f + p.gap,
+    L = f + (p.tail ?? 0);
+  // From first center to outlet: D v + L w, with v·w=c.
+  const square = D * D + L * L + 2 * D * L * c;
+  const base = D * c + L * c * c,
+    spread = L * s * s;
+  const low = base - spread,
+    high = base + spread;
+  const height = Math.sqrt(Math.max(0, square - low * low));
+  return { K, D, L, c, s, square, base, spread, low, high, height };
+}
+const tolerance = 1e-8;
+export function radialSection(p: Pose, z: number) {
+  if (!Number.isFinite(z)) throw Error("Choose a finite elevation.");
+  const { K, square, low, high, height } = dimensions(p);
+  const dz = z - RISE;
+  const radius = (x: number) =>
+    Math.sqrt(Math.max(0, K * K + square + 2 * K * x - dz * dz));
+  const last = Math.sqrt(Math.max(0, square - dz * dz));
+  return {
+    z,
+    bottom: RISE - height,
+    top: RISE + height,
+    radii:
+      Math.abs(dz) > height + 1e-10
+        ? null
+        : ([radius(low), radius(Math.max(low, Math.min(high, last)))] as [
+            number,
+            number,
+          ]),
+  };
+}
+function angles(value: number) {
+  if (Math.abs(value) > 1 + 1e-10) return [];
+  const a =
+    Math.acos(
+      Math.abs(1 - Math.abs(value)) < 1e-14
+        ? Math.sign(value)
+        : Math.max(-1, Math.min(1, value)),
+    ) / RAD;
+  return a === 0 || a === 180 ? [a] : [a, -a];
+}
+export function envelope(s: Session, point: number[]) {
+  if (
+    !Array.isArray(point) ||
+    point.length !== 3 ||
+    !point.every(Number.isFinite)
+  )
+    throw Error("Use an XYZ point in inches.");
+  const p = s.pose,
+    target = new Vector3(...point),
+    section = radialSection(p, target.z);
+  const { K, D, L, c, s: sn, square, base, spread } = dimensions(p);
+  const dz = target.z - RISE,
+    rho = Math.hypot(target.x, target.y);
+  const x = (rho * rho + dz * dz - K * K - square) / (2 * K);
+  const bearing = Math.atan2(target.y, target.x) / RAD;
+  const options: { pose: Pose; axis: number[]; miss: number }[] = [];
+  const held = fixedBy(s.locks, "trap");
+  let raw = 0;
+  // Projection on the trap heading fixes cos(second roll). The same
+  // projection gives the two azimuths; each has up to two bend planes.
+  if (
+    section.radii &&
+    rho >= section.radii[0] - tolerance &&
+    rho <= section.radii[1] + tolerance
+  ) {
+    for (const dh of angles((K + x) / rho)) {
+      const trap = wrap(bearing + dh);
+      const side =
+        -target.x * Math.sin(trap * RAD) + target.y * Math.cos(trap * RAD);
+      for (const t of angles((x - base) / spread)) {
+        const turn = wrap(t);
+        const h = sn * L * Math.sin(t * RAD),
+          v = sn * (D + L * c * (1 - Math.cos(t * RAD)));
+        const roll = wrap((Math.atan2(side, -dz) - Math.atan2(h, v)) / RAD);
+        const pose = { ...p, trap, roll, turn };
+        if (build(pose).point.distanceTo(target) > 1e-7) continue;
+        raw++;
+        // Keep exact stored values on locked joints, including the dial seam.
+        if (held) pose.trap = p.trap!;
+        if (fixedBy(s.locks, "first")) pose.roll = p.roll;
+        if (fixedBy(s.locks, "last")) pose.turn = p.turn;
+        const m = build(pose),
+          miss = m.point.distanceTo(target);
+        if (miss > 1e-7) continue;
+        if (
+          options.some(
+            ({ pose: q }) =>
+              Math.max(
+                Math.abs(wrap(q.trap! - pose.trap)),
+                Math.abs(wrap(q.roll - pose.roll)),
+                Math.abs(wrap(q.turn - pose.turn)),
+              ) < 1e-7,
+          )
+        )
+          continue;
+        options.push({ pose, axis: m.axis.toArray(), miss });
+      }
+    }
+  }
+  const outside =
+    !section.radii ||
+    rho < section.radii[0] - tolerance ||
+    rho > section.radii[1] + tolerance;
+  return {
+    point,
+    radius: rho,
+    section,
+    held,
+    options,
+    status: options.length
+      ? "found"
+      : outside
+        ? "outside"
+        : raw && held
+          ? "held"
+          : "unresolved",
+  };
+}
+export function chooseEnvelope(
+  s: Session,
+  point: number[],
+  rank: number,
+  pin?: Part,
+) {
+  const row = envelope(s, point).options[rank - 1];
+  if (!Number.isInteger(rank) || !row)
+    throw Error("Choose an available placement.");
+  return adopt(s, row.pose, pin);
+}
