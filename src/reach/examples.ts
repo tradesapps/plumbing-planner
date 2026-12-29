@@ -33,6 +33,12 @@ export const examples = [
         "Swivel the last bend and vary one cut. Check the closest point before accepting.",
       ],
       [
+        "cone&case=job",
+        "openConeJob",
+        "Finish a saved outlet",
+        "Keep the prefix through the connector. Try the remembered point and direction.",
+      ],
+      [
         "volume",
         "openVolume",
         "Four paths to one point",
@@ -139,7 +145,7 @@ export function exampleDialog(button: HTMLElement) {
   const dlg = document.createElement("dialog");
   dlg.id = "reachExamples";
   dlg.setAttribute("aria-labelledby", "chooserTitle");
-  dlg.innerHTML = `<div class="pickerHead"><div><h2 id="chooserTitle">Explore Reach</h2><p>Opens a separate tab. Only the saved-job option reads your lab save.</p></div><button type="button" id="closeExamples" autofocus>Close</button></div>
+  dlg.innerHTML = `<div class="pickerHead"><div><h2 id="chooserTitle">Explore Reach</h2><p>Opens a separate tab. Only saved-job options read your lab save.</p></div><button type="button" id="closeExamples" autofocus>Close</button></div>
  ${examples.map(([group, items]) => "<section><h3>" + group + "</h3><div>" + items.map(([demo, id, title, hint]) => '<a id="' + id + '" href="?demo=' + demo + '" target="_blank" rel="noopener"><strong>' + title + ' <svg width="12" height="12" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 10 10 2M3 2h7v7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></strong><span>' + hint + "</span></a>").join("") + "</div></section>").join("")}
  <footer>2″ ABS · nominal geometry. Verify field dimensions, fall and clearance separately.</footer>`;
   document.body.append(dlg);

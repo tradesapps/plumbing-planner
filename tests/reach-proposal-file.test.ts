@@ -26,7 +26,7 @@ it("requires identical placement, locks and remembered goal", () => {
     ).toThrow(/different job/);
   }
 });
-it("rejects unsupported commands, missed tolerances and hidden direction restrictions", () => {
+it("rejects unsupported commands, missed tolerances and incompatible direction restrictions", () => {
   for (const commands of [
     [],
     [...d.commands, ...d.commands],

@@ -22,10 +22,6 @@ export function previewProposal(s: Session, raw: string) {
       "This proposal starts from a different job. The accepted placement is unchanged.",
     );
   const cmd: PlaceOutlet = doc.commands[0];
-  if (cmd.degrees !== undefined || cmd.axis !== undefined)
-    throw Error(
-      "This example requires a free direction. Use the CLI to inspect an axis limit.",
-    );
   const next = placeOutlet(s, cmd);
   return { cmd, next };
 }

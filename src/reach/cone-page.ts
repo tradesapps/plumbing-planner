@@ -1,9 +1,11 @@
+import { jobCopy, changedSource } from "./sweep-job";
+import { KEY } from "./session";
 import { proposalReader } from "./proposal-file";
 import { outletProposal, type PlaceOutlet } from "./outlet-proposal";
 import { conePicker } from "./cone-picker";
 import { exampleDialog } from "./examples";
 import { changesPanel } from "./changes-panel";
-import { nearestOutlet } from "./outlet-cone";
+import { nearestOutlet, axisError } from "./outlet-cone";
 import { coneGuide, within } from "./cone-guide";
 import { fresh, restore, availablePins } from "./session";
 import {
@@ -22,12 +24,27 @@ import "./cone.css";
 const get = (id: string) => document.getElementById(id)!;
 const field = (id: string) => get(id) as HTMLInputElement;
 const fmt = (n: number) => String(+n.toFixed(5));
-const key = "dwv.reach.v1.demo.cone";
+const job = new URLSearchParams(location.search).get("case") === "job";
+const key = "dwv.reach.v1.demo.cone" + (job ? ".job" : "");
+const sourceKey = key + ".source";
+const source = job
+  ? (sessionStorage.getItem(sourceKey) ??
+    jobCopy(localStorage.getItem(KEY)).source)
+  : undefined;
+const copyJob = source ? jobCopy(source) : undefined;
+if (source) sessionStorage.setItem(sourceKey, source);
+function stale() {
+  return (
+    source !== undefined && changedSource(source, localStorage.getItem(KEY))
+  );
+}
 const start = fresh();
 start.pose = { ...start.pose, trap: 0, lead: 1, tail: 2, roll: 0 };
 start.locks.pipe = "pin";
-let s = start,
+let s = copyJob?.s ?? start,
   selected = false;
+const axes = ["ax", "ay", "az"];
+let constrained = job;
 const values: Record<string, number> = {
   x: 22,
   y: 2,
@@ -36,20 +53,44 @@ const values: Record<string, number> = {
   maxCut: 10,
   fall: 0.25,
   tolerance: 0,
+  ax: 1,
+  ay: 0,
+  az: 0,
+  degrees: 0,
 };
+if (copyJob) {
+  const [x, y, z, ax, ay, az] = copyJob.values;
+  const cut = build(s.pose).tailCut!;
+  Object.assign(values, {
+    x,
+    y,
+    z,
+    ax,
+    ay,
+    az,
+    minCut: Math.min(0.8125, cut),
+    maxCut: Math.min(36.75, cut + 6),
+  });
+  delete values.fall;
+}
 try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   if (saved) {
-    const copy = restore(start, JSON.stringify(saved.s));
+    const copy = restore(s, JSON.stringify(saved.s));
     if (copy.pose.tail !== null) {
       s = copy;
       selected = saved.selected === true;
+      if (typeof saved.constrained === "boolean")
+        constrained = saved.constrained;
+      if (Number.isFinite(saved.fields.fall)) values.fall = saved.fields.fall;
       for (const k of Object.keys(values))
         if (Number.isFinite(saved.fields[k])) values[k] = saved.fields[k];
       if (saved.fields.fall === null) delete values.fall;
     }
   }
-} catch {}
+} catch (e) {
+  if (job) throw e;
+}
 const num = (id: string, text: string) =>
   "<label>" +
   text +
@@ -59,19 +100,25 @@ const num = (id: string, text: string) =>
   (values[id] ?? "") +
   '" placeholder="Off"></label>';
 document.body.className = "volume sweep cone";
-document.title = "Reach · Free outlet";
+document.title = "Reach · Last bend";
 get("app").innerHTML =
-  `<header><div class="brand">Reach <span>Free outlet</span></div><div class="tools"><button id="examplesButton">Examples</button><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
+  `<header><div class="brand">Reach <span>Last bend</span></div><div class="tools"><button id="examplesButton">Examples</button><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
 <main><section class="stage"><div id="viewport"></div>
-<div class="float top"><div><div class="kicker">2 IN · ABS · 45° PAIR</div><h1>Last bend</h1></div><div class="switch views"><button id="cone">Cone</button><button id="front">Front</button><button id="top">Top</button></div></div>
+<div class="float top"><div><div class="kicker">2 IN · ABS · ${s.pose.angle}° PAIR</div><h1>Last bend</h1></div><div class="switch views"><button id="cone">Cone</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox" checked> Show accepted</label></div>
 <div class="metrics">${["Last roll", "Outlet cut", "Miss", "Allowed"].map((t, i) => "<div><small>" + t + '</small><strong id="m' + i + '"></strong></div>').join("")}</div></section>
 <aside><div class="block">
+<div id="jobNote" hidden><strong>Saved job · separate copy</strong><p id="jobState" role="status"></p><button id="remembered">Use remembered end</button> <a href="?demo=cone&case=job" target="_blank" rel="noopener">Open fresh copy</a></div>
 <div class="row"><h2>Reach a point</h2><button id="accepted">Use accepted end</button></div>
-<p>The connector stays put. Only the last bend and outlet cut can change. Direction is free.</p>
+<p>The connector stays put. Only the last bend and outlet cut can change.</p>
 <div class="coords">${num("x", "X (in)")}${num("y", "Y (in)")}${num("z", "Z (in)")}</div>
 <div class="coords">${num("minCut", "Min cut (in)")}${num("maxCut", "Max cut (in)")}${num("fall", "Fall (in/ft)")}</div>
-<small>Include ¾″ insertion. Minimum fall applies to the connector and outlet. Clear it to allow any slope.</small></div>
+<small>Include ¾″ insertion. Minimum fall applies to the connector and outlet. Clear it to allow any slope.</small>
+<div id="aimControls"><label><input type="checkbox" id="constrained"> Match outlet direction</label>
+<div id="axisFields"><div class="coords">${num("ax", "Axis X")}${num("ay", "Axis Y")}${num("az", "Axis Z")}</div>
+<div class="row">${num("degrees", "Allow angle (°)")}<button id="aimAccepted">Use current axis</button></div>
+<small>Outgoing flow direction. Axis is normalized. Enter 0° for an exact match.</small></div>
+<small id="noAxis">Direction is free. Only the point is checked.</small></div></div>
 <div class="block"><div class="row"><h2 id="endTitle">Closest end</h2><button id="loadProposal">Open proposal</button></div>
 <input hidden type="file" id="proposalFile" accept=".json,application/json">
 <p id="importNote" role="status"></p>
@@ -81,7 +128,7 @@ get("app").innerHTML =
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
 <p id="holds"></p><div class="actions"><button id="proposal">Download proposal</button><button id="export">Export accepted JSON</button></div>
 <small>The proposal replays this preview and pin choice from the accepted job. Downloading changes nothing.</small><p id="receipt" role="status"></p>
-<small>Separate example in this tab. The lines show where the tip can land. Check the direction, clearance and code separately.</small>
+<small>Accept changes only this tab. The lines show where the tip can land. Check the direction, clearance and code separately.</small>
 </div></aside></main>`;
 exampleDialog(get("examplesButton"));
 const changes = changesPanel(get("changeReport"));
@@ -93,7 +140,17 @@ const view = new View(
 const pins = get("pin") as HTMLSelectElement;
 const coord = ["x", "y", "z"];
 const point = () => coord.map((k) => field(k).valueAsNumber);
+field("constrained").checked = constrained;
+get("jobNote").hidden = !job;
+get("remembered").hidden = !s.outlet;
+get("reset").hidden = job;
 const read = () => ({
+  ...(field("constrained").checked
+    ? {
+        axis: axes.map((id) => field(id).valueAsNumber),
+        degrees: field("degrees").valueAsNumber,
+      }
+    : {}),
   minCut: field("minCut").valueAsNumber,
   maxCut: field("maxCut").valueAsNumber,
   minimumFall:
@@ -108,6 +165,13 @@ let preview: PlaceOutlet | undefined;
 const reader = proposalReader();
 function draw() {
   reader.cancel();
+  get("axisFields").hidden = !field("constrained").checked;
+  get("noAxis").hidden = field("constrained").checked;
+  const outdated = stale();
+  get("jobState").textContent = outdated
+    ? "Lab save changed. Open a fresh copy to continue."
+    : "Export your accepted job and open it in the lab to keep it. The original stays unchanged.";
+  field("loadProposal").disabled = outdated;
   get("importNote").textContent = "";
   preview = undefined;
   field("proposal").disabled = true;
@@ -160,15 +224,25 @@ function draw() {
         ? ["Tied rolls · " + nearest.tied]
         : []),
     ].join("\n");
-    const ok = within(fit.miss, t);
+    const deviation = axisError(fit.axis, r);
+    if (deviation !== null)
+      get("direction").textContent +=
+        "\nAxis error   " + fmt(deviation) + "° of " + fmt(r.degrees!) + "°";
+    const ok = within(fit.miss, t) && !outdated;
     field("apply").disabled = !ok;
-    get("status").textContent = !valid
-      ? "Enter a nonnegative position allowance."
-      : !ok
-        ? "Outside allowance · preview only"
-        : fit.miss <= 1e-9
-          ? "Point reached · check direction"
-          : "Within allowance · check direction";
+    get("status").textContent = outdated
+      ? "Lab save changed · preview only"
+      : !valid
+        ? "Enter a nonnegative position allowance."
+        : !ok
+          ? "Outside allowance · preview only"
+          : fit.miss <= 1e-9
+            ? r.axis
+              ? "Point reached · direction within limit"
+              : "Point reached · check direction"
+            : r.axis
+              ? "Position and direction within limits"
+              : "Within allowance · check direction";
     if (ok) {
       preview = {
         type: "placeOutlet",
@@ -198,18 +272,23 @@ function proposed() {
   });
 }
 get("proposal").onclick = () =>
-  downloadJSON(proposed().replay, "reach-proposal.json");
+  stale() ? draw() : downloadJSON(proposed().replay, "reach-proposal.json");
 get("apply").onclick = () => {
+  if (stale()) return draw();
   const { next } = proposed();
   const fields = Object.fromEntries(
-    [...coord, "minCut", "maxCut", "fall", "tolerance"].map((k) => [
-      k,
-      field(k).valueAsNumber,
-    ]),
+    [...coord, ...axes, "degrees", "minCut", "maxCut", "fall", "tolerance"].map(
+      (k) => [k, field(k).valueAsNumber],
+    ),
   );
   sessionStorage.setItem(
     key,
-    JSON.stringify({ s: next, fields, selected: picker.custom }),
+    JSON.stringify({
+      s: next,
+      fields,
+      constrained: field("constrained").checked,
+      selected: picker.custom,
+    }),
   );
   s = next;
   if (picker.custom) picker.showAccepted(s);
@@ -227,13 +306,34 @@ get("eighth").onclick = () => {
   field("tolerance").value = "0.125";
   draw();
 };
-get("accepted").onclick = () => {
+function fillAxis(v: number[]) {
+  axes.forEach((id, i) => (field(id).value = String(v[i])));
+}
+function fillEnd(v: number[]) {
   picker.reset();
-  build(s.pose)
-    .point.toArray()
-    .forEach((n, i) => (field(coord[i]).value = String(n)));
+  coord.forEach((id, i) => (field(id).value = String(v[i])));
+  fillAxis(v.slice(3));
+  draw();
+}
+get("accepted").onclick = () => {
+  const m = build(s.pose);
+  fillEnd([...m.point, ...m.axis]);
+};
+get("aimAccepted").onclick = () => {
+  picker.reset();
+  fillAxis(build(s.pose).axis.toArray());
   draw();
 };
+get("remembered").onclick = () => {
+  if (s.outlet) {
+    field("constrained").checked = true;
+    fillEnd(s.outlet);
+  }
+};
+if (job)
+  window.addEventListener("storage", (e) => {
+    if (e.key === KEY || e.key === null) draw();
+  });
 for (const id of ["cone", "top", "front"])
   get(id).onclick = () => view.preset(id);
 document.querySelectorAll("input").forEach((x) => {
@@ -258,7 +358,13 @@ fileInput.onchange = async () => {
   try {
     const result = await reader.open(s, file);
     if (!result) return;
+    if (stale()) return draw();
     const { cmd, next } = result;
+    field("constrained").checked = !!cmd.axis;
+    if (cmd.axis) {
+      fillAxis(cmd.axis);
+      field("degrees").value = String(cmd.degrees);
+    }
     coord.forEach((id, i) => (field(id).value = String(cmd.point[i])));
     for (const id of ["minCut", "maxCut", "tolerance"] as const)
       field(id).value = String(cmd[id]);
@@ -269,6 +375,9 @@ fileInput.onchange = async () => {
     draw();
     notice.textContent =
       "Preview only · " +
+      (cmd.axis
+        ? "axis limit " + fmt(cmd.degrees!) + "° · "
+        : "free direction · ") +
       (cmd.pin ? "requests a pin on the " + partLabel[cmd.pin] : "no new pin") +
       ". Check the allowance and cuts before accepting.";
   } catch (e) {

@@ -1,12 +1,14 @@
-if (new URLSearchParams(location.search).get("demo") === "cone") {
-  void import("./cone-page");
-} else if (new URLSearchParams(location.search).get("demo") === "sweep") {
-  void import("./sweep").catch((error: Error) => {
+const demo = new URLSearchParams(location.search).get("demo");
+if (demo === "cone" || demo === "sweep") {
+  const open = demo === "cone" ? import("./cone-page") : import("./sweep");
+  void open.catch((error: Error) => {
     if (new URLSearchParams(location.search).get("case") !== "job") throw error;
     document.title = "Reach · Saved job";
     const root = document.getElementById("app")!;
     root.innerHTML =
-      '<section class="jobError"><h1>Cannot open this saved job</h1><p></p><a href="./">Return to lab</a> · <a href="?demo=sweep&case=job" target="_blank" rel="noopener">Try a fresh tab</a></section>';
+      '<section class="jobError"><h1>Cannot open this saved job</h1><p></p><a href="./">Return to lab</a> · <a href="?demo=' +
+      demo +
+      '&case=job" target="_blank" rel="noopener">Try a fresh tab</a></section>';
     root.querySelector("p")!.textContent = error.message;
   });
 } else if (new URLSearchParams(location.search).get("demo") === "grid") {

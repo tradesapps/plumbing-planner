@@ -74,3 +74,18 @@
   background: #edf6f7;
   padding: 10px 12px;
 }
+.cone #aimControls {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.cone #degrees {
+  width: 78px;
+}
+.cone #aimControls small {
+  display: block;
+  margin-top: 7px;
+}
+.cone #jobNote {
+  margin: 0 0 14px;
+}

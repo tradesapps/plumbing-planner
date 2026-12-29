@@ -1,3 +1,5 @@
+import { circleWindow } from "./aim";
+import { intersect, seam } from "./fall-band";
 import { Vector3 } from "three";
 import { build, DEPTH, fixedBy, leg, RAD, wrap } from "./model";
 import { fallTurns } from "./fall-turn";
@@ -8,7 +10,31 @@ export type OutletRange = {
   minCut: number;
   maxCut: number;
   minimumFall?: number;
+  axis?: number[];
+  degrees?: number;
 };
+export function goalAxis(r: OutletRange) {
+  if (r.axis === undefined && r.degrees === undefined) return;
+  if (
+    !Array.isArray(r.axis) ||
+    r.axis.length !== 3 ||
+    !r.axis.every(Number.isFinite) ||
+    !Number.isFinite(r.degrees) ||
+    r.degrees! < 0 ||
+    r.degrees! > 180
+  )
+    throw Error("Supply a direction and 0–180° allowance together.");
+  const axis = new Vector3(...r.axis).normalize();
+  if (!Number.isFinite(axis.lengthSq()) || axis.lengthSq() < 0.99)
+    throw Error("Use a nonzero direction.");
+  return axis;
+}
+export function axisError(actual: number[], r: OutletRange) {
+  const target = goalAxis(r);
+  if (!target) return null;
+  const v = new Vector3(...actual);
+  return Math.atan2(target.clone().cross(v).length(), target.dot(v)) / RAD;
+}
 export function coneDomain(s: Session, r: OutletRange) {
   const p = s.pose;
   if (p.tail === null) throw Error("Add an outlet pipe first.");
@@ -25,20 +51,37 @@ export function coneDomain(s: Session, r: OutletRange) {
     fixedCut = !!fixedBy(s.locks, "tail");
   const grade =
     r.minimumFall === undefined ? null : fallTurns(s, r.minimumFall);
-  const turns: Span[] = grade
+  const gradeTurns: Span[] = grade
     ? grade.intervals
     : held
       ? [[p.turn, p.turn]]
       : [[-180, 180]];
+  const axis = goalAxis(r);
+  const arcs = axis
+    ? seam(
+        circleWindow(
+          (turn) => build({ ...p, turn }).axis,
+          axis,
+          2 * Math.sin((r.degrees! * RAD) / 2),
+        )?.spans ?? [],
+      )
+    : undefined;
+  const turns = arcs ? intersect(gradeTurns, arcs) : gradeTurns;
   const current = p.tail + DEPTH;
   const failure =
     fixedCut && (current < r.minCut || current > r.maxCut)
       ? "held cut outside stock"
-      : !turns.length
+      : !gradeTurns.length
         ? !grade?.connectorOK
           ? "connector fall"
           : "outlet fall"
-        : null;
+        : !turns.length
+          ? !arcs?.length
+            ? "direction"
+            : held
+              ? "held turn conflicts with direction"
+              : "direction conflicts with fall"
+          : null;
   const minCut = fixedCut ? current : r.minCut,
     maxCut = fixedCut ? current : r.maxCut;
   return { held, fixedCut, minCut, maxCut, turns, failure };

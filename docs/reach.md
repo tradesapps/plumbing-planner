@@ -1292,7 +1292,7 @@ For a radius R around displacement **q**, the allowed projected length at distan
 
 In `/?demo=cone`, click **Allow ⅛″**. Under **Other fits**, enter 27 for the roll. Try the two buttons on either side of the cut slider. Each uses the unrounded boundary. Then enter 4.9375 for the outlet cut. The tip misses by 0.11785″. **Use closest** returns to 0.11282″. A change to the roll picks the nearest allowed cut at that roll. A change to the target, grade, stock or tolerance starts the choice again.
 
-Choosing **Pin second elbow** and **Accept end** keeps the selected roll on reload. An unpinned cut can still change. A missing arc means no allowed selection under the current settings. Only position is constrained in this example. For an angular allowance, use the CLI query above.
+Choosing **Pin second elbow** and **Accept end** keeps the selected roll on reload. An unpinned cut can still change. A missing arc means no allowed selection under the current settings. The example starts in point-only mode. Enable **Match outlet direction** to add an angular allowance.
 
 ![Conditional cut selection](reach/cone-picker.png)
 
@@ -1309,3 +1309,17 @@ Reset the cone example, then use **Open proposal** with `examples/outlet-proposa
 A file from a different starting pose, lock set or remembered goal is rejected. Try opening the same proposal again after accepting its new pin. The importer only previews one checked placement. A list of edits, a reset or a command to record installation cannot be replayed here. Later reads and edits take priority over a slow file read. This is local data exchange. Check the proposed allowances yourself before accepting.
 
 ![Preview of a proposed roll and cut](reach/proposal.png)
+
+## Finish the last bend of a saved job
+
+Save a rigid trap, both bends and an outlet pipe in the lab. Select **Examples → Finish a saved outlet** or open `/?demo=cone&case=job`. This takes a copy in a separate tab. It holds the geometry through the connector for this calculation, even when those parts have no pin. It honors every actual pin and installation. An installed last bend leaves just the cut. An installed outlet allows only a check of its existing endpoint.
+
+The tab starts with the remembered XYZ and outgoing flow direction. Without a remembered end it uses the current tip and axis. The starting position and angular allowances are zero. Fall starts off. Inspect the stock limits before choosing a fit. The starting maximum cut allows up to six more inches than the present piece within the 36¾″ limit. Both stock bounds include the ¾″ socket. **Use accepted end** copies the accepted XYZ and axis into the controls. **Use current axis** changes only the target direction. **Use remembered end** restores the original goal and turns on the direction requirement. Clearing **Match outlet direction** explicitly removes that constraint.
+
+For a target axis within angle θ, the corresponding unit vectors are within chord length 2 sin(θ/2). Intersect this circle window with the allowed grade and holds, then minimize positional miss over the surviving turns. Changing only the axis can remove a position match. The tip display shows the actual angle error. The cone outlines permitted directions and stock before clipping to the position allowance. **Other fits** lists the turns and cuts inside that allowance.
+
+Open or download a proposal to exchange an exact choice with the CLI. A directional proposal restores its own axis and angle limit for inspection. Accepting a fit in this tab keeps the original remembered target. **Export accepted JSON** and open that file in the lab. Check the placement before saving. If the lab save has changed, this copy can still export the accepted state but cannot accept or issue a new proposal. Use **Open fresh copy** to start from the latest lab job.
+
+For an independent check of the 22.5° pair, run `npm run reach -- examples/outlet-direction.json`. Its starting job has an installed connector. The remembered end comes from a 60° turn and 5.75″ cut. The command selects 61° with the same cut. This moves the tip by about 0.04174″ and changes the direction 0.38268°. Both fit the entered ⅛″ and 1° limits. The CLI pins the last bend in the returned job. These allowances illustrate the geometry only.
+
+![A direction-limited fit using a copy of a saved 22.5° assembly](reach/cone-job.png)

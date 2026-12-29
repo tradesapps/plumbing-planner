@@ -2,37 +2,23 @@ import { Vector3 } from "three";
 import { circleWindow } from "./aim";
 import { intersect, seam } from "./fall-band";
 import { build, DEPTH, leg, RAD } from "./model";
-import { coneDomain, coneProjection, type OutletRange } from "./outlet-cone";
+import {
+  goalAxis,
+  coneDomain,
+  coneProjection,
+  type OutletRange,
+} from "./outlet-cone";
 import type { Session } from "./session";
-import type { Span } from "./segment";
+
 import { fallTurns } from "./fall-turn";
 
 export type ConeQuery = OutletRange & {
   tolerance: number;
-  axis?: number[];
-  degrees?: number;
 };
 const eps = 1e-9;
-function goalAxis(r: ConeQuery) {
-  if (r.axis === undefined && r.degrees === undefined) return;
-  if (
-    !Array.isArray(r.axis) ||
-    r.axis.length !== 3 ||
-    !r.axis.every(Number.isFinite) ||
-    !Number.isFinite(r.degrees) ||
-    r.degrees! < 0 ||
-    r.degrees! > 180
-  )
-    throw Error("Supply a direction and 0–180° allowance together.");
-  const axis = new Vector3(...r.axis).normalize();
-  if (!Number.isFinite(axis.lengthSq()) || axis.lengthSq() < 0.99)
-    throw Error("Use a nonzero direction.");
-  return axis;
-}
 export function coneWindows(s: Session, point: number[], r: ConeQuery) {
   const domain = coneDomain(s, r),
     { q } = coneProjection(s, point);
-  const axis = goalAxis(r);
   const t = r.tolerance;
   if (!Number.isFinite(t) || t < 0)
     throw Error("Enter a nonnegative position allowance.");
@@ -50,26 +36,8 @@ export function coneWindows(s: Session, point: number[], r: ConeQuery) {
     build({ ...s.pose, turn, tail: L - leg(s.pose.angle) });
   const pos = circleWindow((x) => at(x).point, new Vector3(...point), t);
   const position = seam(pos?.spans ?? []);
-  const direction: Span[] = axis
-    ? seam(
-        circleWindow(
-          (x) => at(x).axis,
-          axis,
-          2 * Math.sin((r.degrees! * RAD) / 2),
-        )?.spans ?? [],
-      )
-    : [[-180, 180]];
-  const joint = intersect(position, direction);
-  const turns = domain.failure ? [] : intersect(domain.turns, joint);
-  const failure =
-    domain.failure ??
-    (!position.length
-      ? "position"
-      : !joint.length
-        ? "direction"
-        : !turns.length
-          ? "held turn or fall"
-          : null);
+  const turns = domain.failure ? [] : intersect(domain.turns, position);
+  const failure = domain.failure ?? (!turns.length ? "position" : null);
   return {
     turns,
     failure,
