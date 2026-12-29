@@ -4,6 +4,7 @@ Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these 
 
 | Start with | Open | What to try |
 | --- | --- | --- |
+| A missed point | `/?demo=single` | [Compare the best connector and outlet cuts at different tape spacings](docs/reach.md#compare-single-cuts-in-3d). |
 | A loose pipe and a glued elbow | `/?demo=place` | [Place a 7.502″ cut, inspect its insertion, then try 7″](docs/reach.md#place-a-pipe-in-3d). |
 | Two possible finishes | `/?demo=choose` | [Pin only the bend, save, then choose between 7″ and 7½″](docs/reach.md#pin-now-and-decide-later). |
 | A trap and two elbows | `/?demo=trap` | [Compare the two paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together). |

@@ -165,3 +165,50 @@
 #pieceCanvas .tag.out {
   transform: translate(-50%, -28px);
 }
+#nearPanel {
+  border-block: 1px solid #dce7ea;
+  padding: 9px 0;
+}
+#nearPanel summary {
+  font-weight: 650;
+  cursor: pointer;
+  color: #006d65;
+}
+#nearPanel label,
+#nearPanel p {
+  margin: 7px 0;
+  font-size: 12px;
+}
+#nearPanel select {
+  border: 1px solid #96b0ba;
+  background: white;
+  color: #25575a;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font: inherit;
+}
+#nearPieces {
+  display: grid;
+  gap: 5px;
+  margin: 6px 0;
+}
+#nearPieces button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  padding: 8px 7px;
+}
+#nearPieces button span {
+  font-weight: 500;
+}
+#nearPieces button.topPiece {
+  background: #e9f8f4;
+  border-color: #5aa89e;
+  color: #00594f;
+}
+.pieceControls:has(#nearPanel[open]) {
+  gap: 10px;
+}

@@ -1969,3 +1969,11 @@ Run `npm run --silent reach -- examples/nearest-piece.json`. The installed first
 The fixed rotations make end movement linear in the change of one cut. Project the goal displacement onto that straight's direction and clamp to its bounds. Only the adjacent grid marks can minimize distance. Marks tied within 10⁻¹²″ of the half step are both reported. Each candidate includes a placement replay and a signed cut change, or null for a new extension. The original assembly competes unchanged even if a length falls between marks. Positions within 10⁻¹⁰″ of the best miss share rank. The common direction error stays in `keep.degrees`.
 
 A zero-exposure extension is excluded. Its limiting distance can be closer than every actual cut. In that case the continuous result reports an unattained bound, with no invented cut at that length. No roll, grade, fitting type or second length varies in this comparison. A small positional error alone cannot establish a connection.
+
+### Compare single cuts in 3D
+
+Open `/?demo=single` and **Compare single cuts**. Select **Connector** under **Closest single change**. Its best length still leaves more than a tenth of an inch. Switch **Cut spacing** to 1/16″ and select the 7″ outlet. Then choose **Continuous** and select the 7.019″ proposal. Changing the spacing alone leaves the pipe in the preview untouched. Selecting a result loads its full precision. Editing the number uses the value you type.
+
+Select **See insertion** or **Download replay** to check the placement. The rolls and first elbow remain fixed throughout this comparison. **Place pipe** applies the selected length, then **Pin** holds it through reload. With a different remembered axis, a positional match can still leave an angular miss. Use the same comparison in the regular lab under **Place a pipe** whenever you have a remembered end.
+
+![Closest connector compared with the continuous outlet cut](reach/closest-piece.png)

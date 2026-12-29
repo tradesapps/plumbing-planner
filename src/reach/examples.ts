@@ -4,6 +4,12 @@ export const examples = [
     "Start here",
     [
       [
+        "single",
+        "openSingle",
+        "Which cut gets closer?",
+        "Hold all rolls and compare one change to the connector or the outlet. Try a tape grid.",
+      ],
+      [
         "place",
         "openPlace",
         "Place a pipe by cut length",

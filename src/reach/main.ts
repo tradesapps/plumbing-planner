@@ -1,3 +1,4 @@
+import singlePiece from "../../examples/nearest-piece.json";
 import fixedLab from "../../examples/fixed-lab.json";
 import { pieceDialog } from "./piece-dialog";
 import { fittingDatums, socketReport, catalog } from "./fitting-datums";
@@ -92,7 +93,8 @@ const fmt = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : x.toFixed(3));
 const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
 const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
 const exampleName = new URLSearchParams(location.search).get("demo");
-const showPlaceDemo = exampleName === "place";
+const showNearestDemo = exampleName === "single";
+const showPlaceDemo = exampleName === "place" || showNearestDemo;
 const showChoiceDemo = exampleName === "choose";
 const showMarksDemo = exampleName === "marks";
 const showRecoverDemo = exampleName === "recover";
@@ -111,7 +113,9 @@ function storage() {
 }
 if (demo)
   document.title = showPlaceDemo
-    ? "Reach · Place an outlet pipe"
+    ? showNearestDemo
+      ? "Reach · Compare one change"
+      : "Reach · Place an outlet pipe"
     : showChoiceDemo
       ? "Reach · One pin and two finishes"
       : showConnectorDemo
@@ -151,7 +155,7 @@ $("app").innerHTML = `
   ${
     showPlaceDemo
       ? `<div class="demoBand" id="placeGuide">
-    <div class="row"><strong>Fill the empty socket</strong><button id="resetPlace">Restart</button></div>
+    <div class="row"><strong>${showNearestDemo ? "Which cut gets closer?" : "Fill the empty socket"}</strong><button id="resetPlace">Restart</button></div>
     <small id="placeHint"></small><div id="placeHere"></div><a href="./" id="returnLab">Return to lab</a>
     </div>`
       : showChoiceDemo
@@ -949,9 +953,11 @@ function paint() {
     $("placeHint").textContent =
       (l.tail !== "free"
         ? "The outlet is held. Save or restart this example."
-        : p.tail === null
-          ? "Last bend installed. Try a 7.502″ pipe, then 7″. Compare the miss or see inside the hub."
-          : "Outlet placed. Pick the outlet and pin it to hold the new length.") +
+        : showNearestDemo
+          ? "Try changing the connector or the outlet. Compare the miss at full precision and on a tape. Rolls stay fixed."
+          : p.tail === null
+            ? "Last bend installed. Try a 7.502″ pipe, then 7″. Compare the miss or see inside the hub."
+            : "Outlet placed. Pick the outlet and pin it to hold the new length.") +
       " Changes stay in this tab.";
   }
   button("tryFinish").hidden =
@@ -1482,6 +1488,7 @@ on("placePipe", () => {
     showPlaceDemo && pipe === "tail" && session.pose.tail === null
       ? 7.502
       : undefined,
+    showNearestDemo,
   );
 });
 for (const trigger of ["tryBend", "tryFinish"])
@@ -2474,15 +2481,15 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 if (showPlaceDemo) {
-  if (!restoredSession) session = read(JSON.stringify(fixedLab));
+  if (!restoredSession)
+    session = read(
+      JSON.stringify(showNearestDemo ? singlePiece.start : fixedLab),
+    );
   $("placeHere").append($("placePipe"));
+  if (showNearestDemo) $("placePipe").textContent = "Compare single cuts";
   input("map").checked = false;
   on("resetPlace", () => {
-    if (
-      !confirm(
-        "Discard this tab’s example and restore the original empty socket?",
-      )
-    )
+    if (!confirm("Discard this tab’s example and restore the original job?"))
       return;
     storage().removeItem(storageKey);
     location.reload();

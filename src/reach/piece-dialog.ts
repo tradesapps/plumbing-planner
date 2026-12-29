@@ -1,3 +1,4 @@
+import { pieceOptions } from "./piece-options";
 import { View } from "./view";
 import { pieceLimits, tryPiece, placePiece } from "./place-piece";
 import { pipeDatums, type Straight } from "./pipe-datums";
@@ -26,6 +27,7 @@ export function pieceDialog(
  <small id="pieceNote"></small>
  <div id="pieceStats"><div>Buried<strong id="pieceBuried"></strong></div><div>Exposed<strong id="pieceShown"></strong></div></div>
  <div id="pieceInfo" role="status"></div>
+ <details id="nearPanel"></details>
  <div id="pieceMore" hidden><details><summary>Cut ends and movement</summary><div id="pieceCoords"></div></details>
  <button id="pieceReplay">Download replay</button></div>
  <small>Full seating assumed · 2″ ABS. Check grade, clearance and actual parts separately.</small>
@@ -42,9 +44,10 @@ export function pieceDialog(
   let job: Session,
     part: Straight,
     close = false;
+  let selectedCut: number | undefined;
   function preview() {
     if (current() !== job) throw Error("Assembly changed. Reopen placement.");
-    return tryPiece(job, part, input.valueAsNumber);
+    return tryPiece(job, part, selectedCut ?? input.valueAsNumber);
   }
   function draw() {
     const l = pieceLimits(job, part);
@@ -52,6 +55,9 @@ export function pieceDialog(
       l.hubs +
       " × ¾″ insertion · " +
       (l.current === null ? "No pipe yet" : "Current cut " + fmt(l.current));
+    if (selectedCut !== undefined && selectedCut !== input.valueAsNumber)
+      id("pieceNote").textContent +=
+        " · Shown rounded. Replay keeps full precision.";
     id("pieceBuried").textContent = fmt(l.buried);
     id("pieceShown").textContent = "—";
     const info = id("pieceInfo");
@@ -136,7 +142,11 @@ export function pieceDialog(
     close = false;
     for (const p of pieces)
       id("piece-" + p).setAttribute("aria-pressed", String(p === part));
-    input.value = String(value ?? pieceLimits(job, part).current ?? "");
+    selectedCut = value ?? pieceLimits(job, part).current ?? undefined;
+    input.value =
+      selectedCut === undefined
+        ? ""
+        : String(Number(selectedCut.toPrecision(12)));
     draw();
   }
   for (const k of pieces) id("piece-" + k).onclick = () => select(k);
@@ -144,7 +154,10 @@ export function pieceDialog(
     close = !close;
     draw();
   };
-  input.oninput = draw;
+  input.oninput = () => {
+    selectedCut = undefined;
+    draw();
+  };
   id("pieceCancel").onclick = () => modal.close();
   function accept(replay: boolean) {
     try {
@@ -166,7 +179,11 @@ export function pieceDialog(
   }
   id("pieceUse").onclick = () => accept(false);
   id("pieceReplay").onclick = () => accept(true);
-  return (preferred: Straight, cut?: number) => {
+  const choices = pieceOptions(
+    modal.querySelector<HTMLDetailsElement>("#nearPanel")!,
+    select,
+  );
+  return (preferred: Straight, cut?: number, expand = false) => {
     job = current();
     const allowed = pieces.filter((k) => !pieceLimits(job, k).heldBy);
     if (!allowed.length) throw Error("Every pipe is held.");
@@ -177,7 +194,8 @@ export function pieceDialog(
         (k === "lead" && job.pose.trap !== null ? "Trap link" : names[k]) +
         (el.disabled ? " · held" : "");
     }
-    modal.querySelector("details")!.open = false;
+    modal.querySelector<HTMLDetailsElement>("#pieceMore details")!.open = false;
+    choices(job, expand);
     modal.showModal();
     modal.scrollTop = 0;
     select(
