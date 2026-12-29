@@ -1,3 +1,4 @@
+import { markPanel, connectMarkPanel } from "./mark-panel";
 import { firstPanel, connectFirstPanel } from "./first-panel";
 import { commonPanel, connectCommonPanel } from "./common-panel";
 import { turnPanel, connectTurnPanel } from "./turn-panel";
@@ -45,6 +46,7 @@ export const connectorPanel = `<details id="labConnector">
    <select id="linkRanks"></select>
    <div class="row"><label for="linkFirst">First roll (°)</label><input type="number" step="any" min="-180" max="180" id="linkFirst"></div>
   </div>
+  ${markPanel}
   ${commonPanel}
   <div id="linkComparison"></div>
   <label for="linkChoices">Starting option · edits preview in blue</label><select id="linkChoices"></select>
@@ -166,7 +168,34 @@ export function connectConnector(
       chooseTurn(turn, mode === "new" ? cut : undefined);
     },
   );
+  const clearMarks = connectMarkPanel(
+    () => {
+      if (
+        blocked ||
+        source !== current() ||
+        !panel.open ||
+        fixedBy(current().locks, "pipe")
+      )
+        throw Error("Compare the adjustable connector again.");
+      return { s: current(), r: readRequest() };
+    },
+    (roll, turn, cut) => {
+      applyConnectorPick(current(), readRequest(), {
+        mode: "new",
+        roll,
+        turn,
+        cut,
+      });
+      if (free()) {
+        suggest(first, roll);
+        ranks.selectedIndex = 0;
+      }
+      row();
+      chooseTurn(turn, cut);
+    },
+  );
   function clear() {
+    clearMarks();
     clearMap();
     clearPair();
     clearTurns();
@@ -205,7 +234,7 @@ export function connectConnector(
     );
   }
   function inspect(reset: boolean, keepTurns = false) {
-    el("firstMessage").textContent = "";
+    el("firstMessage").textContent = el("marksMessage").textContent = "";
     if (!keepTurns) {
       clearTurns();
       clearPair();
@@ -314,6 +343,7 @@ export function connectConnector(
       if (blocked || !panel.open) return;
       source = current();
       el("linkFinder").hidden = button("linkFirstPin").hidden = !free();
+      el("cutMarks").hidden = !!fixedBy(source.locks, "pipe");
       el("linkResults").hidden = false;
       if (free()) {
         const result = searchConnector(source, readRequest());

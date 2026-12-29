@@ -77,6 +77,8 @@ export function* markSteps(
         done: rows.length,
         total: Math.min(marks, bounds.candidates.length),
         cells: ++cells,
+        candidates: bounds.candidates,
+        row: undefined,
       };
       x = iter.next();
     }
@@ -99,6 +101,8 @@ export function* markSteps(
       done: rows.length,
       total: Math.min(marks, bounds.candidates.length),
       cells,
+      candidates: bounds.candidates,
+      row: rows.at(-1)!,
     };
   }
   const deferred = bounds.candidates.slice(rows.length);

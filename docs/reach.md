@@ -981,3 +981,13 @@ Back the target up along its axis by the final face leg plus tail. The actual se
 Each returned `best` has a full roll and saw check. For a replay, change the final command to `searchConnector` with the same limits, supply that object as `choice` and optionally add `"pin": "first"`. The nominal cut includes both insertions. A held first roll stays fixed. A held connector cannot be recut.
 
 The defaults try 12 marks nearest the aligned length, 48 first cells per mark and 8 turn cells per search. A projected point can succeed before any subdivision. A found mark stops at one placement. `complete` describes whether every tape mark has a verdict. Inspect `deferred` for untried cuts and `pending` on unresolved rows for first angles still open.
+
+## Preview a tape mark in 3D
+
+Open [the connector demo](/?demo=connector) and select **±0.4°**. Click **Find 1/16″ cuts and rolls**. Preview the 4¼″ cut. The displayed saw range spans 4.21875″ to 4.28125″. Raise **End miss** to 0.125″, find connector options again, and repeat the tape search.
+
+![Three tape marks with separate preview controls and both saw extremes](reach/tape-options.png)
+
+Choose **Preview 4 5/16″**. The face gap is 2 13/16″ because both sockets take ¾″ each. Pin the first elbow, compare connector cuts again, and try the 4¼″ mark. The first elbow stays put. Pin through the connector to hold the cut too.
+
+The lab checks marks in batches of 12 starting near the aligned length. Expand **Other marks** to see which were excluded, unresolved or untried. With a wider end tolerance, use **Check … more marks** to continue the same calculation. An empty list of fits on the tape leaves continuous cuts a separate question.
