@@ -4,6 +4,12 @@ export const examples = [
     "Start here",
     [
       [
+        "remainder",
+        "openRemainder",
+        "Pin and solve the rest",
+        "Place a suggested connector, pin it, then solve only the last elbow to land on the remembered end.",
+      ],
+      [
         "single",
         "openSingle",
         "Which cut gets closer?",

@@ -2062,3 +2062,6 @@ select {
 #placeGuide{background:#e5f4f1;color:#005d54}
 #placeGuide small{color:#355960}
 #placeGuide button{padding:7px 9px}
+#rollRemainder{padding:10px 12px;border:1px solid #95c7bf;background:white;border-radius:9px;margin-top:10px;color:#17474b}
+#rollRemainder p{margin:3px 0;font-size:13px;line-height:1.4}
+#tryLast{background:#006d65;color:white;margin:6px 0;width:100%}

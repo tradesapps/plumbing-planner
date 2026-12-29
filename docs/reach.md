@@ -2,6 +2,27 @@
 
 The input datum is the center of the first inlet **face**, at the origin, pointing down. World Z is up. All coordinates are inches. A roll rotates a dry joint around the entering pipe axis. No bend angle changes. This is a geometry study. It does not certify drainage, fit through framing, field tolerances or code compliance.
 
+## Pin and solve the rest
+
+**Start with `/?demo=remainder`.** This tab has its own save. The first elbow is already installed, the connector is loose and the last bend can still rotate. The remembered point and direction come from a separate socket-by-socket calculation. The solver does not receive the desired roll.
+
+1. Choose **Compare single cuts**. Under **Closest single change**, select **Connector · 7″**. Try **See insertion**. The 7″ piece has two ¾″ insertions, leaving 5½″ visible. The free end is still 1.657″ away and points 13.124° off target.
+2. Choose **Place pipe**, then **Pin** in the part inspector. Reload. The connector and everything upstream stay fixed.
+3. Choose **Solve last roll**. The outlet pipe is still 6¾″ long, including ¾″ in its socket. Only the final elbow rotates, from 60° to 94.75°. Compare the blue previous pose and the solid result. Save to retain the new turn. Pinning saved the earlier state separately.
+4. For the negative control, restart. Select **Connector** and change the full cut to **6.875″**. Place, pin and solve again. This time the outlet stays ⅛″ short along the connector at every roll. The tool keeps the pin and the original pose. A turn cannot correct a length error along its own axis.
+
+![After reloading a pinned connector and turning the last elbow](reach/remainder.png)
+
+[Phone view after solving the last roll](reach/remainder-phone.png)
+
+The ordinary lab offers **Solve last roll** when an end is remembered, the connector itself is pinned or installed, and the last elbow and outlet are free. It holds every cut. The solver's numerical replay thresholds are 0.01″ and 0.1°. They are not construction allowances. This nominal exercise leaves the trap link level and does not certify slope, clearance, assembly access or code compliance.
+
+### Reproduce the dry fit
+
+Run `npm run --silent reach -- examples/remainder.json` to replay the placement, pin and solve without a browser. The fixture stores the exact projected cut, displayed as 7″. Append a final `{"type":"sockets"}` command to inspect seated pipe ends, or replace the commands with `[{"type":"nearestPiece"}]` to regenerate the recommendations. See [socket coordinates](#locate-the-socket-stops), [single changes](#which-single-cut-gets-closest) and [drawing datums](#dimension-audit).
+
+The independent reference uses the 22.5° pair, trap heading 0°, first roll 0°, 1″ exposed trap link, 5½″ gap, final roll 94.75° and 6″ exposed outlet. The [test](../tests/reach-last-roll.test.ts) reconstructs the endpoint and direction from the returned pose using the [independent walk](../tests/reach/reference.ts). It also checks a connector ⅛″ short and one ¼″ long.
+
 ## First visit
 
 Open **Examples** beside **Fixed pipe end** in the main lab. Each example opens in a separate tab. The **Examples** button in the three-cut explorer opens the same list.

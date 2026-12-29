@@ -1,3 +1,5 @@
+import remainder from "../../examples/remainder.json";
+import { lastRoll, remainingError } from "./last-roll";
 import singlePiece from "../../examples/nearest-piece.json";
 import fixedLab from "../../examples/fixed-lab.json";
 import { pieceDialog } from "./piece-dialog";
@@ -93,8 +95,10 @@ const fmt = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : x.toFixed(3));
 const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
 const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
 const exampleName = new URLSearchParams(location.search).get("demo");
+const showRemainder = exampleName === "remainder";
 const showNearestDemo = exampleName === "single";
-const showPlaceDemo = exampleName === "place" || showNearestDemo;
+const showPlaceDemo =
+  exampleName === "place" || showNearestDemo || showRemainder;
 const showChoiceDemo = exampleName === "choose";
 const showMarksDemo = exampleName === "marks";
 const showRecoverDemo = exampleName === "recover";
@@ -155,7 +159,7 @@ $("app").innerHTML = `
   ${
     showPlaceDemo
       ? `<div class="demoBand" id="placeGuide">
-    <div class="row"><strong>${showNearestDemo ? "Which cut gets closer?" : "Fill the empty socket"}</strong><button id="resetPlace">Restart</button></div>
+    <div class="row"><strong>${showRemainder ? "Pin and solve the rest" : showNearestDemo ? "Which cut gets closer?" : "Fill the empty socket"}</strong><button id="resetPlace">Restart</button></div>
     <small id="placeHint"></small><div id="placeHere"></div><a href="./" id="returnLab">Return to lab</a>
     </div>`
       : showChoiceDemo
@@ -207,6 +211,7 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
+    <div id="rollRemainder" hidden><p id="currentMiss"></p><button id="tryLast">Solve last roll</button><p id="lastResult" role="status"></p></div>
     <button hidden id="placePipe">Place a pipe</button>
     <button hidden id="tryFinish">Fit pipe to fixed elbow</button>
     <button hidden id="tryBend">Can I keep this pipe?</button>
@@ -949,15 +954,51 @@ function paint() {
     l.tail === "free" &&
     !outletPanel.hasChoices();
   button("placePipe").hidden = !canPlace;
+  const canRoll =
+    (!demo || showRemainder) &&
+    !!savedEnd &&
+    l.pipe !== "free" &&
+    l.last === "free" &&
+    l.tail === "free" &&
+    !comparing &&
+    !aimed &&
+    !preview;
+  $("rollRemainder").hidden = !canRoll;
+  if (canRoll) {
+    const { miss, degrees } = remainingError(session);
+    $("currentMiss").textContent =
+      "Connector held · " +
+      asText(m.cut) +
+      "″ cut. Current miss " +
+      fmt(miss) +
+      "″ · " +
+      fmt(degrees) +
+      "°.";
+    $("lastResult").textContent =
+      lastTrial?.job === session
+        ? lastTrial.note
+        : "Only the last elbow can turn. All cuts stay fixed.";
+    button("tryLast").disabled = miss <= 1e-10 && degrees <= 1e-8;
+  }
   if (showPlaceDemo) {
     $("placeHint").textContent =
       (l.tail !== "free"
         ? "The outlet is held. Save or restart this example."
-        : showNearestDemo
-          ? "Try changing the connector or the outlet. Compare the miss at full precision and on a tape. Rolls stay fixed."
-          : p.tail === null
-            ? "Last bend installed. Try a 7.502″ pipe, then 7″. Compare the miss or see inside the hub."
-            : "Outlet placed. Pick the outlet and pin it to hold the new length.") +
+        : showRemainder
+          ? canRoll
+            ? button("tryLast").disabled
+              ? "The held connector and last roll now reach the remembered end."
+              : "Try Solve last roll. Save separately to keep it."
+            : fixedBy(l, "last")
+              ? "The last elbow is held. Restart for a new trial."
+              : picked === "pipe"
+                ? "Pin the selected connector, then reload."
+                : "Choose the connector suggestion. Place it, then pin it. The first elbow is installed."
+          : showNearestDemo
+            ? "Try changing the connector or the outlet. Compare the miss at full precision and on a tape. Rolls stay fixed."
+            : p.tail === null
+              ? "Last bend installed. Try a 7.502″ pipe, then 7″. Compare the miss or see inside the hub."
+              : "Outlet placed. Pick the outlet and pin it to hold the new length.") +
       " Changes stay in this tab.";
   }
   button("tryFinish").hidden =
@@ -1465,6 +1506,39 @@ on("remember", () => {
     say((e as Error).message, true);
   }
 });
+let lastTrial: { job: Session; note: string } | undefined;
+on("tryLast", () => {
+  if ($("rollRemainder").hidden || button("tryLast").disabled) return;
+  try {
+    const r = lastRoll(session);
+    previous = session.pose;
+    view.picking = false;
+    input("ghost").checked = true;
+    lastTrial = {
+      job: r.next,
+      note:
+        "Last roll " +
+        asText(session.pose.turn) +
+        "° → " +
+        asText(r.next.pose.turn) +
+        "°. Previous miss " +
+        fmt(r.before.miss) +
+        "″ · " +
+        fmt(r.before.degrees) +
+        "°. Check the blue overlay. Save separately.",
+    };
+    changed(r.next);
+    view.preset("cone");
+  } catch (e) {
+    lastTrial = {
+      job: session,
+      note:
+        (e instanceof Error ? e.message : "No match.") +
+        " Kept the held connector and original pose.",
+    };
+    paint();
+  }
+});
 let openPiece: ReturnType<typeof pieceDialog> | undefined;
 on("placePipe", () => {
   if (button("placePipe").hidden) return;
@@ -1488,7 +1562,7 @@ on("placePipe", () => {
     showPlaceDemo && pipe === "tail" && session.pose.tail === null
       ? 7.502
       : undefined,
-    showNearestDemo,
+    showNearestDemo || showRemainder,
   );
 });
 for (const trigger of ["tryBend", "tryFinish"])
@@ -2483,9 +2557,19 @@ function download(name: string, text: string, type: string) {
 if (showPlaceDemo) {
   if (!restoredSession)
     session = read(
-      JSON.stringify(showNearestDemo ? singlePiece.start : fixedLab),
+      JSON.stringify(
+        showRemainder
+          ? remainder.start
+          : showNearestDemo
+            ? singlePiece.start
+            : fixedLab,
+      ),
     );
   $("placeHere").append($("placePipe"));
+  if (showRemainder) {
+    $("placeHere").prepend($("rollRemainder"));
+    $("placePipe").textContent = "Compare single cuts";
+  }
   if (showNearestDemo) $("placePipe").textContent = "Compare single cuts";
   input("map").checked = false;
   on("resetPlace", () => {

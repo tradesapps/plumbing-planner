@@ -1,0 +1,74 @@
+{
+  "start": {
+    "version": 4,
+    "pose": {
+      "angle": 22.5,
+      "roll": 0,
+      "turn": 60,
+      "gap": 3.0625,
+      "trap": 0,
+      "lead": 1,
+      "tail": 6
+    },
+    "locks": {
+      "trap": "free",
+      "lead": "free",
+      "first": "installed",
+      "pipe": "free",
+      "last": "free",
+      "tail": "free"
+    },
+    "outlet": [
+      23.085127728037747,
+      2.764926026275507,
+      -4.086988679099915,
+      0.8414264093720628,
+      0.3813691070724838,
+      -0.382830513128165
+    ]
+  },
+  "commands": [
+    {
+      "type": "placePiece",
+      "part": "pipe",
+      "cut": 6.999999999999997,
+      "before": {
+        "version": 4,
+        "pose": {
+          "angle": 22.5,
+          "roll": 0,
+          "turn": 60,
+          "gap": 3.0625,
+          "trap": 0,
+          "lead": 1,
+          "tail": 6
+        },
+        "locks": {
+          "trap": "free",
+          "lead": "free",
+          "first": "installed",
+          "pipe": "free",
+          "last": "free",
+          "tail": "free"
+        },
+        "outlet": [
+          23.085127728037747,
+          2.764926026275507,
+          -4.086988679099915,
+          0.8414264093720628,
+          0.3813691070724838,
+          -0.382830513128165
+        ]
+      }
+    },
+    {
+      "type": "lock",
+      "part": "pipe",
+      "state": "pin"
+    },
+    {
+      "type": "solve",
+      "target": "saved"
+    }
+  ]
+}
