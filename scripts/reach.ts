@@ -1,3 +1,4 @@
+import { threeRanges } from "../src/reach/three-ranges";
 import { threeCuts, useThreeCuts } from "../src/reach/three-cuts";
 import { exitMarks, useExitMarks } from "../src/reach/exit-marks";
 import { exitFamilies, useExitFamily } from "../src/reach/exit-families";
@@ -724,6 +725,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "threeRanges" ||
         cmd.type === "threeCuts" ||
         cmd.type === "exitMarks" ||
         cmd.type === "exitFamilies" ||
@@ -738,6 +740,15 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "threeRanges") {
+        if (
+          cmd !== doc.commands.at(-1) ||
+          cmd.pin !== undefined ||
+          cmd.applyHeading !== undefined
+        )
+          throw Error("Use threeCuts to adopt a verified heading.");
+        return threeRanges(state, target);
+      }
       if (cmd.type === "threeCuts") {
         if (cmd.applyHeading === undefined) {
           if (

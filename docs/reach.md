@@ -1171,3 +1171,11 @@ Select **Parallel pipes** or **Full bend**. At the example heading, change **Inl
 Each example has its own accepted geometry in this tab. **Show accepted** overlays it. Change the outlet XYZ or direction for a fresh solve. Invalid entries block acceptance. **Export accepted JSON** transfers the last accepted placement to the lab. **Reset example** clears only the active demo.
 
 ![Three cut lengths as the trap heading changes](reach/three-cuts.png)
+
+## Find headings between samples
+
+Run `npm run reach -- examples/three-ranges.json`. No whole-degree heading works in this example. The numerical partition finds **(23.133039382…, 23.471679451…]°**. The lower limit would leave zero exposed inlet, the upper one leaves zero connector gap, which is allowed. Replay the interior heading 23.456° with `threeCuts` and `applyHeading`. It recovers the 0.1″ connector gap, 8″ exposed inlet and 9″ exposed outlet. Use the returned witness or a fresh probe before adopting a rounded value.
+
+Let d = h·u, b = cos(2a), c = cos(a), Z = q·(h×u), with q measured from the trap outlet height. Away from singular headings the connector center distance satisfies D² = Z²/((1−d)(d−b)). For inlet center coordinate K, set A = q·h − d(q·u) − K(1−d²). For outlet coordinate L exchange h and u and replace K by L. The respective boundary equation is A²(d−b) = c² Z²(1−d).
+
+Substitute the tangent of half the angle relative to each semicircle center to isolate roots on [−1,1]. Test each boundary and each intervening midpoint with the unsquared forward model. Extra roots only split the partition. Adjacent verified intervals can join at a verified common endpoint. The angle wrap is split at ±180°. Parallel and tangent slides appear separately. Results are numerical, including a 1e−10″ guard against roundoff at zero exposure for regular headings. Very close roots and singular limits can be ill-conditioned. An empty result does not prove infeasibility.

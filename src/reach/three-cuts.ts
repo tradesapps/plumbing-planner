@@ -263,9 +263,9 @@ export function threeCutsAt(
   if (!(
     gap >= -1e-8 &&
     gap <= MAX_GAP + 1e-8 &&
-    lead > 0 &&
+    lead > 1e-10 &&
     lead <= 36 + 1e-8 &&
-    tail > 0 &&
+    tail > 1e-10 &&
     tail <= 36 + 1e-8
   ))
     return { heading, status: "length limits" };
