@@ -1,3 +1,4 @@
+import { connectSwing, swingPanel } from "./swing-panel";
 import { connectDrift, driftPanel } from "./drift-panel";
 import { markPanel, connectMarkPanel } from "./mark-panel";
 import { firstPanel, connectFirstPanel } from "./first-panel";
@@ -36,6 +37,7 @@ export const connectorPanel = `<details id="labConnector">
  <div id="linkIntro"></div>
  <div id="linkTools" hidden>
  <div id="linkFields">${fields.map(([id, name, val]) => `<label>${name}<input id="link-${id}" type="number" min="0" step="any" value="${val}" required></label>`).join("")}</div>
+ ${swingPanel}
  <button id="linkCompare">Compare connector cuts</button>
  <small>Measured pipe uses its current length. Saw error applies only to a new cut. Both keep the inlet, tail length and remembered end.</small>
  <div id="linkResults" hidden>
@@ -81,7 +83,7 @@ const statusText = {
 export function connectConnector(
   current: () => Session,
   paint: () => void,
-  accept: (s: Session, pin?: "first" | "pipe") => void,
+  accept: (s: Session, pin?: "first" | "pipe" | "trap") => void,
 ) {
   const el = (id: string) => document.getElementById(id)!;
   const panel = el("labConnector") as HTMLDetailsElement;
@@ -196,7 +198,9 @@ export function connectConnector(
       chooseTurn(turn, cut);
     },
   );
+  const swing = connectSwing(current, readRequest, clear, paint, accept);
   function clear() {
+    swing.clear();
     clearMarks();
     clearMap();
     clearPair();
@@ -575,6 +579,6 @@ export function connectConnector(
           (held ? " held" : ""));
     el("linkTools").hidden = blocked;
     if (blocked || !panel.open || (source && source !== s)) clear();
-    return trial;
+    return swing.draw() ?? trial;
   };
 }

@@ -2007,3 +2007,29 @@ select {
 #yawStatus[data-state="covered"] {
   color: #006d68;
 }
+#swing {
+  border: 1px solid #cae0df;
+  background: white;
+  padding: 8px;
+  border-radius: 7px;
+  margin: 9px 0;
+}
+#swingLabel,
+#swingReport,
+#swingCheck {
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-line;
+  margin: 6px 0;
+}
+#swingTools button,
+#swingTools select {
+  width: 100%;
+}
+#swingTools .row {
+  margin: 6px 0;
+}
+#swingPin {
+  background: var(--a);
+  color: white;
+}

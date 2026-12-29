@@ -27,6 +27,14 @@ export function showConnectorGuide(s: Session, trial?: Pose) {
   const held = fixedBy(s.locks, "first");
   const ok = !!trial && !el("linkResults").hidden;
   const report = el("guidedCheck");
+  if (!el("swingCancel").hidden) {
+    report.textContent = trial
+      ? el("swingCheck").textContent
+      : "Check the trap heading below.";
+    report.dataset.state = trial ? "pass" : "idle";
+    button("guidedPin").disabled = true;
+    return;
+  }
   const last = el("linkCheck").textContent?.split("\n").at(-1);
   report.dataset.state = ok
     ? "pass"

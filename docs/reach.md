@@ -1013,3 +1013,11 @@ While enabled, a miss or an unresolved check disables applying and pinning, incl
 Run `npm run reach -- examples/heading-window.json`. The job starts at −20° with the target stored in world coordinates. The current 4¼″ connector, ±1/32″ saw allowance, both roll settings and ±0.005° trap allowance are fixed inputs. A checked range is approximately 13.1191123° to 13.1302983°. Two boundary strips about 0.0000055° wide remain unresolved. Use the unrounded `best` field as `heading` on the last command and add `"pin": "trap"` to replay with both elbows loose. At ±0.05° no heading in this setup survives the necessary constraints.
 
 Whole-trap rotation leaves both slopes unchanged. At sampled combinations of roll and saw errors the point and axis each trace a circle. Intersect the allowable arcs, joining the dial seam before shrinking by the trap allowance. Each remaining heading interval must still pass the full combined check using the interval's midpoint and its half-width plus the requested error. A failing roll and length can remove further headings using their own circles. A cutoff preserves a checked single heading separately from verified intervals. Pending edges may contain additional placements. A locked trap is checked only at its recorded heading.
+
+## Turn the whole assembly in 3D
+
+Start in [the connector demo](/?demo=connector) at **±0.4°**, and choose **Apply new cut** so the accepted job has the 4¼″ cut. Change **Trap rotation** to −20°. In the connector lab expand **Turn only the trap assembly**. Select **New cut with saw error** and find headings at ±0.005°. The trial rotates all the way back to near 0° without changing the cut, first roll or second roll. Use **Low** and **High** to try the checked edges. At ±0.05° there is no heading under these limits. Measured mode leaves out saw error.
+
+![Accepted assembly and a heading preview at the original outlet](reach/swing.png)
+
+Apply and pin the trap to keep that rotation. Both elbows remain loose. The target stays in the original world coordinates. The heading tool always starts from the accepted geometry, so apply any wanted cut or roll trial first.
