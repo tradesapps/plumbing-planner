@@ -1,11 +1,8 @@
 import { build, DEPTH, fixedBy, leg, RAD, type Part } from "./model";
 import { fresh, read, apply } from "./session";
-import {
-  envelope,
-  chooseEnvelope,
-  heldBearings,
-  remainingCircle,
-} from "./envelope";
+import { envelope, heldBearings, remainingCircle } from "./envelope";
+import { cutPanel } from "./outlet-cut-panel";
+import { useOutletCut } from "./outlet-cuts";
 import { sectionView, turnDial } from "./volume-section";
 import { outletGuide } from "./outlet-guide";
 import { View } from "./view";
@@ -70,15 +67,16 @@ el("app").innerHTML = `<header>
  <div id="radius"></div>
  <small id="hint"></small>
 </div>
+<div class="block" id="cutPanel"></div>
 <div class="block" id="routes">
  <div class="row"><h2 id="count"></h2><button class="plain" id="accepted">Use accepted end</button></div>
  <div id="paths"></div>
  <div id="direction"></div>
- <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinFirst">Pin first elbow</button></div>
+ <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinFirst">Pin first elbow</button><button id="pinPipe">Pin connector</button></div>
  <div id="feedback" role="status"></div>
  <div id="locks"></div>
 </div>
-<div class="block"><strong>Fixed dimensions</strong>
+<div class="block"><strong>Displayed dimensions</strong>
 <p id="parts"></p>
 <small>Point only · direction can change. Nominal geometry. Check fall, clearance and local rules separately. This demo saves in this tab.</small></div>
 </aside></main>`;
@@ -98,26 +96,45 @@ function save() {
     warn("Session storage unavailable. Keep this tab open.");
   }
 }
+let pending: number | null = null;
+const refreshCut = cutPanel(el("cutPanel"), (n) => {
+  pending = n;
+  rank = 0;
+  warn("");
+  update(false);
+});
+function trialSession() {
+  return pending === null ||
+    pending === s.pose.gap + 2 * DEPTH ||
+    !Number.isFinite(pending) ||
+    pending < 1.5 ||
+    pending > 13.5
+    ? s
+    : apply(s, { type: "place", change: { gap: pending - 2 * DEPTH } });
+}
 function update(setFields = true) {
   if (setFields) fields.forEach((f, i) => suggest(f, xyz[i]));
   const valid = xyz.every(Number.isFinite);
-  const p = s.pose;
-  const data = envelope(s, valid ? xyz : build(p).point.toArray());
-  const rows = valid ? data.options : [];
+  const cutValid = refreshCut(s, xyz, pending);
+  const trial = trialSession(),
+    p = trial.pose;
+  const data = envelope(trial, valid ? xyz : build(p).point.toArray());
+  const rows = valid && cutValid ? data.options : [];
   if (rank >= rows.length) rank = 0;
   const selected = rows[rank],
-    pose = selected?.pose ?? p;
+    pose = selected?.pose ?? s.pose;
   const section = sectionView(p, valid ? xyz : build(p).point.toArray());
   const held = !!fixedBy(s.locks, "trap"),
     first = !!fixedBy(s.locks, "first");
-  const circle = first && !fixedBy(s.locks, "last") ? remainingCircle(s) : null;
+  const circle =
+    first && !fixedBy(s.locks, "last") ? remainingCircle(trial) : null;
   const dial = circle ? turnDial(pose.turn, circle.radius, p.turn) : null;
   field("bearing").parentElement!.hidden = held;
   el("swing").hidden = !circle;
   if (circle) suggest(field("swingValue"), pose.turn);
   el("branches").replaceChildren();
   if (held && !first && valid) {
-    const bearings = heldBearings(s, section.radius, xyz[2]);
+    const bearings = heldBearings(trial, section.radius, xyz[2]);
     for (const b of bearings) {
       const btn = document.createElement("button");
       btn.textContent = "Bearing " + fmt(b.bearing) + "°";
@@ -145,7 +162,7 @@ function update(setFields = true) {
     const point = section.pick(xy.x, xy.y);
     if (held && !first) {
       const bearings = heldBearings(
-        s,
+        trial,
         Math.hypot(point[0], point[1]),
         point[2],
       );
@@ -184,13 +201,15 @@ function update(setFields = true) {
   if (!rows.length)
     el("paths").textContent = !valid
       ? "Enter three finite coordinates."
-      : data.status === "outside"
-        ? circle
-          ? "Outside the outlet circle. Pick a roll on the dial."
-          : "Outside the free envelope. Pick inside the teal section."
-        : data.status === "held"
-          ? "Pinned parts prevent this fit. Try the accepted end."
-          : "No verified placement at this precision.";
+      : !cutValid
+        ? "Enter a valid connector length."
+        : data.status === "outside"
+          ? circle
+            ? "Outside the outlet circle. Pick a roll on the dial."
+            : "Outside the free envelope. Pick inside the teal section."
+          : data.status === "held"
+            ? "Pinned parts prevent this fit. Try the accepted end."
+            : "No verified placement at this precision.";
   for (const [i, row] of rows.entries()) {
     const b = document.createElement("button");
     b.setAttribute("aria-pressed", String(i === rank));
@@ -224,9 +243,9 @@ function update(setFields = true) {
   field("ghost").disabled = !selected;
   el("parts").textContent =
     "Inlet link 2.5″ · connector " +
-    fmt(p.gap + 2 * DEPTH) +
+    fmt(pose.gap + 2 * DEPTH) +
     "″ · exposed " +
-    fmt(p.gap) +
+    fmt(pose.gap) +
     "″. Face to center " +
     leg(p.angle) +
     "″.";
@@ -239,14 +258,24 @@ function update(setFields = true) {
   }
   button("pinTrap").disabled = !selected || held;
   button("pinFirst").disabled = !selected || !!fixedBy(s.locks, "first");
+  button("pinPipe").disabled = !selected || !!fixedBy(s.locks, "pipe");
   button("apply").disabled = !selected;
   el("locks").replaceChildren();
-  for (const part of ["trap", "first"] as const)
+  for (const part of ["trap", "first", "pipe"] as const)
     if (s.locks[part] === "pin") {
       const b = document.createElement("button");
-      b.textContent = "Release " + (part === "trap" ? "trap" : "first elbow");
-      b.disabled = part === "trap" && s.locks.first === "pin";
+      b.textContent =
+        "Release " +
+        (part === "trap"
+          ? "trap"
+          : part === "pipe"
+            ? "connector"
+            : "first elbow");
+      b.disabled =
+        (fixedBy(s.locks, "pipe") !== undefined && part !== "pipe") ||
+        (part === "trap" && s.locks.first === "pin");
       b.onclick = () => {
+        pending = null;
         s = apply(s, { type: "lock", part, state: "free" });
         if (!xyz.every(Number.isFinite)) xyz = build(s.pose).point.toArray();
         const i = envelope(s, xyz).options.findIndex(
@@ -264,15 +293,15 @@ function update(setFields = true) {
   [pose.trap!, pose.roll, pose.turn, pose.gap + 2 * DEPTH].forEach(
     (v, i) => (el("vm" + i).textContent = fmt(v) + (i === 3 ? "″" : "°")),
   );
-  const guide = field("reachWire").checked ? outletGuide(s) : undefined;
+  const guide = field("reachWire").checked ? outletGuide(trial) : undefined;
   el("wireCaption").textContent = guide
     ? guide.caption + " · illustrative lines"
     : "";
   view.showOutlet(
     { ...s, pose },
-    selected && field("ghost").checked ? p : undefined,
+    selected && field("ghost").checked ? s.pose : undefined,
     guide,
-    !selected && valid ? xyz : undefined,
+    !selected && valid && cutValid ? xyz : undefined,
   );
 }
 function target(point: number[], fill = true) {
@@ -282,7 +311,8 @@ function target(point: number[], fill = true) {
   update(fill);
 }
 function commit(pin?: Part) {
-  s = chooseEnvelope(s, xyz, rank + 1, pin);
+  s = useOutletCut(s, xyz, pending ?? s.pose.gap + 2 * DEPTH, rank + 1, pin);
+  pending = null;
   rank = envelope(s, xyz).options.findIndex(
     (x) =>
       Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
@@ -294,7 +324,9 @@ function commit(pin?: Part) {
     pin
       ? pin === "trap"
         ? "Trap pinned. Both elbows can still turn."
-        : "First elbow pinned. The second can still turn."
+        : pin === "pipe"
+          ? "Connector pinned. Only the second elbow can turn."
+          : "First elbow pinned. The second can still turn."
       : "Placement accepted.",
   );
   save();
@@ -314,7 +346,7 @@ function previewTurn() {
     f.setCustomValidity("");
     return;
   }
-  target(remainingCircle(s).point(reading(f)));
+  target(remainingCircle(trialSession()).point(reading(f)));
 }
 el("turnTo").onclick = previewTurn;
 field("swingValue").onkeydown = (e) => {
@@ -323,10 +355,15 @@ field("swingValue").onkeydown = (e) => {
 el("apply").onclick = () => commit();
 el("pinTrap").onclick = () => commit("trap");
 el("pinFirst").onclick = () => commit("first");
-el("accepted").onclick = () => target(build(s.pose).point.toArray());
+el("pinPipe").onclick = () => commit("pipe");
+el("accepted").onclick = () => {
+  pending = null;
+  target(build(s.pose).point.toArray());
+};
 el("reachWire").onchange = () => update(false);
 el("ghost").onchange = () => update();
 function reset(angle: 45 | 22.5) {
+  pending = null;
   ({ s, xyz } = initial(angle));
   rank = 0;
   warn("");

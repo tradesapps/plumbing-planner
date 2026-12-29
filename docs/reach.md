@@ -1057,3 +1057,11 @@ Run `npm run reach -- examples/outlet-cuts.json`. The original 4¼″ connector 
 For a bot, add `"cut": 4.3125` to the outletCuts command to list paths. With `"rank": 2, "pin": "pipe"` as in `examples/outlet-pin.json`, the result holds the prefix through the connector at a heading of 8.539639° and a first roll of 9.404981°. The remaining turn is −78.772353°. Supplying a rank always rechecks the cut and target against the current pins.
 
 With the notation of the free envelope, let r be the target radius and h its height relative to the trap outlet axis. For any candidate D compute x = (r² + h² − K² − B²)/(2K). An axial projection between D cos(a) + L cos(2a) and D cos(a) + L permits the two bends. A real bearing requires K + x ≤ r, since K + x is positive. Each boundary gives a quadratic increasing in D on the positive domain. The upper projection and real bearing give lower bounds on D. The lower projection gives an upper bound. Intersect these with 0–12″ of exposed pipe, then add both insertions. With a fixed trap, B equals the distance from the first center to the point and determines D uniquely. A fixed first roll can reject that cut, and a held pipe cannot change length. The solver replays both ends and every reported mark.
+
+### Rescue a missed point in the explorer
+
+Open [Outlet explorer](/?demo=volume), reset, then change X to **17**. The saved 4.25″ connector misses. **Connector cut** shows the shortest and longest lengths that reach the point. Both buttons use full precision. Select **4.3125″** from the tape marks and compare the four paths. You can enter custom lengths in inches. The new cut changes the section, 3D guide, pipe exposure and paths together. The saved assembly stays put until you apply or pin a path.
+
+Choose path 2 and **Pin connector**. This holds the trap, inlet, first elbow and connector. Only the last elbow can turn. A pin is removable. If several pins are present, release the downstream one first. **Use saved** restores the saved length at the current target. **Use accepted end** restores the saved length and point.
+
+![Testing a 4 5/16 inch connector at the same outlet](reach/outlet-cuts.png)
