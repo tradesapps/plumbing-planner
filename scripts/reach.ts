@@ -1,5 +1,10 @@
+import { fixedExit, useFixedExit } from "../src/reach/fixed-exit";
 import { inletCuts, withInlet, useInletCut } from "../src/reach/inlet-cuts";
-import { outletCuts, checkOutletCut, useOutletCut } from "../src/reach/outlet-cuts";
+import {
+  outletCuts,
+  checkOutletCut,
+  useOutletCut,
+} from "../src/reach/outlet-cuts";
 import { envelope, chooseEnvelope } from "../src/reach/envelope";
 import { headingWindow, placeHeading } from "../src/reach/heading-window";
 import { assemblyCheck } from "../src/reach/assembly-check";
@@ -716,6 +721,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "fixedExit" ||
         cmd.type === "compare" ||
         cmd.type === "slide" ||
         cmd.type === "ends") &&
@@ -726,6 +732,15 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "fixedExit") {
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+            throw Error("Choose a verified placement before continuing.");
+          return fixedExit(state, target);
+        }
+        state = useFixedExit(state, target, cmd.rank, cmd.pin);
+        continue;
+      }
       if (cmd.type === "compareErrors") {
         const result = compareErrors(
           state,

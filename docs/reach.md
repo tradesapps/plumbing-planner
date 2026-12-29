@@ -1085,3 +1085,20 @@ Set X to 17 in [Outlet explorer](/?demo=volume). Under **Change one cut** compar
 Select **Pin inlet** to keep both the trap orientation and the new inlet. The rolls and connector remain adjustable. **Export accepted** carries the inlet pin into the lab.
 
 ![Same outlet with a new inlet link and the original connector](reach/inlet-choice.png)
+
+## Match both XYZ and direction at a fixed exit length
+
+Run `npm run reach -- examples/fixed-exit.json`. Two 22.5° elbows can reach the specified outlet face in two different ways. The example has no outlet pipe. With a tail, the solver retains that exact length. The target array supplies XYZ in inches and an outgoing vector, normalized during the solve. Use `"target": "saved"` for a remembered end.
+
+| Heading | Inlet cut | Connector cut | First roll | Second roll |
+|---:|---:|---:|---:|---:|
+| −97.9200° | 5.413000″ | 3.708000″ | 41.0400° | −97.8000° |
+| −86.5743° | 3.512659″ | 5.660262″ | −57.7805° | 106.0785° |
+
+The order favors the larger minimum exposed length of the two upstream pieces. Add `"rank": 2, "pin": "lead"` to the final command to apply the second placement and hold the inlet.
+
+Subtract the fixed exit along its axis u and the rise datum to locate the second elbow center C. For a candidate trap heading i, project C onto i and call the transverse remainder T. The center distance is |T| / sin(a). The axial projection minus that distance times cos(a) gives the first center radius K. Both cuts follow directly. The remaining constraint is
+
+`cos(a) (i·u − 1) |T| + sin(a) T·u = 0`.
+
+Use the tangent of half the heading offset from C's bearing. The axial projection must be positive, so the search lies in [−1, 1]. Squaring gives a polynomial whose stationary points partition the domain. Horizontal connectors and vertical exits have direct constructions. Rebuild each candidate to discard extraneous roots and preserve pins. Near-identical roots within 0.000005° heading and 0.000005″ in both cuts are grouped. A returned fit must replay within 0.0000001″ and 0.000001°. A numerical miss is limited to this construction. Dimensions are nominal and grades, clearance and assembly sequence are separate checks.
