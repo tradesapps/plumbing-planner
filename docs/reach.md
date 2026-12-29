@@ -1287,3 +1287,11 @@ Open `/?demo=cone` or **Examples → Finish a pinned connector**. The orange con
 Run `npm run reach -- examples/cone-window.json`. For the pinned connector, a ⅛″ radius around (22, 2, −4) allows a final roll of 25.883879° to 27.251120°. At 27°, the physical cut interval is 4.895056″ to 4.978427″. The example tests 4 15/16″. Omit `turn` and `cut` for intervals alone. With only `turn`, the report selects the nearest cut at that turn. Optionally set both `axis` (a nonzero outgoing vector) and `degrees` (0 to 180). Using `"point": "saved"` reads only the stored position. Dial intervals include endpoints and split at ±180°. The two dial readings there describe one physical orientation.
 
 For a radius R around displacement **q**, the allowed projected length at distance L from the bend center is at least (L² + |**q**|² − R²)/(2L). Its minimum occurs at √max(0, |**q**|² − R²) clamped to the stock bounds in center-to-end units. Any angle that works at some length also works at this length, returned as `commonCut` after deducting the bend takeoff. This establishes angle coverage. It does not narrow every solution to one cut. Intersect the circle at that length with the ball, then intersect with the allowed direction, fall and locks. At a selected angle, intersect its ray with the ball to recover the actual cut interval. The code checks both limits and the chosen point by forward placement. Tests separately walk the socket stops with global rotations.
+
+## Choose a different cut in the cone
+
+In `/?demo=cone`, click **Allow ⅛″**. Under **Other fits**, enter 27 for the roll. Try the two buttons on either side of the cut slider. Each uses the unrounded boundary. Then enter 4.9375 for the outlet cut. The tip misses by 0.11785″. **Use closest** returns to 0.11282″. A change to the roll picks the nearest allowed cut at that roll. A change to the target, grade, stock or tolerance starts the choice again.
+
+Choosing **Pin second elbow** and **Accept end** keeps the selected roll on reload. An unpinned cut can still change. A missing arc means no allowed selection under the current settings. Only position is constrained in this example. For an angular allowance, use the CLI query above.
+
+![Conditional cut selection](reach/cone-picker.png)

@@ -27,3 +27,42 @@
   color: #006b65;
   font-weight: 600;
 }
+#conePicker {
+  background: #edf6f7;
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+#conePicker .adjust {
+  margin: 10px 0;
+}
+#conePicker .adjust label {
+  justify-content: space-between;
+}
+#conePicker .adjust div {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin: 6px 0;
+}
+#conePicker input[type="range"] {
+  flex: 1;
+  min-width: 30px;
+  width: 100%;
+}
+#conePicker input[type="number"] {
+  width: 130px;
+}
+#conePicker button {
+  font-size: 12px;
+  padding: 5px 7px;
+  font-variant-numeric: tabular-nums;
+}
+#conePicker button[aria-pressed="true"] {
+  color: white;
+  background: #006963;
+}
+#conePicker #intervals button {
+  margin: 4px 4px 0 0;
+}

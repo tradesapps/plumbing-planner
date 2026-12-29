@@ -1,3 +1,4 @@
+import { conePicker } from "./cone-picker";
 import { exampleDialog } from "./examples";
 import { changesPanel } from "./changes-panel";
 import { nearestOutlet } from "./outlet-cone";
@@ -18,7 +19,8 @@ const key = "dwv.reach.v1.demo.cone";
 const start = fresh();
 start.pose = { ...start.pose, trap: 0, lead: 1, tail: 2, roll: 0 };
 start.locks.pipe = "pin";
-let s = start;
+let s = start,
+  selected = false;
 const values: Record<string, number> = {
   x: 22,
   y: 2,
@@ -34,6 +36,7 @@ try {
     const copy = restore(start, JSON.stringify(saved.s));
     if (copy.pose.tail !== null) {
       s = copy;
+      selected = saved.selected === true;
       for (const k of Object.keys(values))
         if (Number.isFinite(saved.fields[k])) values[k] = saved.fields[k];
       if (saved.fields.fall === null) delete values.fall;
@@ -62,10 +65,10 @@ get("app").innerHTML =
 <div class="coords">${num("x", "X (in)")}${num("y", "Y (in)")}${num("z", "Z (in)")}</div>
 <div class="coords">${num("minCut", "Min cut (in)")}${num("maxCut", "Max cut (in)")}${num("fall", "Fall (in/ft)")}</div>
 <small>Include ¾″ insertion. Minimum fall applies to the connector and outlet. Clear it to allow any slope.</small></div>
-<div class="block"><h2>Closest end</h2>
+<div class="block"><h2 id="endTitle">Closest end</h2>
 <div id="direction"></div>
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
-<div id="status" role="status"></div><div id="changeReport"></div>
+<div id="status" role="status"></div><div id="conePicker" hidden></div><div id="changeReport"></div>
 <div class="actions"><select id="pin" aria-label="Part to pin"></select><button id="apply">Accept end</button></div>
 <p id="holds"></p><button id="export">Export accepted JSON</button><p id="receipt" role="status"></p>
 <small>Separate example in this tab. The lines show where the tip can land. Check the direction, clearance and code separately.</small>
@@ -90,7 +93,9 @@ const read = () => ({
 });
 const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
+const picker = conePicker(get("conePicker"), draw);
 function draw() {
+  get("endTitle").textContent = picker.custom ? "Selected end" : "Closest end";
   get("receipt").textContent = "";
   get("holds").textContent = fixedSummary(s);
   get("direction").textContent = "";
@@ -108,8 +113,13 @@ function draw() {
     const r = read(),
       p = point(),
       t = tol();
-    const { domain, fit } = nearestOutlet(s, p, r);
-    if (!fit) throw Error("No allowed end · " + domain.failure);
+    const { domain, fit: nearest } = nearestOutlet(s, p, r);
+    if (!nearest) throw Error("No allowed end · " + domain.failure);
+    const choice =
+      Number.isFinite(t) && t >= 0
+        ? picker.options(s, p, { ...r, tolerance: t }, nearest.pose.turn)
+        : undefined;
+    const fit = choice ?? nearest;
     const guide = coneGuide(s, r);
     view.showOutlet(
       { ...s, pose: fit.pose },
@@ -130,7 +140,9 @@ function draw() {
       "Tip (in)   " + vector(fit.point),
       "Tip − target   " + vector(fit.delta),
       "Axis   " + vector(fit.axis),
-      ...(fit.tied === "unique" ? [] : ["Tied rolls · " + fit.tied]),
+      ...(!choice && nearest.tied !== "unique"
+        ? ["Tied rolls · " + nearest.tied]
+        : []),
     ].join("\n");
     const ok = within(fit.miss, t);
     field("apply").disabled = !ok;
@@ -150,21 +162,34 @@ function draw() {
   }
 }
 get("apply").onclick = () => {
-  const next = acceptOutlet(
-    s,
-    point(),
-    read(),
-    tol(),
-    (pins.value || undefined) as "last" | "tail" | undefined,
-  );
+  const chosen = (pins.value || undefined) as "last" | "tail" | undefined;
+  const next = picker.custom
+    ? picker.accept(
+        s,
+        point(),
+        { ...read(), tolerance: tol() },
+        nearestOutlet(s, point(), read()).fit!.pose.turn,
+        chosen,
+      )
+    : acceptOutlet(
+        s,
+        point(),
+        read(),
+        tol(),
+        (pins.value || undefined) as "last" | "tail" | undefined,
+      );
   const fields = Object.fromEntries(
     [...coord, "minCut", "maxCut", "fall", "tolerance"].map((k) => [
       k,
       field(k).valueAsNumber,
     ]),
   );
-  sessionStorage.setItem(key, JSON.stringify({ s: next, fields }));
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({ s: next, fields, selected: picker.custom }),
+  );
   s = next;
+  if (picker.custom) picker.showAccepted(s);
   pins.value = "";
   draw();
   get("receipt").textContent = "Accepted in this tab.";
@@ -175,10 +200,12 @@ get("reset").onclick = () => {
 };
 get("export").onclick = () => exportPlacement(s);
 get("eighth").onclick = () => {
+  picker.reset();
   field("tolerance").value = "0.125";
   draw();
 };
 get("accepted").onclick = () => {
+  picker.reset();
   build(s.pose)
     .point.toArray()
     .forEach((n, i) => (field(coord[i]).value = String(n)));
@@ -186,6 +213,13 @@ get("accepted").onclick = () => {
 };
 for (const id of ["cone", "top", "front"])
   get(id).onclick = () => view.preset(id);
-document.querySelectorAll("input").forEach((x) => (x.oninput = draw));
+document.querySelectorAll("input").forEach((x) => {
+  if (!x.closest("#conePicker"))
+    x.oninput = () => {
+      if (x.id !== "ghost") picker.reset();
+      draw();
+    };
+});
+if (selected) picker.showAccepted(s);
 draw();
 view.preset("cone");
