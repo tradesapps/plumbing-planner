@@ -1,3 +1,4 @@
+import { commonPanel, connectCommonPanel } from "./common-panel";
 import { turnPanel, connectTurnPanel } from "./turn-panel";
 import { connectorError } from "./connector-error";
 import { firstAt } from "./pair-map";
@@ -42,6 +43,7 @@ export const connectorPanel = `<details id="labConnector">
    <select id="linkRanks"></select>
    <div class="row"><label for="linkFirst">First roll (°)</label><input type="number" step="any" min="-180" max="180" id="linkFirst"></div>
   </div>
+  ${commonPanel}
   <div id="linkComparison"></div>
   <label for="linkChoices">Starting option · edits preview in blue</label><select id="linkChoices"></select>
   <div id="linkWork" hidden>
@@ -107,25 +109,44 @@ export function connectConnector(
       };
     },
     (next, cut) => {
-      if (!plan || !same() || blocked)
-        throw Error("Compare the connector again.");
-      const mode = cut === undefined ? "existing" : "new";
-      const i = options.findIndex(
-        (o) => o.mode === mode && o.arc[0] <= next && next <= o.arc[1],
-      );
-      if (i < 0) throw Error("This turn needs a fresh comparison.");
-      const option = options[i];
-      if (i !== select.selectedIndex) {
-        select.selectedIndex = i;
-        plot.open(plan, mode === "new" ? option.arc : undefined, current());
-      }
-      suggest(angle, next);
-      if (cut !== undefined) suggest(el("linkCut") as HTMLInputElement, cut);
-      inspect(false, true);
-      paint();
+      clearPair();
+      chooseTurn(next, cut);
+    },
+  );
+  function chooseTurn(next: number, cut?: number) {
+    if (!plan || !same() || blocked)
+      throw Error("Compare the connector again.");
+    const mode = cut === undefined ? "existing" : "new";
+    const i = options.findIndex(
+      (o) => o.mode === mode && o.arc[0] <= next && next <= o.arc[1],
+    );
+    if (i < 0) throw Error("This turn needs a fresh comparison.");
+    const option = options[i];
+    if (i !== select.selectedIndex) {
+      select.selectedIndex = i;
+      plot.open(plan, mode === "new" ? option.arc : undefined, current());
+    }
+    suggest(angle, next);
+    if (cut !== undefined) suggest(el("linkCut") as HTMLInputElement, cut);
+    inspect(false, true);
+    paint();
+
+    if (!trial)
+      throw Error(notice.textContent || "Recheck the trial before applying.");
+  }
+  const clearPair = connectCommonPanel(
+    () => {
+      if (!plan || !same() || blocked || plan.held)
+        throw Error("Compare the adjustable connector again.");
+      return { s: current(), r: plan.request, roll: plan.source.pose.roll };
+    },
+    (next, cut) => {
+      clearTurns();
+      chooseTurn(next, cut);
     },
   );
   function clear() {
+    clearPair();
     clearTurns();
     trial = undefined;
     plan = undefined;
@@ -162,7 +183,10 @@ export function connectConnector(
     );
   }
   function inspect(reset: boolean, keepTurns = false) {
-    if (!keepTurns) clearTurns();
+    if (!keepTurns) {
+      clearTurns();
+      clearPair();
+    }
     trial = undefined;
     notice.textContent = "";
     const item = options[select.selectedIndex];
@@ -318,6 +342,8 @@ export function connectConnector(
     paint();
   }
   function row(pick?: Pick) {
+    clearPair();
+    el("linkCommon").hidden = true;
     clearTurns();
     options.length = 0;
     trial = undefined;
@@ -334,6 +360,7 @@ export function connectConnector(
         free() ? firstAt(source, reading(first)) : source,
         readRequest(),
       );
+      el("linkCommon").hidden = plan.held;
       const { current: cut, existing, replacement } = plan;
       const lines = [
         "Measured " +

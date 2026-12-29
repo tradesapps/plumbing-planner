@@ -1852,3 +1852,29 @@ select {
   font-size: 12px;
   color: #006d68;
 }
+#linkCommon {
+  margin: 8px 0;
+}
+#linkSolve,
+#linkTryPair {
+  width: 100%;
+}
+#linkSolve {
+  color: #006d68;
+}
+#linkSolved {
+  margin-top: 5px;
+  padding: 9px;
+  background: #fff;
+  border-radius: 6px;
+}
+#linkProof {
+  font-size: 12px;
+  white-space: pre-line;
+  line-height: 1.6;
+}
+#linkTryPair {
+  margin-top: 6px;
+  background: var(--a);
+  color: white;
+}

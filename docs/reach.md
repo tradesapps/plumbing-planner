@@ -931,3 +931,11 @@ Run `npm run reach -- examples/recover-pair.json` for the recovery and `npm run 
 At each first setting the known best axial cut bounds all possible second turns. Intersect these necessary ranges. A cell with midpoint m and half-width h has a common actual second-roll arc of half-width δ − h when the roll allowance δ is at least h. Every successful nominal pair in that cell must admit one cut across that common arc at every tested first setting. Disjoint length ranges therefore exclude the entire cell. If h exceeds δ, project to m with enlarged bounds for the possible motion and ignore a grade miss at m alone. The algorithm pads these tests outward for roundoff.
 
 A surviving slice intersection still needs a single cut and turn checked over the original simultaneous error box. The first verified pair stops the search. `pending` then includes regions left unexplored, including the region containing the witness. A cell budget or resolution cutoff leaves explicit unknowns. Exclusions apply only to the chosen first setting, part geometry and limits in this numerical model.
+
+## Solve both from the chosen first roll
+
+Open [the connector demo](/?demo=connector). Set first-roll error to 0.425°, find connector options, enter 23.411° for the first roll, then choose **Find a new cut and turn**. This keeps the first setting and varies the length and the loose elbow together. Use **Preview this pair** to see the result in blue. The trial uses the unrounded numbers. The narrow margin in this example makes it a numerical demonstration only.
+
+![A checked cut and turn ready to preview in the connector demo](reach/solve-both.png)
+
+Pin the first elbow to fix just that placement, or pin through the connector to keep its length too. Pinning through the connector removes the new-cut action. Change an input to clear a previous suggestion. With 23.456° and ±0.43°, the available cuts conflict. Try ±0.5° at that setting to see the second-turn ranges separate. Both results leave other first settings open.
