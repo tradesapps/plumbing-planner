@@ -3,6 +3,7 @@ import { Vector3 as V } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { build, DEPTH, TRAP_FACE, RISE } from "./model";
 import type { Pose, Target, Part, Locks } from "./model";
+import { position, type Segment } from "./segment";
 import { sample, type Sweep } from "./map";
 import type { Session } from "./session";
 
@@ -143,6 +144,7 @@ export class View {
   private span = 18;
   private bounds = new T.Box3();
   private pending?: Target;
+  private segment?: Segment;
   private autofit = true;
   constructor(
     private host: HTMLElement,
@@ -239,6 +241,10 @@ export class View {
     if (this.data.pose.trap !== null) box.expandByPoint(new V(0, 0, -4));
     if (this.pending && this.pending.point.distanceTo(m.point) < 36)
       box.expandByPoint(this.pending.point);
+    if (this.segment) {
+      box.expandByPoint(new V(...this.segment.start));
+      box.expandByPoint(new V(...this.segment.end));
+    }
     this.bounds.copy(box).expandByScalar(0.5);
     const center = box.getCenter(new V());
     const dir =
@@ -262,11 +268,14 @@ export class View {
     previous: Pose | undefined,
     map: boolean,
     sweep: Sweep | "auto",
+    segment?: Segment,
   ) {
     const fit =
+      this.segment !== segment ||
       !this.data ||
       (data.pose.trap === null) !== (this.data.pose.trap === null);
     this.data = data;
+    this.segment = segment;
     this.pending = target;
     clear(this.root);
     this.labels.forEach((t) => t.el.remove());
@@ -333,6 +342,24 @@ export class View {
         0x507fab,
         true,
       );
+    }
+    if (segment) {
+      const a = new V(...segment.start),
+        b = new V(...segment.end);
+      line(this.root, [a, b], INK, true);
+      tag(a, "A", "target");
+      tag(b, "B", "target");
+      for (const [lo, hi] of segment.spans) {
+        const start = new V(...position(segment, lo)),
+          end = new V(...position(segment, hi));
+        tube(this.root, start, end, 0.105, 0x7253cf);
+        for (const v of [start, end])
+          solid(
+            this.root,
+            new T.SphereGeometry(0.19, 14, 10),
+            0x7253cf,
+          ).position.copy(v);
+      }
     }
     if (target) {
       const to = along(target.point, target.axis.clone().normalize(), 1.7);

@@ -175,3 +175,22 @@ Start with the 45° pair and first roll 15° without a trap. Pin or mark the fir
 **Use saved XYZ** ignores the remembered direction for this trial only. **Compare saved** still requires the original direction. The remembered point and axis survive Apply unless explicitly replaced. For the command equivalent use `npm run --silent reach -- examples/land.json`, with optional `"point":"saved"` or `"apply":true`.
 
 Let h run from the first elbow center to the point, v denote the unit connector axis, F the face leg and a the bend angle. Resolve h along and perpendicular to v. The last center-to-end length L is the perpendicular magnitude divided by sin(a). The exposed tail equals L − F. The connector exposure equals h·v − L cos(a) − 2F. The perpendicular component fixes the last roll because L is positive. This mode requires ¼–36″ exposed at the outlet and 0–12″ between hubs. It replays the recovered direction and point under the actual locks. A miss concerns this one first elbow and these limits only.
+
+## Reaching a line after the first elbow
+
+With the default 45° pair and 15° first roll, choose **Reach along a line · direction free → Find stretches**. The 20″ line runs from A (7, −8, −10) to B (7, 12, −10). Violet marks the usable portions. Choose a bar or use the list to switch stretches. The slider stays inside one stretch. Each preview reports the resulting axis.
+
+| Distance from A | Limiting exposures |
+| --- | --- |
+| 4.707786–8.180359″ | Connector reaches 0″ at the start and outlet reaches ¼″ at the end |
+| 11.705645–17.577853″ | Outlet reaches ¼″ at the start and connector reaches 0″ at the end |
+
+![Two reachable stretches at the same first roll](reach/segment.png)
+
+Enter **6** in the first stretch, **Apply fit**, pin the connector and try the same line again. Two contacts remain at 6″ and 15.696001″. The fixed connector prevents sliding. The second elbow can still rotate.
+
+![Connector pinned, leaving two contacts](reach/contacts.png)
+
+Run `npm run --silent reach -- examples/segment.json`. Add a numeric `station` to the segment command for a single replay, and optionally `"apply":true` to keep the pose.
+
+For station x along AB, axial distance is linear and squared perpendicular distance is quadratic. Solve for crossings of the exposure limits in the point calculation. Test the resulting partitions and their boundaries separately. This retains isolated contacts and rejects extraneous roots introduced by squaring. A fixed last bend reduces the calculation to intersecting the outlet ray with AB. Near tangencies and unstable intervals can return **unresolved**. Use unrounded positions for replay. Coordinates and lengths use floating-point inches. Line length must exceed 10⁻⁸″ and be at most 1,000″. The map models geometric reach at a free outlet angle. It does not evaluate obstacles, code or permission to drill.

@@ -20,6 +20,7 @@ import {
   type Session,
 } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
+import { segment, position, type Segment } from "./segment";
 import { land } from "./land";
 import { cutSheet } from "./cuts";
 import { maps, available, type Sweep } from "./map";
@@ -89,7 +90,28 @@ $("app").innerHTML = `
      <div class="row presets"><button id="landTry">Preview point</button><button id="landSaved">Use saved XYZ</button></div>
      <small id="landError" role="status"></small>
     </details>
+    <details id="lineInput"><summary>Reach along a line · direction free</summary>
+      <small>Keep the first elbow. Find stretches between A and B in inches.</small>
+      ${[
+        [7, -8, -10],
+        [7, 12, -10],
+      ]
+        .map(
+          (row, j) =>
+            `<div class="fields">${row.map((v, i) => `<label>${j ? "B" : "A"} · ${fields[i]}<input type="number" step="any" id="line${j}${i}" value="${v}"></label>`).join("")}</div>`,
+        )
+        .join("")}
+      <button id="tryLine">Find stretches</button><small id="lineError" role="status"></small>
+    </details>
     <div id="options" hidden>
+      <div id="lineControl" hidden>
+        <label for="lineSelect">Reachable from A · inches</label>
+        <div id="lineChart" aria-label="All reaches from A to B"></div>
+        <select id="lineSelect"></select>
+        <div class="row"><label for="lineValue">Station</label><input type="number" id="lineValue" step="any"></div>
+        <input type="range" id="lineRange" step="any" aria-label="Move along stretch">
+        <small id="lineNote" role="status"></small>
+      </div>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
       ${headingPanel}
       <label class="stationToggle"><input id="sliding" type="checkbox"> <span id="endsLabel">Slide bends between fixed ends</span></label>
@@ -149,6 +171,7 @@ let session = fresh(),
   goal: Target | undefined;
 let preview: Choice | undefined;
 let comparing: Target | undefined;
+let routeLine: Segment | undefined;
 let invalid = false,
   damaged = false;
 try {
@@ -212,7 +235,8 @@ function paint() {
         fmt(p.tail) +
         " in showing";
   $("family").textContent += preview ? " · Preview" : "";
-  $("landing").hidden = !!comparing;
+  $("landing").hidden = $("lineInput").hidden = !!comparing;
+  $("lineControl").hidden = !routeLine;
   button("landSaved").hidden = !savedEnd;
   $("compareIntro").hidden = !!comparing;
   $("options").hidden = !comparing;
@@ -295,20 +319,24 @@ function paint() {
         : undefined,
     input("map").checked && !comparing,
     sweep.value as Sweep | "auto",
+    routeLine,
   );
   $("ghostLabel").hidden = comparing ? !preview : !previous;
   input("map").disabled = !!comparing;
   sweep.hidden ||= !!comparing;
-  $("mapInfo").textContent = comparing
-    ? "Orange ring · fixed pipe end"
-    : sweep.hidden
-      ? "Drag to orbit · Scroll to zoom"
-      : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+  $("mapInfo").textContent = routeLine
+    ? "Violet · reachable from A toward B"
+    : comparing
+      ? "Orange ring · fixed pipe end"
+      : sweep.hidden
+        ? "Drag to orbit · Scroll to zoom"
+        : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
 function clearOptions() {
+  routeLine = undefined;
   comparing = undefined;
   preview = undefined;
 }
@@ -323,7 +351,7 @@ function setTarget(t: Target) {
 function changed(next: Session) {
   clearOptions();
   session = next;
-  $("landError").textContent = "";
+  $("landError").textContent = $("lineError").textContent = "";
   goal = undefined;
   invalid = false;
   fill(build(next.pose));
@@ -416,6 +444,94 @@ on("forget", () => {
   session = forget(session);
   paint();
   save();
+});
+const stretches = $<HTMLSelectElement>("lineSelect");
+const lineRange = input("lineRange"),
+  lineValue = input("lineValue");
+function pickStation(x: number, typing = false) {
+  if (!routeLine) return;
+  const [lo, hi] = routeLine.spans[stretches.selectedIndex];
+  function miss(message: string) {
+    button("accept").disabled = true;
+    $("lineNote").textContent = message + " Last preview retained.";
+  }
+  if (!Number.isFinite(x) || x < lo || x > hi)
+    return miss("Choose a station in this stretch.");
+  const point = position(routeLine, x);
+  const r = land(session, point);
+  if (!r.fit) return miss(r.reason);
+  lineRange.value = String(x);
+  if (!typing)
+    lineValue.value =
+      lo === hi || x === lo || x === hi ? String(x) : String(+x.toFixed(9));
+  $("lineChart").style.setProperty(
+    "--station",
+    (100 * x) / routeLine.length + "%",
+  );
+  $("lineNote").textContent = routeLine.unresolved
+    ? "Near a numerical boundary. Coverage unresolved."
+    : "Violet spans · outlet direction varies.";
+  showOptions(targetFrom([...point, ...r.axis]), false, undefined, r.fit);
+}
+function chooseStretch() {
+  if (!routeLine) return;
+  const [lo, hi] = routeLine.spans[stretches.selectedIndex];
+  for (const el of [lineRange, lineValue]) {
+    el.min = String(lo);
+    el.max = String(hi);
+    el.disabled = lo === hi;
+  }
+  pickStation((lo + hi) / 2);
+}
+lineRange.oninput = () => pickStation(lineRange.valueAsNumber);
+lineValue.oninput = () => pickStation(lineValue.valueAsNumber, true);
+stretches.onchange = chooseStretch;
+on("tryLine", () => {
+  const point = (j: number) =>
+    [0, 1, 2].map((i) => input("line" + j + i).valueAsNumber);
+  try {
+    const line = segment(session, point(0), point(1));
+    if (!line.spans.length)
+      throw Error(
+        line.unresolved
+          ? "Numerical boundary unresolved."
+          : "No reach along this line for the current first elbow and locks.",
+      );
+    $("lineError").textContent = "";
+    routeLine = line;
+    $("lineChart").replaceChildren(
+      ...line.spans.map(([a, b], index) => {
+        const bar = document.createElement("button");
+        bar.style.left = (100 * a) / line.length + "%";
+        bar.style.width = (100 * (b - a)) / line.length + "%";
+        bar.title = "Select " + a.toFixed(6) + " – " + b.toFixed(6) + " in";
+        bar.setAttribute("aria-label", bar.title);
+        bar.onclick = () => {
+          stretches.selectedIndex = index;
+          chooseStretch();
+        };
+        return bar;
+      }),
+    );
+    stretches.replaceChildren(
+      ...line.spans.map(([a, b], i) => {
+        const v = (x: number) => x.toFixed(6);
+        return new Option(
+          i +
+            1 +
+            " / " +
+            line.spans.length +
+            " · " +
+            (a === b ? "contact " + v(a) : v(a) + " – " + v(b)),
+          String(i),
+        );
+      }),
+    );
+    chooseStretch();
+    $("options").closest("aside")!.scrollTop = 0;
+  } catch (e) {
+    $("lineError").textContent = (e as Error).message;
+  }
 });
 function landHere(point: number[]) {
   const r = land(session, point);
@@ -510,6 +626,7 @@ function showOptions(
   scan?: Scan,
   landing?: Choice,
 ) {
+  if (!landing) routeLine = undefined;
   $("further").hidden = !!landing;
   const trial = scan?.selected
     ? { ...session, pose: { ...session.pose, trap: scan.selected.pose.trap } }
@@ -618,7 +735,7 @@ function showOptions(
   function choose(c: Choice, typing = false) {
     button("accept").disabled = false;
     const active = button(c.angle === 45 ? "opt45" : "opt22");
-    active.onclick = () => choose(c);
+    active.onclick = landing ? null : () => choose(c);
     describe(active, c);
     $("travel").hidden = !c.interval;
     if (c.interval) {
@@ -712,7 +829,7 @@ function showOptions(
       : "No match with this inlet and current locks. Assembly retained.";
     paint();
   }
-  if (!scan) $("options").closest("aside")!.scrollTop = 0;
+  if (!scan && !routeLine) $("options").closest("aside")!.scrollTop = 0;
 }
 function exampleTarget(data: number[]) {
   const t = targetFrom(data);

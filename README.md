@@ -2,6 +2,7 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
+- **Reach along a line → Find stretches** [shows where the outlet can land and how a pin changes its range](docs/reach.md#reaching-a-line-after-the-first-elbow).
 - **Reach a point · direction free → Preview point** [holds the first elbow and calculates the outlet direction](docs/reach.md#reaching-a-point-after-the-first-elbow).
 - **Accepted cut list** [shows what remains to cut after marking a pipe installed](docs/reach.md#accepted-cut-list).
 - **Add trap → Try rolled → Remember target → Cancel** [keeps one outlet for later comparisons](docs/reach.md#remembering-the-same-outlet).

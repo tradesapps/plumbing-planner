@@ -1,0 +1,6 @@
+{
+  "commands": [
+    { "type": "lock", "part": "first", "state": "pin" },
+    { "type": "segment", "start": [7, -8, -10], "end": [7, 12, -10] }
+  ]
+}
