@@ -1,3 +1,4 @@
+import { fixedBy } from "./model";
 import { chartPanel, gradeChart } from "./fall-chart";
 import { fallMap, fallPair, fallRow } from "./fall-map";
 import { fallTurns, tryFall } from "./fall-turn";
@@ -17,6 +18,7 @@ ${chartPanel}
 <div class="row"><label for="fallAngle">Trial roll (°)</label><input type="number" id="fallAngle" step="any"></div>
 <div id="fallValue" role="status"></div>
 <div class="row presets"><button id="cancelFall">Discard</button><button id="applyFall">Apply turn</button></div>
+<button id="pinFall" hidden>Apply &amp; pin first elbow</button>
 </div>
 <small>Connector and exit axis only. Excludes trap link, lead and fitting curves. No code check.</small></section>`;
 
@@ -26,12 +28,13 @@ const slope = (v: number | null) =>
 export function connectFall(
   current: () => Session,
   repaint: () => void,
-  accept: (pose: Pose) => void,
+  accept: (pose: Pose, pin?: boolean) => void,
 ) {
   const el = (id: string) => document.getElementById(id)!;
   const input = (id: string) => el(id) as HTMLInputElement;
   const panel = el("fall") as HTMLDetailsElement;
   const find = el("findFall") as HTMLButtonElement;
+  const pin = el("pinFall") as HTMLButtonElement;
   const apply = el("applyFall") as HTMLButtonElement;
   const field = input("fallAngle"),
     slider = input("fallSlide"),
@@ -86,10 +89,10 @@ export function connectFall(
         "\nXYZ " +
         r.point.map(number).join(", ") +
         " in";
-      apply.disabled = false;
+      pin.disabled = apply.disabled = false;
       return r.pose;
     } catch (e) {
-      apply.disabled = true;
+      pin.disabled = apply.disabled = true;
       el("fallValue").textContent = (e as Error).message;
     }
   }
@@ -144,6 +147,7 @@ export function connectFall(
           ),
         );
         el("fallTrial").hidden = false;
+        pin.hidden = roll === undefined || !!fixedBy(source.locks, "first");
         if (requested === undefined) select(0.5);
         else {
           let distance = Infinity;
@@ -203,7 +207,11 @@ export function connectFall(
             ? lo
             : 0,
       );
-      row(source, first.valueAsNumber);
+      row(
+        source,
+        first.valueAsNumber,
+        firstHeld ? source.pose.turn : undefined,
+      );
     } catch (e) {
       status.textContent = (e as Error).message;
       repaint();
@@ -231,6 +239,13 @@ export function connectFall(
     if (pose) {
       clear();
       accept(pose);
+    }
+  };
+  pin.onclick = () => {
+    const pose = trial();
+    if (pose && !pin.hidden && !fixedBy(current().locks, "first")) {
+      clear();
+      accept(pose, true);
     }
   };
   panel.ontoggle = () => {

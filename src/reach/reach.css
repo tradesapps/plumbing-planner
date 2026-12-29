@@ -1529,3 +1529,19 @@ select {
   font-weight: 600;
   margin-top: 10px;
 }
+#openFall {
+  display: block;
+  color: #006a64;
+  font-size: 13px;
+  margin-top: 5px;
+}
+#pinFall {
+  margin-bottom: 6px;
+  color: #125686;
+}
+#fallBand + #fall {
+  padding: 10px 18px;
+}
+#fallBand + #fall #fallTurn {
+  margin: 7px 0;
+}

@@ -544,3 +544,17 @@ With two 45° elbows, **Add trap**, set **First roll** to 135° and pin the trap
 Why the first range is continuous here. Let a be the elbow angle, r the first roll, and g the requested fall. For a horizontal trap exit the connector points down by sin(a) cos(r) per inch of pipe, which must be at least g / hypot(12,g). In the example this gives ±88.312029°. Any passing connector has a downward pitch between 0° and a. At the steepest second turn, the outlet pitch is that pitch plus a, at most 90° for these fittings. So a free second elbow always has some qualifying direction. With a vertical inlet the connector fall is independent of r and zero second roll points straight down. A downstream lock holds the first roll too, so only the actual locked directions count.
 
 Run `npm run reach -- examples/fall-map.json`. The optional `roll` returns a continuous row. Add `"turn": -115.5` to apply the pair. A pin on the connector leaves just its first roll available. No pitch claim is made for the horizontal trap link.
+
+## Pin and retarget demo
+
+Open **/?demo=fall** or **Try pinning a falling pair** from the regular lab. The solid assembly starts with a pinned trap and a rising connector. Blue shows a trial where the two downstream directions meet 0.25 in/ft. The upstream trap link stays level.
+
+![Pair of rolls before pinning](reach/fall-demo.png)
+
+1. Click a teal point. Or enter 23.456° under **First roll** and −115.5° under **Trial roll**.
+2. Click **Apply & pin first elbow**. This accepts both angles and saves the pin in this tab. The map narrows to one first roll. The remaining teal line shows where the second elbow can turn.
+3. Try −45°, click **Apply turn**, then **Save**. Reload and check both angles. Use **Export** for a lasting copy. A new demo tab opened from the regular lab has separate storage. Regular, trap and marks jobs are untouched.
+
+![Holding the first elbow while trying another second turn](reach/fall-pin.png)
+
+Run `npm run --silent reach -- examples/fall-demo.json` for the same assembly and locks. Pinning the first elbow also holds its upstream parts. No installation is recorded.

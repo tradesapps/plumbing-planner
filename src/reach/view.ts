@@ -405,6 +405,7 @@ export class View {
       if (showTrialAxis) {
         // A small roll can hide the whole preview inside the solid hub.
         const end = along(old.point, old.axis, 3.5);
+        this.otherCenter = end;
         tube(this.root, old.point, end, 0.056, 0x1a6db1);
         tag(end, "TRIAL", "clockZero");
       }
