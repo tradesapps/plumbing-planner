@@ -1403,3 +1403,11 @@ From the covered 4½″ link above, select **Pin connector**, then **Accept end*
 Run `node_modules/.bin/vite-node scripts/reach.ts examples/held-check.json` for a two-stage replay. The second target moves ¼″ along the original axis. The outlet cut grows from 5 13/16″ to 6 1/16″. The connector does not change. A checked `placeOutlet` command binds its `held` object to the accepted connector cut, stock bounds and errors. A read-only `heldMarks` query takes the same inputs as `twoGuardedMarks` and counts only outlet marks. An installed length between marks stays between marks. Export the proposal to retain the check. A job JSON stores the accepted geometry and locks.
 
 ![Last cut preview with the connector pinned](reach/held-check.png)
+
+## Roll without changing either cut
+
+Enable **Require full error range**. Below the check, try the two roll boundaries or **Nearest to accepted**. These buttons leave both preview lengths as chosen. The regular roll slider above still refits the lengths. The example in `examples/kept-turns.json` asks for 64° at the second target, holding 4½″ and 6 1/16″. The available centers are 59.847967° through 60.152033° and the upper boundary is nearest. The buttons use the full values.
+
+The `keptTurns` command intersects the physical turn range for direction and grade with the position ranges at all four saw extremes. For a fixed roll, every intermediate endpoint lies in their convex hull. Eroding the resulting arcs by the specified ± roll error gives the allowed settings, with −180° and +180° representing the same point. An empty answer concerns these lengths and limits only.
+
+![Last roll with both cuts unchanged](reach/kept-turns.png)

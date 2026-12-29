@@ -1,3 +1,4 @@
+import { keptTurns } from "./kept-turns";
 import { fraction } from "./two-mark-panel";
 import { heldMarks, twoGuardedMarks } from "./two-guarded-marks";
 import { heldError, twoError, type Errors } from "./two-error";
@@ -27,7 +28,7 @@ export function twoErrorPanel(
    )
    .join("")}</div>
  <p id="safeCount"></p><button id="safePreview">Preview best covered pair</button>
- <p id="rangeResult" role="status"></p></div>`;
+ <p id="rangeResult" role="status"></p><div id="kept"></div></div>`;
   const field = (id: string) => el.querySelector<HTMLInputElement>("#" + id)!;
   const guard = field("guard"),
     fields = field("limitsBox"),
@@ -49,6 +50,7 @@ export function twoErrorPanel(
     field("heldExplain").textContent = "";
     fields.hidden = !guard.checked;
     report.textContent = "";
+    field("kept").replaceChildren();
     count.textContent = "";
     preview.hidden = true;
     preview.onclick = null;
@@ -159,6 +161,42 @@ export function twoErrorPanel(
     );
     report.textContent = rows.join("\n");
     report.className = x.covered ? "pass" : "stop";
+    const m = build(pose);
+    const { turns, best, failure } = keptTurns(
+      s,
+      p,
+      r,
+      m.cut,
+      m.tailCut!,
+      errors,
+    );
+    const box = field("kept");
+    const note = document.createElement("small");
+    note.textContent = failure
+      ? "Keep these cuts · " + failure
+      : "Keep both cuts · allowed roll settings";
+    box.append(note);
+    if (best) {
+      const button = (label: string, turn: number) => {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => select({ ...pose, turn });
+        return b;
+      };
+      for (const [a, b] of turns) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.append(button(fmt(a) + "°", a));
+        if (a !== b) row.append(" to ", button(fmt(b) + "°", b));
+        box.append(row);
+      }
+      box.append(
+        button(
+          "Nearest to accepted · " + fmt(best.pose.turn) + "°",
+          best.pose.turn,
+        ),
+      );
+    }
     return { errors, covered: x.covered };
   }
   return { check, clear, load, search };

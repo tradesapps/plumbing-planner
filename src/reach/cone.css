@@ -191,3 +191,12 @@
 #rangeResult.stop {
   color: #973700;
 }
+#kept .row {
+  margin: 6px 0;
+  font-size: 12px;
+}
+#kept button {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
