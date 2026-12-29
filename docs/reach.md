@@ -1467,3 +1467,9 @@ In the lab, save a trap job with a pinned or installed connector, free final ben
 For the 4½″ example, a 5.84375″ cut on 1/32″ marks and the continuous midpoint near 5.835445″ both work. Keeping a 4.503″ connector and limiting stock to 5.823″–5.843″ with ±0.01″ outlet error leaves only 5.833″. No 1/128″ mark lies there. Consider field precision before using such a narrow option. Download the proposal to replay its limits. The source lab job stays unchanged.
 
 ![Finer cut preview against a saved assembly](reach/saved-fine.png)
+
+## Compatible cut lengths under full errors
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/covered-lengths.json`. With a 0.029″ tip limit, both saw cuts ±0.01″ and final roll ±0.25°, no 1/16″ tape pair works. The connector can be approximately 4.480357″–4.575754″. Pick 4.53″ and the corresponding outlet range is approximately 5.767519″–5.782555″. Each connector has its own interval. The read-only result includes placement commands for the two ends, the middle and the requested slice.
+
+For every cut pair the same roll center maximizes the worst projection over the allowed roll errors. In the plane of the connector and limiting outlet axes, a target ball cuts a disk. Translate it by the four signed saw deviations. Full coverage requires membership in all four disks and the stock rectangle transformed into that plane. Convexity makes the connector projection a single interval. Its endpoints can occur at stock limits, disk tangencies, disk–stock crossings or disk–disk crossings. For each candidate, intersect all four outlet intervals and discard empty slices. Returned midpoint witnesses are checked again in the forward model and by placement replay. Numerical boundary tolerances are in the solver and are far smaller than nominal part tolerances. This only covers the fixed first bend with these free cuts.

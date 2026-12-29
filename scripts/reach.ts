@@ -1,3 +1,4 @@
+import {coveredLengths} from "../src/reach/two-covered"
 import {heldCuts} from "../src/reach/held-cuts"
 import {pinTravel} from "../src/reach/pin-travel"
 import {keptTurns} from "../src/reach/kept-turns"
@@ -101,6 +102,10 @@ function run(path: string) {
     if (cmd.type === "twoError") {
       if(cmd!==doc.commands.at(-1))throw Error("Use twoError as the final command.")
       return checkTwoSetting(state,cmd.point,cmd,cmd.turn,cmd.connector,cmd.cut,cmd.errors)
+    }
+    if (cmd.type === "coveredLengths") {
+      if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
+      return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
     }
     if (cmd.type === "heldCuts") {
       if(cmd!==doc.commands.at(-1))throw Error("Use heldCuts as the final command.")
