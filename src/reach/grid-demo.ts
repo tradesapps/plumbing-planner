@@ -1,3 +1,4 @@
+import { recutOptions, recutAt, type Recuts } from "./recut";
 import { build } from "./model";
 import {
   gridExample,
@@ -39,6 +40,16 @@ el("app").innerHTML = `
  <button id="midpoint">Preview midpoint</button>
  <button id="applyTurn" hidden>Apply second roll</button>
  </section>
+ <section id="recuts" hidden>
+ <button id="shorter"></button>
+ <div id="stockTrial" hidden>
+  <div class="line"><b id="stockCount"></b><div class="group"><button aria-label="Previous cut" id="prevCut">←</button><button aria-label="Next cut" id="nextCut">→</button></div></div>
+  <strong id="cutLabel"></strong>
+  <p id="cutInfo" role="status"></p>
+  <p id="testedCuts"></p>
+  <div class="actions"><button id="cancelCut">Cancel</button><button id="applyCut">Apply cut &amp; roll</button></div>
+ </div>
+ </section>
  <div class="group filters" id="filters"><button id="near">Closest end</button><button id="wide">Widest allowance</button></div>
  <div id="diagram" role="group" aria-label="Verified pairs by signed lead and connector tape ticks"></div>
  <div class="line legend" id="legend"><span>Less tolerance</span><i></i><span>More tolerance</span></div>
@@ -61,7 +72,7 @@ el("app").innerHTML = `
  <div id="fixedRecord" hidden><p id="gluedInfo"></p><button id="correctGrid">Correct installed record</button></div>
  <small id="recordNote" role="status"></small></details>
  <details><summary>Geometry and measuring references</summary>
- <p>Illustrative 2″ ABS assembly with a rigid 706 X trap, two 321 elbows, 1″ exposed lead and 3″ exposed connector. The remembered end comes from 0° / −15°.</p>
+ <p>Illustrative 2″ ABS assembly with a rigid 706 X trap, two 321 elbows, 1″ exposed lead and <span id="exposure"></span> exposed connector. The remembered end comes from 0° / −15°.</p>
  <p>Each step is 1/16″ on a 7½″ circumference. Look downstream along each straight pipe. Lead zero is straight down. Connector zero follows the first inlet projected onto its cross-section. Positive marks run clockwise.</p>
  <p>Each offered setting meets a ¼ in/ft minimum on the connector and exit with ±0.5° on each dry joint. The wide 1.2″ and 20° outlet limits help show alternatives. A pinned joint stays fixed. The allowance compares separate errors up to ±10° at each free joint.</p>
  <p>Nominal geometry only. Excludes fitting curves, trap link pitch, field fit and code approval. Changes stay in this tab.</p></details>
@@ -88,6 +99,9 @@ try {
 const actualInput = el("actual") as HTMLInputElement;
 let measured: typeof accepted | undefined;
 const { minimum, limits, second } = exampleLimits;
+let cuts: Recuts | undefined;
+let cutIndex = 0;
+const lengthIn = (n: number) => fraction(n, 16) + "″";
 let custom: number | undefined;
 let midpoint: number | undefined;
 let study = gridStudy(accepted),
@@ -172,8 +186,14 @@ function drawGrid() {
 function paint() {
   const trial = selected && gridTrial(accepted, study, selected);
   const failure = inspecting ? gridMiss(accepted, study, selected) : undefined;
-  const p =
-    custom !== undefined
+  const choice = cuts?.choices[cutIndex];
+  const cutPose =
+    cuts && choice ? recutAt(accepted, cuts, cutIndex).pose : undefined;
+  const p = cuts
+    ? original || !cutPose
+      ? accepted.pose
+      : cutPose
+    : custom !== undefined
       ? tryFixedTurn(accepted, minimum, limits, second, custom).pose
       : (measured?.pose ??
         failure?.pose ??
@@ -219,8 +239,12 @@ function paint() {
   el("miss").textContent = fmt(actual.point.distanceTo(point)) + "″";
   el("tilt").textContent =
     fmt((actual.axis.angleTo(axis) * 180) / Math.PI) + "°";
-  el("kind").textContent =
-    custom !== undefined
+  el("exposure").textContent = lengthIn(p.gap);
+  el("kind").textContent = cuts
+    ? original || !choice
+      ? "ACCEPTED · 2″ ABS"
+      : "SHORTER CUT · PREVIEW"
+    : custom !== undefined
       ? "BETWEEN MARKS · PREVIEW"
       : measured
         ? "MEASUREMENT PREVIEW"
@@ -231,8 +255,50 @@ function paint() {
             : "PREVIEW · 2″ ABS";
   el("swap").textContent = original ? "Show preview" : "Show accepted";
   const empty = !trial;
-  const preview = custom !== undefined;
-  btn("swap").hidden = empty || !!measured || preview;
+  const preview = custom !== undefined || !!cuts;
+  btn("swap").hidden = cuts ? !choice : empty || !!measured || preview;
+  el("recuts").hidden = !study.held || custom !== undefined || !!failure;
+  el("stockTrial").hidden = !cuts;
+  btn("shorter").hidden = !!cuts;
+  if (cuts) {
+    el("stockCount").textContent = choice
+      ? "Option " + (cutIndex + 1) + " of " + cuts.choices.length
+      : "No verified tape pair";
+    btn("prevCut").hidden = btn("nextCut").hidden = cuts.choices.length < 2;
+    btn("applyCut").hidden = !choice;
+    btn("applyCut").disabled = damaged || original;
+    el("cutLabel").textContent = choice
+      ? "Cut " +
+        lengthIn(cuts.request.maxCut) +
+        " → " +
+        lengthIn(choice.cut) +
+        " · roll " +
+        choice.turn +
+        "°"
+      : "";
+    el("cutInfo").textContent = choice
+      ? lengthIn(cutPose!.gap) +
+        " exposed + two ¾″ insertions. Wrap " +
+        signed(choice.inches * 16) +
+        "."
+      : cuts.continuous === "verified"
+        ? "A continuous option exists between marks."
+        : cuts.continuous === "grade"
+          ? "The fixed connector misses the minimum fall."
+          : "No continuous option verified within this stock.";
+    el("testedCuts").textContent =
+      cuts.tested +
+      " cut and wrap pairs · " +
+      cuts.unverified +
+      " unresolved · ±1/32″ saw and ±0.5° roll";
+  }
+  el("between").hidden =
+    !!cuts || !study.held || !remainingTurns(accepted).intervals.length;
+  el("turnRange").hidden = !!cuts || !study.held;
+  el("hint").hidden = !!cuts;
+  el("count").textContent = cuts
+    ? "Shorter connectors"
+    : study.rows.length + " verified pairs";
   btn("midpoint").disabled = !!failure;
   btn("midpoint").textContent = preview
     ? "Cancel"
@@ -304,6 +370,9 @@ function pick(row: Row) {
 function refresh(message: string) {
   measured = undefined;
   custom = undefined;
+  cuts = undefined;
+  btn("shorter").textContent =
+    "Compare cuts below " + lengthIn(build(accepted.pose).cut);
   midpoint = undefined;
   study = gridStudy(accepted);
   el("note").textContent = damaged
@@ -427,6 +496,34 @@ btn("releaseGrid").onclick = () =>
     apply(accepted, { type: "lock", part: "first", state: "free" }),
     "First pin released. Angles preserved.",
   );
+btn("shorter").onclick = () => {
+  cuts = recutOptions(accepted);
+  cutIndex = 0;
+  original = false;
+  paint();
+};
+for (const [id, dir] of [
+  ["prevCut", -1],
+  ["nextCut", 1],
+] as const)
+  btn(id).onclick = () => {
+    if (!cuts?.choices.length) return;
+    cutIndex = (cutIndex + cuts.choices.length + dir) % cuts.choices.length;
+    original = false;
+    paint();
+  };
+btn("cancelCut").onclick = () => {
+  cuts = undefined;
+  original = true;
+  paint();
+};
+btn("applyCut").onclick = () => {
+  if (cuts && !original && !damaged)
+    store(
+      recutAt(accepted, cuts, cutIndex),
+      "Shorter connector and second roll saved. First elbow unchanged.",
+    );
+};
 btn("midpoint").onclick = () => {
   custom = custom === undefined ? midpoint : undefined;
   paint();

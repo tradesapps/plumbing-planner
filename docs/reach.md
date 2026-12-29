@@ -757,3 +757,13 @@ Run `npm run reach -- examples/connector-turn.json`. This time the first roll is
 The second elbow turns around the connector axis **v**. Every possible outlet direction has the same projection onto **v**, equal to the cosine of the bend angle. Moving the connector cut translates the end along **v** without changing direction or fall. The squared miss is the sum of the squared axial and transverse errors. The same cut minimizes the axial error for **every** turn. Clamp the aligned length to the allowed stock range after reserving saw tolerance at both ends. The farther extreme cut then gives the joint angle window for the entire saw range. The independent error check must also pass at both extreme cuts before application. For any fixed turn, distance is convex in length, so those checks cover intermediate lengths too.
 
 These are model dimensions at full insertion. No allowance for real hub play, kerf, working room or installation approval is implied.
+
+### Compare shorter pieces in 3D
+
+Start with both joints free and the 4½″ connector in **/?demo=grid**. Record the first elbow as installed at **18°**. Choose **Compare cuts below 4½″**. Allowing ±1/32″ saw error and ±0.5° second roll error, two of 5,640 cut and wrap combinations work. Both use the 13/16″ clockwise wrap mark (−39°). The longer cut comes first.
+
+![Preview of a shorter connector with the glued first elbow held](reach/shorter.png)
+
+**Show accepted** compares against the current assembly. Use the arrows for 4¼″ or 4 3/16″. **Cancel** leaves the job alone. **Apply cut & roll** keeps the chosen nominal dimensions in this tab. After applying 4¼″ and reloading, the stock comparison offers only 4 3/16″. As with a measured part, subsequent roll-only studies hold the new cut at its saved length. The two-error check applies to the cut and roll proposed together.
+
+The grid uses 1/16″ ticks for both cut and wrap. Each candidate must fit between the two socket stops with its full saw allowance and cannot exceed the current stock. If no pair qualifies, the result distinguishes an available continuous solution, a failed connector grade and a lack of verified continuous choices. Returning to the uncut example requires a fresh isolated session.
