@@ -1,3 +1,4 @@
+import { turnPanel, connectTurnPanel } from "./turn-panel";
 import { connectorError } from "./connector-error";
 import { firstAt } from "./pair-map";
 import {
@@ -47,6 +48,7 @@ export const connectorPanel = `<details id="labConnector">
    <div class="row"><label for="linkAngle">Second roll (°)</label><input type="number" step="any" id="linkAngle"></div>
    <small id="linkScope" hidden>The plot and turn range assume an exact first roll. Cut marks and the final check include both roll errors.</small>
    ${cutPlot}
+   ${turnPanel}
    <div id="linkRange"></div>
    <div id="linkCheck"></div>
    <button id="linkFirstPin" hidden>Apply &amp; pin first elbow only</button>
@@ -93,7 +95,38 @@ export function connectConnector(
   let plan: Plan | undefined;
   let blocked = true;
   let trial: Pose | undefined;
+  const clearTurns = connectTurnPanel(
+    () => {
+      if (!plan || !same() || blocked)
+        throw Error("Compare the connector again.");
+      return {
+        source: current(),
+        plan,
+        turn: reading(angle),
+        cut: plot.value(),
+      };
+    },
+    (next, cut) => {
+      if (!plan || !same() || blocked)
+        throw Error("Compare the connector again.");
+      const mode = cut === undefined ? "existing" : "new";
+      const i = options.findIndex(
+        (o) => o.mode === mode && o.arc[0] <= next && next <= o.arc[1],
+      );
+      if (i < 0) throw Error("This turn needs a fresh comparison.");
+      const option = options[i];
+      if (i !== select.selectedIndex) {
+        select.selectedIndex = i;
+        plot.open(plan, mode === "new" ? option.arc : undefined, current());
+      }
+      suggest(angle, next);
+      if (cut !== undefined) suggest(el("linkCut") as HTMLInputElement, cut);
+      inspect(false, true);
+      paint();
+    },
+  );
   function clear() {
+    clearTurns();
     trial = undefined;
     plan = undefined;
     source = undefined;
@@ -128,7 +161,8 @@ export function connectConnector(
       JSON.stringify(plan.request) === JSON.stringify(readRequest())
     );
   }
-  function inspect(reset: boolean) {
+  function inspect(reset: boolean, keepTurns = false) {
+    if (!keepTurns) clearTurns();
     trial = undefined;
     notice.textContent = "";
     const item = options[select.selectedIndex];
@@ -284,6 +318,7 @@ export function connectConnector(
     paint();
   }
   function row(pick?: Pick) {
+    clearTurns();
     options.length = 0;
     trial = undefined;
     plan = undefined;

@@ -904,3 +904,13 @@ Run `npm run reach -- examples/combined-turn.json`. The cut stays at 4¼″. The
 To try the existing measured connector instead, omit `cut`. The solver uses the current pipe length with zero saw error. A pinned or installed first elbow stays at its recorded angle. Copy the returned `best` object as the `choice` of a `searchConnector` command with the same allowances to replay and optionally pin it.
 
 For a fixed length, intersect the continuous second-roll ranges at the nominal first setting and its two extremes. This is an outer bound. To certify an entire second-roll interval, test its midpoint with the second error increased by half its width, accounting for the full circle. Repeat at both saw extremes over the full first-roll allowance. A failing first-roll witness can shrink the necessary range. Otherwise subdivide. The budget counts interval checks including the initial point probe. Slice construction and final replay are separate. A low budget can return a single checked point with the rest still pending. The closest reported turn is local to the verified set.
+
+## Trying another turn without recutting
+
+In `/?demo=connector`, stay at ±0.4°, type −75.35° for the second roll and keep 4.25″. Choose **Keep cut & find turns**.
+
+![Two checked ways to reuse the chosen length](reach/keep-cut.png)
+
+**Nearest** previews a change of about +0.06656°. **Middle** moves about +0.33991°, leaving approximately 0.27335° on either side in the widest checked interval. Both changes are relative to the original entry. Toggle between them without changing the length or saving anything. The second choice has more angular margin. The displayed digits help compare geometry and do not imply the joint can be set to that precision.
+
+Editing the length, angle or limits clears those choices. For measured pipe the solver uses the actual length without saw error. If the first elbow is pinned, its recorded angle stays fixed. To save a proposal, apply it explicitly before saving or pinning.

@@ -1820,3 +1820,35 @@ select {
   font-size: 12px;
   padding: 4px 0;
 }
+#linkPlot .row {
+  margin: 6px 0;
+}
+#linkRetarget {
+  margin: 10px 0;
+}
+#linkFindTurns {
+  width: 100%;
+  color: #006d68;
+}
+#linkTurns {
+  background: white;
+  border-radius: 6px;
+  padding: 8px;
+  margin-top: 6px;
+}
+#linkTurnReport {
+  white-space: pre-line;
+  font-size: 12px;
+  line-height: 1.6;
+}
+#linkTurnButtons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+#linkTurnButtons button {
+  padding: 8px 2px;
+  font-size: 12px;
+  color: #006d68;
+}
