@@ -991,3 +991,11 @@ Open [the connector demo](/?demo=connector) and select **±0.4°**. Click **Find
 Choose **Preview 4 5/16″**. The face gap is 2 13/16″ because both sockets take ¾″ each. Pin the first elbow, compare connector cuts again, and try the 4¼″ mark. The first elbow stays put. Pin through the connector to hold the cut too.
 
 The lab checks marks in batches of 12 starting near the aligned length. Expand **Other marks** to see which were excluded, unresolved or untried. With a wider end tolerance, use **Check … more marks** to continue the same calculation. An empty list of fits on the tape leaves continuous cuts a separate question.
+
+## Check the trap setting as well
+
+Run `npm run reach -- examples/assembly-check.json`. This checks the accepted assembly against its remembered target. The trap rotates as a single body about its vertical inlet. The level trap link is unchanged. Minimum grade applies only to the connector and exit axis. The trap drawing does not establish a swivel inside the assembly.
+
+At the 4¼″ cut the two roll errors (±0.4° and ±0.5°) and saw error (±1/32″) fit within a 1/16″ point allowance with the trap held. Add ±0.05° at the trap and the short cut at −0.05°, 23.056°, −75.5° misses by 0.07255″. Set `trapError` to 0.005° to try a tighter placement. A measured connector uses `mode: "existing"` and has no new saw error. A pin or installation removes uncertainty at that joint and upstream.
+
+For each pair of actual elbow rolls, the point and axis rotate on horizontal circles. Check the ends of the trap arc and the headings directly opposite each target projection if inside. Point and direction need not peak at the same heading. The two-roll interpolation bound holds at every heading because rotation preserves norms. Saw variation is linear in the endpoint coordinates, so its extremes suffice. A failed sample records an actual pose. Unresolved bounds leave the result open.

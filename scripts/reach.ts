@@ -1,3 +1,4 @@
+import { assemblyCheck } from "../src/reach/assembly-check";
 import { markSearch } from "../src/reach/mark-search";
 import { firstMap } from "../src/reach/first-map";
 import { commonPair } from "../src/reach/common-pair";
@@ -249,6 +250,24 @@ function run(path: string) {
         cmd.limits,
         cmd.budget,
         cmd.resolution,
+      );
+    }
+    if (cmd.type === "assemblyCheck") {
+      if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+        throw Error("Check the current assembly last.");
+      const {
+        limits,
+        minimum = 0.25,
+        error,
+        firstError = 0,
+        saw,
+        maxCut,
+      } = cmd;
+      return assemblyCheck(
+        state,
+        { limits, minimum, error, firstError, saw, maxCut },
+        cmd.mode,
+        cmd.trapError,
       );
     }
     if (cmd.type === "markSearch") {

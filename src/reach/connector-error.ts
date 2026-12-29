@@ -10,7 +10,8 @@ export function connectorError(
   source: Session,
   pose: Pose,
   mode: Mode,
-  r: LabRequest & { firstError?: number },
+  r: LabRequest,
+  trapError = 0,
 ) {
   const first = r.firstError ?? 0;
   const saw = mode === "new" ? r.saw : 0;
@@ -33,6 +34,7 @@ export function connectorError(
       first,
       r.error,
       r.limits,
+      trapError,
     );
     const { connector, exit, end } = result;
     if (!connector.meets || !exit.meets) {

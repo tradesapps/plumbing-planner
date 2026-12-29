@@ -78,6 +78,7 @@ export function fallError(
   first: number,
   second: number,
   limits?: Limits,
+  trapError = 0,
 ) {
   if (
     !Number.isFinite(minimum) ||
@@ -92,7 +93,16 @@ export function fallError(
   const peaks = worst(s.pose, first, second);
   const nominal = worst(s.pose, 0, 0);
   const end = limits
-    ? setting(s, recall(s), limits.position, limits.direction, first, second)
+    ? setting(
+        s,
+        recall(s),
+        limits.position,
+        limits.direction,
+        first,
+        second,
+        512,
+        trapError,
+      )
     : undefined;
   return {
     minimum,

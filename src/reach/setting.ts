@@ -1,9 +1,16 @@
+import { driftExtremes } from "./trap-drift";
 import { fixedBy, leg, RAD, wrap, type Target } from "./model";
 import type { Session } from "./session";
 import { residual } from "./aim";
 
 type Box = { x: number; y: number; h: number; k: number; share: number };
-type Miss = { roll: number; turn: number; distance: number; degrees: number };
+type Miss = {
+  trap?: number;
+  roll: number;
+  turn: number;
+  distance: number;
+  degrees: number;
+};
 export function setting(
   s: Session,
   t: Target,
@@ -12,12 +19,13 @@ export function setting(
   first = 0.1,
   second = 0.1,
   budget = 512,
+  trapError = 0,
 ) {
   if (
-    ![position, direction, first, second].every(
+    ![position, direction, first, second, trapError].every(
       (n) => Number.isFinite(n) && n >= 0,
     ) ||
-    Math.max(direction, first, second) > 180 ||
+    Math.max(direction, first, second, trapError) > 180 ||
     !Number.isInteger(budget) ||
     budget < 0 ||
     budget > 8192
@@ -35,6 +43,9 @@ export function setting(
     suffix = f + (p.tail ?? 0);
   const firstHeld = fixedBy(s.locks, "first"),
     secondHeld = fixedBy(s.locks, "last");
+  if (trapError && p.trap === null)
+    throw Error("Add a trap to check its heading.");
+  if (fixedBy(s.locks, "trap")) trapError = 0;
   if (firstHeld) first = 0;
   if (secondHeld) second = 0;
   const u = Math.sin(2 * a),
@@ -69,13 +80,26 @@ export function setting(
       [-h, k],
       [h, -k],
     ]) {
-      const m = check(x + dx, y + dy);
-      if (fail(m)) {
-        failure = m;
-        break;
+      const nominal = check(x + dx, y + dy);
+      // At fixed yaw the roll interpolation bound below is unchanged.
+      // Bound every yaw by using the two actual yaw maxima at each
+      // corner. Keep failures tied to a single real pose.
+      const extrema = trapError
+        ? driftExtremes(
+            { ...p, roll: nominal.roll, turn: nominal.turn },
+            t,
+            trapError,
+          )
+        : undefined;
+      for (const m of extrema ? [extrema.point, extrema.axis] : [nominal]) {
+        if (fail(m)) {
+          failure = m;
+          break;
+        }
+        d = Math.max(d, m.distance);
+        c = Math.max(c, 2 * Math.sin((m.degrees * RAD) / 2));
       }
-      d = Math.max(d, m.distance);
-      c = Math.max(c, 2 * Math.sin((m.degrees * RAD) / 2));
+      if (failure) break;
     }
     if (failure) break;
     // Each coordinate vector traces a circle in either variable. In radians
