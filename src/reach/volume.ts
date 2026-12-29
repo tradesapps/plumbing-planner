@@ -1,5 +1,20 @@
-import { build, DEPTH, fixedBy, leg, RAD, type Part } from "./model";
-import { fresh, read, apply } from "./session";
+import {
+  openLabCopy,
+  fixedSummary,
+  exportPlacement,
+  partLabel,
+} from "./outlet-handoff";
+import {
+  build,
+  DEPTH,
+  fixedBy,
+  leg,
+  RAD,
+  parts,
+  LINK,
+  type Part,
+} from "./model";
+import { fresh, read, apply, KEY } from "./session";
 import { envelope, heldBearings, remainingCircle } from "./envelope";
 import { cutPanel } from "./outlet-cut-panel";
 import { useOutletCut } from "./outlet-cuts";
@@ -20,7 +35,7 @@ function initial(angle: 45 | 22.5 = 45) {
     angle === 45
       ? [16.5, 2, -4.5]
       : build({ ...s.pose, roll: 24, turn: 110, trap: 9 }).point.toArray();
-  return { s, xyz };
+  return { s, xyz, copied: false };
 }
 function restore() {
   try {
@@ -32,12 +47,16 @@ function restore() {
       data.xyz.length === 3 &&
       data.xyz.every(Number.isFinite)
     ) {
-      return { s: read(JSON.stringify(data.s)), xyz: data.xyz as number[] };
+      return {
+        s: read(JSON.stringify(data.s)),
+        xyz: data.xyz as number[],
+        copied: data.copied === true,
+      };
     }
   } catch {}
   return initial();
 }
-let { s, xyz } = restore();
+let { s, xyz, copied } = restore();
 let rank = 0;
 const el = (id: string) => document.getElementById(id)!;
 const field = (id: string) => el(id) as HTMLInputElement;
@@ -76,6 +95,12 @@ el("app").innerHTML = `<header>
  <div id="feedback" role="status"></div>
  <div id="locks"></div>
 </div>
+<div class="block">
+ <div class="row"><h2>Accepted assembly</h2><span id="origin"></span></div>
+ <p id="savedParts"></p>
+ <div id="exchange"><button id="exportFit">Export accepted</button><button id="importLab">Copy saved lab job</button></div>
+ <small id="exchangeNote" role="status">Use Open in the lab to load the exported file. The saved job stays unchanged.</small>
+</div>
 <div class="block"><strong>Displayed dimensions</strong>
 <p id="parts"></p>
 <small>Point only · direction can change. Nominal geometry. Check fall, clearance and local rules separately. This demo saves in this tab.</small></div>
@@ -91,7 +116,7 @@ function warn(message: string) {
 }
 function save() {
   try {
-    sessionStorage.setItem(key, JSON.stringify({ s, xyz }));
+    sessionStorage.setItem(key, JSON.stringify({ s, xyz, copied }));
   } catch {
     warn("Session storage unavailable. Keep this tab open.");
   }
@@ -126,6 +151,7 @@ function update(setFields = true) {
   const section = sectionView(p, valid ? xyz : build(p).point.toArray());
   const held = !!fixedBy(s.locks, "trap"),
     first = !!fixedBy(s.locks, "first");
+  const fullyHeld = !!fixedBy(s.locks, "last");
   const circle =
     first && !fixedBy(s.locks, "last") ? remainingCircle(trial) : null;
   const dial = circle ? turnDial(pose.turn, circle.radius, p.turn) : null;
@@ -146,6 +172,8 @@ function update(setFields = true) {
       el("branches").append(btn);
     }
   }
+  el("section").hidden = fullyHeld;
+  el("reachWire").parentElement!.hidden = fullyHeld;
   el("section").innerHTML = dial?.svg ?? section.svg;
   const chart = el("section").querySelector("svg")!;
   chart.onclick = (e) => {
@@ -195,21 +223,29 @@ function update(setFields = true) {
     : held
       ? "Pick a radius and height in teal. Choose a bearing on either side of the pinned trap."
       : "Pick a point in the teal section, then turn the bearing. Coordinates in inches.";
+  if (fullyHeld) {
+    el("radius").textContent =
+      "Outlet fixed at " + triple(build(s.pose).point.toArray()) + "″";
+    el("hint").textContent =
+      "All joints held. Use the accepted end to return to the fixed point.";
+  }
   el("count").textContent =
     rows.length + " path" + (rows.length === 1 ? "" : "s") + " to this point";
   el("paths").replaceChildren();
   if (!rows.length)
     el("paths").textContent = !valid
       ? "Enter three finite coordinates."
-      : !cutValid
-        ? "Enter a valid connector length."
-        : data.status === "outside"
-          ? circle
-            ? "Outside the outlet circle. Pick a roll on the dial."
-            : "Outside the free envelope. Pick inside the teal section."
-          : data.status === "held"
-            ? "Pinned parts prevent this fit. Try the accepted end."
-            : "No verified placement at this precision.";
+      : fullyHeld
+        ? "This assembly has a fixed end."
+        : !cutValid
+          ? "Enter a valid connector length."
+          : data.status === "outside"
+            ? circle
+              ? "Outside the outlet circle. Pick a roll on the dial."
+              : "Outside the free envelope. Pick inside the teal section."
+            : data.status === "held"
+              ? "Pinned parts prevent this fit. Try the accepted end."
+              : "No verified placement at this precision.";
   for (const [i, row] of rows.entries()) {
     const b = document.createElement("button");
     b.setAttribute("aria-pressed", String(i === rank));
@@ -242,15 +278,25 @@ function update(setFields = true) {
     : "No preview";
   field("ghost").disabled = !selected;
   el("parts").textContent =
-    "Inlet link 2.5″ · connector " +
+    "Inlet link " +
+    fmt((p.lead ?? LINK) + 2 * DEPTH) +
+    "″ · connector " +
     fmt(pose.gap + 2 * DEPTH) +
     "″ · exposed " +
     fmt(pose.gap) +
     "″. Face to center " +
     leg(p.angle) +
-    "″.";
+    "″." +
+    (p.tail === null ? "" : " Outlet pipe cut " + fmt(p.tail + DEPTH) + "″.");
+  el("savedParts").textContent =
+    "Connector " +
+    fmt(s.pose.gap + 2 * DEPTH) +
+    "″ · " +
+    (fixedSummary(s) || "All parts loose");
+  el("origin").textContent = copied ? "Lab copy" : "Demo";
+  el("restart").textContent = copied ? "Exit copy" : "Reset demo";
   for (const id of ["pair45", "pair22"]) {
-    button(id).disabled = held;
+    button(id).disabled = held || copied;
     button(id).setAttribute(
       "aria-pressed",
       String(p.angle === (id === "pair45" ? 45 : 22.5)),
@@ -259,21 +305,13 @@ function update(setFields = true) {
   button("pinTrap").disabled = !selected || held;
   button("pinFirst").disabled = !selected || !!fixedBy(s.locks, "first");
   button("pinPipe").disabled = !selected || !!fixedBy(s.locks, "pipe");
-  button("apply").disabled = !selected;
+  button("apply").disabled = !selected || fullyHeld;
   el("locks").replaceChildren();
-  for (const part of ["trap", "first", "pipe"] as const)
+  for (const [index, part] of parts.entries())
     if (s.locks[part] === "pin") {
       const b = document.createElement("button");
-      b.textContent =
-        "Release " +
-        (part === "trap"
-          ? "trap"
-          : part === "pipe"
-            ? "connector"
-            : "first elbow");
-      b.disabled =
-        (fixedBy(s.locks, "pipe") !== undefined && part !== "pipe") ||
-        (part === "trap" && s.locks.first === "pin");
+      b.textContent = "Release " + partLabel[part];
+      b.disabled = parts.slice(index + 1).some((k) => s.locks[k] !== "free");
       b.onclick = () => {
         pending = null;
         s = apply(s, { type: "lock", part, state: "free" });
@@ -293,7 +331,8 @@ function update(setFields = true) {
   [pose.trap!, pose.roll, pose.turn, pose.gap + 2 * DEPTH].forEach(
     (v, i) => (el("vm" + i).textContent = fmt(v) + (i === 3 ? "″" : "°")),
   );
-  const guide = field("reachWire").checked ? outletGuide(trial) : undefined;
+  const guide =
+    !fullyHeld && field("reachWire").checked ? outletGuide(trial) : undefined;
   el("wireCaption").textContent = guide
     ? guide.caption + " · illustrative lines"
     : "";
@@ -363,7 +402,15 @@ el("accepted").onclick = () => {
 el("reachWire").onchange = () => update(false);
 el("ghost").onchange = () => update();
 function reset(angle: 45 | 22.5) {
+  if (
+    copied &&
+    !confirm(
+      "Leave this separate copy and return to the demo? Export it first to keep your changes. The lab stays unchanged.",
+    )
+  )
+    return;
   pending = null;
+  copied = false;
   ({ s, xyz } = initial(angle));
   rank = 0;
   warn("");
@@ -376,11 +423,44 @@ el("pair45").onclick = () => reset(45);
 el("pair22").onclick = () => reset(22.5);
 for (const id of ["iso", "top", "front"])
   el(id).onclick = () => view.preset(id);
-const savedRank = envelope(s, xyz).options.findIndex(
-  (x) =>
-    Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
-    Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&
-    Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
-);
-rank = Math.max(0, savedRank);
+el("exportFit").onclick = () => {
+  exportPlacement(s);
+  el("exchangeNote").textContent =
+    "Exported the accepted assembly. Use Open in the lab to load it.";
+};
+el("importLab").onclick = () => {
+  const note = el("exchangeNote");
+  try {
+    const next = openLabCopy(s, localStorage.getItem(KEY));
+    if (
+      !confirm(
+        "Replace this explorer session with a separate copy of the saved lab job?",
+      )
+    )
+      return;
+    ({ s, xyz } = next);
+    pending = null;
+    copied = true;
+    rank = acceptedRank();
+    save();
+    warn("");
+    update();
+    view.preset();
+    note.textContent =
+      "Working on a copy. Installed records can only be corrected in the lab.";
+  } catch (error) {
+    note.textContent =
+      error instanceof Error ? error.message : "Cannot read the saved lab job.";
+  }
+};
+function acceptedRank() {
+  const savedRank = envelope(s, xyz).options.findIndex(
+    (x) =>
+      Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
+      Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&
+      Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
+  );
+  return Math.max(0, savedRank);
+}
+rank = acceptedRank();
 update();

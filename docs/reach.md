@@ -1065,3 +1065,9 @@ Open [Outlet explorer](/?demo=volume), reset, then change X to **17**. The saved
 Choose path 2 and **Pin connector**. This holds the trap, inlet, first elbow and connector. Only the last elbow can turn. A pin is removable. If several pins are present, release the downstream one first. **Use saved** restores the saved length at the current target. **Use accepted end** restores the saved length and point.
 
 ![Testing a 4 5/16 inch connector at the same outlet](reach/outlet-cuts.png)
+
+### Keep a placement or bring in a saved job
+
+Choose **Apply** or pin a path first. Under **Accepted assembly**, use **Export accepted** to download `reach-outlet.json`. This exports the last accepted pose, cuts, held parts and any remembered end. A trial, typed miss or unaccepted path stays in the explorer. In the regular lab use **Open** to load the file, check the assembly and **Save** to replace your local copy. The lab checks existing pins and installed records before loading a different assembly.
+
+For the return trip, save a rigid trap job in the lab. Choose **Copy saved lab job** in the explorer. Conflicting locks block replacement. This works on a separate copy in the current tab. A pinned or installed connector keeps its exact cut and all upstream parts. An installed second elbow fixes the outlet too. Make corrections to installed records in the lab. Export changes you want to keep before **Exit copy**. Neither copying nor leaving writes to the lab's saved job.
