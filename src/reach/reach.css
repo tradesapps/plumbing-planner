@@ -2033,3 +2033,7 @@ select {
   background: var(--a);
   color: white;
 }
+#inspectPipes{font-size:12px;flex-wrap:wrap;justify-content:start;gap:5px}
+#inspectPipes button[aria-pressed=true]{background:var(--a);color:white}
+#cutReadout{background:#fff;padding:9px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+#cutEnds{white-space:pre-line;font-size:12px;color:#405968;font-variant-numeric:tabular-nums}

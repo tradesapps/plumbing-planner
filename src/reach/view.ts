@@ -1,4 +1,4 @@
-import type { PipeDatums } from "./pipe-datums";
+import { cutFrame, type PipeDatums } from "./pipe-datums";
 import type { OutletGuide } from "./outlet-guide";
 import type { clocking } from "./clocking";
 import * as T from "three";
@@ -333,6 +333,31 @@ export class View {
     });
     this.camera.updateProjectionMatrix();
     this.render();
+  }
+  focusCut(measure: PipeDatums) {
+    const { center, sight, span } = cutFrame(measure);
+    this.autofit = false;
+    this.span = span;
+    this.camera.position.copy(center).addScaledVector(sight, 80);
+    this.camera.zoom = 1;
+    this.controls.target.copy(center);
+    this.controls.update();
+    this.resize();
+  }
+  showCut(data: Session, measure: PipeDatums) {
+    this.show(
+      data,
+      undefined,
+      undefined,
+      false,
+      "auto",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      measure,
+    );
   }
   preset(mode = "iso") {
     if (!this.data) return;

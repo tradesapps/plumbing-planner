@@ -48,3 +48,13 @@ export function pipeDatums(p: Pose, locks: Locks, part: Straight) {
   };
 }
 export type PipeDatums = ReturnType<typeof pipeDatums>;
+
+// Look horizontally across the pipe. The up vector remains Z, including
+// at the vertical singularity where any horizontal direction is valid.
+export function cutFrame(d: PipeDatums) {
+  const center = d.cutStart.clone().lerp(d.cutEnd, 0.5);
+  const sight = d.axis.clone().set(d.axis.y, -d.axis.x, 0);
+  if (!sight.lengthSq()) sight.set(1, 0, 0);
+  sight.normalize();
+  return { center, sight, span: Math.hypot(d.length, 2.375) * 1.45 };
+}

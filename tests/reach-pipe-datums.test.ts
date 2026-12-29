@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { pipeDatums } from "../src/reach/pipe-datums";
+import { pipeDatums, cutFrame } from "../src/reach/pipe-datums";
 import { fresh } from "../src/reach/session";
 import { replay } from "./reach/reference";
 import { Vector3 } from "three";
@@ -70,4 +70,23 @@ it("shows effective installation through a later part and rejects absent pipes",
   expect(pipeDatums({ ...pose, trap: 0 }, locks, "lead").heldBy).toBe("pipe");
   for (const part of ["lead", "tail"] as const)
     expect(() => pipeDatums(pose, locks, part)).toThrow(/no such/);
+});
+it("looks squarely across each cut even on a vertical run", () => {
+  for (const trap of [0, 41, null])
+    for (const turn of [0, 90, 179.5]) {
+      const pose = { ...fresh().pose, trap, lead: 1, tail: 36, turn };
+      for (const part of ["lead", "tail", "pipe"] as const) {
+        const d = pipeDatums(pose, locks, part);
+        const { sight, center, span } = cutFrame(d);
+        expect(sight.dot(d.axis)).toBeCloseTo(0, 12);
+        expect(sight.length()).toBeCloseTo(1, 12);
+        expect(center.distanceTo(d.cutEnd)).toBeCloseTo(d.length / 2, 11);
+        expect(span).toBeGreaterThan(Math.hypot(d.length, 2.375));
+        const projected = d.cutEnd
+          .clone()
+          .sub(d.cutStart)
+          .projectOnPlane(sight);
+        expect(projected.length()).toBeCloseTo(d.length, 11);
+      }
+    }
 });

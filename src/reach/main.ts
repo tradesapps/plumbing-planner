@@ -1,3 +1,4 @@
+import { pipeDatums, type Straight } from "./pipe-datums";
 import { exampleDialog } from "./examples";
 import {
   connectorDemo,
@@ -153,7 +154,10 @@ $("app").innerHTML = `
   }
   <div id="partInspector" class="block" hidden>
     <div class="row"><strong id="partName">Pick a part</strong><button id="endPick" class="plain">Done</button></div>
+    <div id="inspectPipes" class="row"><span>See inside</span><button id="inspect-lead">Inlet</button><button id="inspect-pipe">Connector</button><button id="inspect-tail">Outlet</button></div>
     <div id="partInfo" role="status"></div>
+    <div id="cutReadout" hidden><div id="cutEnds"></div>
+    <div class="row"><button id="cutFit">Side view</button><button id="cutExit">Whole assembly</button></div></div>
     <div class="row"><small id="partStatus"></small><button id="pinPicked" hidden>Pin</button></div>
   </div>
   ${clockPanel}
@@ -404,8 +408,11 @@ const fallTrial = connectFall(
     }
   },
 );
+let closeUp: Straight | undefined;
+let focused: Straight | undefined;
 let picked: Part | undefined;
 const view = new View($("viewport"), setTarget, (part) => {
+  closeUp = undefined;
   picked = part;
   if (part === "first" || part === "last") {
     guidePart = part;
@@ -415,11 +422,27 @@ const view = new View($("viewport"), setTarget, (part) => {
   $("partInspector").closest("aside")!.scrollTop = 0;
 });
 function picking(value: boolean) {
+  closeUp = undefined;
   view.picking = value;
   picked = undefined;
   paint();
   if (value) $("partInspector").closest("aside")!.scrollTop = 0;
 }
+for (const part of ["lead", "pipe", "tail"] as const)
+  on("inspect-" + part, () => {
+    if (!view.picking) return;
+    picked = closeUp = part;
+    focused = undefined;
+    paint();
+  });
+on("cutExit", () => {
+  closeUp = undefined;
+  paint();
+});
+on("cutFit", () => {
+  focused = undefined;
+  paint();
+});
 on("pickMode", () => picking(!view.picking));
 on("endPick", () => picking(false));
 on("pinPicked", () => {
@@ -442,6 +465,11 @@ function describePicked(p: Pose) {
   if (!view.picking) return;
   const pose = { ...session, pose: p };
   const plan = cutPlan(pose);
+  for (const k of ["lead", "pipe", "tail"] as const) {
+    const select = button("inspect-" + k);
+    select.hidden = !plan.rows.some((row) => row.part === k);
+    select.setAttribute("aria-pressed", String(k === closeUp && k === picked));
+  }
   const part = picked;
   const item = plan.rows.find((r) => r.part === part);
   const action = button("pinPicked");
@@ -1024,6 +1052,31 @@ function paint() {
             : "Accepted",
       )
     : undefined;
+  if (!view.picking || !picked || picked !== closeUp) closeUp = undefined;
+  $("cutReadout").hidden = !closeUp;
+  if (closeUp) {
+    const measure = pipeDatums(p, l, closeUp);
+    const xyz = (v: typeof m.point) =>
+      v
+        .toArray()
+        .map((n) => asText(n))
+        .join(", ");
+    $("cutEnds").textContent =
+      "Amber · inside hub. Teal · exposed.\nCut ends (in)\n" +
+      xyz(measure.cutStart) +
+      "\n" +
+      xyz(measure.cutEnd);
+    view.showCut({ ...session, pose: p }, measure);
+    if (focused !== closeUp) view.focusCut(measure);
+    focused = closeUp;
+    $("mapInfo").textContent =
+      (preview ? "Preview" : "Accepted") +
+      " · " +
+      fmt(measure.length) +
+      "″ cut";
+    $("ghostLabel").hidden = sweep.hidden = input("map").disabled = true;
+    return;
+  }
   const caption = view.show(
     { ...session, pose: p },
     wrapChoice?.target ??
@@ -1051,6 +1104,10 @@ function paint() {
     guide,
     !!shortTrial,
   );
+  if (focused) {
+    view.preset("keep");
+    focused = undefined;
+  }
   $("ghostLabel").hidden =
     !!shortTrial || aiming || turns || (comparing ? !preview : !previous);
   input("map").disabled = aiming || !!comparing || !!shortTrial;

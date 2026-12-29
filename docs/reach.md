@@ -1451,3 +1451,11 @@ Use **Inspect cuts** over the 3D assembly at `/?demo=pin`. Select **Connector**,
 Expand **Dimensions and limits** for cut endpoint coordinates in inches in the assembly frame. Measurements assume full socket engagement using the nominal catalog dimensions above. The ghosted exteriors are schematic. The inspection changes neither the part nor its pin.
 
 ![Stop-to-stop connector inside the two sockets](reach/pin-insertion.png)
+
+## See inside a pipe in the main lab
+
+Choose **Pick part** and select **Connector** on the **See inside** row. Set the gap to zero before inspecting to see both insertions meet. The cut is still 1½″. The initial side view looks perpendicular to the pipe and centers the cut. Drag to orbit, use **Side view** to square it up again, or **Whole assembly** to return to ordinary part selection. **Done** ends selection.
+
+**Try rolled** also provides open inlet and outlet pieces. Inspect a preview to see its cut endpoints before deciding whether to apply and pin it. Selection does not save, place or change a lock. Blue and purple comparison traces are suppressed during the close-up. Dimensions use full insertion with schematic exteriors.
+
+![A buried cut with no exposed length](reach/zero-inside.png)
