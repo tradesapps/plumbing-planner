@@ -169,21 +169,17 @@ export function timber(
   mesh.add(line);
   if (isDeck)
     for (const offset of [-0.22, -0.06, 0.1, 0.26]) {
-      const ply = new T.Mesh(
-        new T.BoxGeometry(dim.x + 0.005, 0.04, dim.z + 0.005),
-        new T.MeshBasicMaterial({ color: 0x855a37 }),
-      );
+      const ply = new T.BoxGeometry(dim.x + 0.005, 0.04, dim.z + 0.005);
       // Only the edges, never span the bore with a sheet.
       const edge = new T.LineSegments(
-        new T.EdgesGeometry(ply.geometry),
+        new T.EdgesGeometry(ply),
         new T.LineBasicMaterial({
           color: 0x704024,
           transparent: true,
           opacity: 0.66,
         }),
       );
-      ply.geometry.dispose();
-      ply.material.dispose();
+      ply.dispose();
       edge.position.y = offset;
       mesh.add(edge);
     }

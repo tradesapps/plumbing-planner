@@ -69,3 +69,35 @@ export function tracer(m: Result) {
     },
   };
 }
+
+// Only the drain center path is compared. The original is a visual guide
+// and cannot participate in ray picking, locks or clearance checks.
+export function originalGuide(base: Result) {
+  const line = new T.Line(
+    new T.BufferGeometry().setFromPoints(flowPath(base).getPoints(28)),
+    new T.LineDashedMaterial({
+      color: 0xffb54a,
+      dashSize: 0.62,
+      gapSize: 0.4,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  line.computeLineDistances();
+  line.renderOrder = 12;
+  const group = new T.Group();
+  const corridor = new T.Mesh(
+    new T.TubeGeometry(flowPath(base), 180, 0.16, 12, false),
+    new T.MeshBasicMaterial({
+      color: 0xffab3c,
+      opacity: 0.42,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  corridor.renderOrder = 11;
+  group.add(line, corridor);
+  return group;
+}

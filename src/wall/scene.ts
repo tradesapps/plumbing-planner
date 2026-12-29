@@ -1,4 +1,4 @@
-import { tracer } from "./flow";
+import { tracer, originalGuide } from "./flow";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -41,6 +41,8 @@ export function viewport(
   );
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  // The directional light and timber stay still during orbit and flow.
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   el.prepend(canvas);
   const ctl = new OrbitControls(camera, canvas);
@@ -89,6 +91,7 @@ export function viewport(
     spanY = 1,
     spanX = 1;
   function framing() {
+    renderer.shadowMap.needsUpdate = true;
     dispose(wood);
     dispose(rings);
     wood = new T.Group();
@@ -127,6 +130,18 @@ export function viewport(
   let tags: Tag[] = [];
   let flow: ReturnType<typeof tracer> | null = null,
     request = 0;
+  let guide: T.Group | undefined;
+  function compare(base: Result | null) {
+    if (!base && guide) {
+      dispose(guide);
+      guide = undefined;
+    }
+    if (base && !guide) {
+      guide = originalGuide(base);
+      scene.add(guide);
+    }
+    render();
+  }
   function trace(on: boolean) {
     if (flow) dispose(flow.group);
     cancelAnimationFrame(request);
@@ -140,7 +155,7 @@ export function viewport(
     const step = (time: number) => {
       if (!flow) return;
       flow.step(time);
-      renderer.render(scene, camera);
+      if (!pending) renderer.render(scene, camera);
       if (!reduced) request = requestAnimationFrame(step);
     };
     step(performance.now());
@@ -215,13 +230,19 @@ export function viewport(
       name("lead", new V(13, -5.27, 30), "3″ main", 25, 35);
     }
   }
+  let pending = false;
   function render() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(draw);
+  }
+  function draw() {
+    pending = false;
     if (!w || !h) return;
     renderer.render(scene, camera);
     labels.hidden = !showLabels;
     if (!showLabels) return;
-    const used: DOMRect[] = [];
-    for (const { p, el, dx, dy } of tags) {
+    const anchors = tags.map(({ p, el, dx, dy }) => {
       const ndc = p.clone().project(camera);
       const x = (w * (ndc.x + 1)) / 2,
         y = (h * (1 - ndc.y)) / 2;
@@ -241,8 +262,12 @@ export function viewport(
         "px) translate(" +
         (sx > 0 ? "0" : "-100%") +
         ",-50%)";
-      const rect = span.getBoundingClientRect(),
-        outer = labels.getBoundingClientRect();
+      return { x, y, span, el };
+    });
+    const used: DOMRect[] = [],
+      outer = labels.getBoundingClientRect();
+    for (const { span, x, y, el } of anchors) {
+      const rect = span.getBoundingClientRect();
       const visible =
         x >= 0 &&
         x < w &&
@@ -296,7 +321,7 @@ export function viewport(
         move(new V(17, 14, 14), new V(0.15, 0.1, 1), 40, 44);
         break;
       case "below":
-        move(new V(25, -5, 22), new V(-0.17, -1.75, 1), 66, 36);
+        move(new V(25, -5, 22), new V(0.23, -0.88, 1), 64, 37);
         break;
       case "plate":
         move(new V(c.S.x, -1, 14), new V(1, 0.29, 0.56), 21, 18);
@@ -356,8 +381,10 @@ export function viewport(
       ),
       camera,
     );
-    return ray.intersectObjects([pipes, wood], true)[0]?.object.userData
-      .part as Part | undefined;
+    return ray
+      .intersectObjects([pipes, wood], true)
+      .find((hit) => hit.object instanceof T.Mesh)?.object.userData.part as
+      Part | undefined;
   }
   let start = [0, 0];
   canvas.onpointerdown = (e) => {
@@ -377,6 +404,7 @@ export function viewport(
     load,
     emphasize,
     trace,
+    compare,
     showWood: (v: Layer) => {
       layer = v;
       framing();

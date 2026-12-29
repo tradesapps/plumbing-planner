@@ -1,3 +1,4 @@
+import { snapshot, reopen } from "./plan";
 import { section } from "./section";
 import { viewport, views, type View, type Layer } from "./scene";
 import {
@@ -40,8 +41,10 @@ $("app").innerHTML = `
 <header>
  <div class="brand"><span>${svg("logo")}</span>Reach</div>
  <div class="crumb">Wall to main</div>
- <div class="tools"><button id="reset">${svg("reset")}Reset</button><button id="save" aria-label="Export route as JSON">${svg("export")}<span>Export</span></button></div>
-</header>
+ <div class="tools"><button id="reset" aria-label="Reset">${svg("reset")}<span>Reset</span></button>
+ <input type="file" id="file" accept=".json,application/json" hidden/>
+ <button id="open" aria-label="Open wall plan" title="Open wall plan">${svg("open")}<span>Open</span></button><button id="save" title="Export route as JSON" aria-label="Export route as JSON">${svg("export")}<span>Export</span></button></div>
+</header><p id="notice" role="alert" hidden></p>
 <main>
  <section class="stage" aria-label="3D viewer">
   <div id="world"></div>
@@ -68,7 +71,9 @@ $("app").innerHTML = `
  </aside>
 </main>`;
 
-let current = evaluate(initial);
+const original = evaluate(initial);
+let current = original;
+let overlay = false;
 let holds: Hold[] = [];
 let tab = "route",
   active: Part | null = null,
@@ -207,13 +212,27 @@ const stationChange = (t: Trial): Choice => ({
   station: t === "layout" ? current.choice.station : 24,
 });
 const locked = (c: Choice) =>
-  evaluate(c, holds).conflicts.length > 0
+  holds.length && evaluate(c, holds).conflicts.length > 0
     ? 'disabled title="Release the pin to move this pipe"'
     : "";
+function comparison() {
+  const diff = current.centers.J.x - original.centers.J.x;
+  const dw = current.pipe.wall.cut - original.pipe.wall.cut;
+  const same =
+    current.choice.station === 24 && current.choice.grade === initial.grade;
+  return `<button class="compare" id="compare" ${selected(overlay)}>${svg("eye")}${overlay ? "Hide" : "Show"} original drain path</button>
+ ${
+   !overlay
+     ? ""
+     : same
+       ? "<p>Same path. Only the two drop bores change.</p>"
+       : `<p>Gold shows the original ⅜″/ft path. The wye moves ${inch(Math.abs(diff))} ${diff > 0 ? "right" : "left"} along X. The wall cut is ${inch(Math.abs(dw))} ${dw > 0 ? "longer" : "shorter"}.</p>`
+ }`;
+}
 function route() {
   const c = current.choice,
     layout = c.trial === "layout";
-  const rows = options(c.trial, holds).filter((v) => v.ok);
+  const rows = layout ? options(c.trial, holds).filter((v) => v.ok) : [];
   const choices = Object.entries(trialNames)
     .map(
       ([key, name]) =>
@@ -242,7 +261,7 @@ function route() {
  <section class="settings">
  <h2>Fall along wall <small>per foot</small></h2>
  <div class="segments">${gradeOpts}</div>
- ${layout ? `<h2>Drop position <small>from left edge</small></h2><div class="segments">${stationOpts}</div>` : ""}
+ ${layout ? `<h2>Drop position <small>from left edge</small></h2><div class="segments">${stationOpts}</div>${comparison()}` : ""}
  <div class="metric"><span>Branch fall</span><strong>${inch(current.pipe.branch.fall)}/ft</strong>${tag(current.pipe.branch.fall >= 0.25 ? "≥ ¼″" : "< ¼″", current.pipe.branch.fall >= 0.25 ? "good" : "warn")}</div></section>
  ${boreList()}
  <div class="tip">${svg("pin")}<span>${holds.length ? "Pinned pipes stay fixed. Release them to unlock more layouts." : "Select a pipe in 3D or the cut list to pin both ends."}</span></div>`;
@@ -291,15 +310,19 @@ function panel() {
     tab === "route" ? route() : tab === "parts" ? cuts() : proof();
 }
 function change(c: Choice) {
+  $("notice").hidden = true;
   const next = evaluate(c, holds);
   if (next.conflicts.length) return;
   current = next;
   scene.load(current);
+  if (c.trial !== "layout") overlay = false;
+  scene.compare(overlay ? original : null);
   if (camera === "plate") view("plate");
   picked();
   panel();
 }
 function pin(id: Id) {
+  $("notice").hidden = true;
   if (holds.some((p) => p.id === id)) holds = holds.filter((p) => p.id !== id);
   else holds.push(preserve(current.pipe[id]));
   picked();
@@ -310,7 +333,11 @@ $("app").addEventListener("click", (e) => {
   if (!btn) return;
   const d = btn.dataset,
     c = current.choice;
-  if (d.hold) pin(d.hold as Id);
+  if (btn.id === "compare") {
+    overlay = !overlay;
+    scene.compare(overlay ? original : null);
+    panel();
+  } else if (d.hold) pin(d.hold as Id);
   else if (d.pick) {
     pick(d.pick as Part);
     reveal();
@@ -336,7 +363,10 @@ $("app").addEventListener("click", (e) => {
     const at = list.findIndex(
       (o) => o.choice.grade === c.grade && o.choice.station === c.station,
     );
-    if (list.length) change(list[(at + 1) % list.length].choice);
+    if (list.length) {
+      change(list[(at + 1) % list.length].choice);
+      reveal();
+    }
   }
 });
 function toggle(id: string, apply: (flag: boolean) => void) {
@@ -365,16 +395,33 @@ $("reset").onclick = () => {
 };
 $("save").onclick = () =>
   downloadJSON(
-    {
-      schema: "reach-wall-1",
-      units: "in",
-      up: "Y",
-      limits:
-        "Nominal geometry study only. Undetermined molded pitch, body clearance, structural approval and vent use.",
-      holds,
-      layout: current,
-    },
+    snapshot(current, holds),
     "wall-" + current.choice.trial + ".json",
   );
+const file = $("file") as HTMLInputElement;
+$("open").onclick = () => file.click();
+file.onchange = async () => {
+  const blob = file.files?.[0];
+  file.value = "";
+  if (!blob) return;
+  try {
+    if (blob.size > 250000)
+      throw Error("Choose a JSON plan exported from the wall viewer.");
+    const state = reopen(JSON.parse(await blob.text()));
+    overlay = false;
+    holds = state.holds;
+    active = null;
+    tab = "route";
+    change(state.choice);
+    view("overview");
+    document.querySelector("aside")!.scrollTop = 0;
+  } catch (err) {
+    $("notice").textContent =
+      (err instanceof Error && !(err instanceof SyntaxError)
+        ? err.message
+        : "Could not read this wall plan.") + " Current layout kept.";
+    $("notice").hidden = false;
+  }
+};
 change(initial);
 view("overview");

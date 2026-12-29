@@ -824,3 +824,61 @@ footer {
     font-size: 15px;
   }
 }
+#notice {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 70px;
+  color: #752908;
+  background: #fff4e1;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px #1724313a;
+  padding: 10px 16px;
+  z-index: 5;
+}
+@media (max-width: 600px) {
+  .tools button span {
+    display: none;
+  }
+  .tools {
+    gap: 3px;
+  }
+  .tools button {
+    padding: 6px 7px;
+  }
+  #notice {
+    width: 90%;
+    top: 60px;
+  }
+}
+@media (max-width: 350px) {
+  .crumb {
+    padding-left: 6px;
+  }
+  header {
+    gap: 6px;
+    padding: 0 8px;
+  }
+}
+.compare {
+  font-size: 13px;
+  color: var(--green);
+  margin-top: 7px;
+  padding: 3px 4px;
+  min-height: 30px;
+}
+.compare[aria-pressed="true"] {
+  color: #8b5306;
+}
+.compare + p {
+  font-size: 13px;
+  margin-top: 4px;
+}
+@media (max-width: 780px) {
+  .stage:has(#selected:not([hidden])) {
+    height: calc(clamp(360px, 51svh, 540px) + 56px);
+  }
+  .stage:has(#selected:not([hidden])) #world {
+    bottom: 56px;
+  }
+}

@@ -166,3 +166,40 @@ describe("viewer geometry", () => {
       );
   });
 });
+
+import { snapshot, reopen } from "../src/wall/plan";
+describe("wall plan handoff", () => {
+  const m = evaluate({ ...initial, trial: "layout", station: 22 });
+  const save = () =>
+    JSON.parse(
+      JSON.stringify(
+        snapshot(m, [preserve(m.pipe.arm), preserve(m.pipe.vent)]),
+      ),
+    );
+  it("reopens locked geometry while independently recomputing cuts and clearance", () => {
+    const data = save();
+    data.layout.ok = false;
+    data.layout.parts[0].cut = -100;
+    const r = reopen(data);
+    expect(r.choice).toEqual(m.choice);
+    expect(r.holds).toHaveLength(2);
+    expect(options("layout", r.holds).filter((v) => v.ok)).toHaveLength(4);
+    expect(evaluate(r.choice, r.holds).pipe.stub.cut).toEqual(m.pipe.stub.cut);
+  });
+  it("rejects unknown trials, bad data and altered pins", () => {
+    for (const invalid of [
+      null,
+      [],
+      { schema: "reach-wall-1", up: "Y", units: "in" },
+    ])
+      expect(() => reopen(invalid)).toThrow();
+    const file = save();
+    file.holds[1].z.y += 0.00002;
+    expect(() => reopen(file)).toThrow(/pin/);
+    file.holds = [file.holds[0], file.holds[0]];
+    expect(() => reopen(file)).toThrow(/pin/);
+    file.holds = [];
+    file.layout.choice.trial = "original";
+    expect(() => reopen(file)).toThrow(/layout/);
+  });
+});

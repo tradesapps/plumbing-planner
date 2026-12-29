@@ -4,6 +4,7 @@ Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these 
 
 | Start with | Open | What to try |
 | --- | --- | --- |
+| Wall lavatory | `/wall.html` | [Trace the drain, inspect the openings and hold an arm while the wye moves](docs/wall.md). |
 | Floor shower | `/?demo=shower` | [Inspect the original holes, then hold all three fitting angles rigid](docs/shower.md). |
 | Hold a vent stack | `/?demo=shower&vent=return` | [Keep a stack pipe fixed and try two vent paths](docs/shower.md#hold-the-stack-pipe). |
 | Catalog vs Revit | `/?demo=bim` | [Inspect the two ABS elbow layouts and download an inch-scale DXF](docs/reach/bim.md#measure-the-construction). |

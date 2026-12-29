@@ -1,6 +1,7 @@
 const strokes = {
   logo: '<path d="M4 6l8-4 8 4v10l-8 5-8-5zM4 6l8 5 8-5m-8 5v10"/>',
   reset: '<path d="M3 11a9 9 0 1 1 2.4 7M3 4v7h7"/>',
+  open: '<path d="M3 19V5h6l2 3h10v3M3 19l3-8h16l-3 8z"/>',
   export: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
   layers: '<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
   labels: '<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="9" r="1"/>',
