@@ -564,8 +564,7 @@ summary {
 #sideChart .keep {
   fill: #007269;
 }
-#sideChart .fine,
-#sideChart .tape {
+#sideChart .fine {
   fill: #ec9936;
 }
 #sideChart .continuous {
@@ -609,4 +608,21 @@ summary {
   padding: 6px;
   font: inherit;
   margin-left: 4px;
+}
+
+#sideChart .tape {
+  fill: #2c77ca;
+}
+.sideLegend span:nth-child(2):before {
+  background: #2c77ca;
+}
+.sideLegend span:nth-child(3):before {
+  background: #ec9936;
+}
+.sideLegend span:nth-child(4):before {
+  background: #8556b9;
+}
+.sideInputs button {
+  font-size: 12px;
+  padding: 6px 10px;
 }

@@ -86,14 +86,15 @@ const travel = travelPanel(id("travel"), (n) => {
   ticks = n * 32;
   draw();
 });
-const sideControls = sidePanel(id("sidePanel"), (n) => {
+const sideControls = sidePanel(id("sidePanel"), (n, depth) => {
+  ticks = depth;
   side = n;
   draw();
 });
 id("sideMode").onclick = () => {
   fine = false;
   prior = undefined;
-  ticks = 0;
+  if (!validDepth()) ticks = 0;
   side = side ? undefined : [0, 0];
   draw();
 };
@@ -121,6 +122,9 @@ function set(next: number[], mode = false, offset?: Offset) {
   restored = false;
   draw();
 }
+function validDepth() {
+  return Number.isFinite(ticks) && ticks >= -96 && ticks <= 128;
+}
 function draw() {
   const step = steps.length,
     done = step === 2,
@@ -131,8 +135,8 @@ function draw() {
     (x) => Number.isFinite(x) && Math.abs(x) <= 0.1,
   );
   const across =
-    side && validSide
-      ? sideways(done ? replayWalk([choice]).s : s, side)
+    side && validSide && validDepth()
+      ? sideways(done ? replayWalk([choice]).s : s, side, ticks)
       : null;
   const nominal = start || side ? null : shiftOutlet(s, ticks);
   const alt = nominal && !nominal.cmd ? fineOutlet(s, ticks) : null;
@@ -224,14 +228,14 @@ function draw() {
     : done
       ? "The first elbow stayed installed. The connector stayed pinned. Replay both placements or export the final job."
       : side
-        ? "Tap a square or type offsets within ±0.1″. The map looks across the original outlet axis. Unsampled points are checked on entry."
+        ? "Depth moves along the outlet axis. Tap a square or type offsets within ±0.1″ across and up. Each entry is checked."
         : "Try +¼″ or use ± for 1/32″ steps. The connector stays pinned.";
   id("pair").hidden = !start;
   id("sideMode").hidden = step !== 1;
   id("sideMode").textContent = side
     ? "Return to axial moves"
     : "Move sideways instead";
-  sideControls(s, step === 1 ? side : undefined);
+  sideControls(s, step === 1 ? side : undefined, ticks);
   id("move").hidden = step !== 1 || !!side;
   pairs.forEach((_, i) =>
     id("pair" + i).setAttribute("aria-pressed", String(choice === i)),
@@ -258,13 +262,15 @@ function draw() {
     "</strong></span>";
   id("info").className = ok ? "good" : "bad";
   const headline = side
-    ? !validSide
-      ? "Enter both offsets within ±0.1″"
-      : !ok
-        ? "No covered cut · pin kept"
-        : across?.kind === "keep"
-          ? "Keep outlet · roll " + fmt(pose.turn, 4) + "°"
-          : "New cut · roll " + fmt(pose.turn, 4) + "°"
+    ? !validDepth()
+      ? "Use depth from −3″ to +4″"
+      : !validSide
+        ? "Enter both offsets within ±0.1″"
+        : !ok
+          ? "No covered cut · pin kept"
+          : across?.kind === "keep"
+            ? "Keep outlet · roll " + fmt(pose.turn, 4) + "°"
+            : "New cut · roll " + fmt(pose.turn, 4) + "°"
     : ok
       ? fine
         ? "Target kept · finer cut"
@@ -294,7 +300,13 @@ function draw() {
   }
   if (done && side)
     id("intro").textContent +=
-      " Across " + signed(side[0]) + ", up " + signed(side[1]) + ".";
+      " Depth " +
+      signed(ticks / 32) +
+      ", across " +
+      signed(side[0]) +
+      ", up " +
+      signed(side[1]) +
+      ".";
   id("detail").textContent =
     "Last roll " +
     fmt(pose.turn, 4) +
@@ -310,7 +322,7 @@ function draw() {
     goal.map((v) => fmt(v, 4)).join(", ") +
     ").";
   const unchanged =
-    step === 1 && (side ? !side.some((x) => x !== 0) : ticks === 0);
+    step === 1 && (side ? !ticks && !side.some((x) => x !== 0) : ticks === 0);
   button("action").disabled = !ok || unchanged;
   button("action").textContent = start
     ? "Accept & pin connector"
@@ -327,7 +339,7 @@ function draw() {
     if (!ok) return;
     if (done) downloadJSON(replay, "reach-two-steps.json");
     else if (start) set([choice]);
-    else if (side) set([choice, 0], false, side);
+    else if (side) set([choice, ticks], false, side);
     else if (ticks) set([choice, ticks], fine);
   };
   id("back").textContent = done ? "Try another move" : "Discard preview";
@@ -355,6 +367,7 @@ id("back").onclick = () => {
   if (steps.length === 2) set([choice]);
   else if (side) {
     side = [0, 0];
+    ticks = 0;
     draw();
   } else {
     fine = false;

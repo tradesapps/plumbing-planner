@@ -1505,3 +1505,11 @@ In `/?demo=pin`, choose B and **Accept & pin connector**. Choose **Move sideways
 The goal marker is enlarged. Judge small offsets by the map and miss readout. **Discard preview** returns to the original target. Accepting a move saves it in this tab. **Download both steps** records the pin and the selected end placement for CLI replay.
 
 ![Sideways moves under a connector pin](reach/side-map.png)
+
+## Combine depth and sideways movement
+
+In **Pin a pipe** after accepting B, try +¼″ and then **Move sideways instead**. The map opens at that depth. Choose **Offset A** or enter +0.021″ across and −0.011″ up. The center of the plane is now ¼″ along the original unit direction. Blue marks a 1/16″ replacement, green reuses the accepted outlet. At this offset the solver finds a 6 1/16″ outlet and a last roll near 60.484°.
+
+Change depth to zero and the existing 5 13/16″ outlet works again. At +1/32″, a 5 27/32″ piece works. At +4″ every displayed sample misses with the example stock and error limits. The target direction and connector stay fixed. Accepted steps replay the full XYZ target. **Discard preview** clears all three offsets.
+
+![The shifted map and two held parts](reach/side-depth.png)

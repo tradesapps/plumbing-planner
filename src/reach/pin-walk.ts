@@ -47,10 +47,16 @@ export const pinPairs = () => {
     )
     .sort((a, b) => a.miss - b.miss);
 };
-export function shiftOutlet(s: Session, ticks: number) {
+function axialPoint(ticks: number) {
   if (!Number.isFinite(ticks) || ticks < -96 || ticks > 128)
     throw Error("Choose a move between −3 and +4 inches.");
-  const point = target.point.map((v, i) => v + (ticks / 32) * target.axis[i]);
+  const direction = new Vector3(...target.axis).normalize();
+  return new Vector3(...target.point)
+    .addScaledVector(direction, ticks / 32)
+    .toArray();
+}
+export function shiftOutlet(s: Session, ticks: number) {
+  const point = axialPoint(ticks);
   const result = heldMarks(s, point, pinLimits, errors);
   const connector = build(s.pose).cut;
   const best = result.best;
@@ -116,21 +122,21 @@ export function fineOutlet(s: Session, ticks: number) {
     denominator: result.denominator,
   };
 }
-export function sideways(s: Session, offset: Offset) {
+export function sideways(s: Session, offset: Offset, ticks = 0) {
   if (
     !Array.isArray(offset) ||
     offset.length !== 2 ||
     !offset.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.1)
   )
     throw Error("Use offsets within 0.1 inch.");
-  return targetPlane(s, target.point, pinLimits, errors).probe(offset);
+  return targetPlane(s, axialPoint(ticks), pinLimits, errors).probe(offset);
 }
-export function sidewaysMap(s: Session) {
-  return sideMap(s, target.point, pinLimits, errors, 0.005, 20, [0, 0]);
+export function sidewaysMap(s: Session, ticks = 0) {
+  return sideMap(s, axialPoint(ticks), pinLimits, errors, 0.005, 20, [0, 0]);
 }
 export function replayWalk(steps: number[], fine = false, side?: Offset) {
-  if (side !== undefined && (fine || steps.length !== 2 || steps[1] !== 0))
-    throw Error("Select an original-plane move.");
+  if (side !== undefined && (fine || steps.length !== 2))
+    throw Error("Use only the selected plane and two offsets.");
   if (!Array.isArray(steps) || steps.length > 2 || (fine && steps.length !== 2))
     throw Error("Choose a pair, then an outlet.");
   const start = pinStart(),
@@ -144,8 +150,8 @@ export function replayWalk(steps: number[], fine = false, side?: Offset) {
     commands.push(choice.cmd);
     s = placeOutlet(s, choice.cmd);
     if (side !== undefined) {
-      const result = sideways(s, side);
-      if (!result.choice || !side.some(Boolean))
+      const result = sideways(s, side, steps[1]);
+      if (!result.choice || (!steps[1] && !side.some(Boolean)))
         throw Error("Choose a covered move.");
       commands.push(result.choice.cmd);
       s = placeOutlet(s, result.choice.cmd);

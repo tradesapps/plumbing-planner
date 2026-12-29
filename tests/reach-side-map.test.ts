@@ -113,5 +113,42 @@ it("verifies sideways walkthrough saves from the original pin only", () => {
     [0.11, 0.02],
   ] as [number, number][])
     expect(() => replayWalk([1, 0], false, invalid)).toThrow();
-  expect(() => replayWalk([1, 2], false, [0.021, -0.011])).toThrow();
+  expect(() => replayWalk([1, 129], false, [0.021, -0.011])).toThrow();
+});
+import { sidewaysMap, sideways } from "../src/reach/pin-walk";
+it("rebuilds three-dimensional moves against the pinned pose and original direction", () => {
+  const pin = replayWalk([1]).s;
+  const [x, y, z] = r.axis,
+    h = Math.hypot(x, y);
+  const right = [-y / h, x / h, 0],
+    up = [(-z * x) / h, (-z * y) / h, h];
+  for (const [ticks, cut] of [
+    [-96, 2.8125],
+    [0, 5.8125],
+    [1, 5.84375],
+    [8, 6.0625],
+    [32, 6.8125],
+    [93, 8.71875],
+  ]) {
+    const { s: next, replay: out } = replayWalk(
+      [1, ticks],
+      false,
+      [0.021, -0.011],
+    );
+    const cmd = out.commands[1];
+    expect(cmd.axis).toEqual(r.axis);
+    expect(cmd.cut).toEqual(cut);
+    expect(next.locks).toEqual(pin.locks);
+    cmd.point.forEach((a, i) =>
+      expect(a).toBeCloseTo(
+        point[i] + (ticks / 32) * r.axis[i] + 0.021 * right[i] - 0.011 * up[i],
+        11,
+      ),
+    );
+    expect(placeOutlet(pin, cmd)).toEqual(next);
+  }
+  expect(sidewaysMap(pin, 128).counts.miss).toEqual(1681);
+  expect(sideways(pin, [0.021, -0.011], 128).choice).toBeNull();
+  expect(() => replayWalk([1, 128], false, [0.021, -0.011])).toThrow();
+  expect(() => replayWalk([1, NaN], false, [0.021, -0.011])).toThrow();
 });
