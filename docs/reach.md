@@ -914,3 +914,20 @@ In `/?demo=connector`, stay at ±0.4°, type −75.35° for the second roll and 
 **Nearest** previews a change of about +0.06656°. **Middle** moves about +0.33991°, leaving approximately 0.27335° on either side in the widest checked interval. Both changes are relative to the original entry. Toggle between them without changing the length or saving anything. The second choice has more angular margin. The displayed digits help compare geometry and do not imply the joint can be set to that precision.
 
 Editing the length, angle or limits clears those choices. For measured pipe the solver uses the actual length without saw error. If the first elbow is pinned, its recorded angle stays fixed. To save a proposal, apply it explicitly before saving or pinning.
+
+## Searching the cut and turn together
+
+This question holds the first elbow at a chosen nominal roll. Both roll errors, the outlet, fall, stock and saw limits stay active. The connector must still be adjustable. Measured reuse is separate.
+
+| First setting | What the solver found |
+| --- | --- |
+| 23.456° ±0.4° | The 4¼″ mark and a second roll near −75.009° pass. |
+| 23.411° ±0.425° | An aligned midpoint misses. Five cells find about 4.255305″ at −74.918515°. The verified margin is extremely small. |
+| 23.456° ±0.43° | Three necessary turn ranges overlap, but the available cuts are incompatible. 33 cells leave 17 excluded subintervals and nothing pending. |
+| 23.456° ±0.5° | The first-roll slices have no common second turn, even allowing a different length at each slice. |
+
+Run `npm run reach -- examples/recover-pair.json` for the recovery and `npm run reach -- examples/common-pair.json` for the incompatible cuts. Set the recovery budget to 1 to see the remaining intervals. Copy the unrounded `best` into `choice` on a `searchConnector` command with the same allowances to replay. Rounded examples are for inspection.
+
+At each first setting the known best axial cut bounds all possible second turns. Intersect these necessary ranges. A cell with midpoint m and half-width h has a common actual second-roll arc of half-width δ − h when the roll allowance δ is at least h. Every successful nominal pair in that cell must admit one cut across that common arc at every tested first setting. Disjoint length ranges therefore exclude the entire cell. If h exceeds δ, project to m with enlarged bounds for the possible motion and ignore a grade miss at m alone. The algorithm pads these tests outward for roundoff.
+
+A surviving slice intersection still needs a single cut and turn checked over the original simultaneous error box. The first verified pair stops the search. `pending` then includes regions left unexplored, including the region containing the witness. A cell budget or resolution cutoff leaves explicit unknowns. Exclusions apply only to the chosen first setting, part geometry and limits in this numerical model.

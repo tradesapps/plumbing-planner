@@ -1,3 +1,4 @@
+import { commonPair } from "../src/reach/common-pair";
 import { combinedTurn } from "../src/reach/combined-turn";
 import { combinedWindow } from "../src/reach/combined-window";
 import {
@@ -244,6 +245,30 @@ function run(path: string) {
         cmd.first,
         cmd.second,
         cmd.limits,
+        cmd.budget,
+        cmd.resolution,
+      );
+    }
+    if (cmd.type === "commonPair") {
+      if (
+        cmd !== doc.commands.at(-1) ||
+        cmd.pin !== undefined ||
+        cmd.cut !== undefined ||
+        cmd.turn !== undefined
+      )
+        throw Error("Request a free cut and turn last.");
+      const {
+        limits,
+        minimum = 0.25,
+        error,
+        firstError = 0,
+        saw,
+        maxCut,
+      } = cmd;
+      return commonPair(
+        state,
+        { limits, minimum, error, firstError, saw, maxCut },
+        cmd.roll,
         cmd.budget,
         cmd.resolution,
       );
