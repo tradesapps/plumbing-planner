@@ -1628,3 +1628,19 @@ select {
   width: 100%;
   font-size: 13px;
 }
+#compareRoom {
+  margin-top: 8px;
+}
+#allowanceReport button {
+  margin-top: 4px;
+  font-size: 12px;
+  white-space: pre-line;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+#allowanceReport [data-leader="true"] {
+  background: #dcf5ed;
+  color: #075751;
+  border-color: #66b19c;
+}

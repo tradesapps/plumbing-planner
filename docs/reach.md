@@ -681,3 +681,21 @@ Keep the [connector example](#checking-connector-marks-for-fall-and-end), set th
 Preview the third pair, 1/16″ clockwise on the lead and 7/16″ clockwise on the connector. That sets 3° / −21° and gives 0.50968 in/ft least exit fall. Apply and pin the first elbow. Repeat the comparison. Only the 120 connector marks remain to be checked. The calculation ignores first-roll error once pinned. A missing lead preserves the first angle without installing a pin.
 
 Run `npm run reach -- examples/fall-pairs.json`. Add `"rank": 3, "pin": "first"` to the last command to accept the third pair. Up to six verified pairs are sorted by nominal outlet distance, then direction miss and angles. Optional `budget` counts pairs, stopping before any row it cannot finish. Pending pairs were never checked. Unresolved pairs were checked but the error bound did not settle. The full grid is limited to 100,000 combinations. Measurements are temporary.
+
+### Comparing the five roll allowances
+
+Repeat [the two-wrap check](#trying-both-tape-marks-under-error) and choose **Compare roll error allowances**. The list stays in order of nominal outlet distance. Each row can preview the corresponding pair. The two free settings may each deviate by the displayed half-width, independently and in either direction. Lengths and trap heading stay fixed. A pin removes error from the held prefix.
+
+|Pair|First / second (°)|Verified through ±°|Failure by ±°|Failing check|
+|---|---|---:|---:|---|
+|1|0 / −18|0.57334|0.57350|Exit fall|
+|2|0 / −21|1.74910|1.74926|Exit fall|
+|3|3 / −21|1.84333|1.84348|Position|
+|4|3 / −18|1.20928|1.20943|Position|
+|5|3 / −15|0.55218|0.55234|Position|
+
+![Five choices and allowance brackets](reach/roll-allowance.png)
+
+Pair 3 has the largest verified allowance among these five. Its nominal outlet misses by 0.18541″. At 4.84347534° / −19.15652466° the miss grows to 0.40001161″, just beyond the 0.4″ limit. Pair 1 is closest to the nominal end but has less room for error. These are mathematical limits for the specified geometry and checks. They say nothing about physical socket play, access or code compliance.
+
+Run `npm run reach -- examples/roll-allowance.json`. Use `rollAllowance` to check only the accepted pose. The default cap is 10° with up to 16 bisections. A verified box contains every smaller box. A demonstrated failure remains inside every larger one. The reported lower bound is rounded down and the failing width up in the UI. Zero refinements retains the initial checks. A cap or unresolved interval without a demonstrated failure never supplies a failing bound. Only the listed pairs are compared, up to six. A leader requires a verified lower bound greater than every other failing upper bound. Preview and apply use the original error settings.

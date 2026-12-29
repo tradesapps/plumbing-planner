@@ -1,3 +1,4 @@
+import { compareAllowance } from "./roll-allowance";
 import { fallPairs } from "./fall-pairs";
 import { fallTicks } from "./fall-ticks";
 import { fraction } from "./wrap-panel";
@@ -14,7 +15,11 @@ export const tickPanel = `<details id="driftTape" hidden><summary>Try connector 
 <div class="row"><label for="driftLead">Lead wrap (in)</label><input id="driftLead" type="number" step="any" min="1" max="100" placeholder="${pipeWrap.toFixed(4)}"></div>
 <button type="button" id="findDriftPairs">Try both marks together</button>
 <small id="pairTotal" role="status"></small>
-<select id="pairPreview" aria-label="Preview lead and connector marks" hidden></select></details>`;
+<select id="pairPreview" aria-label="Preview lead and connector marks" hidden></select>
+<div id="compareRoom" hidden>
+<button id="findAllowance" type="button">Compare roll error allowances</button>
+<div id="allowanceReport"></div>
+</div></details>`;
 
 export function drawTicks(
   s: Session,
@@ -30,6 +35,9 @@ export function drawTicks(
   const lead = el("driftLead") as HTMLInputElement;
   const pairList = el("pairPreview") as HTMLSelectElement;
   const total = el("pairTotal");
+  const report = el("allowanceReport");
+  el("compareRoom").hidden = true;
+  report.replaceChildren();
   total.textContent = "";
   pairList.hidden = true;
   pairList.replaceChildren();
@@ -88,6 +96,42 @@ export function drawTicks(
         ),
       );
       pairList.hidden = false;
+      el("compareRoom").hidden = false;
+      el("findAllowance").onclick = () => {
+        const r = compareAllowance(s, minimum, limits, pairs, first, second);
+        const note = document.createElement("small");
+        note.textContent =
+          (r.leader
+            ? "Pair " + r.leader + " has the most room among the listed pairs. "
+            : r.listed === 1
+              ? "One listed pair. "
+              : "No clear leader among the listed pairs. ") +
+          "Equal ±° at each free joint, tested to 10°. Choose a row to preview.";
+        report.replaceChildren(note);
+        for (const { rank, choice, lower, failure, status } of r.rows) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.leader = String(rank === r.leader);
+          button.disabled = !lower;
+          const safe = lower ? Math.floor(lower.width * 1e5) / 1e5 : null;
+          const fail = failure ? Math.ceil(failure.width * 1e5) / 1e5 : null;
+          button.textContent =
+            rank +
+            " · " +
+            mark(choice.lead) +
+            " / " +
+            mark(choice.inches) +
+            "\n" +
+            (safe === null ? "No verified width" : "±" + safe + "° verified") +
+            (failure
+              ? " · " + failure.reason + " fails by ±" + fail + "°"
+              : status === "cap"
+                ? " · cap reached"
+                : " · unresolved");
+          button.onclick = () => preview(choice.turn, choice.roll);
+          report.append(button);
+        }
+      };
       pairList.onchange = () => {
         if (pairList.value === "") return;
         const c = pairs.choices[Number(pairList.value)];

@@ -1,3 +1,4 @@
+import { compareAllowance, rollAllowance } from "../src/reach/roll-allowance";
 import { fallPairs } from "../src/reach/fall-pairs";
 import { fallTicks } from "../src/reach/fall-ticks";
 import { fallEnvelope } from "../src/reach/fall-envelope";
@@ -130,7 +131,18 @@ function run(path: string) {
         throw Error("Request roll allowance last");
       return rollRoom(state, cmd.position, cmd.direction);
     }
-    if (cmd.type === "fallPairs") {
+    if (cmd.type === "rollAllowance") {
+      if (cmd !== doc.commands.at(-1) || !cmd.limits)
+        throw Error("Request an allowance last with end limits.");
+      return rollAllowance(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.limits,
+        cmd.cap,
+        cmd.steps,
+      );
+    }
+    if (cmd.type === "fallPairs" || cmd.type === "compareAllowance") {
       if (!cmd.limits) throw Error("Supply end limits.");
       const r = fallPairs(
         state,
@@ -143,6 +155,24 @@ function run(path: string) {
         cmd.division,
         cmd.budget,
       );
+      if (cmd.type === "compareAllowance") {
+        if (
+          cmd !== doc.commands.at(-1) ||
+          cmd.rank !== undefined ||
+          cmd.pin !== undefined
+        )
+          throw Error("Compare settings last. Use fallPairs to apply.");
+        return compareAllowance(
+          state,
+          cmd.minimum === undefined ? 0.25 : cmd.minimum,
+          cmd.limits,
+          r,
+          cmd.first,
+          cmd.second,
+          cmd.cap,
+          cmd.steps,
+        );
+      }
       if (cmd.rank === undefined) {
         if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
           throw Error("Supply a pair rank to adopt.");
