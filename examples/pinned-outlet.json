@@ -1,0 +1,7 @@
+{
+  "commands": [
+    { "type": "compare", "target": [4, 0, -14, 0, 0, -1], "select": 22.5 },
+    { "type": "lock", "part": "first", "state": "pin" },
+    { "type": "compare", "target": [4, 0, -15, 0, 0, -1], "select": 22.5 }
+  ]
+}

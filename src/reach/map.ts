@@ -25,7 +25,14 @@ export function choose(s: Session, key: Sweep | "auto") {
 export function sample(s: Session, key: Sweep | "auto") {
   const p = s.pose;
   const sweep = choose(s, key);
-  if (!sweep) return { rows: [], caption: "All parts fixed" };
+  if (!sweep)
+    return {
+      rows: [],
+      caption:
+        s.locks.tail === "free"
+          ? "Bends fixed · Compare to adjust outlet"
+          : "All parts fixed",
+    };
   if (sweep === "surface") {
     const rows = Array.from({ length: MAX_GAP + 1 }, (_, gap) =>
       Array.from({ length: 25 }, (_, j) =>

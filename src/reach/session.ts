@@ -2,12 +2,18 @@ import { parts, initial, conflict, MAX_GAP } from "./model";
 import type { Pose, Part, Locks, State, Target } from "./model";
 import { solve } from "./solve";
 
-export type Session = { version: 1; pose: Pose; locks: Locks };
+export type Session = { version: 2; pose: Pose; locks: Locks };
 export function fresh(): Session {
   return {
-    version: 1,
+    version: 2,
     pose: { ...initial },
-    locks: { trap: "free", first: "free", pipe: "free", last: "free" },
+    locks: {
+      trap: "free",
+      first: "free",
+      pipe: "free",
+      last: "free",
+      tail: "free",
+    },
   };
 }
 export type Command =
@@ -20,7 +26,18 @@ export function read(raw: string): Session {
   const obj = JSON.parse(raw);
   const p = obj?.pose;
   if (
-    obj?.version !== 1 ||
+    obj?.version === 1 &&
+    p &&
+    obj.locks &&
+    !("tail" in p) &&
+    !("tail" in obj.locks)
+  ) {
+    obj.version = 2;
+    obj.locks.tail = "free";
+    p.tail = null;
+  }
+  if (
+    obj?.version !== 2 ||
     !p ||
     ![22.5, 45].includes(p.angle) ||
     !Number.isFinite(p.gap) ||
@@ -30,17 +47,21 @@ export function read(raw: string): Session {
       (n) => Number.isFinite(n) && Math.abs(n) <= 180,
     ) ||
     parts.some((k) => !["free", "pin", "installed"].includes(obj.locks?.[k])) ||
-    (p.trap === null && obj.locks.trap !== "free")
+    (p.trap === null && obj.locks.trap !== "free") ||
+    (p.tail === null
+      ? obj.locks.tail !== "free"
+      : !Number.isFinite(p.tail) || p.tail <= 0 || p.tail > 36)
   )
     throw Error("Invalid assembly. Original retained.");
   return {
-    version: 1,
+    version: 2,
     pose: {
       angle: p.angle,
       roll: p.roll,
       turn: p.turn,
       gap: p.gap,
       trap: p.trap,
+      tail: p.tail,
     },
     locks: { ...obj.locks },
   };
@@ -73,12 +94,12 @@ export function apply(session: Session, cmd: Command): Session {
     !Number.isFinite(cmd.change.trap)
   )
     throw Error("Invalid trap rotation");
-  const next = read(
-    JSON.stringify({ ...session, pose: { ...pose, ...cmd.change } }),
-  );
-  const fixed = conflict(pose, next.pose, locks);
+  if (cmd.change.tail != null && !Number.isFinite(cmd.change.tail))
+    throw Error("Invalid outlet length");
+  const proposed = { ...pose, ...cmd.change };
+  const fixed = conflict(pose, proposed, locks);
   if (fixed) throw Error("Blocked by fixed " + fixed + ".");
-  return next;
+  return read(JSON.stringify({ ...session, pose: proposed }));
 }
 
 export function restore(s: Session, raw: string): Session {

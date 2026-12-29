@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fresh, read, apply } from "../src/reach/session";
 import { targetFrom } from "../src/reach/solve";
+import { compare } from "../src/reach/compare";
 import { parts } from "../src/reach/model";
 
 function run(path: string) {
@@ -20,13 +21,28 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      cmd.type === "solve" &&
+      (cmd.type === "solve" || cmd.type === "compare") &&
       Array.isArray(cmd.target) &&
       cmd.target.length === 6 &&
       cmd.target.every(Number.isFinite)
     ) {
-      state = apply(state, { type: "solve", target: targetFrom(cmd.target) });
-    } else throw Error("Replay accepts placement, pin and solve commands only");
+      const target = targetFrom(cmd.target);
+      if (cmd.type === "compare") {
+        const options = compare(state, target);
+        if (cmd.select === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Select a bend pair before continuing");
+          return options;
+        }
+        const choice = options.find((r) => r.angle === cmd.select);
+        if (!choice || "reason" in choice)
+          throw Error(choice?.reason ?? "Select 45 or 22.5");
+        state = apply(state, { type: "place", change: choice.pose });
+      } else state = apply(state, { type: "solve", target });
+    } else
+      throw Error(
+        "Replay accepts placement, pin, compare and solve commands only",
+      );
   }
   return state;
 }

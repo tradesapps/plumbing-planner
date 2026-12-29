@@ -500,3 +500,57 @@ select {
     font-size: 11px;
   }
 }
+.compare {
+  background: #f7fbfb;
+}
+.compare .row:first-child {
+  margin-bottom: 5px;
+}
+#choices {
+  display: grid;
+  gap: 7px;
+  margin: 9px 0;
+}
+.option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  padding: 11px;
+}
+.option small {
+  text-align: right;
+  font-weight: 500;
+}
+.option .lengths {
+  grid-area: 2 / 1 / 3 / 3;
+  text-align: left;
+}
+.option[aria-pressed="true"] {
+  border-color: var(--a);
+  background: #e1f3ef;
+  color: #005853;
+}
+.option:disabled {
+  opacity: 0.78;
+}
+#optionNote {
+  display: block;
+  margin-top: 9px;
+}
+#accept {
+  background: var(--a);
+  color: white;
+}
+#compare {
+  width: 100%;
+  margin-bottom: 6px;
+}
+#assembly[inert] {
+  background: #fbfcfc;
+}
+#assembly[inert] input[type="range"],
+#assembly[inert] button.plain {
+  visibility: hidden;
+}

@@ -35,6 +35,7 @@ export function solve(
   if (![...point, ...axis].every(Number.isFinite) || axis.length() < 1e-9)
     return fail("Enter a finite point and nonzero outlet direction.");
   const out = axis.clone().normalize();
+  const endLeg = leg(p.angle) + (p.tail ?? 0);
   const a = p.angle * RAD,
     c = Math.cos(a),
     s = Math.sin(a),
@@ -45,7 +46,7 @@ export function solve(
   if (p.trap !== null && !fixedBy(locks, "trap")) {
     // H = K*i + D*v, i horizontal, i.v = cos(a). Solve for D first,
     // then intersect the horizontal circle with H.i = K + D*cos(a).
-    const H = point.clone().addScaledVector(out, -f);
+    const H = point.clone().addScaledVector(out, -endLeg);
     H.z -= RISE;
     const K = TRAP_FACE + LINK + f;
     const D = Math.sqrt(Math.max(0, H.lengthSq() - K * K * s * s)) - K * c;
@@ -70,7 +71,7 @@ export function solve(
       .clone()
       .sub(start)
       .addScaledVector(i, -f)
-      .addScaledVector(out, -f);
+      .addScaledVector(out, -endLeg);
     const gap = ray.length() - 2 * f;
     // Do not use the replay tolerance as an allowance for negative pipe.
     if (gap < -1e-9 || gap > MAX_GAP + 1e-9) {
@@ -97,6 +98,7 @@ export function solve(
     const pose = {
       angle: p.angle,
       trap: yaw,
+      tail: p.tail,
       roll,
       turn,
       gap: fixedBy(locks, "pipe") ? p.gap : Math.max(0, Math.min(MAX_GAP, gap)),

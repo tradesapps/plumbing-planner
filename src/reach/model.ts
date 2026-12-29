@@ -6,7 +6,7 @@ export const DEPTH = 0.75,
 export const TRAP_FACE = 6 + 19 / 32 + DEPTH,
   RISE = 4.75 - 2.25 - DEPTH;
 export const RAD = Math.PI / 180;
-export const parts = ["trap", "first", "pipe", "last"] as const;
+export const parts = ["trap", "first", "pipe", "last", "tail"] as const;
 export type Part = (typeof parts)[number];
 export type State = "free" | "pin" | "installed";
 export type Locks = Record<Part, State>;
@@ -16,6 +16,7 @@ export type Pose = {
   turn: number;
   gap: number;
   trap: number | null;
+  tail: number | null; // exposed length to a free cut end, null at the outlet face
 };
 export type Target = { point: V; axis: V };
 export const initial: Pose = {
@@ -24,6 +25,7 @@ export const initial: Pose = {
   turn: 0,
   gap: 3,
   trap: null,
+  tail: null,
 };
 export const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 export const leg = (angle: Pose["angle"]) => (angle === 45 ? 1.5 : 0.5) + DEPTH;
@@ -69,7 +71,8 @@ export function build(p: Pose) {
     face1 = move(first, v, f),
     face2 = move(face1, v, p.gap);
   const last = move(face2, v, f),
-    point = move(last, axis, f);
+    face = move(last, axis, f),
+    point = move(face, axis, p.tail ?? 0);
   return {
     start,
     i,
@@ -78,7 +81,9 @@ export function build(p: Pose) {
     face2,
     v,
     last,
+    face,
     point,
+    tailCut: p.tail === null ? null : p.tail + DEPTH,
     axis,
     cut: p.gap + 2 * DEPTH,
   };
@@ -93,5 +98,6 @@ export function conflict(p: Pose, next: Pose, locks: Locks) {
   if (p.angle !== next.angle || p.roll !== next.roll) changes.push("first");
   if (p.gap !== next.gap) changes.push("pipe");
   if (p.turn !== next.turn) changes.push("last");
+  if (p.tail !== next.tail) changes.push("tail");
   return changes.map((k) => fixedBy(locks, k)).find(Boolean);
 }

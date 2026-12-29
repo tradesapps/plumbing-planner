@@ -27,7 +27,7 @@ Run `npm ci` then `npm run dev`. Open the root page. Orbit by dragging and use t
 1. Pick a teal dot. The orange ring and stem specify a point and axis. Solve, then pin the first elbow. With the second roll at zero the circular locus becomes a line of reachable points. Use **Change length → Solve connection**. The previous pose is blue. **Rotate 45° → Solve connection** should leave the accepted assembly untouched and report the miss.
 2. Save and reload. Release the pin to change the first roll. Select **Roll × gap** to compare a set of rings. Every map shows a slice through the available parameters. Unvaried parameters stay fixed. The dots represent samples only. Numerical target entry uses absolute XYZ in inches plus a direction vector. The solver normalizes the vector.
 3. Add the rigid trap. Sweep its rotation. Pinning the connector still leaves the second roll free. Recording a part as Installed holds the assembly from the inlet up through that part, including its incoming joint. The downstream outlet stays usable. **Correct** converts Installed to a pin after confirmation. Release that pin separately to allow movement.
-4. A lock change saves the current assembly locally. Use **Save** for other edits. **Export** and **Open** operate on version 1 assembly JSON. When storage is unavailable, keep a file copy. Each part's position in the chain is its persistent ID. Replacing a session through Open cannot change an existing lock.
+4. A lock change saves the current assembly locally. Use **Save** for other edits. **Export** and **Open** save version 2 assembly JSON. Old version 1 files load with no outlet extension and all locks retained. When storage is unavailable, keep a file copy. Each part's position in the chain is its persistent ID. Replacing a session through Open cannot change an existing lock.
 
 [Offset](reach/offset.png) · [Pinned overlay](reach/pinned.png) · [Roll × gap](reach/surface.png) · [Trap](reach/trap.png) · [Mobile](reach/mobile.png)
 
@@ -40,3 +40,18 @@ Run `npm run --silent reach -- examples/offset.json > offset-result.json` and op
 The solver works on the selected bend family. Strip off the two outer face legs along the given inlet and target axes. The vector between bend intersections determines the roll and the gap. Recover the second roll from the target direction in the intermediate frame. For a free trap heading, the fixed first leg and the bend-center distance form a triangle at the known bend angle. Its positive root gives that distance and up to two horizontal headings. Replay each candidate against the target. A sample grid never gates this calculation.
 
 Run `npm test`. The twelve independent targets in tests/reach/reference.ts use axis rotations and a walk between socket stops, with no engine imports. Only the family, lock constraints and output point and direction enter the inverse solve. The test independently reconstructs returned poses. This exercises the equations against nominal data, not tolerances of manufactured parts. The map round-trips are separate internal consistency checks.
+
+## Fixed pipe end
+
+[Issue #29](https://github.com/tradesapps/plumbing-planner/issues/29) adds a straight cut pipe after the second elbow. Try **4″ × 14″** in a fresh workspace. Click each row to preview. Cancel leaves the assembly alone. Apply fit accepts the selected pose, then Save keeps it across reloads. Pin the first elbow, choose **Compare with outlet pipe** and **Extend 1″**. The outlet length increases by one inch and the other bend family is unavailable. Installing the outlet locks that last cut as well.
+
+| Pair | Connector cut | Exposed connector | Outlet cut | Exposed outlet |
+|---|---:|---:|---:|---:|
+| [45°](reach/compare45.png) | 2.657 | 1.157 | 6.250 | 5.500 |
+| [22.5°](reach/compare22.png) | 9.453 | 7.953 | 2.593 | 1.843 |
+
+Both reach (4, 0, −14) pointing down. The first pair needs a shorter connector, the second leaves more exposed pipe at the tightest spot. Each connector includes two socket depths. The outlet is measured to a free cut end with one insertion only. A receiving fitting would require its own datum. The minimum shown includes the 1 in trap link if present. It measures straight length only. Body clearance, assembly access, material tolerance and code checks remain outside this study.
+
+For a custom point use **Edit point and direction → Compare with outlet pipe**. Comparison holds the inlet including any trap rotation. Let H run from the first bend intersection to the target, u be the unit target axis, a the bend angle and F the face leg. The intermediate direction makes angle a with u, so D = |H × u| / sin(a) is the distance between intersections. Exposed lengths are D − 2F and H·u − D cos(a) − F. Screen for a 0–12 in connector gap and a positive outlet up to 36 in, then solve the remaining rolls and verify the resulting pose within 0.01 in and 0.1°. An unavailable option addresses only this family and these bounds.
+
+Run `npm run --silent reach -- examples/compare.json` to list both fits. Supply `"select": 22.5` on a compare command to accept that family and continue. Run `npm run --silent reach -- examples/pinned-outlet.json` to reproduce the [pinned extension](reach/extended.png). Replay tests reconstruct 12 independent pipe ends from the reference socket walk and a 2.375 in extension. Unit tests also cover the hand offsets, locks, migration and negative gaps.

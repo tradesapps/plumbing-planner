@@ -2,6 +2,8 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Try **First elbow → Pin**, then **Change length → Solve connection**. Use the **Roll × gap** map with the first elbow free to see how changing the connecting pipe changes the possible outlets.
 
+Try **4″ × 14″** to compare [two cuts for the same pipe end](docs/reach.md#fixed-pipe-end). Select either fit, apply it, pin the first elbow and try **Compare with outlet pipe → Extend 1″**.
+
 [Dimension audit, interactive walkthrough, command replay and limits](docs/reach.md) · [Issue #28](https://github.com/tradesapps/plumbing-planner/issues/28)
 
 ![Roll and gap samples for two 45° elbows](docs/reach/surface.png)

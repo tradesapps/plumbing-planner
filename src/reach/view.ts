@@ -98,7 +98,15 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
   }
   elbow(root, m.start, m.i, m.first, m.face1, m.v, locked("first"));
   tube(root, m.face1, m.face2, 1.1875, locked("pipe") ? ORANGE : TEAL);
-  elbow(root, m.face2, m.v, m.last, m.point, m.axis, locked("last"));
+  elbow(root, m.face2, m.v, m.last, m.face, m.axis, locked("last"));
+  if (pose.tail !== null) {
+    const color = locked("tail") ? ORANGE : 0x247896;
+    tube(root, m.face, m.point, 1.1875, color);
+    tube(root, m.face, m.point, 1.0335, 0x103743);
+    const rim = solid(root, new T.RingGeometry(1.0335, 1.1875, 56), color);
+    rim.position.copy(m.point);
+    rim.quaternion.setFromUnitVectors(Z, m.axis);
+  }
   return m;
 }
 function line(root: Group, ps: V[], color: number, dashed = false) {

@@ -2,6 +2,7 @@ import { build, fixedBy, parts, wrap, type Pose, type Target } from "./model";
 import { KEY, apply, fresh, read, restore, type Session } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
+import { compare, type Choice } from "./compare";
 import { View } from "./view";
 import "./reach.css";
 
@@ -12,6 +13,7 @@ const labels = {
   first: "First elbow",
   pipe: "Connector",
   last: "Second elbow",
+  tail: "Outlet pipe",
 };
 const sliders = [
   ["trap", "Trap rotation"],
@@ -44,19 +46,30 @@ $("app").innerHTML = `
       )}</select><label id="ghostLabel"><input type="checkbox" id="ghost" checked> Previous</label></div>
     <div id="mapInfo"></div>
   </div>
-  <div class="metrics">${["Pipe cut", "Face gap", "Offset", "Vertical Δ"].map((s, j) => `<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
+  <div class="metrics">${["Link cut", "Face gap", "Offset", "Vertical Δ"].map((s, j) => `<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
  </section>
  <aside>
-  <div class="block">
+  <div class="block compare">
+    <div class="row"><h2>Fixed pipe end</h2><button id="example" class="plain">Try 4″ × 14″</button></div>
+    <div id="compareIntro"><small>Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
+    <div id="options" hidden>
+      <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
+      <small id="cutOrder"></small><div id="choices"></div>
+      <div class="row presets"><button id="cancel">Cancel</button><button id="accept">Apply fit</button></div>
+      <small id="optionNote" role="status"></small>
+    </div>
+  </div>
+  <div class="block" id="assembly">
     <div class="row"><h2>Assembly</h2><button id="reset" class="plain">Reset free parts</button></div>
     <div class="row"><div class="switch angle"><button id="b45">2 × 45°</button><button id="b22">2 × 22.5°</button></div>
     <label><input type="checkbox" id="hasTrap"> Add trap</label></div>
     ${sliders.map(([id, label]) => `<div class="control" id="${id}Row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${id === "gap" ? 0 : -180}" max="${id === "gap" ? 12 : 180}" step="${id === "gap" ? 0.0625 : 1}"><input type="number" aria-label="${label} value" id="${id}Val" step="any"><span>${id === "gap" ? "in" : "°"}</span></div>`).join("")}
-    <div class="row note"><span>Smallest face gap</span><code id="minimum"></code></div>
+    <div class="row" id="tailInfo" hidden><small id="tailLength"></small><button class="plain" id="removeTail">Remove outlet</button></div>
+    <div class="row note"><span>Shortest exposed pipe</span><code id="minimum"></code></div>
     <div class="row note"><span>Outlet XYZ</span><code id="position"></code></div>
     <div class="row note"><span>Axis XYZ</span><code id="axis"></code></div>
   </div>
-  <div class="block">
+  <div class="block" id="locks">
     <div class="row"><h2>Keep in place</h2><span class="note" id="held"></span></div>
     ${parts.map((k) => `<div class="row lock" id="row-${k}"><span>${labels[k]}</span><div class="switch">${["Free", "Pin", "Installed"].map((n, j) => `<button aria-label="${n} ${labels[k]}" id="${k}${j}">${n}</button>`).join("")}</div><button class="plain" id="correct${k}">Correct</button></div>`).join("")}
     <small>Locks save automatically and hold all parts up to that point.</small>
@@ -65,6 +78,7 @@ $("app").innerHTML = `
    <div class="row"><h2>Outlet target</h2><button id="here" class="plain">Use current</button></div>
    <div class="row presets"><button id="longer">Change length</button><button id="around">Rotate 45°</button></div>
    <details id="coords"><summary>Edit point and direction</summary><div class="fields">${fields.map((s, j) => `<label>${s}<input id="x${j}" type="number" step="any"></label>`).join("")}</div></details>
+   <button id="compare">Compare with outlet pipe</button>
    <button id="resolve">Solve connection <span>→</span></button>
    <div id="message" role="status"></div>
    <details><summary>Dimensions &amp; limits</summary><p id="dim"></p>
@@ -83,6 +97,8 @@ const say = (msg: string, bad = false) => {
 let session = fresh(),
   previous: Pose | undefined,
   goal: Target | undefined;
+let preview: Choice | undefined;
+let comparing: Target | undefined;
 let invalid = false,
   damaged = false;
 try {
@@ -99,22 +115,49 @@ const view = new View($("viewport"), setTarget);
 const asText = (x: number) => String(Number(x.toFixed(6)));
 const sweep = $<HTMLSelectElement>("sweep");
 function paint() {
-  const p = session.pose,
+  const p = preview?.pose ?? session.pose,
     l = session.locks,
     m = build(p);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
+  $("row-tail").hidden = $("tailInfo").hidden = p.tail === null;
+  button("removeTail").disabled = l.tail !== "free";
+  $("tailLength").textContent =
+    p.tail === null
+      ? ""
+      : "Outlet cut " +
+        fmt(m.tailCut!) +
+        " in · " +
+        fmt(p.tail) +
+        " in showing";
+  $("family").textContent += preview ? " · Preview" : "";
+  $("compareIntro").hidden = !!comparing;
+  $("options").hidden = !comparing;
+  $("assembly").inert = !!comparing;
+  $("locks").hidden = !!comparing;
+  document.querySelector<HTMLElement>(".solve")!.hidden = !!comparing;
+  button("compare").disabled = invalid || !!comparing;
+  button("resolve").hidden = !!comparing;
+  const shortest = Math.min(
+    p.gap,
+    p.tail ?? Infinity,
+    p.trap === null ? Infinity : 1,
+  );
   $("minimum").textContent =
-    fmt(Math.min(p.gap, p.trap === null ? Infinity : 1)) +
-    " in" +
-    (p.trap !== null && p.gap > 1 ? " · trap link" : " · connector");
+    fmt(shortest) +
+    " in · " +
+    (shortest === p.gap
+      ? "connector"
+      : shortest === p.tail
+        ? "outlet"
+        : "trap link");
   $("position").textContent = xyz(m.point);
   $("axis").textContent = xyz(m.axis);
   [m.cut, p.gap, Math.hypot(m.point.x, m.point.y), m.point.z].forEach(
     (v, j) => ($("m" + j).textContent = fmt(v)),
   );
   $("dim").textContent =
-    `${p.angle === 45 ? "321 · p. 32 · 1.500" : "324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Cut = gap + 1.500 in.${p.trap !== null ? " Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Separate link cut 2.500 in." : ""}`;
+    `${p.angle === 45 ? "321 · p. 32 · 1.500" : "324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Connector cut = gap + 1.500 in. Outlet cut = exposed + 0.750 in.${p.trap !== null ? " Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Separate link cut 2.500 in." : ""}`;
   $("trapRow").hidden = $("row-trap").hidden = p.trap === null;
   input("hasTrap").checked = p.trap !== null;
   input("hasTrap").disabled = !!fixedBy(l, "trap");
@@ -159,20 +202,36 @@ function paint() {
   if (sweep.selectedOptions[0]?.disabled) sweep.value = "auto";
   sweep.hidden = !input("map").checked;
   const caption = view.show(
-    session,
-    goal,
-    previous && input("ghost").checked ? previous : undefined,
-    input("map").checked,
+    { ...session, pose: p },
+    comparing ?? goal,
+    comparing
+      ? preview && input("ghost").checked
+        ? session.pose
+        : undefined
+      : previous && input("ghost").checked
+        ? previous
+        : undefined,
+    input("map").checked && !comparing,
     sweep.value as Sweep | "auto",
   );
-  $("mapInfo").textContent = sweep.hidden
-    ? "Drag to orbit · Scroll to zoom"
-    : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
+  $("ghostLabel").hidden = comparing ? !preview : !previous;
+  input("map").disabled = !!comparing;
+  sweep.hidden ||= !!comparing;
+  $("mapInfo").textContent = comparing
+    ? "Orange ring · fixed pipe end"
+    : sweep.hidden
+      ? "Drag to orbit · Scroll to zoom"
+      : caption + (fixedBy(l, "last") ? "" : " · Pick a dot");
 }
 function fill(t: Target) {
   [...t.point, ...t.axis].forEach((x, j) => (input("x" + j).value = asText(x)));
 }
+function clearOptions() {
+  comparing = undefined;
+  preview = undefined;
+}
 function setTarget(t: Target) {
+  clearOptions();
   invalid = false;
   goal = t;
   fill(t);
@@ -180,6 +239,7 @@ function setTarget(t: Target) {
   paint();
 }
 function changed(next: Session) {
+  clearOptions();
   session = next;
   goal = undefined;
   invalid = false;
@@ -254,6 +314,7 @@ on("reset", () => {
   }
   if (!fixedBy(l, "pipe")) change.gap = 3;
   if (!fixedBy(l, "last")) change.turn = 0;
+  if (!fixedBy(l, "tail")) change.tail = null;
   place(change);
   view.preset();
 });
@@ -269,6 +330,7 @@ on("around", () => {
 fields.forEach(
   (_, j) =>
     (input("x" + j).oninput = () => {
+      clearOptions();
       const values = fields.map((_, i) => input("x" + i).valueAsNumber);
       invalid =
         !values.every(Number.isFinite) || Math.hypot(...values.slice(3)) < 1e-9;
@@ -294,6 +356,103 @@ on("resolve", () => {
   say(
     `Geometric match · ${fmt(r.error)} in / ${fmt(r.degrees)}° error.${input("ghost").checked ? " Previous pose in blue." : ""}`,
   );
+});
+on("removeTail", () => place({ tail: null }));
+function showOptions(t: Target) {
+  comparing = t;
+  preview = undefined;
+  const options = compare(session, t);
+  const container = $("choices");
+  container.replaceChildren();
+  $("point-label").textContent = "XYZ  " + xyz(t.point);
+  $("cutOrder").textContent =
+    "Connector + outlet" +
+    (session.pose.trap === null
+      ? ""
+      : " · trap held at " + fmt(session.pose.trap) + "°");
+  function choose(c: Choice) {
+    preview = c;
+    container
+      .querySelectorAll("button")
+      .forEach((b) =>
+        b.setAttribute(
+          "aria-pressed",
+          String(b.dataset.angle === String(c.angle)),
+        ),
+      );
+    $("optionNote").textContent =
+      "Preview only · " +
+      fmt(c.error) +
+      " in / " +
+      fmt(c.degrees) +
+      "° miss. Save and export use the accepted assembly.";
+    paint();
+  }
+  for (const o of options) {
+    const b = document.createElement("button");
+    b.dataset.angle = String(o.angle);
+    b.className = "option";
+    b.id = o.angle === 45 ? "opt45" : "opt22";
+    container.append(b);
+    const head = document.createElement("strong");
+    head.textContent = "2 × " + o.angle + "°";
+    b.append(head);
+    const info = document.createElement("small");
+    if ("reason" in o) {
+      b.disabled = true;
+      info.textContent = o.reason;
+    } else {
+      b.onclick = () => choose(o);
+      info.textContent =
+        "Cut  " + fmt(o.connectorCut) + "″ + " + fmt(o.tailCut) + "″";
+      const sub = document.createElement("small");
+      sub.className = "lengths";
+      sub.textContent =
+        "Showing " +
+        fmt(o.pose.gap) +
+        "″ + " +
+        fmt(o.pose.tail!) +
+        "″ · Min " +
+        fmt(o.margin) +
+        "″";
+      b.append(sub);
+    }
+    b.append(info);
+  }
+  const first = options.find((o): o is Choice => "pose" in o);
+  button("accept").disabled = !first;
+  if (first) choose(first);
+  else {
+    $("optionNote").textContent =
+      "No match with this inlet and current locks. Assembly retained.";
+    paint();
+  }
+  $("options").closest("aside")!.scrollTop = 0;
+}
+on("example", () => {
+  const target = targetFrom([4, 0, -14, 0, 0, -1]);
+  showOptions(target);
+});
+on("compare", () => showOptions(goal ?? targetAt(session.pose)));
+on("further", () => {
+  if (!comparing) return;
+  const { point, axis } = comparing;
+  showOptions({
+    point: point.clone().addScaledVector(axis.clone().normalize(), 1),
+    axis,
+  });
+});
+on("cancel", () => {
+  clearOptions();
+  paint();
+  say("Preview closed. Assembly retained.");
+});
+on("accept", () => {
+  if (!preview) return;
+  const choice = preview;
+  previous = session.pose;
+  changed(apply(session, { type: "place", change: choice.pose }));
+  say("Applied " + choice.angle + "° pair. Save to keep the outlet cut.");
 });
 function save() {
   if (damaged) return say("Storage unavailable. Export a copy instead.", true);
