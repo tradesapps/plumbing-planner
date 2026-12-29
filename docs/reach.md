@@ -1140,3 +1140,11 @@ Open `/?demo=tape` or check **Try 1/16″ tape marks** on a direction fit. The 3
 Set **Max miss** to 0.015″ to see the example blocked, then 0.03125″ to try accepting the measured position. **Accept & pin pipe** also holds the connector. The explorer remembers the original target and reports the accepted miss across reloads. Changing the direction, limits or target reevaluates the choice. Use your own tolerance. This models nominal angles and cuts only.
 
 ![Tape fit with measured cuts and a user-entered maximum miss](reach/tape-preview.png)
+
+## Vary all three pipe cuts
+
+Run `npm run reach -- examples/three-cuts.json`. This keeps the rigid trap inlet, the requested XYZ and the outlet **direction** fixed. Both bends have the same nominal angle. The inlet link, connector and outlet pipe can all change. Start with an outlet pipe attached. Use `fixedExit` to hold its length or work at an outlet face instead.
+
+The example finds 37 verified choices on a 1° grid. The separate **23.456°** probe gives 9.5″ inlet, 7.5″ connector and 9.75″ outlet cuts including insertion. At 6° the same end takes 3.5523″, 12.3353″ and 11.9709″. Change `step` (0.1–180°) or add arbitrary `probes`. To adopt a particular regular solution add `"applyHeading": 23.456, "pin": "pipe"` to that command. This repeats the solve at the requested heading and pins through the connector. An existing hold restricts the grid to the saved heading.
+
+For incoming and outgoing unit vectors h and u, the connector direction v must make the bend angle with both. The two possible v have opposite components normal to the plane of h and u. The displacement normal to that plane picks the sign and determines the bend-center distance. Subtract that connector vector and resolve the remainder along h and u. Remove the trap offset and fitting lengths, check the three pipe domains and replay the complete pose. Lead and tail exposures are positive up to 36″ and connector exposure is 0–12″. The scan labels parallel axes and maximum-deflection tangencies separately. Grid counts exclude extra probes. An empty sample is inconclusive between headings. This is nominal geometry only.

@@ -1,3 +1,4 @@
+import { threeCuts, useThreeCuts } from "../src/reach/three-cuts";
 import { exitMarks, useExitMarks } from "../src/reach/exit-marks";
 import { exitFamilies, useExitFamily } from "../src/reach/exit-families";
 import { fixedExit, useFixedExit } from "../src/reach/fixed-exit";
@@ -723,6 +724,7 @@ function run(path: string) {
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve" ||
+        cmd.type === "threeCuts" ||
         cmd.type === "exitMarks" ||
         cmd.type === "exitFamilies" ||
         cmd.type === "fixedExit" ||
@@ -736,6 +738,15 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "threeCuts") {
+        if (cmd.applyHeading === undefined) {
+          if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+            throw Error("Choose a verified heading before continuing.");
+          return threeCuts(state, target, cmd.step, cmd.probes);
+        }
+        state = useThreeCuts(state, target, cmd.applyHeading, cmd.pin);
+        continue;
+      }
       if (cmd.type === "exitMarks") {
         const { path, maxInlet, maxConnector, tolerance } = cmd;
         const limits = { maxInlet, maxConnector, tolerance };
