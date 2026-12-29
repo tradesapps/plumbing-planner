@@ -1,8 +1,16 @@
-import { build, fixedBy, parts, wrap, type Pose, type Target } from "./model";
+import {
+  build,
+  DEPTH,
+  fixedBy,
+  parts,
+  wrap,
+  type Pose,
+  type Target,
+} from "./model";
 import { KEY, apply, fresh, read, restore, type Session } from "./session";
 import { solve, targetAt, targetFrom } from "./solve";
 import { maps, available, type Sweep } from "./map";
-import { compare, type Choice } from "./compare";
+import { compare, slide, type Choice } from "./compare";
 import { View } from "./view";
 import "./reach.css";
 
@@ -10,6 +18,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const labels = {
   trap: "Trap",
+  lead: "Inlet pipe",
   first: "First elbow",
   pipe: "Connector",
   last: "Second elbow",
@@ -54,7 +63,14 @@ $("app").innerHTML = `
     <div id="compareIntro"><small>Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div id="options" hidden>
       <div class="row"><code id="point-label"></code><button class="plain" id="further">Extend 1″</button></div>
+      <label class="stationToggle"><input id="sliding" type="checkbox"> Slide bends between fixed ends</label>
       <small id="cutOrder"></small><div id="choices"></div>
+      <div id="travel" hidden>
+        <div class="row"><label for="stationNumber">Exposed inlet (in)</label><input type="number" id="stationNumber" step="any"></div>
+        <input type="range" id="station" aria-label="Slide bends" step="any">
+        <div class="row"><small id="travelRange"></small><button class="plain" id="center">Balance</button></div>
+        <small>Outer pipes show ¼–36 in each in this study.</small>
+      </div>
       <div class="row presets"><button id="cancel">Cancel</button><button id="accept">Apply fit</button></div>
       <small id="optionNote" role="status"></small>
     </div>
@@ -64,6 +80,7 @@ $("app").innerHTML = `
     <div class="row"><div class="switch angle"><button id="b45">2 × 45°</button><button id="b22">2 × 22.5°</button></div>
     <label><input type="checkbox" id="hasTrap"> Add trap</label></div>
     ${sliders.map(([id, label]) => `<div class="control" id="${id}Row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${id === "gap" ? 0 : -180}" max="${id === "gap" ? 12 : 180}" step="${id === "gap" ? 0.0625 : 1}"><input type="number" aria-label="${label} value" id="${id}Val" step="any"><span>${id === "gap" ? "in" : "°"}</span></div>`).join("")}
+    <div class="row" id="leadInfo" hidden><small id="leadLength"></small><button class="plain" id="removeLead">Remove inlet</button></div>
     <div class="row" id="tailInfo" hidden><small id="tailLength"></small><button class="plain" id="removeTail">Remove outlet</button></div>
     <div class="row note"><span>Shortest exposed pipe</span><code id="minimum"></code></div>
     <div class="row note"><span>Outlet XYZ</span><code id="position"></code></div>
@@ -120,6 +137,16 @@ function paint() {
     m = build(p);
   $("family").textContent =
     (p.trap !== null ? "Trap + " : "") + p.angle + "° offset";
+  $("row-lead").hidden = $("leadInfo").hidden = p.lead === null;
+  button("removeLead").disabled = !!fixedBy(l, "lead");
+  $("leadLength").textContent =
+    p.lead === null
+      ? ""
+      : "Inlet cut " +
+        fmt(p.lead + DEPTH) +
+        " in · " +
+        fmt(p.lead) +
+        " in showing";
   $("row-tail").hidden = $("tailInfo").hidden = p.tail === null;
   button("removeTail").disabled = l.tail !== "free";
   $("tailLength").textContent =
@@ -141,6 +168,7 @@ function paint() {
   const shortest = Math.min(
     p.gap,
     p.tail ?? Infinity,
+    p.lead ?? Infinity,
     p.trap === null ? Infinity : 1,
   );
   $("minimum").textContent =
@@ -150,7 +178,9 @@ function paint() {
       ? "connector"
       : shortest === p.tail
         ? "outlet"
-        : "trap link");
+        : shortest === p.lead
+          ? "inlet"
+          : "trap link");
   $("position").textContent = xyz(m.point);
   $("axis").textContent = xyz(m.axis);
   [m.cut, p.gap, Math.hypot(m.point.x, m.point.y), m.point.z].forEach(
@@ -160,7 +190,7 @@ function paint() {
     `${p.angle === 45 ? "321 · p. 32 · 1.500" : "324 · p. 33 · 0.500"} in from bend center to socket stop. Each hub adds 0.750 in (p. 10). Connector cut = gap + 1.500 in. Outlet cut = exposed + 0.750 in.${p.trap !== null ? " Rigid 706 X · p. 57 · outlet face 7.34375 in out, 1.750 in up. Separate link cut 2.500 in." : ""}`;
   $("trapRow").hidden = $("row-trap").hidden = p.trap === null;
   input("hasTrap").checked = p.trap !== null;
-  input("hasTrap").disabled = !!fixedBy(l, "trap");
+  input("hasTrap").disabled = !!fixedBy(l, "trap") || p.lead !== null;
   for (const [id] of sliders) {
     const locked = !!fixedBy(
       l,
@@ -308,6 +338,7 @@ on("reset", () => {
   const change: Partial<Pose> = {};
   const l = session.locks;
   if (!fixedBy(l, "trap")) change.trap = null;
+  if (!fixedBy(l, "lead")) change.lead = null;
   if (!fixedBy(l, "first")) {
     change.roll = 15;
     change.angle = 45;
@@ -358,19 +389,79 @@ on("resolve", () => {
   );
 });
 on("removeTail", () => place({ tail: null }));
-function showOptions(t: Target) {
+on("removeLead", () => place({ lead: null }));
+input("sliding").onchange = () => {
+  if (comparing) showOptions(comparing, input("sliding").checked);
+};
+function showOptions(t: Target, sliding = session.pose.lead !== null) {
+  const previousAngle = preview?.angle ?? session.pose.angle;
+  input("sliding").checked = sliding;
+  $("travel").hidden = true;
   comparing = t;
   preview = undefined;
-  const options = compare(session, t);
+  const options = sliding
+    ? ([45, 22.5] as const).map((a) => slide(session, t, a))
+    : compare(session, t);
   const container = $("choices");
   container.replaceChildren();
   $("point-label").textContent = "XYZ  " + xyz(t.point);
   $("cutOrder").textContent =
-    "Connector + outlet" +
+    (sliding || session.pose.lead !== null
+      ? "Inlet + connector + outlet"
+      : "Connector + outlet") +
     (session.pose.trap === null
       ? ""
       : " · trap held at " + fmt(session.pose.trap) + "°");
-  function choose(c: Choice) {
+  function describe(b: HTMLButtonElement, c: Choice) {
+    b.querySelector(".cuts")!.textContent =
+      "Cut  " +
+      (c.leadCut === undefined ? "" : fmt(c.leadCut) + "″ + ") +
+      fmt(c.connectorCut) +
+      "″ + " +
+      fmt(c.tailCut) +
+      "″";
+    b.querySelector(".lengths")!.textContent =
+      "Showing " +
+      (c.pose.lead === null ? "" : fmt(c.pose.lead) + "″ + ") +
+      fmt(c.pose.gap) +
+      "″ + " +
+      fmt(c.pose.tail!) +
+      "″ · Min " +
+      fmt(c.margin) +
+      "″";
+  }
+  function choose(c: Choice, typing = false) {
+    button("accept").disabled = false;
+    const active = button(c.angle === 45 ? "opt45" : "opt22");
+    active.onclick = () => choose(c);
+    describe(active, c);
+    if (c.interval) {
+      const [lo, hi] = c.interval;
+      $("travel").hidden = false;
+      const slider = input("station"),
+        number = input("stationNumber");
+      slider.min = number.min = String(lo);
+      slider.max = number.max = String(hi);
+      slider.value = String(c.pose.lead);
+      if (!typing) number.value = String(Number(c.pose.lead!.toFixed(9)));
+      slider.disabled = number.disabled = button("center").disabled = lo === hi;
+      $("travelRange").textContent =
+        lo === hi
+          ? "Fixed at " + asText(lo) + " in"
+          : asText(lo) + "–" + asText(hi) + " in";
+      function move(x?: number, typing = false) {
+        const result = slide(session, t, c.angle, x);
+        if ("reason" in result) {
+          button("accept").disabled = true;
+          $("optionNote").textContent = result.reason;
+          return;
+        }
+        choose(result, typing);
+      }
+      slider.oninput = () => move(slider.valueAsNumber);
+      number.oninput = () => move(number.valueAsNumber, true);
+      button("center").onclick = () => move();
+    }
     preview = c;
     container
       .querySelectorAll("button")
@@ -403,23 +494,18 @@ function showOptions(t: Target) {
       info.textContent = o.reason;
     } else {
       b.onclick = () => choose(o);
-      info.textContent =
-        "Cut  " + fmt(o.connectorCut) + "″ + " + fmt(o.tailCut) + "″";
+      info.className = "cuts";
       const sub = document.createElement("small");
       sub.className = "lengths";
-      sub.textContent =
-        "Showing " +
-        fmt(o.pose.gap) +
-        "″ + " +
-        fmt(o.pose.tail!) +
-        "″ · Min " +
-        fmt(o.margin) +
-        "″";
-      b.append(sub);
+      b.append(sub, info);
+      describe(b, o);
     }
     b.append(info);
   }
-  const first = options.find((o): o is Choice => "pose" in o);
+  const first =
+    options.find(
+      (o): o is Choice => "pose" in o && o.angle === previousAngle,
+    ) ?? options.find((o): o is Choice => "pose" in o);
   button("accept").disabled = !first;
   if (first) choose(first);
   else {
@@ -437,10 +523,13 @@ on("compare", () => showOptions(goal ?? targetAt(session.pose)));
 on("further", () => {
   if (!comparing) return;
   const { point, axis } = comparing;
-  showOptions({
-    point: point.clone().addScaledVector(axis.clone().normalize(), 1),
-    axis,
-  });
+  showOptions(
+    {
+      point: point.clone().addScaledVector(axis.clone().normalize(), 1),
+      axis,
+    },
+    input("sliding").checked,
+  );
 });
 on("cancel", () => {
   clearOptions();

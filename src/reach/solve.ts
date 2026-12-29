@@ -66,7 +66,7 @@ export function solve(
       return best
         ? { ...best, complete: false }
         : { status: "budget_exhausted", reason: "Pose budget exhausted." };
-    const { i, start, zero, side } = frame(yaw);
+    const { i, start, zero, side } = frame(yaw, p.lead);
     const ray = point
       .clone()
       .sub(start)
@@ -98,6 +98,7 @@ export function solve(
     const pose = {
       angle: p.angle,
       trap: yaw,
+      lead: p.lead,
       tail: p.tail,
       roll,
       turn,

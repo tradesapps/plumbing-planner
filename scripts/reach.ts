@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fresh, read, apply } from "../src/reach/session";
 import { targetFrom } from "../src/reach/solve";
-import { compare } from "../src/reach/compare";
+import { compare, slide } from "../src/reach/compare";
 import { parts } from "../src/reach/model";
 
 function run(path: string) {
@@ -21,14 +21,21 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "solve" || cmd.type === "compare") &&
+      (cmd.type === "solve" ||
+        cmd.type === "compare" ||
+        cmd.type === "slide") &&
       Array.isArray(cmd.target) &&
       cmd.target.length === 6 &&
       cmd.target.every(Number.isFinite)
     ) {
       const target = targetFrom(cmd.target);
-      if (cmd.type === "compare") {
-        const options = compare(state, target);
+      if (cmd.type === "compare" || cmd.type === "slide") {
+        const options =
+          cmd.type === "slide"
+            ? ([45, 22.5] as const).map((a) =>
+                slide(state, target, a, cmd.station),
+              )
+            : compare(state, target);
         if (cmd.select === undefined) {
           if (cmd !== doc.commands.at(-1))
             throw Error("Select a bend pair before continuing");

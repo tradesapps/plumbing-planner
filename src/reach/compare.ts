@@ -17,6 +17,8 @@ export type Choice = {
   pose: Pose;
   connectorCut: number;
   tailCut: number;
+  leadCut?: number;
+  interval?: [number, number];
   margin: number;
   error: number;
   degrees: number;
@@ -36,7 +38,7 @@ export function option(
   const reject = (reason: string) => ({ angle, reason });
   if (fixedBy(locks, "first") && p.angle !== angle)
     return reject("The first elbow is fixed.");
-  const { i, start } = frame(p.trap);
+  const { i, start } = frame(p.trap, p.lead);
   const u = target.axis.clone().normalize();
   if (![...u, ...target.point].every(Number.isFinite) || u.lengthSq() < 0.99)
     return reject("Check the target point and axis.");
@@ -72,10 +74,62 @@ export function option(
     pose: fit.pose,
     connectorCut: m.cut,
     tailCut: tail + DEPTH,
-    margin: Math.min(fit.pose.gap, tail, p.trap === null ? Infinity : 1),
+    leadCut: p.lead == null ? undefined : p.lead + DEPTH,
+    margin: Math.min(
+      fit.pose.gap,
+      tail,
+      p.lead ?? Infinity,
+      p.trap === null ? Infinity : 1,
+    ),
     error: fit.error,
     degrees: fit.degrees,
   };
 }
 export const compare = (session: Session, target: Target) =>
   ([45, 22.5] as const).map((a) => option(session, target, a));
+
+// A translation along parallel end axes takes exactly the same length from
+// one outer cut as it adds to the other. Intersect the two length constraints.
+export function slide(
+  s: Session,
+  target: Target,
+  angle: Pose["angle"],
+  station?: number,
+): Option {
+  const reject = (reason: string) => ({ angle, reason });
+  const { point, axis } = target;
+  const dir = axis.clone().normalize();
+  if (s.pose.trap !== null || Math.hypot(dir.x, dir.y, dir.z + 1) > 1e-10)
+    return reject("Sliding needs parallel downward ends without a trap.");
+  const f = leg(angle);
+  const total =
+    -point.z - 2 * f - Math.hypot(point.x, point.y) / Math.tan(angle * RAD);
+  const min = 0.25,
+    max = 36,
+    eps = 1e-9;
+  let lo = Math.max(min, total - max),
+    hi = Math.min(max, total - min);
+  if (lo > hi + eps)
+    return reject(
+      total < 2 * min
+        ? "Too little room for two ¼ in ends."
+        : "Outer pipes exceed the 36 in limits.",
+    );
+  if (hi < lo) hi = lo;
+  if (fixedBy(s.locks, "lead")) {
+    const fixed = s.pose.lead;
+    if (fixed === null) return reject("The pinned elbow has no inlet pipe.");
+    if (fixed < lo - eps || fixed > hi + eps)
+      return reject("Fixed inlet outside this range.");
+    lo = hi = fixed;
+  }
+  if (
+    station !== undefined &&
+    (!Number.isFinite(station) || station < lo - eps || station > hi + eps)
+  )
+    return reject("Inlet outside the available range.");
+  const lead = Math.max(lo, Math.min(hi, station ?? (lo + hi) / 2));
+  const fit = option({ ...s, pose: { ...s.pose, lead } }, target, angle);
+  if ("reason" in fit) return fit;
+  return { ...fit, interval: [lo, hi] };
+}

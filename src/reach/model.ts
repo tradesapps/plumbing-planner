@@ -6,7 +6,7 @@ export const DEPTH = 0.75,
 export const TRAP_FACE = 6 + 19 / 32 + DEPTH,
   RISE = 4.75 - 2.25 - DEPTH;
 export const RAD = Math.PI / 180;
-export const parts = ["trap", "first", "pipe", "last", "tail"] as const;
+export const parts = ["trap", "lead", "first", "pipe", "last", "tail"] as const;
 export type Part = (typeof parts)[number];
 export type State = "free" | "pin" | "installed";
 export type Locks = Record<Part, State>;
@@ -16,6 +16,7 @@ export type Pose = {
   turn: number;
   gap: number;
   trap: number | null;
+  lead: number | null;
   tail: number | null; // exposed length to a free cut end, null at the outlet face
 };
 export type Target = { point: V; axis: V };
@@ -25,6 +26,7 @@ export const initial: Pose = {
   turn: 0,
   gap: 3,
   trap: null,
+  lead: null,
   tail: null,
 };
 export const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
@@ -34,18 +36,18 @@ const horizontal = (deg: number) =>
   new V(Math.cos(deg * RAD), Math.sin(deg * RAD), 0);
 const move = (p: V, axis: V, length: number) =>
   p.clone().addScaledVector(axis, length);
-export function frame(yaw: number | null) {
+export function frame(yaw: number | null, lead: number | null = null) {
   const i = yaw === null ? down() : horizontal(yaw);
   const start =
     yaw === null
-      ? new V()
+      ? new V(0, 0, -(lead ?? 0))
       : new V(0, 0, RISE).addScaledVector(i, TRAP_FACE + LINK);
   const zero = yaw === null ? new V(1, 0, 0) : down();
   const side = yaw === null ? new V(0, 1, 0) : new V(-i.y, i.x, 0);
   return { i, start, zero, side };
 }
 export function build(p: Pose) {
-  const { i, start, zero, side } = frame(p.trap);
+  const { i, start, zero, side } = frame(p.trap, p.lead);
   const a = p.angle * RAD,
     b = p.roll * RAD,
     t = p.turn * RAD,
@@ -95,6 +97,7 @@ export function fixedBy(locks: Locks, part: Part) {
 export function conflict(p: Pose, next: Pose, locks: Locks) {
   const changes: Part[] = [];
   if (p.trap !== next.trap) changes.push("trap");
+  if (p.lead !== next.lead) changes.push("lead");
   if (p.angle !== next.angle || p.roll !== next.roll) changes.push("first");
   if (p.gap !== next.gap) changes.push("pipe");
   if (p.turn !== next.turn) changes.push("last");

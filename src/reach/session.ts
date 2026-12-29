@@ -2,12 +2,13 @@ import { parts, initial, conflict, MAX_GAP } from "./model";
 import type { Pose, Part, Locks, State, Target } from "./model";
 import { solve } from "./solve";
 
-export type Session = { version: 2; pose: Pose; locks: Locks };
+export type Session = { version: 3; pose: Pose; locks: Locks };
 export function fresh(): Session {
   return {
-    version: 2,
+    version: 3,
     pose: { ...initial },
     locks: {
+      lead: "free",
       trap: "free",
       first: "free",
       pipe: "free",
@@ -37,7 +38,24 @@ export function read(raw: string): Session {
     p.tail = null;
   }
   if (
-    obj?.version !== 2 ||
+    obj?.version === 2 &&
+    p &&
+    obj.locks &&
+    !("lead" in p) &&
+    !("lead" in obj.locks)
+  ) {
+    obj.version = 3;
+    obj.locks.lead = "free";
+    p.lead = null;
+  }
+  if (
+    obj?.version !== 3 ||
+    (p?.lead === null
+      ? obj.locks?.lead !== "free"
+      : !Number.isFinite(p?.lead) ||
+        p.lead <= 0 ||
+        p.lead > 36 ||
+        p.trap !== null) ||
     !p ||
     ![22.5, 45].includes(p.angle) ||
     !Number.isFinite(p.gap) ||
@@ -54,13 +72,14 @@ export function read(raw: string): Session {
   )
     throw Error("Invalid assembly. Original retained.");
   return {
-    version: 2,
+    version: 3,
     pose: {
       angle: p.angle,
       roll: p.roll,
       turn: p.turn,
       gap: p.gap,
       trap: p.trap,
+      lead: p.lead,
       tail: p.tail,
     },
     locks: { ...obj.locks },
@@ -96,6 +115,8 @@ export function apply(session: Session, cmd: Command): Session {
     throw Error("Invalid trap rotation");
   if (cmd.change.tail != null && !Number.isFinite(cmd.change.tail))
     throw Error("Invalid outlet length");
+  if (cmd.change.lead != null && !Number.isFinite(cmd.change.lead))
+    throw Error("Invalid inlet length");
   const proposed = { ...pose, ...cmd.change };
   const fixed = conflict(pose, proposed, locks);
   if (fixed) throw Error("Blocked by fixed " + fixed + ".");

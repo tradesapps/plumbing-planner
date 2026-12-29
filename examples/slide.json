@@ -1,0 +1,7 @@
+{
+  "commands": [
+    { "type": "slide", "target": [4, 0, -14, 0, 0, -1], "select": 45, "station": 0.71875 },
+    { "type": "lock", "part": "first", "state": "pin" },
+    { "type": "slide", "target": [4, 0, -15, 0, 0, -1] }
+  ]
+}

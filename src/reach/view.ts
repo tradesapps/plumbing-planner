@@ -96,6 +96,12 @@ function assembly(root: Group, pose: Pose, locks: Locks) {
     collar(root, exit, m.i.clone().negate(), locked("trap"));
     tube(root, exit, m.start, 1.1875, TEAL);
   }
+  if (pose.lead != null) {
+    const color = locked("lead") ? ORANGE : 0x247896;
+    tube(root, new V(), m.start, 1.1875, color);
+    tube(root, new V(), m.start, 1.0335, 0x103743);
+    solid(root, new T.RingGeometry(1.0335, 1.1875, 56), color);
+  }
   elbow(root, m.start, m.i, m.first, m.face1, m.v, locked("first"));
   tube(root, m.face1, m.face2, 1.1875, locked("pipe") ? ORANGE : TEAL);
   elbow(root, m.face2, m.v, m.last, m.face, m.axis, locked("last"));
