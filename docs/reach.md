@@ -1658,3 +1658,15 @@ Select either end. The two values on each line show the miss at the commanded se
 Expand **Measurements and margins** for signed XYZ deviations (tip minus goal), remaining length and angular allowances, grade and limiting settings. Each percentage uses its own budget. The connector and outlet rows use the distance to the closer stock bound. An exact constraint has no percentage. Grade is a separate minimum. The worst position, direction and fall can occur at different settings.
 
 In the CLI, inspect `plan.measurements[0]` for A and `plan.measurements[1]` for B. Replay the worst position with its own connector, outlet and turn. Those lengths include the modeled uncertainty and do not change a pinned part.
+
+## Move B after pinning A
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/retarget.json`. The first command pins the connector at A. The final `retarget` command offsets the remembered B position in world XYZ inches, keeping the remembered direction. Every trial starts from the same B, with the 4.5625″ connector held and the 5.75″ outlet available.
+
+| Shift from B (in) | Result |
+| --- | --- |
+| −1.25, −0.32, +0.12 | Keep the outlet and set the last elbow to about 43.39894°. |
+| −1.25, −0.33, +0.12 | Replace the outlet with 5.734375″. |
+| +0.25, 0, 0 | No fit for the held connector under these limits. A stays intact. |
+
+The returned `plan.replay` starts after pinning. It uses a single placement command with the full shifted point and the unchanged axis. The remembered end remains the original reference for later moves.

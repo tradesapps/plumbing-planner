@@ -1,3 +1,4 @@
+import {retarget} from "../src/reach/retarget"
 import {labPair} from "../src/reach/lab-pair"
 import {sharedAllowance} from "../src/reach/shared-allowance"
 import {sharedTravel} from "../src/reach/shared-travel"
@@ -112,6 +113,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="retarget"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use retarget as the final command.")
+      return retarget(state,cmd,cmd.shift)
     }
     if(cmd.type==="labPair"){
       if(cmd!==doc.commands.at(-1))throw Error("Use labPair as the final command.")
