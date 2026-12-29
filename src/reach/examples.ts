@@ -1,0 +1,147 @@
+import "./examples.css";
+export const examples = [
+  [
+    "Start here",
+    [
+      [
+        "fall",
+        "openFall",
+        "Try pinning a falling pair",
+        "Apply & pin the first elbow. Try −45° on the second and watch what stays fixed.",
+      ],
+      [
+        "sweep&case=pairs",
+        "openPairs",
+        "Compare bends at one outlet",
+        "Swap 45° and 22.5° bends at 30°. Compare the purple path and the three cuts.",
+      ],
+      [
+        "sweep&case=job",
+        "openJobCopy",
+        "Solve a copy of the saved job",
+        "Save a trap and outlet pipe in the lab first. Export your fit to bring it back.",
+      ],
+    ],
+  ],
+  [
+    "Where can the end go?",
+    [
+      [
+        "volume",
+        "openVolume",
+        "Four paths to one point",
+        "Pick a path, then pin one part to reduce the reachable region.",
+      ],
+      [
+        "trap",
+        "openDemo",
+        "Try trap demo",
+        "Hold the 5″ connector and change the trap heading.",
+      ],
+      [
+        "axis",
+        "openAxis",
+        "Match a fixed outlet and direction",
+        "Compare two solutions with the same exit axis.",
+      ],
+      [
+        "swap",
+        "openSwap",
+        "Switch pairs at a fixed face",
+        "Compare the inlet and connector spare on both families.",
+      ],
+      [
+        "sweep",
+        "openSweep",
+        "Vary all three cuts",
+        "Start at 23.456° and drag through the whole-degree fits.",
+      ],
+      [
+        "sweep&case=parallel",
+        "openParallel",
+        "Slide two parallel pipes",
+        "Shorten the inlet and watch the outlet grow.",
+      ],
+      [
+        "sweep&case=tangent",
+        "openTangent",
+        "Use the full bend",
+        "Slide the inlet with both elbows at maximum deflection.",
+      ],
+    ],
+  ],
+  [
+    "What fits on site?",
+    [
+      [
+        "sweep&case=stock",
+        "openStock",
+        "Use the pieces on hand",
+        "Set the inlet to 9.5″ and check Exact to isolate one fit.",
+      ],
+      [
+        "sweep&case=grade",
+        "openGrade",
+        "Check the fall",
+        "Compare 30° and 32° at ¼ in/ft on the connector and outlet.",
+      ],
+      [
+        "connector",
+        "openConnector",
+        "Try a shorter connector",
+        "Check the cut window with saw and roll errors.",
+      ],
+      [
+        "tape",
+        "openTape",
+        "Round two cuts together",
+        "Compare the outlet miss with separate rounding.",
+      ],
+      [
+        "marks",
+        "openMarks",
+        "Try cuts and rolls together",
+        "Compare saw error alone with both setting errors.",
+      ],
+      [
+        "grid",
+        "openGrid",
+        "Explore the tape grid",
+        "Record a glued first elbow and solve the remaining turn.",
+      ],
+    ],
+  ],
+  [
+    "What did sampling miss?",
+    [
+      [
+        "sweep&case=narrow",
+        "openNarrow",
+        "Between whole degrees",
+        "Explore a 0.339° range when no whole-degree heading works.",
+      ],
+      [
+        "recover",
+        "openRecover",
+        "Recover a missed pair",
+        "Try Exact end to see a fit missed by 182 sampled rolls.",
+      ],
+    ],
+  ],
+] as const;
+export function exampleDialog(button: HTMLElement) {
+  const dlg = document.createElement("dialog");
+  dlg.id = "reachExamples";
+  dlg.setAttribute("aria-labelledby", "chooserTitle");
+  dlg.innerHTML = `<div class="pickerHead"><div><h2 id="chooserTitle">Explore Reach</h2><p>Opens a separate tab. Only the saved-job option reads your lab save.</p></div><button type="button" id="closeExamples" autofocus>Close</button></div>
+ ${examples.map(([group, items]) => "<section><h3>" + group + "</h3><div>" + items.map(([demo, id, title, hint]) => '<a id="' + id + '" href="?demo=' + demo + '" target="_blank" rel="noopener"><strong>' + title + ' <svg width="12" height="12" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 10 10 2M3 2h7v7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></strong><span>' + hint + "</span></a>").join("") + "</div></section>").join("")}
+ <footer>2″ ABS · nominal geometry. Verify field dimensions, fall and clearance separately.</footer>`;
+  document.body.append(dlg);
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = () => {
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  };
+  dlg.querySelector("button")!.onclick = () => dlg.close();
+  dlg.onclose = () => button.focus({ preventScroll: true });
+}

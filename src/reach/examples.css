@@ -1,0 +1,110 @@
+#examplesButton {
+  font-size: 12px;
+  color: #006c66;
+  background: #e8f6f3;
+  border-color: #b7deda;
+  padding: 7px 12px;
+}
+#reachExamples {
+  padding: 0;
+  color: #193645;
+  width: min(850px, 94vw);
+  max-height: 90dvh;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 16px 58px #1c34423d;
+  overscroll-behavior: contain;
+}
+#reachExamples::backdrop {
+  background: #142a3db0;
+}
+#reachExamples .pickerHead {
+  display: flex;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 20px 24px;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#reachExamples h2 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  font-weight: 700;
+}
+#reachExamples p {
+  font-size: 13px;
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+#reachExamples section {
+  padding: 18px 24px 0;
+}
+#reachExamples h3 {
+  font-size: 15px;
+  margin: 0 0 9px;
+}
+#reachExamples section > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#reachExamples section a {
+  padding: 12px 14px;
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #006963;
+  text-decoration: none;
+  background: #f5f9fa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0;
+  font-weight: 500;
+}
+#reachExamples section:first-of-type a {
+  background: #eaf7f3;
+  border-color: #c2ded7;
+}
+#reachExamples section a:hover,
+#reachExamples section a:focus-visible {
+  outline: 2px solid #15817d;
+  outline-offset: 0;
+}
+#reachExamples span {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+  color: #405465;
+}
+#reachExamples footer {
+  padding: 18px 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+body:has(#reachExamples[open]) {
+  overflow: hidden;
+}
+@media (max-width: 700px) {
+  #reachExamples section > div {
+    grid-template-columns: 1fr;
+  }
+  #reachExamples section {
+    padding: 16px 14px 0;
+  }
+  #reachExamples .pickerHead {
+    padding: 14px;
+  }
+  #reachExamples p {
+    font-size: 12px;
+  }
+  .sweep header .tools {
+    gap: 4px;
+  }
+  .sweep #examplesButton {
+    padding: 6px;
+  }
+}

@@ -2,6 +2,18 @@
 
 The input datum is the center of the first inlet **face**, at the origin, pointing down. World Z is up. All coordinates are inches. A roll rotates a dry joint around the entering pipe axis. No bend angle changes. This is a geometry study. It does not certify drainage, fit through framing, field tolerances or code compliance.
 
+## First visit
+
+Open **Examples** beside **Fixed pipe end** in the main lab. Each example opens in a separate tab. The **Examples** button in the three-cut explorer opens the same list.
+
+1. **Try pinning a falling pair** (`/?demo=fall`). Pick a teal point and choose **Apply & pin first elbow**. Change only the second roll and compare the two assemblies.
+2. **Compare bends at one outlet** (`/?demo=sweep&case=pairs`). Keep the end fixed while swapping two different pairs. Compare the connector grade and cuts.
+3. **Solve a copy of the saved job** (`/?demo=sweep&case=job`). Start from a saved rigid trap with an outlet pipe. Bring the accepted pose back through the lab’s guarded Open command.
+
+The other groups cover point and direction targets, cut and fall constraints, and examples missed by angular sampling. These are nominal 2″ ABS assemblies. The rigid trap link is level. Check body clearance, grading, installation access and actual part dimensions independently.
+
+![Examples organized by task](reach/start-examples.png)
+
 ## Dimension audit
 
 [Charlotte Pipe DC-DWV](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf), updated April 7, 2026. Checked the 2-inch ABS rows and the extension lines of the original figures. Local reference SHA-256 80e0682c02b0b58de6ab75b32940f73a845cfd0e9ab52989fb8358f4195736fb. Verify critical dimensions with the manufacturer. Values below are catalog nominal.
@@ -1236,7 +1248,7 @@ A minimum of 10 in/ft rejects that fixed outlet direction regardless of the chos
 
 ## Solve a copy of a saved job
 
-In the main lab, use a rigid trap, a link to the first bend, a connector, and an outlet pipe. **Remember end** stores an outlet point and direction. Place or pin the parts you want to keep, then **Save**. Choose **Solve a copy of the saved job** or open `/?demo=sweep&case=job` on the same origin. The copy reads the last save, so save any edits you want to include first.
+In the main lab, use a rigid trap, a link to the first bend, a connector, and an outlet pipe. **Remember end** stores an outlet point and direction. Place or pin the parts you want to keep, then **Save**. Choose **Examples → Solve a copy of the saved job** or open `/?demo=sweep&case=job` on the same origin. The copy reads the last save, so save any edits you want to include first.
 
 The copy proposes a fit to the remembered outlet if present. **Use accepted end** restores the target to the accepted geometry. **Use remembered outlet** retries the original destination. The preview cannot change an installed or pinned prefix. If the lab save changes in another tab, acceptance pauses. **Refresh copy** replaces this tab's progress only after confirmation and only when all held records agree. A fresh tab starts from the latest lab save.
 

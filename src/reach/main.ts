@@ -1,3 +1,4 @@
+import { exampleDialog } from "./examples";
 import {
   connectorDemo,
   connectorGuide,
@@ -158,8 +159,7 @@ $("app").innerHTML = `
   ${clockPanel}
   ${showMarksDemo ? rollPanel : ""}
   <div class="block compare">
-    <div class="row"><h2>Fixed pipe end</h2>${demo ? "<small>Examples</small>" : '<a href="?demo=trap" target="_blank" rel="noopener" id="openDemo">Try trap demo</a>'}</div>
-    ${!demo ? '<a id="openJobCopy" href="?demo=sweep&case=job" target="_blank" rel="noopener">Solve a copy of the saved job ↗</a><a href="?demo=sweep" target="_blank" rel="noopener">Vary all three cuts ↗</a><a href="?demo=axis" target="_blank" rel="noopener" id="openAxis">Match a fixed outlet and direction</a><a id="openVolume" href="?demo=volume" target="_blank" rel="noopener">Explore four paths to one point ↗</a><a href="?demo=marks" target="_blank" rel="noopener" id="openMarks">Try cuts and rolls together ↗</a><a id="openFall" href="?demo=fall" target="_blank" rel="noopener">Try pinning a falling pair ↗</a><a id="openRecover" href="?demo=recover" target="_blank" rel="noopener">Recover a missed pair ↗</a><a id="openGrid" href="?demo=grid" target="_blank" rel="noopener">Explore the tape grid ↗</a><a id="openConnector" href="?demo=connector" target="_blank" rel="noopener">Try a shorter connector ↗</a>' : ""}
+    <div class="row"><h2>Fixed pipe end</h2><button id="examplesButton">Examples</button></div>
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
     <button class="plain" id="narrow">Try a fit missed by ¼° steps</button>
     <button id="continuePin" hidden>Compare from pin</button>
@@ -290,6 +290,7 @@ const say = (msg: string, bad = false) => {
   $("message").textContent = msg;
   $("message").classList.toggle("error", bad);
 };
+exampleDialog($("examplesButton"));
 let session = fresh(),
   previous: Pose | undefined,
   goal: Target | undefined;

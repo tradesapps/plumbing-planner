@@ -1,3 +1,4 @@
+import { exampleDialog } from "./examples";
 import { KEY } from "./session";
 import { jobCopy, readJobCopy, changedSource } from "./sweep-job";
 import gradeCase from "../../examples/three-grade.json";
@@ -96,7 +97,7 @@ if (job) {
 document.body.className = "volume sweep";
 document.title = "Reach · Three cuts";
 get("app").innerHTML =
-  `<header><div class="brand">Reach <span>Three cuts</span></div><div class="tools"><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
+  `<header><div class="brand">Reach <span>Three cuts</span></div><div class="tools"><button id="examplesButton">Examples</button><button id="reset">Reset example</button><a href="./">Return to lab</a></div></header>
 <main><section class="stage"><div id="viewport"></div>
 <div class="float top"><div><div class="kicker" id="bendTitle">2 IN · ABS</div><h1>One fixed outlet</h1></div><div class="switch views"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
 <div class="float lower"><span id="legend"></span><label><input id="ghost" type="checkbox"> Show accepted</label></div>
@@ -119,6 +120,7 @@ get("app").innerHTML =
 <div class="coords">${["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"].map((t, i) => "<label>" + t + '<input type="number" id="x' + i + '" step="any"></label>').join("")}</div>
 <small>XYZ in inches. The direction is normalized. Previewing leaves the accepted placement unchanged.</small></div>
 <div class="block"><button id="export">Export accepted JSON</button><p id="receipt"></p><small>Saved in this tab only. Nominal geometry. Check clearance, fall and code separately.</small></div></aside></main>`;
+exampleDialog(get("examplesButton"));
 const minimumField = input("sweepFall");
 minimumField.value = savedMinimum === undefined ? "" : String(savedMinimum);
 minimumField.oninput = () => {
