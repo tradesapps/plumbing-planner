@@ -306,3 +306,20 @@ Replay with `npm run reach -- examples/align-cut.json`. Both paths use cuts of 2
 Let K be the radius to the first elbow center about the trap axis at the rise datum. D is the distance between elbow centers (8″ here), a is the bend angle. The second center is at a fixed radius whose square is K² + D² + 2KD cos(a). Intersect the reverse ray from the pipe end with this sphere. Only the nearer intersection can extend outward along the specified axis because the two bends turn at most 90°. Projecting that center onto the horizontal trap heading must give K + D cos(a). That gives at most two headings. Check each against both turns, socket lengths and locks, then replay it. No heading grid is used.
 
 This assumes a rigid level trap, one fixed link length, equal-angle bends, a 1.5–13.5″ connector cut and ¼–36″ of exposed outlet. Replay requires a point error at most 1e-7″ and direction error at most 1e-6°. Enter unrounded values. A miss is limited to this numerical construction and its bounds. Access, clearance and proper drainage still need checking.
+
+## Finding the connector length
+
+In a fresh **Try trap demo** tab keep the first roll pair at 65°. Select **Solve again using this outlet axis → Cancel**. Change the connector to 5.01″. **Find matching headings** finds no match. **Find other cut lengths** treats the entered number as a stock comparison only. Switch between the results. Positive means material left over before kerf. Negative means the piece is short. Blank stock requests a new cut.
+
+| Trap heading | Connector cut | Outlet cut | Stock remaining | Minimum exposure |
+| --- | ---: | ---: | ---: | ---: |
+| 65° | 5.000000″ | 4.673925″ | +0.010000″ | 1.000000″ |
+| 31.922872° | 1.500572″ | 10.893823″ | +3.509428″ | 0.000572″ |
+
+![The second choice brings the hubs nearly into contact](reach/other-cuts.png)
+
+The first fit preserves more working space. Both reach the same point and axis with a 2.5″ link cut. The second leaves less than a thousandth of an inch between hubs. That is a nominal geometric fit, with no allowance for part variation. Pinning a connector freezes the upstream joints. Retrying then tests only the held heading. A comparison does not cut or install anything.
+
+`npm run reach -- examples/find-cut.json` lists both. Use `"target": "saved"` for a remembered end. Omit `stock` for new pipe. Specify a one-based `rank` and optional `pin` to apply. Choices are ordered by their shortest exposure, largest first, without assuming available stock is binding.
+
+For a horizontal trap heading h, subtract the first elbow center from the target. Project the result perpendicular to outgoing unit axis u, giving W. If the center distance is D and bend angle is a, then |W| = D sin(a) and W·h = D cos(a)(1 − h·u). Eliminate D, square and isolate roots over two bounded half-angle charts. Reconstruct and replay each candidate to remove spurious signs. The solver uses the same cut limits and replay tolerances as fixed-cut alignment. Numerical roots can coalesce. The reported set is a comparison of recovered placements, with unresolved coverage.

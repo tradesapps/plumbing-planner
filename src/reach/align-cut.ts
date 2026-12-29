@@ -72,29 +72,8 @@ export function alignCut(s: Session, target: Target, cut: number) {
     ? [p.trap]
     : [wrap(bearing - delta), wrap(bearing + delta)];
   for (const trap of new Set(headings)) {
-    const result = solve(
-      { ...p, trap, tail },
-      { ...locks, trap: "pin" },
-      target,
-    );
-    if (result.status !== "fit") continue;
-    const pose = { ...result.pose, gap };
-    if (conflict(p, pose, locks)) continue;
-    const m = build(pose);
-    const error = m.point.distanceTo(target.point);
-    const degrees =
-      Math.atan2(m.axis.clone().cross(u).length(), m.axis.dot(u)) / RAD;
-    if (error > 1e-7 || degrees > 1e-6) continue;
-    choices.push({
-      pose,
-      angle: p.angle,
-      leadCut: inletCut(p),
-      connectorCut: m.cut,
-      tailCut: m.tailCut!,
-      error,
-      degrees,
-      margin: Math.min(tail, gap, p.lead ?? LINK),
-    });
+    const fit = replayAt(s, target, trap, gap, tail);
+    if (fit) choices.push(fit);
   }
   return {
     choices,
@@ -103,5 +82,37 @@ export function alignCut(s: Session, target: Target, cut: number) {
       : fixedBy(locks, "trap")
         ? "No verified alignment with the held parts."
         : "No verified alignment for this direction and cut.",
+  };
+}
+
+// A candidate is useful only if the requested cut, original locks and
+// unrounded target all survive reconstruction from the two bend rolls.
+export function replayAt(
+  s: Session,
+  target: Target,
+  trap: number,
+  gap: number,
+  tail: number,
+): Choice | undefined {
+  const { pose: p, locks } = s;
+  const u = target.axis.clone().normalize();
+  const result = solve({ ...p, trap, tail }, { ...locks, trap: "pin" }, target);
+  if (result.status !== "fit") return;
+  const pose = { ...result.pose, gap };
+  if (conflict(p, pose, locks)) return;
+  const m = build(pose);
+  const error = m.point.distanceTo(target.point);
+  const degrees =
+    Math.atan2(m.axis.clone().cross(u).length(), m.axis.dot(u)) / RAD;
+  if (error > 1e-7 || degrees > 1e-6) return;
+  return {
+    pose,
+    angle: p.angle,
+    leadCut: inletCut(p),
+    connectorCut: m.cut,
+    tailCut: m.tailCut!,
+    error,
+    degrees,
+    margin: Math.min(tail, gap, p.lead ?? LINK),
   };
 }

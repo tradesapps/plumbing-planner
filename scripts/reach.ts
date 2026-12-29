@@ -10,6 +10,7 @@ import {
   forget,
 } from "../src/reach/session";
 import { targetFrom, targetAt } from "../src/reach/solve";
+import { compareStock } from "../src/reach/find-cut";
 import { alignCut } from "../src/reach/align-cut";
 import { compare, slide } from "../src/reach/compare";
 import { fitEnds } from "../src/reach/ends";
@@ -122,6 +123,7 @@ function run(path: string) {
     } else if (
       (cmd.type === "solve" ||
         cmd.type === "remember" ||
+        cmd.type === "findCut" ||
         cmd.type === "alignCut" ||
         cmd.type === "headings" ||
         cmd.type === "refine" ||
@@ -141,23 +143,26 @@ function run(path: string) {
         continue;
       }
       if (
+        cmd.type === "findCut" ||
         cmd.type === "alignCut" ||
         cmd.type === "headings" ||
         cmd.type === "refine" ||
         cmd.type === "improve"
       ) {
         const report =
-          cmd.type === "alignCut"
-            ? alignCut(state, target, cmd.cut)
-            : cmd.type === "improve"
-              ? improve(
-                  state,
-                  target,
-                  refine(state, target, cmd.step, cmd.budget),
-                )
-              : cmd.type === "refine"
-                ? refine(state, target, cmd.step, cmd.budget)
-                : headings(state, target, cmd.step);
+          cmd.type === "findCut"
+            ? compareStock(state, target, cmd.stock)
+            : cmd.type === "alignCut"
+              ? alignCut(state, target, cmd.cut)
+              : cmd.type === "improve"
+                ? improve(
+                    state,
+                    target,
+                    refine(state, target, cmd.step, cmd.budget),
+                  )
+                : cmd.type === "refine"
+                  ? refine(state, target, cmd.step, cmd.budget)
+                  : headings(state, target, cmd.step);
         if (cmd.rank === undefined) {
           if (cmd !== doc.commands.at(-1))
             throw Error("Choose a heading rank before continuing");

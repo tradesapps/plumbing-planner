@@ -1021,3 +1021,20 @@ select {
   display: block;
   color: #9b480c;
 }
+#findCut,
+#otherCuts {
+  margin: 5px 0;
+  width: 100%;
+}
+#stockInfo {
+  padding: 8px 10px;
+  background: #e4f6f2;
+  color: #00645a;
+  font-size: 12px;
+  line-height: 1.5;
+  border-radius: 6px;
+}
+#stockInfo.tight {
+  background: #fff2dc;
+  color: #904406;
+}
