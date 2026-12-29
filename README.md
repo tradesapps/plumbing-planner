@@ -2,6 +2,8 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [See both paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together) without touching the regular job.
 
+**Try cuts and rolls together** at **/?demo=marks**. [See why the combined errors miss](docs/reach.md#cut-and-roll-demo) even when the separate checks pass.
+
 <details>
 <summary>More experiments and walkthroughs</summary>
 

@@ -1,3 +1,4 @@
+import { marksDemo } from "./marks-demo";
 import { drawMarked } from "./marked-panel";
 import { drawError } from "./setting-panel";
 import {
@@ -68,12 +69,17 @@ const sliders = [
 const fmt = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : x.toFixed(3));
 const xyz = (v: Target["axis"]) => v.toArray().map(fmt).join("  ");
 const fields = ["X", "Y", "Z", "Axis X", "Axis Y", "Axis Z"];
-const demo = new URLSearchParams(location.search).get("demo") === "trap";
-const storageKey = demo ? KEY + ".demo.trap" : KEY;
+const exampleName = new URLSearchParams(location.search).get("demo");
+const showMarksDemo = exampleName === "marks";
+const demo = exampleName === "trap" || showMarksDemo;
+const storageKey = demo ? KEY + ".demo." + exampleName : KEY;
 function storage() {
   return demo ? window.sessionStorage : window.localStorage;
 }
-if (demo) document.title = "Reach · 5″ connector demo";
+if (demo)
+  document.title = showMarksDemo
+    ? "Reach · Cut and roll trial"
+    : "Reach · 5″ connector demo";
 $("app").innerHTML = `
 <header>
   <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M6 10h8m8 16h8" stroke="white" stroke-width="2"/></svg>
@@ -99,14 +105,27 @@ $("app").innerHTML = `
   <div class="metrics">${["Link cut", "Face gap", "Offset", "Vertical Δ"].map((s, j) => `<div><small>${s}</small><strong id="m${j}"></strong> in</div>`).join("")}</div>
  </section>
  <aside>
-  ${demo ? `<div class="demoBand"><div class="row"><strong>5″ connector · trap demo</strong><a href="./" id="returnLab">Return to lab</a></div><small>Try both roll pairs or slide the heading. Saves stay in this tab. Export to keep a copy.</small></div>` : ""}
+  ${
+    showMarksDemo
+      ? `<div class="demoBand" id="marksBand">
+    <div class="row"><strong>Cut and roll trial</strong><a href="./" id="returnLab">Return to lab</a></div>
+    <small>Compare ±0.012″ cuts and ±0.1° rolls. Blue is the proposal. Saves stay in this tab.</small>
+    <div class="row presets"><button id="sawOnly">Saw only</button><button id="rollsOnly">Rolls only</button><button id="together">Together</button></div>
+    <div id="demoResult" role="status"></div>
+  </div>`
+      : demo
+        ? `<div class="demoBand"><div class="row"><strong>5″ connector · trap demo</strong><a href="./" id="returnLab">Return to lab</a></div><small>Try both roll pairs or slide the heading. Saves stay in this tab. Export to keep a copy.</small></div>`
+        : ""
+  }
   <div id="partInspector" class="block" hidden>
     <div class="row"><strong id="partName">Pick a part</strong><button id="endPick" class="plain">Done</button></div>
     <div id="partInfo" role="status"></div>
     <div class="row"><small id="partStatus"></small><button id="pinPicked" hidden>Pin</button></div>
   </div>
+  ${showMarksDemo ? rollPanel : ""}
   <div class="block compare">
     <div class="row"><h2>Fixed pipe end</h2>${demo ? "<small>Examples</small>" : '<a href="?demo=trap" target="_blank" rel="noopener" id="openDemo">Try trap demo</a>'}</div>
+    ${!demo ? '<a href="?demo=marks" target="_blank" rel="noopener" id="openMarks">Try cuts and rolls together ↗</a>' : ""}
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
     <button class="plain" id="narrow">Try a fit missed by ¼° steps</button>
     <button id="continuePin" hidden>Compare from pin</button>
@@ -187,7 +206,7 @@ $("app").innerHTML = `
       <small id="optionNote" role="status"></small>
     </div>
   </div>
-  ${rollPanel}
+  ${showMarksDemo ? "" : rollPanel}
   ${tapePanel}
   <details class="block" id="fall">
     <summary id="fallTitle">Straight pipe grades</summary>
@@ -659,6 +678,34 @@ function paint() {
     m = build(p);
   const savedEnd = session.outlet ? recall(session) : undefined;
   const aimed = aimPreview();
+  if (showMarksDemo) {
+    const result = $("demoResult");
+    const facts = $("errorFacts");
+    const showing =
+      aiming && cutMode && aimed && $<HTMLDetailsElement>("jointError").open;
+    result.dataset.state = showing ? facts.dataset.state : "idle";
+    result.textContent = showing
+      ? facts.textContent
+      : !savedEnd
+        ? "Remember an end to use the trial."
+        : aiming && cutMode && !aimed
+          ? $("aimNote").textContent
+          : "Choose a preset to compare against the remembered end.";
+    for (const id of ["sawOnly", "rollsOnly", "together"]) {
+      button(id).disabled = !savedEnd || !!comparing;
+      const angle = id === "sawOnly" ? 0 : 0.1;
+      button(id).setAttribute(
+        "aria-pressed",
+        String(
+          !!showing &&
+            input("firstError").valueAsNumber === angle &&
+            input("secondError").valueAsNumber === angle &&
+            input("sawError").valueAsNumber ===
+              (id === "rollsOnly" ? 0 : 0.012),
+        ),
+      );
+    }
+  }
   button("recall").hidden = button("forget").hidden = !savedEnd;
   button("remember").disabled = aiming || (invalid && !comparing);
   button("remember").textContent =
@@ -1879,12 +1926,29 @@ function download(name: string, text: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-if (demo && !restoredSession)
+if (showMarksDemo && !restoredSession) session = marksDemo();
+else if (demo && !restoredSession)
   session = apply(session, { type: "place", change: { trap: 0, lead: 1 } });
 fill(build(session.pose));
 paint();
 say("Choose a target on the map or use a preset.");
-if (demo) {
+if (showMarksDemo) {
+  const preset = (angle: number, error: number) => {
+    if (!session.outlet || comparing) return;
+    input("firstError").value = String(angle);
+    input("secondError").value = String(angle);
+    input("sawError").value = String(error);
+    $<HTMLDetailsElement>("rollRoom").open = true;
+    $<HTMLDetailsElement>("jointError").open = true;
+    aiming = true;
+    mode(false, true);
+  };
+  on("sawOnly", () => preset(0, 0.012));
+  on("rollsOnly", () => preset(0.1, 0));
+  on("together", () => preset(0.1, 0.012));
+  if (!restoredSession) preset(0.1, 0.012);
+  view.preset("pair");
+} else if (demo) {
   button("cutExample").click();
   $("landError").textContent = "";
   if (!restoredSession) {

@@ -448,3 +448,15 @@ With the [first marked plan](#choosing-cuts-and-rolls-together) selected, leave 
 Either the cut errors alone or the roll errors alone stay within the limits. Together they can miss by 0.063517″. The failing combination uses 2.512″ for the trap link, 5.012″ for the connector, 4.6995″ for the outlet pipe and rolls of −20.1° and 30.9°. These are example errors, with full insertion assumed. They do not describe a manufacturer's tolerances.
 
 Run `npm run reach -- examples/saw.json`. The `saw` command checks the current trial against its target. It omits held lengths, including the connector if `holdConnector` is true on this command. For fixed rolls the outlet is affine in the cut lengths. Its distance to the target is convex, so at least one extreme combination attains the worst distance. The direction is independent of length. Each extreme combination gets its own angular check budget. Any inconclusive checks leave coverage unresolved unless a definite miss is found.
+
+## Cut and roll demo
+
+Open **/?demo=marks** from **Try cuts and rolls together**. The initial blue trial uses the first [marked cut set](#choosing-cuts-and-rolls-together). The solid assembly keeps its pinned trap at 65°. The remembered destination comes from the original unrounded geometry. The limit is 1/16″ and 1°.
+
+![Marked cuts demo with the combined miss](reach/marks-demo.png)
+
+1. Choose **Saw only**. Each of the three free lengths can move independently by ±0.012″.
+2. Choose **Rolls only**. Hold the lengths exact and allow ±0.1° at each dry elbow.
+3. Choose **Together**. Both single checks work. The combined box includes a 0.063517″ miss. Compare the next cut set or change the tolerances to see the effect.
+
+The controls change the error assumptions. The proposed assembly remains a trial until **Apply cuts and rolls**. **Save** stores the accepted assembly for this tab. Reload restores the saved pose and locks. Use a fresh tab from the lab for a fresh example. The trap demo and regular job have their own storage. Reproduce the initial combined check with `npm run reach -- examples/saw.json`.
