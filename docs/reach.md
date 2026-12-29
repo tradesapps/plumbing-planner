@@ -480,3 +480,13 @@ In **/?demo=marks**, enable **Compare plans with errors**. The two adjacent outl
 A second case shows why the additional pair matters. Run `npm run reach -- examples/compare-errors.json`. Of six nominal fits, only the second tolerates every modeled cut error of ±0.01″ and roll error of ±0.1°. Both leading options use a 4⅝″ outlet cut. The first (−19°, 2°) misses under error. The second (−20°, 3°) bounds the errors by 0.046271″ and 0.672487°. Add `"rank": 2` to the last command to apply that choice.
 
 The comparison considers up to six pairs per adjacent cut set and 16 plans total by default, sorted by nominal score. It uses 32 angular checks per length vertex. The command accepts `limit` up to 48 and `budget` up to 128. Untested pairs and unresolved checks remain separate. The detailed check on a selected plan has a larger budget, so it can sometimes resolve a range that the comparison left open.
+
+## Reading the bend direction
+
+Open **Elbow marks** in **/?demo=marks**. Choose **Rolls only**, apply, then select **2 · Second**. In **Pick part**, selecting either elbow also brings up its guide. The guide follows the solid assembly. During a blue trial it still reads the accepted solid. The cut list always describes the accepted assembly.
+
+![Downstream dial and second elbow on the solid assembly](reach/clocking.png)
+
+Look from the upstream end along the incoming pipe. Put the blue reference at twelve o’clock. Orange points toward the outgoing bend. For a vertical inlet the first reference is room +X. After the trap it is straight down. For elbow two, imagine turning it until the outlet is parallel to the original inlet and points the same way. That's zero. Transfer this plane to the connector before rotating. At 180° the two senses land at the same point.
+
+The dial measures the projected bend, so its sign can differ from the model control. In the screenshot the second control reads +31° and the downstream instruction is **31° counterclockwise**. Run `npm run reach -- examples/clocking.json` for a different pair with 20° and 3° counterclockwise. The CLI includes the three-dimensional reference vectors. Precision on the dial describes geometry only.

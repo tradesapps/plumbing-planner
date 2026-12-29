@@ -1,0 +1,43 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": {
+        "trap": 65,
+        "lead": 1,
+        "roll": -19.49,
+        "gap": 3.5,
+        "turn": 2.15,
+        "tail": 3.88
+      }
+    },
+    {
+      "type": "remember"
+    },
+    {
+      "type": "lock",
+      "part": "trap",
+      "state": "pin"
+    },
+    {
+      "type": "place",
+      "change": {
+        "roll": 0,
+        "turn": 0
+      }
+    },
+    {
+      "type": "compareErrors",
+      "target": "saved",
+      "step": 1,
+      "division": 16,
+      "error": 0.01,
+      "first": 0.1,
+      "second": 0.1,
+      "rank": 2
+    },
+    {
+      "type": "clocking"
+    }
+  ]
+}

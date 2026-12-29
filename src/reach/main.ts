@@ -1,3 +1,5 @@
+import { clockPanel, drawClock } from "./clock-panel";
+import type { Elbow } from "./clocking";
 import { marksDemo } from "./marks-demo";
 import { drawMarked } from "./marked-panel";
 import { drawError } from "./setting-panel";
@@ -122,6 +124,7 @@ $("app").innerHTML = `
     <div id="partInfo" role="status"></div>
     <div class="row"><small id="partStatus"></small><button id="pinPicked" hidden>Pin</button></div>
   </div>
+  ${clockPanel}
   ${showMarksDemo ? rollPanel : ""}
   <div class="block compare">
     <div class="row"><h2>Fixed pipe end</h2>${demo ? "<small>Examples</small>" : '<a href="?demo=trap" target="_blank" rel="noopener" id="openDemo">Try trap demo</a>'}</div>
@@ -302,9 +305,24 @@ try {
   damaged = true;
   $("saved").textContent = "Storage unavailable";
 }
+let guidePart: Elbow = "first";
+const guidePanel = $<HTMLDetailsElement>("clockPanel");
+guidePanel.ontoggle = paint;
+on("clockFirst", () => {
+  guidePart = "first";
+  paint();
+});
+on("clockLast", () => {
+  guidePart = "last";
+  paint();
+});
 let picked: Part | undefined;
 const view = new View($("viewport"), setTarget, (part) => {
   picked = part;
+  if (part === "first" || part === "last") {
+    guidePart = part;
+    guidePanel.open = true;
+  }
   paint();
   $("partInspector").closest("aside")!.scrollTop = 0;
 });
@@ -841,6 +859,13 @@ function paint() {
   const turns = study && "coverage" in study;
   const overlay = turns && input("overlay").checked ? otherPair : undefined;
   const activePair = $<HTMLSelectElement>("pairChoice").selectedIndex + 1;
+  const guide = guidePanel.open
+    ? drawClock(
+        { ...session, pose: p },
+        guidePart,
+        preview ? "Solid preview" : aimed ? "Accepted solid" : "Accepted",
+      )
+    : undefined;
   const caption = view.show(
     { ...session, pose: p },
     aiming ? savedEnd : (comparing ?? goal),
@@ -860,6 +885,7 @@ function paint() {
     study && "start" in study ? study : undefined,
     picked,
     overlay ? { pose: overlay.pose, active: activePair } : undefined,
+    guide,
   );
   $("ghostLabel").hidden =
     aiming || turns || (comparing ? !preview : !previous);

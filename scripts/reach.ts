@@ -1,3 +1,4 @@
+import { clockSheet, clocking } from "../src/reach/clocking";
 import { compareErrors } from "../src/reach/compare-errors";
 import { sawRange } from "../src/reach/saw-range";
 import { saw } from "../src/reach/saw";
@@ -119,6 +120,14 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
+    }
+    if (cmd.type === "clocking") {
+      if (cmd !== doc.commands.at(-1)) throw Error("Request clocking last.");
+      return {
+        instructions: clockSheet(state),
+        first: clocking(state, "first"),
+        second: clocking(state, "last"),
+      };
     }
     if (cmd.type === "cuts") {
       if (cmd !== doc.commands.at(-1)) throw Error("Request cuts last");

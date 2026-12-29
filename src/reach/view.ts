@@ -1,3 +1,4 @@
+import type { clocking } from "./clocking";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -309,6 +310,7 @@ export class View {
     segment?: Segment,
     selected?: Part,
     overlay?: { pose: Pose; active: number },
+    guide?: ReturnType<typeof clocking>,
   ) {
     const fit =
       this.segment !== segment ||
@@ -456,6 +458,57 @@ export class View {
       ring.position.copy(target.point);
       ring.quaternion.setFromUnitVectors(Z, target.axis.clone().normalize());
       tag(to, "TARGET", "target");
+    }
+    if (guide) {
+      const { origin, zero, inlet, toward, clockwise } = guide;
+      const ring = (angle: number, radius: number) =>
+        along(origin, zero.clone().applyAxisAngle(inlet, angle), radius);
+      const angle = (clockwise * Math.PI) / 180;
+      const blue = 0x147ebc,
+        amber = 0xe76312;
+      line(
+        this.root,
+        Array.from({ length: 73 }, (_, i) => ring((i * Math.PI) / 36, 2.15)),
+        0x668898,
+      );
+      for (let i = 0; i < 12; i++)
+        line(
+          this.root,
+          [ring((i * Math.PI) / 6, 2), ring((i * Math.PI) / 6, 2.28)],
+          0x567483,
+        );
+      tube(
+        this.root,
+        along(origin, zero, 1.36),
+        along(origin, zero, 2.65),
+        0.065,
+        blue,
+      );
+      tube(
+        this.root,
+        along(origin, toward, 1.4),
+        along(origin, toward, 2.32),
+        0.085,
+        amber,
+      );
+      if (Math.abs(angle) > 1e-6) {
+        const steps = Math.ceil(Math.abs(clockwise) / 4);
+        const curve = new T.CatmullRomCurve3(
+          Array.from({ length: Math.max(2, steps) + 1 }, (_, i) =>
+            ring((angle * i) / Math.max(2, steps), 2.15),
+          ),
+        );
+        solid(
+          this.root,
+          new T.TubeGeometry(curve, Math.max(2, steps), 0.046, 8, false),
+          amber,
+        );
+      }
+      tag(
+        along(origin, zero, 3.08),
+        guide.part === "first" ? "1 · ZERO" : "2 · ZERO",
+        "clockZero",
+      );
     }
     if (fit) this.preset();
     else if (

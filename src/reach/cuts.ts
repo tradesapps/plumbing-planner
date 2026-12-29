@@ -1,3 +1,4 @@
+import { clockSheet } from "./clocking";
 import {
   build,
   DEPTH,
@@ -108,6 +109,8 @@ export function cutSheet(session: Session) {
       plan.angle +
       "° · rolls " +
       plan.rolls.map((v) => v.toFixed(4) + "°").join(" / "),
+    "",
+    clockSheet(session),
     "",
     ...plan.rows.map(
       (r) =>
