@@ -151,3 +151,49 @@ export function chooseEnvelope(
     throw Error("Choose an available placement.");
   return adopt(s, row.pose, pin);
 }
+
+// A pinned trap fixes the axial projection. Mirroring only the transverse
+// component preserves the picked radius and elevation, even across ±180°.
+export function heldBearings(s: Session, radius: number, z: number) {
+  if (!fixedBy(s.locks, "trap") || fixedBy(s.locks, "first"))
+    throw Error("Hold just the trap and leave both elbows loose.");
+  const p = s.pose,
+    { K, square } = dimensions(p);
+  const at = radialSection(p, z).radii;
+  if (
+    !at ||
+    !Number.isFinite(radius) ||
+    radius < at[0] - tolerance ||
+    radius > at[1] + tolerance
+  )
+    return [];
+  const along = (radius * radius + (z - RISE) ** 2 + K * K - square) / (2 * K);
+  return angles(along / radius).flatMap((delta) => {
+    const bearing = wrap(p.trap! + delta);
+    const point = [
+      radius * Math.cos(bearing * RAD),
+      radius * Math.sin(bearing * RAD),
+      z,
+    ];
+    const paths = envelope(s, point).options.length;
+    return paths ? [{ bearing, point, paths }] : [];
+  });
+}
+
+export function remainingCircle(s: Session) {
+  if (!fixedBy(s.locks, "first") || fixedBy(s.locks, "last"))
+    throw Error("Hold the first elbow and leave the second loose.");
+  const p = s.pose,
+    { L, c, s: sn } = dimensions(p),
+    m = build(p);
+  const center = m.last.clone().addScaledVector(m.v, L * c);
+  return {
+    center: center.toArray(),
+    axis: m.v.toArray(),
+    radius: L * sn,
+    point(turn: number) {
+      if (!Number.isFinite(turn)) throw Error("Choose a finite second roll.");
+      return build({ ...p, turn: wrap(turn) }).point.toArray();
+    },
+  };
+}

@@ -1,7 +1,12 @@
 import { build, DEPTH, fixedBy, leg, RAD, type Part } from "./model";
 import { fresh, read, apply } from "./session";
-import { envelope, chooseEnvelope } from "./envelope";
-import { sectionView } from "./volume-section";
+import {
+  envelope,
+  chooseEnvelope,
+  heldBearings,
+  remainingCircle,
+} from "./envelope";
+import { sectionView, turnDial } from "./volume-section";
 import { View } from "./view";
 import { suggest, reading } from "./cut-plot";
 import "./reach.css";
@@ -57,6 +62,8 @@ el("app").innerHTML = `<header>
  <div class="row"><h2>Outlet point</h2><div class="switch"><button id="pair45">2 × 45°</button><button id="pair22">2 × 22.5°</button></div></div>
  <div id="xyz">${["X", "Y", "Z"].map((k, i) => "<label>" + k + '<input type="number" step="any" id="v' + i + '"></label>').join("")}</div>
  <label class="bearing">Bearing <input id="bearing" type="range" min="-180" max="180" step=".1"><output id="bearingText"></output></label>
+ <div id="branches"></div>
+ <div id="swing"><label>Second roll (°) <input type="number" min="-180" max="180" step="any" id="swingValue"></label><button id="turnTo">Preview roll</button></div>
  <div id="section"></div>
  <div id="radius"></div>
  <small id="hint"></small>
@@ -99,7 +106,28 @@ function update(setFields = true) {
   const selected = rows[rank],
     pose = selected?.pose ?? p;
   const section = sectionView(p, valid ? xyz : build(p).point.toArray());
-  el("section").innerHTML = section.svg;
+  const held = !!fixedBy(s.locks, "trap"),
+    first = !!fixedBy(s.locks, "first");
+  const circle = first && !fixedBy(s.locks, "last") ? remainingCircle(s) : null;
+  const dial = circle ? turnDial(pose.turn, circle.radius, p.turn) : null;
+  field("bearing").parentElement!.hidden = held;
+  el("swing").hidden = !circle;
+  if (circle) suggest(field("swingValue"), pose.turn);
+  el("branches").replaceChildren();
+  if (held && !first && valid) {
+    const bearings = heldBearings(s, section.radius, xyz[2]);
+    for (const b of bearings) {
+      const btn = document.createElement("button");
+      btn.textContent = "Bearing " + fmt(b.bearing) + "°";
+      btn.setAttribute(
+        "aria-pressed",
+        String(Math.hypot(b.point[0] - xyz[0], b.point[1] - xyz[1]) < 1e-7),
+      );
+      btn.onclick = () => target(b.point);
+      el("branches").append(btn);
+    }
+  }
+  el("section").innerHTML = dial?.svg ?? section.svg;
   const chart = el("section").querySelector("svg")!;
   chart.onclick = (e) => {
     const transform = chart.getScreenCTM();
@@ -107,7 +135,24 @@ function update(setFields = true) {
     const xy = new DOMPoint(e.clientX, e.clientY).matrixTransform(
       transform.inverse(),
     );
-    target(section.pick(xy.x, xy.y));
+    if (dial && circle) {
+      const angle = dial.pick(xy.x, xy.y);
+      if (angle !== null) target(circle.point(angle));
+      return;
+    }
+    const point = section.pick(xy.x, xy.y);
+    if (held && !first) {
+      const bearings = heldBearings(
+        s,
+        Math.hypot(point[0], point[1]),
+        point[2],
+      );
+      const distance = (v: number[]) =>
+        Math.hypot(point[0] - v[0], point[1] - v[1]);
+      bearings.sort((a, b) => distance(a.point) - distance(b.point));
+      if (bearings.length) return target(bearings[0].point);
+    }
+    target(point);
   };
   field("bearing").disabled = !valid;
   field("bearing").value = String(section.bearing);
@@ -122,10 +167,15 @@ function update(setFields = true) {
         fmt(section.at[1]) +
         "″"
       : "Select an elevation inside the section.";
-  const held = !!fixedBy(s.locks, "trap");
-  el("hint").textContent = held
-    ? "The shaded area shows reach before pins. Only paths respecting the pins appear below."
-    : "Pick a point in the teal section, then turn the bearing. Coordinates in inches.";
+  if (circle)
+    el("radius").textContent = selected
+      ? "Sweep around the fixed connector"
+      : "Dial shows accepted turn. Target missed.";
+  el("hint").textContent = circle
+    ? "Tap the dial or enter a roll from −180° to 180°. Only the second elbow moves."
+    : held
+      ? "Pick a radius and height in teal. Choose a bearing on either side of the pinned trap."
+      : "Pick a point in the teal section, then turn the bearing. Coordinates in inches.";
   el("count").textContent =
     rows.length + " path" + (rows.length === 1 ? "" : "s") + " to this point";
   el("paths").replaceChildren();
@@ -133,7 +183,9 @@ function update(setFields = true) {
     el("paths").textContent = !valid
       ? "Enter three finite coordinates."
       : data.status === "outside"
-        ? "Outside the free envelope. Pick inside the teal section."
+        ? circle
+          ? "Outside the outlet circle. Pick a roll on the dial."
+          : "Outside the free envelope. Pick inside the teal section."
         : data.status === "held"
           ? "Pinned parts prevent this fit. Try the accepted end."
           : "No verified placement at this precision.";
@@ -248,6 +300,20 @@ field("bearing").oninput = () => {
   const a = field("bearing").valueAsNumber * RAD,
     r = Math.hypot(xyz[0], xyz[1]);
   target([r * Math.cos(a), r * Math.sin(a), xyz[2]]);
+};
+function previewTurn() {
+  const f = field("swingValue");
+  if (!Number.isFinite(f.valueAsNumber) || !f.validity.valid) {
+    f.setCustomValidity("Choose a roll from −180° to 180°.");
+    f.reportValidity();
+    f.setCustomValidity("");
+    return;
+  }
+  target(remainingCircle(s).point(reading(f)));
+}
+el("turnTo").onclick = previewTurn;
+field("swingValue").onkeydown = (e) => {
+  if (e.key === "Enter") previewTurn();
 };
 el("apply").onclick = () => commit();
 el("pinTrap").onclick = () => commit("trap");
