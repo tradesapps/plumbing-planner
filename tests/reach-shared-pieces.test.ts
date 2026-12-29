@@ -84,3 +84,22 @@ it.each([45, 22.5] as const)(
     expect(single.span![1]).toBeCloseTo(4.56, 9);
   },
 );
+import { sharedWalk } from "../src/reach/shared-walk";
+it("previews the same cuts in the roll and tight examples", () => {
+  for (const mode of ["reuse", "tight"] as const) {
+    const a = sharedWalk(false, 1, mode),
+      b = sharedWalk(false, 2, mode);
+    expect({ ...a.accepted.pose, turn: b.accepted.pose.turn }).toEqual(
+      b.accepted.pose,
+    );
+    expect(a.accepted.locks).toEqual(b.accepted.locks);
+    expect(b.steps.commands.reduce(placeOutlet, b.steps.start)).toEqual(
+      b.accepted,
+    );
+    expect(b.same!.plan!.outlet).toBeCloseTo(
+      mode === "tight" ? 5.76273650556 : 5.75,
+      9,
+    );
+  }
+  expect(() => sharedWalk(true, 1, "reuse")).toThrow();
+});

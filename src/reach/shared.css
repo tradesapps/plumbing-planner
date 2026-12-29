@@ -78,3 +78,24 @@
     gap: 7px;
   }
 }
+.shared .scenario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shared select {
+  padding: 7px 10px;
+  background: white;
+  color: var(--a);
+  border: 1px solid #acc4ca;
+  border-radius: 8px;
+  font: inherit;
+}
+.shared #sameLengths {
+  font-size: 13px;
+  color: #215268;
+  line-height: 1.5;
+}

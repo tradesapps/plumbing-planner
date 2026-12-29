@@ -1537,3 +1537,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-pieces.json`. 
 At that cut the common outlet interval is about 5.762647″–5.762826″, less than 0.0002″ wide. This is a mathematical result with assumed uncertainties. Do not expect to transfer that resolution to the field. Both dry placements in `plan.replay` have the same lengths and differ by a 17° roll. Changing the command type in `examples/shared-connector.json` to `sharedPieces` shows a case that needs a replacement outlet.
 
 Different rolls change the plane of each assembly. The included angle stays fixed, so both projections use the same length coordinates. Overlay the two sets of four disks there. To intersect disks with different radii, the distance from the first center to the common chord along the center line is (d² + r₁² − r₂²)/(2d). Test candidate boundaries against all disks and stock before computing a common outlet slice. With a held connector, intersect the two outlet intervals at that fixed length instead.
+
+## See the last roll change with both pieces kept
+
+At `/?demo=shared`, choose **Roll only** under **Second target**. A and B show their connector ranges with separate outlet cuts allowed. **Pair** narrows the answer to connectors that permit the same outlet too. Here a 4 9/16″ connector and a 5¾″ outlet serve both ends. Select A or B to swap the solid and purple layouts. Accept A, then B. The last elbow turns from 60° to 43°. The installed first bend, pin and both cuts stay the same.
+
+Choose **Start over → Tight fit**. The B target is 0.03″ farther along the connector direction, with the same requested axis as the roll-only case. Check the selected connector and the width of its outlet range. No mark through 1/128″ lies in that outlet interval. The app reports this narrow numerical result separately. The target selector locks once A is pinned.
+
+![Only the last roll changes](reach/shared-roll.png)

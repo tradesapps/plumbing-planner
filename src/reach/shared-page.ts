@@ -1,12 +1,13 @@
 import { View } from "./view";
 import { exampleDialog } from "./examples";
 import { downloadJSON, exportPlacement } from "./outlet-handoff";
-import { limits, sharedWalk } from "./shared-walk";
+import { type Scenario, sharedWalk } from "./shared-walk";
 import { build } from "./model";
 import "./pin.css";
 import "./shared.css";
 const key = "dwv.reach.shared.1";
 const id = (k: string) => document.getElementById(k) as HTMLButtonElement;
+let scenario: Scenario = "change";
 let short = false,
   step = 0,
   focus = 0,
@@ -14,7 +15,8 @@ let short = false,
 try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   if (saved) {
-    sharedWalk(saved.short, saved.step);
+    sharedWalk(saved.short, saved.step, saved.scenario);
+    scenario = saved.scenario ?? "change";
     short = saved.short;
     step = saved.step;
     focus = 1;
@@ -31,9 +33,10 @@ id("app").innerHTML = `
 <div class="legend"><span>Installed elbow</span><span id="linkState"></span><label><input type="checkbox" id="overlay" checked> <b id="other"></b></label></div></section>
 <aside><div class="steps"><span>01 · Compare</span><span>02 · Pin A</span><span>03 · Fit B</span></div>
 <h1>One cut, two targets</h1>
+<label class="scenario">Second target<select id="scenario"><option value="change">Replace outlet</option><option value="reuse">Roll only</option><option value="tight">Tight fit</option></select></label>
 <p id="intro"></p><div id="spans" aria-label="Connector cut ranges in inches"></div>
-<div class="tools"><button id="shortCut">4½″ · A only</button><button id="jointCut">4 9/16″ · Both</button></div>
-<div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
+<div class="tools" id="choiceRow"><button id="shortCut">4½″ · A only</button><button id="jointCut">4 9/16″ · Both</button></div>
+<p id="sameLengths"></p><div id="pair"><button id="chooseA"></button><button id="chooseB"></button></div>
 <div id="info" role="status"></div><button id="action"></button>
 <div class="tools" id="exports"><button id="commands">Accepted steps</button><button id="job">Export job</button></div>
 <details><summary>Limits and stock</summary><p>2″ ABS · 22.5° Charlotte 324 pair after a rigid 706 X trap. First bend installed. Connector stock up to 10″ here, versus 4 9/16″ in Pin a pipe. Outlet stock up to 8¾″.</p><p>Each cut ±0.01″, last roll ±0.25°. Tip within 0.0345″, axis within 1°, both runs at least ¼″/ft fall. Alternative dry placements only. Clearance, installation and code checks remain separate.</p></details>
@@ -45,10 +48,19 @@ const view = new View(
   () => {},
 );
 const overlay = document.querySelector<HTMLInputElement>("#overlay")!;
+const cases = document.querySelector<HTMLSelectElement>("#scenario")!;
+cases.onchange = () => {
+  if (step) return;
+  scenario = cases.value as Scenario;
+  short = false;
+  focus = 0;
+  draw();
+};
 const fmt = (n: number) => Number(n.toFixed(6)) + "″";
 function save(n: number) {
-  sharedWalk(short, n);
-  if (n) sessionStorage.setItem(key, JSON.stringify({ short, step: n }));
+  sharedWalk(short, n, scenario);
+  if (n)
+    sessionStorage.setItem(key, JSON.stringify({ short, step: n, scenario }));
   else sessionStorage.removeItem(key);
   step = n;
   focus = n ? 1 : 0;
@@ -56,10 +68,8 @@ function save(n: number) {
   draw();
 }
 function draw() {
-  const { both, pinned, final, connector, steps, accepted } = sharedWalk(
-    short,
-    step,
-  );
+  const { ends, same, both, pinned, final, connector, steps, accepted } =
+    sharedWalk(short, step, scenario);
   const blocked = !final;
   const active = focus && final ? final : pinned;
   const other = focus ? pinned : final;
@@ -67,7 +77,7 @@ function draw() {
     { ...active, locks: accepted.locks },
     undefined,
     { mode: "cone", curves: [], caption: "" },
-    limits.ends[focus].point,
+    ends[focus].point,
     overlay.checked && final ? other?.pose : undefined,
   );
   id("active").textContent = focus
@@ -90,7 +100,27 @@ function draw() {
   id("shortCut").disabled = id("jointCut").disabled = !!step;
   id("shortCut").setAttribute("aria-pressed", String(short));
   id("jointCut").setAttribute("aria-pressed", String(!short));
-  const bands = [...both.windows.map((x) => x.span!), both.span!];
+  cases.disabled = !!step;
+  cases.value = scenario;
+  id("choiceRow").hidden = !!same;
+  id("sameLengths").hidden = !same;
+  if (same?.plan) {
+    if (!step)
+      id("intro").textContent =
+        "Both pieces stay the same length. Compare the last bend at A and B.";
+    const { interval, outlet } = same.plan;
+    id("sameLengths").textContent =
+      "Connector " +
+      fmt(connector) +
+      " · outlet " +
+      fmt(outlet) +
+      ". Allowed outlet " +
+      interval.map(fmt).join(" – ") +
+      " (" +
+      fmt(interval[1] - interval[0]) +
+      " wide).";
+  }
+  const bands = [...both.windows.map((x) => x.span!), same?.span ?? both.span!];
   const lo = bands[0][0] - 0.01,
     hi = bands[1][1] + 0.01;
   const percent = (x: number) => ((x - lo) / (hi - lo)) * 100 + "%";
@@ -98,7 +128,7 @@ function draw() {
     .map(
       ([a, b], i) =>
         "<div><b>" +
-        ["A", "B", "Both"][i] +
+        ["A", "B", same ? "Pair" : "Both"][i] +
         '</b><span><i style="left:' +
         percent(a) +
         ";width:" +
@@ -143,6 +173,13 @@ function draw() {
     : "Both ends work with " +
       fmt(connector) +
       ". Only the last roll and outlet cut change.";
+  if (same) {
+    id("info").className = scenario === "tight" ? "bad" : "good";
+    id("info").textContent =
+      scenario === "tight"
+        ? "Between marks through 1/128″. This narrow interval is a model result. Check field precision."
+        : "Keep both cuts. Only the last elbow rolls, from 60° to 43°.";
+  }
   id("action").textContent =
     step === 2
       ? "Download both placements"
@@ -184,6 +221,7 @@ id("jointCut").onclick = () => {
 overlay.onchange = draw;
 id("reset").onclick = () => {
   short = false;
+  scenario = "change";
   save(0);
 };
 for (const k of ["iso", "front", "top"])
