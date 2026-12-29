@@ -745,3 +745,15 @@ After recording **17.75°**, the 1/16″ grid is empty. Choose **Preview −40.0
 The allowed nominal arc is about −41.268940° to −38.794656°. Allowing ±0.5° of error on the second elbow leaves −40.768940° to −39.294656°. On the example wrap, ticks are 3° apart. Both neighboring ticks (−42° and −39°) are outside this smaller interval. A finer angular reference would be needed to set the trial in practice.
 
 Run `npm run reach -- examples/fixed-turn.json` for the interval and midpoint replay. This CLI example uses a pin. Add `"turn": -40` to the final command to apply an exact user choice. The command requires a held first joint and an adjustable second. It intersects the point, direction and fall arcs at the fixed cuts, joins pieces across ±180° and removes the specified error from each physical boundary. A full circle has no boundary. The applied turn is rechecked over its full error interval. An unresolved replay cannot be applied.
+
+## Adjusting the connector after the first elbow is glued
+
+Run `npm run reach -- examples/connector-turn.json`. This time the first roll is 18°. The original 4½″ connector has **no second roll** satisfying the demo end and fall limits with ±0.5° setting error. Keeping the first elbow fixed and shortening the connector changes that result.
+
+- The best axial alignment uses a 4.225158″ cut, including two ¾″ insertions. The exposed length is 2.725158″. Even with ±1/32″ saw error, the available second settings run from about −40.72667° to −38.56252°.
+- To test an ordinary tape mark, add `"cut": 4.25` to the last command. The interval changes. Add `"turn": -39` as well to apply that checked pair. The first roll, outlet pipe length and remembered target stay fixed.
+- `minCut` and `maxCut` bound total cut lengths, including error. Defaults span 1½″ to 13½″. The example caps the stock at the original 4½″. The existing cut is treated as measured, so only the proposed cut incurs new saw error. The CLI uses a pin and also accepts a saved installation. The connector and second elbow must remain free.
+
+The second elbow turns around the connector axis **v**. Every possible outlet direction has the same projection onto **v**, equal to the cosine of the bend angle. Moving the connector cut translates the end along **v** without changing direction or fall. The squared miss is the sum of the squared axial and transverse errors. The same cut minimizes the axial error for **every** turn. Clamp the aligned length to the allowed stock range after reserving saw tolerance at both ends. The farther extreme cut then gives the joint angle window for the entire saw range. The independent error check must also pass at both extreme cuts before application. For any fixed turn, distance is convex in length, so those checks cover intermediate lengths too.
+
+These are model dimensions at full insertion. No allowance for real hub play, kerf, working room or installation approval is implied.

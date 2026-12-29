@@ -1,3 +1,4 @@
+import { connectorTurn, tryConnectorTurn } from "../src/reach/connector-turn";
 import { fixedTurn, tryFixedTurn } from "../src/reach/fixed-turn";
 import { gridAllowance } from "../src/reach/grid-allowance";
 import { compareAllowance, rollAllowance } from "../src/reach/roll-allowance";
@@ -239,6 +240,15 @@ function run(path: string) {
         cmd.budget,
         cmd.resolution,
       );
+    }
+    if (cmd.type === "connectorTurn") {
+      if (cmd.turn === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Choose a second roll before applying the cut.");
+        return connectorTurn(state, cmd);
+      }
+      state = adopt(state, tryConnectorTurn(state, cmd, cmd.turn), cmd.pin);
+      continue;
     }
     if (cmd.type === "fixedTurn") {
       const minimum = cmd.minimum === undefined ? 0.25 : cmd.minimum;
