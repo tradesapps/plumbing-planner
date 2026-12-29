@@ -863,3 +863,18 @@ Open **Try a shorter connector** from the lab, or use `/?demo=connector`. This d
 4. Reload to check the pin. **Restart demo** restores the original problem in this tab. **Return to lab** opens the main locally saved job.
 
 Both settings use the same solver. The demo computes the preferred proposal from the smaller error allowance and rechecks it when the allowance changes. A failed proposal leaves other possible turns and cuts unresolved. The example illustrates geometry, without clearance or code approval.
+
+## How much cut adjustment remains?
+
+Run `npm run reach -- examples/combined-window.json`. This keeps both nominal rolls at 23.456° and −75° and asks how much a planned cut may vary while still allowing ±0.4° and ±0.5° roll error and ±1/32″ on the saw.
+
+| Check | Nominal connector cut including insertions |
+| --- | --- |
+| Assume first roll is exact | about 4.220312″–4.279688″ |
+| Outer bound from three first-roll settings | about 4.245962″–4.253820″ |
+| Inside the verified interval, rounded inward | 4.245963″–4.253820″ |
+| Verified sixteenth marks | 4¼″ |
+
+Each of the three slices accounts for continuous second-roll error. The intersection is a necessary screen. A candidate length is accepted only after a separate check over both continuous roll errors at both saw extremes. If two nominal cuts pass, all lengths between them pass by convexity of the endpoint distance at each fixed angular setting. Both grades are independent of that length.
+
+The budget counts full candidate checks separately from the three screens. At zero it returns only the outer bound, with no verified cut. One check can preserve a single witness. Raising the budget can extend the inner range. Narrow strips between inner and outer bounds remain unresolved, even if rounding makes them appear identical. The printed precision shows modeled differences. It does not describe the precision available with actual pipe.

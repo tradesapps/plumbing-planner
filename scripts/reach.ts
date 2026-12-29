@@ -1,3 +1,4 @@
+import { combinedWindow } from "../src/reach/combined-window";
 import {
   searchConnector,
   applyConnectorPick,
@@ -244,6 +245,25 @@ function run(path: string) {
         cmd.limits,
         cmd.budget,
         cmd.resolution,
+      );
+    }
+    if (cmd.type === "combinedWindow") {
+      if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+        throw Error("Request the combined window last.");
+      const {
+        limits,
+        minimum = 0.25,
+        error,
+        firstError = 0,
+        saw,
+        maxCut,
+      } = cmd;
+      return combinedWindow(
+        state,
+        { limits, minimum, error, firstError, saw, maxCut },
+        cmd.roll,
+        cmd.turn,
+        cmd.budget,
       );
     }
     if (cmd.type === "searchConnector") {
