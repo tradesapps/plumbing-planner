@@ -1077,3 +1077,11 @@ For the return trip, save a rigid trap job in the lab. Choose **Copy saved lab j
 Run `npm run reach -- examples/inlet-cuts.json`. To reach the same (17, 2, −4½) with the original 4¼″ connector and no tail, the inlet cut can range from about **2.571217299″ to 3.442540462″**. This gives 14 marks, 2⅝″ through 3 7/16″. Add `"cut": 2.625` to see the actual paths, then add `"rank": 1, "pin": "lead"` to accept one and pin through the inlet. Inlet cuts include two ¾″ insertions. The model requires positive inlet exposure and allows up to 36″. When `openLow` is true, 1½″ itself is excluded.
 
 Keeping the connector and outlet fixed makes B constant. For either axial projection limit x the squared range K² + 2Kx + B² increases with K. Invert these bounds at r² + h² and intersect with |K − r| ≤ √(B² − h²) for the bearing. Subtract the trap face radius and first center-to-face length and add the insertions to read the inlet cut. For a fixed trap heading, use the smaller root of the intersection with the sphere of radius B because the axial projection from the first center is positive. Holding the inlet or any later part preserves its existing cut.
+
+### Compare the two cuts in 3D
+
+Set X to 17 in [Outlet explorer](/?demo=volume). Under **Change one cut** compare the two cards. Each shows the accepted length and how many sixteenth-inch choices fit when the other piece stays as saved. Select **Inlet** and 2.625″ to keep the 4.25″ connector, or **Connector** and 4.3125″ to keep the 2.5″ inlet. Switching cards clears the trial. A continuous range can have zero tape marks. An **Over** limit excludes that exact length.
+
+Select **Pin inlet** to keep both the trap orientation and the new inlet. The rolls and connector remain adjustable. **Export accepted** carries the inlet pin into the lab.
+
+![Same outlet with a new inlet link and the original connector](reach/inlet-choice.png)

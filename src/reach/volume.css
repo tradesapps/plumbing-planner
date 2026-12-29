@@ -280,3 +280,30 @@
   color: #006f68;
   font-weight: 600;
 }
+.volume #cutLinks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 8px 0;
+}
+.volume #cutLinks button {
+  padding: 9px;
+  text-align: left;
+  font-size: 12px;
+}
+.volume #cutLinks b,
+.volume #cutLinks span {
+  display: block;
+}
+.volume #cutLinks span {
+  font-weight: 500;
+  margin-top: 2px;
+}
+.volume #cutLinks [aria-pressed="true"] {
+  border-color: var(--a);
+  background: #ebf9f6;
+  color: #005955;
+}
+.volume #apply {
+  grid-column: 1/-1;
+}

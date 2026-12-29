@@ -16,7 +16,13 @@ import {
 } from "./model";
 import { fresh, read, apply, KEY } from "./session";
 import { envelope, heldBearings, remainingCircle } from "./envelope";
-import { cutPanel } from "./outlet-cut-panel";
+import { withInlet, useInletCut } from "./inlet-cuts";
+import {
+  cutPanel,
+  acceptedCut,
+  validLength,
+  type Link,
+} from "./outlet-cut-panel";
 import { useOutletCut } from "./outlet-cuts";
 import { sectionView, turnDial } from "./volume-section";
 import { outletGuide } from "./outlet-guide";
@@ -91,7 +97,7 @@ el("app").innerHTML = `<header>
  <div class="row"><h2 id="count"></h2><button class="plain" id="accepted">Use accepted end</button></div>
  <div id="paths"></div>
  <div id="direction"></div>
- <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinFirst">Pin first elbow</button><button id="pinPipe">Pin connector</button></div>
+ <div class="actions"><button id="apply">Apply</button><button id="pinTrap">Pin trap</button><button id="pinLead">Pin inlet</button><button id="pinFirst">Pin first elbow</button><button id="pinPipe">Pin connector</button></div>
  <div id="feedback" role="status"></div>
  <div id="locks"></div>
 </div>
@@ -122,25 +128,29 @@ function save() {
   }
 }
 let pending: number | null = null;
-const refreshCut = cutPanel(el("cutPanel"), (n) => {
+let link: Link = "pipe";
+const refreshCut = cutPanel(el("cutPanel"), (n, k) => {
+  if (k) link = k;
   pending = n;
   rank = 0;
   warn("");
   update(false);
 });
 function trialSession() {
-  return pending === null ||
-    pending === s.pose.gap + 2 * DEPTH ||
-    !Number.isFinite(pending) ||
-    pending < 1.5 ||
-    pending > 13.5
-    ? s
+  if (
+    pending === null ||
+    !validLength(pending, link) ||
+    pending === acceptedCut(s, link)
+  )
+    return s;
+  return link === "lead"
+    ? withInlet(s, pending)
     : apply(s, { type: "place", change: { gap: pending - 2 * DEPTH } });
 }
 function update(setFields = true) {
   if (setFields) fields.forEach((f, i) => suggest(f, xyz[i]));
   const valid = xyz.every(Number.isFinite);
-  const cutValid = refreshCut(s, xyz, pending);
+  const cutValid = refreshCut(s, xyz, pending, link);
   const trial = trialSession(),
     p = trial.pose;
   const data = envelope(trial, valid ? xyz : build(p).point.toArray());
@@ -238,7 +248,7 @@ function update(setFields = true) {
       : fullyHeld
         ? "This assembly has a fixed end."
         : !cutValid
-          ? "Enter a valid connector length."
+          ? "Enter a valid length."
           : data.status === "outside"
             ? circle
               ? "Outside the outlet circle. Pick a roll on the dial."
@@ -279,7 +289,7 @@ function update(setFields = true) {
   field("ghost").disabled = !selected;
   el("parts").textContent =
     "Inlet link " +
-    fmt((p.lead ?? LINK) + 2 * DEPTH) +
+    fmt((pose.lead ?? LINK) + 2 * DEPTH) +
     "″ · connector " +
     fmt(pose.gap + 2 * DEPTH) +
     "″ · exposed " +
@@ -289,7 +299,9 @@ function update(setFields = true) {
     "″." +
     (p.tail === null ? "" : " Outlet pipe cut " + fmt(p.tail + DEPTH) + "″.");
   el("savedParts").textContent =
-    "Connector " +
+    "Inlet " +
+    fmt(acceptedCut(s, "lead")) +
+    "″ · connector " +
     fmt(s.pose.gap + 2 * DEPTH) +
     "″ · " +
     (fixedSummary(s) || "All parts loose");
@@ -304,6 +316,7 @@ function update(setFields = true) {
   }
   button("pinTrap").disabled = !selected || held;
   button("pinFirst").disabled = !selected || !!fixedBy(s.locks, "first");
+  button("pinLead").disabled = !selected || !!fixedBy(s.locks, "lead");
   button("pinPipe").disabled = !selected || !!fixedBy(s.locks, "pipe");
   button("apply").disabled = !selected || fullyHeld;
   el("locks").replaceChildren();
@@ -328,7 +341,9 @@ function update(setFields = true) {
       };
       el("locks").append(b);
     }
-  [pose.trap!, pose.roll, pose.turn, pose.gap + 2 * DEPTH].forEach(
+  el("vm3").previousElementSibling!.textContent =
+    link === "lead" ? "Inlet cut" : "Pipe cut";
+  [pose.trap!, pose.roll, pose.turn, acceptedCut({ ...s, pose }, link)].forEach(
     (v, i) => (el("vm" + i).textContent = fmt(v) + (i === 3 ? "″" : "°")),
   );
   const guide =
@@ -350,7 +365,8 @@ function target(point: number[], fill = true) {
   update(fill);
 }
 function commit(pin?: Part) {
-  s = useOutletCut(s, xyz, pending ?? s.pose.gap + 2 * DEPTH, rank + 1, pin);
+  const use = link === "lead" ? useInletCut : useOutletCut;
+  s = use(s, xyz, pending ?? acceptedCut(s, link), rank + 1, pin);
   pending = null;
   rank = envelope(s, xyz).options.findIndex(
     (x) =>
@@ -363,9 +379,11 @@ function commit(pin?: Part) {
     pin
       ? pin === "trap"
         ? "Trap pinned. Both elbows can still turn."
-        : pin === "pipe"
-          ? "Connector pinned. Only the second elbow can turn."
-          : "First elbow pinned. The second can still turn."
+        : pin === "lead"
+          ? "Inlet pinned. Both elbows can still turn."
+          : pin === "pipe"
+            ? "Connector pinned. Only the second elbow can turn."
+            : "First elbow pinned. The second can still turn."
       : "Placement accepted.",
   );
   save();
@@ -394,6 +412,7 @@ field("swingValue").onkeydown = (e) => {
 el("apply").onclick = () => commit();
 el("pinTrap").onclick = () => commit("trap");
 el("pinFirst").onclick = () => commit("first");
+el("pinLead").onclick = () => commit("lead");
 el("pinPipe").onclick = () => commit("pipe");
 el("accepted").onclick = () => {
   pending = null;
@@ -410,6 +429,7 @@ function reset(angle: 45 | 22.5) {
   )
     return;
   pending = null;
+  link = "pipe";
   copied = false;
   ({ s, xyz } = initial(angle));
   rank = 0;
@@ -440,6 +460,7 @@ el("importLab").onclick = () => {
       return;
     ({ s, xyz } = next);
     pending = null;
+    link = "pipe";
     copied = true;
     rank = acceptedRank();
     save();
