@@ -1,4 +1,4 @@
-import { LINK, parts, initial, conflict, MAX_GAP } from "./model";
+import { fixedBy, LINK, parts, initial, conflict, MAX_GAP } from "./model";
 import type { Pose, Part, Locks, State, Target } from "./model";
 import { solve, targetFrom } from "./solve";
 
@@ -163,4 +163,23 @@ export function restore(s: Session, raw: string): Session {
       throw Error("Cannot replace " + state + " record for " + part + ".");
   }
   return next;
+}
+
+// A single user action adopts the entire proposed fit. Only the selected
+// record is newly pinned. Earlier parts are held by the serial connection.
+export function availablePins(s: Session, p: Pose) {
+  return parts.filter(
+    (part) =>
+      !fixedBy(s.locks, part) &&
+      (part !== "trap" || p.trap !== null) &&
+      (part !== "lead" || p.lead !== null) &&
+      (part !== "tail" || p.tail !== null),
+  );
+}
+export function adopt(s: Session, p: Pose, pin?: Part) {
+  const next = apply(s, { type: "place", change: p });
+  if (pin === undefined) return next;
+  if (!availablePins(s, next.pose).includes(pin))
+    throw Error("Choose an adjustable part present in the fit.");
+  return apply(next, { type: "lock", part: pin, state: "pin" });
 }

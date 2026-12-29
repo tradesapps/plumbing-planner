@@ -5,11 +5,14 @@ import {
   fixedBy,
   parts,
   wrap,
+  type Part,
   type Pose,
   type Target,
 } from "./model";
 import {
   KEY,
+  availablePins,
+  adopt,
   apply,
   remember,
   recall,
@@ -82,6 +85,7 @@ $("app").innerHTML = `
     <div class="row"><h2>Fixed pipe end</h2><small>Examples</small></div>
     <div class="samples"><button id="example">Try 4″ × 14″</button><button id="rolled">Try rolled</button><button id="corner">90° corner</button></div>
     <button class="plain" id="narrow">Try a fit missed by ¼° steps ↗</button>
+    <button id="continuePin" hidden>Compare from pin</button>
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
@@ -125,6 +129,12 @@ $("app").innerHTML = `
         <small>Outer pipes show ¼–36 in each in this study.</small>
       </div>
       <div class="row presets"><button id="cancel">Cancel</button><button id="accept">Apply fit</button></div>
+      <details id="keepFit">
+        <summary>Apply fit and pin a part</summary>
+        <label for="pinPart">Hold everything through</label>
+        <div class="row presets"><select id="pinPart"></select><button id="adopt">Apply &amp; pin</button></div>
+        <small id="pinNote"></small>
+      </details>
       <small id="optionNote" role="status"></small>
     </div>
   </div>
@@ -172,6 +182,29 @@ let session = fresh(),
   previous: Pose | undefined,
   goal: Target | undefined;
 let preview: Choice | undefined;
+const pinPart = $<HTMLSelectElement>("pinPart");
+function describePin() {
+  const part = pinPart.value as Part;
+  if (!part) return;
+  const after = parts
+    .slice(parts.indexOf(part) + 1)
+    .map((k) => labels[k].toLowerCase());
+  $("pinNote").textContent =
+    "Saves the entire fit. Pins only the " +
+    (part === "lead" && preview?.pose.trap != null
+      ? "trap link"
+      : labels[part].toLowerCase()) +
+    ". " +
+    (after.length
+      ? "You can still adjust the " + after.join(", ") + "."
+      : "The full run stays fixed.") +
+    " No installation recorded.";
+}
+pinPart.onchange = describePin;
+function blockFit() {
+  button("accept").disabled = button("adopt").disabled = true;
+  $("keepFit").hidden = true;
+}
 let comparing: Target | undefined;
 type RangeStudy = Segment | ReturnType<typeof rollRanges>;
 let study: RangeStudy | undefined;
@@ -241,6 +274,11 @@ function paint() {
   $("landing").hidden = $("lineInput").hidden = !!comparing;
   $("lineControl").hidden = !study;
   button("landSaved").hidden = button("rollSaved").hidden = !savedEnd;
+  $("continuePin").hidden =
+    !!comparing ||
+    !parts.some((k) => l[k] === "pin") ||
+    l.tail !== "free" ||
+    session.pose.tail === null;
   $("compareIntro").hidden = !!comparing;
   $("options").hidden = !comparing;
   $("assembly").inert = !!comparing;
@@ -458,7 +496,7 @@ function pickStation(x: number, typing = false) {
   if (!active) return;
   const [lo, hi] = active.spans[stretches.selectedIndex];
   function miss(message: string) {
-    button("accept").disabled = true;
+    blockFit();
     $("lineNote").textContent = message + " Last preview retained.";
   }
   if (!Number.isFinite(x) || x < lo || x > hi)
@@ -707,7 +745,7 @@ function showOptions(
         !Number.isFinite(yaw) || Math.abs(yaw) > 180
           ? "Enter a heading between −180° and 180°."
           : "Neither pair matched there. Previous view retained.";
-      button("accept").disabled = true;
+      blockFit();
     }
     function optimize() {
       if (!("refinement" in report)) return;
@@ -806,7 +844,7 @@ function showOptions(
       function move(x?: number, typing = false) {
         const result = fitEnds(trial, t, c.angle, x);
         if ("reason" in result) {
-          button("accept").disabled = true;
+          blockFit();
           $("optionNote").textContent = result.reason;
           return;
         }
@@ -817,6 +855,21 @@ function showOptions(
       button("center").onclick = () => move();
     }
     preview = c;
+    const available = availablePins(session, c.pose);
+    const selected = pinPart.value as Part;
+    pinPart.replaceChildren(
+      ...available.map(
+        (k) =>
+          new Option(
+            k === "lead" && c.pose.trap !== null ? "Trap link" : labels[k],
+            k,
+          ),
+      ),
+    );
+    if (available.includes(selected)) pinPart.value = selected;
+    else if (available.includes("first")) pinPart.value = "first";
+    $("keepFit").hidden = button("adopt").disabled = available.length === 0;
+    describePin();
     graph(c);
     container
       .querySelectorAll("button")
@@ -869,7 +922,7 @@ function showOptions(
     options.find(
       (o): o is Choice => "pose" in o && o.angle === previousAngle,
     ) ?? options.find((o): o is Choice => "pose" in o);
-  button("accept").disabled = !first;
+  blockFit();
   if (first) choose(first);
   else {
     $("optionNote").textContent = scan
@@ -926,8 +979,29 @@ on("cancel", () => {
   paint();
   say("Preview closed. Assembly retained.");
 });
+on("continuePin", () => showOptions(targetAt(session.pose), false));
+on("adopt", () => {
+  if (
+    !preview ||
+    !comparing ||
+    button("accept").disabled ||
+    button("adopt").disabled
+  )
+    return;
+  try {
+    const part = pinPart.value as Part;
+    const next = adopt(session, preview.pose, part);
+    previous = session.pose;
+    changed(next);
+    $("keepFit").removeAttribute("open");
+    say(labels[part] + " pinned. Earlier pieces are held in place.");
+    save();
+  } catch (e) {
+    $("optionNote").textContent = (e as Error).message;
+  }
+});
 on("accept", () => {
-  if (!preview) return;
+  if (!preview || button("accept").disabled) return;
   const choice = preview;
   previous = session.pose;
   changed(apply(session, { type: "place", change: choice.pose }));

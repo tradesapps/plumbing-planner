@@ -816,3 +816,25 @@ select {
   display: block;
   margin: 6px 0;
 }
+#pinPart {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #c9d8df;
+  border-radius: 6px;
+  padding: 7px;
+}
+#keepFit[open] summary {
+  margin-bottom: 10px;
+}
+#keepFit label {
+  font-size: 12px;
+}
+#continuePin,
+#adopt {
+  background: #076d6b;
+  color: white;
+}
+#continuePin {
+  width: 100%;
+  margin: 6px 0;
+}

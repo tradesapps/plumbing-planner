@@ -204,3 +204,13 @@ Start with the 45° pair and no trap. In **Reach a point · direction free**, ch
 Run `npm run --silent reach -- examples/rolls.json` to return ranges. Add `"roll":120` for that trial and optionally `"apply":true` to keep the pose. The point can also be `"saved"` to use the remembered XYZ alone.
 
 The first bend center and inlet remain fixed. Let R be the distance from this center to the point, θ the angle of that vector to the connector, a the bend angle, and F the face leg. The connector exposure is R sin(a−θ)/sin(a) − 2F. The exposed outlet length is R sin(θ)/sin(a) − F. On the permitted triangle these vary monotonically in opposite directions. Intersect their bounds and invert the cosine projection of the target onto the rolling connector. Check the resulting boundaries and interiors by replay. Ranges use floating-point degrees and split at ±180°. They refer only to the chosen inlet and bend family. They do not certify joint clearances or grade.
+
+## Pinning part of a suggestion
+
+[Explore the roll at 120°](#first-roll-ranges-for-one-point). Expand **Apply fit and pin a part**, choose **First elbow**, then **Apply & pin**. This adopts and saves the whole preview. Only the chosen part receives a new pin. It holds the connected pieces upstream and leaves the rest editable. Existing installations and the remembered target stay unchanged. For pipe that is already glued, use **Installed** separately.
+
+![Pin a bend from a proposed fit](reach/pin-fit.png)
+
+**Compare from pin** reopens the accepted end under the current locks. Cancel that comparison and change Y from 4 to 5 under **Reach a point**. **Preview point → Apply fit** keeps the first roll exactly 120°. The second roll changes from 56.615° to 59.903° and the connector cut from 4.661″ to 6.021″. **Save** and reload to continue.
+
+Run `npm run --silent reach -- examples/pin-fit.json`. Add a `pin` part identifier to a selected comparison, heading rank or applied point, segment or roll. Only adjustable parts present in that fit are eligible. An invalid request fails before the new session is returned.

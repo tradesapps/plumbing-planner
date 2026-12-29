@@ -1,0 +1,13 @@
+{
+  "commands": [
+    { "type": "remember" },
+    {
+      "type": "rolls",
+      "point": [-7, 4, -13],
+      "roll": 120,
+      "apply": true,
+      "pin": "first"
+    },
+    { "type": "land", "point": [-7, 5, -13], "apply": true }
+  ]
+}

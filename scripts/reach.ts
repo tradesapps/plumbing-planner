@@ -1,6 +1,7 @@
 // Pure command replay on an isolated session. No storage or UI dependency.
 import { readFileSync } from "node:fs";
 import {
+  adopt,
   fresh,
   read,
   apply,
@@ -40,7 +41,7 @@ function run(path: string) {
         return result;
       }
       if (!result.fit) throw Error(result.reason);
-      state = apply(state, { type: "place", change: result.fit.pose });
+      state = adopt(state, result.fit.pose, cmd.pin);
       continue;
     }
     if (cmd.type === "segment") {
@@ -57,7 +58,7 @@ function run(path: string) {
         return result;
       }
       if (!result.fit) throw Error(result.reason);
-      state = apply(state, { type: "place", change: result.fit.pose });
+      state = adopt(state, result.fit.pose, cmd.pin);
       continue;
     }
     if (cmd.type === "land") {
@@ -71,7 +72,7 @@ function run(path: string) {
         return result;
       }
       if (!result.fit) throw Error(result.reason);
-      state = apply(state, { type: "place", change: result.fit.pose });
+      state = adopt(state, result.fit.pose, cmd.pin);
       continue;
     }
     if (cmd.type === "cuts") {
@@ -138,10 +139,7 @@ function run(path: string) {
         }
         if (!Number.isInteger(cmd.rank) || !report.choices[cmd.rank - 1])
           throw Error("Choose a listed heading rank, starting at 1");
-        state = apply(state, {
-          type: "place",
-          change: report.choices[cmd.rank - 1].pose,
-        });
+        state = adopt(state, report.choices[cmd.rank - 1].pose, cmd.pin);
         continue;
       }
       if (
@@ -167,7 +165,7 @@ function run(path: string) {
         const choice = options.find((r) => r.angle === cmd.select);
         if (!choice || "reason" in choice)
           throw Error(choice?.reason ?? "Select 45 or 22.5");
-        state = apply(state, { type: "place", change: choice.pose });
+        state = adopt(state, choice.pose, cmd.pin);
       } else state = apply(state, { type: "solve", target });
     } else
       throw Error(

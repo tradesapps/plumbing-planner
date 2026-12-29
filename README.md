@@ -2,6 +2,7 @@
 
 Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**.
 
+- **Apply fit and pin a part** [adopts a suggestion and holds the piece you choose](docs/reach.md#pinning-part-of-a-suggestion).
 - **Reach a point → Explore first roll** [finds the roll ranges that reach one fixed point](docs/reach.md#first-roll-ranges-for-one-point).
 - **Reach along a line → Find stretches** [shows where the outlet can land and how a pin changes its range](docs/reach.md#reaching-a-line-after-the-first-elbow).
 - **Reach a point · direction free → Preview point** [holds the first elbow and calculates the outlet direction](docs/reach.md#reaching-a-point-after-the-first-elbow).
