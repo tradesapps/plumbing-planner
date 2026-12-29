@@ -1,3 +1,4 @@
+import { minimumMiss } from "./minimum-miss";
 import { build, fixedBy } from "./model";
 import { recall, type Session } from "./session";
 import { heldRegion } from "./held-cuts";
@@ -33,6 +34,12 @@ export function retarget(s: Session, limits: LabLimits, shift: number[]) {
     goal,
     connector: before.cut,
     originalOutlet: before.tailCut,
+    minimum: minimumMiss(
+      s,
+      goal.point,
+      { ...limits, axis: goal.axis },
+      limits.errors,
+    ),
     span: r.span,
   };
   if (!r.span) return { ...base, failure: r.failure, plan: null };

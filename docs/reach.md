@@ -1678,3 +1678,11 @@ In `/?demo=pair` accept A, then expand **Move B after pinning**. Try **Reuse**, 
 A missed or partial entry keeps the accepted assembly. **Export query** uses the accepted A command followed by the shifted target request. **Accepted steps** includes B only after **Accept shifted B**. Reload keeps the accepted move. The job export keeps the original remembered target so the next move has the same reference.
 
 ![Shifted B with a pinned connector and reused outlet](reach/move-b.png)
+
+### How close can the held connector get?
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/retarget-miss.json`. Shifting B by +0.25″ along X leaves A pinned and returns no placement. Even the best continuous outlet length needs a 0.044807″ radius, 0.010307″ beyond the 0.0345″ limit. The existing outlet would need a radius of about 1.54492″.
+
+The `minimum` diagnostic reports `kept` and `best`. It uses the same axis, stock, fall and error constraints as the actual solver. A missing result with a reason means a position allowance alone cannot remove that constraint. Neither comparison emits a command. A nonzero shortfall is the additional radius that would be required in the model, not a recommendation to change the limit.
+
+For a fixed connector direction v and outlet axis u, the included angle is fixed. The best allowable roll maximizes the minimum projection of the target onto u across the roll uncertainty. This works for all positive outlet lengths and both connector error extremes because v · u is constant. At that roll the four saw corners give four squared distances in outlet length with identical quadratic terms. A minimum of their upper envelope occurs at a stock endpoint, a stationary point or a pairwise intersection. Each candidate is checked against the full uncertainty range.
