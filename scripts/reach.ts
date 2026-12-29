@@ -1,3 +1,4 @@
+import {sideMap} from "../src/reach/side-map"
 import {coveredLengths} from "../src/reach/two-covered"
 import {heldCuts} from "../src/reach/held-cuts"
 import {pinTravel} from "../src/reach/pin-travel"
@@ -106,6 +107,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="sideMap"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use sideMap as the final command.")
+      return sideMap(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.step,cmd.radius,cmd.probe)
     }
     if (cmd.type === "heldCuts") {
       if(cmd!==doc.commands.at(-1))throw Error("Use heldCuts as the final command.")

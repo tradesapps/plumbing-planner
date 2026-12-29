@@ -7,7 +7,7 @@ import { inset } from "./fall-range";
 import { placeOutlet, type PlaceOutlet } from "./outlet-proposal";
 import type { Span } from "./segment";
 
-export function heldCuts(
+export function heldRegion(
   s: Session,
   point: number[],
   r: TwoRequest,
@@ -22,6 +22,7 @@ export function heldCuts(
     span: null,
     choice: null,
     midpoint: null,
+    witness: null,
     denominator: null,
   });
   if (g.failure) return none(g.failure);
@@ -82,7 +83,7 @@ export function heldCuts(
     placeOutlet(s, cmd);
     return { cut, pose, range, cmd };
   }
-  const midpoint = witness(center);
+
   for (const denominator of [16, 32, 64, 128]) {
     const tick = Math.round(center * denominator) / denominator;
     if (tick >= low - 1e-12 && tick <= high + 1e-12)
@@ -90,9 +91,22 @@ export function heldCuts(
         failure: null,
         span,
         denominator,
-        choice: witness(tick),
-        midpoint,
+        choice: tick,
+        midpoint: center,
+        witness,
       };
   }
-  return { failure: null, span, denominator: null, choice: midpoint, midpoint };
+  return {
+    failure: null,
+    span,
+    denominator: null,
+    choice: center,
+    midpoint: center,
+    witness,
+  };
+}
+export function heldCuts(...args: Parameters<typeof heldRegion>) {
+  const { witness, choice, midpoint, ...result } = heldRegion(...args);
+  if (!witness) return { ...result, choice: null, midpoint: null };
+  return { ...result, choice: witness(choice!), midpoint: witness(midpoint!) };
 }
