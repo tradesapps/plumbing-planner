@@ -636,3 +636,13 @@ The nominal exit gives 0.262234 in/ft. An actual placement at −0.5° / −16.5
 For bend angle a, let c = cos a and s = sin a. The least fall maximizes the vertical component z. With a vertical inlet the connector z is constant and exit z = −c² − s² cos t, where t is the second setting. With the horizontal trap outlet and first roll b the connector has z = −s cos b and the exit has z = cs (cos t − 1) cos b + s sin t sin b. On each edge of the error rectangle this is a constant plus one sinusoid. Check endpoints and its peak. At an interior stationary point in b, exit z is plus or minus √(1 − (c² + s² cos t)²). For the two supported angles c² ≥ s². Interior extrema or collapse therefore require a multiple of 180° in t. Check those lines too, including when an interval wraps.
 
 The two direction checks use fixed cuts. The separate remembered-end report uses the [joint error bounds](#checking-simultaneous-setting-error) and can remain unresolved. No fitting-curve, lead, trap pitch or code assessment is included.
+
+### Correcting the second setting
+
+In [the −17° example](#fall-under-roll-error), the second elbow can keep fall if set between −24.073315° and −17.818069° (rounded) while meeting the nominal target. The displayed interval accounts for ±0.5° at both joints for **fall**. End tolerance over those errors is checked separately on the button's proposed setting.
+
+Select **Preview −20.94569°**. The worst exit now gives 0.352249 in/ft. The connector and the end check also pass. To keep it, apply the turn. When using **Map both**, you can pin the proposed first roll as usual. A first pin leaves only second-setting error to check. Run `npm run reach -- examples/fall-range.json` to list the intervals, witnesses and separate end verdicts without changing the job.
+
+![Previewing a setting that keeps the minimum fall](reach/fall-range.png)
+
+If the connector can miss, turning the second elbow cannot fix that. Otherwise for a horizontal trap start the first-angle range is confined to ±90°. At fixed second setting the exit vertical component is A cos b + B sin b with A ≤ 0. Its maximum over this first-angle range is attained at an endpoint because any interior stationary point is a minimum or the expression is flat. For a vertical start the grades are independent of b. Intersect the allowed second settings at both endpoints after shortening each arc at each end by the second-setting error. The ±180° seam is inside a wrapped arc and a whole circle has no boundary to shorten. Finally intersect with the nominal target limits where selected.

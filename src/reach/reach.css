@@ -1609,3 +1609,9 @@ select {
 #driftResult[data-state="covered"] {
   color: #006757;
 }
+#driftChoices button {
+  white-space: pre-line;
+  margin-bottom: 5px;
+  line-height: 1.45;
+  font-size: 12px;
+}

@@ -1,3 +1,4 @@
+import { fallRange } from "./fall-range";
 import { fallError } from "./fall-error";
 import type { Limits } from "./fall-aim";
 import type { Session } from "./session";
@@ -9,6 +10,7 @@ export const errorPanel = `<div id="gradeRisk">
 <div class="row"><label for="driftFirst">First ±°</label><input id="driftFirst" type="number" min="0" max="180" step="any" value="0.5"></div>
 <div class="row"><label for="driftSecond">Second ±°</label><input id="driftSecond" type="number" min="0" max="180" step="any" value="0.5"></div>
 <div id="driftResult" role="status"></div>
+<div id="driftChoices"></div>
 <small>Fixed lengths. Held rolls have zero drift. This check leaves the assembly unchanged.</small>
 </div></div>`;
 
@@ -16,12 +18,15 @@ export function drawDrift(
   s: Session,
   pose: Pose | undefined,
   minimum: number,
-  limits?: Limits,
+  limits: Limits | undefined,
+  preview: (turn: number) => void,
 ) {
   const input = (id: string) => document.getElementById(id) as HTMLInputElement;
   const enabled = input("checkDrift").checked;
   input("driftInputs").hidden = !enabled;
   if (!enabled) return;
+  const choices = document.getElementById("driftChoices")!;
+  choices.replaceChildren();
   const first = input("driftFirst"),
     second = input("driftSecond");
   first.disabled = !!fixedBy(s.locks, "first");
@@ -77,6 +82,38 @@ export function drawDrift(
       "\n" +
       grade((pose ?? s.pose).tail !== null ? "Outlet" : "Exit axis", r.exit) +
       (r.end ? "\nRemembered end · " + r.end.status : "");
+    if (!r.secondHeld) {
+      const range = fallRange(
+        pose ? { ...s, pose } : s,
+        minimum,
+        r.first,
+        r.second,
+        limits,
+      );
+      const intro = document.createElement("small");
+      intro.textContent =
+        range.reason ||
+        "Second settings that keep fall" +
+          (limits
+            ? " and meet the nominal end. Each button shows the end check under roll error."
+            : ".");
+      choices.append(intro);
+      range.choices.forEach(({ turn, end }, i) => {
+        const [a, b] = range.intervals[i];
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent =
+          number(a) +
+          "° to " +
+          number(b) +
+          "°\nPreview " +
+          number(turn) +
+          "°" +
+          (end ? " · end " + end : "");
+        button.onclick = () => preview(turn);
+        choices.append(button);
+      });
+    }
   } catch (e) {
     out.dataset.state = "open";
     out.textContent = (e as Error).message;

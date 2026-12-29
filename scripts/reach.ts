@@ -1,3 +1,4 @@
+import { fallRange } from "../src/reach/fall-range";
 import { fallError } from "../src/reach/fall-error";
 import { fallCoverage, coveredPair } from "../src/reach/fall-coverage";
 import { fallBand } from "../src/reach/fall-band";
@@ -126,10 +127,10 @@ function run(path: string) {
         throw Error("Request roll allowance last");
       return rollRoom(state, cmd.position, cmd.direction);
     }
-    if (cmd.type === "fallError") {
+    if (cmd.type === "fallError" || cmd.type === "fallRange") {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request roll error analysis last.");
-      return fallError(
+      return (cmd.type === "fallRange" ? fallRange : fallError)(
         state,
         cmd.minimum === undefined ? 0.25 : cmd.minimum,
         cmd.first,

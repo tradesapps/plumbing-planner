@@ -386,6 +386,10 @@ export function connectFall(
         pose,
         rate.valueAsNumber,
         saved.checked ? limits() : undefined,
+        (turn) => {
+          if (!pose) clear();
+          row(current(), pose ? result?.roll : undefined, turn, true);
+        },
       );
     return pose;
   };
