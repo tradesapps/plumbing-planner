@@ -1,4 +1,4 @@
-import { cutRegion } from "./two-covered";
+import { cutRegion, pairedTicks } from "./two-covered";
 import type { Pose } from "./model";
 import type { Span } from "./segment";
 
@@ -53,6 +53,32 @@ export function coveredChart(host: HTMLElement, select: (p: Pose) => void) {
       dot = graph.querySelector("circle")!,
       bar = graph.querySelector("line")!;
     const show = host.querySelector("button")!;
+    const { totals, choice } = pairedTicks(region);
+    if (!choice || choice.denominator > 16) {
+      const note = document.createElement("small");
+      note.id = "fineCount";
+      note.textContent = choice
+        ? "Covered pairs · " +
+          totals
+            .slice(1)
+            .map((t) => t.count + " at 1/" + t.denominator + "″")
+            .join(" · ")
+        : "No common marks through 1/128″. Check whether you can cut this precisely.";
+      show.after(note);
+      if (choice) {
+        const button = document.createElement("button");
+        button.id = "previewFine";
+        button.textContent =
+          "Preview " + choice.connector + " + " + choice.outlet;
+        button.onclick = () => {
+          const { fit } = choice.witness;
+          first = ratio(span, fit.connector);
+          last = ratio(section(mix(span, first)), fit.outlet);
+          select(fit.pose);
+        };
+        note.after(button);
+      }
+    }
     function range(input: HTMLInputElement, s: Span, u: number, label: string) {
       input.max = "10000";
       input.value = String(10000 * u);

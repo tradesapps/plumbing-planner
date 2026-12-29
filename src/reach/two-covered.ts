@@ -29,6 +29,7 @@ export function cutRegion(
     middle: null,
     selected: null,
     section: null,
+    score: null,
     preview: null,
   });
   if (g.failure) return none(g.failure);
@@ -139,6 +140,15 @@ export function cutRegion(
     ends: [at(min), at(max)],
     middle: at((min + max) / 2),
     selected,
+    score(link: number, cut: number) {
+      const L = cut + f,
+        a = link + 2 * f + c * L,
+        b = sn * L;
+      return (
+        h * h +
+        Math.max(...centers.map(([X, Y]) => (a - X) ** 2 + (b - Y) ** 2))
+      );
+    },
     section(c: number): Span {
       const [a, b] = slice(distance(c))!;
       return [a - f, b - f];
@@ -150,6 +160,85 @@ export function cutRegion(
 }
 
 export function coveredLengths(...args: Parameters<typeof cutRegion>) {
-  const { section, preview, ...result } = cutRegion(...args);
-  return result;
+  const region = cutRegion(...args);
+  const { section, preview, score, ...result } = region;
+  return { ...result, tape: region.span ? pairedTicks(region) : null };
+}
+
+type Region = Extract<ReturnType<typeof cutRegion>, { span: Span }>;
+export function pairedTicks(region: Region) {
+  const { span, section, preview, score } = region;
+  const totals: { denominator: number; count: number }[] = [];
+  const eps = 1e-11;
+  let choice: null | {
+    denominator: number;
+    connector: string;
+    outlet: string;
+    witness: ReturnType<typeof preview>;
+  } = null;
+  for (const n of [16, 32, 64, 128]) {
+    let count = 0,
+      coarse = false,
+      least = Infinity,
+      connector = 0,
+      outlet = 0;
+    for (
+      let i = Math.ceil((span[0] - eps) * n);
+      i <= (span[1] + eps) * n;
+      i++
+    ) {
+      const c = i / n;
+      const [a, b] = section(Math.max(span[0], Math.min(c, span[1])));
+      const low = Math.ceil((a - eps) * n),
+        high = Math.floor((b + eps) * n);
+      if (low > high) continue;
+      count += high - low + 1;
+      if (choice) continue;
+      const factor = n / 16;
+      const hasSimple =
+        i % factor === 0 || Math.ceil(low / factor) * factor <= high;
+      if (coarse && !hasSimple) continue;
+      const step = i % factor !== 0 && hasSimple ? factor : 1;
+      let l = Math.ceil(low / step),
+        h = Math.floor(high / step);
+      // The maximum of four squared distances is convex along this row.
+      while (l < h) {
+        const m = Math.floor((l + h) / 2);
+        if (score(c, (m * step) / n) <= score(c, ((m + 1) * step) / n)) h = m;
+        else l = m + 1;
+      }
+      const x = (l * step) / n,
+        cost = score(c, x);
+      if ((hasSimple && !coarse) || cost < least) {
+        coarse = hasSimple;
+        least = cost;
+        connector = c;
+        outlet = x;
+      }
+    }
+    totals.push({ denominator: n, count });
+    if (count && !choice) {
+      const witness = preview(
+        Math.max(span[0], Math.min(connector, span[1])),
+        outlet,
+      );
+      choice = {
+        denominator: n,
+        connector: inchLabel(connector),
+        outlet: inchLabel(outlet),
+        witness,
+      };
+    }
+  }
+  return { totals, choice };
+}
+function inchLabel(x: number) {
+  let n = Math.round(x * 128) % 128,
+    d = 128;
+  if (!n) return x + "″";
+  while (n % 2 === 0) {
+    n /= 2;
+    d /= 2;
+  }
+  return (x >= 1 ? Math.floor(x) + " " : "") + n + "/" + d + "″";
 }

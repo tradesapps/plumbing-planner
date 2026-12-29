@@ -61,8 +61,7 @@ it("agrees with independent full corner distances and interval endpoints", () =>
       const [a, b] = x.span!;
       for (let i = 0; i <= 40; i++) {
         const c = i === 40 ? b : a + ((b - a) * i) / 40;
-        const [l, u] = coveredLengths(job, point, bounds, e, c).selected!
-          .outlet;
+        const [l, u] = cutRegion(job, point, bounds, e, c).selected!.outlet;
         expect(miss(c, l)).toBeLessThanOrEqual(query.tolerance + 1e-9);
         expect(miss(c, u)).toBeLessThanOrEqual(query.tolerance + 1e-9);
         if (l > bounds.minCut + e.outlet + 1e-7)
@@ -71,7 +70,7 @@ it("agrees with independent full corner distances and interval endpoints", () =>
       }
       for (let i = -24; i <= 24; i++) {
         const c = link + i * 0.01;
-        const row = coveredLengths(job, point, bounds, e, c).selected;
+        const row = cutRegion(job, point, bounds, e, c).selected;
         for (let j = -24; j <= 24; j++) {
           const l = cut + j * 0.01;
           const ok =
@@ -123,5 +122,81 @@ it("replays chart edges at arbitrary connector cuts and singleton stock", () => 
     }
     expect(() => area.section(b + 0.000001)).toThrow();
     expect(() => area.preview(a, area.section(a)[0] - 0.000001)).toThrow();
+  }
+});
+it("uses the coarsest common fractional marks and keeps both errors", () => {
+  const x = coveredLengths(s, r.point, r, e);
+  expect(x.tape!.totals.map((t) => t.count)).toEqual([0, 1, 1, 13]);
+  const best = x.tape!.choice!;
+  expect(best.connector).toBe("4 17/32″");
+  expect(best.outlet).toBe("5 25/32″");
+  expect(best.witness.check.covered).toBe(true);
+  expect(
+    coveredLengths(
+      s,
+      r.point,
+      { ...r, minConnector: 4.52, maxConnector: 4.54 },
+      e,
+    ).tape!.choice,
+  ).toBeNull();
+});
+it("compares counts and ranked settings with exhaustive independent tape and saw endpoints", () => {
+  for (const angle of [22.5, 45] as const) {
+    const pose = { ...s.pose, angle, turn: 60 };
+    const tip = (link: number, l: number, turn: number) => {
+      const v = replay({ ...pose, gap: link - 1.5, turn });
+      return v.slice(0, 3).map((x, i) => x + (l - 0.75) * v[3 + i]);
+    };
+    const point = tip(4.531, 5.77, 60);
+    for (const tolerance of [0.029, 0.036, 0.05, 0.08]) {
+      const bounds = {
+        ...r,
+        axis: replay(pose).slice(3),
+        minConnector: 4.45,
+        maxConnector: 4.61,
+        minCut: 5.65,
+        maxCut: 5.87,
+        tolerance,
+      };
+      const { tape } = coveredLengths({ ...s, pose }, point, bounds, e);
+      let picked = false;
+      for (const n of [16, 32, 64, 128]) {
+        const hits = [];
+        for (let i = Math.ceil(4.46 * n); i <= 4.6 * n; i++)
+          for (let j = Math.ceil(5.66 * n); j <= 5.86 * n; j++) {
+            const c = i / n,
+              l = j / n;
+            let miss = 0;
+            for (const dx of [-0.01, 0.01])
+              for (const dy of [-0.01, 0.01])
+                for (const t of [59.75, 60.25]) {
+                  const q = tip(c + dx, l + dy, t);
+                  miss = Math.max(
+                    miss,
+                    Math.hypot(...point.map((x, k) => x - q[k])),
+                  );
+                }
+            if (miss <= tolerance)
+              hits.push({
+                c,
+                l,
+                miss,
+                simple: Number.isInteger(16 * c) || Number.isInteger(16 * l),
+              });
+          }
+        expect(tape?.totals.find((t) => t.denominator === n)?.count ?? 0).toBe(
+          hits.length,
+        );
+        if (hits.length && !picked) {
+          picked = true;
+          hits.sort(
+            (a, b) => Number(b.simple) - Number(a.simple) || a.miss - b.miss,
+          );
+          expect(tape!.choice!.denominator).toBe(n);
+          expect(tape!.choice!.witness.fit.connector).toBe(hits[0].c);
+          expect(tape!.choice!.witness.fit.outlet).toBe(hits[0].l);
+        }
+      }
+    }
   }
 });

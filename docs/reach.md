@@ -1481,3 +1481,9 @@ Open `/?demo=cone&case=marks`, change the position allowance to 0.029″ and ena
 The plot outlines 81 sections. Each new selection recomputes the limits at that connector, without relying on the drawing. **Preview pair in 3D** replays the pair and its error limits before showing it. Apply and pin separately. A single possible length disables that slider. The displayed digits describe model precision only.
 
 ![Continuous cut choices below the sixteenth-inch grid](reach/covered-chart.png)
+
+## Try the coarsest usable pair
+
+Under the chart, **Preview 4 17/32″ + 5 25/32″** sets both cuts and the last roll. The first number belongs to the connector. In the example above, the 1/32″ grid and 1/64″ grid both contain just that one pair. A 1/128″ grid contains thirteen. Counts include all coarser marks. The worst tip miss for the 1/32″ choice is about 0.0289415″, leaving only 0.0000585″ of modeled margin. Field accuracy matters.
+
+The CLI result for `examples/covered-lengths.json` includes `tape.totals` and `tape.choice.witness.cmd`. On the coarsest successful grid the solver prefers a pair that keeps at least one cut on a 1/16″ mark, then minimizes worst tip miss. It counts integer outlet marks in each connector slice. The largest of the four squared error distances is convex in outlet length, so adjacent tick comparisons locate a minimum without testing every pair. A nonempty region with no choice still admits continuous lengths.
