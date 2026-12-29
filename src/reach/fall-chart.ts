@@ -1,3 +1,4 @@
+import { connectCoverage, coveragePanel } from "./coverage-panel";
 import { sampleRolls, type fallScan } from "./fall-scan";
 import { fallRow } from "./fall-map";
 import type { Session } from "./session";
@@ -17,6 +18,7 @@ export const chartPanel = `<div id="fallChart" hidden>
 <small id="fallResolution"></small>
 <div id="centerRecovery" hidden><small id="centerNote"></small>
 <button id="tryCenter" type="button"></button></div>
+${coveragePanel}
 <div id="fallHits" hidden><label for="fallHit">Sampled matches</label><select id="fallHit"></select></div>
 <div class="row"><label for="fallFirst">First roll (°)</label><input type="number" id="fallFirst" step="any"></div>
 </div>`;
@@ -33,6 +35,7 @@ export function gradeChart(
   const plot = el("gradePlot");
   const single = lo === hi;
 
+  connectCoverage(s, minimum, single ? undefined : scan, pick);
   const paths: string[] = [];
   const x = (roll: number) =>
     single ? 190 : 37 + ((roll - lo) / (hi - lo)) * 306;

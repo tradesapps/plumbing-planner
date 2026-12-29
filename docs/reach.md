@@ -600,3 +600,15 @@ Choose **Map both** with **Also match remembered end** checked. Use the [same pl
 The second elbow moves in space as you swing the first. Its setting relative to the connector stays the same. A part marked installed stays in its original place. Each interval comes from intersecting four limits. The connector restricts the first roll. The point and direction move in circles, and the exit axis must stay inside the cone around vertical down for the requested fall. This gives all first settings for this one second setting. Changing the second may give more.
 
 Run `npm run reach -- examples/fall-band.json` to list the intervals. Add `"roll": 21, "pin": "first"` to the last command to try and keep 21°. Application replays the point, direction, fall and lock checks.
+
+### Checking between samples
+
+Repeat the [previous case](#moving-both-elbows-together) and choose **Check between samples**. Each first roll from 19.375593° through 27.231124° (rounded for display) has at least one second setting. Use **Low**, **Middle** or **High**, then inspect the second setting or pin the first part. The slider can jump from one witness to the next. It proves no continuous path between them.
+
+![High-end preview and widths for both rolls](reach/fall-coverage.png)
+
+The report divides the 176.624058° connector range into widths. For this example, 7.855531° is covered, 168.766953° is excluded and 0.001574° remains unresolved in two slivers at the edges. Width measures first-angle travel. A single exact fit can have zero width. Use **Try recovered pair** for that case.
+
+Run `npm run reach -- examples/fall-coverage.json`. Each covered cell includes a constant second setting that passes the first-angle interval test over the whole cell. Add `"roll": 19.5, "pin": "first"` to apply a checked pair. The default subdivision budget is 512 cells and the stopping width is 0.001°. Change `budget` or `resolution` in the command. Pending cells and cells stopped at the width limit both contribute to unresolved travel. The direct probe runs even at zero budget.
+
+The search starts inside the bend-center bound. Move any candidate to a cell midpoint without changing its relative second setting. For cell half-width h, the axis moves by at most h and its vertical component changes by at most c = 2 sin(h/2). The endpoint moves by at most c times an upper bound on radius, the center spacing times sin(bend angle) plus the outlet leg including tail times sin(twice that angle). If the three widened constraints share no second angle there, the cell is excluded. Otherwise the solver looks for a first-angle interval covering that cell using the actual limits. It subdivides where the two tests leave a gap. Outward numerical guards protect the exclusion step. Cell boundaries are shared and every selected pair is checked again.

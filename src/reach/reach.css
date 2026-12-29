@@ -1565,3 +1565,19 @@ select {
 #centerRecovery button {
   color: #534387;
 }
+#coveragePanel {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #bdd8d3;
+  background: #f8fcfa;
+  border-radius: 8px;
+}
+#coverageSummary {
+  white-space: pre-line;
+  color: #164e45;
+  font-variant-numeric: tabular-nums;
+}
+#coverageSpan, #coverageSlide {
+  width: 100%;
+  margin-top: 6px;
+}

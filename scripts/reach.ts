@@ -1,3 +1,4 @@
+import { fallCoverage, coveredPair } from "../src/reach/fall-coverage";
 import { fallBand } from "../src/reach/fall-band";
 import { fallScan, matchedPair, matchedProbe } from "../src/reach/fall-scan";
 import { fallAim, tryFallAim } from "../src/reach/fall-aim";
@@ -130,6 +131,7 @@ function run(path: string) {
       return tape(state, cmd.division, cmd.holdConnector);
     }
     if (
+      cmd.type === "fallCoverage" ||
       cmd.type === "fallBand" ||
       cmd.type === "fallAim" ||
       cmd.type === "fallScan"
@@ -139,6 +141,24 @@ function run(path: string) {
         position: cmd.position === undefined ? 1 / 16 : cmd.position,
         direction: cmd.direction === undefined ? 1 : cmd.direction,
       };
+      if (cmd.type === "fallCoverage") {
+        const r = fallCoverage(
+          state,
+          minimum,
+          limits,
+          cmd.budget,
+          cmd.resolution,
+        );
+        if (cmd.turn !== undefined)
+          throw Error("Coverage supplies the second roll.");
+        if (cmd.roll === undefined) {
+          if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+            throw Error("Supply a covered first roll to apply.");
+          return r;
+        }
+        state = adopt(state, coveredPair(state, r, cmd.roll).pose, cmd.pin);
+        continue;
+      }
       if (cmd.type === "fallBand") {
         const band = fallBand(state, minimum, limits, cmd.turn);
         if (cmd.roll === undefined) {
