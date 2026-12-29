@@ -711,3 +711,15 @@ Of 14,400 pairs, 75 pass. The strongest allowance belongs to number 13 by nomina
 Run `npm run reach -- examples/grid-allowance.json`. Add `"rank": 1, "pin": "first"` to the last command to keep the widest verified option. Here rank follows decreasing verified allowance. The CLI also returns each option's nominal rank. The earlier `fallPairs` command still orders by nominal distance.
 
 The eligibility budget and 100,000-pair grid limit are unchanged. The second stage compares at most 128 eligible pairs by default, closest nominal settings first. The CLI accepts `refinePairs` from 0 through 512. It retains an eligible example even if the refinement budget is zero. Any pending grid rows, uncertain eligibility or unranked eligible choices prevent a grid-wide leader claim. Where all have been considered, the best verified width must exceed every other demonstrated failing width. Caps and overlapping brackets can leave the result undecided.
+
+## Exploring the tape grid
+
+Open **/?demo=grid** or choose **Explore the tape grid** from the lab. The solid assembly is a preview. **Show accepted** returns the 3D view to the saved pose. The orange ring marks the remembered end.
+
+![Tape grid and 3D assembly before pinning](reach/grid-demo.png)
+
+1. Choose **Closest end** for 0° / −15°, then **Widest allowance** for 6° / −33°. The second choice trades 0.2778″ of position and 13.0236° of direction for much more freedom at both joints.
+2. Pick any dot or use the arrows in allowance order. Each tick is 1/16″ around a 7½″ wrap. Read the lead up the vertical axis and connector along the horizontal. Positive marks run clockwise looking downstream. Expand the measuring references for the two different zeros.
+3. On **Widest allowance**, choose **Apply & pin first**. The first roll stays at 6° and the grid becomes a single row of 11 choices. Reload, try another second roll, then **Apply** to keep it. **Release first pin** keeps the angles and reopens both joints.
+
+This tab saves the demo separately from your regular job. The chart shows 75 discrete settings from the 14,400-pair example above. Dots pass the ¼ in/ft connector and exit minimum and the deliberately loose 1.2″ / 20° end limits with independent ±0.5° errors on free joints. Darker dots have greater verified allowance within the displayed set. Empty spaces make no claim about intermediate angles. These are nominal geometry checks only.

@@ -1532,6 +1532,7 @@ select {
   font-weight: 600;
   margin-top: 10px;
 }
+#openGrid,
 #openRecover,
 #openFall {
   display: block;

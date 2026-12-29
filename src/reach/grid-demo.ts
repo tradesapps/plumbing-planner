@@ -1,0 +1,254 @@
+import { build } from "./model";
+import {
+  gridExample,
+  gridStudy,
+  gridTrial,
+  keepGrid,
+  type Study,
+} from "./grid-example";
+import { KEY, read, recall, apply } from "./session";
+import { View } from "./view";
+import { fraction } from "./wrap-panel";
+import "./grid-demo.css";
+
+const el = (id: string) => document.getElementById(id)!;
+const btn = (id: string) => el(id) as HTMLButtonElement;
+const key = KEY + ".demo.grid";
+document.title = "Reach · Tape grid";
+el("app").innerHTML = `
+<header><div class="brand"><svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="9" fill="#00756f"/><path d="M9 5v7l14 8v7M5 9h8m6 14h8" stroke="white" stroke-width="3" fill="none"/></svg>Reach <span>Tape grid</span></div><a href="./" id="returnLab">Return to lab ↗</a></header>
+<main><section id="model">
+ <div id="stage"></div>
+ <div class="top"><div><b id="kind">PREVIEW</b><h1>Trap + 45° pair</h1></div>
+ <div class="group"><button id="iso">Iso</button><button id="front">Front</button><button id="top">Top</button></div></div>
+ <div class="bottom"><button id="swap">Show accepted</button><span>Drag to orbit</span></div>
+ <div class="metrics"><div>First roll<strong id="roll"></strong></div><div>Second roll<strong id="turn"></strong></div><div>Outlet miss<strong id="miss"></strong></div><div>Axis error<strong id="tilt"></strong></div></div>
+</section>
+<aside>
+ <div class="line"><h2 id="count"></h2><span id="lock"></span></div>
+ <p id="hint"></p>
+ <div class="group filters"><button id="near">Closest end</button><button id="wide">Widest allowance</button></div>
+ <div id="diagram" role="group" aria-label="Verified pairs by signed lead and connector tape ticks"></div>
+ <div class="line legend"><span>Less tolerance</span><i></i><span>More tolerance</span></div>
+ <div id="pick">
+  <div class="line"><b id="selection"></b><div class="group"><button aria-label="Previous pair" id="prev">←</button><button aria-label="Next pair" id="next">→</button></div></div>
+  <div class="marks"><div>Lead<strong id="lead"></strong></div><div>Connector<strong id="connector"></strong></div></div>
+  <div id="room" role="status"></div>
+  <div id="boundary"></div>
+ </div>
+ <div class="actions"><button id="acceptGrid">Apply</button><button id="pinGrid">Apply &amp; pin first</button><button hidden id="releaseGrid">Release first pin</button></div>
+ <small id="note" role="status"></small>
+ <details><summary>Geometry and measuring references</summary>
+ <p>Illustrative 2″ ABS assembly with a rigid 706 X trap, two 321 elbows, 1″ exposed lead and 3″ exposed connector. The remembered end comes from 0° / −15°.</p>
+ <p>Each step is 1/16″ on a 7½″ circumference. Look downstream along each straight pipe. Lead zero is straight down. Connector zero follows the first inlet projected onto its cross-section. Positive marks run clockwise.</p>
+ <p>Each offered setting meets a ¼ in/ft minimum on the connector and exit with ±0.5° on each dry joint. The wide 1.2″ and 20° outlet limits help show alternatives. A pinned joint stays fixed. The allowance compares separate errors up to ±10° at each free joint.</p>
+ <p>Nominal geometry only. Excludes fitting curves, trap link pitch, field fit and code approval. Changes stay in this tab.</p></details>
+</aside></main>`;
+type Row = Study["rows"][number];
+const view = new View(
+  el("stage"),
+  () => {},
+  () => {},
+);
+const signed = (v: number) =>
+  v === 0
+    ? "Zero"
+    : fraction(Math.abs(v) / 16, 16) + "″ " + (v > 0 ? "CW" : "CCW");
+const fmt = (v: number) => Number(v.toFixed(4));
+let accepted = gridExample();
+let damaged = false;
+try {
+  const raw = sessionStorage.getItem(key);
+  if (raw) accepted = read(raw);
+} catch {
+  damaged = true;
+}
+let study = gridStudy(accepted),
+  selected = study.initial,
+  original = false;
+function drawGrid() {
+  const { rows } = study;
+  const xs = rows.map((r) => r.x),
+    ys = rows.map((r) => r.y);
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    y0 = Math.min(...ys),
+    y1 = Math.max(...ys);
+  const n = Math.max(1, x1 - x0),
+    m = Math.max(1, y1 - y0);
+  const h = y1 === y0 ? 110 : 255;
+  const x = (v: number) => (x1 === x0 ? 210 : 46 + (332 * (v - x0)) / n);
+  const y = (v: number) => (y0 === y1 ? 32 : 18 + ((h - 82) * (y1 - v)) / m);
+  let content = "";
+  for (let v = x0; v <= x1; v++) {
+    const show = (v - x0) % 3 === 0 || v === x1;
+    content +=
+      '<path d="M' +
+      x(v) +
+      " 10V" +
+      (h - 53) +
+      '"/>' +
+      (show
+        ? '<text x="' + x(v) + '" y="' + (h - 33) + '">' + v + "</text>"
+        : "");
+  }
+  for (let v = y0; v <= y1; v++) {
+    content +=
+      '<path d="M34 ' +
+      y(v) +
+      'H390"/>' +
+      ((v - y0) % 2 === 0 || v === y1
+        ? '<text x="18" y="' + (y(v) + 4) + '">' + v + "</text>"
+        : "");
+  }
+  const max = Math.max(0.01, ...rows.map((r) => r.lower?.width ?? 0));
+  el("diagram").innerHTML =
+    '<svg viewBox="0 0 400 ' +
+    h +
+    '">' +
+    content +
+    '<text x="207" y="' +
+    (h - 8) +
+    '">Connector ticks →</text>' +
+    rows
+      .map((row) => {
+        const k = (row.lower?.width ?? 0) / max;
+        return (
+          '<circle data-pair="' +
+          row.rank +
+          '" cx="' +
+          x(row.x) +
+          '" cy="' +
+          y(row.y) +
+          '" r="7" fill="hsl(177, 63%, ' +
+          (83 - 58 * k) +
+          '%)"><title>Lead ' +
+          signed(row.y) +
+          " · connector " +
+          signed(row.x) +
+          "</title></circle>"
+        );
+      })
+      .join("") +
+    "</svg>";
+  el("diagram")
+    .querySelectorAll("circle")
+    .forEach((c) => {
+      c.addEventListener("click", () =>
+        pick(rows[Number(c.getAttribute("data-pair")) - 1]),
+      );
+    });
+}
+function paint() {
+  const trial = gridTrial(accepted, study, selected);
+  const p = original ? accepted.pose : trial.pose;
+  view.show(
+    { ...accepted, pose: p },
+    recall(accepted),
+    undefined,
+    false,
+    "auto",
+  );
+  const { point, axis } = recall(accepted);
+  const actual = build(p);
+  el("roll").textContent = p.roll + "°";
+  el("turn").textContent = p.turn + "°";
+  el("miss").textContent = fmt(actual.point.distanceTo(point)) + "″";
+  el("tilt").textContent =
+    fmt((actual.axis.angleTo(axis) * 180) / Math.PI) + "°";
+  el("kind").textContent = original ? "ACCEPTED · 2″ ABS" : "PREVIEW · 2″ ABS";
+  el("swap").textContent = original ? "Show preview" : "Show accepted";
+  el("diagram")
+    .querySelectorAll("circle")
+    .forEach((c) =>
+      c.classList.toggle(
+        "selected",
+        Number(c.getAttribute("data-pair")) === selected.rank,
+      ),
+    );
+  el("selection").textContent =
+    "Allowance rank " + selected.rank + " of " + study.rows.length;
+  el("lead").textContent = signed(selected.y) + (study.held ? " · pinned" : "");
+  el("connector").textContent = signed(selected.x);
+  el("room").textContent = selected.lower
+    ? "±" +
+      Math.floor(selected.lower.width * 1e4) / 1e4 +
+      "° verified per free joint"
+    : "Allowance unresolved";
+  const miss = selected.failure;
+  el("boundary").textContent = miss
+    ? "At ±" +
+      Math.ceil(miss.width * 1e4) / 1e4 +
+      "°, " +
+      miss.reason +
+      " can miss."
+    : "No failure demonstrated up to the checked limit.";
+  for (const [id, row] of [
+    ["near", study.nearest],
+    ["wide", study.rows[0]],
+  ] as const)
+    btn(id).setAttribute("aria-pressed", String(!original && row === selected));
+  btn("acceptGrid").disabled = btn("pinGrid").disabled = original || damaged;
+}
+function pick(row: Row) {
+  selected = row;
+  original = false;
+  paint();
+}
+function refresh(message: string) {
+  study = gridStudy(accepted);
+  el("note").textContent = damaged
+    ? "Stored job cannot be read. Saving is disabled."
+    : message;
+  el("count").textContent = study.rows.length + " verified pairs";
+  el("hint").textContent = study.held
+    ? "First elbow fixed. Choose another connector mark."
+    : "Pick a dot. Lead ticks increase upward, connector ticks to the right.";
+  el("lock").textContent = study.held ? "First pinned" : "Two free joints";
+  btn("pinGrid").hidden = !!study.held;
+  btn("releaseGrid").hidden = accepted.locks.first !== "pin";
+  btn("releaseGrid").disabled = damaged;
+  drawGrid();
+  pick(study.initial);
+}
+function store(next: typeof accepted, message: string) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    el("note").textContent = "Could not save. Accepted assembly unchanged.";
+    return;
+  }
+  accepted = next;
+  refresh(message);
+}
+btn("swap").onclick = () => {
+  original = !original;
+  paint();
+};
+btn("near").onclick = () => pick(study.nearest!);
+btn("wide").onclick = () => pick(study.rows[0]);
+for (const [id, dir] of [
+  ["prev", -1],
+  ["next", 1],
+] as const)
+  btn(id).onclick = () =>
+    pick(
+      study.rows[
+        (selected.rank - 1 + dir + study.rows.length) % study.rows.length
+      ],
+    );
+for (const id of ["iso", "front", "top"])
+  btn(id).onclick = () => view.preset(id);
+btn("acceptGrid").onclick = () =>
+  store(keepGrid(accepted, study, selected), "Applied and saved in this tab.");
+btn("pinGrid").onclick = () =>
+  store(
+    keepGrid(accepted, study, selected, true),
+    "First elbow pinned. Saved in this tab.",
+  );
+btn("releaseGrid").onclick = () =>
+  store(
+    apply(accepted, { type: "lock", part: "first", state: "free" }),
+    "First pin released. Angles preserved.",
+  );
+refresh("Preview only. Changes save to this tab when applied.");
