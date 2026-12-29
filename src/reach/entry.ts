@@ -1,6 +1,10 @@
 if (new URLSearchParams(location.search).get("demo") === "grid") {
   void import("./grid-demo");
-} else if (new URLSearchParams(location.search).get("demo") === "volume") {
+} else if (
+  ["volume", "axis"].includes(
+    new URLSearchParams(location.search).get("demo") ?? "",
+  )
+) {
   void import("./volume");
 } else {
   void import("./main");

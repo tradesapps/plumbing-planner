@@ -1102,3 +1102,11 @@ Subtract the fixed exit along its axis u and the rise datum to locate the second
 `cos(a) (i·u − 1) |T| + sin(a) T·u = 0`.
 
 Use the tangent of half the heading offset from C's bearing. The axial projection must be positive, so the search lies in [−1, 1]. Squaring gives a polynomial whose stationary points partition the domain. Horizontal connectors and vertical exits have direct constructions. Rebuild each candidate to discard extraneous roots and preserve pins. Near-identical roots within 0.000005° heading and 0.000005″ in both cuts are grouped. A returned fit must replay within 0.0000001″ and 0.000001°. A numerical miss is limited to this construction. Dimensions are nominal and grades, clearance and assembly sequence are separate checks.
+
+### Compare the two direction matches
+
+Open [Fixed outlet example](/?demo=axis). Two pairs of 22.5° bends, shown in solid and translucent purple, share a common outlet face and axis. Orbit to see the distance between their first centers. Switch paths to make the other one solid. The direction inputs use a vector along outgoing flow. Their displayed values are rounded while the solver retains full precision.
+
+Select the second path and **Pin inlet**. Only that path should remain. **Export accepted** preserves the two new cuts. Release the inlet to recover both alternatives. Uncheck **Match outgoing direction** to explore more paths to the same point with the accepted lengths. Check it again to match the displayed outlet axis while allowing both upstream lengths to change. The direct example uses a separate tab save from the four-path example and the lab.
+
+![Two 22.5 degree paths arrive at one face in the same direction](reach/fixed-exit.png)

@@ -1,3 +1,6 @@
+import example from "../../examples/fixed-exit.json";
+import { fixedExit, useFixedExit } from "./fixed-exit";
+import { targetFrom } from "./solve";
 import {
   openLabCopy,
   fixedSummary,
@@ -31,7 +34,12 @@ import { suggest, reading } from "./cut-plot";
 import "./reach.css";
 import "./volume.css";
 
-const key = "dwv.reach.v1.demo.volume";
+const directed = new URLSearchParams(location.search).get("demo") === "axis";
+const key = "dwv.reach.v1.demo." + (directed ? "axis" : "volume");
+const twin = example.commands[1].target!;
+let requireAxis = directed;
+let axis = directed ? twin.slice(3) : [1, 0, 0];
+let previewAxis: number[] | undefined;
 function initial(angle: 45 | 22.5 = 45) {
   const s = apply(fresh(), {
     type: "place",
@@ -53,6 +61,13 @@ function restore() {
       data.xyz.length === 3 &&
       data.xyz.every(Number.isFinite)
     ) {
+      requireAxis = data.requireAxis === true;
+      if (
+        Array.isArray(data.axis) &&
+        data.axis.length === 3 &&
+        data.axis.every(Number.isFinite)
+      )
+        axis = data.axis;
       return {
         s: read(JSON.stringify(data.s)),
         xyz: data.xyz as number[],
@@ -60,7 +75,7 @@ function restore() {
       };
     }
   } catch {}
-  return initial();
+  return directed ? { ...initial(22.5), xyz: twin.slice(0, 3) } : initial();
 }
 let { s, xyz, copied } = restore();
 let rank = 0;
@@ -69,7 +84,9 @@ const field = (id: string) => el(id) as HTMLInputElement;
 const button = (id: string) => el(id) as HTMLButtonElement;
 const fmt = (n: number) => Number(n.toFixed(4));
 const triple = (v: number[]) => v.map(fmt).join("   ");
-document.title = "Reach · One point, four paths";
+document.title = directed
+  ? "Reach · Fixed outlet"
+  : "Reach · One point, four paths";
 document.body.className = "volume";
 el("app").innerHTML = `<header>
 <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#007975"/><path d="M10 6v8l16 8v8" stroke="white" stroke-width="5" fill="none"/></svg> Reach <span>Outlet explorer</span></div>
@@ -84,13 +101,21 @@ el("app").innerHTML = `<header>
 <div class="block">
  <div class="row"><h2>Outlet point</h2><div class="switch"><button id="pair45">2 × 45°</button><button id="pair22">2 × 22.5°</button></div></div>
  <div id="xyz">${["X", "Y", "Z"].map((k, i) => "<label>" + k + '<input type="number" step="any" id="v' + i + '"></label>').join("")}</div>
+ <label class="modeAxis"><input type="checkbox" id="requireAxis"> Match outgoing direction</label>
+ <div id="axisPane">
+ <div id="axisInputs">${["X", "Y", "Z"].map((k, i) => "<label>Axis " + k + '<input type="number" step="any" id="axis' + i + '"></label>').join("")}</div>
+ <p id="endType"></p>
+ <small>Both upstream cuts can change unless held. Direction is normalized. Lengths in inches.</small>
+ <label id="compareAxis"><input type="checkbox" id="altFit" checked> Overlay other path in purple</label>
+ </div>
+ <div id="freePane">
  <label class="bearing">Bearing <input id="bearing" type="range" min="-180" max="180" step=".1"><output id="bearingText"></output></label>
  <div id="branches"></div>
  <div id="swing"><label>Second roll (°) <input type="number" min="-180" max="180" step="any" id="swingValue"></label><button id="turnTo">Preview roll</button></div>
  <div id="section"></div>
  <div id="wireCaption"></div>
  <div id="radius"></div>
- <small id="hint"></small>
+ <small id="hint"></small></div>
 </div>
 <div class="block" id="cutPanel"></div>
 <div class="block" id="routes">
@@ -109,20 +134,33 @@ el("app").innerHTML = `<header>
 </div>
 <div class="block"><strong>Displayed dimensions</strong>
 <p id="parts"></p>
-<small>Point only · direction can change. Nominal geometry. Check fall, clearance and local rules separately. This demo saves in this tab.</small></div>
+<small>Nominal geometry. With direction unchecked the outlet can turn freely. Check fall, clearance and local rules separately. This demo saves in this tab.</small></div>
 </aside></main>`;
 const view = new View(
   el("viewport"),
   () => {},
   () => {},
 );
+if (directed) field("ghost").checked = false;
 const fields = [0, 1, 2].map((i) => field("v" + i));
+const directions = [0, 1, 2].map((i) => field("axis" + i));
+function validAxis() {
+  return (
+    Number.isFinite(Math.hypot(...axis) ** 2) && Math.hypot(...axis) > 1e-10
+  );
+}
+function aim() {
+  return targetFrom([...xyz, ...axis]);
+}
 function warn(message: string) {
   el("feedback").textContent = message;
 }
 function save() {
   try {
-    sessionStorage.setItem(key, JSON.stringify({ s, xyz, copied }));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ s, xyz, copied, requireAxis, axis }),
+    );
   } catch {
     warn("Session storage unavailable. Keep this tab open.");
   }
@@ -150,14 +188,41 @@ function trialSession() {
 function update(setFields = true) {
   if (setFields) fields.forEach((f, i) => suggest(f, xyz[i]));
   const valid = xyz.every(Number.isFinite);
-  const cutValid = refreshCut(s, xyz, pending, link);
+  if (setFields) directions.forEach((f, i) => suggest(f, axis[i]));
+  field("requireAxis").checked = requireAxis;
+  el("axisPane").hidden = !requireAxis;
+  el("freePane").hidden = requireAxis;
+  el("cutPanel").hidden = requireAxis;
+  el("endType").textContent =
+    s.pose.tail === null
+      ? "Target at outlet face · no tail"
+      : "Fixed outlet pipe · " + fmt(s.pose.tail + DEPTH) + "″ cut";
+  const cutValid = requireAxis || refreshCut(s, xyz, pending, link);
   const trial = trialSession(),
     p = trial.pose;
   const data = envelope(trial, valid ? xyz : build(p).point.toArray());
-  const rows = valid && cutValid ? data.options : [];
+  const matches =
+    requireAxis &&
+    valid &&
+    validAxis() &&
+    Number.isFinite(Math.hypot(...xyz)) &&
+    Math.hypot(...xyz) < 1e100
+      ? fixedExit(s, aim()).choices
+      : [];
+  const rows = requireAxis
+    ? matches.map((m) => ({
+        pose: m.pose,
+        axis: build(m.pose).axis.toArray(),
+        miss: m.error,
+      }))
+    : valid && cutValid
+      ? data.options
+      : [];
+  el("compareAxis").hidden = matches.length !== 2;
   if (rank >= rows.length) rank = 0;
   const selected = rows[rank],
     pose = selected?.pose ?? s.pose;
+  previewAxis = selected?.axis;
   const section = sectionView(p, valid ? xyz : build(p).point.toArray());
   const held = !!fixedBy(s.locks, "trap"),
     first = !!fixedBy(s.locks, "first");
@@ -183,7 +248,7 @@ function update(setFields = true) {
     }
   }
   el("section").hidden = fullyHeld;
-  el("reachWire").parentElement!.hidden = fullyHeld;
+  el("reachWire").parentElement!.hidden = fullyHeld || requireAxis;
   el("section").innerHTML = dial?.svg ?? section.svg;
   const chart = el("section").querySelector("svg")!;
   chart.onclick = (e) => {
@@ -240,22 +305,31 @@ function update(setFields = true) {
       "All joints held. Use the accepted end to return to the fixed point.";
   }
   el("count").textContent =
-    rows.length + " path" + (rows.length === 1 ? "" : "s") + " to this point";
+    rows.length +
+    " path" +
+    (rows.length === 1 ? "" : "s") +
+    (requireAxis ? " to this end" : " to this point");
   el("paths").replaceChildren();
   if (!rows.length)
     el("paths").textContent = !valid
       ? "Enter three finite coordinates."
-      : fullyHeld
-        ? "This assembly has a fixed end."
-        : !cutValid
-          ? "Enter a valid length."
-          : data.status === "outside"
-            ? circle
-              ? "Outside the outlet circle. Pick a roll on the dial."
-              : "Outside the free envelope. Pick inside the teal section."
-            : data.status === "held"
-              ? "Pinned parts prevent this fit. Try the accepted end."
-              : "No verified placement at this precision.";
+      : requireAxis
+        ? !validAxis()
+          ? "Enter a nonzero direction."
+          : held
+            ? "No verified match with the held parts."
+            : "No verified match at these dimensions."
+        : fullyHeld
+          ? "This assembly has a fixed end."
+          : !cutValid
+            ? "Enter a valid length."
+            : data.status === "outside"
+              ? circle
+                ? "Outside the outlet circle. Pick a roll on the dial."
+                : "Outside the free envelope. Pick inside the teal section."
+              : data.status === "held"
+                ? "Pinned parts prevent this fit. Try the accepted end."
+                : "No verified placement at this precision.";
   for (const [i, row] of rows.entries()) {
     const b = document.createElement("button");
     b.setAttribute("aria-pressed", String(i === rank));
@@ -269,6 +343,17 @@ function update(setFields = true) {
       "° / " +
       fmt(row.pose.turn) +
       "°</span>";
+    if (requireAxis) {
+      const m = matches[i];
+      const extra = document.createElement("small");
+      extra.textContent =
+        "Inlet " +
+        fmt(m.leadCut) +
+        "″ · connector " +
+        fmt(m.connectorCut) +
+        "″";
+      b.append(extra);
+    }
     b.onclick = () => {
       rank = i;
       warn("");
@@ -280,6 +365,17 @@ function update(setFields = true) {
   el("direction").textContent = selected
     ? "Outlet axis   " + triple(selected.axis)
     : "Accepted assembly unchanged";
+  if (matches[rank]) {
+    const m = matches[rank];
+    el("direction").textContent =
+      "Shortest exposure " +
+      fmt(m.margin) +
+      "″ · error " +
+      m.error.toExponential(1) +
+      "″ / " +
+      m.degrees.toExponential(1) +
+      "°";
+  }
   el("title").textContent = selected
     ? "Path " + (rank + 1) + " of " + rows.length
     : "Accepted assembly";
@@ -329,12 +425,8 @@ function update(setFields = true) {
         pending = null;
         s = apply(s, { type: "lock", part, state: "free" });
         if (!xyz.every(Number.isFinite)) xyz = build(s.pose).point.toArray();
-        const i = envelope(s, xyz).options.findIndex(
-          (x) =>
-            Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
-            Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
-        );
-        rank = Math.max(0, i);
+        if (!validAxis()) axis = build(s.pose).axis.toArray();
+        rank = acceptedRank();
         save();
         warn("Pin released.");
         update();
@@ -347,7 +439,9 @@ function update(setFields = true) {
     (v, i) => (el("vm" + i).textContent = fmt(v) + (i === 3 ? "″" : "°")),
   );
   const guide =
-    !fullyHeld && field("reachWire").checked ? outletGuide(trial) : undefined;
+    !requireAxis && !fullyHeld && field("reachWire").checked
+      ? outletGuide(trial)
+      : undefined;
   el("wireCaption").textContent = guide
     ? guide.caption + " · illustrative lines"
     : "";
@@ -356,6 +450,9 @@ function update(setFields = true) {
     selected && field("ghost").checked ? s.pose : undefined,
     guide,
     !selected && valid && cutValid ? xyz : undefined,
+    matches.length === 2 && field("altFit").checked
+      ? matches[1 - rank].pose
+      : undefined,
   );
 }
 function target(point: number[], fill = true) {
@@ -366,15 +463,11 @@ function target(point: number[], fill = true) {
 }
 function commit(pin?: Part) {
   const use = link === "lead" ? useInletCut : useOutletCut;
-  s = use(s, xyz, pending ?? acceptedCut(s, link), rank + 1, pin);
+  s = requireAxis
+    ? useFixedExit(s, aim(), rank + 1, pin)
+    : use(s, xyz, pending ?? acceptedCut(s, link), rank + 1, pin);
   pending = null;
-  rank = envelope(s, xyz).options.findIndex(
-    (x) =>
-      Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
-      Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&
-      Math.abs(x.pose.trap! - s.pose.trap!) < 1e-7,
-  );
-  rank = Math.max(rank, 0);
+  rank = acceptedRank();
   warn(
     pin
       ? pin === "trap"
@@ -389,6 +482,23 @@ function commit(pin?: Part) {
   save();
   update();
 }
+field("requireAxis").onchange = () => {
+  requireAxis = field("requireAxis").checked;
+  if (requireAxis) axis = previewAxis ?? build(s.pose).axis.toArray();
+  pending = null;
+  link = "pipe";
+  rank = 0;
+  warn("");
+  update();
+};
+for (const f of directions)
+  f.oninput = () => {
+    axis = directions.map(reading);
+    rank = 0;
+    warn("");
+    update(false);
+  };
+field("altFit").onchange = () => update(false);
 for (const f of fields) f.oninput = () => target(fields.map(reading), false);
 field("bearing").oninput = () => {
   const a = field("bearing").valueAsNumber * RAD,
@@ -416,11 +526,15 @@ el("pinLead").onclick = () => commit("lead");
 el("pinPipe").onclick = () => commit("pipe");
 el("accepted").onclick = () => {
   pending = null;
-  target(build(s.pose).point.toArray());
+  axis = build(s.pose).axis.toArray();
+  xyz = build(s.pose).point.toArray();
+  rank = acceptedRank();
+  warn("");
+  update();
 };
 el("reachWire").onchange = () => update(false);
 el("ghost").onchange = () => update();
-function reset(angle: 45 | 22.5) {
+function reset(angle: 45 | 22.5, example = false) {
   if (
     copied &&
     !confirm(
@@ -432,13 +546,18 @@ function reset(angle: 45 | 22.5) {
   link = "pipe";
   copied = false;
   ({ s, xyz } = initial(angle));
+  requireAxis = example;
+  if (example) {
+    xyz = twin.slice(0, 3);
+    axis = twin.slice(3);
+  } else axis = build(s.pose).axis.toArray();
   rank = 0;
   warn("");
   save();
   update();
   view.preset();
 }
-el("restart").onclick = () => reset(45);
+el("restart").onclick = () => reset(directed ? 22.5 : 45, directed);
 el("pair45").onclick = () => reset(45);
 el("pair22").onclick = () => reset(22.5);
 for (const id of ["iso", "top", "front"])
@@ -462,6 +581,7 @@ el("importLab").onclick = () => {
     pending = null;
     link = "pipe";
     copied = true;
+    axis = build(s.pose).axis.toArray();
     rank = acceptedRank();
     save();
     warn("");
@@ -475,7 +595,11 @@ el("importLab").onclick = () => {
   }
 };
 function acceptedRank() {
-  const savedRank = envelope(s, xyz).options.findIndex(
+  const rows =
+    requireAxis && validAxis()
+      ? fixedExit(s, aim()).choices
+      : envelope(s, xyz).options;
+  const savedRank = rows.findIndex(
     (x) =>
       Math.abs(x.pose.roll - s.pose.roll) < 1e-7 &&
       Math.abs(x.pose.turn - s.pose.turn) < 1e-7 &&

@@ -160,12 +160,22 @@ export class View {
     previous: Pose | undefined,
     guide?: OutletGuide,
     rejected?: number[],
+    alternative?: Pose,
   ) {
     const fit = this.outlet?.mode !== guide?.mode;
     this.outlet = guide;
     this.miss =
       rejected && Math.hypot(...rejected) < 40 ? new V(...rejected) : undefined;
-    this.show(data, undefined, previous, false, "auto");
+    this.show(
+      data,
+      undefined,
+      previous,
+      false,
+      "auto",
+      undefined,
+      undefined,
+      alternative ? { pose: alternative, active: 1, whole: true } : undefined,
+    );
     if (fit) this.preset("keep");
   }
   private bodies: T.Object3D[] = [];
@@ -329,7 +339,7 @@ export class View {
     sweep: Sweep | "auto",
     segment?: Segment,
     selected?: Part,
-    overlay?: { pose: Pose; active: number },
+    overlay?: { pose: Pose; active: number; whole?: boolean },
     guide?: ReturnType<typeof clocking>,
     showTrialAxis = false,
   ) {
@@ -431,10 +441,13 @@ export class View {
     if (overlay) {
       const other = new T.Group();
       const alt = assembly(other, overlay.pose, data.locks);
-      this.otherCenter = alt.last;
+      this.otherCenter = overlay.whole ? alt.first : alt.last;
       this.root.add(other);
       for (const body of other.children) {
-        if (body.userData.part === "trap" || body.userData.part === "lead")
+        if (
+          !overlay.whole &&
+          (body.userData.part === "trap" || body.userData.part === "lead")
+        )
           body.visible = false;
         if (body instanceof T.Mesh) {
           body.material.color.set(0x8455d9);
@@ -445,12 +458,22 @@ export class View {
       }
       line(
         this.root,
-        [alt.first, alt.last, alt.point, along(alt.point, alt.axis, 1.7)],
+        [
+          ...(overlay.whole ? [alt.start] : []),
+          alt.first,
+          alt.last,
+          alt.point,
+          along(alt.point, alt.axis, 1.7),
+        ],
         0x6032af,
       );
-      line(this.root, [m.last, alt.last], 0x674aae, true);
-      tag(m.last, String(overlay.active), "in");
-      tag(alt.last, String(3 - overlay.active), "alt");
+      if (overlay.whole) {
+        line(this.root, [m.first, alt.first], 0x674aae, true);
+      } else {
+        line(this.root, [m.last, alt.last], 0x674aae, true);
+        tag(m.last, String(overlay.active), "in");
+        tag(alt.last, String(3 - overlay.active), "alt");
+      }
     }
     if (previous) {
       const old = build(previous);

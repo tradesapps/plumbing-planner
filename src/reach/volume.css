@@ -307,3 +307,28 @@
 .volume #apply {
   grid-column: 1/-1;
 }
+.volume #axisInputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.volume #axisInputs label {
+  display: block;
+  font-size: 12px;
+}
+.volume #axisInputs input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.volume #paths button small {
+  grid-column: 2/-1;
+  font-size: 12px;
+}
+.volume .modeAxis,
+.volume #compareAxis {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 5px;
+}
