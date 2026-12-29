@@ -1,3 +1,4 @@
+import { bendInput, bendOutput } from "./bend-return";
 import {
   advanceBend,
   labBend,
@@ -19,9 +20,18 @@ import "./lab-pair.css";
 import "./lab-bend.css";
 
 const job = new URLSearchParams(location.search).get("case") === "job";
-const key = "dwv.reach.loose.1." + (job ? "job" : "sample");
+const embedded =
+  window.parent !== window &&
+  new URLSearchParams(location.search).get("case") === "current";
+const key = embedded
+  ? bendOutput
+  : "dwv.reach.loose.1." + (job ? "job" : "sample");
 const raw = () =>
-  job ? localStorage.getItem(KEY) : JSON.stringify(sample.start);
+  embedded
+    ? sessionStorage.getItem(bendInput)
+    : job
+      ? localStorage.getItem(KEY)
+      : JSON.stringify(sample.start);
 const id = (x: string) => document.getElementById(x) as HTMLButtonElement;
 const f = (x: number) => Number(x.toFixed(7));
 const size = (x: number) =>
@@ -54,7 +64,11 @@ id("app").innerHTML =
 <details><summary>Ends, locks and limits</summary><p id="coords"></p><p id="locks"></p><p>A is the original outlet. B is the remembered point and direction. All strategies hold the connector in place. The existing outlet keeps its exact length, even between marks. New cuts use the selected grid. Calculations use nominal 2″ ABS geometry. Verify grade, clearances and part dimensions separately.</p></details>
 <a href="${job ? "?demo=loose" : "?demo=loose&case=job"}" target="_blank" rel="noopener" id="otherPair">${job ? "Try the example" : "Try my saved lab job"} ↗</a>
 </aside></main>`;
-exampleDialog(id("examplesButton"));
+if (embedded) {
+  document.body.classList.add("embedded");
+  document.querySelector("header")!.hidden = true;
+  id("otherPair").hidden = true;
+} else exampleDialog(id("examplesButton"));
 id("fresh").onclick = () => {
   if (
     sessionStorage.getItem(key) &&
@@ -153,7 +167,7 @@ function open() {
         n.classList.toggle("current", i === (preview ? 0 : bare ? 1 : 2)),
       );
     id("intro").textContent =
-      (job ? "Lab copy" : "Example") +
+      (embedded ? "Current job" : job ? "Lab copy" : "Example") +
       " · " +
       (preview
         ? "Keep the connector. Compare two possible ends."
@@ -279,6 +293,10 @@ function open() {
     id("note").textContent = preview
       ? "Pinning sets the loose outlet aside in this tab. Your lab save stays unchanged."
       : "Exports contain accepted steps only. The lab save stays unchanged.";
+    if (embedded)
+      id("note").textContent = preview
+        ? "Try pinning here first. The lab stays unchanged until you use the result."
+        : "Return this step to the lab below, or cancel to discard the comparison.";
     id("coords").textContent = ends
       .map(
         (end, i) =>

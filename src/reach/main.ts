@@ -170,6 +170,7 @@ $("app").innerHTML = `
     <div id="compareIntro"><small id="hint">Compare two pairs of bends and cut the final straight pipe to reach the same point.</small></div>
     <div class="row presets"><button id="remember">Remember end</button><button id="recall">Compare saved</button><button id="forget" class="plain">Clear</button></div>
     <small id="bookmark" role="status"></small>
+    <button hidden id="tryBend">Can I keep this pipe?</button>
     ${!demo ? connectorPanel : ""}
     <details id="alignment" hidden><summary>Fit a cut to a fixed pipe end</summary>
       <small>Match a fixed point and outgoing direction. Enter the unrounded axis. The first option holds both lengths.</small>
@@ -863,6 +864,15 @@ function paint() {
       );
     }
   }
+  button("tryBend").hidden =
+    !!demo ||
+    !savedEnd ||
+    session.pose.trap === null ||
+    session.pose.tail === null ||
+    !!fixedBy(l, "last") ||
+    !!comparing ||
+    !!aimed ||
+    !!preview;
   button("recall").hidden = button("forget").hidden = !savedEnd;
   button("remember").disabled = aiming || (invalid && !comparing);
   button("remember").textContent =
@@ -1252,6 +1262,35 @@ on("remember", () => {
     save();
   } catch (e) {
     say((e as Error).message, true);
+  }
+});
+on("tryBend", async () => {
+  if (button("tryBend").hidden || document.getElementById("bendDialog")) return;
+  try {
+    const { tryBend } = await import("./bend-dialog");
+    if (button("tryBend").hidden || document.getElementById("bendDialog"))
+      return;
+    tryBend(
+      () => session,
+      (next) => {
+        previous = session.pose;
+        closeUp = undefined;
+        view.picking = true;
+        picked = next.pose.tail === null ? "last" : "tail";
+        changed(next);
+        $("partInspector").closest("aside")!.scrollTop = 0;
+        say(
+          next.pose.tail === null
+            ? "Elbow pinned. Outlet socket left open. Save to keep this pin."
+            : "Elbow pinned and pipe fitted. Save to keep this assembly.",
+        );
+      },
+    );
+  } catch (e) {
+    say(
+      e instanceof Error ? e.message : "Cannot open the current assembly.",
+      true,
+    );
   }
 });
 on("recall", () => showOptions(recall(session)));

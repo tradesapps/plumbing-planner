@@ -53,3 +53,8 @@
 .loose #limitPanel fieldset {
   min-inline-size: 0;
 }
+@media (min-width: 801px) {
+  .embedded main {
+    height: 100dvh;
+  }
+}

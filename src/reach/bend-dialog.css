@@ -1,0 +1,62 @@
+#bendDialog {
+  padding: 0;
+  margin: auto;
+  width: min(1350px, 96vw);
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 12px 48px #0d293540;
+}
+#bendDialog::backdrop {
+  background: #0c2235a8;
+}
+#bendDialog section {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 94dvh;
+}
+#bendDialog iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+#bendDialog section > div {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  border-top: 1px solid #d9e3e6;
+  padding: 12px 18px;
+}
+#bendDialog span {
+  font-size: 13px;
+}
+#bendDialog button {
+  white-space: nowrap;
+  padding: 10px 13px;
+}
+#bendDialog #useBend {
+  background: #006d65;
+  color: white;
+}
+@media (max-width: 650px) {
+  #bendDialog {
+    width: 100vw;
+    border-radius: 0;
+  }
+  #bendDialog section {
+    height: 100dvh;
+  }
+  #bendDialog section > div {
+    padding: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #bendDialog span {
+    order: -1;
+    width: 100%;
+    font-size: 12px;
+  }
+}

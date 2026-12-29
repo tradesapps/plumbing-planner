@@ -1875,3 +1875,11 @@ Choose **Reuse my pipe**, then **Pin bend only**. Export the job to check the em
 For `/?demo=loose&case=job`, add a trap and an outlet pipe in the lab, remember an end, change the last roll slightly, and save. A change to the lab save disables acceptance in the older copy. Export prior work or use **Fresh copy** to start from the new save.
 
 ![Existing loose outlet between grid marks](reach/loose.png)
+
+### Return a pin to the working lab
+
+Open the lab at `/`. With a trap, a loose last elbow and an outlet pipe, choose **Remember current end**. Move the second roll slightly, then choose **Can I keep this pipe?** beside the remembered end. The trial uses the assembly on screen including unsaved edits. **Cancel** discards the trial.
+
+Choose **Pin bend only** in the comparison. **Use bare pin** returns a held elbow with the socket empty. Or choose A or B, accept the pipe and select **Use finish**. The lab replays the verified steps against the source before applying anything. The inspector opens on the resulting part. Only **Save** replaces the lab save.
+
+![Returning a pin to an unsaved assembly](reach/return-bend.png)
