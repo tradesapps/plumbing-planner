@@ -79,8 +79,11 @@ function open() {
     prior?.shift ? 1 : (prior?.step ?? 0),
   );
   let shift: number[] | null = prior?.shift ?? null;
+  let requestedCut: number | undefined = prior?.requestedCut;
   let committed = !!shift;
-  const restored = shift ? shiftedPair(report, shift, true) : report;
+  const restored = shift
+    ? shiftedPair(report, shift, true, report.source, requestedCut)
+    : report;
   if (prior && JSON.stringify(restored.steps) !== JSON.stringify(prior.steps))
     throw Error("The saved steps no longer replay. Open a fresh copy.");
   let focus = report.step ? 1 : 0;
@@ -121,12 +124,14 @@ function open() {
   const write = (v: number[]) =>
     inputs.forEach((input, i) => (input.value = String(v[i])));
   if (shift) write(shift);
-  const axes = axisChoices(id("corrections"), (values) => {
+  const axes = axisChoices(id("corrections"), (values, cut) => {
+    requestedCut = cut;
     write(values);
     updateShift(true);
   });
   function updateShift(preview = false) {
     if (report.step !== 1 || committed) return;
+    if (!preview) requestedCut = undefined;
     focus = 1;
     ghost = null;
     const values = inputs.map((x) => x.valueAsNumber);
@@ -154,7 +159,13 @@ function open() {
     let showing: ReturnType<typeof shiftedPair> | typeof report = report;
     if (shift) {
       try {
-        showing = shiftedPair(report, shift, committed);
+        showing = shiftedPair(
+          report,
+          shift,
+          committed,
+          report.source,
+          requestedCut,
+        );
       } catch (e) {
         message = e instanceof Error ? e.message : "Cannot replay shift.";
       }
@@ -166,7 +177,12 @@ function open() {
     editor.disabled = !!step || stale;
     id("movement").hidden = step !== 1 && !shift;
     moves.disabled = step !== 1 || stale;
-    axes(report, moves.disabled || message ? null : shift, resetAxes);
+    axes(
+      report,
+      moves.disabled || message ? null : shift,
+      resetAxes,
+      requestedCut,
+    );
     id("moveTitle").textContent = shift
       ? (committed ? "Accepted B shift" : "Preview B shift") +
         " · " +
@@ -203,7 +219,7 @@ function open() {
     id("query").onclick = () =>
       downloadJSON(
         shift
-          ? shiftQuery(report, shift)
+          ? shiftQuery(report, shift, requestedCut)
           : { start: steps.start, commands: [{ type: "labPair", ...limits }] },
         "lab-pair-query.json",
       );
@@ -397,7 +413,7 @@ function open() {
       }
       try {
         const next = shift
-          ? shiftedPair(report, shift, true, raw())
+          ? shiftedPair(report, shift, true, raw(), requestedCut)
           : advancePair(report, raw());
         sessionStorage.setItem(
           key,
@@ -405,6 +421,7 @@ function open() {
             source,
             limits,
             shift,
+            requestedCut,
             step: next.step,
             steps: next.steps,
           }),

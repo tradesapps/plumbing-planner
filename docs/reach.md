@@ -1733,3 +1733,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/nearest-mark.json`. C
 | Sixty-fourths or finer through 1/128 | 7 9/32 | 0.012712 |
 
 The outlet limits apply after including saw error. For each eligible mark the nominal tip at the nearest allowed roll gives a lower bound on movement after subtracting the position allowance. Marks whose bounds cannot improve the best result are skipped. The example projects two of 126 sixteenths. An unresolved mark that could improve the result leaves the search **incomplete**. Use `best.plan.replay` for the exact tape choice and `same` for the comparison to the old cut. Every successful replay begins with A.
+
+### Accept the precise outlet mark
+
+In `/?demo=pair` choose **Accept A**, **Move B after pinning**, **Miss**, then **Compare 3D moves**. Select a row to preview its cut and the translated position. The movement vector in each row starts at the same requested target. **Restore request** discards the preview.
+
+For two different cuts at the same position choose **Replace**, then compare 1/64″ and 1/128″. Both work with zero target movement. Choose **Accept shifted B** and reload. The selected cut stays in the accepted steps. The exported `retarget` query includes `requestedCut` when a particular outlet is selected. Changing an offset manually releases that cut choice. An unavailable requested cut fails without substituting a different one.
+
+![Comparison of 3D movement and the precise outlet cut](reach/tape-move.png)

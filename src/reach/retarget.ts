@@ -7,7 +7,12 @@ import { labMargin } from "./lab-margin";
 import type { LabLimits, labPair } from "./lab-pair";
 import { changedSource } from "./sweep-job";
 
-export function retarget(s: Session, limits: LabLimits, shift: number[]) {
+export function retarget(
+  s: Session,
+  limits: LabLimits,
+  shift: number[],
+  requestedCut?: number,
+) {
   if (!fixedBy(s.locks, "pipe") || fixedBy(s.locks, "last"))
     throw Error("Keep the connector and leave the last elbow free.");
   if (
@@ -16,6 +21,8 @@ export function retarget(s: Session, limits: LabLimits, shift: number[]) {
     !shift.every(Number.isFinite)
   )
     throw Error("Supply X, Y and Z shifts in inches.");
+  if (requestedCut !== undefined && !Number.isFinite(requestedCut))
+    throw Error("Choose a finite outlet cut.");
   const { point, axis } = recall(s);
   const goal = {
     point: point.toArray().map((x, i) => x + shift[i]),
@@ -31,6 +38,7 @@ export function retarget(s: Session, limits: LabLimits, shift: number[]) {
   );
   const base = {
     shift: [...shift],
+    requestedCut,
     goal,
     connector: before.cut,
     originalOutlet: before.tailCut,
@@ -43,9 +51,18 @@ export function retarget(s: Session, limits: LabLimits, shift: number[]) {
     span: r.span,
   };
   if (!r.span) return { ...base, failure: r.failure, plan: null };
-  const keep =
-    before.tailCut >= r.span[0] - 1e-12 && before.tailCut <= r.span[1] + 1e-12;
-  const { cmd } = r.witness(keep ? before.tailCut : r.choice);
+  const fits = (cut: number) =>
+    cut >= r.span[0] - 1e-12 && cut <= r.span[1] + 1e-12;
+  const cut =
+    requestedCut ?? (fits(before.tailCut) ? before.tailCut : r.choice);
+  if (!fits(cut))
+    return {
+      ...base,
+      failure: "Requested outlet cut outside the checked range.",
+      plan: null,
+    };
+  const keep = cut === before.tailCut;
+  const { cmd } = r.witness(cut);
   const state = placeOutlet(s, cmd);
   const m = build(state.pose);
   if (
@@ -68,13 +85,13 @@ export function retarget(s: Session, limits: LabLimits, shift: number[]) {
 }
 
 type Pair = ReturnType<typeof labPair>;
-export function moveAfterA(a: Pair, shift: number[]) {
+export function moveAfterA(a: Pair, shift: number[], requestedCut?: number) {
   if (a.step !== 1 || !a.plan || a.steps.commands.length !== 1)
     throw Error("Accept A before moving B.");
   const original = placeOutlet(a.steps.start, a.steps.commands[0]);
   if (JSON.stringify(original) !== JSON.stringify(a.accepted))
     throw Error("The saved pin does not match A.");
-  const result = retarget(original, a.limits, shift);
+  const result = retarget(original, a.limits, shift, requestedCut);
   const replay = result.plan
     ? {
         start: a.steps.start,
@@ -92,7 +109,7 @@ export function acceptMoved(
   if (changedSource(a.source, source))
     throw Error("Lab save changed. Open a fresh copy.");
   if (!trial.plan) throw Error("No placement to accept. Keep A.");
-  const next = moveAfterA(a, trial.shift);
+  const next = moveAfterA(a, trial.shift, trial.requestedCut);
   if (
     !next.plan ||
     !next.replay ||

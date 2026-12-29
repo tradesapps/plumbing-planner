@@ -7,8 +7,9 @@ export function shiftedPair(
   shift: number[],
   commit = false,
   raw: string | null = a.source,
+  requestedCut?: number,
 ) {
-  const trial = moveAfterA(a, shift);
+  const trial = moveAfterA(a, shift, requestedCut);
   const result = commit ? acceptMoved(a, trial, raw) : null;
   const base = { ...a, minimum: trial.minimum, ends: [a.ends[0], trial.goal] };
   const prev = a.plan!,
@@ -33,10 +34,13 @@ export function shiftedPair(
   };
   return { ...base, plan, ...(result ? { ...result, step: 2 } : {}) };
 }
-export function shiftQuery(a: Report, shift: number[]) {
+export function shiftQuery(a: Report, shift: number[], requestedCut?: number) {
   if (a.step !== 1) throw Error("Accept A first.");
   return {
     start: a.steps.start,
-    commands: [...a.steps.commands, { ...a.limits, type: "retarget", shift }],
+    commands: [
+      ...a.steps.commands,
+      { ...a.limits, type: "retarget", shift, requestedCut },
+    ],
   };
 }
