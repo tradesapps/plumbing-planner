@@ -1,5 +1,6 @@
 const demo = new URLSearchParams(location.search).get("demo");
-if (demo === "shower") void import("../shower/page");
+if (demo === "wall") void import("../wall/page");
+else if (demo === "shower") void import("../shower/page");
 else if (demo === "bim") void import("./bim-page");
 else if (demo === "bench") void import("./bench-page");
 else if (demo === "loose") void import("./lab-bend-page");
