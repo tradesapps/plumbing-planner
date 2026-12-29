@@ -1,3 +1,4 @@
+import { fallMap, fallPair, fallRow } from "../src/reach/fall-map";
 import { fallTurns, tryFall } from "../src/reach/fall-turn";
 import { wrapSheet } from "../src/reach/wrap-sheet";
 import { wrapPairs } from "../src/reach/wrap-pairs";
@@ -124,6 +125,24 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request tape comparison last");
       return tape(state, cmd.division, cmd.holdConnector);
+    }
+    if (cmd.type === "fallMap") {
+      const minimum = cmd.minimum === undefined ? 0.25 : cmd.minimum;
+      const map = fallMap(state, minimum);
+      if (cmd.turn === undefined) {
+        if (cmd !== doc.commands.at(-1))
+          throw Error("Choose both rolls first.");
+        return {
+          ...map,
+          row:
+            cmd.roll === undefined
+              ? undefined
+              : fallRow(state, minimum, cmd.roll),
+        };
+      }
+      const trial = fallPair(state, minimum, cmd.roll, cmd.turn);
+      state = adopt(state, trial.pose, cmd.pin);
+      continue;
     }
     if (cmd.type === "fallTurns") {
       if (cmd.turn === undefined) {

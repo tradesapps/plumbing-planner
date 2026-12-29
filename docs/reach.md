@@ -534,3 +534,13 @@ The connector drops 12 in/ft. The exit is level at zero. Its vertical direction 
 In general the exit vertical component has the form C + A cos t + B sin t. Values at 0°, 90° and 180° determine the coefficients. The tool solves for directions at or below −g / hypot(12,g), where g is the requested fall. The full interval includes its boundaries. The slider samples it and the number field permits intermediate angles. Use the slider endpoints for exact boundaries. A downstream hold permits only the accepted turn.
 
 Run `npm run reach -- examples/fall-turns.json` for the ranges. Add `"turn": 45` to the final command to apply a checked angle, with an optional `"pin": "last"`.
+
+## Mapping two rolls by fall
+
+With two 45° elbows, **Add trap**, set **First roll** to 135° and pin the trap only. Open the grade warning. The connector rises, so **Find roll intervals** cannot help at that first setting. Choose **Map both** with 0.25 in/ft. Click in teal or enter 23.456° for the first roll and −115.5° for the second. The accepted assembly stays solid until **Apply turn**. The chart shows 181 first rolls, or one when fixed. Choosing a point between samples recomputes the available second roll intervals and selects the nearest value within them.
+
+![Recover a falling connector and exit with both rolls free](reach/fall-map.png)
+
+Why the first range is continuous here. Let a be the elbow angle, r the first roll, and g the requested fall. For a horizontal trap exit the connector points down by sin(a) cos(r) per inch of pipe, which must be at least g / hypot(12,g). In the example this gives ±88.312029°. Any passing connector has a downward pitch between 0° and a. At the steepest second turn, the outlet pitch is that pitch plus a, at most 90° for these fittings. So a free second elbow always has some qualifying direction. With a vertical inlet the connector fall is independent of r and zero second roll points straight down. A downstream lock holds the first roll too, so only the actual locked directions count.
+
+Run `npm run reach -- examples/fall-map.json`. The optional `roll` returns a continuous row. Add `"turn": -115.5` to apply the pair. A pin on the connector leaves just its first roll available. No pitch claim is made for the horizontal trap link.

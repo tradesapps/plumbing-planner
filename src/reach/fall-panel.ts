@@ -1,12 +1,15 @@
+import { chartPanel, gradeChart } from "./fall-chart";
+import { fallMap, fallPair, fallRow } from "./fall-map";
 import { fallTurns, tryFall } from "./fall-turn";
 import type { Session } from "./session";
 import type { Pose } from "./model";
 
 export const fallPanel = `<section id="fallTurn">
-<strong>Turn the second elbow</strong>
+<strong>Find rolls by fall</strong>
 <div class="row"><label for="fallRate">Min. fall (in/ft)</label><input type="number" id="fallRate" min="0" value="0.25" step="any"></div>
-<button id="findFall">Find roll intervals</button>
-<small id="fallHint">First elbow, trap and all cuts stay fixed.</small>
+<div class="row presets"><button id="findFall">Find roll intervals</button><button id="mapFall">Map both</button></div>
+<small id="fallHint">Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.</small>
+${chartPanel}
 <div id="fallStatus" role="status"></div>
 <div id="fallTrial" hidden>
 <label for="fallSpan">Second roll · continuous range</label><select id="fallSpan"></select>
@@ -35,10 +38,18 @@ export function connectFall(
     rate = input("fallRate");
   const span = el("fallSpan") as HTMLSelectElement;
   const status = el("fallStatus");
+  const map = el("mapFall") as HTMLButtonElement;
+  const first = input("fallFirst");
+  let chartSource: Session | undefined;
+  let chart: ReturnType<typeof gradeChart> | undefined;
   let result:
-    { source: Session; report: ReturnType<typeof fallTurns> } | undefined;
+    | { source: Session; report: ReturnType<typeof fallTurns>; roll?: number }
+    | undefined;
   function clear() {
     result = undefined;
+    chartSource = undefined;
+    chart = undefined;
+    el("fallChart").hidden = true;
     el("fallTrial").hidden = true;
     status.textContent = "";
   }
@@ -55,12 +66,17 @@ export function connectFall(
       return;
     }
     if (report.held || !report.intervals.length) return;
+    chart?.();
     const [a, b] = report.intervals[span.selectedIndex];
     const turn = field.valueAsNumber;
     try {
       if (!Number.isFinite(turn) || turn < a || turn > b)
         throw Error("Enter an angle inside the selected interval.");
-      const r = tryFall(source, report.minimum, turn);
+      const r =
+        result.roll === undefined
+          ? tryFall(source, report.minimum, turn)
+          : fallPair(source, report.minimum, result.roll, turn);
+      chart?.(r.pose.roll, turn);
       slider.value = String(a === b ? 0 : (1000 * (turn - a)) / (b - a));
       el("fallValue").textContent =
         "Blue · " +
@@ -85,12 +101,17 @@ export function connectFall(
     field.value = String(t);
     slider.disabled = lo === hi;
   }
-  find.onclick = () => {
-    clear();
+  function row(source: Session, roll?: number, requested?: number) {
+    result = undefined;
+    chart?.();
+    el("fallTrial").hidden = true;
     try {
-      const source = current();
-      const report = fallTurns(source, rate.valueAsNumber);
-      result = { source, report };
+      const minimum = rate.valueAsNumber;
+      const report =
+        roll === undefined
+          ? fallTurns(source, minimum)
+          : fallRow(source, minimum, roll);
+      result = { source, report, roll };
       const {
         intervals,
         connectorOK,
@@ -103,8 +124,7 @@ export function connectFall(
       status.textContent =
         "Connector " +
         slope(connector) +
-        " · exit " +
-        slope(exit) +
+        (roll === undefined ? " · exit " + slope(exit) : "") +
         "\n" +
         (!connectorOK
           ? "Connector misses. A second turn cannot change it."
@@ -115,6 +135,7 @@ export function connectFall(
             : !intervals.length
               ? "No second roll meets this limit."
               : number(totalDegrees) + "° available across the full turn.");
+      if (held && intervals.length) chart?.(source.pose.roll, source.pose.turn);
       if (!held && intervals.length) {
         span.replaceChildren(
           ...intervals.map(
@@ -123,12 +144,70 @@ export function connectFall(
           ),
         );
         el("fallTrial").hidden = false;
-        select(0.5);
+        if (requested === undefined) select(0.5);
+        else {
+          let distance = Infinity;
+          intervals.forEach(([a, b], i) => {
+            const nearest = Math.max(a, Math.min(b, requested));
+            if (Math.abs(nearest - requested) < distance) {
+              distance = Math.abs(nearest - requested);
+              span.selectedIndex = i;
+              slider.disabled = a === b;
+              field.value = String(nearest);
+            }
+          });
+        }
       }
     } catch (e) {
       status.textContent = (e as Error).message;
     }
     repaint();
+  }
+  find.onclick = () => {
+    clear();
+    row(current());
+  };
+  map.onclick = () => {
+    clear();
+    const source = current();
+    const minimum = rate.valueAsNumber;
+    try {
+      const { range, firstHeld } = fallMap(source, minimum);
+      if (!range)
+        throw Error(
+          firstHeld
+            ? "Held first roll has no fit for this limit."
+            : "No connector roll meets this limit.",
+        );
+      const [lo, hi] = range;
+      const pick = (roll: number, turn: number) => {
+        first.value = String(roll);
+        row(source, roll, turn);
+      };
+      chartSource = source;
+      chart = gradeChart(source, minimum, range, pick);
+      el("fallChart").hidden = false;
+      first.disabled = lo === hi;
+      el("fallBounds").textContent =
+        lo === hi
+          ? "First roll " +
+            number(lo) +
+            "°" +
+            (firstHeld ? " held by " + firstHeld : " only")
+          : "First roll " + number(lo) + "° to " + number(hi) + "°";
+      first.oninput = () => row(source, first.valueAsNumber);
+      first.value = String(
+        source.pose.roll >= lo && source.pose.roll <= hi
+          ? source.pose.roll
+          : lo === hi
+            ? lo
+            : 0,
+      );
+      row(source, first.valueAsNumber);
+    } catch (e) {
+      status.textContent = (e as Error).message;
+      repaint();
+    }
   };
   span.onchange = () => {
     select(0.5);
@@ -161,10 +240,11 @@ export function connectFall(
     }
   };
   return (blocked: boolean) => {
-    find.disabled = blocked;
+    map.disabled = find.disabled = blocked;
+    if (chartSource && chartSource !== current()) clear();
     el("fallHint").textContent = blocked
       ? "Finish the active trial to use the accepted assembly."
-      : "First elbow, trap and all cuts stay fixed.";
+      : "Intervals hold the first roll. Map both to vary it. Trap and cuts stay fixed.";
     if (blocked) clear();
     return trial();
   };

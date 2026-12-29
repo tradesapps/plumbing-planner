@@ -339,7 +339,7 @@ const fallTrial = connectFall(
     const next = apply(session, { type: "place", change: pose });
     previous = session.pose;
     changed(next);
-    say("Applied the second turn. All lengths are unchanged.");
+    say("Applied the roll selection. All lengths are unchanged.");
   },
 );
 let picked: Part | undefined;
@@ -938,7 +938,7 @@ function paint() {
   $("mapInfo").textContent = view.picking
     ? "Click a part · Drag to orbit"
     : fallChoice
-      ? "Blue · second roll and fall"
+      ? "Blue · roll and fall"
       : wrapChoice
         ? "Blue · wrap marks"
         : aiming

@@ -1520,3 +1520,12 @@ select {
   background: #006a64;
   color: white;
 }
+#gradePlot {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+#fallBounds {
+  font-weight: 600;
+  margin-top: 10px;
+}

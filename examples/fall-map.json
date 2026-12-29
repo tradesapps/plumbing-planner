@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {
+      "type": "place",
+      "change": { "trap": 65, "lead": 1, "roll": 135, "turn": 0, "tail": 4 }
+    },
+    { "type": "lock", "part": "trap", "state": "pin" },
+    { "type": "fallMap", "minimum": 0.25, "roll": 23.456 }
+  ]
+}
