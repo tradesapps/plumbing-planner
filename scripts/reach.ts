@@ -1,3 +1,4 @@
+import {sharedPieces} from "../src/reach/shared-pieces"
 import {sharedConnector} from "../src/reach/shared-connector"
 import {sideMap} from "../src/reach/side-map"
 import {coveredLengths} from "../src/reach/two-covered"
@@ -108,6 +109,10 @@ function run(path: string) {
     if (cmd.type === "coveredLengths") {
       if(cmd!==doc.commands.at(-1))throw Error("Use coveredLengths as the final command.")
       return coveredLengths(state,cmd.point==="saved"?recall(state).point.toArray():cmd.point,cmd,cmd.errors,cmd.connector)
+    }
+    if(cmd.type==="sharedPieces"){
+      if(cmd!==doc.commands.at(-1))throw Error("Use sharedPieces as the final command.")
+      return sharedPieces(state,cmd.ends,cmd,cmd.errors,cmd.connector)
     }
     if(cmd.type==="sharedConnector"){
       if(cmd!==doc.commands.at(-1))throw Error("Use sharedConnector as the final command.")

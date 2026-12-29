@@ -8,7 +8,7 @@ import type { Span } from "./segment";
 import { placeOutlet, type PlaceOutlet } from "./outlet-proposal";
 export type EndChoice = { point: number[]; axis: number[] };
 
-function simple([a, b]: Span) {
+export function simple([a, b]: Span) {
   const mid = (a + b) / 2;
   for (const denominator of [16, 32, 64, 128]) {
     const cut = Math.round(mid * denominator) / denominator;

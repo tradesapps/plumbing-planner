@@ -1529,3 +1529,11 @@ Open `/?demo=shared` or **Examples → One cut, two targets**. The orange line m
 Choose **Start over** to reset this example. With **4 9/16″ · Both**, accept A, inspect B and accept B. The orange connector stays put while the last elbow and outlet change. Download both placements and replay them with `node_modules/.bin/vite-node scripts/reach.ts shared-placements.json`. The result matches the exported job. Each preview shares the original installed first bend. The separate example leaves the lab and pin walkthrough alone.
 
 ![Two possible ends on one cut](reach/shared-options.png)
+
+## Keep both pieces and roll only
+
+Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-pieces.json`. This changes the second target compared with the shared connector example. Keeping only the connector permits about 4.512413″–4.595651″. Keeping both pieces narrows that to about 4.548519″–4.559576″. Add `"connector": 4.55` to the final command to ask about a specific connector. Without that field the example picks 4.5546875″.
+
+At that cut the common outlet interval is about 5.762647″–5.762826″, less than 0.0002″ wide. This is a mathematical result with assumed uncertainties. Do not expect to transfer that resolution to the field. Both dry placements in `plan.replay` have the same lengths and differ by a 17° roll. Changing the command type in `examples/shared-connector.json` to `sharedPieces` shows a case that needs a replacement outlet.
+
+Different rolls change the plane of each assembly. The included angle stays fixed, so both projections use the same length coordinates. Overlay the two sets of four disks there. To intersect disks with different radii, the distance from the first center to the common chord along the center line is (d² + r₁² − r₂²)/(2d). Test candidate boundaries against all disks and stock before computing a common outlet slice. With a held connector, intersect the two outlet intervals at that fixed length instead.

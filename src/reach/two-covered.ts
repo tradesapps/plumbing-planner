@@ -30,6 +30,7 @@ export function cutRegion(
     selected: null,
     section: null,
     score: null,
+    disks: null,
     preview: null,
   });
   if (g.failure) return none(g.failure);
@@ -53,47 +54,17 @@ export function cutRegion(
   const centers = [...new Set([-e.connector, e.connector])].flatMap((a) =>
     [...new Set([-e.outlet, e.outlet])].map((b) => [x - a - c * b, y - sn * b]),
   );
-  function slice(D: number): Span | null {
-    let low = U,
-      high = V;
-    for (const [X, Y] of centers) {
-      const perp = Math.abs((X - D) * sn - Y * c);
-      if (perp > radius + 1e-12) return null;
-      const at = (X - D) * c + Y * sn;
-      const half = Math.sqrt(Math.max(0, (radius - perp) * (radius + perp)));
-      low = Math.max(low, at - half);
-      high = Math.min(high, at + half);
-    }
-    if (low > high + 1e-12) return null;
-    return low > high ? [(low + high) / 2, (low + high) / 2] : [low, high];
-  }
-  const candidates = [A, B];
-  // An extremal D occurs at a D edge, a disk tangent, a disk/stock
-  // crossing or two disk boundaries. Only feasible slices survive.
-  for (const [i, [X, Y]] of centers.entries()) {
-    const mid = X - (Y * c) / sn;
-    candidates.push(mid - radius / sn, mid + radius / sn);
-    for (const L of [U, V]) {
-      const off = Math.abs(Y - L * sn);
-      if (off > radius + eps) continue;
-      const half = Math.sqrt(Math.max(0, (radius - off) * (radius + off)));
-      candidates.push(X - c * L - half, X - c * L + half);
-    }
-    for (const [a, b] of centers.slice(i + 1)) {
-      const dx = a - X,
-        dy = b - Y,
-        d = Math.hypot(dx, dy);
-      if (!d || d > 2 * radius + eps) continue;
-      const half = Math.sqrt(Math.max(0, (radius - d / 2) * (radius + d / 2)));
-      const center = (X + a - ((Y + b) * c) / sn) / 2,
-        k = ((dy + (dx * c) / sn) * half) / d;
-      candidates.push(center - k, center + k);
-    }
-  }
-  const ds = candidates
-    .filter((d) => d >= A - eps && d <= B + eps)
-    .map((d) => Math.max(A, Math.min(B, d)))
-    .filter((d) => slice(d));
+  const disks = {
+    A,
+    B,
+    U,
+    V,
+    c,
+    sn,
+    centers: centers.map(([x, y]) => [x, y, radius]),
+    f,
+  };
+  const { slice, ds } = intersectDisks(disks);
   if (!ds.length) return none("no common setting for both cuts within limits");
   const min = Math.min(...ds),
     max = Math.max(...ds);
@@ -138,6 +109,7 @@ export function cutRegion(
     failure: null,
     span,
     ends: [at(min), at(max)],
+    disks,
     middle: at((min + max) / 2),
     selected,
     score(link: number, cut: number) {
@@ -161,7 +133,7 @@ export function cutRegion(
 
 export function coveredLengths(...args: Parameters<typeof cutRegion>) {
   const region = cutRegion(...args);
-  const { section, preview, score, ...result } = region;
+  const { section, preview, score, disks, ...result } = region;
   return { ...result, tape: region.span ? pairedTicks(region) : null };
 }
 
@@ -241,4 +213,63 @@ function inchLabel(x: number) {
     d /= 2;
   }
   return (x >= 1 ? Math.floor(x) + " " : "") + n + "/" + d + "″";
+}
+
+// In one paired-elbow family, all roll planes use this same length basis.
+type CutDisks = {
+  A: number;
+  B: number;
+  U: number;
+  V: number;
+  c: number;
+  sn: number;
+  f: number;
+  centers: number[][];
+};
+export function intersectDisks({ A, B, U, V, c, sn, centers }: CutDisks) {
+  function slice(D: number): Span | null {
+    let low = U,
+      high = V;
+    for (const [X, Y, radius] of centers) {
+      const perp = Math.abs((X - D) * sn - Y * c);
+      if (perp > radius + 1e-12) return null;
+      const at = (X - D) * c + Y * sn;
+      const half = Math.sqrt(Math.max(0, (radius - perp) * (radius + perp)));
+      low = Math.max(low, at - half);
+      high = Math.min(high, at + half);
+    }
+    if (low > high + 1e-12) return null;
+    return low > high ? [(low + high) / 2, (low + high) / 2] : [low, high];
+  }
+  const candidates = [A, B];
+  // An extremal D occurs at a D edge, a disk tangent, a disk/stock
+  // crossing or two disk boundaries. Only feasible slices survive.
+  for (const [i, [X, Y, radius]] of centers.entries()) {
+    const mid = X - (Y * c) / sn;
+    candidates.push(mid - radius / sn, mid + radius / sn);
+    for (const L of [U, V]) {
+      const off = Math.abs(Y - L * sn);
+      if (off > radius + eps) continue;
+      const half = Math.sqrt(Math.max(0, (radius - off) * (radius + off)));
+      candidates.push(X - c * L - half, X - c * L + half);
+    }
+    for (const [a, b, other] of centers.slice(i + 1)) {
+      const dx = a - X,
+        dy = b - Y,
+        d = Math.hypot(dx, dy);
+      if (!d || d > radius + other + eps || d < Math.abs(radius - other) - eps)
+        continue;
+      // The radical chord is perpendicular to the centers' line.
+      const foot = (d + ((radius - other) * (radius + other)) / d) / 2;
+      const half = Math.sqrt(Math.max(0, (radius - foot) * (radius + foot)));
+      const center = mid + ((dx - (dy * c) / sn) * foot) / d;
+      const k = ((dy + (dx * c) / sn) * half) / d;
+      candidates.push(center - k, center + k);
+    }
+  }
+  const ds = candidates
+    .filter((d) => d >= A - eps && d <= B + eps)
+    .map((d) => Math.max(A, Math.min(B, d)))
+    .filter((d) => slice(d));
+  return { slice, ds };
 }
