@@ -470,3 +470,13 @@ Open **/?demo=marks** and choose **Together**. Under **Saw and elbow setting err
 The first plan with ±0.1° roll error stays within the model limits through ±0.011413″ on all three free cuts. At ±0.011475″ a miss is possible. **Try** inserts the covered endpoint rounded down, leaving the accepted job unchanged. Change the choice or hold the connector and repeat. The second cut set has a smaller allowance, about 0.0039″.
 
 Run `npm run reach -- examples/saw-range.json`. The `sawRange` command bisects nested error boxes. A verified smaller box provides a lower bound and a specific failure provides an upper bound. The default search uses a ¼″ cap, 0.0001″ bracket width, at most 24 checks and up to 128 angular boxes per length vertex. Set `cap`, `checks` or `budget` to change these. An unresolved midpoint never establishes a failure. Reported precision describes the calculation. It does not establish field accuracy.
+
+## Comparing more than one pair per cut set
+
+In **/?demo=marks**, enable **Compare plans with errors**. The two adjacent outlet cuts give three nominal fits. Two fits use the same 4 11/16″ outlet piece. Select either one and switch between **Saw only**, **Rolls only** and **Together**. The trial retains that pair while it remains listed. The comparison allows application only for a covered plan. The regular view still lets you work with nominal geometry.
+
+![Alternate roll pair selected for the same cut](reach/compare-errors.png)
+
+A second case shows why the additional pair matters. Run `npm run reach -- examples/compare-errors.json`. Of six nominal fits, only the second tolerates every modeled cut error of ±0.01″ and roll error of ±0.1°. Both leading options use a 4⅝″ outlet cut. The first (−19°, 2°) misses under error. The second (−20°, 3°) bounds the errors by 0.046271″ and 0.672487°. Add `"rank": 2` to the last command to apply that choice.
+
+The comparison considers up to six pairs per adjacent cut set and 16 plans total by default, sorted by nominal score. It uses 32 angular checks per length vertex. The command accepts `limit` up to 48 and `budget` up to 128. Untested pairs and unresolved checks remain separate. The detailed check on a selected plan has a larger budget, so it can sometimes resolve a range that the comparison left open.

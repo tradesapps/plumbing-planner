@@ -14,6 +14,7 @@ export function markedCuts(
   step = 1,
   division = 16,
   holdConnector = false,
+  alternatives = false,
 ) {
   const plan = tape(s, division, holdConnector);
   if (
@@ -53,26 +54,27 @@ export function markedCuts(
       return {
         ...result,
         count: fits ? 1 : 0,
-        best: fits
-          ? { pose: state.pose, distance, degrees, fraction }
-          : undefined,
+        pairs: fits ? [{ pose: state.pose, distance, degrees, fraction }] : [],
       };
     }
     const r = markedPairs(state, t, position, direction, step);
-    const c = r.choices[0];
-    if (!c) return { ...result, count: 0, best: undefined };
-    const fit = apply(state, {
-      type: "place",
-      change: { roll: c.roll, turn: c.turn },
+    const pairs = r.choices.slice(0, alternatives ? 6 : 1).map((c) => {
+      const fit = apply(state, {
+        type: "place",
+        change: { roll: c.roll, turn: c.turn },
+      });
+      return { ...residual(fit.pose, t), fraction: c.fraction };
     });
-    const best = { ...residual(fit.pose, t), fraction: c.fraction };
-    return { ...result, count: r.count, best };
+    return { ...result, count: r.count, pairs };
   });
   const choices = groups
     .flatMap((g) =>
-      g.best
-        ? [{ ...g.best, cuts: g.cuts, minimum: g.minimum, count: g.count }]
-        : [],
+      g.pairs.map((c) => ({
+        ...c,
+        cuts: g.cuts,
+        minimum: g.minimum,
+        count: g.count,
+      })),
     )
     .sort(
       (a, b) =>

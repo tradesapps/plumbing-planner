@@ -1,3 +1,4 @@
+import { compareErrors } from "../src/reach/compare-errors";
 import { sawRange } from "../src/reach/saw-range";
 import { saw } from "../src/reach/saw";
 import { markedCuts } from "../src/reach/marked-cuts";
@@ -142,7 +143,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "sawRange" ||
+      (cmd.type === "compareErrors" ||
+        cmd.type === "sawRange" ||
         cmd.type === "saw" ||
         cmd.type === "markedCuts" ||
         cmd.type === "setting" ||
@@ -168,6 +170,32 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "compareErrors") {
+        const result = compareErrors(
+          state,
+          target,
+          cmd.position,
+          cmd.direction,
+          cmd.step,
+          cmd.division,
+          cmd.holdConnector,
+          cmd.error,
+          cmd.first,
+          cmd.second,
+          cmd.limit,
+          cmd.budget,
+        );
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Select a tested plan to continue.");
+          return result;
+        }
+        const c = result.choices[cmd.rank - 1];
+        if (!c || !Number.isInteger(cmd.rank) || c.status !== "covered")
+          throw Error("Choose a covered plan.");
+        state = apply(state, { type: "place", change: c.pose });
+        continue;
+      }
       if (cmd.type === "sawRange") {
         if (cmd !== doc.commands.at(-1))
           throw Error("Use sawRange as the final command.");

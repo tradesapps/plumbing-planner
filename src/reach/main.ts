@@ -536,7 +536,10 @@ function aimPreview() {
         asText(c.degrees) +
         "° miss. Solid parts remain accepted.";
       button("aimApply").textContent = "Apply cuts and rolls";
-      button("aimApply").hidden = false;
+      button("aimApply").hidden = !c.canApply;
+      if (!c.canApply)
+        $("aimNote").textContent +=
+          " Compare mode needs a covered plan to apply.";
       return c.pose;
     }
     const report = aimReport();
@@ -648,7 +651,8 @@ on("aimApply", () => {
           input("dirLimit").valueAsNumber,
         )
       : trialResult(aimReport());
-    if (!result) throw Error("Choose a verified trial.");
+    if (!result || ("canApply" in result && !result.canApply))
+      throw Error("Choose a verified trial.");
     const next = apply(session, { type: "place", change: result.pose });
     previous = session.pose;
     changed(next);

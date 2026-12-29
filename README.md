@@ -7,6 +7,7 @@ Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Tr
 <details>
 <summary>More experiments and walkthroughs</summary>
 
+- **Compare plans with errors** [checks alternative pairs on the same cuts](docs/reach.md#comparing-more-than-one-pair-per-cut-set).
 - **Find cut allowance** [brackets the common error on each free cut](docs/reach.md#finding-the-cut-allowance).
 - **Saw and elbow setting error** [checks cuts and angles together](docs/reach.md#including-saw-error).
 - **Cuts + rolls** [finds tape and elbow marks that work together](docs/reach.md#choosing-cuts-and-rolls-together).
