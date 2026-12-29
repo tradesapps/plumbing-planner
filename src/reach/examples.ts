@@ -10,6 +10,12 @@ export const examples = [
         "Try two cut pairs, pin the connector and move the outlet by ¼″.",
       ],
       [
+        "shared",
+        "openShared",
+        "One cut, two targets",
+        "Try both outlets before pinning. Compare a short cut with a shared one.",
+      ],
+      [
         "fall",
         "openFall",
         "Try pinning a falling pair",

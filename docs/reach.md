@@ -1521,3 +1521,11 @@ Run `node_modules/.bin/vite-node scripts/reach.ts examples/shared-connector.json
 A 4½″ connector works at A but blocks B. The common interval contains 4 9/16″. The first placement uses a 5¾″ outlet at 60° and pins the connector. The second uses 7 1/32″ at 43° and keeps that pin. Save `plan.replay` as JSON and pass it to the same CLI. Only the last bend and outlet change on the second step.
 
 The computation intersects continuous connector projections for the same installed first bend. It prefers the mark nearest the overlap center on the coarsest usable 1/16″ to 1/128″ grid, falling back to the midpoint. Outlet cuts follow the same rule independently. Already pinned or installed connectors are checked at their exact accepted length. Each pose covers both cut errors and final roll uncertainty. These are alternative dry layouts. There is no claim of an unobstructed motion between them.
+
+## Preview both options before pinning
+
+Open `/?demo=shared` or **Examples → One cut, two targets**. The orange line marks the chosen connector across all three ranges. Select B to see it solid alongside the purple A. With **4½″ · A only**, B is outside the covered range and the solid pipe stays at A. Try accepting A with this short connector. Even after reload the pin blocks B and the steps download contains only A.
+
+Choose **Start over** to reset this example. With **4 9/16″ · Both**, accept A, inspect B and accept B. The orange connector stays put while the last elbow and outlet change. Download both placements and replay them with `node_modules/.bin/vite-node scripts/reach.ts shared-placements.json`. The result matches the exported job. Each preview shares the original installed first bend. The separate example leaves the lab and pin walkthrough alone.
+
+![Two possible ends on one cut](reach/shared-options.png)

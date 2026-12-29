@@ -1,5 +1,6 @@
 const demo = new URLSearchParams(location.search).get("demo");
-if (demo === "pin") void import("./pin-page");
+if (demo === "shared") void import("./shared-page");
+else if (demo === "pin") void import("./pin-page");
 else if (demo === "cone" || demo === "sweep") {
   const showJobError = (error: Error) => {
     if (new URLSearchParams(location.search).get("case") !== "job") throw error;

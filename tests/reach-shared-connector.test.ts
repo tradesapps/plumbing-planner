@@ -77,3 +77,19 @@ it.each([45, 22.5] as const)(
     expect(separate.plan).toBeNull();
   },
 );
+import { sharedWalk } from "../src/reach/shared-walk";
+it("keeps rejected and previewed steps out of walkthrough downloads", () => {
+  const a = sharedWalk(true, 1);
+  expect(a.final).toBeNull();
+  expect(a.steps.commands).toHaveLength(1);
+  expect(a.accepted.locks.pipe).toBe("pin");
+  expect(() => sharedWalk(true, 2)).toThrow();
+  expect(() => sharedWalk(false, -1)).toThrow();
+  for (const i of [0, 1, 2]) {
+    const x = sharedWalk(false, i);
+    expect(x.steps.commands.reduce(placeOutlet, x.steps.start)).toEqual(
+      x.accepted,
+    );
+    expect(x.steps.commands.length).toBe(i);
+  }
+});

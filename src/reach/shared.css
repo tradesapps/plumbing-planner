@@ -1,0 +1,80 @@
+.shared #spans {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f0f5f6;
+}
+.shared #spans div {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.shared #spans span {
+  position: relative;
+  display: block;
+  height: 8px;
+  background: #dce5e7;
+  border-radius: 3px;
+}
+.shared #spans i,
+.shared #spans em {
+  position: absolute;
+  height: 100%;
+  background: #7194af;
+  border-radius: 2px;
+}
+.shared #spans div:last-child i {
+  background: #007268;
+}
+.shared #spans em {
+  width: 2px;
+  top: -4px;
+  height: 16px;
+  background: #b94e0b;
+}
+.shared .tools button[aria-pressed="true"] {
+  background: #e1f4ef;
+  color: #085f59;
+  border-color: #007466;
+  opacity: 1;
+}
+.shared #other {
+  color: #61439d;
+}
+.shared .sceneHead strong {
+  font-size: 17px;
+}
+.shared #action:disabled {
+  background: #516375;
+}
+.shared .legend label {
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .shared aside {
+    padding-top: 10px;
+  }
+  .shared h1 {
+    font-size: 21px;
+    margin: 10px 0 4px;
+  }
+  .shared #intro {
+    font-size: 13px;
+    margin: 0;
+  }
+  .shared #pair button {
+    padding: 8px 10px;
+  }
+  .shared #info {
+    padding: 10px;
+    margin: 10px 0;
+  }
+  .shared .legend {
+    font-size: 10px;
+    gap: 7px;
+  }
+}
