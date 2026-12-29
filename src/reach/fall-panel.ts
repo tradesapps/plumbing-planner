@@ -386,7 +386,14 @@ export function connectFall(
         pose,
         rate.valueAsNumber,
         saved.checked ? limits() : undefined,
-        (turn) => {
+        (turn, roll) => {
+          if (roll !== undefined) {
+            if (!chartSource) map.click();
+            if (!chartSource) return;
+            first.value = String(roll);
+            row(current(), roll, turn, true);
+            return;
+          }
           if (!pose) clear();
           row(current(), pose ? result?.roll : undefined, turn, true);
         },

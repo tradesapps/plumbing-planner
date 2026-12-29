@@ -21,7 +21,7 @@ export function drawDrift(
   pose: Pose | undefined,
   minimum: number,
   limits: Limits | undefined,
-  preview: (turn: number) => void,
+  preview: (turn: number, roll?: number) => void,
 ) {
   const input = (id: string) => document.getElementById(id) as HTMLInputElement;
   const enabled = input("checkDrift").checked;

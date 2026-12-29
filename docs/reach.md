@@ -671,3 +671,13 @@ Look downstream along the connector. The zero reference is the first inlet axis 
 Both pass the end and fall checks. At 1/16″, each tick is 3° and 2 of 120 signed marks pass. At 1/32″ the −19.5° and −22.5° marks also pass. Select a mark to preview. **Apply turn** and **Save** keep the pose. The wrap measurement is temporary.
 
 Run `npm run reach -- examples/fall-ticks.json`. Positive inches are clockwise, negative counterclockwise, and a held setting has no new mark. Each tick is checked directly, including marks in regions where the continuous calculation stopped early. An unresolved error bound is counted separately. A zero count applies only to this first setting, grid and stated limits.
+
+### Trying both tape marks under error
+
+Keep the [connector example](#checking-connector-marks-for-fall-and-end), set the lead wrap to 7.5″ too and use 1/16″ marks. Choose **Try both marks together**. The solver checks 120 × 120 combinations. Five keep fall and outlet limits for the stated errors. The first two leave the lead at zero. The next three move the lead by one tick. Look downstream from each inlet and use the indicated zero for each pipe.
+
+![Two marks proposed together on the dry joints](reach/fall-pairs.png)
+
+Preview the third pair, 1/16″ clockwise on the lead and 7/16″ clockwise on the connector. That sets 3° / −21° and gives 0.50968 in/ft least exit fall. Apply and pin the first elbow. Repeat the comparison. Only the 120 connector marks remain to be checked. The calculation ignores first-roll error once pinned. A missing lead preserves the first angle without installing a pin.
+
+Run `npm run reach -- examples/fall-pairs.json`. Add `"rank": 3, "pin": "first"` to the last command to accept the third pair. Up to six verified pairs are sorted by nominal outlet distance, then direction miss and angles. Optional `budget` counts pairs, stopping before any row it cannot finish. Pending pairs were never checked. Unresolved pairs were checked but the error bound did not settle. The full grid is limited to 100,000 combinations. Measurements are temporary.

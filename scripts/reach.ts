@@ -1,3 +1,4 @@
+import { fallPairs } from "../src/reach/fall-pairs";
 import { fallTicks } from "../src/reach/fall-ticks";
 import { fallEnvelope } from "../src/reach/fall-envelope";
 import { fallRange } from "../src/reach/fall-range";
@@ -128,6 +129,37 @@ function run(path: string) {
       if (cmd !== doc.commands.at(-1))
         throw Error("Request roll allowance last");
       return rollRoom(state, cmd.position, cmd.direction);
+    }
+    if (cmd.type === "fallPairs") {
+      if (!cmd.limits) throw Error("Supply end limits.");
+      const r = fallPairs(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.first,
+        cmd.second,
+        cmd.limits,
+        cmd.lead,
+        cmd.connector,
+        cmd.division,
+        cmd.budget,
+      );
+      if (cmd.rank === undefined) {
+        if (cmd !== doc.commands.at(-1) || cmd.pin !== undefined)
+          throw Error("Supply a pair rank to adopt.");
+        return r;
+      }
+      const chosen = r.choices[cmd.rank - 1];
+      if (!Number.isInteger(cmd.rank) || !chosen)
+        throw Error("Choose a verified rank starting at 1.");
+      const pair = matchedPair(
+        state,
+        cmd.minimum === undefined ? 0.25 : cmd.minimum,
+        cmd.limits,
+        chosen.roll,
+        chosen.turn,
+      );
+      state = adopt(state, pair.pose, cmd.pin);
+      continue;
     }
     if (cmd.type === "fallTicks") {
       if (cmd !== doc.commands.at(-1) || !cmd.limits)

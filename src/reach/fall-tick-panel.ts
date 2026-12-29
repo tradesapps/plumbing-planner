@@ -1,15 +1,20 @@
+import { fallPairs } from "./fall-pairs";
 import { fallTicks } from "./fall-ticks";
 import { fraction } from "./wrap-panel";
 import { pipeWrap } from "./wrap-mark";
 import type { Session } from "./session";
 import type { Limits } from "./fall-aim";
 export const tickPanel = `<details id="driftTape" hidden><summary>Try connector marks</summary>
-<div class="row"><label for="driftWrap">Full wrap (in)</label><input id="driftWrap" type="number" step="any" min="1" max="100" placeholder="${pipeWrap.toFixed(4)}"></div>
+<div class="row"><label for="driftWrap">Connector wrap (in)</label><input id="driftWrap" type="number" step="any" min="1" max="100" placeholder="${pipeWrap.toFixed(4)}"></div>
 <div class="row"><label for="driftDivision">Tape marks</label><select id="driftDivision"><option value="16">1/16″</option><option value="32">1/32″</option></select></div>
 <small>Blank uses 2⅜″ OD. Look downstream. Zero follows the first inlet axis projected onto the connector cross-section.</small>
 <button type="button" id="findDriftTicks">Check marks for fall and end</button>
 <small id="driftTotal" role="status"></small>
-<select id="tickPreview" aria-label="Preview connector mark" hidden></select></details>`;
+<select id="tickPreview" aria-label="Preview connector mark" hidden></select>
+<div class="row"><label for="driftLead">Lead wrap (in)</label><input id="driftLead" type="number" step="any" min="1" max="100" placeholder="${pipeWrap.toFixed(4)}"></div>
+<button type="button" id="findDriftPairs">Try both marks together</button>
+<small id="pairTotal" role="status"></small>
+<select id="pairPreview" aria-label="Preview lead and connector marks" hidden></select></details>`;
 
 export function drawTicks(
   s: Session,
@@ -17,11 +22,81 @@ export function drawTicks(
   first: number,
   second: number,
   limits: Limits,
-  preview: (turn: number) => void,
+  preview: (turn: number, roll?: number) => void,
 ) {
   const el = (id: string) => document.getElementById(id)!;
   const wrap = el("driftWrap") as HTMLInputElement;
   const list = el("tickPreview") as HTMLSelectElement;
+  const lead = el("driftLead") as HTMLInputElement;
+  const pairList = el("pairPreview") as HTMLSelectElement;
+  const total = el("pairTotal");
+  total.textContent = "";
+  pairList.hidden = true;
+  pairList.replaceChildren();
+  pairList.oninput = (e) => e.stopPropagation();
+  const read = (x: HTMLInputElement) =>
+    x.value === "" && !x.validity.badInput ? undefined : x.valueAsNumber;
+  el("findDriftPairs").onclick = () => {
+    try {
+      const division = Number((el("driftDivision") as HTMLSelectElement).value);
+      const pairs = fallPairs(
+        s,
+        minimum,
+        first,
+        second,
+        limits,
+        read(lead),
+        read(wrap),
+        division,
+      );
+      const mark = (d: number | null) =>
+        d === null
+          ? "Held"
+          : d === 0
+            ? "Zero"
+            : fraction(Math.abs(d), division) + "″ " + (d > 0 ? "CW" : "CCW");
+      total.textContent =
+        pairs.verified +
+        " of " +
+        pairs.tested +
+        " verified · " +
+        pairs.rejected +
+        " rejected · " +
+        pairs.unresolved +
+        " unresolved. " +
+        (pairs.firstHeld
+          ? "First fixed (" + pairs.firstHeld + "). "
+          : "Lead zero · " + pairs.lead.reference + ". ") +
+        (pairs.lead.exposed === 0 || s.pose.gap === 0
+          ? "Hidden marks on loose pipe only. "
+          : "") +
+        "Up to six by smallest nominal end miss.";
+      if (!pairs.choices.length) return;
+      pairList.replaceChildren(
+        new Option("Preview lead / connector…", ""),
+        ...pairs.choices.map(
+          (c, i) =>
+            new Option(
+              mark(c.lead) +
+                " / " +
+                mark(c.inches) +
+                " · " +
+                Number(c.distance.toFixed(4)) +
+                "″",
+              String(i),
+            ),
+        ),
+      );
+      pairList.hidden = false;
+      pairList.onchange = () => {
+        if (pairList.value === "") return;
+        const c = pairs.choices[Number(pairList.value)];
+        preview(c.turn, c.roll);
+      };
+    } catch (e) {
+      total.textContent = (e as Error).message;
+    }
+  };
   const out = el("driftTotal");
   el("driftTape").hidden = false;
   list.hidden = true;
