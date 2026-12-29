@@ -1,3 +1,4 @@
+import { proposalReader } from "./proposal-file";
 import { outletProposal, type PlaceOutlet } from "./outlet-proposal";
 import { conePicker } from "./cone-picker";
 import { exampleDialog } from "./examples";
@@ -71,7 +72,9 @@ get("app").innerHTML =
 <div class="coords">${num("x", "X (in)")}${num("y", "Y (in)")}${num("z", "Z (in)")}</div>
 <div class="coords">${num("minCut", "Min cut (in)")}${num("maxCut", "Max cut (in)")}${num("fall", "Fall (in/ft)")}</div>
 <small>Include ¾″ insertion. Minimum fall applies to the connector and outlet. Clear it to allow any slope.</small></div>
-<div class="block"><h2 id="endTitle">Closest end</h2>
+<div class="block"><div class="row"><h2 id="endTitle">Closest end</h2><button id="loadProposal">Open proposal</button></div>
+<input hidden type="file" id="proposalFile" accept=".json,application/json">
+<p id="importNote" role="status"></p>
 <div id="direction"></div>
 <div class="row">${num("tolerance", "Allow miss (in)")}<button id="eighth">Allow ⅛″</button></div>
 <div id="status" role="status"></div><div id="conePicker" hidden></div><div id="changeReport"></div>
@@ -102,7 +105,10 @@ const tol = () => field("tolerance").valueAsNumber;
 const vector = (v: number[]) => v.map(fmt).join("   ");
 const picker = conePicker(get("conePicker"), draw);
 let preview: PlaceOutlet | undefined;
+const reader = proposalReader();
 function draw() {
+  reader.cancel();
+  get("importNote").textContent = "";
   preview = undefined;
   field("proposal").disabled = true;
   get("endTitle").textContent = picker.custom ? "Selected end" : "Closest end";
@@ -231,12 +237,44 @@ get("accepted").onclick = () => {
 for (const id of ["cone", "top", "front"])
   get(id).onclick = () => view.preset(id);
 document.querySelectorAll("input").forEach((x) => {
-  if (!x.closest("#conePicker"))
+  if (!x.closest("#conePicker") && x.type !== "file")
     x.oninput = () => {
       if (x.id !== "ghost") picker.reset();
       draw();
     };
 });
+const fileInput = field("proposalFile");
+get("loadProposal").onclick = () => fileInput.click();
+pins.onchange = () => {
+  reader.cancel();
+  get("importNote").textContent = "";
+};
+fileInput.onchange = async () => {
+  const file = fileInput.files?.[0];
+  fileInput.value = "";
+  if (!file) return;
+  const notice = get("importNote");
+  notice.textContent = "Checking proposal…";
+  try {
+    const result = await reader.open(s, file);
+    if (!result) return;
+    const { cmd, next } = result;
+    coord.forEach((id, i) => (field(id).value = String(cmd.point[i])));
+    for (const id of ["minCut", "maxCut", "tolerance"] as const)
+      field(id).value = String(cmd[id]);
+    field("fall").value = String(cmd.minimumFall ?? "");
+    picker.reset();
+    picker.showAccepted(next);
+    pins.value = cmd.pin ?? "";
+    draw();
+    notice.textContent =
+      "Preview only · " +
+      (cmd.pin ? "requests a pin on the " + partLabel[cmd.pin] : "no new pin") +
+      ". Check the allowance and cuts before accepting.";
+  } catch (e) {
+    notice.textContent = "Proposal skipped · " + (e as Error).message;
+  }
+};
 if (selected) picker.showAccepted(s);
 draw();
 view.preset("cone");

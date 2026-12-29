@@ -1301,3 +1301,11 @@ Choosing **Pin second elbow** and **Accept end** keeps the selected roll on relo
 After selecting an end, choose a pin or **No new pin** and click **Download proposal** before accepting. Run `npm run reach -- reach-proposal.json` from the project with the downloaded file at that path. The JSON contains the accepted starting job and one `placeOutlet` command. The CLI checks that specific turn and cut against the starting pose, holds, stock, target and allowances. It prints the resulting job. The download and command leave the saved lab job alone. To compare results, click **Accept end** in the same preview and then **Export accepted JSON**.
 
 For a self-contained example run `npm run reach -- examples/place-outlet.json`. It sets up the assembly, pins the connector and places the 27° alternative with a 4.9375″ physical cut (4.1875″ exposed). Only the second elbow gets a new pin. The command also accepts the optional axis and degrees from `coneWindows`. It cannot record installation or unlock pieces. For a changed job, solve against its current state before accepting any proposal.
+
+## Inspect a proposed outlet before accepting
+
+Reset the cone example, then use **Open proposal** with `examples/outlet-proposal.json`. This file contains the example's starting job and one proposed placement. You can also download a proposal, move the target to explore something else and reopen the file. Check the requested pin, allowance, cuts and direction in the preview. **Export accepted JSON** still returns the earlier placement. Only **Accept end** changes the tab's accepted state.
+
+A file from a different starting pose, lock set or remembered goal is rejected. Try opening the same proposal again after accepting its new pin. The importer only previews one checked placement. A list of edits, a reset or a command to record installation cannot be replayed here. Later reads and edits take priority over a slow file read. This is local data exchange. Check the proposed allowances yourself before accepting.
+
+![Preview of a proposed roll and cut](reach/proposal.png)

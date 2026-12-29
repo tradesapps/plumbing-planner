@@ -66,3 +66,11 @@
 #conePicker #intervals button {
   margin: 4px 4px 0 0;
 }
+#importNote:empty {
+  display: none;
+}
+.cone #importNote:not(:empty) {
+  border-left: 3px solid #0c7871;
+  background: #edf6f7;
+  padding: 10px 12px;
+}
