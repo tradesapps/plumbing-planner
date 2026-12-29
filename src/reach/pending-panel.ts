@@ -120,6 +120,7 @@ export function pendingPanel(
   };
   return {
     draw,
+    hasChoices: () => !!check(),
     load,
     cancel() {
       focus = null;

@@ -1,8 +1,15 @@
 # Reach · Lane 4 experiment
 
-Run `npm ci` and `npm run dev` to open the 3D assembly lab at **/**. Choose **Try trap demo** or open **/?demo=trap**. [See both paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together) without touching the regular job.
-**Finish your own assembly** at **/**. [Compare the current connector with a new cut and pin the result](docs/reach.md#finish-from-a-fixed-first-elbow) after remembering an end and fixing the first elbow.
+Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these examples in separate tabs. They keep their own saves.
 
+| Start with | Open | What to try |
+| --- | --- | --- |
+| A loose pipe and a glued elbow | `/?demo=place` | [Place a 7.502″ cut, inspect its insertion, then try 7″](docs/reach.md#place-a-pipe-in-3d). |
+| Two possible finishes | `/?demo=choose` | [Pin only the bend, save, then choose between 7″ and 7½″](docs/reach.md#pin-now-and-decide-later). |
+| A trap and two elbows | `/?demo=trap` | [Compare the two paths at 65° and pin a piece](docs/reach.md#seeing-both-paths-together). |
+| Your own assembly | `/` | [Inspect socket stops](docs/reach.md#look-into-a-fitting), [finish a fixed elbow](docs/reach.md#fit-pipe-to-a-fixed-elbow-in-the-lab) or [solve from the first bend](docs/reach.md#finish-from-a-fixed-first-elbow). |
+
+This branch models nominal 2″ ABS parts. See [dimensions and limits](docs/reach.md#dimension-audit) before using the measurements.
 
 **Explore 75 pairs of tape marks** at **/?demo=grid**. [Try the widest allowance, pin one elbow and choose a second turn](docs/reach.md#exploring-the-tape-grid).
 

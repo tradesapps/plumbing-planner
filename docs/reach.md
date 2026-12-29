@@ -1953,3 +1953,11 @@ Run `npm run --silent reach -- examples/try-piece.json`. The last command is `{"
 For a connector, start a fresh command list with `{"type":"tryPiece","part":"pipe","cut":4.511}`. Both ends seat, leaving 3.011″ visible. A 1.25″ piece has a signed exposure of −0.25″ and no plan. A connector may have touching faces. A loose inlet (`lead`) or outlet (`tail`) must have positive exposure. The inlet uses one hub without the trap and two with it. An inlet or connector change translates the downstream free parts along that pipe's axis.
 
 The report includes the two cut ends, movement and optional point and direction errors. To adopt, save the returned `plan.replay` object as a command file and run it through the same CLI. Its `placePiece` command checks the starting assembly, including the locks and remembered goal. The result contains the assembly only. Placement makes no target fit, grade, clearance or installation claim.
+
+### Place a pipe in 3D
+
+Open `/?demo=place`, then **Place a pipe**. The elbow is already installed. Enter 7.502″ to see the difference from the remembered end. **See insertion** shows 0.75″ buried in amber and 6.752″ exposed in teal. Try 7″ for the original end. **Download replay** gives the exact command file for the selected length. **Cancel** leaves the job alone. **Place pipe** applies only that piece. Use **Pin** on the selected pipe to hold it or **Save** to retain the unpinned change in this tab. Restart affects this demonstration only.
+
+In the main lab the same control works with no remembered end. Choose **Connector** and try 1.25″ to see a ¼″ shortfall. Try 4.511″ to leave 3.011″ between the two faces. Changing an upstream length also moves the free parts downstream. The tool disables lengths held by an installed part or a pin. A bare pin with pending outlet choices has its own **Check a pipe in hand** control.
+
+![Inspecting a measured outlet before accepting it](reach/place-piece.png)

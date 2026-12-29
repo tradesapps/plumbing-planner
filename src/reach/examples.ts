@@ -4,6 +4,12 @@ export const examples = [
     "Start here",
     [
       [
+        "place",
+        "openPlace",
+        "Place a pipe by cut length",
+        "Try 7.502″ at an installed elbow. See what disappears into the socket and how far the free end moves.",
+      ],
+      [
         "choose",
         "openChoose",
         "Pin now, choose the last pipe later",

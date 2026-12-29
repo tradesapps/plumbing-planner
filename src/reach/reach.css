@@ -2058,3 +2058,7 @@ select {
 @media (max-width:800px) and (min-height:580px) {
   #partInspector :is(button,summary,a){scroll-margin-top:37dvh}
 }
+#placePipe{width:100%;margin:9px 0;color:white;background:#006d65;border-color:#006d65}
+#placeGuide{background:#e5f4f1;color:#005d54}
+#placeGuide small{color:#355960}
+#placeGuide button{padding:7px 9px}
