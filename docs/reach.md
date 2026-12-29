@@ -428,3 +428,13 @@ Use the [whole-degree example](#choosing-both-angle-marks), and try −19° and 
 At ±0.1° on each, the modeled end stays within 0.050402″ and 0.516142° of the remembered target. Increase the second to ±1° to see a pair that misses. The controls leave the trial intact. Reproduce with `npm run reach -- examples/setting.json`. In the last command, `first` and `second` are half-widths in degrees.
 
 The check bounds the distance of both the outlet point and the unit direction vector from their targets. For fixed roll on either elbow, changing the other traces a circle. Linear interpolation across a half-width h in radians has error at most R h² / 2 for a radius bounded by R. Interpolate in both variables and add the two errors to the largest corner miss. Split ambiguous boxes. A failing pair is replayable. Any boxes left at the budget or numerical cutoff keep the result unresolved. The check covers geometric setting error only, with nominal part dimensions.
+
+## Choosing cuts and rolls together
+
+Try the [whole-degree example](#choosing-both-angle-marks). Choose **Cuts + rolls** while aiming, with 1/16″ tape and 1° elbow marks. The 4.673925″ nominal outlet cut lies between 4⅝″ and 4 11/16″. The longer cut puts −20° and 31° first with a 0.038434″ position miss and 0.424489° angle miss. That changes the order from the unrounded example. The shorter cut also works with −19° and 30°.
+
+![Checking a proposed cut set and rolls against the remembered end](reach/marked-cuts.png)
+
+The list shows the best pair for each usable combination of adjacent cuts. Use **Keep connector cut exact** if it is already cut but can still rotate. A pin or installed lock fixes its upstream geometry too. Inspect the blue trial, the table and the setting error check. **Apply cuts and rolls** adopts the selected lengths and angles. Save to retain them. Check slope and access separately.
+
+Run `npm run reach -- examples/marked-cuts.json`. Set `"rank": 1` in the last command to adopt the first cut set. Set `"holdConnector": true` to keep its length or change `division` to 8, 16, 32 or 64. The search considers only the adjacent marks on existing free pieces. A miss leaves other cuts and angles open.

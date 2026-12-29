@@ -1247,3 +1247,59 @@ select {
 #errorFacts[data-state="covered"] {
   color: #006e61;
 }
+#markedPanel {
+  background: #fff;
+  border: 1px solid #d2e2ef;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 13px;
+  color: #294764;
+  margin-bottom: 8px;
+}
+#markedPanel .row {
+  justify-content: space-between;
+  margin: 0 0 10px;
+}
+#markedPanel select {
+  padding: 5px;
+  color: #234569;
+  border: 1px solid #c1d7e7;
+  border-radius: 5px;
+  background: white;
+}
+#rollRoom #holdLink {
+  width: auto;
+}
+#planCount {
+  font-size: 12px;
+  color: #375979;
+  margin: 9px 0;
+}
+#planChoices {
+  width: 100%;
+}
+#planDiff table {
+  font-size: 12px;
+  width: 100%;
+  margin: 9px 0;
+  border-collapse: collapse;
+}
+#planDiff th,
+#planDiff td {
+  text-align: right;
+  padding: 5px 0;
+  border-bottom: 1px solid #d7e2e8;
+}
+#planDiff th:first-child {
+  text-align: left;
+}
+#planDiff strong {
+  color: #006c65;
+}
+#aimTrial > .presets button {
+  font-size: 12px;
+  padding: 7px 4px;
+}
+#aimTrial [hidden] {
+  display: none;
+}

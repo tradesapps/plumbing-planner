@@ -1,3 +1,4 @@
+import { markedPanel } from "./marked-panel";
 import { pairPanel } from "./pair-panel";
 import { rollRoom } from "./roll-room";
 import type { Session } from "./session";
@@ -11,7 +12,8 @@ export const rollPanel = `
  <div id="aimTool" hidden>
   <button id="aimStart" aria-pressed="false">Aim at remembered end</button>
   <div id="aimTrial" hidden>
-    <div class="row presets"><button id="singleJoint">One joint</button><button id="bothJoints">Map both rolls</button></div>
+    <div class="row presets"><button id="singleJoint">One joint</button><button id="bothJoints">Map both rolls</button><button id="cutMode">Cuts + rolls</button></div>
+    ${markedPanel}
     ${pairPanel}
     <label id="aimLabel" for="aimChoice">Move one joint · accepted cuts held</label>
     <select id="aimChoice"></select>

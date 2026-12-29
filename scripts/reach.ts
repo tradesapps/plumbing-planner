@@ -1,3 +1,4 @@
+import { markedCuts } from "../src/reach/marked-cuts";
 import { setting } from "../src/reach/setting";
 import { markedPairs } from "../src/reach/marks";
 // Pure command replay on an isolated session. No storage or UI dependency.
@@ -139,7 +140,8 @@ function run(path: string) {
     ) {
       state = apply(state, cmd);
     } else if (
-      (cmd.type === "setting" ||
+      (cmd.type === "markedCuts" ||
+        cmd.type === "setting" ||
         cmd.type === "marks" ||
         cmd.type === "boundRolls" ||
         cmd.type === "pairMap" ||
@@ -162,6 +164,27 @@ function run(path: string) {
     ) {
       const target =
         cmd.target === "saved" ? recall(state) : targetFrom(cmd.target);
+      if (cmd.type === "markedCuts") {
+        const result = markedCuts(
+          state,
+          target,
+          cmd.position,
+          cmd.direction,
+          cmd.step,
+          cmd.division,
+          cmd.holdConnector,
+        );
+        if (cmd.rank === undefined) {
+          if (cmd !== doc.commands.at(-1))
+            throw Error("Choose a cut set first.");
+          return result;
+        }
+        const c = result.choices[cmd.rank - 1];
+        if (!c || !Number.isInteger(cmd.rank))
+          throw Error("Choose a listed cut set.");
+        state = apply(state, { type: "place", change: c.pose });
+        continue;
+      }
       if (cmd.type === "setting") {
         if (cmd !== doc.commands.at(-1))
           throw Error("Use setting as the last command.");

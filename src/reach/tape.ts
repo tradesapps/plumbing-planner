@@ -64,6 +64,7 @@ export function tape(s: Session, division = 16, holdConnector = false) {
     };
   }
   const nearest = measure(cuts.map((c) => c.nearest));
+  const sets: (typeof nearest)[] = [];
   let best = nearest.valid ? nearest : undefined;
   let tested = 0,
     valid = 0;
@@ -76,6 +77,7 @@ export function tape(s: Session, division = 16, holdConnector = false) {
     tested++;
     if (!fit.valid) return;
     valid++;
+    sets.push(fit);
     if (
       !best ||
       fit.distance < best.distance - 1e-12 ||
@@ -92,6 +94,7 @@ export function tape(s: Session, division = 16, holdConnector = false) {
     tested,
     valid,
     nearest,
+    sets,
     best,
   };
 }

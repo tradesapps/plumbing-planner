@@ -1,3 +1,4 @@
+import { drawMarked } from "./marked-panel";
 import { drawError } from "./setting-panel";
 import {
   build,
@@ -419,6 +420,7 @@ const jointLabel = {
   turn: "Second roll",
 };
 let jointMap = false;
+let cutMode = false;
 function changeRow(index: number, turn?: number) {
   trialAngle = turn;
   rowIndex = index;
@@ -426,11 +428,13 @@ function changeRow(index: number, turn?: number) {
 }
 let rowIndex: number | undefined;
 wirePair(changeRow);
-function mode(both: boolean) {
+function mode(both: boolean, cuts = false) {
+  cutMode = cuts;
   jointMap = both;
   resetRow();
   changeRow(0);
 }
+on("cutMode", () => mode(false, true));
 on("singleJoint", () => mode(false));
 on("bothJoints", () => mode(true));
 function aimReport() {
@@ -475,7 +479,10 @@ function aimPreview() {
   if (!aiming) return;
   $("jointError").hidden = true;
   $("pairPanel").hidden = !jointMap;
-  $("singleJoint").setAttribute("aria-pressed", String(!jointMap));
+  $("markedPanel").hidden = !cutMode;
+  $("aimLabel").hidden = cutMode;
+  $("cutMode").setAttribute("aria-pressed", String(cutMode));
+  $("singleJoint").setAttribute("aria-pressed", String(!jointMap && !cutMode));
   $("bothJoints").setAttribute("aria-pressed", String(jointMap));
   $("aimLabel").textContent = jointMap
     ? "Second roll · inlet and cuts held"
@@ -487,6 +494,31 @@ function aimPreview() {
   rowIndex = undefined;
   button("aimApply").hidden = $("aimControls").hidden = aimChoice.hidden = true;
   try {
+    if (cutMode) {
+      const position = input("pointLimit").valueAsNumber,
+        direction = input("dirLimit").valueAsNumber;
+      const c = drawMarked(session, position, direction);
+      if (!c) {
+        $("aimNote").textContent =
+          "No match on these marks. Try a finer spacing or the continuous roll map.";
+        return;
+      }
+      drawError(
+        { ...session, pose: c.pose },
+        recall(session),
+        position,
+        direction,
+      );
+      $("aimNote").textContent =
+        "Blue trial · " +
+        asText(c.distance) +
+        "″ and " +
+        asText(c.degrees) +
+        "° miss. Solid parts remain accepted.";
+      button("aimApply").textContent = "Apply cuts and rolls";
+      button("aimApply").hidden = false;
+      return c.pose;
+    }
     const report = aimReport();
     aimChoice.replaceChildren(
       ...report.choices.map(
@@ -552,6 +584,7 @@ function aimPreview() {
 on("aimStart", () => {
   trialAngle = undefined;
   jointMap = false;
+  cutMode = false;
   resetRow();
   aiming = !aiming;
   aimChoice.selectedIndex = 0;
@@ -567,7 +600,10 @@ on("aimBest", () => setTrial());
 $("jointError").ontoggle = paint;
 $("rollRoom").ontoggle = paint;
 $("rollRoom").oninput = (e) => {
-  if ($("jointError").contains(e.target as Node)) {
+  if (
+    $("jointError").contains(e.target as Node) ||
+    $("markedPanel").contains(e.target as Node)
+  ) {
     paint();
     return;
   }
@@ -585,12 +621,23 @@ $("rollRoom").oninput = (e) => {
 on("aimApply", () => {
   if (!aiming || comparing || button("aimApply").hidden) return;
   try {
-    const result = trialResult(aimReport());
+    const result = cutMode
+      ? drawMarked(
+          session,
+          input("pointLimit").valueAsNumber,
+          input("dirLimit").valueAsNumber,
+        )
+      : trialResult(aimReport());
+    if (!result) throw Error("Choose a verified trial.");
     const next = apply(session, { type: "place", change: result.pose });
     previous = session.pose;
     changed(next);
     say(
-      (jointMap ? "Applied two rolls. Miss " : "Applied one rotation. Miss ") +
+      (cutMode
+        ? "Applied cuts and rolls. Miss "
+        : jointMap
+          ? "Applied two rolls. Miss "
+          : "Applied one rotation. Miss ") +
         asText(result.distance) +
         "″ / " +
         asText(result.degrees) +
@@ -770,9 +817,11 @@ function paint() {
     ? "Click a part · Drag to orbit"
     : aiming
       ? aimed
-        ? jointMap
-          ? "Blue · two-roll trial"
-          : "Blue · one-joint trial"
+        ? cutMode
+          ? "Blue · cuts and rolls"
+          : jointMap
+            ? "Blue · two-roll trial"
+            : "Blue · one-joint trial"
         : "Remembered end"
       : overlay
         ? "Solid " + activePair + " · Violet " + (3 - activePair)
