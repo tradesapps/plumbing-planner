@@ -1,3 +1,5 @@
+import { heldDepth } from "./held-depth";
+import { flexFour } from "./flex-four";
 import { anchoredFour } from "./anchored-four";
 import { windowBound } from "./window-bound";
 import { reorient } from "./reorient";
@@ -41,7 +43,7 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const window = windowBound(q);
   if (window) {
     const { deck, profile, width } = window;
@@ -90,14 +92,19 @@ export function boxPanel(
   }
   btn("retryRoll").onclick = () => findOrder(false);
   btn("lockMiddle").onclick = () => findOrder(true);
-  function findOrder(four: boolean) {
+  btn("flexMiddle").onclick = () => findOrder(true, true);
+  function findOrder(four: boolean, flexible = false) {
     if (p !== original) {
       resetOrder(original);
       range = outletBox(q, p, fixed !== undefined, fixed);
       show();
       return;
     }
-    const result = four ? anchoredFour(q, fixed) : reorient(q, fixed);
+    const result = flexible
+      ? flexFour(q, fixed!)
+      : four
+        ? anchoredFour(q, fixed)
+        : reorient(q, fixed);
     const { p: next, box } = result;
     const mode =
       fixed === undefined ? "Choose a new cut" : "Keep both ends pinned";
@@ -108,7 +115,9 @@ export function boxPanel(
           result.tried +
           " sampled directions and tested " +
           result.checked +
-          " candidates in full. Second center on the same sideways mark for every reading. "
+          (flexible
+            ? " candidates in full. Center may move within the window. "
+            : " candidates in full. Second center on the same sideways mark for every reading. ")
         : mode +
           " · 27 three-elbow orders, first roll every ¼°, both hands where defined. " +
           result.checked +
@@ -183,6 +192,27 @@ export function boxPanel(
     const placed = plan ? { ...plan, held: fixed !== undefined } : null;
     display(site, trial(site, 36), placed);
     const blocked = range.failure[0];
+    const depth = blocked && fixed !== undefined ? heldDepth(q, fixed) : null;
+    const text = el("pinDepth");
+    text.hidden = !depth;
+    if (depth?.excess?.excluded) {
+      const e = depth.excess;
+      text.textContent =
+        "This pin cannot cover the entire range with fixed rolls. Only a 60° pair can start at the high reading. At the low reading the later legs need at least " +
+        Math.floor(e.needed * 1e5) / 1e5 +
+        "″ more fall beyond grade. They can add at most " +
+        Math.ceil(e.available * 1e5) / 1e5 +
+        "″. Applies to any number of these three Revit hub elbows with ¼″ gaps. Individual readings remain separate.";
+    } else if (depth)
+      text.textContent =
+        depth.status === "high"
+          ? "Even the high reading needs more depth at this pin with these Revit hub elbows and ¼″ gaps."
+          : "The depth check leaves this pin open. Other rolls or additional elbows could help.";
+    btn("flexMiddle").hidden =
+      !q.gate ||
+      (q.gate.left <= 36 && q.gate.right >= 36) ||
+      p !== original ||
+      depth?.status !== "open";
     const title = blocked
       ? plan
         ? "This reading fits"

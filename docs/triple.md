@@ -596,3 +596,54 @@ node_modules/.bin/vite-node scripts/outlet-box.ts --anchor | python3 -B scripts/
 
 The script compares earlier outcomes, rebuilds corners and intermediate
 readings, and checks the marked center and first link independently.
+
+### Two drops left installed
+
+A17 and B26 can both use four elbows with a new cut. To compare the
+two **original** drops use the Revit reading at zero offsets, test
+all three axes, and pin the drop before trying other arrangements.
+
+For A17 one common set of rolls is impossible across the full range,
+even with additional hub elbows from the tested library. This is a
+two-reading argument. Each reading by itself remains a separate question.
+
+1. Take the high and far outlet and the low and near outlet, keeping
+   X nominal. Charge 1/48 of forward travel on every segment. Under
+   the Revit setbacks, ¼″ exposure and the original pin, the existing
+   depth bound rules out all first pairs except two 60° elbows at the
+   high outlet. One elbow cannot reach the requested direction.
+2. Let H be the high reading's drop from the first center less Z/48.
+   The first inner spacing d is at least 4.37″. With its fixed direction
+   u it consumes d(0.5 − u.z/48) of H. Use u.z ≤ sin(60°) for an
+   upper bound on d. Divide the minimum sideways offset by this upper
+   bound to get a minimum |u.x| and tighten the maximum u.z. The later
+   runs have at most 0.013185″ excess drop left.
+3. From high to low the required excess increases by (1 + 1/48)/8.
+   The first spacing can grow by a fraction at most the window width
+   divided by the minimum offset. Even charging that fraction of all
+   H leaves at least 0.09611″ additional excess for later runs.
+4. Each remaining foot of centerline needs at least 12/√2305 inches
+   of fall. The low reading thus bounds the total length available
+   after the first spacing. The next inner link is at least 3.75″.
+   Any later inner link needs at least 3.13″ and must leave 3.75″
+   for its predecessor chain. No such link can grow by a factor over
+   7.821. With the same rolls the excess per inch stays constant and
+   nonnegative. The final straight adds zero excess at ¼″/ft. Thus
+   the later runs can add at most 0.08993″, including any overshoot.
+
+B26 passes that initial depth screen for three first pairs. Allowing
+the second center to move within its interval still found no single
+setup at the sampled angles. The more detailed search starts the
+penultimate ray at minimum grade, tests 1/16° steps for 22½° and
+tries six first bearings per pair. It clips the inner lengths separately
+per corner and reference. At most 12 candidates get full replay.
+This leaves B26 open. On A14 that cap also stops short even though
+the center-on-mark search already produced a route.
+
+```sh
+node_modules/.bin/vite-node scripts/outlet-box.ts --anchor > /tmp/anchored.ndjson
+node_modules/.bin/vite-node scripts/held-depth.ts < /tmp/anchored.ndjson | python3 -B scripts/held_depth_check.py /tmp/anchored.ndjson
+```
+
+The check uses high precision trigonometry and independently minimizes
+the first spacing cost for A17 using its monotone derivative.
