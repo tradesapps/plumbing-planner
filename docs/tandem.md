@@ -543,3 +543,21 @@ To test smaller corner balls, use the distance from the first bend center to the
 | 1⅛″ | unresolved | unresolved | unresolved |
 
 The lone intervening turn fails the angle test in all four rows. The rotated installation survives all four. Only the calculation varies. The scene still depicts the original envelopes. A smaller ball weakens what we can exclude. It does not establish a working offset. Use the same commands as above to reproduce all four rows.
+
+### Pin two pieces on the same proposal
+
+Open `/locked.html`. Pin vent A and drop B on the initial route. Select the 1.571″ tighter rear space. The pinned vent leaves the rolled crossing 0.00098232″ short. Release **only** vent A. The new route holds the lower wall connection, including the first pipe from (23.578125, 4.6875, 1.75) to (23.578125, −0.77019524732, 1.75). It changes A's connector from 4.625″ to 4.5859375″ and adjusts the loose stack branch height. The saved layouts agree exactly on the lower B assembly, both ends of the feed, diagonal and riser, and all three stud holes.
+
+Switch to **1/32″ marks only**. The same five lower choices would all miss a full allowance with only these marks. Switch back to recover the passing cut. At 1.57″ the example has a physical passage with an allowance shortfall. At 1.567″ even that option disappears from the menu. Only a screened result enables the download. The tiny margins test the model's sensitivity.
+
+- 3a and 3b shift the loose plumb drop within the same hole. 4L and 4R start at the same top point but end at different stops, so pinning that pipe distinguishes them. 6 keeps the longer chain.
+- For each lower arrangement the upper offset either stays directly behind B or rolls toward the stud. The top remains loose and seats last. The two arm pins are independent. Release is explicit and holds last for the session.
+- Each group offers one representative per lower choice and upper offset. Prefer the largest minimum across the vent allowance, deck gap, B drop allowance, rear wall, stud and crossing. A tie favors fewer bends, then the smaller change from the nominal cut. This ranks tested examples only. The continuous option uses the shared-wall search for an additional connector cut when available. It does not optimize the full cut range or exhaust fitting orders.
+- Each download regenerates the chosen option from the settings and checks both held endpoints. The geometry is a synthetic demonstration, with the earlier assumptions on the inclined shower, framing ends, proposed openings, terminal directions, access, joint profiles and vent use.
+
+The Python check recomputes the radial support at six bore faces, the two crossing choices, every displayed passing combination and the exported endpoints. It repeats all five drop pins, the loose drop, both vent states and both methods at five wall depths.
+
+```sh
+node_modules/.bin/vite-node scripts/locked.ts | python3 -B scripts/locked_check.py
+python3 -B scripts/locked_viewer_check.py http://localhost:3000/locked.html
+```

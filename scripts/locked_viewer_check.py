@@ -1,0 +1,61 @@
+"""Pin two real pieces on one proposal, then change the wall and release one."""
+from playwright.sync_api import sync_playwright
+from cross_b_check import inspect
+import sys,json
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox","--enable-unsafe-swiftshader"])
+    for w,h in [(1440,900),(390,844)]:
+        p=browser.new_page(viewport=dict(width=w,height=h),is_mobile=w==390,has_touch=w==390)
+        p.set_default_timeout(16000)
+        errors=[]
+        p.on("pageerror",lambda e:errors.append(str(e)))
+        if sys.argv[1].startswith("/"):
+            p.context.set_offline(True)
+            p.set_content(open(sys.argv[1]).read())
+        else:
+            p.goto(sys.argv[1])
+        def expect(selector,s):
+            assert not errors,errors
+            assert s in p.inner_text("#"+selector),(w,s,p.inner_text("#"+selector))
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        def download():
+            with p.expect_download() as event:p.click("#save")
+            row=json.load(open(event.value.path()))
+            assert inspect(row,row["crossingB"]["vent"])<1e-8
+            return row
+        expect("inspect","Both clear")
+        p.screenshot(path=f"/tmp/lock-in-{w}.png")
+        before=download()
+        p.click("#drop")
+        p.click("#vent")
+        hold=download()
+        assert before["selection"]["ends"]==hold["selection"]["ends"]
+        p.select_option("#depth","1.571")
+        expect("inspect","0.00098232")
+        assert p.is_disabled("#save") and p.is_disabled("#method")
+        p.click("#vent")
+        expect("inspect","4.5859375")
+        expect("outcome","Drop B held")
+        p.screenshot(path=f"/tmp/lock-fit-{w}.png")
+        after=download()
+        assert before["wallB"]==after["wallB"]
+        assert before["pins"]|{"drop":after["pins"]["drop"]}==after["pins"]
+        assert before["crossingB"]["vent"]!=after["crossingB"]["vent"]
+        p.select_option("#method","marks")
+        assert p.is_disabled("#save")
+        p.select_option("#method","solve")
+        assert p.is_enabled("#save")
+        p.select_option("#depth","1.57")
+        expect("inspect","Allowance short")
+        assert p.is_disabled("#save") and p.is_disabled("#vent")
+        p.select_option("#depth","1.567")
+        expect("outcome","No fit in this menu")
+        p.click("#drop")
+        p.select_option("#depth","1.625")
+        p.click('[data-view="drop"]')
+        p.locator('[data-state="pass"]').last.click()
+        assert p.is_enabled("#save") and not errors,errors
+        p.close()
+        print(w,"both pins, re-cut, near miss and crossing checked")
+    browser.close()

@@ -1,0 +1,243 @@
+import "../bay/style.css";
+import "../bay/tags.css";
+import "./share.css";
+import "./locked.css";
+import { locked, lockedPacket, type Setup, type LockRow } from "./locked";
+import { tandemScene, type Camera } from "./tandem-scene";
+const e = (id: string) => document.getElementById(id) as HTMLInputElement;
+const view = tandemScene(e("space"), focus);
+let camera: Camera = "bridge",
+  wood = true,
+  tags = true;
+const s: Setup = { depth: 1.625, between: true, locks: {} };
+let m = locked(s),
+  chosen = m.original!;
+const fmt = (n: number) =>
+  (Math.abs(n) < 1e-8 && n !== 0 ? n.toExponential(2) : +n.toFixed(8)) + "″";
+function focus(c: Camera) {
+  camera = c;
+  draw(true);
+}
+function draw(move: boolean) {
+  view.draw(
+    chosen.q,
+    camera,
+    wood,
+    tags,
+    move,
+    undefined,
+    chosen.d,
+    chosen.over,
+    undefined,
+    undefined,
+    s.locks.vent ? "Held vent" : "Vent A",
+  );
+  document
+    .querySelectorAll<HTMLElement>("[data-view]")
+    .forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.view === camera)),
+    );
+  for (const [k, v] of Object.entries({ wood, tags }))
+    e(k).setAttribute("aria-pressed", String(v));
+}
+const names = [
+  "3 bends · left 3/64″",
+  "3 bends · left 1/32″",
+  "4 bends · left",
+  "4 bends · right",
+  "6 bends · center",
+];
+const cards = new Map<LockRow, HTMLButtonElement>();
+function choose(r: LockRow) {
+  chosen = r;
+  const ok = r.status === "pass";
+  const near = r.status === "allowance";
+  const msg = ok ? "Both clear" : near ? "Allowance short" : "Crossing blocked";
+  const limit = Math.min(r.clearance, r.reserve);
+  e("readout").textContent = msg + " · " + names[r.index];
+  e("save").disabled = !ok;
+  e("method").disabled = !!s.locks.vent;
+  cards.forEach((button, row) =>
+    button.setAttribute("aria-pressed", String(r === row)),
+  );
+  for (const k of ["vent", "drop"] as const) {
+    const fixed = !!s.locks[k];
+    e(k).textContent =
+      (fixed ? "Release " : "Pin ") + (k === "vent" ? "vent A" : "drop B");
+    e(k).setAttribute("aria-pressed", String(fixed));
+    e(k).disabled = !fixed && !ok;
+  }
+  const line = (k: string, n: number) =>
+    '<div class="row"><span>' +
+    k +
+    '</span><b class="' +
+    (n < 0 ? "low" : "") +
+    '">' +
+    fmt(n) +
+    "</b></div>";
+  const info = ok
+    ? limit < 0.001
+      ? "Less than 0.001″ of modeled margin. Check actual dimensions."
+      : "Nominal fit in this example."
+    : near
+      ? "The pipe clears wood. The requested extra diameter misses by " +
+        fmt(-2 * r.reserve) +
+        "."
+      : "This offset needs " + fmt(r.short) + " more depth. The pipes overlap.";
+  e("inspect").innerHTML =
+    "<strong>" +
+    msg +
+    "</strong><p>" +
+    info +
+    "</p>" +
+    line("A connector cut", r.cut) +
+    line("B plumb cut", r.d.starts[0].distanceTo(r.d.ends[0])) +
+    line("Pipe to wood", r.q.row.physical.gap) +
+    line("Extra radial allowance", r.reserve) +
+    line("B to vent", r.over.clearance) +
+    line("B to deck", r.d.check.deckGap) +
+    line("B to wall or stud", Math.min(r.over.wall, r.over.edge)) +
+    "<p>B below the plate · " +
+    r.d.parts.join(" → ") +
+    "</p>";
+  const pins = s.locks;
+  const pair = (p: number[][], name: string) =>
+    "<b>" +
+    name +
+    "</b><p>" +
+    p.map((v) => v.map((x) => +x.toFixed(6)).join(", ")).join("<br>") +
+    "</p>";
+  e("endpoints").innerHTML =
+    pair(r.pins.vent.ends, pins.vent ? "Pinned vent" : "Loose vent") +
+    pair(r.pins.drop, pins.drop ? "Pinned drop" : "Loose drop");
+  draw(false);
+}
+function display(r: LockRow) {
+  const groups = [
+    ["Clear", m.full],
+    ["Allowance short", m.near],
+    ["Blocked", m.clashes],
+  ] as const;
+  const title = m.full.length
+    ? m.full.length + " clear " + (m.full.length === 1 ? "option" : "options")
+    : m.near.length
+      ? "Only allowance exceptions"
+      : "No fit in this menu";
+  const extra = s.locks.vent
+    ? "Vent held at both ends."
+    : !s.between
+      ? "Only the 17 marks checked."
+      : m.cuts.length > 17
+        ? "Added a cut between marks."
+        : m.coverage === "excluded"
+          ? "No full allowance in this cut range for the trial crossing."
+          : "Checked marks and the cut range.";
+  e("outcome").innerHTML =
+    "<strong>" +
+    title +
+    "</strong><p>" +
+    extra +
+    (s.locks.drop ? " Drop B held." : "") +
+    "</p>";
+  e("outcome").dataset.state = m.full.length
+    ? "good"
+    : m.near.length
+      ? "near"
+      : "blocked";
+  const root = e("choices");
+  cards.clear();
+  root.replaceChildren();
+  for (const [label, rows] of groups) {
+    if (!rows.length) continue;
+    const container = document.createElement("div");
+    container.className = "group";
+    const heading = document.createElement("b");
+    heading.textContent = label + " · " + rows.length;
+    container.append(heading);
+    rows.forEach((option) => {
+      const b = document.createElement("button");
+      b.dataset.choice = option.id;
+      b.dataset.state = option.status;
+      b.title =
+        names[option.index] +
+        " · " +
+        option.turn +
+        " · A cut " +
+        fmt(option.cut);
+      b.textContent =
+        ["3a", "3b", "4L", "4R", "6"][option.index] +
+        (option.turn === "rolled" ? " roll" : " back");
+      b.setAttribute("aria-label", b.title + " · " + label);
+      b.onclick = () => choose(option);
+      container.append(b);
+      cards.set(option, b);
+    });
+    if (rows !== m.full && !rows.includes(r)) {
+      const detail = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = heading.textContent;
+      heading.remove();
+      detail.append(summary, container);
+      root.append(detail);
+    } else root.append(container);
+  }
+  const key = document.createElement("small");
+  key.textContent =
+    "Bends below plate · 3a shifts left 3/64″, 3b 1/32″. L and R turn left or right. Above, roll to the side or go straight back.";
+  root.append(key);
+  if (!cards.has(r)) {
+    const b = document.createElement("button");
+    b.textContent = "Selected route · " + fmt(r.cut) + " cut";
+    b.onclick = () => choose(r);
+    root.append(b);
+    cards.set(r, b);
+  }
+  choose(r);
+}
+function refresh(same = false) {
+  s.depth = +e("depth").value;
+  s.between = e("method").value === "solve";
+  m = locked(s);
+  const prior =
+    same &&
+    chosen.status === "pass" &&
+    m.options.find((o) => o.id === chosen.id);
+  display(prior || m.pick);
+}
+e("vent").onclick = () => {
+  if (s.locks.vent) delete s.locks.vent;
+  else s.locks.vent = chosen.pins.vent;
+  refresh(true);
+};
+e("drop").onclick = () => {
+  if (s.locks.drop) delete s.locks.drop;
+  else s.locks.drop = chosen.pins.drop;
+  refresh(true);
+};
+e("depth").onchange = e("method").onchange = () => refresh();
+document
+  .querySelectorAll<HTMLElement>("[data-view]")
+  .forEach((b) => (b.onclick = () => focus(b.dataset.view as Camera)));
+e("wood").onclick = () => {
+  wood = !wood;
+  draw(false);
+};
+e("tags").onclick = () => {
+  tags = !tags;
+  draw(false);
+};
+e("plus").onclick = () => view.zoom(1.25);
+e("minus").onclick = () => view.zoom(0.8);
+e("save").onclick = () => {
+  if (e("save").disabled) return;
+  const packet = lockedPacket(s, chosen.id);
+  const a = document.createElement("a");
+  a.download = "reach-locked.json";
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" }),
+  );
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+display(chosen);
+focus(camera);

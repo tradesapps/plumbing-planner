@@ -1,0 +1,78 @@
+#choices {
+  margin: 14px 0;
+}
+.group {
+  margin: 9px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.group b {
+  font-size: 12px;
+  flex: 0 0 100%;
+  color: #384d56;
+}
+.group button {
+  padding: 4px;
+  min-width: 49px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.group button[data-state="allowance"] {
+  color: #8d5012;
+  background: #fff6e2;
+}
+.group button[data-state="clash"] {
+  color: #933921;
+  background: #f9ece7;
+}
+.group button[aria-pressed="true"] {
+  background: #163e49;
+  color: white;
+}
+#choices small {
+  font-size: 12px;
+  color: #4b626a;
+  letter-spacing: 0;
+}
+#outcome {
+  background: #edf5f1;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+#outcome p {
+  margin: 4px 0 0;
+}
+#outcome[data-state="near"] {
+  background: #fff6e2;
+}
+#outcome[data-state="blocked"] {
+  background: #f9ece7;
+}
+#endpoints p {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#camera button {
+  padding-inline: 8px;
+}
+#choices details {
+  font-size: 13px;
+  padding: 6px 0;
+}
+#choices summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.group button {
+  min-width: 55px;
+  min-height: 36px;
+  padding: 3px;
+  font-size: 12px;
+}
+#choices small {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.4;
+}

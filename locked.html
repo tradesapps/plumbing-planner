@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Pin &amp; solve</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Pin &amp; solve</span><small>ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-view="bridge">Crossing</button
+          ><button data-view="drop">Drop</button
+          ><button data-view="post">Stud</button
+          ><button data-view="wall">Wall</button
+          ><button data-view="whole">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>Keep the pipes you like</h1>
+          <p>
+            Pin both pipes, then try the tighter wall. Release just the vent to
+            look for a way through the same holes.
+          </p>
+        </div>
+        <div class="pair">
+          <button id="vent" aria-pressed="false">Pin vent A</button>
+          <button id="drop" aria-pressed="false">Pin drop B</button>
+        </div>
+        <div class="fields">
+          <div>
+            <label for="depth">Extra wall depth</label>
+            <select id="depth">
+              <option value="1.625">1⅝″ · start</option>
+              <option value="1.571">1.571″ · tighter</option>
+              <option value="1.570609">1.570609″ · fine</option>
+              <option value="1.57">1.57″</option>
+              <option value="1.567">1.567″</option>
+            </select>
+          </div>
+          <div>
+            <label for="method">Vent cuts</label
+            ><select id="method">
+              <option value="solve">Finer search</option>
+              <option value="marks">1/32″ marks only</option>
+            </select>
+          </div>
+        </div>
+        <div id="outcome" role="status"></div>
+        <div id="choices"></div>
+        <div id="inspect" aria-live="polite"></div>
+        <button id="save">Download layout · JSON</button>
+        <details class="notes">
+          <summary>Which ends stayed fixed?</summary>
+          <div id="endpoints"></div>
+          <p>
+            The shower riser, B feed and diagonal stay put. A vent pin holds the
+            straight through the three studs. A drop pin holds B through the
+            plate and deck. Each pin stores both pipe ends for this session.
+          </p>
+        </details>
+        <details class="notes">
+          <summary>How to read the options</summary>
+          <p>
+            Five lower arrangements and two rear offsets. One example per
+            combination in each group, ranked by the tightest displayed margin.
+            Vent cuts span 4⅜″ to 4⅞″. Searching between marks can recover an
+            extra cut. Results cover this menu only.
+          </p>
+          <p>
+            The stud allowance adds ⅛″ to pipe diameter. A shortfall is shown
+            only if the actual pipe clears. B’s top can move and seats last with
+            13/16″ overhead. This modeled wall assumes an inclined shower and
+            unverified profiles, framing, venting and access. Tiny margins are
+            for comparing the model. Check the actual installation.
+          </p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/locked-page.ts"></script>
+  </body>
+</html>

@@ -28,6 +28,7 @@ export default defineConfig({
         "propose.html",
         "share.html",
         "branch.html",
+        "locked.html",
         "stack.html",
         "landing.html",
         "return.html",
