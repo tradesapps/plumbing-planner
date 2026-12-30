@@ -1,3 +1,5 @@
+import { dropChoice } from "./drop-choice";
+import { dropPanel } from "./drop-panel";
 import { outletBox, type Delta } from "./outlet-box";
 import type { Challenge } from "./return-batch";
 import type { HeightPlan } from "./height-range";
@@ -35,14 +37,40 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const source = el("reference") as HTMLSelectElement;
   const sliders = [0, 1, 2].map((i) => el("offset" + i) as HTMLInputElement);
   const set = (d: Delta) =>
     sliders.forEach((s, i) => (s.value = String(d[i] * 256)));
   let fixed: number | undefined;
   let range = outletBox(q, p, false);
+  let proposal: ReturnType<typeof dropChoice> | null = null;
+  btn("planDrop").onclick = () => {
+    proposal = proposal ? null : dropChoice(q, p);
+    btn("planDrop").textContent = proposal
+      ? "Hide cut comparison"
+      : "Find one drop cut for all readings";
+    show();
+  };
   function show() {
+    if (proposal) {
+      const choice = proposal.choice;
+      dropPanel(
+        proposal,
+        fixed,
+        () => {
+          if (!choice || fixed !== undefined) return;
+          fixed = choice.length;
+          range = choice.box;
+          show();
+        },
+        (d, ref) => {
+          set(d);
+          source.value = ref;
+          show();
+        },
+      );
+    } else el("commonDrop").replaceChildren();
     const d = sliders.map((s) => Number(s.value) / 256) as Delta;
     d.forEach((v, i) => (el("amount" + i).textContent = signed(v) + "″"));
     const ref = source.value === "family" ? "family" : "print";

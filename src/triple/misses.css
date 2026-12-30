@@ -244,3 +244,17 @@
 #boxCuts {
   margin-top: 10px;
 }
+
+#heightStudy #planDrop {
+  margin: 8px 0 2px;
+}
+#heightStudy #commonDrop:not(:empty) {
+  background: white;
+  padding: 5px 10px 10px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+}
+#heightStudy #useDrop {
+  background: #116452;
+  color: #fff;
+}

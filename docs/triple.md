@@ -421,3 +421,48 @@ node_modules/.bin/vite-node scripts/outlet-box.ts | python3 -B scripts/outlet_bo
 No conclusion about different rolls, unmodeled molded shapes, fitting
 access, measured outlet direction, authorization to drill or code
 compliance follows from this synthetic calculation.
+
+### Choose a drop before the last measurement
+
+On the three-axis trial press **Find one drop cut for all readings**.
+In A05 the reported Revit drop does not pass every corner. A different
+cut of about 5.66453″ does. Choosing it requires a loose pipe. The
+comparison never silently releases or alters an existing pin.
+
+In A14 the high and low readings each work with separate cuts. The
+printed case at (+1/16, −1/16, −1/16) needs at least 5.94590″ to keep
+the second center within the right edge. The table case at the opposite
+corner allows at most 5.77157″ at the left edge. With these rolls no
+single drop can satisfy both. A01 also has incompatible necessary
+bounds. Having bounds for one reading alone does not establish that
+the rest of that placement clears the deck.
+
+For each reading solve three independent cut lengths in terms of the
+drop and at most one additional free length. Pair the lower and upper
+limits on that free length. Intersect the resulting drop ranges. First
+use only full seating, ¼″ exposure, the second-center window and the
+first mouth below the deck. Then test the extra condition of the first
+trial corner sphere below the deck. For constructive results include
+all common separating directions, use the midpoint and replay it at
+all corners. A numerical failure to find a placement stays open.
+
+| Fixed rolls across 71 cases | Cases |
+| --- | ---: |
+| Reported Revit drop already works | 19 |
+| Can select a different drop before cutting | 9 |
+| Necessary ranges conflict across measurements or references | 31 |
+| A single corner already violates necessary constraints | 10 |
+| Conflict depends on the assumed first corner sphere | 2 |
+
+A02 and B11 depend on the 1½″ model radius. A02 would require at
+least 5.68750″ under the printed model and at most 5.63403″ under the
+table setbacks. Confirm the molded profiles before relying on this
+distinction. None of the conflicts rules out a different arrangement.
+
+```sh
+node_modules/.bin/vite-node scripts/drop-choice.ts | python3 -B scripts/drop_choice_check.py
+```
+
+The independent calculation uses SciPy linear programs in absolute cut
+coordinates. It checks the necessary limits and reconstructs the 448
+corner plans for the 28 positive results.
