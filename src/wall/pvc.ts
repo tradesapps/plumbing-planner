@@ -150,17 +150,27 @@ export function plumbing(m: Result, parts = m.parts) {
       decal.castShadow = false;
     }
   }
-  parts.forEach(tube);
+  parts.forEach((q) => {
+    const start = root.children.length;
+    tube(q);
+    if (m.offset && (q === m.offset.before || q === m.offset.middle))
+      for (let i = start; i < root.children.length; i++)
+        root.children[i].userData.feature =
+          q === m.offset.before ? "before" : "middle";
+  });
   for (const b of bodies(m)) {
+    const start = root.children.length;
     if (b.type === "bend")
       install(
         b.id,
-        new T.TorusGeometry(b.R, b.radius, 48, 54, Math.PI / 2),
+        new T.TorusGeometry(b.R, b.radius, 48, 54, b.angle ?? Math.PI / 2),
         plastic(white),
         b.center,
         basis(b.x, b.y),
       );
     else barrel(b.id, b.a, b.z, b.radius, b.finish === "white" ? white : joint);
+    if (b.feature && root.children.length > start)
+      root.children[start].userData.feature = b.feature;
   }
   return root;
 }

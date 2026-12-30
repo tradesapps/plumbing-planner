@@ -1,3 +1,4 @@
+import { connectorCuts } from "./offset";
 import { svg } from "../wall/icons";
 import { names } from "../wall/model";
 import { fittingLabels } from "../wall/bodies";
@@ -22,7 +23,16 @@ export function title(id: PickId) {
   return (
     side +
     " · " +
-    ({ ...names, ...fittingLabels } as Record<string, string>)[part]
+    (
+      {
+        ...names,
+        ...fittingLabels,
+        before: "Sweep to bend",
+        middle: "Offset pipe",
+        turn1: "First 45° bend",
+        turn2: "Second 45° bend",
+      } as Record<string, string>
+    )[part]
   );
 }
 export function pinButton(p: Plan, id: TubeId) {
@@ -32,7 +42,8 @@ export function pinButton(p: Plan, id: TubeId) {
     : "";
 }
 export function heading(p: Plan) {
-  return `<p>${desc[p.site]}</p><div id="held">${p.pins.map((q) => `<button data-pin="${q.id}" title="Release">${svg("pin")}${title(q.id)} ${svg("close")}</button>`).join("")}</div>`;
+  return `<p>${desc[p.site]}</p>
+ ${p.site === "fixed" ? `<div class="segments jog"><button data-cut="0" aria-pressed="${!p.cut}">Straight branch</button><button data-cut="${p.cut || 2}" aria-pressed="${!!p.cut}">Two 45° bends</button></div>` : ""}<div id="held">${p.pins.map((q) => `<button data-pin="${q.id}" title="Release">${svg("pin")}${title(q.id)} ${svg("close")}</button>`).join("")}</div>`;
 }
 function verdict(p: Plan) {
   const r = p.chosen,
@@ -74,7 +85,7 @@ function verdict(p: Plan) {
               : [
                   "good",
                   "Both drains fit",
-                  `The link has ${size(d)} exposed between sockets. All 15 cuts replay under the stated assumptions.`,
+                  `The link has ${size(d)} exposed between sockets. All ${Object.keys(r.cuts).length} cuts replay under the stated assumptions.`,
                 ];
   return `<div class="verdict ${tone}"><div>${svg(tone === "good" ? "check" : "warn")}<b>${h}</b></div><p>${text}</p></div>`;
 }
@@ -119,14 +130,21 @@ export function explore(p: Plan) {
     ["fit", "reserve"].includes(q.status),
   ).length;
   return `${verdict(p)}${bar(r)}
- <h2>Opening centers <small>${p.verified.length} fits / ${p.rows.length} pairs</small></h2>
+ ${
+   p.cut
+     ? `<div class="offsetLine"><h2>Offset on A <small>Connector cut</small></h2>
+ <div class="segments">${connectorCuts.map((k) => `<button data-cut="${k}" aria-pressed="${p.cut === k}">${k}″</button>`).join("")}</div>
+ <p>A’s wye moves ${size(r.A.model.offset!.original.distanceTo(r.A.model.centers.J))} upstream. Same wall grades and openings. B stays put.</p></div>`
+     : ""
+ }
+ <h2>Opening centers <small>${p.verified.length} ${p.verified.length === 1 ? "fit" : "fits"} / ${p.rows.length} ${p.rows.length === 1 ? "pair" : "pairs"}</small></h2>
  <div class="matrix" style="--n:${layout.b.length}"><b>A ↓ B →</b>${layout.b.map((b) => `<b>${b}″</b>`).join("")}${grid}</div>
  <p class="legend">${p.site === "reserve" ? "* Allowance misses only. No full fit." : "Numbers count passing grade pairs."} ${p.pins.length ? "Dashes would move a pin." : "Four grades per wall."}</p>
  <h2>Selected grades <small>inches of fall per foot</small></h2>
  <div class="pairrow"><span>A · X ${r.A.placement.x}″ <b>${r.A.placement.grade}″</b></span><span>B · X ${r.B.placement.x}″ <b>${r.B.placement.grade}″</b></span></div>
  <div class="cycle"><button data-cycle="-1" aria-label="Previous pair">‹</button><span>Pair ${trial.indexOf(r) + 1} of ${trial.length} · ${passing} ${p.site === "reserve" ? "near" : "fit"}</span><button data-cycle="1" aria-label="Next pair">›</button></div>
- ${p.site === "fixed" ? '<button class="primary" data-trial="keepA">Keep A and try new B openings ' + svg("go") + "</button>" : p.site === "keepA" ? '<button class="primary" data-trial="flexible">Try both walls in new framing ' + svg("go") + "</button>" : r.status === "fit" ? `<button class="primary" data-tab="cuts">Inspect and pin a cut ${svg("go")}</button>` : ""}
- <p class="limit">${p.site === "fixed" ? "Even aiming off center cannot recover these wyes. See Evidence." : "Opening changes are separate design trials. Counts cover the menu only."}</p>`;
+ ${p.site === "fixed" && !p.cut ? '<button class="primary" data-trial="keepA">Keep A and try new B openings ' + svg("go") + "</button>" : p.site === "keepA" ? '<button class="primary" data-trial="flexible">Try both walls in new framing ' + svg("go") + "</button>" : r.status === "fit" ? `<button class="primary" data-tab="cuts">Inspect and pin a cut ${svg("go")}</button>` : ""}
+ <p class="limit">${p.cut ? "The connector and both new elbow sockets must seat fully." : p.site === "fixed" ? "Aiming alone cannot recover the straight branches. Try Two 45° bends above." : "Opening changes are separate design trials. Counts cover the menu only."}</p>`;
 }
 export function cycle(p: Plan, step: number) {
   const list = p.rows.filter((q) => cell(q) === cell(p.chosen));
@@ -142,7 +160,7 @@ export function cuts(p: Plan) {
   const rows = (Object.keys(r.cuts) as TubeId[])
     .map(
       (id) =>
-        `<div><button data-part="${id}">${title(id)}</button><span>${size(r.cuts[id].cut)}</span>${pinButton(p, id)}</div>`,
+        `<div><button data-part="${id}">${title(id)}</button><span>${size(r.cuts[id]!.cut)}</span>${pinButton(p, id)}</div>`,
     )
     .join("");
   return `<h2>Cut ends <small>${p.verified.length} fits remain</small></h2>
@@ -158,11 +176,11 @@ export function evidence(p: Plan) {
     b = p.batch.B.filter((b) => b.ok).length;
   return `${verdict(p)}
  <h2>Can another grade help?</h2>
- <p>${bound.excluded ? `At these two centers even the generous spacing bound is under ${(Math.ceil(bound.upperAlongMain * 1000) / 1000).toFixed(3)}″. The wyes need 8″. This rules out this pattern even with off-center drops, all wall grades from ¼ to ½″/ft and no extra allowance.` : "The conservative spacing limit does not exclude these centers. Counts cover only the four centered grades and listed opening locations."}</p>
+ <p>${p.cut ? `The 6.752″ spacing bound applies to the straight pattern. Two PVC 321 elbows change the path. The ends of the new connector seat ¾″ each. Its fall is ⅜″/ft. Closest modeled separation between A’s independent fittings and unrelated pipes is ${size(r.A.hardware.gap)}. The original bores remain fixed.` : bound.excluded ? `At these two centers even the generous spacing bound is under ${(Math.ceil(bound.upperAlongMain * 1000) / 1000).toFixed(3)}″. The wyes need 8″. This rules out this pattern even with off-center drops, all wall grades from ¼ to ½″/ft and no extra allowance.` : "The conservative spacing limit does not exclude these centers. Counts cover only the four centered grades and listed opening locations."}</p>
  <h2>Where did the options go?</h2>
  <p>Before pins, A alone passes ${a}/${p.batch.A.length} and B passes ${b}/${p.batch.B.length}. Of ${a * b} combinations passing both walls, ${p.batch.rows.filter((x) => x.A.ok && x.B.ok && x.status === "overlap").length} overlap at the sockets.</p>
  <p>${p.verified.length} full fits and ${p.near.length} allowance-only misses remain in ${p.rows.length} listed pairs after pins.</p>
  ${q ? `<h2>Replay from cut ends</h2><p>Largest joint error ${q.residual.toExponential(2)}″. ${q.ok ? "The ends, directions, grades and openings agree." : "Flagged " + q.errors.join(", ") + "."} Link cut ${size(r.main.bridge.cut)} includes 1½″ seated at each end.</p>` : ""}
- <h2>Field limits</h2><p>Two walls flanking a service space. One common 3″ main, one joist, free terminal axes. Nominal PVC 300, 304, 401 and 601 parts. The fixture and trap are upstream of this test. Confirm actual shapes, grades, vent use, access and framing. Other connection patterns remain open.</p>
+ <h2>Field limits</h2><p>Two walls flanking a service space. One common 3″ main, one joist, free terminal axes. Nominal PVC 300, 304, 321, 401 and 601 parts. The fixture and trap are upstream of this test. Confirm actual shapes, grades, vent use, access and framing. Other connection patterns remain open.</p>
  <a href="/study.html">Explore continuous grades for a single wall</a>`;
 }

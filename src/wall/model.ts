@@ -49,7 +49,7 @@ export const names = {
   tail: "Main outlet",
 };
 export type Id = keyof typeof names;
-function segment(
+export function segment(
   id: Id,
   size: Size,
   from: V,
@@ -144,7 +144,9 @@ export function construct<C extends Setting>(
   >;
   return { job, parts, pipe, centers: { K, T, H, S, J }, choice: c };
 }
-export type Pose = ReturnType<typeof construct>;
+export type Pose = ReturnType<typeof construct> & {
+  offset?: { before: Pipe; middle: Pipe; original: V };
+};
 function openings({ job, pipe }: Pose) {
   return job.site.openings.map((o) => {
     const p = o.axis === "y" ? pipe.drop : pipe.lead;

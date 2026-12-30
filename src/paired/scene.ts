@@ -10,7 +10,7 @@ import {
   type TubeId,
   type Pin,
 } from "./assembly";
-export type PickId = TubeId | `${Side}.${Fitting}`;
+export type PickId = "A.turn1" | "A.turn2" | TubeId | `${Side}.${Fitting}`;
 export const views = {
   both: "Both",
   main: "Below floor",
@@ -32,6 +32,17 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
     mode: View = "both",
     layer: Layer = "cut";
   function frame() {
+    // Hide the upper fixtures in an underside cutaway. Their projection
+    // through the hidden deck can resemble an extra pipe connection.
+    const below = (mode === "detail" || mode === "main") && layer === "cut";
+    pipes.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        const id = o.userData.part.split(".")[1];
+        o.visible = !(
+          below && ["K", "T", "H", "stub", "arm", "wall", "vent"].includes(id)
+        );
+      }
+    });
     dispose(wood);
     dispose(rings);
     renderer.shadowMap.needsUpdate = true;
@@ -87,6 +98,16 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
   function tags() {
     clearTags();
     const conflict = r.main.gap < 0;
+    const extra = r.A.model.offset;
+    if (extra && (mode === "detail" || mode === "main"))
+      add(
+        extra.middle.a.clone().lerp(extra.middle.z, 0.5),
+        "Two 45° bends",
+        -38,
+        42,
+        () => pick("A.middle"),
+        "pass",
+      );
     if (mode !== "A" && mode !== "B") {
       add(
         midpoint(),
@@ -145,6 +166,8 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
         obj.material.color.lerp(new T.Color(0xf87751), 0.84);
       else if (active === key)
         obj.material.color.lerp(new T.Color(0x66bff4), 0.8);
+      else if (key === "A.turn1" || key === "A.turn2")
+        obj.material.color.lerp(new T.Color(0x77cbc3), 0.7);
       else if (key === "bridge")
         obj.material.color.lerp(new T.Color(0xfac765), 0.92);
     });
@@ -162,7 +185,7 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
         move(new V(26, -5, 30), new V(0.1, -1, 0.41), 66, 56);
         break;
       case "detail":
-        move(midpoint(), new V(0.1, -1, 0.29), 34, 33);
+        move(new V(36, -5, 30), new V(0.1, -1, 0.29), 42, 42);
         break;
       case "A":
         move(new V(17, 13, 14), new V(0.21, 0.06, -1), 42, 49);
@@ -188,7 +211,7 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
       const p = plumbing(b.model, parts);
       p.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;
-        const old = o.userData.part;
+        const old = o.userData.feature ?? o.userData.part;
         o.userData.part =
           old === "lead"
             ? "inlet"

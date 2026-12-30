@@ -17,12 +17,22 @@ type Straight = {
   radius: number;
   finish: "white" | "seam";
 };
-type Arc = { type: "bend"; center: V; x: V; y: V; R: number; radius: number };
-export type Body = { id: Fitting } & (Straight | Arc);
+type Arc = {
+  angle?: number;
+  type: "bend";
+  center: V;
+  x: V;
+  y: V;
+  R: number;
+  radius: number;
+};
+export type Body = { id: Fitting; feature?: "turn1" | "turn2" } & (
+  Straight | Arc
+);
 
 // The drawings locate the stops. These external profiles describe only the
 // viewer model. Their clearances are explicitly separate from catalog data.
-export function bodies({ pipe: p, centers: c }: Pose) {
+export function bodies({ pipe: p, centers: c, offset }: Pose) {
   const all: Body[] = [];
   function barrel(
     id: Fitting,
@@ -63,7 +73,31 @@ export function bodies({ pipe: p, centers: c }: Pose) {
   }
   bend("K", p.stub, p.arm);
   bend("H", p.wall, p.drop);
-  bend("S", p.drop, p.branch);
+  bend("S", p.drop, offset?.before ?? p.branch);
+  if (offset) {
+    function eighth(first: Pipe, last: Pipe, feature: "turn1" | "turn2") {
+      const start = all.length;
+      const i = first.axis,
+        o = last.axis;
+      const inward = o.clone().addScaledVector(i, -o.dot(i)).normalize();
+      const R = 1.5 / Math.tan(Math.PI / 8);
+      all.push({
+        type: "bend",
+        id: "S",
+        angle: Math.PI / 4,
+        center: first.z.clone().addScaledVector(inward, R),
+        x: inward.negate(),
+        y: i,
+        R,
+        radius: first.od / 2 + 0.055,
+      });
+      socket("S", first, false);
+      socket("S", last, true);
+      for (let j = start; j < all.length; j++) all[j].feature = feature;
+    }
+    eighth(offset.before, offset.middle, "turn1");
+    eighth(offset.middle, p.branch, "turn2");
+  }
   barrel("T", p.arm.z, p.wall.a, p.arm.od / 2 + 0.07);
   barrel("T", c.T, p.vent.a, p.vent.od / 2 + 0.075);
   turn(
@@ -93,7 +127,14 @@ export function support(body: Body, n: V) {
   const { x, y, R, radius, center } = body,
     X = n.dot(x),
     Y = n.dot(y);
-  const q = X >= 0 && Y >= 0 ? Math.hypot(X, Y) : Math.max(X, Y);
+  const q =
+    body.angle === Math.PI / 4
+      ? Y >= 0 && X >= Y
+        ? Math.hypot(X, Y)
+        : Math.max(X, (X + Y) * Math.SQRT1_2)
+      : X >= 0 && Y >= 0
+        ? Math.hypot(X, Y)
+        : Math.max(X, Y);
   return (
     n.dot(center) +
     R * q +

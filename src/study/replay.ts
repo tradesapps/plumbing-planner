@@ -36,6 +36,7 @@ export function replay(
   route: Route,
   pins: Hold[] = [],
   terminal = { shift: 0, wallZ: 14 },
+  offset?: { before: Tube; middle: Tube },
 ) {
   const errors: string[] = [];
   let maxResidual = 0;
@@ -49,8 +50,9 @@ export function replay(
     if (!(error <= 1e-10)) errors.push(name + " angle");
   }
   const { stub, arm, vent, wall, drop, branch, lead, tail } = route;
-  for (const id of ids) {
-    const p = route[id];
+  const pieces: [string, Tube][] = ids.map((id) => [id, route[id]]);
+  if (offset) pieces.push(["before", offset.before], ["middle", offset.middle]);
+  for (const [id, p] of pieces) {
     const size = id === "vent" ? 1.5 : id === "lead" || id === "tail" ? 3 : 2;
     if (
       !p ||
@@ -62,7 +64,14 @@ export function replay(
     )
       throw Error("Invalid " + id + " endpoints");
     const sockets =
-      id === "arm" || id === "wall" || id === "drop" || id === "branch" ? 2 : 1;
+      id === "arm" ||
+      id === "wall" ||
+      id === "drop" ||
+      id === "branch" ||
+      id === "before" ||
+      id === "middle"
+        ? 2
+        : 1;
     if (
       length(diff(p.z, p.a)) + eps <
       sockets * (size === 3 ? 1.5 : size === 2 ? 0.75 : 0.687)
@@ -86,14 +95,23 @@ export function replay(
   close(at(arm, 35 / 32), at(vent, -35 / 16), "tee side");
   close(at(arm, 35 / 32), at(wall, -31 / 16), "tee through");
   close(at(wall, 37 / 16), at(drop, -37 / 16), "wall elbow");
-  close(at(drop, 13 / 4), at(branch, -13 / 4), "sweep");
+  const first = offset?.before ?? branch;
+  close(at(drop, 13 / 4), at(first, -13 / 4), "sweep");
+  if (offset) {
+    const middle = offset.middle;
+    close(at(first, 1.5), at(middle, -1.5), "first 45");
+    close(at(middle, 1.5), at(branch, -1.5), "second 45");
+    pair(first, middle, Math.SQRT1_2, "first 45");
+    pair(middle, branch, Math.SQRT1_2, "second 45");
+    close(direction(first), direction(branch), "parallel");
+  }
   close(at(branch, 37 / 8), at(lead, 33 / 8), "wye inlet");
   close(at(branch, 37 / 8), at(tail, -7 / 8), "wye outlet");
   pair(stub, arm, 0, "stub");
   pair(vent, arm, 0, "vent");
   pair(arm, wall, 1, "tee");
   pair(wall, drop, 0, "wall");
-  pair(drop, branch, 0, "sweep");
+  pair(drop, first, 0, "sweep");
   pair(branch, lead, Math.SQRT1_2, "wye");
   pair(lead, tail, 1, "main");
   const u = direction(drop),

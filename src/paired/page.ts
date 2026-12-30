@@ -26,10 +26,16 @@ import {
 
 const $ = (id: string) => document.getElementById(id)!;
 const query = new URLSearchParams(location.search).get("case") || "";
-let plan = openPlan(
-  Object.hasOwn(layouts, query) ? (query as Layout) : "fixed",
-);
-let mode: View = "both",
+const offsetDemo = query === "offset";
+let plan = offsetDemo
+  ? openPlan(
+      "fixed",
+      [],
+      { A: { x: 24, grade: 0.375 }, B: { x: 30, grade: 0.375 } },
+      2,
+    )
+  : openPlan(Object.hasOwn(layouts, query) ? (query as Layout) : "fixed");
+let mode: View = offsetDemo ? "detail" : "both",
   tab = "explore";
 $("app").innerHTML = `<header>
  <div class="brand"><span>${svg("logo")}</span>Reach</div><div class="crumb">Shared drain</div>
@@ -61,7 +67,10 @@ function pick(id: PickId | null) {
   stage.highlight(id, plan.pins);
   $("selected").hidden = !id;
   $("sectionButton").hidden = !!id || mode === "detail";
-  if (!id) return;
+  if (!id) {
+    $("selected").replaceChildren();
+    return;
+  }
   const key = id as TubeId,
     p = plan.chosen.cuts[key];
   const summary = p
@@ -136,6 +145,22 @@ $("app").addEventListener("click", (e) => {
   if (d.pin) apply(changePin(plan, d.pin as TubeId));
   if (d.row) apply(selectRow(plan, plan.rows[Number(d.row)]));
   if (d.cycle) apply(selectRow(plan, cycle(plan, Number(d.cycle))));
+  if (d.cut !== undefined) {
+    const r = plan.chosen;
+    try {
+      apply(
+        openPlan(
+          plan.site,
+          plan.pins,
+          { A: r.A.placement, B: r.B.placement },
+          Number(d.cut),
+        ),
+      );
+      if (mode !== "detail" && mode !== "main") camera("detail");
+    } catch (e) {
+      warn(e);
+    }
+  }
   if (d.trial) change(d.trial as Layout);
 });
 selector.onchange = () => {

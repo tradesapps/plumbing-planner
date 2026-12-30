@@ -189,8 +189,8 @@ export function workbench<P extends string>(
     );
     return ray
       .intersectObjects(groups(), true)
-      .find((hit) => hit.object instanceof T.Mesh)?.object.userData.part as
-      P | undefined;
+      .find((hit) => hit.object.visible && hit.object instanceof T.Mesh)?.object
+      .userData.part as P | undefined;
   }
   let start = [0, 0];
   canvas.onpointerdown = (e) => {

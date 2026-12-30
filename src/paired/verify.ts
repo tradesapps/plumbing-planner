@@ -1,13 +1,15 @@
 import { replay } from "../study/replay";
 import { existing } from "../study/site";
-import type { Assembly, TubeId, Pin } from "./assembly";
+import type { Assembly, DirectId, Pin } from "./assembly";
 type P = { x: number; y: number; z: number };
 type Tube = { size: number; a: P; z: P };
-type Ends = Record<TubeId, Tube>;
+type Ends = Record<DirectId, Tube> &
+  Partial<Record<"A.before" | "A.middle", Tube>>;
 type Trial = {
   A: { x: number; grade: number };
   B: { x: number; grade: number };
   bDiameter: number;
+  cut?: number;
 };
 const length = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const ids = ["stub", "arm", "vent", "wall", "drop", "branch"] as const;
@@ -36,9 +38,14 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
   same(c.inlet.a, origin, "inlet anchor");
   same(c.outlet.z, end, "outlet anchor");
   for (const pin of pins) {
-    same(c[pin.id].a, pin.a, pin.id + " held start");
-    same(c[pin.id].z, pin.z, pin.id + " held end");
-    if (c[pin.id].size !== pin.size) errors.push(pin.id + " pin size");
+    const pinned = c[pin.id];
+    if (!pinned) {
+      errors.push("Missing pin");
+      continue;
+    }
+    same(pinned.a, pin.a, pin.id + " held start");
+    same(pinned.z, pin.z, pin.id + " held end");
+    if (pinned.size !== pin.size) errors.push(pin.id + " pin size");
   }
   const joint = (p: Tube) =>
     p.z.x + ((p.z.x - p.a.x) * 4.625) / length(p.z, p.a);
@@ -52,6 +59,19 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
   same(c.outlet.a, main(toX(main(j1), 0.875)), "second outlet");
   const gap = length(c.bridge.a, c.bridge.z) - 3;
   if (gap < 0) errors.push("bridge sockets");
+  const before = c["A.before"],
+    middle = c["A.middle"];
+  if (!!t.cut !== !!before || !!t.cut !== !!middle)
+    throw Error("Wrong offset ends");
+  if (middle && t.cut) {
+    const len = length(middle.a, middle.z);
+    if (Math.abs(len - t.cut) > 1e-9) errors.push("connector cut");
+    if (
+      Math.abs((middle.a.y - middle.z.y) / len - 1 / Math.sqrt(1025)) > 1e-10 ||
+      middle.z.z <= middle.a.z
+    )
+      errors.push("connector direction");
+  }
   const walls = (["A", "B"] as const).map((side) => {
     const shifted = side === "B";
     const p = t[side],
@@ -65,6 +85,7 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
       route,
       [],
       shifted ? { shift: 6, wallZ: 46 } : { shift: 0, wallZ: 14 },
+      !shifted && before && middle ? { before, middle } : undefined,
     );
     const { stub, arm, drop } = route;
     if (
@@ -91,7 +112,12 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
 }
 export function checkAssembly(r: Assembly, pins: Pin[] = []) {
   return verifyCuts(
-    { A: r.A.placement, B: r.B.placement, bDiameter: r.B.site.diameter },
+    {
+      A: r.A.placement,
+      B: r.B.placement,
+      bDiameter: r.B.site.diameter,
+      cut: r.A.model.offset?.middle.cut,
+    },
     r.cuts,
     pins,
   );

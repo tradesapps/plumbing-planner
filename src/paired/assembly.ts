@@ -1,9 +1,12 @@
+import { offsetPose, connectorCuts } from "./offset";
+import { fittingCheck } from "./clear";
 import { Vector3 as V } from "three";
 import {
   grades,
   stations,
   construct,
   assess,
+  type Pose,
   type Pipe,
   type Id,
 } from "../wall/model";
@@ -42,7 +45,8 @@ export const branchIds = [
   "branch",
 ] as const;
 export type BranchId = (typeof branchIds)[number];
-export type TubeId = `${Side}.${BranchId}` | "inlet" | "bridge" | "outlet";
+export type TubeId = DirectId | "A.before" | "A.middle";
+export type DirectId = `${Side}.${BranchId}` | "inlet" | "bridge" | "outlet";
 export type Pin = { id: TubeId; size: number; a: V; z: V };
 const directions = [
   new V(1, 0, 0),
@@ -69,6 +73,7 @@ export function branch(
   placement: Placement,
   diameter = 2.625,
   proposed = false,
+  cut = 0,
 ) {
   const { x, grade } = placement;
   const terminal = mount[side];
@@ -102,15 +107,20 @@ export function branch(
     o.center.z = terminal.wallZ;
     if (proposed) o.status = "proposed";
   }
-  const model = assess(
-    construct(
-      { trial: "layout", station: x, grade },
-      job,
-      x,
-      side === "A" ? -1 : 1,
-    ),
+  const pose = construct(
+    { trial: "layout", station: x, grade },
+    job,
+    x,
+    side === "A" ? -1 : 1,
   );
-  const independent = replay(site, model.pipe, [], terminal);
+  if (cut !== 0 && side === "B") throw Error("Offset belongs on A.");
+  const model = assess<Pose>(cut === 0 ? pose : offsetPose(pose, cut));
+  const hardware = fittingCheck(model);
+  if (hardware.gap < 0) {
+    model.issues.push("Fitting spacing unresolved");
+    model.ok = false;
+  }
+  const independent = replay(site, model.pipe, [], terminal, model.offset);
   const ok = model.ok && independent.ok;
   const reserve =
     !ok &&
@@ -136,6 +146,7 @@ export function branch(
     site,
     model,
     independent,
+    hardware,
     ok,
     reserve,
     tubes,
@@ -195,23 +206,30 @@ export function assemble(a: Branch, b: Branch) {
     throw Error("Expected one branch on each wall");
   const main = common(a, b);
   const cross = main.gap >= 0 ? crossChecks(a, b) : null;
-  const cuts = {} as Record<TubeId, Pipe>;
+  const cuts = {} as Record<DirectId, Pipe> &
+    Partial<Record<"A.before" | "A.middle", Pipe>>;
   for (const side of [a, b])
     for (const id of branchIds)
       cuts[`${side.side}.${id}`] = side.model.pipe[id];
+  if (a.model.offset) {
+    cuts["A.before"] = a.model.offset.before;
+    cuts["A.middle"] = a.model.offset.middle;
+  }
   cuts.inlet = main.inlet;
   cuts.bridge = main.bridge;
   cuts.outlet = main.outlet;
   const status =
-    (!a.ok && !a.reserve) || (!b.ok && !b.reserve)
-      ? ("branch" as const)
-      : main.gap < 0
-        ? ("overlap" as const)
-        : !cross || cross.space < 0.25 || cross.profile < 0
-          ? ("unresolved" as const)
-          : a.reserve || b.reserve
-            ? ("reserve" as const)
-            : ("fit" as const);
+    a.hardware.gap < 0 || b.hardware.gap < 0
+      ? ("unresolved" as const)
+      : (!a.ok && !a.reserve) || (!b.ok && !b.reserve)
+        ? ("branch" as const)
+        : main.gap < 0
+          ? ("overlap" as const)
+          : !cross || cross.space < 0.25 || cross.profile < 0
+            ? ("unresolved" as const)
+            : a.reserve || b.reserve
+              ? ("reserve" as const)
+              : ("fit" as const);
   return { A: a, B: b, main, cross, cuts, status };
 }
 export type Assembly = ReturnType<typeof assemble>;
@@ -231,11 +249,13 @@ export function holds(r: Assembly, pins: Pin[]) {
     );
   });
 }
-export function choices(site: Layout) {
+export function choices(site: Layout, cut = 0) {
+  if (cut !== 0 && (site !== "fixed" || !connectorCuts.some((c) => c === cut)))
+    throw Error("Select the original openings and a listed connector.");
   const x = layouts[site];
   const A = x.a.flatMap((station) =>
     grades.map((grade) =>
-      branch("A", { x: station, grade }, 2.625, x.a.length > 1),
+      branch("A", { x: station, grade }, 2.625, x.a.length > 1, cut),
     ),
   );
   const B = x.b.flatMap((station) =>

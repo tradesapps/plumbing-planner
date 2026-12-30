@@ -25,10 +25,11 @@ export function openPlan(
   site: Layout,
   pins: Pin[] = [],
   selection?: Pick<Selection, "A" | "B">,
+  cut = 0,
 ) {
   if (!Object.hasOwn(layouts, site))
     throw Error("Choose one of the four trials.");
-  const batch = choices(site),
+  const batch = choices(site, cut),
     rows = survivors(batch.rows, pins);
   const chosen = selection
     ? rows.find(
@@ -50,7 +51,7 @@ export function openPlan(
     )
       throw Error("Conflicting cut replay. Stop here.");
   }
-  return { site, pins, batch, rows, chosen, verified, near };
+  return { site, cut, pins, batch, rows, chosen, verified, near };
 }
 export type Plan = ReturnType<typeof openPlan>;
 export function selectRow(p: Plan, row: Assembly): Plan {
@@ -63,7 +64,7 @@ export function changePin(p: Plan, id: TubeId) {
   const pins = p.pins.some((q) => q.id === id)
     ? p.pins.filter((q) => q.id !== id)
     : [...p.pins, pin(r, id)];
-  return openPlan(p.site, pins, { A: r.A.placement, B: r.B.placement });
+  return openPlan(p.site, pins, { A: r.A.placement, B: r.B.placement }, p.cut);
 }
 export function pack(p: Plan) {
   const r = p.chosen;
@@ -71,6 +72,7 @@ export function pack(p: Plan) {
     schema: "reach-pair-1",
     units: "in",
     site: p.site,
+    cut: p.cut,
     A: r.A.placement,
     B: r.B.placement,
     pins: p.pins,
@@ -96,7 +98,7 @@ export function unpack(v: ReturnType<typeof pack>) {
     !v.A ||
     !v.B ||
     !Array.isArray(v.pins) ||
-    v.pins.length > 15
+    v.pins.length > 17
   )
     throw Error("Expected a Reach pair trial.");
   const pins = v.pins.map((q) => {
@@ -109,14 +111,14 @@ export function unpack(v: ReturnType<typeof pack>) {
   });
   if (new Set(pins.map((q) => q.id)).size !== pins.length)
     throw Error("Duplicate pin.");
-  const p = openPlan(v.site, pins, v);
+  const p = openPlan(v.site, pins, v, v.cut);
   const r = p.chosen;
   if (v.status !== r.status) throw Error("The saved verdict does not match.");
   const ready = r.status === "fit" || r.status === "reserve";
   if (ready) {
     if (
       !v.cuts ||
-      Object.keys(v.cuts).length !== 15 ||
+      Object.keys(v.cuts).length !== Object.keys(r.cuts).length ||
       !holds(
         r,
         Object.entries(v.cuts).map(([id, c]) => ({

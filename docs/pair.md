@@ -5,12 +5,32 @@ Open **[/pair.html](../pair.html)**. This synthetic site has two facing-away lav
 ## Try this sequence
 
 1. Start with **Fixed openings** and press **Inspect wyes**. The two red fittings overlap. The viewer draws both in their required positions and omits the impossible connector. **Evidence** shows why a finer grade search alone cannot fix the collision.
-2. Choose **Keep A and try new B openings**. With B at 32″ there are three grade combinations with a positive gap, all very tight. Choose **Try both walls in new framing**. The largest nominal gap in this menu is just over 4″. Gold highlights the connector. Its cut includes an additional 3″ for the two sockets.
+2. Before considering new holes, select **Two 45° bends**. Inspect A’s new path. Switch back to **Straight branch** to compare. Then choose **Keep A and try new B openings**. With B at 32″ there are three grade combinations with a positive gap, all very tight. Choose **Try both walls in new framing**. The largest nominal gap in this menu is just over 4″. Gold highlights the connector. Its cut includes an additional 3″ for the two sockets.
 3. **Cut list → A · Floor drop → Pin** then **Options**. In the default new-framing solution, pinning this drop leaves eight choices. Pick a different cell or cycle grade pairs. Green marks the held pipe. Both ends are fixed. A dash means every listed choice there would move the pin. Choosing an incompatible trial leaves the plan unchanged.
 4. **Export** saves the trial. **Open** checks all the endpoints, grades and pins against a rebuilt assembly. Pinning is available only on passing pairs. Release the held drop before returning to the original fixed holes.
 5. Choose **Tight B openings** to inspect a clearance-only miss. The plate and deck clear the pipe, but the extra ⅛″ of required diameter cannot fit. The viewer leaves it flagged.
 
 ![Two wyes and their connector in a different framing trial](reach/pair.png)
+
+## Keep the holes and change the branch
+
+Open **[/pair.html?case=offset](../pair.html?case=offset)**. Select **Straight branch** and **Two 45° bends** to compare at the same chosen grades. The below-floor view hides the upper fittings in Cutaway. Full frame and Pipes only restore them. On the original X24 / X30 site, both wall grades at ⅜″/ft:
+
+| Quantity | Direct | Offset A with a 2″ connector |
+|---|---:|---:|
+| Wye spacing along the main | 5.997″ | 10.993″ |
+| Exposed main link | 2.003″ overlap | 2.993″ clear |
+| Cuts that constitute a complete route | None | 17 |
+| Added 2″ PVC 321 bends | 0 | 2 |
+| New openings | 0 | 0 |
+
+![Offset A below the floor with a clear link](reach/offset.png)
+
+The upstream stop, direction and vent stay fixed on each wall. A's drop keeps its axis and top stop, but its low cut changes. The entire B fixture branch stays put. A pin on B’s drop allows comparison. A pin on the new connector does not allow removing it. Exporting an overlap records the trial without a false cut list.
+
+Two parallel outside legs on A use the original diagonal unit vector v. Between them a short pipe points along w. Its grade is ⅜″/ft. The equations |w| = 1 and v·w = cos(45°) leave a choice of headings. This trial takes the heading across the service space. The 2″ PVC 321 hub elbows have 1½″ center-to-stop and ¾″ insertion per the [Charlotte DC-DWV catalog](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf) pp. 32 and 10. Hence a 2″ connector means 5″ center separation and ½″ exposed. The chosen connector and reach in Z determine the total outer length. A linear intersection with the main determines the sweep elevation. Split the remaining outside length to equalize exposed gaps.
+
+For the three connector cuts (1¾″, 2″ and 2½″), 27 of 48 grade and cut combinations pass. These are nominal geometric witnesses. The step adds no joint play and changes no hole, but introduces two new molded fittings. The model checks their swept shapes against the deck and other parts with separating planes, excluding deliberate socket engagement. The connector grade is fixed and the bodies are still approximations. This route requires separate consideration of fitting tolerances, access, venting and installation order. It directly challenges any whole-site conclusion drawn from the straight pattern alone.
 
 ## What was tested
 
@@ -23,7 +43,7 @@ Coordinates in inches, Y up. A has an arm stop at (10,24,14) and a vent endpoint
 | New framing | 20, 22, 24, 26 | 26, 28, 30, 32 | 36 / 256 | 0 |
 | B at Ø2½″ | 20, 22, 24, 26 | 30 | 0 / 64 | 12 |
 
-These counts use four centered grades on each wall. The menu sorts passing combinations by exposed connector length. The separate cut replay reconstructs the two wye centers from branch ends, verifies three directed main segments, tests both fixture paths, the openings, and any held ends. The viewer also checks spacing among straight cuts, the wall fittings against timber, and separation across the two sets of fitted parts. Unresolved profile bounds do not prove a collision. Actual outer shapes, ability to assemble, grade margins, dry vent use and framing remain open.
+These straight-branch counts use four centered grades on each wall. The menu sorts passing combinations by exposed connector length. The separate cut replay reconstructs the two wye centers from branch ends, verifies three directed main segments, tests both fixture paths, the openings, and any held ends. The viewer also checks spacing among straight cuts, the wall fittings against timber, and separation across the two sets of fitted parts. Unresolved profile bounds do not prove a collision. Actual outer shapes, ability to assemble, grade margins, dry vent use and framing remain open.
 
 ## Why the fixed openings fail for this particular assembly
 
