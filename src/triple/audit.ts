@@ -15,6 +15,7 @@ import {
   neg,
   type I,
 } from "../bay/bounds";
+import type { Bend, Set3, Scheme } from "./mixed";
 import { type Terminal } from "../landing/model";
 
 // Eliminate the second distance then the first, using exact integer
@@ -38,11 +39,32 @@ export function possible(rows: Row[]) {
 }
 type Vector = { x: I; y: I; z: I };
 const minusOne = neg(one);
-const c = ray(2).x;
-const face = real(2.25),
-  deck = real(-0.75);
+const deck = real(-0.75);
+const cosine = (k: Bend) => (k === 60 ? real(0.5) : ray(k === 45 ? 2 : 1).x);
+const sine = (k: Bend) =>
+  k === 60 ? sqrt(real(0.75)) : ray(k === 45 ? 2 : 1).z;
+const lip = (k: Bend, source: Scheme["source"]) =>
+  k === 60
+    ? real(2)
+    : k === 45
+      ? real(2.25)
+      : source === "print"
+        ? real(1.25)
+        : div(real(144), real(100));
+export type Family = [Bend, Bend] | Set3;
 const minFall = div(one, sqrt(add(square(real(48)), one)));
 export function audit45(
+  end: Terminal,
+  xlo: number,
+  xhi = xlo,
+  limit = 10000,
+  maxDepth = 22,
+) {
+  return checkFamily([45, 45, 45], "print", end, xlo, xhi, limit, maxDepth);
+}
+export function checkFamily(
+  seq: Family,
+  source: Scheme["source"],
   end: Terminal,
   xlo: number,
   xhi = xlo,
@@ -59,16 +81,54 @@ export function audit45(
   const grade = div(real(end.grade), real(12));
   const wZ = div(one, sqrt(add(one, square(grade))));
   const wY = neg(mul(wZ, grade));
-  const head = sub(sub(deck, face), add(real(end.y), mul(real(end.z), grade)));
-  const forward = sub(real(end.z), mul(face, wZ));
+  const A = cosine(seq[0]),
+    S = sine(seq[0]),
+    B = cosine(seq[1]),
+    C = cosine(seq.at(-1)!);
+  const first = lip(seq[0], source),
+    second = lip(seq[1], source),
+    last = lip(seq.at(-1)!, source);
+  const head = sub(sub(deck, first), add(real(end.y), mul(real(end.z), grade)));
+  const forward = sub(real(end.z), mul(last, wZ));
   const delta = sub(real(end.x), bound(real(xlo).lo, real(xhi).hi));
-  const length = neg(add(face, face));
+  const len1 = neg(add(first, second)),
+    len2 = neg(add(second, last));
+  if (seq.length === 2) {
+    // d is the only inner length. Resolve the exact two possible
+    // lateral components, relaxing each necessary constraint outwards.
+    const z = div(add(C, mul(A, wY)), wZ);
+    const x2 = sub(sub(one, square(A)), square(z));
+    const excluded = {
+      status: "excluded" as const,
+      boxes: 1,
+      rejected: 1,
+      depth: 0,
+    };
+    if (limit < 1)
+      return { status: "budget" as const, boxes: 0, rejected: 0, depth: 0 };
+    if (x2.hi < 0n) return excluded;
+    const x = sqrt(bound(higher(0n, x2.lo), x2.hi));
+    const cost = sub(A, mul(grade, z));
+    for (const sx of [x, neg(x)]) {
+      if (
+        possible([
+          [minusOne.lo, 0n, len1.hi],
+          [cost.lo, 0n, head.hi],
+          [z.lo, 0n, forward.hi],
+          [sx.lo, 0n, delta.hi],
+          [-sx.hi, 0n, -delta.lo],
+        ])
+      )
+        return { status: "open" as const, boxes: 1, rejected: 0, depth: 0 };
+    }
+    return excluded;
+  }
   const passes = (u: Vector, v: Vector) => {
     if (v.y.lo > neg(minFall).hi) return false;
     const cost = (p: Vector) => sub(neg(p.y), mul(grade, p.z));
     return possible([
-      [minusOne.lo, 0n, length.hi],
-      [0n, minusOne.lo, length.hi],
+      [minusOne.lo, 0n, len1.hi],
+      [0n, minusOne.lo, len2.hi],
       [cost(u).lo, cost(v).lo, head.hi],
       [u.z.lo, v.z.lo, forward.hi],
       [u.x.lo, v.x.lo, delta.hi],
@@ -81,18 +141,23 @@ export function audit45(
     const t2 = square(t),
       denom = add(one, t2);
     const u = {
-      x: mul(c, div(mul(two, t), denom)),
-      y: neg(c),
-      z: mul(mul(c, sign), div(sub(one, t2), denom)),
+      x: mul(S, div(mul(two, t), denom)),
+      y: neg(A),
+      z: mul(mul(S, sign), div(sub(one, t2), denom)),
     };
     const k = add(mul(u.y, wY), mul(u.z, wZ));
-    // v·u = v·w = c. Then v = c(u+w)/(1+k) ± n*((1-2c²/(1+k))/(1-k²))^½.
+    // v=pu+qw±h(u×w) with v·u=B and v·w=C. In the symmetric
+    // case retain the tighter expression p=q=B/(1+k).
     const common = add(one, k),
       det = sub(one, square(k));
     if (common.lo <= 0n || det.lo <= 0n) return false;
-    const rem = sub(one, div(mul(two, square(c)), common));
+    const equal = seq[1] === seq[2];
+    const p = equal ? div(B, common) : div(sub(B, mul(C, k)), det);
+    const q = equal ? p : div(sub(C, mul(B, k)), det);
+    const rem = equal
+      ? sub(one, div(mul(two, square(B)), common))
+      : sub(one, add(mul(p, B), mul(q, C)));
     if (rem.hi < 0n) return true;
-    const factor = div(c, common);
     const amount = sqrt(div(bound(higher(0n, rem.lo), rem.hi), det));
     const normal = {
       x: sub(mul(u.y, wZ), mul(u.z, wY)),
@@ -101,7 +166,7 @@ export function audit45(
     };
     for (const s of [amount, neg(amount)]) {
       const component = (a: I, b: I, n: I) =>
-        add(mul(factor, add(a, b)), mul(n, s));
+        add(equal ? mul(p, add(a, b)) : add(mul(p, a), mul(q, b)), mul(n, s));
       const v = {
         x: component(u.x, zero, normal.x),
         y: component(u.y, wY, normal.y),

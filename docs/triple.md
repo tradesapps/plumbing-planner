@@ -62,3 +62,20 @@ where θ is the first roll. Bracket every observed sign change at ½° spacing, 
 On the first screened example of each of the 15 catalog orders, rounding both connectors to 1/16″ and recalculating recovered 15 orders, 13 with multiple placements. Rounding them to ¼″ recovered 12. This is a check on a selected set of easy-to-verify witnesses. No general recovery rate follows. A retained length alone is different from a held pipe whose two ends are immovable. The outer cuts and angles still require a precision check. In particular, the first sixteenth example misses by about 0.152″ if the other lengths and rolls are then rounded independently to sixteenths and whole degrees.
 
 Replay all recovered tape variants independently with `node_modules/.bin/vite-node scripts/triple_tape.ts | python3 scripts/triple_replay.py`. It checks 28, 24, 23 and 22 candidates respectively at 1/16″, ⅛″, ¼″ and ½″ increments. These sets overlap.
+
+## Full set of short fitting orders
+
+Fix the stack axis at X = 36. Use all nine ordered pairs and all 27 ordered triples of the three hub × hub angles. This restriction is essential. No claim here covers an extra bend, street fitting, a tilted stack, a moved hole or joint play.
+
+For two elbows of angles A and B, the middle direction has Y = −cos(A), Z = (cos(B) − a cos(A))/b for the outlet (0, −a, b). The remaining squared X component gives up to two signs. Apply the same necessary cut and placement inequalities to a single distance. For triples the first angle gives the cone around vertical. Use p = (cos(B) − k cos(C))/(1 − k²) and q = (cos(C) − k cos(B))/(1 − k²). The second direction is p u + q w plus either sign of (u × w) times √((1 − p cos(B) − q cos(C))/(1 − k²)). Interval tests retain unresolved singularities. A placement witness must separately pass the forward check and the profile screen. A failure to verify clearance is not an exclusion.
+
+Run `node_modules/.bin/vite-node scripts/coverage.ts`. Each entry gives orders with a screened witness, orders excluded by outward bounds and unresolved orders respectively.
+
+| Fixed end Y | Catalog | 324 table substitution |
+| --- | --- | --- |
+| −8¾″ | 15 / 19 / 2 | 16 / 19 / 1 |
+| −7″ | 4 / 31 / 1 | 4 / 31 / 1 |
+| −6″ | 2 / 33 / 1 | 2 / 33 / 1 |
+| −5″ | 0 / 36 / 0 | 0 / 36 / 0 |
+
+At −5″ the full family fails even without using the assumed outer shell radius. A six-box interruption leaves unexamined cases and cannot give the same verdict. The 120 controls in commit a97a01a were frozen before extending the all-45° audit. They use four independent forward rolls and cuts per angularly eligible order for this grade range. The test reconstructs each target and checks that none was excluded. The controls test the underlying necessary conditions. The generator does not establish envelope clearance or field success.
