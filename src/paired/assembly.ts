@@ -222,17 +222,19 @@ export function assemble(a: Branch, b: Branch) {
   cuts.bridge = main.bridge;
   cuts.outlet = main.outlet;
   const status =
-    a.hardware.gap < 0 || b.hardware.gap < 0
-      ? ("unresolved" as const)
-      : (!a.ok && !a.reserve) || (!b.ok && !b.reserve)
-        ? ("branch" as const)
-        : main.gap < 0
-          ? ("overlap" as const)
-          : !cross || cross.space < 0.25 || cross.profile < 0
-            ? ("unresolved" as const)
-            : a.reserve || b.reserve
-              ? ("reserve" as const)
-              : ("fit" as const);
+    a.tubes.some((q) => q.gap < 0) || b.tubes.some((q) => q.gap < 0)
+      ? ("branch" as const)
+      : a.hardware.gap < 0 || b.hardware.gap < 0
+        ? ("unresolved" as const)
+        : (!a.ok && !a.reserve) || (!b.ok && !b.reserve)
+          ? ("branch" as const)
+          : main.gap < 0
+            ? ("overlap" as const)
+            : !cross || cross.space < 0.25 || cross.profile < 0
+              ? ("unresolved" as const)
+              : a.reserve || b.reserve
+                ? ("reserve" as const)
+                : ("fit" as const);
   return { A: a, B: b, main, cross, cuts, status };
 }
 export type Assembly = ReturnType<typeof assemble>;

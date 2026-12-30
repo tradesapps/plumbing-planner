@@ -4,7 +4,7 @@ The [protocol](https://github.com/tradesapps/plumbing-planner/issues/232#issueco
 
 ```sh
 python3 scripts/pair_reference.py > /tmp/known.json
-npx vite-node scripts/pair-challenge.ts /tmp/known.json /tmp/recovered.json
+npx vite-node scripts/pair-challenge.ts /tmp/known.json /tmp/recovered.json menu
 python3 scripts/pair_reference.py --audit /tmp/recovered.json
 ```
 
@@ -25,3 +25,28 @@ Python constructs all reference endpoints with scalar equations, azimuths, catal
 Both-pattern queries at budget 0 returned no witnesses. At budget 100 the finite menu was exhausted. Every omitted positive had an independently verified longer connector. The solver left these cases open. It correctly flagged the 16 clearance-only controls and all 16 physical obstructions. These 32 controls are outside the positive denominator. The first 88 reported routes (72 fits and 16 allowance misses) rechecked in Python within 1.5 × 10⁻¹⁴″ at their endpoints. Time for all budgets and reference checks on this run was about 12 s, excluding Python startup and the final reverse audit. See [baseline.json](baseline.json).
 
 The first three cut choices were 1¾″, 2″ and 2½″. The last group intentionally probes longer cuts. A better result on these same examples after seeing their failures is a regression result. It needs separate validation on new cases.
+
+## Continuous connector fallback
+
+The first recovery method retained the two fitting patterns but limited connector cuts to three presets. For fixed wall grades, write C for connector cut. Between centers the length is C + 3. The transverse distance left for the two parallel legs is 16 − (C + 3) w.z, where w is the intervening pipe direction. Divide by v.z (outer direction) to get total outer length. Subtract 13⅞″ for the outer takeoffs and socket depths, then split the remainder in half. This exposed length decreases with C. The middle gap C − 1½″ and the space between wyes increase with C. Intersecting those inequalities gives a necessary window. The last crossing of the shrinking gap with the increasing ones maximizes the smallest gap. Check all remaining conditions from the actual cuts before counting a witness.
+
+The original menu remains first. A failed menu with openings still in play can trigger extra connector probes. The same budget covers both. A budget of 64 can now be a cutoff even when the original 64 items were all tried. No claim of complete continuous search follows. Use **menu** for the original rule, **length** for the additional cut calculation at existing grades, **adaptive** for the cut calculation plus wall-grade endpoints, and **tape** for a 1/16″ connector grid with endpoint grades allowed. The tape policy constrains the offset connector only.
+
+The separate [48-case protocol](https://github.com/tradesapps/plumbing-planner/issues/232#issuecomment-8204874779) and reference endpoints were frozen at a6fc58e before the new search. Python uses a different seed and solves for B's hole center given a target link gap. The reference-only input range was widened to allow inspection of cuts over 3″. No extra search choices were in that baseline. Each target is nominally feasible by design. These cases test a transition at tight hub spacing. They don't represent average jobs.
+
+| Test at 100 probes | Original menu | With continuous cut | First selection has 1/32″ bore-center reserve |
+|---|---:|---:|---:|
+| Original 96 positives, after seeing the failures | 72 | 96 | 43 |
+| Separate 48 tight positives | 0 | 48 | 0 |
+
+Python rebuilt all 112 returned original witnesses (96 fits and 16 near misses) and all 48 new fits from the selected parameters, within 2 × 10⁻¹⁴″. All original controls kept the correct category. Among the 48 new nominal fits, 37 have an exposed socket gap under 1/16″. On the selected grades 20 have no sixteenth-inch connector mark in the interval. A fresh solve using the tape policy found a grid cut for all 48 by also considering different wall grades. In 23 of those first tape suggestions a branch sits at the numerical grade minimum. The 1/32″ test holds each route fixed, independently shifting either opening center that far along X. Losing the requested extra space is different from hitting wood. The check makes no claim about changing pitch, repositioning pipe or fitting inaccuracies.
+
+[Original regression](regression.json) · [Transition baseline](transition-baseline.json) · [Cut only](transition-length.json) · [Cut and grade](transition-adaptive.json) · [Tape](transition-tape.json)
+
+```sh
+python3 scripts/pair_reference.py --transition > /tmp/transition.json
+npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json menu
+npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json length
+npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json adaptive
+npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json tape
+```

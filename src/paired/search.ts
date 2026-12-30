@@ -1,3 +1,4 @@
+import { connectorWindow } from "./window";
 import { grades } from "../wall/model";
 import { gradeWindow } from "../study/search";
 import { existing, validate } from "../study/site";
@@ -47,7 +48,7 @@ function prepare(w: Wall, shift: number) {
     if (range && !values.some((v) => v >= range.lo && v <= range.hi))
       values.push((range.lo + range.hi) / 2);
   }
-  return { values, proof };
+  return { values, proof, strict };
 }
 export function margins(r: Assembly) {
   const clearance = Math.min(
@@ -68,14 +69,13 @@ export function margins(r: Assembly) {
   );
   return { clearance, body, gap, branchFall };
 }
-export function suggestion(r: Assembly) {
+export function suggestion(r: Assembly, cut: number) {
   const { clearance, body, gap, branchFall } = margins(r);
   return {
     A: r.A.placement,
     B: r.B.placement,
-    cut: r.A.model.offset
-      ? Math.round(r.A.model.offset.middle.cut * 1e6) / 1e6
-      : 0,
+    cut,
+    window: cut ? connectorWindow(r.A.placement, r.B.placement) : null,
     clearance,
     body,
     gap,
@@ -92,6 +92,7 @@ function priority(a: Suggestion, b: Suggestion) {
   return (
     tight(a) - tight(b) ||
     Number(!!a.cut) - Number(!!b.cut) ||
+    Number(a.branchFall <= 0.25000001) - Number(b.branchFall <= 0.25000001) ||
     b.clearance - a.clearance ||
     Math.min(b.body, b.gap) - Math.min(a.body, a.gap) ||
     b.branchFall - a.branchFall ||
@@ -99,7 +100,15 @@ function priority(a: Suggestion, b: Suggestion) {
   );
 }
 
-export function findPair(site: PairSite, budget = 100, pins: Pin[] = []) {
+export type Policy = "menu" | "length" | "adaptive" | "tape";
+export function findPair(
+  site: PairSite,
+  budget = 100,
+  pins: Pin[] = [],
+  policy: Policy = "adaptive",
+) {
+  if (!["menu", "length", "adaptive", "tape"].includes(policy))
+    throw Error("Unknown search policy");
   if (!Number.isSafeInteger(budget) || budget < 0 || budget > 1000)
     throw Error("Invalid pair budget");
   const A = prepare(site.A, 0),
@@ -123,7 +132,7 @@ export function findPair(site: PairSite, budget = 100, pins: Pin[] = []) {
   };
   const fit: Suggestion[] = [],
     near: Suggestion[] = [];
-  const counts = patterns.map((cut) => ({
+  const counter = (cut: number) => ({
     cut,
     tried: 0,
     pinnedOut: 0,
@@ -132,41 +141,87 @@ export function findPair(site: PairSite, budget = 100, pins: Pin[] = []) {
     unresolved: 0,
     fit: 0,
     reserve: 0,
-  }));
-  const total = A.values.length * B.values.length * patterns.length;
+  });
+  const counts = patterns.map(counter);
+  let total = A.values.length * B.values.length * patterns.length;
   let tried = 0;
-  // Interleave fitting patterns to avoid exhausting a small budget on the
-  // simple one first. Check a menu, never assume it covers a whole site.
+  function probe(ga: number, gb: number, row: ReturnType<typeof counter>) {
+    tried++;
+    row.tried++;
+    const r = assemble(at("A", ga, row.cut), at("B", gb, 0));
+    if (!holds(r, pins)) {
+      row.pinnedOut++;
+      return;
+    }
+    row[r.status]++;
+    if (r.status !== "fit" && r.status !== "reserve") return;
+    const q = checkAssembly(r, pins);
+    if (
+      q.errors.some((e) => !["A allowance", "B allowance"].includes(e)) ||
+      q.ok !== (r.status === "fit")
+    )
+      throw Error("Disagreement in pair replay");
+    if (!row.cut && directBound?.excluded)
+      throw Error("Counterexample to spacing certificate");
+    if (
+      [A, B].some(
+        (w) => w.proof && (r.status === "fit" || w.proof.scope === "physical"),
+      )
+    )
+      throw Error("Counterexample to opening certificate");
+    (r.status === "fit" ? fit : near).push(suggestion(r, row.cut));
+  }
+  // Preserve the frozen menu order first. Analytic probes get the
+  // remaining budget only on sites where that menu did not find a fit.
   outer: for (const ga of A.values)
     for (const gb of B.values)
       for (const row of counts) {
         if (tried >= budget) break outer;
-        tried++;
-        row.tried++;
-        const r = assemble(at("A", ga, row.cut), at("B", gb, 0));
-        if (!holds(r, pins)) {
-          row.pinnedOut++;
-          continue;
-        }
-        row[r.status]++;
-        if (r.status !== "fit" && r.status !== "reserve") continue;
-        const q = checkAssembly(r, pins);
-        if (
-          q.errors.some((e) => !["A allowance", "B allowance"].includes(e)) ||
-          q.ok !== (r.status === "fit")
-        )
-          throw Error("Disagreement in pair replay");
-        if (!row.cut && directBound?.excluded)
-          throw Error("Counterexample to spacing certificate");
-        if (
-          [A, B].some(
-            (w) =>
-              w.proof && (r.status === "fit" || w.proof.scope === "physical"),
-          )
-        )
-          throw Error("Counterexample to opening certificate");
-        (r.status === "fit" ? fit : near).push(suggestion(r));
+        probe(ga, gb, row);
       }
+  const menuProbes = tried;
+  const extra: { ga: number; gb: number; cut: number }[] = [];
+  if (
+    policy !== "menu" &&
+    !fit.length &&
+    tried === total &&
+    A.strict &&
+    B.strict
+  ) {
+    function add(ga: number, gb: number) {
+      if (extra.some((p) => p.ga === ga && p.gb === gb)) return;
+      const window = connectorWindow(
+        { x: site.A.x, grade: ga },
+        { x: site.B.x, grade: gb },
+      );
+      if (!window) return;
+      const cut = policy === "tape" ? window.tape?.best : window.best;
+      if (cut === undefined) return;
+      if (
+        A.values.includes(ga) &&
+        B.values.includes(gb) &&
+        patterns.some((p) => p === cut)
+      )
+        return;
+      extra.push({ ga, gb, cut });
+    }
+    const valid = (grades: number[], w: { lo: number; hi: number }) =>
+      grades.filter((g) => g >= w.lo && g <= w.hi);
+    for (const ga of valid(A.values, A.strict))
+      for (const gb of valid(B.values, B.strict)) add(ga, gb);
+    // A continuous cut cannot compensate for every missed wall grade.
+    // Try the box corners too. No negative claim follows from their failure.
+    if (policy !== "length")
+      for (const ga of [A.strict.hi, A.strict.lo])
+        for (const gb of [B.strict.lo, B.strict.hi]) add(ga, gb);
+    total += extra.length;
+    for (const { ga, gb, cut } of extra) {
+      if (tried >= budget) break;
+      const row = counter(cut);
+      counts.push(row);
+      probe(ga, gb, row);
+    }
+  }
   const cutoff = tried < total;
   const proofs = [A.proof, B.proof];
   const answer = fit.length
@@ -182,6 +237,8 @@ export function findPair(site: PairSite, budget = 100, pins: Pin[] = []) {
   near.sort((a, b) => b.clearance - a.clearance || priority(a, b));
   return {
     site,
+    policy,
+    menuProbes,
     answer,
     counts,
     tried,

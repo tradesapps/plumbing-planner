@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { assemble, branch } from "../src/paired/assembly";
 import { verifyCuts } from "../src/paired/verify";
 import { findPair, reproduce } from "../src/paired/search";
-const [, , source, out] = process.argv;
+const [, , source, out, policy = "adaptive"] = process.argv;
 const data = JSON.parse(readFileSync(source, "utf8"));
 const groups = new Map();
 const details = [];
@@ -59,6 +59,10 @@ for (const { id, site, reference, group } of data) {
     near: 0,
     hard: 0,
     open: 0,
+    nominalWithCenterReserve: 0,
+    atBranchMinimum: 0,
+    smallerThanOneSixteenth: 0,
+    noConnectorTickAtSelectedGrades: 0,
   };
   groups.set(group, g);
   g.count++;
@@ -74,7 +78,7 @@ for (const { id, site, reference, group } of data) {
     b.some((q) => assemble(a, q).status === "fit"),
   );
   if (old) g.direct4++;
-  const run = (n: number) => findPair(structuredClone(site), n);
+  const run = (n: number) => findPair(structuredClone(site), n, [], policy);
   const z = run(0),
     early = run(21),
     all = run(100);
@@ -100,6 +104,13 @@ for (const { id, site, reference, group } of data) {
   }
   assert.equal(all.cutoff, false, id);
   const selected = all.fit[0] ?? all.near[0] ?? null;
+  if (selected?.status === "fit") {
+    if (selected.clearance >= 1 / 32) g.nominalWithCenterReserve++;
+    if (selected.branchFall <= 0.25000001) g.atBranchMinimum++;
+    if (selected.gap < 1 / 16) g.smallerThanOneSixteenth++;
+    if (selected.window && !selected.window.tape)
+      g.noConnectorTickAtSelectedGrades++;
+  }
   const replay = selected ? reproduce(site, selected) : null;
   details.push({
     id,
@@ -131,6 +142,7 @@ console.log(
   JSON.stringify(
     {
       count: data.length,
+      policy,
       groups: Object.fromEntries(groups),
       maxReferenceError: maxError,
       audit,

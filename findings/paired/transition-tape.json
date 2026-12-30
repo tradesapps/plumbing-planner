@@ -1,0 +1,54 @@
+{
+  "count": 48,
+  "policy": "tape",
+  "groups": {
+    "edge": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 16,
+      "near": 0,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 3,
+      "smallerThanOneSixteenth": 5,
+      "noConnectorTickAtSelectedGrades": 0
+    },
+    "sliver": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 16,
+      "near": 0,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 16,
+      "smallerThanOneSixteenth": 16,
+      "noConnectorTickAtSelectedGrades": 0
+    },
+    "grade": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 16,
+      "near": 0,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 4,
+      "smallerThanOneSixteenth": 16,
+      "noConnectorTickAtSelectedGrades": 0
+    }
+  },
+  "maxReferenceError": 1.8115356374411762e-14,
+  "audit": {
+    "audited": 48,
+    "maxEndpointError": 1.4238583238573986e-14
+  },
+  "seconds": 3.9195796929999998
+}

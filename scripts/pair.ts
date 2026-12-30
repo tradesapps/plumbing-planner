@@ -19,7 +19,7 @@ if (params.schema === "reach-pair-1") {
     ),
   );
 } else {
-  const data = findPair(params.site, params.budget);
+  const data = findPair(params.site, params.budget, [], params.policy);
   const choice = data.fit[0] ?? data.near[0];
   const checked = choice ? reproduce(params.site, choice) : null;
   const standard = (["A", "B"] as const).every(
