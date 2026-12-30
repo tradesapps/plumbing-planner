@@ -1,3 +1,4 @@
+import { dualCandidates } from "./double";
 import {
   validateTerminals,
   terminalConflict,
@@ -87,17 +88,20 @@ export function margins(r: Assembly) {
 }
 export function suggestion(r: Assembly, cut: number) {
   const { clearance, body, gap, branchFall } = margins(r);
+  const dual = r.A.model.offset && r.B.model.offset;
   return {
+    ...(dual ? { secondCut: dual.middle.cut } : {}),
     A: r.A.placement,
     B: r.B.placement,
     cut,
     offsetSide: r.B.model.offset ? ("B" as const) : ("A" as const),
-    window: cut
-      ? (r.B.model.offset ? downstreamWindow : connectorWindow)(
-          r.A.placement,
-          r.B.placement,
-        )
-      : null,
+    window:
+      cut && !dual
+        ? (r.B.model.offset ? downstreamWindow : connectorWindow)(
+            r.A.placement,
+            r.B.placement,
+          )
+        : null,
     clearance,
     body,
     gap,
@@ -130,7 +134,8 @@ export type Policy =
   | "slide"
   | "opposite"
   | "combined"
-  | "roomier";
+  | "roomier"
+  | "both";
 export function findPair(
   site: PairSite,
   budget = 100,
@@ -148,6 +153,7 @@ export function findPair(
       "opposite",
       "combined",
       "roomier",
+      "both",
     ].includes(policy)
   )
     throw Error("Unknown search policy");
@@ -193,7 +199,8 @@ export function findPair(
   });
   const opposite = policy === "opposite";
   const joint = policy === "combined" || policy === "roomier";
-  const counts = opposite || joint ? [] : patterns.map(counter);
+  const counts =
+    opposite || joint || policy === "both" ? [] : patterns.map(counter);
   let total = A.values.length * B.values.length * counts.length;
   let tried = 0;
   function probe(
@@ -204,12 +211,14 @@ export function findPair(
     bx = site.B.x,
     onB = opposite,
     replace = false,
+    secondCut = 0,
   ) {
     tried++;
     row.tried++;
     const r = assemble(
       at("A", ga, onB ? 0 : row.cut, ax),
-      at("B", gb, onB ? row.cut : 0, bx),
+      at("B", gb, onB ? row.cut : secondCut, bx),
+      secondCut > 0,
     );
     if (!holds(r, pins)) {
       row.pinnedOut++;
@@ -223,7 +232,7 @@ export function findPair(
       q.ok !== (r.status === "fit")
     )
       throw Error("Disagreement in pair replay");
-    if (!row.cut && directBound?.excluded)
+    if (!row.cut && !secondCut && directBound?.excluded)
       throw Error("Counterexample to spacing certificate");
     if (
       [A, B].some(
@@ -245,7 +254,32 @@ export function findPair(
       }
   const menuProbes = tried;
   const extra: { ga: number; gb: number; cut: number }[] = [];
-  if (opposite) {
+  if (policy === "both") {
+    if (A.values.length && B.values.length) {
+      const options = dualCandidates(
+        site,
+        pins,
+        { A: A.values, B: B.values },
+        at,
+      );
+      total = options.length;
+      for (const o of options) {
+        if (tried >= budget) break;
+        const row = counter(o.A.cut);
+        counts.push(row);
+        probe(
+          o.A.grade,
+          o.B.grade,
+          row,
+          site.A.x,
+          site.B.x,
+          false,
+          false,
+          o.B.cut,
+        );
+      }
+    }
+  } else if (opposite) {
     for (const ga of A.values)
       for (const gb of B.values) {
         const w = downstreamWindow(
@@ -437,7 +471,7 @@ export function reproduce(site: PairSite, q: Suggestion, pins: Pin[] = []) {
       { x: q.A.x, grade: q.A.grade },
       site.A.diameter,
       false,
-      q.offsetSide === "B" ? 0 : q.cut,
+      q.secondCut ? q.cut : q.offsetSide === "B" ? 0 : q.cut,
       site.A.x,
     ),
     branch(
@@ -445,9 +479,10 @@ export function reproduce(site: PairSite, q: Suggestion, pins: Pin[] = []) {
       { x: q.B.x, grade: q.B.grade },
       site.B.diameter,
       false,
-      q.offsetSide === "B" ? q.cut : 0,
+      q.secondCut ?? (q.offsetSide === "B" ? q.cut : 0),
       site.B.x,
     ),
+    !!q.secondCut,
   );
   const c = checkAssembly(r, pins, site.vents);
   if (

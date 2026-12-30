@@ -13,6 +13,7 @@ type Trial = {
   bores?: { A: number; B: number };
   cut?: number;
   offsetSide?: Side;
+  dualCuts?: Record<Side, number>;
   vents?: Terminals;
 };
 const length = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -22,7 +23,7 @@ const origin = { x: 0, y: -5, z: 30 },
 const main = (x: number) => ({ x, y: -5 - x / 48, z: 30 });
 const toX = (p: P, d: number) => p.x + (d * 48) / Math.sqrt(2305);
 
-// Replay just the 15 real cuts. Extend the main virtually only after
+// Replay the 15, 17 or 19 real cuts. Extend the main virtually only after
 // verifying that each physical segment sits on the same directed axis.
 // Test both orders by locating each reducing wye from its branch's stop.
 export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
@@ -64,27 +65,31 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
   same(c.outlet.a, main(toX(main(j1), 0.875)), "second outlet");
   const gap = length(c.bridge.a, c.bridge.z) - 3;
   if (gap < 0) errors.push("bridge sockets");
-  const sideWithBends = t.offsetSide ?? "A",
-    other = sideWithBends === "A" ? "B" : "A";
-  if (c[`${other}.before`] || c[`${other}.middle`])
-    throw Error("Wrong offset ends");
-  const before = c[`${sideWithBends}.before`],
-    middle = c[`${sideWithBends}.middle`];
-  if (!!t.cut !== !!before || !!t.cut !== !!middle)
-    throw Error("Wrong offset ends");
-  if (middle && t.cut) {
-    const len = length(middle.a, middle.z);
-    if (Math.abs(len - t.cut) > 1e-9) errors.push("connector cut");
-    if (
-      Math.abs((middle.a.y - middle.z.y) / len - 1 / Math.sqrt(1025)) > 1e-10 ||
-      (sideWithBends === "A"
-        ? middle.z.z <= middle.a.z
-        : middle.z.x <= middle.a.x)
-    )
-      errors.push("connector direction");
-  }
+  if (t.dualCuts && (t.cut !== undefined || t.offsetSide !== undefined))
+    throw Error("Ambiguous offsets");
   const walls = (["A", "B"] as const).map((side) => {
     const shifted = side === "B";
+    const cut = t.dualCuts
+      ? t.dualCuts[side]
+      : side === (t.offsetSide ?? "A")
+        ? t.cut
+        : undefined;
+    const before = c[`${side}.before`],
+      middle = c[`${side}.middle`];
+    if (t.dualCuts && (!cut || !(cut >= 1.5 && cut <= (shifted ? 8 : 3.5))))
+      throw Error("Invalid offset length");
+    if (!!cut !== !!before || !!cut !== !!middle)
+      throw Error("Wrong offset ends");
+    if (middle && cut) {
+      const len = length(middle.a, middle.z);
+      if (Math.abs(len - cut) > 1e-9) errors.push("connector cut");
+      if (
+        Math.abs((middle.a.y - middle.z.y) / len - 1 / Math.sqrt(1025)) >
+          1e-10 ||
+        (shifted ? middle.z.x <= middle.a.x : middle.z.z <= middle.a.z)
+      )
+        errors.push("connector direction");
+    }
     const p = t[side],
       j = shifted ? jb : ja;
     const lead = { size: 3, a: origin, z: main(toX(main(j), -4.125)) };
@@ -100,9 +105,7 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
       route,
       [],
       shifted ? { shift: 6, wallZ: 46 } : { shift: 0, wallZ: 14 },
-      side === sideWithBends && before && middle
-        ? { before, middle }
-        : undefined,
+      before && middle ? { before, middle } : undefined,
     );
     const { stub, arm, drop } = route;
     const axis = ventAxis(route.vent, t.vents?.[side]);
@@ -147,8 +150,17 @@ export function checkAssembly(
       bDiameter: r.B.site.diameter,
       aDiameter: r.A.site.diameter,
       bores: { A: r.A.site.center, B: r.B.site.center },
-      cut: r.A.model.offset?.middle.cut ?? r.B.model.offset?.middle.cut,
-      offsetSide: r.B.model.offset ? "B" : "A",
+      ...(r.A.model.offset && r.B.model.offset
+        ? {
+            dualCuts: {
+              A: r.A.model.offset.middle.cut,
+              B: r.B.model.offset.middle.cut,
+            },
+          }
+        : {
+            cut: r.A.model.offset?.middle.cut ?? r.B.model.offset?.middle.cut,
+            offsetSide: r.B.model.offset ? "B" : "A",
+          }),
     },
     r.cuts,
     pins,

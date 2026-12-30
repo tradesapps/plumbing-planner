@@ -1,3 +1,4 @@
+import { exclusionCard } from "./link-panel";
 import { outletTable, combinedEmpty } from "./outlet-panel";
 import { blockedVent } from "./terminal-panel";
 import type { Coverage, Envelope } from "./spacing";
@@ -36,6 +37,9 @@ export function spacingPanel(t: Trial) {
 }
 
 export function emptyChart(t: Trial) {
+  if (t.s.policy === "both")
+    return "<article><small>FOURTH LAYOUT</small><strong>No checked route here</strong><p>Only the chosen grades and centered drops with A upstream were considered.</p></article>";
+  if (t.link?.excluded) return exclusionCard(t, true);
   const p = t.proof;
   if (t.survey && !t.survey.band)
     return "<article><small>ARM A</small><strong>Recheck the reading</strong><p>No grade matches both readings at these marks with the assumed start and tee.</p></article>";

@@ -209,7 +209,7 @@ function crossChecks(a: Branch, b: Branch) {
     }
   return { space, profile };
 }
-export function assemble(a: Branch, b: Branch) {
+export function assemble(a: Branch, b: Branch, allowTwoOffsets = false) {
   if (a.side !== "A" || b.side !== "B")
     throw Error("Expected one branch on each wall");
   const main = common(a, b);
@@ -218,7 +218,7 @@ export function assemble(a: Branch, b: Branch) {
   for (const side of [a, b])
     for (const id of branchIds)
       cuts[`${side.side}.${id}`] = side.model.pipe[id];
-  if (a.model.offset && b.model.offset)
+  if (a.model.offset && b.model.offset && !allowTwoOffsets)
     throw Error("Only one pair of elbows supported");
   for (const { side, model } of [a, b])
     if (model.offset) {

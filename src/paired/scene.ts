@@ -161,16 +161,20 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
       return;
     }
     const conflict = r.main.gap < 0;
-    const extra = r.A.model.offset ?? r.B.model.offset;
-    if (extra && (mode === "detail" || mode === "main"))
-      add(
-        extra.middle.a.clone().lerp(extra.middle.z, 0.5),
-        "Two 45° bends",
-        -38,
-        42,
-        () => pick(r.B.model.offset ? "B.middle" : "A.middle"),
-        "pass",
-      );
+    for (const side of ["A", "B"] as const) {
+      const extra = r[side].model.offset;
+      if (extra && (mode === "detail" || mode === "main"))
+        add(
+          extra.middle.a.clone().lerp(extra.middle.z, 0.5),
+          r.A.model.offset && r.B.model.offset
+            ? side + " · two 45°"
+            : "Two 45° bends",
+          side === "A" ? -38 : 38,
+          side === "A" ? 42 : -42,
+          () => pick(`${side}.middle`),
+          "pass",
+        );
+    }
     if (mode !== "A" && mode !== "B") {
       add(
         midpoint(),

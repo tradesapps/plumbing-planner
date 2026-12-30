@@ -280,3 +280,27 @@ X = W(1 + g/48) + 5.375g − (1 + g²)u
 The denominator under the radical is increasing up to g = 1/24. Over the permitted range, u decreases and is less than 16.1. Thus dX/dg is greater than 5.375 − 2(1/24)16.1 for nonnegative W. Bisect to propose the grade that centers the straight drop at the measured hole. A prescribed vent direction or a held branch still has priority. Try these grades alongside the original samples, including on layouts with a bend pair on the other side. Only actual assemblies matching both held endpoints and independent replay can be displayed.
 
 This inverse supplies candidates. It cannot exclude every bend arrangement, alternate takeoff, reversed wye order or non-centered solution. Example measurements are synthetic and deliberately close to a limit. These tiny positive clearances are not a recommendation to drill.
+
+## Try this first · a valid exclusion and a working route
+
+[Show the exclusion](../pair.html?case=scope). The green line in the diagram represents the fixed 3″ link and its two wye stations. Each gold bar bounds every station that wall could reach with a direct branch, even if the installer had the full bore to work with. Neither end lands in either bar. **At least one branch must be direct in each of the first three layouts**, so all three fail, regardless of which wye comes first. Select **Try bends on both sides**.
+
+![Outer bounds for the three earlier layouts](reach/pair-scope.jpg)
+
+[Show the fourth layout](../pair.html?case=four). Each wall gets two 45° fittings. Both drops are centered. The solver determines each connector cut from a pair of station calculations one inch apart. That is enough because, with grade and drop fixed, moving the two elbows changes the wye station linearly. The fourth search tries only A upstream with centered drops. The endpoints, fall, sockets, holes, fitting envelopes, neighboring branch and held pipe have to pass again.
+
+![Recovered fourth layout on both sides of the held pipe](reach/pair-four.jpg)
+
+| Dimension | Before and after |
+|---|---|
+| Holes | X 24″ and 26.375″, both Ø2.625″ |
+| Fixed vent X travel per foot up | 0.39″ and 0.42″ |
+| Held wye centers X | 34.56453″ and 48.79393″ |
+| Outer bounds for direct A | 39.684291–39.918168″ |
+| Outer bounds for direct B | 42.057231–42.291719″ |
+
+The recovered connector cuts are 2¼″ and 3⅝″ including insertion. The assembly has 19 cuts. The least exposed length is 0.66623″, modeled body separation 0.37293″ and smallest radial spare 0.02236″. No hole, pin, pitch or fit allowance was changed to recover the assembly.
+
+**How the scope is checked.** The enclosure uses the same outward interval arithmetic as the spacing study. Cover the continuous ¼–½″ per foot grade domain in 64 bands. Drop only bands that cannot possibly satisfy branch fall or pass the bore. Expand each center by the upper bound on possible axial movement inside the bore. Bound each direct wye independently, ignoring vent and other positional restrictions. Compute both fixed wye positions from the link endpoints and the asymmetric catalog stops. Round every bound outward. Only exclude the three arrangements if each wye is outside the entire enclosure for both walls. Overlap is inconclusive.
+
+The fourth result assumes the catalog dimensions and fitting envelope model. Confirm real connector directions, dry access, the actual vent system, both fittings’ reference dimensions, hole locations and structural limits. The example does not prove installation or compliance.

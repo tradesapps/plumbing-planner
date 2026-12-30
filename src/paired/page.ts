@@ -1,3 +1,4 @@
+import { doubleExample } from "./double";
 import { exampleLink } from "./bridge";
 import { sample } from "./survey";
 import { exampleConnector } from "./pin-panel";
@@ -179,6 +180,11 @@ function showTest(t: Trial, index = 0) {
       $("empty").hidden = !!r;
       if (!r) {
         $("empty").innerHTML = emptyChart(t);
+        const alt =
+          $("empty").querySelector<HTMLButtonElement>("[data-pattern]");
+        if (alt)
+          alt.onclick = () =>
+            showTest(solve({ ...t.s, policy: "both", useLink: true }));
         const tryB = document.getElementById("tryB");
         if (tryB)
           tryB.onclick = () => showTest(solve({ ...t.s, policy: "opposite" }));
@@ -473,4 +479,17 @@ if (query === "link" || query === "edge") {
     }),
   );
   camera("detail");
+}
+
+if (query === "four" || query === "scope") {
+  showTest(
+    solve({
+      ...settings,
+      site: { ...examples.fourth.site, vents: { A: 0.39, B: 0.42 } },
+      policy: query === "four" ? "both" : "roomier",
+      pins: [doubleExample()],
+      useLink: true,
+    }),
+  );
+  camera("main");
 }

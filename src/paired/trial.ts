@@ -1,3 +1,4 @@
+import { linkCover } from "./link-cover";
 import { interpretation, compatible, type Reading } from "./survey";
 import { fromHeld } from "./infer";
 import { outletCover } from "./outlet";
@@ -21,6 +22,10 @@ export const examples = {
       A: { x: 23.584538, diameter: 2.67717 },
       B: { x: 29.258091, diameter: 2.701078 },
     },
+  },
+  fourth: {
+    name: "Both branches offset",
+    site: { A: { x: 24, diameter: 2.625 }, B: { x: 26.375, diameter: 2.625 } },
   },
   bridge: {
     name: "Held link · tight allowance",
@@ -127,6 +132,7 @@ export const policies = {
   opposite: "Bends on B",
   combined: "All three",
   roomier: "Balance",
+  both: "Both sides",
 };
 export function solve(s: Settings) {
   if (
@@ -158,6 +164,11 @@ export function solve(s: Settings) {
       throw Error("Invalid cut");
     return { ...pin, a: vec(pin.a), z: vec(pin.z) };
   });
+  if (
+    s.policy === "both" &&
+    !pins.some((p) => p.id === "bridge" && p.size === 3)
+  )
+    throw Error("Keep a 3″ link for this test.");
   const reading = s.reading;
   if (
     reading !== undefined &&
@@ -175,7 +186,11 @@ export function solve(s: Settings) {
   const entries = [...query.fit, ...query.near];
   const proof = coverage(s.site);
   const outlet = outletCover(s.site, proof);
+  const link = linkCover(s.site, pins);
   for (const q of entries) {
+    if (q.secondCut) continue;
+    if (link?.excluded)
+      throw Error("Unexpected straight branch with excluded stations");
     if (reading && (!survey?.band || !compatible(reading, q.A.grade)))
       throw Error("Result outside tape reading");
     if (q.offsetSide === "B") {
@@ -203,7 +218,7 @@ export function solve(s: Settings) {
     )
       throw Error("Witness contradicts the spacing bound");
   }
-  return { s: { ...s, pins }, query, entries, proof, outlet, survey };
+  return { s: { ...s, pins }, query, entries, proof, outlet, survey, link };
 }
 export type Trial = ReturnType<typeof solve>;
 export function select(t: Trial, index = 0) {
@@ -245,6 +260,7 @@ export function serialize(t: Trial, index = 0) {
   const row = select(t, index);
   return {
     survey: t.survey,
+    link: t.link ?? undefined,
     schema: t.s.reading
       ? "reach-site-3"
       : t.s.site.vents
@@ -301,6 +317,8 @@ export function restore(x: ReturnType<typeof serialize>) {
     )
       throw Error("Changed tape interpretation");
   }
+  if (x.link !== undefined && JSON.stringify(x.link) !== JSON.stringify(t.link))
+    throw Error("Changed held-link enclosure");
   if (x.spacing !== undefined && !agrees(t.s.site, x.spacing))
     throw Error("Changed spacing calculation");
   if (x.outlet !== undefined) {
@@ -362,6 +380,7 @@ export function restore(x: ReturnType<typeof serialize>) {
       throw Error("Changed cut");
     if (
       x.selected?.cut !== row.choice.cut ||
+      x.selected.secondCut !== row.choice.secondCut ||
       (x.selected.offsetSide ?? "A") !== row.choice.offsetSide ||
       x.selected.A.x !== row.choice.A.x ||
       x.selected.B.x !== row.choice.B.x ||
@@ -391,6 +410,9 @@ export function pinInTrial(t: Trial, index: number, id: TubeId) {
     ...t.s,
     pins,
     ...(id === "bridge" ? { useLink: !release } : {}),
+    ...(id === "bridge" && release && t.s.policy === "both"
+      ? { policy: "roomier" as const }
+      : {}),
   });
   // Releasing a pin may activate a different tape hypothesis, for which
   // the old slope is no longer the one being tested.
@@ -399,7 +421,12 @@ export function pinInTrial(t: Trial, index: number, id: TubeId) {
     next.survey &&
     t.survey &&
     next.survey.target.z.distanceTo(t.survey.target.z) > 1e-9;
-  if (!differentReading && row?.r.status === "fit" && !next.query.fit.length)
+  if (
+    !(id === "bridge" && release && t.s.policy === "both") &&
+    !differentReading &&
+    row?.r.status === "fit" &&
+    !next.query.fit.length
+  )
     throw Error(
       "Search missed the known route with these pins. Current trial retained. Try a higher probe limit or Use room.",
     );

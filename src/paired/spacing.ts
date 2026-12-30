@@ -175,3 +175,22 @@ export function agrees(site: PairSite, record: Coverage) {
     return false;
   }
 }
+
+// Enclose one direct wye at every permitted in-plane drop position.
+// This ignores vent axes and all other pins, and allows the full physical
+// bore, making an exclusion weaker but never dependent on grade samples.
+export function directReach(w: PairSite["A"], n: Resolution = 64) {
+  const bands = cache.get(n) ?? Array.from({ length: n }, (_, i) => band(i, n));
+  cache.set(n, bands);
+  const x = I.decimal(w.x),
+    bore = I.decimal(w.diameter);
+  let reach: I | null = null;
+  for (const k of bands) {
+    if (!k) continue;
+    const spare = bore.sub(f(19, 8).mul(k.k)).div(f(2)).sub(f(9, 8).mul(k.g));
+    if (spare.hi < 0n) continue;
+    const center = x.extend(spare.hi).add(k.shift).div(k.denom);
+    reach = reach ? reach.hull(center) : center;
+  }
+  return reach;
+}

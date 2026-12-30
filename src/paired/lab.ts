@@ -29,6 +29,8 @@ const status = (tone: string, head: string, desc: string) =>
 function graph(row: Picked) {
   const q = row.choice,
     w = q.window;
+  if (q.secondCut)
+    return `<div class="balanceCard"><h2>Four 45° elbows <small>Centered drops</small></h2><div class="locate"><button data-inspect="A.middle">A · ${inches(q.cut, 5)}</button><button data-inspect="B.middle">B · ${inches(q.secondCut, 5)}</button></div><p>Connector cuts include insertion. Both pairs run at ⅜″/ft. Same link and holes, with A upstream.</p></div>`;
   if (!w) return "<p>The straight branch needs no offset connector.</p>";
   const tick = 1 / 16;
   const start = Math.floor(w.lo * 16) / 16 - tick / 2,
@@ -63,7 +65,11 @@ function field(row: Picked, s: Settings) {
 }
 function answer(row: Picked) {
   const q = row.choice;
-  const mark = q.cut ? "Two 45° bends on " + q.offsetSide : "Straight branches";
+  const mark = q.secondCut
+    ? "Two bends on each wall"
+    : q.cut
+      ? "Two 45° bends on " + q.offsetSide
+      : "Straight branches";
   if (q.status === "reserve")
     return status(
       "warn",
@@ -90,6 +96,18 @@ function answer(row: Picked) {
   );
 }
 function noHit(t: Trial) {
+  if (t.s.policy === "both")
+    return status(
+      "warn",
+      t.query.cutoff ? "Search incomplete" : "No fourth option found",
+      "Centered drops, sampled slopes and A upstream. Other placements remain open.",
+    );
+  if (t.link?.excluded)
+    return status(
+      "warn",
+      "No straight branch can reach",
+      "Three layouts require a straight branch. Test a pair of elbows on each side with the same link.",
+    );
   if (t.survey && !t.survey.band)
     return status(
       "warn",
@@ -177,7 +195,7 @@ function form(t: Trial) {
     }),
   )?.[0];
   return `<div class="intro"><button class="return" data-back>‹ Back to plan</button><div class="eyebrow"><i></i>Search test · synthetic walls</div>
- <h1>What fits here?</h1>
+ <h1>${s.policy === "both" ? "Fourth layout · two pairs" : "What fits here?"}</h1>
  <select aria-label="Challenge" id="preset">${Object.entries(examples)
    .map(
      ([id, v]) =>
@@ -195,7 +213,10 @@ function form(t: Trial) {
  <div class="segments" ${s.reading ? 'hidden style="display:none"' : ""}>${Object.entries(
    policies,
  )
-   .filter(([k]) => k !== "opposite" && k !== "combined" && k !== "roomier")
+   .filter(
+     ([k]) =>
+       k !== "both" && k !== "opposite" && k !== "combined" && k !== "roomier",
+   )
    .map(
      ([k, v]) =>
        `<button data-policy="${k}" aria-pressed="${k === s.policy}">${v}</button>`,
@@ -221,11 +242,11 @@ export function studyPanel(
  ${linkPanel(t)}
  ${otherPlacement(t, index)} ${roomComparison(t, index)}
  ${pinEvidence(t, row?.r)}
- ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && !["combined", "roomier"].includes(t.s.policy) ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
+ ${!row && !t.link && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && !["combined", "roomier"].includes(t.s.policy) ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
  ${
    row && q
      ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
- ${q.offsetSide === "B" ? downstream(row) : ""}
+ ${!q.secondCut && q.offsetSide === "B" ? downstream(row) : ""}
  ${terminalOutput(t, row.r)}
  ${row.r.status === "fit" ? pinShelf(row, t.s) : ""}${motion(row, t.s)}${graph(row)}${field(row, t.s)}
  <div class="now"><dl>
@@ -234,8 +255,8 @@ export function studyPanel(
      : ""
  }
  ${spacingPanel(t)}
- ${!t.s.reading ? '<details><summary>Try a tape reading</summary><p>Apply the example A arm readings to these openings. Keeps pins and uses all three layouts.</p><button data-measure="add" class="primary">Test 3¼″ run and ⅛″ drop</button></details>' : ""}
- <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Try all three solves for pipe positions and connector lengths together in each layout. It chooses one balanced trial per layout and grade pair. It can still miss a cut. Balance socket gaps checks one extra connector length per eligible placement, using the same probe limit. The order stays fixed for comparison. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
+ ${!t.s.reading && t.s.policy !== "both" ? '<details><summary>Try a tape reading</summary><p>Apply the example A arm readings to these openings. Keeps pins and uses all three layouts.</p><button data-measure="add" class="primary">Test 3¼″ run and ⅛″ drop</button></details>' : ""}
+ <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Try all three solves for pipe positions and connector lengths together in each layout. It chooses one balanced trial per layout and grade pair. It can still miss a cut. Balance socket gaps checks one extra connector length per eligible placement, using the same probe limit. The order stays fixed for comparison. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. The fourth layout tests two bends per wall, centered drops, A upstream and a held link. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
  <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
  </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;
   render(row?.r ?? null);
@@ -286,6 +307,7 @@ export function studyPanel(
     if (d.lean === "plumb") set(0, t.s.site.vents?.B ?? null);
     if (d.lean === "measured") set(0.39, 0.42);
     if (d.link) refresh({ useLink: d.link === "on", policy: "roomier" });
+    if (d.pattern) refresh({ policy: d.pattern as Policy, useLink: true });
     if (d.balance)
       update(solve({ ...t.s, policy: d.balance as Policy }), index);
     if (d.policy) refresh({ policy: d.policy as Policy });

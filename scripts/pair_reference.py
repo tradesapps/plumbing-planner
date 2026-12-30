@@ -66,7 +66,8 @@ def construct(site, grades, cut, stations=None, bends="A"):
         vz = 1 / math.sqrt(1 + ratio*ratio*(1 + g*g))
         vx = ratio * vz
         v = point(vx, -g*vx, hand*vz)
-        mid = 3 + cut if side == bends and cut else 0
+        active = cut[side] if isinstance(cut, dict) else cut if side == bends else 0
+        mid = 3 + active if active else 0
         tilt = math.atan(1/32)
         grade_angle = math.asin(g*vx)
         delta = math.acos((math.cos(math.pi/4)-math.sin(tilt)*math.sin(grade_angle)) /
@@ -92,7 +93,7 @@ def construct(site, grades, cut, stations=None, bends="A"):
             q = step(final_stop,v,-leg)
             tube(side+".before", 2, initial_stop,p,1.5)
             tube(side+".middle", 2, step(step(p,v,1.5),w,1.5),step(step(q,v,-1.5),w,-1.5),1.5)
-            assert abs(distance(tubes[side+".middle"]["a"],tubes[side+".middle"]["z"])-cut) < 1e-9
+            assert abs(distance(tubes[side+".middle"]["a"],tubes[side+".middle"]["z"])-active) < 1e-9
             tube(side+".branch",2,q,final_stop,1.5)
         else:
             tube(side+".branch", 2, step(low,v,3.25),final_stop,1.5)
@@ -242,7 +243,8 @@ def exported(path):
         row=json.load(f)
     site=row.get("settings",row)["site"]
     sel=row["selected"]
-    gold=construct(site, {k:sel[k]["grade"] for k in "AB"},sel["cut"],
+    actual = dict(A=sel["cut"], B=sel["secondCut"]) if "secondCut" in sel else sel["cut"]
+    gold=construct(site, {k:sel[k]["grade"] for k in "AB"},actual,
                    {k:sel[k]["x"] for k in "AB"},sel.get("offsetSide","A"))
     for k,lean in site.get("vents",{}).items():
         if lean is None:
