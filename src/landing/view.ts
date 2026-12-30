@@ -7,6 +7,7 @@ import { scene } from "../stack/scene";
 import { point } from "../stack/section";
 import { radius } from "../stack/studs";
 export type PlacedElbows = {
+  held?: boolean;
   check: { starts: V[]; ends: V[]; axes: V[]; centers: V[] };
   s: { turns: number[] };
 };
@@ -218,7 +219,11 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
               starts[i],
               ends[i],
               radius,
-              i > 0 && i < centers.length ? working : pipe,
+              i === 0 && option.held
+                ? gold
+                : i > 0 && i < centers.length
+                  ? working
+                  : pipe,
               true,
             );
             if (i < centers.length)

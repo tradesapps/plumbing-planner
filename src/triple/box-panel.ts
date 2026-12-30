@@ -1,0 +1,181 @@
+import { outletBox, type Delta } from "./outlet-box";
+import type { Challenge } from "./return-batch";
+import type { HeightPlan } from "./height-range";
+import { baseline, trial } from "../landing/join";
+import type { PlacedElbows } from "../landing/view";
+
+const el = (id: string) => document.getElementById(id)!;
+const btn = (id: string) => el(id) as HTMLButtonElement;
+const f = (x: number) => +x.toFixed(5);
+const signed = (x: number) => (x > 0 ? "+" + f(x) : String(f(x)));
+type Draw = (
+  site: ReturnType<typeof baseline>,
+  frame: ReturnType<typeof trial>,
+  placed: PlacedElbows | null,
+) => void;
+export function boxPanel(
+  q: Challenge,
+  p: HeightPlan,
+  body: HTMLElement,
+  display: Draw,
+) {
+  body.innerHTML =
+    "<p><b>Move the receiving end</b><br>Try up to 1/16″ in each direction. Keep the outlet slope and all elbow rolls. Each reading requires its own cuts.</p>" +
+    ["Sideways · X", "Height · Y", "Forward · Z"]
+      .map(
+        (label, i) =>
+          '<label class="reading" for="offset' +
+          i +
+          '">' +
+          label +
+          '<output id="amount' +
+          i +
+          '"></output></label><input id="offset' +
+          i +
+          '" type="range" min="-16" max="16" step="1" value="0">',
+      )
+      .join("") +
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+  const source = el("reference") as HTMLSelectElement;
+  const sliders = [0, 1, 2].map((i) => el("offset" + i) as HTMLInputElement);
+  const set = (d: Delta) =>
+    sliders.forEach((s, i) => (s.value = String(d[i] * 256)));
+  let fixed: number | undefined;
+  let range = outletBox(q, p, false);
+  function show() {
+    const d = sliders.map((s) => Number(s.value) / 256) as Delta;
+    d.forEach((v, i) => (el("amount" + i).textContent = signed(v) + "″"));
+    const ref = source.value === "family" ? "family" : "print";
+    const plan = range.reading(d, ref);
+    const t = q.s.end;
+    const end = { ...t, x: t.x + d[0], y: t.y + d[1], z: t.z + d[2] };
+    const site = { ...baseline(end), deck: { x: 36, diameter: 2.625 } };
+    const placed = plan ? { ...plan, held: fixed !== undefined } : null;
+    display(site, trial(site, 36), placed);
+    const blocked = range.failure[0];
+    const title = blocked
+      ? plan
+        ? "This reading fits"
+        : "Reading unresolved"
+      : "Full range covered";
+    el("result").dataset.state = !blocked ? "witness" : "budget";
+    el("result").innerHTML =
+      "<strong>" +
+      title +
+      "</strong>" +
+      (blocked
+        ? "The current rolls leave some readings open. Other arrangements may work."
+        : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
+    el("readout").textContent = q.id + " · " + title;
+    el("target").innerHTML =
+      "<b>" +
+      p.s.turns.join("° · ") +
+      "°</b>Outlet (" +
+      [end.x, end.y, end.z].map(f).join(", ") +
+      ") · " +
+      t.grade +
+      "″/ft";
+    btn("holdTop").disabled = !plan && fixed === undefined;
+    btn("holdTop").textContent =
+      fixed === undefined ? "Pin drop" : "Release drop";
+    btn("holdTop").setAttribute("aria-pressed", String(fixed !== undefined));
+    btn("holdTop").onclick = () => {
+      fixed = fixed === undefined ? plan?.build.cuts[0] : undefined;
+      range = outletBox(q, p, fixed !== undefined, fixed);
+      show();
+    };
+    const pin =
+      fixed === undefined
+        ? "Drop can be recut. "
+        : "Both ends of the " + f(fixed) + "″ drop stay fixed. ";
+    el("boxStatus").textContent =
+      pin +
+      (blocked
+        ? range.failure.length +
+          " of 16 corner checks unresolved. First check stopped at " +
+          blocked.reason +
+          " (" +
+          (blocked.source === "print" ? "catalog" : "Revit") +
+          ")."
+        : range.link
+          ? "Adjust inner cut " +
+            (range.link + 1) +
+            " for sideways movement and recut the ends."
+          : "Use coordinated cuts. The rolls stay fixed.");
+    btn("showFailed").hidden = !blocked;
+    btn("showFailed").onclick = () => {
+      if (blocked) {
+        set(blocked.d);
+        source.value = blocked.source;
+        show();
+      }
+    };
+    el("boxCuts").innerHTML = plan
+      ? '<div class="row"><b>Pipe</b><b>Cut length</b></div>' +
+        plan.build.cuts
+          .map(
+            (v, i) =>
+              '<div class="row"><span>' +
+              (i === 0
+                ? fixed === undefined
+                  ? "Drop"
+                  : "Pinned drop"
+                : i === plan.build.cuts.length - 1
+                  ? "Outlet"
+                  : "Inner cut " + (i + 1)) +
+              "</span><b>" +
+              f(v) +
+              "″</b></div>",
+          )
+          .join("") +
+        "<p>Least visible " +
+        f(plan.exposed) +
+        "″ · Frame reserve " +
+        f(plan.check.bay) +
+        "″. Confirm the measured parts and access.</p>"
+      : "<p>No verified placement at this reading. Try releasing the drop or changing the offsets.</p>";
+    const save = btn("saveBox");
+    save.disabled = !plan;
+    save.onclick = () => {
+      if (!plan) return;
+      const a = document.createElement("a");
+      a.download = "outlet-" + q.id + "-" + ref + ".json";
+      a.href = URL.createObjectURL(
+        new Blob(
+          [
+            JSON.stringify(
+              {
+                ...q,
+                s: plan.s,
+                build: plan.build,
+                minimumExposed: 0.25,
+                offsets: d,
+                pinned:
+                  fixed === undefined
+                    ? null
+                    : {
+                        start: plan.check.starts[0].toArray(),
+                        end: plan.check.ends[0].toArray(),
+                      },
+                scope:
+                  "Synthetic measured outlet only. Recut for other readings.",
+              },
+              null,
+              2,
+            ),
+          ],
+          { type: "application/json" },
+        ),
+      );
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+  }
+  source.onchange = show;
+  sliders.forEach((s) => (s.oninput = show));
+  btn("origin").onclick = () => {
+    set([0, 0, 0]);
+    show();
+  };
+  show();
+}

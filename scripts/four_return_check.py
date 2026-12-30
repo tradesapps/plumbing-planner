@@ -13,7 +13,7 @@ def check(row):
     assert len(row["s"]["turns"])==4
     return replay_chain(row,q,"family",A)
 
-def replay_chain(row,q,source,stops):
+def replay_chain(row,q,source,stops,planes=None):
     s=row["s"]
     turns=s["turns"]
     assert s==q["s"]|{"turns":turns,"source":source}
@@ -55,6 +55,15 @@ def replay_chain(row,q,source,stops):
     if q["gate"]:assert q["gate"]["left"]<=centers[1][0]<=q["gate"]["right"]
     def high(piece,direction):
         return max(dot(point,direction)+radius*sqrt(max(0,1-dot(direction,u)**2)) for point,u,radius in piece)
+    if planes is not None:
+        expected={(i,j) for i,j in combinations(range(len(bodies)),2) if j>i+1}
+        for plane in planes:
+            i,j=plane["i"],plane["j"]
+            expected.remove((i,j))
+            v=unit(plane["n"])
+            gap=-high(bodies[i],v)-high(bodies[j],tuple(-k for k in v))
+            assert gap>1e-8,(q["id"],i,j,gap)
+        assert not expected
     directions=axes+[unit(add(x,y)) for x,y in combinations(axes,2)]
     clearance=min(max(-high(bodies[i],v)-high(bodies[j],tuple(-k for k in v)) for v in directions)
                   for i,j in combinations(range(len(bodies)),2) if j>i+1)

@@ -27,6 +27,7 @@ export function measure(
   plan: HeightPlan,
   rise: number,
   source: "print" | "family",
+  heldDrop?: number,
 ) {
   if (
     !Number.isFinite(rise) ||
@@ -51,6 +52,11 @@ export function measure(
   const cuts = plan.build.cuts.map(
     (v, i) => v + adjustment[i] + adjustment[i + 1],
   );
+  if (heldDrop !== undefined) {
+    if (!Number.isFinite(heldDrop) || Math.abs(cuts[0] - heldDrop) > 1e-10)
+      throw Error("Correction moved the held drop");
+    cuts[0] = heldDrop;
+  }
   const build = { rolls: [...plan.build.rolls], cuts };
   const check = replayChain(-y, build, parts, {
     left: 28.75,

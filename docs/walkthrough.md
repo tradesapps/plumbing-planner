@@ -8,6 +8,14 @@ a clear layout before leaving if you want to reopen your pins later.
    endpoints stay fixed. The second method splits the roll range and recovers
    the connection. Try the other four examples. All five come from a set of
    72 synthetic positive controls.
+
+   Two further challenges are available in this chapter. For **B26**, choose
+   **At least ¼″**, **Charlotte Revit tables** and **Try a fourth elbow**.
+   The same second-center window admits a different route. For **A03**,
+   choose the same gap and tables, then **Test ±1/16″ outlet height** and
+   **Test all three axes**. Pin the drop, change all three offsets and switch
+   to the catalog. Both ends of the gold pipe stay fixed. [Scope and
+   limits](triple.md#surveying-the-outlet-in-three-dimensions).
 2. **Check the limit**. A different elbow order in the same bay reaches
    4,096 intervals. Choose **Same point · body check** to enforce the trial
    elbow shoulders and exclude that order. Lower the receiver by 0.326″ to

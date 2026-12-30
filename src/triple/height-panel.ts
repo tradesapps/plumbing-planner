@@ -1,3 +1,4 @@
+import { boxPanel } from "./box-panel";
 import { heightRange, measure } from "./height-range";
 import type { Challenge } from "./return-batch";
 import { baseline, trial } from "../landing/join";
@@ -39,6 +40,17 @@ export function heightPanel(
     ])
       e(id).hidden = true;
     const body = document.createElement("div");
+    if (p) {
+      const all = document.createElement("button");
+      all.id = "checkBox";
+      all.textContent = "Test all three axes";
+      all.onclick = () => {
+        all.remove();
+        toggle.textContent = "Return to original case";
+        boxPanel(q, p, body, display);
+      };
+      box.append(all);
+    }
     box.append(body);
     body.innerHTML =
       '<label for="rise">Outlet height</label><select id="rise"><option value="0.0625">1/16″ higher</option><option value="0">As reported</option><option value="-0.0625">1/16″ lower</option></select><div id="riseReport" aria-live="polite"></div>';

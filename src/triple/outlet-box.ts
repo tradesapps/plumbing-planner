@@ -1,0 +1,145 @@
+import { Vector3 as V } from "three";
+import type { Challenge } from "./return-batch";
+import { measure, type HeightPlan, uncertainty } from "./height-range";
+import { planes, clearance } from "./box-planes";
+import { solveCorner } from "./box-solve";
+
+export type Reference = "print" | "family";
+export type Delta = [number, number, number];
+const ends = [-uncertainty, uncertainty];
+export const corners: Delta[] = ends.flatMap((x) =>
+  ends.flatMap((y) => ends.map((z) => [x, y, z] as Delta)),
+);
+export const sources: Reference[] = ["family", "print"];
+type Base = ReturnType<typeof measure>;
+function validate(d: Delta) {
+  if (
+    d.length !== 3 ||
+    !d.every((v) => Number.isFinite(v) && Math.abs(v) <= uncertainty)
+  )
+    throw Error("Outside outlet box");
+}
+function replay(
+  q: Challenge,
+  nominal: Base,
+  d: Delta,
+  change: number[],
+  source: Reference,
+  hold: number | undefined,
+) {
+  const [dx, dy, dz] = d,
+    t = q.s.end;
+  const end = { ...t, x: t.x + dx, y: t.y + dy, z: t.z + dz };
+  const cuts = nominal.build.cuts.map((c, i) => c + change[i]);
+  const plan = {
+    s: { ...nominal.s, end },
+    build: { rolls: nominal.build.rolls, cuts },
+  };
+  return measure({ ...q, s: { ...q.s, end } }, plan, 0, source, hold);
+}
+function single(axes: V[], [x, y, z]: Delta, link: number) {
+  const u = axes[link],
+    w = axes.at(-1)!;
+  if (Math.abs(u.x) < 1e-9) return null;
+  const side = x / u.x,
+    forward = (z - side * u.z) / w.z;
+  const move = axes.map(() => 0);
+  move[link] = side;
+  move[axes.length - 1] = forward;
+  move[0] = side * u.y + forward * w.y - y;
+  return move;
+}
+
+export function outletBox(
+  q: Challenge,
+  p: HeightPlan,
+  pinned: boolean,
+  heldLength?: number,
+) {
+  const nominal = measure(q, p, 0, "family");
+  const inputs = sources.map((source) => {
+    const base = measure(q, p, 0, source);
+    return { source, base, ...planes(q, base) };
+  });
+  const axes = nominal.check.axes;
+  const link = pinned
+    ? undefined
+    : axes
+        .map((_, i) => i)
+        .slice(1, -1)
+        .find((i) =>
+          corners.every((d) => {
+            const m = single(axes, d, i);
+            return (
+              m && inputs.every((k) => clearance(k.limits, m).margin >= 1e-7)
+            );
+          }),
+        );
+  const fixed = heldLength ?? nominal.build.cuts[0];
+  if (!Number.isFinite(fixed) || fixed < 1.5) throw Error("Check held drop");
+  const hold = pinned ? fixed : undefined;
+  const responses = inputs.map(({ source, base, limits, normals }) => {
+    const pin = pinned ? fixed - base.build.cuts[0] : null;
+    const tests = corners.map((d) => {
+      const candidate = link
+        ? { change: single(axes, d, link)! }
+        : solveCorner(axes, limits, new V(...d), pin);
+      if (!candidate.change) return { d, failed: candidate.failed };
+      const change = candidate.change;
+      const { margin, name } = clearance(limits, change);
+      const e = replay(q, nominal, d, change, source, hold);
+      if (
+        !e.ok ||
+        margin <= 1e-8 ||
+        (pinned && Math.abs(e.build.cuts[0] - fixed) > 1e-10)
+      )
+        return { d, failed: "replay " + name };
+      return { d, change, margin };
+    });
+    return { source, tests, normals };
+  });
+  const failure = responses.flatMap((r) =>
+    r.tests
+      .filter((t) => !t.change)
+      .map((t) => ({ source: r.source, d: t.d, reason: t.failed })),
+  );
+  const status = failure.length
+    ? "open"
+    : pinned
+      ? "pinned"
+      : link
+        ? "single"
+        : "split";
+  const margin = Math.min(
+    ...responses.flatMap((r) => r.tests.map((t) => t.margin ?? -Infinity)),
+  );
+  function at(d: Delta, source: Reference) {
+    validate(d);
+    if (failure.length) throw Error("Outlet range unresolved");
+    const row = responses.find((t) => t.source === source)!;
+    const move = axes.map(() => 0);
+    for (const t of row.tests) {
+      const weight = t.d.reduce((v, x, i) => (v * (1 + d[i] / x)) / 2, 1);
+      move.forEach((_, i) => (move[i] += weight * t.change![i]));
+    }
+    const e = replay(q, nominal, d, move, source, hold);
+    if (!e.ok || (pinned && Math.abs(e.build.cuts[0] - fixed) > 1e-10))
+      throw Error("Check interpolated cut list");
+    return e;
+  }
+  function reading(d: Delta, source: Reference) {
+    validate(d);
+    if (!failure.length) return at(d, source);
+    const k = inputs.find((row) => row.source === source)!;
+    const v = solveCorner(
+      axes,
+      k.limits,
+      new V(...d),
+      pinned ? fixed - k.base.build.cuts[0] : null,
+    );
+    if (!v.change) return null;
+    const result = replay(q, nominal, d, v.change, source, hold);
+    return result.ok ? result : null;
+  }
+  return { status, link, failure, margin, fixed, responses, at, reading };
+}

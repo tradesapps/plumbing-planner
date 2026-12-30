@@ -361,3 +361,63 @@ Independent reconstruction at five heights under each reference checks
 ```sh
 node_modules/.bin/vite-node scripts/height-range.ts | python3 -B scripts/height_range_check.py
 ```
+
+## Surveying the outlet in three dimensions
+
+In the walkthrough choose A03, **At least ¼″**, **Charlotte Revit tables**,
+**Test ±1/16″ outlet height**, then **Test all three axes**. Press **Pin
+drop** at the reported position. Change X, Y and Z independently. Switching
+between tables and print holds the same drop from the top stop to its
+lower end. Gold marks this pipe. The remaining cuts adjust before
+assembly. Download the selected reading. Releasing the pin permits a
+different drop. Changing cases or exiting the trial resets the selection.
+
+Try A05 with that same initial pin. **Show unverified corner** takes you
+to a specific measurement and reference where the cut calculation stopped.
+Release the drop for a solution. Try B25 to see a layout that needs
+coordinated adjustments across more than one inner link.
+
+The test starts with each of the 71 successful height layouts. Keep
+the upper stop fixed, keep the pipe plumb and keep the same elbow order,
+rolls, outlet bearing and grade. X, Y and Z may each differ by at most
+1/16″. Keep the ¼″ visible gap and any second-center window. Check the
+two sets of takeoffs separately. This is a family of cut lists for a
+measured end, not a single pre-cut assembly that flexes into place.
+
+| Test on the same 71 layouts | Full box covered | Remaining open |
+| --- | ---: | ---: |
+| Adjust one inner link plus the two ends | 54 | 17 |
+| Allow coordinated cuts on all links | 60 | 11 |
+| Hold both ends of the reported Revit drop | 19 | 52 |
+
+The last row is an independent comparison. A pin applied at another
+reading or with another set of cuts can produce a different answer.
+B05 is outside this table because it failed the preceding height trial.
+
+### Why a whole box can be checked
+
+With fixed directions the outlet displacement equals the sum of pipe
+length changes times their unit axes. Solve the three independent axes
+with largest absolute determinant. The residual problem has zero, one
+or two free lengths. A held pipe has a prescribed change, including
+when converting a plan to the other reference. The algorithm checks
+seating, requested gaps, framing, placement windows and separating planes
+between non-neighbor parts. A failed search for a plane remains open.
+
+For each pair use one normal throughout the box for a given reference.
+The plane can translate. Every pair of endpoint disks or corner balls
+must maintain a positive projected gap. Their support offsets are
+constant because radii and axes stay fixed. All remaining inequalities
+are affine in the cuts. Trilinear interpolation forms a convex combination
+of the eight corner cut lists, so these same inequalities hold throughout
+the box. Independent reconstruction checks all eight corners and three
+interior points under both references, with 1,738 complete replays
+and 26,928 pair checks along the common normals.
+
+```sh
+node_modules/.bin/vite-node scripts/outlet-box.ts | python3 -B scripts/outlet_box_check.py
+```
+
+No conclusion about different rolls, unmodeled molded shapes, fitting
+access, measured outlet direction, authorization to drill or code
+compliance follows from this synthetic calculation.

@@ -204,3 +204,43 @@
 #gapLimit[hidden] {
   display: none;
 }
+
+#heightStudy #checkBox,
+#heightStudy #saveBox {
+  margin: 8px 0;
+  background: #006753;
+  color: white;
+}
+#heightStudy #saveBox:disabled {
+  opacity: 0.45;
+}
+#heightStudy #showFailed[hidden] {
+  display: none;
+}
+#heightStudy .boxActions {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+#heightStudy .reading {
+  display: flex;
+  justify-content: space-between;
+}
+#heightStudy output {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#heightStudy input[type="range"] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  accent-color: #006753;
+  min-height: 28px;
+}
+#heightStudy #holdTop[aria-pressed="true"] {
+  background: #ffe5b2;
+  color: #533607;
+}
+#boxCuts {
+  margin-top: 10px;
+}
