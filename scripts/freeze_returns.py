@@ -88,7 +88,7 @@ def construct(rng):
     answer=dict(rolls=rolls,cuts=cuts)
     return scene,answer,clear,overshoot,second[0]
 
-def batch(seed,name):
+def batch(seed,name,width_scale=1):
     rng=Random(seed)
     cases=[];answers={}
     for mode in ("free","close","return"):
@@ -101,7 +101,7 @@ def batch(seed,name):
                 if mode=="close" and abs(s["end"]["x"]-36)>.5:continue
                 gate=None
                 if mode!="free":
-                    width=[1/8,1/32,1/64][i%3]
+                    width=[1/8,1/32,1/64][i%3]*width_scale
                     left=x-width*rng.uniform(.1,.9)
                     gate=dict(left=left,right=left+width)
                 break
@@ -120,8 +120,16 @@ if __name__=="__main__":
     from triple_replay import report
     target=Path(sys.argv[1])
     target.mkdir(exist_ok=True,parents=True)
-    for name,seed in [("A",233013),("B",233917)]:
-        cases,answers=batch(seed,name)
+    # C and D have identical planted routes. D is a paired stress test
+    # on the 24 close and returning targets, counted separately from C.
+    batches=[("A",233013,1),("B",233917,1)]
+    if sys.argv[2:]==["--holdout"]:
+        batches=[("C",2331635,1),("D",2331635,1/64)]
+    for name,seed,scale in batches:
+        cases,answers=batch(seed,name,scale)
+        if name=="D":
+            cases=[q for q in cases if q["gate"]]
+            answers={q["id"]:answers[q["id"]] for q in cases}
         for row in cases:
             if row["group"]=="shallow":continue
             out=report(dict(s=row["s"],build=answers[row["id"]]["build"]))

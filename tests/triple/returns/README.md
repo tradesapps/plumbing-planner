@@ -63,3 +63,28 @@ node_modules/.bin/vite-node scripts/return-batch.ts B | python3 -B scripts/score
 node_modules/.bin/vite-node scripts/recover-return.ts B | python3 -B scripts/score_returns.py B
 node_modules/.bin/vite-node scripts/other-returns.ts | python3 -B scripts/other_returns_check.py
 ```
+
+## Fresh holdout and paired stress test
+
+Frozen at 16:35 UTC after the guided search and before scoring. C uses a
+fresh seed (2331635) and the same independent construction as A and B.
+The commitment is 36 planted positives and 8 shallow controls. D repeats
+the 24 laterally constrained C positives with the **same** solutions,
+terminals and orders, shrinking only the permitted second-center X interval
+by a factor of 64 around the planted value. The narrower widths are 1/512,
+1/2048 and 1/4096 inch. This intentionally extreme placement constraint
+tests numerical discovery. It does not model realistic measuring precision.
+D adds no independent terminals to the positive count.
+
+Use the committed 1°, ¼° and guided limits. Never pass the answer files to
+discovery. Keep incomplete searches open and record all misses, even if
+another order or more work later recovers an example.
+
+```sh
+python3 -B scripts/freeze_returns.py /tmp/fresh-returns --holdout
+(cd tests/triple/returns && sha256sum -c HOLDOUT.sha256)
+for batch in C D; do
+  node_modules/.bin/vite-node scripts/return-batch.ts "$batch" | python3 -B scripts/score_returns.py "$batch"
+  node_modules/.bin/vite-node scripts/recover-return.ts "$batch" | python3 -B scripts/score_returns.py "$batch"
+done
+```
