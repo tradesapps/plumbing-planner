@@ -1,0 +1,41 @@
+{
+  "count": 48,
+  "groups": {
+    "edge": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 0,
+      "hard": 0,
+      "open": 16
+    },
+    "sliver": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 0,
+      "hard": 0,
+      "open": 16
+    },
+    "grade": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 0,
+      "hard": 0,
+      "open": 16
+    }
+  },
+  "maxReferenceError": 1.8115356374411762e-14,
+  "audit": {
+    "audited": 0,
+    "maxEndpointError": 0
+  },
+  "seconds": 4.213457965000001
+}

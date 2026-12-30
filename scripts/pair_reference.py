@@ -143,10 +143,45 @@ def designs():
                        reference=dict(grades=grades,cut=cut,expected=label,**gold))
 
 
+def transition():
+    """Fresh positives: make the two wyes almost touch without using the app.
+
+    Choose a known connector cut, target an exposed link gap, and solve
+    for the B bore center from the two scalar main intersections.
+    """
+    rng = Random(2321230)
+    for i in range(48):
+        group=["edge","sliver","grade"][i//16]
+        ga, gb = .5,.375
+        cut=rng.uniform(2.72,3.16)
+        gap=rng.uniform(.002,.055)
+        if group=="sliver":
+            cut=rng.uniform(3.189,3.191)
+            gap=rng.uniform(.0001,.0009)
+        if group=="grade":
+            ga,gb=rng.uniform(.49,.5),rng.uniform(.354,.367)
+            cut=rng.uniform(3.181,3.191)
+            gap=rng.uniform(.0002,.0025)
+        grades={"A":ga,"B":gb}
+        a=round(rng.uniform(24.7,25.5),6)
+        site={"A":{"x":a,"diameter":2.625},"B":{"x":30,"diameter":2.625}}
+        # At fixed grade the derivative of B wye X w.r.t. the station
+        # is 1/(1+g/48). Main length per inch of X is sqrt(2305)/48.
+        bridge=construct(site,grades,cut)["tubes"]["bridge"]
+        excess=distance(bridge["a"],bridge["z"])-3-gap
+        site["B"]["x"]=round(30-excess*(48+gb/12)/math.sqrt(2305),6)
+        gold=construct(site,grades,cut)
+        bridge=gold["tubes"]["bridge"]
+        assert abs(distance(bridge["a"],bridge["z"])-3-gap)<1e-6
+        assert all(c["allowance"]>0 for c in gold["checks"])
+        yield dict(id=f"{group}-{i:02d}",group=group,site=site,
+                   reference=dict(grades=grades,cut=cut,expected="fit",**gold))
+
+
 def audit(path):
     with open(path,encoding="utf8") as f:
         results=json.load(f)
-    samples=list(designs())
+    samples=list(transition() if results[0]["id"]=="edge-00" else designs())
     assert len(results)==len(samples)
     error=0
     replayed=0
@@ -173,4 +208,4 @@ if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--audit":
         audit(sys.argv[2])
     else:
-        print(json.dumps(list(designs()),allow_nan=False))
+        print(json.dumps(list(transition() if "--transition" in sys.argv else designs()),allow_nan=False))

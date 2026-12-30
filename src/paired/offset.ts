@@ -12,7 +12,7 @@ export function offsetPose(p: Pose, cut: number, grade = offsetGrade): Pose {
   if (!(
     Number.isFinite(cut) &&
     cut >= 1.5 &&
-    cut <= 3 &&
+    cut <= 3.5 &&
     Number.isFinite(grade) &&
     grade >= 0.25 &&
     grade <= 0.5
