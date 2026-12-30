@@ -1,3 +1,4 @@
+import { anchoredFour } from "../src/triple/anchored-four";
 import { reorient } from "../src/triple/reorient";
 import { dropChoice } from "../src/triple/drop-choice";
 import { heightRange } from "../src/triple/height-range";
@@ -15,7 +16,8 @@ for (const q of [...a, ...b] as Challenge[]) {
   if (q.group === "shallow") continue;
   const p = heightRange(q).p;
   if (!p) continue;
-  const retry = process.argv.includes("--reorient");
+  const fourth = process.argv.includes("--anchor");
+  const retry = fourth || process.argv.includes("--reorient");
   for (const pinned of retry ? [true] : [false, true]) {
     let box = outletBox(q, p, pinned);
     let rolls = p.build.rolls;
@@ -42,6 +44,17 @@ for (const q of [...a, ...b] as Challenge[]) {
         }
       }
     }
+    const before = method;
+    if (fourth && method !== "held" && method !== "original") {
+      const anchored = anchoredFour(q, original);
+      const option =
+        anchored.box || method !== "open" ? anchored : anchoredFour(q);
+      if (option.box) {
+        box = option.box;
+        rolls = option.p.build.rolls;
+        method = anchored.box ? "anchored" : "new anchor";
+      }
+    }
     const refs = box.responses.map(({ source, normals }) => {
       const plans = box.failure.length
         ? []
@@ -60,7 +73,7 @@ for (const q of [...a, ...b] as Challenge[]) {
         fixed: box.fixed,
         refs,
         rolls,
-        ...(retry ? { original, method } : {}),
+        ...(retry ? { original, method, before } : {}),
       }),
     );
   }

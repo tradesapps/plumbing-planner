@@ -1,3 +1,4 @@
+import { anchoredFour } from "./anchored-four";
 import { windowBound } from "./window-bound";
 import { reorient } from "./reorient";
 import { dropChoice } from "./drop-choice";
@@ -40,7 +41,7 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const window = windowBound(q);
   if (window) {
     const { deck, profile, width } = window;
@@ -87,24 +88,33 @@ export function boxPanel(
     btn("planDrop").textContent = "Find one drop cut for all readings";
     summary.replaceChildren();
   }
-  btn("retryRoll").onclick = () => {
+  btn("retryRoll").onclick = () => findOrder(false);
+  btn("lockMiddle").onclick = () => findOrder(true);
+  function findOrder(four: boolean) {
     if (p !== original) {
       resetOrder(original);
       range = outletBox(q, p, fixed !== undefined, fixed);
       show();
       return;
     }
-    const result = reorient(q, fixed);
+    const result = four ? anchoredFour(q, fixed) : reorient(q, fixed);
     const { p: next, box } = result;
     const mode =
       fixed === undefined ? "Choose a new cut" : "Keep both ends pinned";
     summary.textContent =
-      mode +
-      " · 27 three-elbow orders, first roll every ¼°, both hands where defined. " +
-      result.checked +
-      " of " +
-      result.screened +
-      " shortlisted placements checked in full (up to 32). ";
+      "tried" in result
+        ? mode +
+          " · Four turns. Checked " +
+          result.tried +
+          " sampled directions and tested " +
+          result.checked +
+          " candidates in full. Second center on the same sideways mark for every reading. "
+        : mode +
+          " · 27 three-elbow orders, first roll every ¼°, both hands where defined. " +
+          result.checked +
+          " of " +
+          result.screened +
+          " shortlisted placements checked in full (up to 32). ";
     if (!box || !next) {
       summary.append(
         "No verified alternative in this search. Angles between marks and other fittings are open.",
@@ -130,8 +140,9 @@ export function boxPanel(
       show();
     };
     summary.append(apply);
-  };
+  }
   function show() {
+    btn("lockMiddle").hidden = !q.gate || p !== original;
     btn("retryRoll").textContent =
       p === original
         ? "Try other elbow arrangements"
@@ -252,7 +263,11 @@ export function boxPanel(
         f(plan.exposed) +
         "″ · Frame reserve " +
         f(plan.check.bay) +
-        "″. Confirm the measured parts and access.</p>"
+        "″." +
+        (q.gate
+          ? " Second center X " + f(plan.check.centers[1].x) + "″."
+          : "") +
+        " Confirm the measured parts and access.</p>"
       : "<p>No verified placement at this reading. Try releasing the drop or changing the offsets.</p>";
     const save = btn("saveBox");
     save.disabled = !plan;

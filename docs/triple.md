@@ -554,3 +554,45 @@ node_modules/.bin/vite-node scripts/window-bound.ts | python3 -B scripts/window_
 The independent rational test bounds the possible coefficients of the
 linear function using the opposite extremes of the measurement box.
 It checks consistency with each successful three-elbow replay.
+
+### Use the extra elbow to hold the mark
+
+Try A14 at the nominal table reading. Pin the drop, then choose **Try
+four elbows with center on mark**. Preview the 60° / 22½° / 60° / 22½°
+option. The original 5.82873″ drop stays fixed and the second center
+stays at X = 37.78623″ throughout the range. Within each reference the
+first inner cut stays constant too. The grade and receiver direction
+are unchanged. Use the three sliders to inspect the remaining cuts.
+
+With four elbows, choose the first inner spacing and use it to fix the
+sideways position of the second center. Choose the penultimate direction
+on a cone about the outlet, then intersect two cones for the remaining
+direction. Eliminate the last run by grade. The other two intervals can
+absorb the sideways and height changes. Clip the allowed drop length
+against the corner readings, then replay the remaining three cuts with
+the first two fixed. As before, test the common separating planes for
+each reference and blend the corner solutions inside the box.
+
+The constructive search samples six first-link spacings, the forward
+first leg and a one-degree final cone grid in the lower half. It fully
+checks up to 32 candidate sets. These are search choices. Failing to
+find a set leaves that drop open.
+
+| 71 targets with height solutions | Original plumb cut held | Different cut allowed |
+| --- | ---: | ---: |
+| Original arrangement or reoriented triples | 36 | 40 |
+| Also try the four-elbow center constraint | 69 | 71 |
+
+Of the 31 previously open, 30 keep the nominal drop and A17 uses a
+different drop. Of the four previously requiring a different cut, A35,
+B22 and B29 regain their original drops. B26 retains the prior four-bend
+solution on a different drop. This is still a synthetic comparison on
+the 71 height successes. B05 is separate. Even small manufacturing
+differences, glue access and field measurements remain untested.
+
+```sh
+node_modules/.bin/vite-node scripts/outlet-box.ts --anchor | python3 -B scripts/outlet_box_check.py /tmp/drop-baseline.ndjson /tmp/alternatives.ndjson
+```
+
+The script compares earlier outcomes, rebuilds corners and intermediate
+readings, and checks the marked center and first link independently.

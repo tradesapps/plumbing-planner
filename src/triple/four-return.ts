@@ -6,7 +6,7 @@ import { relativeRolls, replayChain } from "./street";
 
 const bends: Bend[] = [60, 45, 22.5];
 const cos = (theta: number) => Math.cos(theta * radians);
-function between(u: V, h: V, b: Bend, c: Bend) {
+export function between(u: V, h: V, b: Bend, c: Bend) {
   const k = u.dot(h);
   if (Math.abs(k) >= 1 - 1e-12) return [];
   const a = (cos(b) - cos(c) * k) / (1 - k * k);

@@ -6,7 +6,9 @@ from four_return_check import A as family, replay_chain
 from freeze_returns import A as printed
 
 cases={q["id"]:q for name in "AB" for q in json.load(open("tests/triple/returns/"+name+"-inputs.json")) if q["group"]!="shallow" and q["id"]!="B05"}
-retry=len(sys.argv)==2
+retry=len(sys.argv)>=2
+prior={r["id"]:r for r in map(json.loads,open(sys.argv[2]))} if len(sys.argv)==3 else {}
+changes=Counter()
 baseline={r["id"]:r for r in map(json.loads,open(sys.argv[1]))} if retry else {}
 expected=set(product(cases,(True,) if retry else (True,False)))
 corners=list(product((-1/16,1/16),repeat=3))
@@ -32,9 +34,12 @@ for line in sys.stdin:
         how=row["method"]
         assert old["reported"]==row["original"]
         assert (how=="original")==(old["held"]=="pinned")
-        if how in {"held","original"}:assert row["fixed"]==row["original"]
+        if prior:
+            assert row["before"]==prior[q["id"]]["method"]
+            changes[row["before"],how]+=1
+        if how in {"held","original","anchored"}:assert row["fixed"]==row["original"]
         elif how=="previous cut":assert row["fixed"]==old["selected"]
-        else:assert how in {"open","new cut"} and "selected" not in old
+        else:assert how in {"open","new cut","new anchor"} and "selected" not in old
         assert (how=="open")==(status=="open")
         counts[how]+=1
     else:counts[status]+=1
@@ -59,8 +64,12 @@ for line in sys.stdin:
             assert plan["s"]["turns"]==order and plan["build"]["rolls"]==row["rolls"]
             if pin:assert plan["build"]["cuts"][0]==row['fixed']
             if d not in corners:assert math.dist(blend(d,cuts),cuts[d])<1e-10
-            replay_chain(plan,target,src,stops,r["normals"])
+            mid,_,_=replay_chain(plan,target,src,stops,r["normals"])
+            if retry and how in {"anchored","new anchor"}:
+                assert len(order)==4 and abs(mid-sum(q["gate"].values())/2)<1e-9
+                assert cuts[d][1]==cuts[corners[0]][1]
             checked+=1
             separators+=len(r["normals"])
 assert not expected
+if changes:print(changes)
 print(counts,checked,"replays",separators,"common-normal separation checks")

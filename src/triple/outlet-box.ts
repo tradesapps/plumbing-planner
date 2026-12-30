@@ -2,7 +2,7 @@ import { Vector3 as V } from "three";
 import type { Challenge } from "./return-batch";
 import { measure, type HeightPlan, uncertainty } from "./height-range";
 import { planes, clearance } from "./box-planes";
-import { solveCorner } from "./box-solve";
+import { parameterize, solveCorner } from "./box-solve";
 
 export type Reference = "print" | "family";
 export type Delta = [number, number, number];
@@ -55,6 +55,7 @@ export function outletBox(
   p: HeightPlan,
   pinned: boolean,
   heldLength?: number,
+  fixedFirstLink = false,
 ) {
   const nominal = measure(q, p, 0, "family");
   const inputs = sources.map((source) => {
@@ -62,6 +63,15 @@ export function outletBox(
     return { source, base, ...planes(q, base) };
   });
   const axes = nominal.check.axes;
+  if (fixedFirstLink && (!pinned || axes.length !== 5))
+    throw Error("Lock the drop on a four-elbow return");
+  function anchored(d: Delta, pin: number) {
+    const offset = new V(...d).addScaledVector(axes[0], -pin);
+    const basis = parameterize(axes.slice(1), offset, 0);
+    return basis
+      ? { change: [pin, ...basis.origin] }
+      : { failed: "dependent final axes" };
+  }
   const link = pinned
     ? undefined
     : axes
@@ -83,7 +93,9 @@ export function outletBox(
     const tests = corners.map((d) => {
       const candidate = link
         ? { change: single(axes, d, link)! }
-        : solveCorner(axes, limits, new V(...d), pin);
+        : fixedFirstLink
+          ? anchored(d, pin!)
+          : solveCorner(axes, limits, new V(...d), pin);
       if (!candidate.change) return { d, failed: candidate.failed };
       const change = candidate.change;
       const { margin, name } = clearance(limits, change);
@@ -131,12 +143,14 @@ export function outletBox(
     validate(d);
     if (!failure.length) return at(d, source);
     const k = inputs.find((row) => row.source === source)!;
-    const v = solveCorner(
-      axes,
-      k.limits,
-      new V(...d),
-      pinned ? fixed - k.base.build.cuts[0] : null,
-    );
+    const v = fixedFirstLink
+      ? anchored(d, fixed - k.base.build.cuts[0])
+      : solveCorner(
+          axes,
+          k.limits,
+          new V(...d),
+          pinned ? fixed - k.base.build.cuts[0] : null,
+        );
     if (!v.change) return null;
     const result = replay(q, nominal, d, v.change, source, hold);
     return result.ok ? result : null;
