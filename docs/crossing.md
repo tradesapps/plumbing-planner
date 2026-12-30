@@ -63,3 +63,23 @@ Try an independent main height uncertainty of ⅛″. The single opening can no 
 Before relying on the small number, check the main center height and pitch, heights at both faces of the opening, actual outside diameter and usable diameter, all referred to the same level plane. Verify the intended connection and whether the post-trap drain actually traverses those members. A nonpositive bound means this test is inconclusive. No structural or installation changes are implied.
 
 Run `python3 scripts/receiver_viewer_check.py http://localhost:3000/receiver.html` with an optional local job path. The job stays local and is omitted from exported calculations except for the input section. Plain pipe and the branch comparison use 2″ ABS. The main shown is 3″.
+
+## From the first face through the last opening to a 601
+
+The branch must keep the height it lost earlier in the run. To see the effect on the example set both height uncertainties to ±5/16″ in `/receiver.html`. The individual checks cannot exclude the connection. The holes alone, with downstream height free, can take a straight graded comparison. Yet the full traversal to the main is at least 0.1341″ short. No individual opening, considered in isolation, exposes that conflict.
+
+**Distance only.** Set a downstream plan coordinate z increasing in the direction of the main and depth d increasing downward. Every branch leg must have depth increase ≥ g times plan length. Consequently d − g z never decreases along a route. It stays constant on this main. Apply the following lower bound from the entry to the first opening to the exit from the last, using the two most favorable center shifts independently.
+
+- Start no shallower than the first opening depth minus its radial slack.
+- Lose at least g times (the span between the outer axes plus one member thickness). Use disjoint traversals of the first and last faces in order.
+- The final exit cannot be farther downstream than the aligned bore station plus the last radial slack. Subtract g times that downstream coordinate from the depth above. Compare to the main's constant d − g z.
+- Favorable entry and main height differences subtract from this deficit. Do not sum the separate single-hole and whole-crossing minima. Intermediate heights can rule out more cases.
+
+**Turn + 601.** Assume a rigid 2″ ABS pipe running straight through the last horizontal hole to the inlet hub of a turn whose mouth is wholly beyond the wood. Follow with any nonnegative sequence of graded links, then through the branch stop of a nominal 45° 601 to its center on the main. Count the two disjoint contributions below, allowing every other leg zero extra cost. The model uses the intersections of the extended axes. It does not trace the water surface through a curved fitting.
+
+1. For s = sin(atan g) and c = cos(atan g), every unit tangent has downward component at least s. It crosses the final hole with a downstream component no greater than 2r/w, since its two face centers are each within r of their bore center and are w apart across the joist. From the first hub face to its virtual intersection, the additional cost per true inch is at least max(0, s − 2gr/w). Among [319, 320, 321, 323, 324, 326](street.md) and [300, 304](stack.md) with a hub on the inlet, the minimum face length is 1.25″ by print and 1.44″ by lookup, assuming ¾″ engagement.
+2. A unit branch tangent b entering the 601 satisfies s b_down + c b_forward = cos 45°. Consequently b_forward ≤ (cos 45° − s²)/c. Charge the branch stop-to-center length C times max(0, s − g (cos 45° − s²)/c). [Catalog and RFA comparison](shower.md) gives C = 4.65625″ by print, 4.63″ by lookup. No hub engagement is added at the wye.
+
+At exact entered dimensions in the control the overall bound rises from 0.7591″ to 0.8114″ (catalog) or 0.8149″ (lookup). For just the last crossing the catalog gives 0.1447″. These are necessary changes in relative height for this test, with no assertion that those changes suffice. Positive bounds rule out the specified family only. These estimates depend on exact nominal pitch, a fully exterior first hub, horizontal openings and the stated datum. They do not justify any physical change, and omit paths using other crossings and junctions.
+
+Run `python3 scripts/bay_return_controls.py | node_modules/.bin/vite-node scripts/fall-budget.ts --controls`. The Python generator frozen at d5ee34f independently solves headings by bisection and assembles 256 centerlines forward. For each, the necessary test retains the full path and each of the two suffixes starting at later bores. The test does not certify shell clearance. Pass an individual saved job to `scripts/fall-budget.ts` instead of the controls flag for a local comparison.

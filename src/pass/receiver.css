@@ -70,3 +70,25 @@
     --chart: clamp(112px, 15vh, 148px);
   }
 }
+#combined,
+#breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#combined {
+  background: #edf2f3;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 6px 0 12px;
+}
+#breakdown > div {
+  margin: 6px 0;
+}
+#breakdown > div:last-child {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+aside #result {
+  margin: 12px 0 6px;
+}

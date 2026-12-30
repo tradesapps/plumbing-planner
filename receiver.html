@@ -45,7 +45,14 @@
         <div id="source"></div>
         <h1>Can it reach the main?</h1>
         <p id="subtitle"></p>
+        <label for="budget">Connection to main</label>
+        <select id="budget">
+          <option value="free">Distance only · any connection</option>
+          <option value="print">Turn + 601 wye · ABS catalog</option>
+          <option value="table">Turn + 601 wye · Revit lookup</option>
+        </select>
         <div id="result" aria-live="polite"></div>
+        <div id="combined"></div>
         <div class="row">
           <h2>One opening</h2>
           <button id="reset">Reset</button>
@@ -90,6 +97,22 @@
         <section class="notes">
           <h2 id="together"></h2>
           <p id="whole"></p>
+          <details id="cost" open>
+            <summary>Through the bores to the main</summary>
+            <div id="breakdown"></div>
+            <p>
+              Crossing and connecting spend the same available fall. The
+              combined test starts at the first entry face and keeps the last
+              exit aligned with the holes. It never adds two independent
+              shortfalls together.
+            </p>
+            <p>
+              Turn + 601 assumes a 2″ hub outside the wood, followed by any
+              graded links to the rigid 45° branch of a 3 × 3 × 2″ reducing wye.
+              The first setback uses the smallest of the eight elbow patterns in
+              this study. Open means this test cannot rule it out.
+            </p>
+          </details>
           <details>
             <summary>What is still open?</summary>
             <p id="under"></p>

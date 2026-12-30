@@ -1,3 +1,4 @@
+import { fallBudget } from "./fall-budget";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./style.css";
@@ -40,8 +41,21 @@ function render(frame = false) {
   };
   const r = field(site, n, t, a);
   const { at, limit, entered, multi } = r;
-  const tip = face(limit),
-    raw = face(entered);
+  const tip = face(limit);
+  const budget = input("budget").value;
+  const source = budget === "table" ? "table" : "print";
+  const whole = fallBudget(site, 0, p.gates.length - 1, source, a);
+  const single = fallBudget(site, n, n, source, a);
+  const constrained = budget !== "free";
+  const last = p.gates.length - 1;
+  const branch = whole
+    ? constrained
+      ? whole.withFittings
+      : whole.withoutFittings
+    : null;
+  const raw =
+    constrained && single ? Math.max(face(entered), single.raw) : face(entered);
+  const one = single && constrained ? Math.max(tip, single.withFittings) : tip;
   const pair = multi.center.center;
   const cuts = multi.faces.faces;
   const which = "J" + g.index;
@@ -55,25 +69,32 @@ function render(frame = false) {
     "Compare one opening with the full crossing. All heights use the joist top.";
   const title = limit.tooSmall
     ? "Pipe wider than opening"
-    : tip > 0
-      ? which + " · " + gap(tip)
+    : one > 0
+      ? which + " · " + gap(one)
       : raw > 0
         ? "Recheck both elevations"
         : "Single opening still open";
   const msg = limit.tooSmall
     ? "The nominal pipe OD exceeds the recorded diameter."
-    : tip > 0
-      ? "Minimum shortage through the full wood thickness, even at the most favorable tie-in." +
+    : one > 0
+      ? "Lower bound through the wood to any tie-in." +
+        (constrained ? " Assumes turn and wye." : "") +
         (factor > 0 ? " Includes the selected height range." : "")
       : "This check leaves a possibility. A physical connection still needs fittings and clearance.";
-  el("result").className = tip > 0 || limit.tooSmall ? "allowance" : "neutral";
+  el("result").className = one > 0 || limit.tooSmall ? "allowance" : "neutral";
   el("result").innerHTML = `<h2>${title}</h2><p>${msg}</p>`;
+  el("combined").innerHTML =
+    `<b>All ${last + 1} → main</b><b>${branch === null ? "OD too large" : gap(branch)}</b>`;
+  const column = (i: number) => {
+    const b = fallBudget(site, i, i, source, a);
+    return b ? gap(Math.max(face(r.rows[i]), b.withFittings)) : "Too small";
+  };
   el("inspect").innerHTML =
-    `<div class="cuthead"><span>Joist</span><span>Center only</span><span>Full bore</span></div>` +
+    `<div class="cuthead"><span>Joist</span><span>Center only</span><span>${constrained ? "Turn + wye" : "Full bore"}</span></div>` +
     r.rows
       .map(
         (q, i) =>
-          `<button data-row="${i}" aria-pressed="${n === i}" class="cut"><b>J${q.index}</b><span>${q.tooSmall ? "Too small" : gap(q.gap)}</span><span>${state(q)}</span></button>`,
+          `<button data-row="${i}" aria-pressed="${n === i}" class="cut"><b>J${q.index}</b><span>${q.tooSmall ? "Too small" : gap(q.gap)}</span><span>${constrained ? column(i) : state(q)}</span></button>`,
       )
       .join("");
   by("[data-row]").forEach((b) => (b.onclick = () => select(+b.dataset.row!)));
@@ -91,12 +112,21 @@ function render(frame = false) {
       row("Most fall available", inch(at.available)) +
       row("At the middle of the wood", gap(at.gap)) +
       row("Through " + inch(p.width) + " of wood", state(at));
+  el("breakdown").innerHTML = whole
+    ? row("Bare crossing to main", gap(whole.bare)) +
+      (constrained
+        ? row("First hub to corner", "+" + inch(whole.first)) +
+          row("Wye branch to main", "+" + inch(whole.wye))
+        : "") +
+      row("Favorable height change", "−" + inch(factor)) +
+      row("Remaining lower bound", gap(branch!))
+    : "Opening too small.";
   el("meaning").textContent = at.tooSmall
     ? "Try another opening."
     : (at.meanGrade !== null && at.meanGrade > 0
         ? "At most about " + inch(at.meanGrade) + "/ft on the direct line. "
         : "") +
-      "Moving the tie-in changes this comparison. The table above always gives the branch the full length of the main.";
+      "The tie-in slider compares distances only. The table above checks the whole main.";
   el("change").textContent = limit.tooSmall
     ? "Check the opening diameter."
     : raw > 0
@@ -121,9 +151,10 @@ function render(frame = false) {
   el("plot").innerHTML = bars(
     [
       ["One · center", limit.tooSmall ? null : limit.gap],
-      ["One · faces", limit.tooSmall ? null : tip],
-      ["All · centers", pair.shortfall],
+      [constrained ? "One + wye" : "One · faces", limit.tooSmall ? null : one],
+
       ["All · faces", cuts.shortfall],
+      ["All → main", branch],
     ],
     which,
   );
@@ -138,6 +169,9 @@ function render(frame = false) {
               site,
               selected: g.index,
               a,
+              budget,
+              combined: whole,
+              single,
               ...r,
             },
             null,
@@ -164,6 +198,7 @@ function reset() {
   tags = true;
   for (const id of ["wood", "tags"]) press(el(id), true);
   input("center").value = input("main").value = "0";
+  input("budget").value = "free";
   input("station").value = "100";
   render(true);
 }
@@ -190,6 +225,7 @@ by("[data-stop]").forEach(
       render();
     }),
 );
+el("budget").onchange = () => render();
 el("station").oninput = () => render();
 el("reset").onclick = reset;
 el("tags").onclick = () => {
