@@ -107,3 +107,20 @@ select {
 #limits.warn {
   color: #93360d;
 }
+
+#mainTrial {
+  padding: 14px;
+  background: #eef4f7;
+  font-size: 13px;
+  border-radius: 9px;
+}
+#mainTrial button {
+  border: 1px solid #b3cad1;
+  padding: 5px 11px;
+}
+#mainTrial label {
+  margin-top: 7px;
+}
+#spacing {
+  color: #244758;
+}

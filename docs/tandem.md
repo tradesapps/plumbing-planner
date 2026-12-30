@@ -329,3 +329,28 @@ The default centered example therefore admits 1.8125″ through 7.94703″ with 
 node_modules/.bin/vite-node scripts/infill.ts | python3 -B scripts/infill_check.py
 python3 -B scripts/infill_viewer_check.py http://localhost:3000/propose.html
 ```
+
+### Can two 601 barrels fit closer together?
+
+Open `/propose.html?case=barrels`. Toggle **Check flat barrel ends**. Station B stays at 132″. Holding the same B feed and diagonal, the second check selects A at 140.93436″. The shared cut is 3.93630″ with 0.93630″ exposed. Five full proposals remain with the original loose inlet, depth and overhead controls. At B = 133⅜″ the reserved space remains undecided. At B = 134″ the seated lengths alone fail.
+
+This extra trial applies only where the original test is inconclusive. The geometry is a hypothesis about exterior shape. Each barrel is a cylinder of radius R = 2¼″ from −5.62″ to +2.38″ relative to its wye center on the inclined main. Cover each feed, elbow and side connection by the feed and diagonal segments swept by spheres of radius R, including the corners. Require ¼″ clearance between the two assemblies, including the parallel barrel faces. Per-branch checks and intended socket contacts stay as before. Actual molded profiles and access remain open.
+
+The two main axes share a line. Both diagonals are coplanar with it, make the same true 45° angle and run in the same direction. Let D be the center separation along the main. These projections give lower bounds on surface gaps for the entire cross comparison.
+
+| Parts | Bound in inches |
+| --- | --- |
+| Main barrels, along main | D − 8 |
+| A feed against B, across main | (A diagonal span − B diagonal span) / √2 − 2R |
+| A diagonal against B feed and diagonal, normal to diagonal | D / √2 − 2R |
+| A barrel against B feed and diagonal, along main | D − 5.62 − R |
+| A diagonal against B barrel, normal to diagonal | (D − 2.38 − R) / √2 − R |
+
+The feed rays extend upstream from their turns. Projecting B's feed onto the normal facing A's diagonal puts its closest point at its turn. In the last comparison the flat end confines the barrel to the lip plane. Its radius projects by R / √2. The full radius remains on A’s swept branch. This accounts for the improvement over the original coarse test. At 8¼″ all five bounds meet the target. The new witness splits surplus equally between further separation and the spare main tail. Exact threshold and numerical ambiguity stay undecided in this search.
+
+On 97 positions spaced 1/32″ from 131″ to 134″, the first test found 9. The flat-ended trial added 67. Eight stayed open and 13 lacked length. The Python check projects the exported axes into their common plane and computes finite segment and rectangle edge distances. It independently reconstructed all 380 positive controls. These are repeated synthetic site variants.
+
+```sh
+node_modules/.bin/vite-node scripts/flat-main.ts | python3 -B scripts/flat_main_check.py
+python3 -B scripts/flat_viewer_check.py http://localhost:3000/propose.html
+```

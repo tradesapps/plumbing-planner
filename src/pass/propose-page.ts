@@ -15,6 +15,7 @@ const e = (id: string) => document.getElementById(id) as HTMLInputElement;
 const fmt = (n: number) => +n.toFixed(5) + "″";
 let top: RequestB["top"];
 const read = (): RequestB => ({
+  flat: e("flat").checked,
   positions: { a: 111, b: +e("station").value },
   top,
   loose: e("inlet").value === "free",
@@ -160,6 +161,13 @@ function update() {
     panel.innerHTML = `<h2>${title}</h2><p>${detail}</p>`;
     e("readout").textContent = title;
   }
+  const trial = x.main.result?.extent;
+  const inconclusive = x.main.state === "unresolved";
+  e("mainTrial").hidden = x.status === "bay" || !(trial || inconclusive);
+  e("lipView").hidden = !trial;
+  e("spacing").textContent = trial
+    ? `Flat ends leave ${fmt(trial.gaps.lips)} between faces and ${fmt(trial.margin)} above the tightest reserve. The earlier screen left this open.`
+    : `At most ${fmt(x.main.best)} center spacing. The seats take 8″. ${req.flat ? "The trial needs at least 8¼″ including reserve." : "The initial screen asks for 10.37″. Try flat ends."}`;
   if (x.status === "bay") {
     panel.className = "wood";
     summary(
@@ -269,7 +277,13 @@ function scrub(n: number) {
 e("stroke").oninput = () => scrub(+e("stroke").value);
 e("strokeStart").onclick = () => scrub(0);
 e("strokeEnd").onclick = () => scrub(100);
+e("lipView").onclick = () => focus("conflict");
+e("flat").onchange = () => {
+  run();
+  if (result.status === "menu" && result.q.extent) focus("conflict");
+};
 e("reset").onclick = () => {
+  e("flat").checked = false;
   top = undefined;
   e("park").value = "outside";
   e("length").value = "3";
@@ -297,6 +311,12 @@ e("tags").onclick = () => {
 e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 update();
+if (new URLSearchParams(location.search).get("case") === "barrels") {
+  e("station").value = "132";
+  e("flat").checked = true;
+  run();
+  focus("conflict");
+}
 if (
   new URLSearchParams(location.search).get("case") === "splice" &&
   chosen?.pass

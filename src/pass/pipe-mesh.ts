@@ -39,6 +39,7 @@ export function pipeMesh(root: () => T.Group) {
     );
     m.position.lerpVectors(a, b, 0.5);
     m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+    return m;
   }
   function hub(p: V, u: V, id: string, large = false, small = false) {
     const r = large ? 2.03 : small ? 1.21 : 1.44;

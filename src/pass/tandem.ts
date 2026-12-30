@@ -53,7 +53,39 @@ function wallAt(a: number) {
     throw Error("Wall or return moved");
   return row;
 }
-export function tandem({ a, b }: Positions) {
+// Additional sufficient screen for a flat-ended cylindrical barrel.
+// Retain full spherical end caps for the feeds and branch legs. Work in
+// the sloping plane spanned by the actual common main and branch rays.
+export const flatMinimum = minimum + 0.25;
+function flatSpacing(
+  a: ReturnType<typeof farTurn>,
+  b: ReturnType<typeof farTurn>,
+  delta: number,
+) {
+  if (
+    !a.v.equals(a.u) ||
+    !b.v.equals(b.u) ||
+    !a.v.equals(b.v) ||
+    !a.b.equals(b.b) ||
+    Math.abs(a.v.dot(a.b) - Math.SQRT1_2) > 1e-10 ||
+    a.join.distanceTo(at(b.join, b.v, delta)) > 1e-8
+  )
+    throw Error("Check flat barrel basis");
+  const radius = 2.25;
+  const station = upper + hub,
+    out = lower + hub;
+  // Every segment of each 321 lies on one of the two rays, with a
+  // 2.25" envelope at the common corner. Unrelated components only.
+  const gaps = {
+    lips: delta - station - out,
+    feeds: (a.L - b.L) * Math.SQRT1_2 - 2 * radius,
+    parallel: delta * Math.SQRT1_2 - 2 * radius,
+    upstreamBarrel: delta - station - radius,
+    downstreamBarrel: (delta - out - radius) * Math.SQRT1_2 - radius,
+  };
+  return { gaps, margin: Math.min(...Object.values(gaps)) - 0.25 };
+}
+export function tandem({ a, b }: Positions, flat = false) {
   if (
     !Number.isFinite(a + b) ||
     a < windows.a[0] ||
@@ -88,9 +120,11 @@ export function tandem({ a, b }: Positions) {
       eps;
   const collision =
     delta < 0 && miss < eps && inside(A.pipes.diagonal) && inside(B.pipes.feed);
-  const margin =
+  const coarse =
     Math.min(D, delta - upper - hub, (delta - lower - hub) / Math.SQRT2) -
     padding;
+  const extent = flat ? flatSpacing(A, B, delta) : undefined;
+  const margin = extent?.margin ?? coarse;
   const kind = collision
     ? "crossing"
     : Math.abs(delta) < minimum - eps
@@ -118,6 +152,8 @@ export function tandem({ a, b }: Positions) {
     row,
     delta,
     exposed,
+    extent,
+    coarse,
     span,
     margin,
     crossing,
@@ -162,6 +198,28 @@ export function solveTandem(p: Positions, hold: Held) {
   }
   return { hold, initial, result, shortage, best, state };
 }
+// Preserve all earlier certified results and exclusions. Use the new
+// trial only in the unresolved interval, with B and its feed fixed.
+export function solveHeldB(p: Positions, flat = false) {
+  const original = solveTandem(p, "b");
+  if (
+    !flat ||
+    original.state !== "unresolved" ||
+    original.best <= flatMinimum + 1e-8
+  )
+    return original;
+  // Split spare space equally between barrel separation and tail reserve.
+  const a = p.b + (c * (flatMinimum + original.best)) / 2;
+  const result = tandem({ a, b: p.b }, true);
+  if (!result.main || result.margin < 0) return original;
+  for (const key of ["feed", "diagonal"] as const) {
+    const first = original.initial.B.pipes[key],
+      now = result.B.pipes[key];
+    if (!first.a.equals(now.a) || !first.b.equals(now.b))
+      throw Error("Held B moved");
+  }
+  return { ...original, result, state: "found" as const };
+}
 export function tandemPacket(t: Tandem) {
   if (!t.main) throw Error("No combined cut list");
   const h = fixedPacket(t.row);
@@ -192,6 +250,9 @@ export function tandemPacket(t: Tandem) {
       main: t.main,
       exposed: t.exposed,
       margin: t.margin,
+      flatBarrels: t.extent
+        ? { ...t.extent, coarse: t.coarse, radius: 2.25, required: 0.25 }
+        : undefined,
     },
   };
 }

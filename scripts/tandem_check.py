@@ -67,7 +67,12 @@ def inspect(packet):
     lip=along(q,u,2.38)
     h=dot([v-w for v,w in zip(lip,p)],d)
     separation = min(dist(lip,along(p,d,h)),dist(q,along(p,u,-5.62)))
-    assert separation >= 4.75-1e-9
+    if dual.get("flatBarrels"):
+        from flat_main_check import verify
+        assert packet["proposal"]["request"]["flat"] is True
+        verify(dual)
+    else:
+        assert separation >= 4.75-1e-9
     assert max(errors) < 1e-8
     return max(errors)
 

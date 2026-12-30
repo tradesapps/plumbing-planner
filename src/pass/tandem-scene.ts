@@ -226,6 +226,26 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     hub(downstream.a, B.v, "joints", true);
     hub(diagonal.b, B.b.clone().negate(), "joints");
     const center = A.join.clone().lerp(B.join, 0.5);
+    if (q.extent && view === "conflict" && main) {
+      for (const branch of [A, B]) {
+        const lo = branch.join.clone().addScaledVector(branch.v, -5.62);
+        const hi = branch.join.clone().addScaledVector(branch.v, 2.38);
+        const form = tube(lo, hi, 2.25, 0x80f7dc, "conflict", false);
+        form.material.transparent = true;
+        form.material.opacity = 0.2;
+        form.material.depthWrite = false;
+        for (const p of [lo, hi]) {
+          const ring = mesh(
+            new T.TorusGeometry(2.25, 0.036, 12, 80),
+            0x92ffdd,
+            "conflict",
+            false,
+          );
+          ring.position.copy(p);
+          ring.quaternion.setFromUnitVectors(new V(0, 0, 1), branch.v);
+        }
+      }
+    }
     if (!main && !tie) {
       const ring = mesh(
         new T.TorusGeometry(collision ? 2.6 : 3.5, 0.13, 12, 60),
@@ -381,7 +401,9 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
             tie
               ? "600 wye"
               : main
-                ? "Shared cut"
+                ? q.extent
+                  ? `${q.exposed.toFixed(3)}″ between lips`
+                  : "Shared cut"
                 : collision
                   ? "Pipes cross"
                   : kind === "short"
