@@ -17,7 +17,7 @@ const heading = (t: number, az: number) =>
   new V(Math.cos(t) * Math.sin(az), -Math.sin(t), Math.cos(t) * Math.cos(az));
 // Inlet pipe starts at the lower tee stop. The last four spaces run at
 // minimum fall. Allow two opposing transverse runs to cancel in X.
-export function streetPlan(input: StreetInput) {
+export function streetPlan(input: StreetInput, lastStreetRoll?: number) {
   const { source, depth, side, short } = input;
   if (
     !Number.isFinite(depth) ||
@@ -50,6 +50,25 @@ export function streetPlan(input: StreetInput) {
   ];
   const d1 = large + 1.5,
     d2 = street + 1.5;
+  // The optional last spigot fixes the last transverse spacing. Roll
+  // bend two first, then yaw the pair together to keep bend three exact.
+  if (lastStreetRoll !== undefined) {
+    if (
+      side !== 1 ||
+      !Number.isFinite(lastStreetRoll) ||
+      Math.abs(lastStreetRoll) > 5
+    )
+      throw Error("Use the forward construction within five degrees");
+    const u = heading(Math.PI / 6, 0);
+    const v = heading(t, 0).applyAxisAngle(u, (lastStreetRoll * Math.PI) / 180);
+    const yaw =
+      bearing -
+      Math.acos((Math.cos(angle) + s * v.y) / (c * Math.hypot(v.x, v.z))) -
+      Math.atan2(v.x, v.z);
+    const up = new V(0, 1, 0);
+    axes[1] = u.applyAxisAngle(up, yaw);
+    axes[2] = v.applyAxisAngle(up, yaw);
+  }
   const delta = (0.375 - d1 * axes[1].x - d2 * axes[2].x) / axes[3].x;
   const distances = [
     0,
@@ -59,6 +78,10 @@ export function streetPlan(input: StreetInput) {
     4,
     short + Math.max(-delta, 0),
   ];
+  if (lastStreetRoll !== undefined) {
+    distances[5] = small + 1.5;
+    distances[3] = distances[5] + delta;
+  }
   const sum = new V();
   for (let i = 1; i < 6; i++) sum.addScaledVector(axes[i], distances[i]);
   const final = (32 - sum.z) / c;
@@ -69,8 +92,8 @@ export function streetPlan(input: StreetInput) {
     null,
     distances[3] - street - small,
     4 - 2 * small,
-    distances[5] - 2 * small,
-    final - small,
+    lastStreetRoll === undefined ? distances[5] - 2 * small : null,
+    final - (lastStreetRoll === undefined ? small : street),
   ];
   const normals = axes
     .slice(1)
@@ -87,20 +110,27 @@ export function streetPlan(input: StreetInput) {
 
 // Rebuild the mating faces from the five full cuts and six relative
 // rolls. Null means direct spigot engagement, never a zero-length pipe.
-export function streetReplay(input: StreetInput, plan: Assembly) {
+export function streetReplay(
+  input: StreetInput,
+  plan: Assembly,
+  lastStreet = false,
+  frame = { left: 28.75, right: 43.25, bottom: -12, z: 32 },
+) {
+  const spigot = (i: number) => i === 1 || i === 2 || (lastStreet && i === 5);
   const { depth, source } = input,
     { cuts, rolls } = plan;
   if (
     cuts.length !== 7 ||
     rolls.length !== 6 ||
     !rolls.every(Number.isFinite) ||
-    cuts.some((x, i) => (i === 1 || i === 2 ? x !== null : !Number.isFinite(x)))
+    cuts.some((x, i) => (spigot(i) ? x !== null : !Number.isFinite(x)))
   )
-    throw Error("Expected six rolls, five pipes and two direct insertions");
+    throw Error("Check six rolls, pipe lengths and direct insertions");
   const A =
     source === "print"
       ? [1.25, 0.6875, 0.6875, 0.5, 0.5, 0.5]
       : [1.31, 0.69, 0.69, 0.69, 0.69, 0.69];
+  if (lastStreet) A[5] = A[1];
   const axes = [new V(0, -1, 0)],
     starts: V[] = [],
     ends: V[] = [],
@@ -116,9 +146,9 @@ export function streetReplay(input: StreetInput, plan: Assembly) {
       y = u ? r * Math.hypot(u.x, u.z) : r;
     bay = Math.min(
       bay,
-      vertex.x - x - 28.75,
-      43.25 - vertex.x - x,
-      vertex.y - y + 12,
+      vertex.x - x - frame.left,
+      frame.right - vertex.x - x,
+      vertex.y - y - frame.bottom,
       -0.75 - vertex.y - y,
     );
   };
@@ -139,7 +169,7 @@ export function streetReplay(input: StreetInput, plan: Assembly) {
     }
     ends.push(p);
     if (i === 6) break;
-    const direct = i === 1 || i === 2;
+    const direct = spigot(i);
     const o = p.clone().addScaledVector(u, direct ? 1.5 : A[i]);
     centers.push(o);
     normal.applyAxisAngle(u, (rolls[i] * Math.PI) / 180);
@@ -161,7 +191,7 @@ export function streetReplay(input: StreetInput, plan: Assembly) {
     names.push("Bend " + (i + 1));
   }
   const pairs = separateNonNeighbors(shapes, names, axes);
-  const error = p.distanceTo(new V(36.375, -depth, 32));
+  const error = p.distanceTo(new V(36.375, -depth, frame.z));
   const direction = axes[6].distanceTo(new V(0, -1, 48).normalize());
   const grade = axes.every((u) => -48 * u.y + 1e-10 >= Math.hypot(u.x, u.z));
   const deckGap = -0.75 - (ends[0].y + 0.75);

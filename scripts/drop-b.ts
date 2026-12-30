@@ -1,0 +1,31 @@
+import { wallPacket } from "../src/pass/drop-b";
+import { solveTandem } from "../src/pass/tandem";
+import { combine } from "../src/pass/combine";
+const batch = [];
+for (const a of [111, 120, 141])
+  for (const b of [90, 100, 115, 134, 141]) {
+    const { result, initial } = solveTandem({ a, b }, "b");
+    const tie = combine({ a, b }, "b").proposal;
+    for (const source of ["print", "table"] as const)
+      for (const roll of source === "print"
+        ? [undefined, -5]
+        : [-1, -2, -3, -4]) {
+        const pins = {
+          hold: "b",
+          initialA: initial.A.pipes.diagonal,
+          initialB: initial.B.pipes.diagonal,
+        };
+        if (result)
+          for (const held of [false, true])
+            batch.push({
+              ...wallPacket(result, undefined, held, source, roll),
+              pins: { ...pins, fixedFeed: held ? initial.B.pipes.feed : null },
+            });
+        if (tie)
+          batch.push({
+            ...wallPacket(tie.layout, tie, false, source, roll),
+            pins,
+          });
+      }
+  }
+console.log(JSON.stringify(batch));
