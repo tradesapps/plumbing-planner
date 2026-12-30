@@ -1,3 +1,4 @@
+import { dropWall, boreRadius, type DropB } from "./drop-b";
 import type { Combined } from "./combine";
 import * as T from "three";
 import { Vector3 as V } from "three";
@@ -5,7 +6,7 @@ import { dispose, workbench } from "../wall/workbench";
 import { sectionScene, type View } from "./section-scene";
 import { pipeMesh } from "./pipe-mesh";
 import { port, type Tandem } from "./tandem";
-export type Camera = View | "joints" | "conflict" | "b";
+export type Camera = View | "drop" | "joints" | "conflict" | "b";
 export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
   let parts = new T.Group();
   const stage: ReturnType<typeof workbench> = workbench<Camera>(
@@ -26,9 +27,11 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     tags: boolean,
     move: boolean,
     tie?: Combined,
+    drop?: DropB,
   ) {
     const { A, B, main, crossing, collision, kind } = q;
     const approach =
+      view === "drop" ||
       view === "far" ||
       view === "joints" ||
       view === "conflict" ||
@@ -52,20 +55,73 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
       move && !approach,
       tie ? [B.pipes.upstream, B.pipes.downstream] : cuts,
       tie ? { stop: tie.diagonal.b, main: B.join } : undefined,
+      drop
+        ? { p: dropWall, r: boreRadius, section: view === "drop" }
+        : undefined,
     );
     dispose(parts);
     parts = new T.Group();
     stage.scene.add(parts);
     const { feed, diagonal, upstream, downstream } = B.pipes;
+    if (drop) {
+      const {
+        check: { axes },
+        starts,
+        ends,
+        centers,
+        coupling,
+        feedCut,
+      } = drop;
+      for (let i = 0; i < 6; i++) {
+        const u = axes[i],
+          v = axes[i + 1],
+          a = ends[i],
+          b = starts[i + 1];
+        if (drop.parts[i] === 326) {
+          // The upstream spigot seats in the previous hub. Match its
+          // tangent by continuing straight to the shorter arc setback.
+          const tangent = centers[i]
+            .clone()
+            .addScaledVector(u, -centers[i].distanceTo(b));
+          tube(a, tangent, 1.1875, fitting, "drop");
+          elbow(
+            b,
+            tangent,
+            v.clone().negate(),
+            u.clone().negate(),
+            "drop",
+            true,
+          );
+        } else {
+          tube(starts[i], a, 1.1875, drop.pass ? gold : red, "drop");
+          elbow(a, b, u, v, "drop");
+        }
+      }
+      if (coupling) {
+        tube(starts[6], coupling.before, 1.1875, gold, "drop");
+        tube(
+          coupling.start.clone().addScaledVector(B.v, 0.05),
+          coupling.end.clone().addScaledVector(B.v, -0.05),
+          1.46,
+          fitting,
+          "b",
+        );
+        for (const [a, d] of [
+          [coupling.start, 0.11],
+          [coupling.end, -0.11],
+        ] as const)
+          tube(a, a.clone().addScaledVector(B.v, d), 1.49, 0x62bdf0, "b");
+      }
+      tube(feedCut.a, feedCut.b, 1.1875, coupling ? 0x62bdf0 : gold, "b");
+    } else tube(port, tie?.feed.b ?? feed.b, 1.1875, gold, "b");
     if (tie) {
-      tube(port, tie.feed.b, 1.1875, gold, "b");
       tube(tie.feed.b, tie.link.a, 1.28, fitting, "conflict");
       tube(tie.link.a, tie.link.b, 1.1875, gold, "conflict");
       tube(tie.diagonal.b, tie.join, 1.28, fitting, "conflict");
       hub(tie.diagonal.b, A.b.clone().negate(), "conflict");
       hub(tie.feed.b, B.v.clone().negate(), "conflict");
       hub(tie.link.a, B.v, "conflict");
-    } else tube(port, feed.b, 1.1875, gold, "b");
+    }
     elbow(feed.b, diagonal.a, B.v, B.b, "b");
     tube(diagonal.a, diagonal.b, 1.1875, gold, "joints");
     tube(upstream.b, downstream.a, 1.805, fitting, "joints");
@@ -93,9 +149,43 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           : collision
             ? crossing
             : center;
-      if (view === "b") {
-        if (move) stage.move(port, new V(-0.48, 1, 0.73), 42, 35);
-        stage.add(port, "Fixed 2″ end", 34, -48, () => focus("whole"));
+      if (view === "drop" && drop) {
+        if (move) stage.move(new V(24, -1.5, 9), new V(1, -0.21, 0.85), 27, 23);
+        stage.add(
+          drop.ends[0],
+          drop.check.deckGap < 0 ? "Deck overlap" : "319 · 60°",
+          42,
+          -44,
+          () => focus("drop"),
+          drop.check.deckGap < 0 ? "warn" : "",
+        );
+        stage.add(
+          drop.centers[5],
+          drop.compact ? "326 · direct" : "324 · hub",
+          25,
+          52,
+          () => focus("b"),
+          drop.pass ? "pass" : "warn",
+        );
+      } else if (view === "b") {
+        if (move)
+          stage.move(
+            port,
+            new V(-0.48, 1, 0.73),
+            drop ? 18 : 42,
+            drop ? 16 : 35,
+          );
+        stage.add(
+          port,
+          drop
+            ? drop.coupling
+              ? "100 · held feed"
+              : "Uncut through here"
+            : "Fixed 2″ end",
+          34,
+          -48,
+          () => focus(drop ? "drop" : "whole"),
+        );
       } else {
         if (move) {
           if (view === "joints" || view === "far") {
@@ -162,7 +252,14 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
       }
       stage.showTags(tags);
     } else if (view === "whole")
-      stage.add(port, "Branch B", 25, -59, () => focus("b"), "warn");
+      stage.add(
+        drop ? drop.centers[2] : port,
+        "Branch B",
+        25,
+        -59,
+        () => focus(drop ? "drop" : "b"),
+        "warn",
+      );
     stage.renderer.shadowMap.needsUpdate = true;
     stage.render();
   }

@@ -26,6 +26,7 @@ export function sectionScene(
     move: boolean,
     mainCuts?: { a: V; b: V }[],
     redirect?: { stop: V; main: V },
+    added?: { p: V; r: number; section: boolean },
   ) {
     const q = s.row.fixed,
       t = q.base.t;
@@ -45,6 +46,7 @@ export function sectionScene(
         false,
         mainCuts,
         redirect?.stop,
+        added,
       );
     };
     const custom = lens === "section" || lens === "whole";

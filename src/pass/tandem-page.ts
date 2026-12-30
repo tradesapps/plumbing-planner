@@ -1,3 +1,4 @@
+import { dropB, wallPacket } from "./drop-b";
 import { barrierPanel } from "./barrier-panel";
 import { combine, combinedPacket, type Combined } from "./combine";
 import "../bay/style.css";
@@ -38,6 +39,12 @@ function focus(v: Camera) {
   camera = v;
   paint(true);
 }
+const dropSettings = () =>
+  [
+    e("keep").checked,
+    e("drop").value === "print" ? "print" : "table",
+    e("drop").value === "street" ? +e("rollB").value : undefined,
+  ] as const;
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
   bounds(e("keep").checked, t.initial.b);
@@ -127,6 +134,60 @@ function paint(move = false) {
       ["Main out", B.pipes.downstream.length],
     );
   }
+  const d =
+    e("drop").value === "none" ? undefined : dropB(q, tie, ...dropSettings());
+  e("landing").hidden = !d;
+  if (d) {
+    e("rollControl").hidden = !d.compact;
+    e("rollValue").textContent = e("rollB").value + "°";
+    const { check, limits } = d;
+    const title =
+      check.deckGap < 0
+        ? "First hub hits deck"
+        : !check.pairs.separate
+          ? "Bend clearance unresolved"
+          : d.pass
+            ? "Wall drop clears model"
+            : "Wall drop unresolved";
+    const end = d.coupling
+      ? "Held feed · 100 coupling"
+      : "One pipe to " + (tie ? "600 wye" : "B elbow");
+    e("fitB").dataset.state = d.pass
+      ? "clear"
+      : check.deckGap < 0
+        ? "deck"
+        : "open";
+    e("fitB").innerHTML = `<strong>${title}</strong>
+    <p>${fmt(Math.abs(check.deckGap))} ${check.deckGap < 0 ? "overlap" : "under deck"} · ${fmt(check.pairs.margin)} between trial shells.</p>
+    <p>${end}. ${!d.pass ? "Compare the other arrangements." : check.deckGap < 1 / 64 ? "Too close to rely on in the field." : "Check actual fittings."}</p>`;
+    e("singleB").textContent =
+      `A square bend misses grade by ${d.squareMiss.toFixed(5)}°. Even a matching molded angle leaves a ${fmt(d.sideMiss)} sideways deficit after pipe clearance. The listed hub-only bends need at least ${fmt(limits.hubs.minimum)} depth from the deck top. We have ${fmt(0.75 - q.B.inlet.y)}. Testing six bends does not establish the minimum.`;
+    if (camera === "drop" || camera === "b")
+      e("readout").textContent =
+        camera === "drop" ? `${fmt(check.deckGap)} deck gap · cutaway` : end;
+    if (!d.pass) {
+      e("save").hidden = true;
+      e("result").innerHTML =
+        "<h2>" +
+        title +
+        "</h2><p>Main only · " +
+        e("result").querySelector("h2")!.textContent +
+        "</p>";
+      e("result").className = check.deckGap < 0 ? "wood" : "allowance";
+    }
+    if (tie) data.splice(1, 1);
+    data.unshift(
+      ...d.plan.cuts
+        .slice(0, 6)
+        .flatMap((x, i) =>
+          x === null
+            ? []
+            : [[i === 0 ? "B plumb" : "B bends " + i + "–" + (i + 1), x]],
+        ),
+      ...(d.tail ? [["B to coupling", d.tail.length]] : []),
+      [d.coupling ? "B held feed" : "B full feed", d.feedCut.length],
+    );
+  }
   e("cuts").innerHTML = data
     .map(([s, x]) => `<div><span>${s}</span><b>${fmt(+x)}</b></div>`)
     .join("");
@@ -147,7 +208,7 @@ function paint(move = false) {
     e("progress").innerHTML += "<p>B’s feed fixes both B stops.</p>";
   press(e("wood"), wood);
   press(e("tags"), tags);
-  view.draw(q, camera, wood, tags, move, tie);
+  view.draw(q, camera, wood, tags, move, tie, d);
 }
 function update() {
   applied = false;
@@ -177,7 +238,15 @@ for (const id of ["a", "b"])
     e("preset").value = "custom";
     update();
   };
+e("drop").onchange = () =>
+  focus(e("drop").value === "none" ? "joints" : "drop");
+e("rollB").oninput = () => {
+  if (camera === "drop") paint();
+  else focus("drop");
+};
 e("reset").onclick = () => {
+  e("drop").value = "none";
+  e("rollB").value = "-2";
   wood = tags = true;
   hold = "a";
   e("keep").checked = false;
@@ -216,7 +285,11 @@ e("save").onclick = () => {
       [
         JSON.stringify(
           {
-            ...(tie ? combinedPacket(tie) : tandemPacket(q)),
+            ...(e("drop").value !== "none"
+              ? wallPacket(q, tie, ...dropSettings())
+              : tie
+                ? combinedPacket(tie)
+                : tandemPacket(q)),
             pins: {
               hold: t.hold,
               fixedFeed: e("keep").checked ? t.initial.B.pipes.feed : null,
@@ -232,7 +305,12 @@ e("save").onclick = () => {
       { type: "application/json" },
     ),
   );
-  a.download = tie ? "reach-combined.json" : "reach-shared-main.json";
+  a.download =
+    e("drop").value !== "none"
+      ? "reach-wall-main.json"
+      : tie
+        ? "reach-combined.json"
+        : "reach-shared-main.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 };
@@ -240,4 +318,10 @@ preset(params.get("case") ?? "cross");
 if (params.get("join") === "600" && other.proposal) {
   tie = other.proposal;
   paint(true);
+}
+
+const mode = params.get("drop");
+if (mode && ["print", "table", "street"].includes(mode)) {
+  e("drop").value = mode;
+  focus("drop");
 }

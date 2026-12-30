@@ -51,6 +51,49 @@
           Each 2″ branch reaches the 3″ main on its own. Pin one diagonal and
           see where the other can go.
         </p>
+        <div id="wallChoice">
+          <label for="drop">Where does B start?</label>
+          <select id="drop">
+            <option value="none">Graded pipe in the bay</option>
+            <option value="print">Wall · catalog bends</option>
+            <option value="table">Wall · Revit dimensions</option>
+            <option value="street">Wall · Revit with last street elbow</option>
+          </select>
+          <div id="landing" hidden>
+            <div id="rollControl">
+              <label for="rollB"
+                >Second bend roll <output id="rollValue"></output
+              ></label>
+              <input
+                type="range"
+                id="rollB"
+                min="-5"
+                max="0"
+                step=".25"
+                value="-2"
+              />
+            </div>
+            <div id="fitB" aria-live="polite"></div>
+            <div class="dropActions">
+              <button data-view="drop">Wall drop</button
+              ><button data-view="b">Feed joint</button>
+            </div>
+            <details>
+              <summary>Why six bends here?</summary>
+              <p id="singleB"></p>
+              <p>
+                Try both dimension sources, then use a third direct spigot.
+                Turning the second elbow recalculates the other rolls and cuts.
+              </p>
+              <p>
+                Assume a new vertical 2⅝″ opening through the plate and deck.
+                Only the close wall-drop view hides the foreground joist. All
+                checks keep it. Verify real profiles, venting, access and
+                drilling permission.
+              </p>
+            </details>
+          </div>
+        </div>
         <label for="preset">Starting layout</label
         ><select id="preset">
           <option value="cross">Two straight pipes cross</option>
@@ -124,9 +167,9 @@
             Each branch follows the main at ¼″/ft then uses one 45° elbow and a
             reducing 601 wye past the joists. With two main ties only the wye
             stations can change. The 600 option replaces A’s main tie and splits
-            B’s feed. Both ends of the joists must be open. The second branch
-            starts at a supplied pipe end. Its upstream fixture and vent remain
-            open questions.
+            B’s feed. Both ends of the joists must be open. B starts at a
+            supplied pipe end or the selected plumb wall stop. Its upstream
+            fixture and vent remain open questions.
           </p>
           <p>
             Two 1½″ sockets set the minimum link. The spacing screen uses

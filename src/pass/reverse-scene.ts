@@ -21,6 +21,7 @@ function panel(
   width: number,
   depth: number,
   right = width / 2,
+  added?: { p: V; r: number },
 ) {
   const { h } = t;
   const q = t.entry === "angled" ? h.up : vertical;
@@ -46,6 +47,18 @@ function panel(
     angle,
   );
   outline.holes.push(bore);
+  if (added) {
+    const second = new T.Path();
+    second.absarc(
+      added.p.x - h.bore.x,
+      -added.p.z,
+      added.r,
+      0,
+      2 * Math.PI,
+      false,
+    );
+    outline.holes.push(second);
+  }
   const geo = new T.ExtrudeGeometry(outline, {
     bevelEnabled: false,
     depth: height,
@@ -53,7 +66,7 @@ function panel(
   });
   const p = geo.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
-    if (Math.abs(p.getX(i)) > width * 0.49) continue;
+    if (Math.abs(p.getX(i)) > radius / q.y + 1e-4) continue;
     const f = y + p.getZ(i) - h.bore.y;
     p.setXY(i, p.getX(i) + ux * f, p.getY(i) - uz * f);
   }
@@ -88,6 +101,7 @@ export function reverseScene(
     plumbConflict = false,
     mainCuts?: { a: V; b: V }[],
     alternateStop?: V,
+    added?: { p: V; r: number; section: boolean },
   ) => {
     const h = t.h,
       {
@@ -133,7 +147,14 @@ export function reverseScene(
       l: ReverseLens,
       tone = "",
     ) => stage.add(p, text, x, y, () => focus(l), tone);
-    const shape = JSON.stringify([p, r.extent, bay, wood, r.boresZ]);
+    const shape = JSON.stringify([
+      p,
+      r.extent,
+      bay,
+      wood,
+      r.boresZ,
+      added?.section,
+    ]);
     if (key !== shape) {
       key = shape;
       dispose(frame);
@@ -141,6 +162,7 @@ export function reverseScene(
       stage.scene.add(frame);
       if (wood)
         for (const j of p.gates) {
+          if (added?.section && j.x === 32) continue;
           const id = "joist" + j.index;
           const plank = timber(
             {
@@ -225,6 +247,7 @@ export function reverseScene(
             shared ? 36 : 48,
             z,
             shared ? bay.studs[bay.studs.length - 1] + 4 - h.bore.x : 24,
+            added,
           ),
           tint,
           "bore",

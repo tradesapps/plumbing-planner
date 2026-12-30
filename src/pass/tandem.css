@@ -105,3 +105,46 @@ output {
 #uncertain[data-result="closed"] {
   background: #fcebe3;
 }
+#wallChoice select {
+  font-size: 13px;
+}
+#landing {
+  margin: 10px 0 16px;
+  padding: 12px;
+  background: #f1f6f6;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#landing label {
+  margin: 0 0 4px;
+}
+#landing p {
+  margin: 5px 0 0;
+}
+#landing summary {
+  padding-top: 9px;
+}
+#fitB {
+  border-left: 3px solid #c07220;
+  padding-left: 10px;
+  margin: 6px 0 10px;
+}
+#fitB[data-state="clear"] {
+  border-color: #09866b;
+}
+#fitB[data-state="deck"] {
+  border-color: #c8532e;
+}
+.dropActions {
+  display: flex;
+  gap: 5px;
+}
+.dropActions button {
+  flex: 1;
+  background: white;
+  border: 1px solid #c5d5d9;
+}
+.dropActions [aria-pressed="true"] {
+  background: #20434c;
+  color: white;
+}

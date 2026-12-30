@@ -70,3 +70,39 @@ For upstream crossings, the travel bound grows with starting height. It also gro
 If the downstream main is solid and continuously occupied, the same obstacle graph extends past B along the 3″ axis to the measured end. The latest upstream tie stays strictly before B. Keep the same minimum separation against this longer path. Add only the shortest remaining run to the distance A must overshoot to escape. This resolves the +¼″ height example when the remaining run is measured directly. Uncheck the continuation to keep the original shorter barrier. The test makes no new hole or installation proposal.
 
 `node_modules/.bin/vite-node scripts/barrier-survey.ts | python3 -B scripts/barrier_survey_check.py` checks 1,300 uncertainty boxes, including 299 closed ones. The separate reflection check examines 125 concrete combinations per box. Those samples challenge the interval result. The inequalities provide the continuous coverage.
+
+## Start B at the wall
+
+Open `/tandem.html?case=clean&pin=b&feed=held&drop=street`. Inspect **Wall drop**, then **Feed joint**. The blue piece is already cut and both ends are pinned. Only the drop close-up hides the foreground joist. The solver keeps both sides of the bay in every view. Compare these choices under **Where does B start?**
+
+| Six elbows at the same wall and grade | First lip below deck | Least separation found between non-neighbor trial shells | Interpretation |
+| --- | ---: | ---: | --- |
+| Catalog · two direct spigots | 0.088684″ | 0.125000″ | Nominal witness |
+| Revit A/B substitutions · same arrangement | −0.000505″ | 0.125000″ | Model overlap |
+| Revit · third direct spigot, roll 0° | 0.002462″ | −0.004928″ | Screen unresolved |
+| Revit · third direct spigot, roll −2° | 0.001889″ | 0.080064″ | Nominal witness with very little reserve |
+| Revit · third direct spigot, roll −5° | −0.000644″ | 0.204846″ | Model overlap |
+
+Each row recomputes all pipe lengths and the other rolls. A negative separation on the finite plane test is inconclusive. The modeled lip overlap is a separate dimensional result. None of these thousandths of an inch can settle a physical fit. The catalog and table are alternative nominal assumptions for B’s bends. Actual dimensions and molded angles need independent confirmation.
+
+Try `/tandem.html?pin=b&join=600&drop=street` for a downstream alternative. The feed is now cuttable. The stud holes and the shower's held riser stay where they were. **Pin B’s straight feed too** removes this option. The remaining connection in the wall does not fix a collision at the main. Export is available only when the selected wall and downstream layouts both pass.
+
+### Why the wall end changes the problem
+
+Coordinates in inches, Y up. Supply a plumb 2″ pipe from (23.625, 4.6875, 1.75) down through a proposed 2⅝″ hole centered on the pipe in both the 1½″ plate and ¾″ deck. The nearest stud edge is 1.5625″ beyond that hole. The hole is 0.4375″ from each side of the plate. B enters the bay between X = 16.75 and 31.25. The deck underside is Y = 0, the lower joist edge Y = −9.25. The remaining branch must contain the original datum and tangent. No new joist opening.
+
+A square bend misses the required direction by 1.19349°. Even a hypothetical rigid 88.80651° turn from plumb to grade cannot connect skew lines. The ⅜″ cross offset exceeds the ⅛″ pipe-to-bore radial space by ¼″ even if the wall stop could move inside the hole. Room from the deck top to the datum is 5.379157″ over 46.25″ in plan. The [hub-only bound](triple.md) needs at least 5.5545″ for the listed elbows, with full seats and the first hub below the deck. A larger range of [street bends](street.md) changes the bound. The Revit substitution keeps only the 319 → 326 → 326 prefix. Surviving this test does not by itself supply a route.
+
+Use the [six-bend construction](street.md) with two 326 spigots seated directly upstream. For the alternate layout replace the last 324 with a third reversed 326. This fixes the last transverse distance to the 324 stop plus 1½″ to the tip. Rotate the second bend about its incoming axis. Turn the whole upstream pair around plumb until its exit makes 22½° with the first graded transverse leg. Solve that leg from X, the final feed from Z and the plumb cut from Y. Check all developed lengths, full stops, pitch, non-neighbor envelopes and the actual joist bay. The upper vent fittings stay above the B stop. Access, framing changes, trap and vent design for B, capacity and code checks remain open.
+
+### Is the feed still one piece?
+
+With a free feed the datum at Z = 48 lies inside one pipe. Its endpoints are the last elbow and either the 321 or the 600 stop. A held feed starts at the datum. Keep both exact ends, add a [Charlotte 100 coupling, DC-DWV April 2026 p. 11](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf#page=11), and end the new cut ⅛″ upstream along the axis. That is the central stop width A. The ABS 2″ overall B is 1 13/16″, giving 27/32″ socket depth on each side under the symmetric drawing assumption. Do not substitute the bend's ¾″ depth. A free, accessible end on the held feed is assumed. This checks the final placement only.
+
+```sh
+node_modules/.bin/vite-node scripts/drop-b.ts | python3 -B scripts/drop_b_check.py
+python3 -B scripts/drop_b_check.py reach-wall-main.json
+python3 -B scripts/drop_b_viewer_check.py http://localhost:3000/tandem.html
+```
+
+Python reconstructs the six bends by transporting a frame from the wall. It checks seating, grade, face and center envelopes, the datum, the coupling if present and the full feed. For the downstream checks it measures a temporary subsegment from the datum. The saved geometry contains no splice there unless the coupling is present. All 162 generated packets replayed, 54 each for an unbroken longer feed, a held feed and a 600 tie. These are variations on one synthetic section.

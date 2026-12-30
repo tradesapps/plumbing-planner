@@ -1,0 +1,65 @@
+"""Try the wall comparison, assembly changes and both exports at two widths."""
+import json
+import sys
+from playwright.sync_api import sync_playwright
+from drop_b_check import inspect
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox","--enable-unsafe-swiftshader"])
+    for w,h in [(1440,900),(390,844)]:
+        page=browser.new_page(viewport=dict(width=w,height=h),is_mobile=w==390,has_touch=w==390)
+        page.set_default_timeout(18000)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        if sys.argv[1].startswith("/"):
+            page.context.set_offline(True)
+            page.set_content(open(sys.argv[1]).read())
+            page.select_option("#preset","clean")
+            page.check("#keep")
+            page.select_option("#drop","street")
+        else:
+            page.goto(sys.argv[1]+"?case=clean&feed=held&drop=street")
+        def shot(key):
+            page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.screenshot(path=f"/tmp/dropB-{key}-{w}.png")
+        def export():
+            with page.expect_download() as save:
+                page.click("#save")
+            packet=json.load(open(save.value.path()))
+            assert inspect(packet)<1e-8
+            return packet
+        assert "0.00189" in page.inner_text("#fitB"), errors
+        shot("street")
+        assert export()["wallB"]["coupling"]
+        page.click('[data-view="b"]')
+        assert "100 coupling" in page.inner_text("#readout")
+        shot("coupling")
+        page.select_option("#drop","table")
+        assert "0.0005″ overlap" in page.inner_text("#fitB")
+        assert not page.is_visible("#save")
+        page.select_option("#drop","print")
+        assert "0.08868" in page.inner_text("#fitB")
+        assert page.is_visible("#save")
+        page.uncheck("#keep")
+        page.click('[data-pin="b"]')
+        page.select_option("#preset","cross")
+        assert not page.is_visible("#save")
+        page.click("#combine")
+        assert "600 wye" in page.inner_text("#fitB")
+        assert export()["combined"]["b"]["feed"]["a"]["z"]<48
+        page.select_option("#drop","street")
+        page.locator("#rollB").press("End")
+        assert "unresolved" in page.inner_text("#fitB") and not page.is_visible("#save")
+        page.locator("#rollB").press("Home")
+        assert "hits deck" in page.inner_text("#fitB")
+        page.locator("#rollB").press("ArrowRight")
+        page.locator("#rollB").press("ArrowRight")
+        page.locator("#rollB").press("ArrowRight")
+        assert page.is_visible("#save")
+        page.click("#reset")
+        assert not page.is_visible("#landing")
+        assert not errors, errors
+        print(w,"PASS",flush=True)
+        page.close()
+    browser.close()
