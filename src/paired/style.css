@@ -1,0 +1,129 @@
+#held {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#held button,
+.partbook .freeze {
+  font-size: 12px;
+  color: #066253;
+  background: #e6f6f1;
+  padding-inline: 6px;
+}
+#held svg,
+.partbook .freeze svg {
+  width: 14px;
+}
+#held:not(:empty),
+#message {
+  margin-top: 8px;
+}
+#message {
+  background: #fff2df;
+  color: #873702;
+  padding: 8px;
+  border-radius: 6px;
+}
+.linkbar {
+  display: block;
+  width: 100%;
+  height: auto;
+  text-anchor: middle;
+  font-size: 13px;
+}
+.matrix {
+  display: grid;
+  grid-template-columns: 58px repeat(var(--n), 1fr);
+  gap: 5px;
+  align-items: center;
+  text-align: center;
+}
+.matrix b,
+.legend,
+.limit {
+  font-size: 12px;
+  color: var(--muted);
+}
+.matrix button {
+  padding: 4px;
+  background: var(--bg, #eff2f2);
+  color: var(--tone, #71828a);
+  height: 36px;
+}
+.matrix button[aria-pressed="true"] {
+  outline: 2px solid #203943;
+  outline-offset: -2px;
+}
+.legend,
+.limit {
+  margin-top: 7px;
+}
+.cycle,
+.pairrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+.pairrow span {
+  background: #f0f5f5;
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: 6px;
+}
+.cycle {
+  margin: 8px 0 12px;
+}
+.cycle button {
+  background: #e6f3f1;
+  color: var(--green);
+  font-size: 22px;
+  line-height: 1;
+  min-width: 42px;
+}
+.partbook > div {
+  display: grid;
+  grid-template-columns: 1fr 61px 80px;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+  padding: 4px 0;
+}
+.partbook > div > button:first-child {
+  justify-content: start;
+  text-align: left;
+  font-weight: 500;
+  padding-inline: 2px;
+}
+.partbook .freeze[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.partbook {
+  margin: 12px 0;
+}
+@media (max-width: 430px) {
+  #views button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  #views {
+    gap: 0;
+  }
+  .partbook > div {
+    grid-template-columns: 1fr 56px 75px;
+  }
+  .pairrow span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  #views button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+}

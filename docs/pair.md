@@ -1,0 +1,41 @@
+# Two walls, one main · #232
+
+Open **[/pair.html](../pair.html)**. This synthetic site has two facing-away lavatory rough-ins, an open service space and a common 3″ main. It tests the coupling between two otherwise independent [wall](wall.md) assemblies. The single joist and the free space in the model describe a cropped trial. No site survey is inferred from a photo.
+
+## Try this sequence
+
+1. Start with **Fixed openings** and press **Inspect wyes**. The two red fittings overlap. The viewer draws both in their required positions and omits the impossible connector. **Evidence** shows why a finer grade search alone cannot fix the collision.
+2. Choose **Keep A and try new B openings**. With B at 32″ there are three grade combinations with a positive gap, all very tight. Choose **Try both walls in new framing**. The largest nominal gap in this menu is just over 4″. Gold highlights the connector. Its cut includes an additional 3″ for the two sockets.
+3. **Cut list → A · Floor drop → Pin** then **Options**. In the default new-framing solution, pinning this drop leaves eight choices. Pick a different cell or cycle grade pairs. Green marks the held pipe. Both ends are fixed. A dash means every listed choice there would move the pin. Choosing an incompatible trial leaves the plan unchanged.
+4. **Export** saves the trial. **Open** checks all the endpoints, grades and pins against a rebuilt assembly. Pinning is available only on passing pairs. Release the held drop before returning to the original fixed holes.
+5. Choose **Tight B openings** to inspect a clearance-only miss. The plate and deck clear the pipe, but the extra ⅛″ of required diameter cannot fit. The viewer leaves it flagged.
+
+![Two wyes and their connector in a different framing trial](reach/pair.png)
+
+## What was tested
+
+Coordinates in inches, Y up. A has an arm stop at (10,24,14) and a vent endpoint at (16,72,14). B has (16,24,46) and (22,72,46). The stubs face outwards. Each wall has two studs and a plate. The two subfloor panels meet at Z30. Both use the [same graded main, joist and nominal PVC data](wall.md). Only the cutaway crops timber. A new opening trial uses new stock with no prior penetrations. There is no change to the joist.
+
+| Trial | A centers | B centers | Passing pairs | Allowance only |
+|---|---|---|---:|---:|
+| Fixed Ø2⅝″ | 24 | 30 | 0 / 16 | 0 |
+| Keep A | 24 | 26, 28, 30, 32 | 3 / 64 | 0 |
+| New framing | 20, 22, 24, 26 | 26, 28, 30, 32 | 36 / 256 | 0 |
+| B at Ø2½″ | 20, 22, 24, 26 | 30 | 0 / 64 | 12 |
+
+These counts use four centered grades on each wall. The menu sorts passing combinations by exposed connector length. The separate cut replay reconstructs the two wye centers from branch ends, verifies three directed main segments, tests both fixture paths, the openings, and any held ends. The viewer also checks spacing among straight cuts, the wall fittings against timber, and separation across the two sets of fitted parts. Unresolved profile bounds do not prove a collision. Actual outer shapes, ability to assemble, grade margins, dry vent use and framing remain open.
+
+## Why the fixed openings fail for this particular assembly
+
+The first wye consumes ⅞″ + 1½″ downstream and the next consumes 4⅛″ + 1½″ upstream. That requires 8″ along the main. Each wall alone admits three grades, but none of the nine combinations has this room.
+
+For a continuous check let X be the drop center at Y 0.375″. The plate alone confines X to ±0.125″ of its bore center even if we waive all extra clearance. Let g be wall fall per inch from 1/48 to 1/24. A 90° sweep and straight branch to the 45° wye require the following wye station W in the X direction.
+
+```text
+u = 16 sqrt(2305 / (2303 + 192g − 2303g²))
+W = (X − 5.375g + u(1 + g²)) / (1 + g/48)
+```
+
+Bounding the denominator inside the square root between 2302 and 2311 gives 15.9 < u < 16.1. Over X from 19 to 33, substitution gives 15.6 < W − X < 16.1. The two wyes can therefore be at most (6 + 0.25 + 0.5) × √2305/48 = 6.751465″ apart along the main. This necessary condition excludes that connection pattern. Adding more elbows changes the equation and requires a separate test.
+
+Run `npx vitest run tests/paired tests/study tests/wall.test.ts`. Neither the finite counts nor this continuous bound applies to all possible ways of plumbing the room.

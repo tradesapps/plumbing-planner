@@ -36,7 +36,7 @@ const basis = (x: V, y: V) =>
   new T.Matrix4().makeBasis(x, y, new V().crossVectors(x, y));
 export { fittingLabels, type Fitting } from "./bodies";
 export type Part = Id | Fitting;
-export function plumbing(m: Result) {
+export function plumbing(m: Result, parts = m.parts) {
   const root = new T.Group();
   function install(
     id: Part,
@@ -150,7 +150,7 @@ export function plumbing(m: Result) {
       decal.castShadow = false;
     }
   }
-  m.parts.forEach(tube);
+  parts.forEach(tube);
   for (const b of bodies(m)) {
     if (b.type === "bend")
       install(
