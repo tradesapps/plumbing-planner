@@ -86,6 +86,32 @@
           <h2>Junction height</h2>
           <output id="height"></output>
         </div>
+        <details id="turnTest" class="notes" hidden>
+          <summary>Can more bends get past B?</summary>
+          <strong id="turnOutcome"></strong>
+          <p id="turnWhy"></p>
+          <svg
+            id="turnPlan"
+            role="img"
+            aria-label="Plan view of a trial elbow approaching the installed upright in the last stud bay"
+            viewBox="0 0 320 244"
+          ></svg>
+          <label for="turnPoint">Try a bend closer to the stud</label>
+          <input
+            type="range"
+            id="turnPoint"
+            min="0"
+            max="100"
+            step="1"
+            value="100"
+          />
+          <p id="turnGap"></p>
+          <p>
+            Top view of a trial turn only. The 3D layout stays put. Assumes a
+            323 at the wye, 0.95″ swept radius and a 1.25″ ball at each turn.
+            Actual fitting profiles remain unverified.
+          </p>
+        </details>
         <div id="wyeInfo" hidden></div>
         <details id="lift" class="notes" hidden>
           <summary>Would a different riser cut help?</summary>

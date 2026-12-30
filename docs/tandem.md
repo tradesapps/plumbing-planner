@@ -495,3 +495,18 @@ The separate pitch-space calculation starts at the fixed last corner. Raising th
 node_modules/.bin/vite-node scripts/lift.ts | python3 -B scripts/lift_check.py
 python3 -B scripts/lift_viewer_check.py http://localhost:3000/branch.html
 ```
+
+### Could extra turns get around the installed upright?
+
+Open `/branch.html?case=turn`. The top view moves a trial elbow independently of the installed reference. Select **Rotated pin** to see the alternative installation with a passing straight run. **B unbuilt** removes the installed-pipe argument.
+
+Work backwards from the 323 seated directly in the original wye. A straight at 0.25–0.26″/ft must go through the last stud before it turns. Assume a continuous 0.95″ radius about its axis and a ball of radius 1.25″ centered at each virtual turn. B’s vertical section has radius 1.1875″. These are explicit constraints of the trial geometry. A molded fitting could have a different profile.
+
+One heading misses the circular opening at the center plane. For the other heading, a straight extending back to X = 24.6″ includes the point nearest B. That point and the corresponding height lie inside the two finite runs. Even at the most favorable pitch the modeled overlap is 0.0001422″. If the first turn intervenes earlier, its center is between X = 24.6″ and 25.841522″. This bound allows a spherical cap inside the bore. Its circular section at the stud face must fit inside radius 1.0625″. Hence the center stays at least √(1.25² − 1.0625²) from X = 26.5″. Everywhere in this band the corner ball intersects B.
+
+Outward interval checks cover both headings and the full stated grade range. The Python comparison uses monotone angles and checks the rotated layout independently. No number of turns upstream of the stud changes this specific obstruction. The argument leaves other terminal assemblies and passages open. An unfinished coverage check alone says nothing about a route.
+
+```sh
+node_modules/.bin/vite-node scripts/tail-block.ts | python3 -B scripts/tail_block_check.py
+python3 -B scripts/tail_block_viewer_check.py http://localhost:3000/branch.html
+```

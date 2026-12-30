@@ -1,3 +1,4 @@
+import { lastTurn } from "./tail-panel";
 import { liftStudy } from "./lift";
 import { pinComparison, pinnedPacket } from "./wye-pin";
 import "../bay/style.css";
@@ -23,6 +24,8 @@ function switchPin(held: boolean) {
   const fixed = pin();
   e("changeHeight").hidden = e("changeRise").hidden = !!fixed;
   e("wyeInfo").hidden = !fixed;
+  e("turnTest").hidden = !fixed || !held;
+  if (fixed && held) lastTurn(study, fixed === "b");
   e("lift").hidden = fixed !== "a" || !held;
   if (!e("lift").hidden) {
     const trial = liftStudy(study),
@@ -230,7 +233,8 @@ e("minus").onclick = () => view.zoom(0.8);
 bands();
 choose(selected);
 if (params.get("case") === "rise") e("solve").click();
-if (params.get("case") === "pin") {
+if (["pin", "turn"].includes(params.get("case") ?? "")) {
+  if (params.get("case") === "turn") e("turnTest").setAttribute("open", "");
   wye.value = "a";
   switchPin(selected.held);
 }
