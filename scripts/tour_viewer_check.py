@@ -64,6 +64,22 @@ with sync_playwright() as pw:
         assert enlarged["s"]["turns"]==[60,22.5,22.5]
         assert min(enlarged["build"]["cuts"][1:3])>=1.75
         report(enlarged)
+        page.select_option("#reference","family")
+        check("#result","centers held")
+        check("#transfer","0.80782")
+        recut=save()
+        assert recut["s"]["source"]=="family"
+        assert recut["build"]["rolls"]==enlarged["build"]["rolls"]
+        report(recut)
+        page.select_option("#spaceCase","A19")
+        check("#transfer","hits framing")
+        check("#result","Different order fits")
+        report(save())
+        page.select_option("#spaceCase","B05")
+        check("#result","Gap excluded in 27 orders")
+        assert page.is_disabled("#save")
+        page.select_option("#reference","print")
+        assert save()["s"]["source"]=="print"
         page.select_option("#spaceCase","B26")
         check("#result","Gap excluded in 27 orders")
         assert page.is_disabled("#save")

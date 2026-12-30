@@ -28,8 +28,8 @@ export function reconstruct(s: Scheme, b: Build) {
     throw Error("Expected four finite cuts and three rolls");
   const takeoff: Record<Bend, number> = {
     45: 1.5,
-    60: 1.25,
-    22.5: s.source === "revit324" ? 0.69 : 0.5,
+    60: s.source === "family" ? 1.31 : 1.25,
+    22.5: s.source === "print" ? 0.5 : 0.69,
   };
   const axes = [up.clone().negate()];
   const starts: V[] = [],

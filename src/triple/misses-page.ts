@@ -1,3 +1,4 @@
+import { referenceFit } from "./reference-fit";
 import { room, visible } from "./exposed";
 import "../bay/style.css";
 import "../bay/tags.css";
@@ -33,6 +34,7 @@ function focus(v: View) {
 }
 const title = (v: number[]) => v.join("° · ") + "°";
 const gap = document.querySelector<HTMLSelectElement>("#gap")!;
+const reference = document.querySelector<HTMLSelectElement>("#reference")!;
 const cases = document.querySelector<HTMLSelectElement>("#spaceCase")!;
 for (const target of all.filter((t) => t.group !== "shallow"))
   cases.append(new Option(target.id + " · " + target.group, target.id));
@@ -62,9 +64,30 @@ function show(id: string, requested = 0) {
   function pick(
     r: typeof initial,
     lower: string = "",
-    study?: ReturnType<typeof room>,
+    study?: ReturnType<typeof room> | ReturnType<typeof referenceFit>,
   ) {
     gap.value = String(study ? requested : 0);
+    const alt = study && "held" in study ? study : null;
+    reference.value = alt ? "family" : "print";
+    e("refChoice").hidden = !study;
+    const held = alt?.held;
+    const why = held?.fail
+      ? {
+          gap: "The recut loses the requested gap.",
+          frame: "The recut hits framing.",
+          window: "The recut misses the placement window.",
+          unconfirmed: "The recut needs a body check.",
+          seating: "The recut cannot seat both ends.",
+        }[held.fail]
+      : "All three centers stay fixed.";
+    e("transfer").textContent = !alt
+      ? "Choose Revit tables to test the same cut list."
+      : held
+        ? "With catalog cuts and rolls, the outlet misses by " +
+          f(held.error) +
+          "″. " +
+          why
+        : "No catalog plan met this gap in this search. Testing the Revit dimensions separately.";
     const follow = !study && id === "A05" && r.status === "budget";
     e("follow").hidden = !follow;
     const down = document.getElementById("down") as HTMLSelectElement;
@@ -114,6 +137,7 @@ function show(id: string, requested = 0) {
     const outcome = study
       ? {
           kept: "Original cuts work",
+          recut: "Recut · centers held",
           same: "New cuts · same order",
           changed: "Different order fits",
           excluded: "Gap excluded in 27 orders",
@@ -131,11 +155,13 @@ function show(id: string, requested = 0) {
     const explanation = study
       ? study.p
         ? "Started with " +
-          title(q.s.turns) +
+          title(alt?.printed?.s.turns ?? q.s.turns) +
           ". " +
           study.tested.length +
           " orders rechecked."
-        : "The original route still works without this gap. Same endpoints and placement window."
+        : alt
+          ? "Revit trial only. Same endpoints and placement window."
+          : "The original route still works without this gap. Same endpoints and placement window."
       : next
         ? next.proof.boxes +
           " intervals · " +
@@ -149,6 +175,7 @@ function show(id: string, requested = 0) {
           : r.proof.boxes + " intervals · " + r.probes + " midpoint trials.";
     e("target").innerHTML =
       "<b>" +
+      (alt ? "Revit · " : "") +
       (study && !p ? "Original · " : "") +
       title(item.s.turns) +
       "</b>Target (" +
@@ -167,7 +194,9 @@ function show(id: string, requested = 0) {
       " · " +
       outcome;
     e("pipeFaces").textContent =
-      (study ? "Original minimum " + f(visible(study.original)) + "″. " : "") +
+      (study
+        ? "Original catalog minimum " + f(visible(study.original)) + "″. "
+        : "") +
       (p
         ? "Visible pipe " +
           f(p.build.cuts[1] - 1.5) +
@@ -202,13 +231,16 @@ function show(id: string, requested = 0) {
             JSON.stringify(
               {
                 ...item,
+                s: p.s,
                 mode: study ? "exposed" : next ? "body" : mode,
                 ...(study
                   ? { minimumExposed: requested, originalOrder: q.s.turns }
                   : {}),
                 lowerBy: Number(lower),
                 build: p.build,
-                scope: "Synthetic printed three-bend geometry only.",
+                scope: alt
+                  ? "Synthetic Revit table three-bend geometry only."
+                  : "Synthetic printed three-bend geometry only.",
               },
               null,
               2,
@@ -265,12 +297,14 @@ function show(id: string, requested = 0) {
       pick(initial);
       return;
     }
-    const t = room(q, value);
+    const t =
+      reference.value === "family" ? referenceFit(q, value) : room(q, value);
     const selected = t.p
       ? rows.find((row) => row.item.s.turns.join() === t.p!.s.turns.join())!
       : initial;
     pick(selected, "", t);
   }
+  reference.onchange = () => compare(Number(gap.value));
   gap.onchange = () => compare(Number(gap.value));
   if (requested) {
     compare(requested);

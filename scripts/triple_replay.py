@@ -20,7 +20,7 @@ def run(s,build):
     N=(-1,0,0)
     P=(s["x"],s["startY"],0.)
     cuts=build["cuts"]
-    leg={60:1.25,45:1.5,22.5:.69 if s['source']=='revit324' else .5}
+    leg={60:1.31 if s['source']=='family' else 1.25,45:1.5,22.5:.5 if s['source']=='print' else .69}
     residual=[c-(.75 if i==3 else 1.5) for i,c in enumerate(cuts)]
     slopes=[]
     centers=[]

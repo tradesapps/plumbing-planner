@@ -91,6 +91,14 @@
             </div>
           </div>
           <p id="pipeFaces"></p>
+          <div id="refChoice" hidden>
+            <label for="reference">2″ ABS dimensions</label>
+            <select id="reference">
+              <option value="print">Charlotte catalog</option>
+              <option value="family">Charlotte Revit tables</option>
+            </select>
+            <p id="transfer"></p>
+          </div>
           <details>
             <summary>How is this measured?</summary>
             <p>
@@ -98,6 +106,13 @@
               Choosing a minimum restarts from the original terminals and tries
               the original order first. It can also try other orders. This is a
               working preference. No code or access check is implied.
+            </p>
+            <p>
+              For a minimum gap, compare Charlotte's printed dimensions with its
+              SmartBIM rows. The 60° stop changes from 1.25″ to 1.31″ and 22½°
+              from 0.50″ to 0.69″. The 45° stop stays at 1.50″. The Revit trial
+              keeps centers first, then tries other placements. This compares
+              dimensions only. Verify actual parts.
             </p>
             <p>
               Changing search method or picking an order below clears the
@@ -127,10 +142,10 @@
             out the route.
           </p>
           <p>
-            These tests use printed ABS takeoffs, nominal profiles and a minimum
-            fall of ¼″ per foot. The middle bend may have a required center
-            position along X. The reference cuts are withheld from search. Field
-            use, support, venting and access are unverified.
+            The original tests use printed ABS takeoffs, nominal profiles and a
+            minimum fall of ¼″ per foot. The middle bend may have a required
+            center position along X. The reference cuts are withheld from
+            search. Field use, support, venting and access are unverified.
           </p>
         </details>
       </aside>

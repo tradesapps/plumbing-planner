@@ -133,3 +133,10 @@
   color: #006653;
   font-weight: 600;
 }
+
+#refChoice select {
+  width: 100%;
+}
+#transfer {
+  color: #285466;
+}

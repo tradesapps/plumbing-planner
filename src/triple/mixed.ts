@@ -9,11 +9,19 @@ export type Scheme = {
   startY: number;
   end: Terminal;
   turns: Set3;
-  source: "print" | "revit324";
+  source: "print" | "revit324" | "family";
 };
 export const radians = Math.PI / 180;
 export const stop = (a: Bend, source: Scheme["source"]) =>
-  a === 45 ? 1.5 : a === 60 ? 1.25 : source === "print" ? 0.5 : 0.69;
+  a === 45
+    ? 1.5
+    : a === 60
+      ? source === "family"
+        ? 1.31
+        : 1.25
+      : source === "print"
+        ? 0.5
+        : 0.69;
 export const down = new V(0, -1, 0);
 const cos = (a: number) => Math.cos(a * radians);
 export type Branch = { u: V; v: V; roll: number; sign: number };

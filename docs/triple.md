@@ -161,3 +161,50 @@ node_modules/.bin/vite-node scripts/pipe-room.ts | python3 -B scripts/pipe_room_
 The independent reconstruction rechecks all 210 placements, including
 repeated choices, from cuts and relative roll angles. The placement gate
 limits the center of the fitting. It does not simulate a cutout.
+
+## Keep the elbows, change the reference
+
+In `/tour.html` or `/misses.html`, select A05, choose **At least ¼″** between
+hubs and change **2″ ABS dimensions** to **Charlotte Revit tables**. The
+[manufacturer sources](street.md#published-dimensions) give different
+stop distances on the 60° and 22½° parts. This trial substitutes both rows
+together. The earlier 324-only comparison stays available separately.
+
+A05's 60° / 22½° / 22½° plan misses the outlet by 0.80782″ if the catalog
+cuts and rolls are reused unchanged. Each leg becomes longer by the two
+adjacent changes in takeoff. Shortening each cut by that sum keeps all
+three centers and both terminals. The end cuts have only one neighbor.
+
+| A05, inches | Drop | First link | Second link | Outlet |
+| --- | ---: | ---: | ---: | ---: |
+| Catalog | 5.84039 | 2.15289 | 3.25988 | 8.97887 |
+| Revit | 5.78039 | 1.90289 | 2.87988 | 8.78887 |
+| Difference | 0.06 | 0.25 | 0.38 | 0.19 |
+
+The table is rounded for reading. Download the selected full-precision
+plan for replay. Recalculating the lengths does not guarantee clearance.
+Try A19 for a framing conflict that a different order fixes, and B05 for
+a catalog success that loses the requested gap with the table dimensions.
+
+Of 70 catalog successes at ¼″, 67 miss the outlet with the same cuts
+and rolls, by up to 0.81872″. Three keep their cuts and 44 keep the
+centers with recutting. Of the remaining 23, 19 lose the gap and four
+fail the framing check. Moving the bends in the same order recovers 15,
+and changing order recovers seven. The full dimensional substitution
+gives 69 successes in the 72 synthetic trials. B05, B26 and B29 fail in
+all 27 tested hub orders at this gap. The latter two also fail in print.
+
+The independent check reconstructs the cut lists, measures distances
+between intersections and compares every recut and outlet miss. For the
+three exclusions it swings back from the outlet, bounds both possible
+intermediate directions and clips a polygon of possible extra straight
+lengths using the fixed endpoint, depth, grade and any placement window.
+All 81 order checks emptied the relaxed region in 833 angular intervals.
+
+```sh
+node_modules/.bin/vite-node scripts/reference-fit.ts | python3 -B scripts/reference_fit_check.py
+```
+
+These are two dimensional assumptions with the same ¾″ seats and trial
+shells. Neither provides an as-built measurement or installation approval.
+No movement in a socket is assumed. The requested gap is optional.

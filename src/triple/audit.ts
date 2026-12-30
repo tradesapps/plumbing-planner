@@ -45,7 +45,9 @@ const sine = (k: Bend) =>
   k === 60 ? sqrt(real(0.75)) : ray(k === 45 ? 2 : 1).z;
 const lip = (k: Bend, source: Scheme["source"]) =>
   k === 60
-    ? real(2)
+    ? source === "family"
+      ? div(real(206), real(100))
+      : real(2)
     : k === 45
       ? real(2.25)
       : source === "print"
