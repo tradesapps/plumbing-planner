@@ -561,3 +561,15 @@ The Python check recomputes the radial support at six bore faces, the two crossi
 node_modules/.bin/vite-node scripts/locked.ts | python3 -B scripts/locked_check.py
 python3 -B scripts/locked_viewer_check.py http://localhost:3000/locked.html
 ```
+
+### How much allowance is left?
+
+On `/locked.html` keep B pinned, leave A free, choose 1.57″, and click **How much clearance can I keep?** The existing stud holes and the true 1.9″ vent diameter stay fixed. The requested allowance is ⅛″ on **diameter**. The calculation tests an enlarged pipe at each stud face. The true pipe alone is checked against B. A smaller allowance cannot authorize cutting or certify a layout.
+
+At 1.57″ extra depth, a 4.558399200439453″ connector keeps 0.0978851318359375″ of extra diameter. No cut in the continuous 4⅜–4⅞″ range in this orientation can keep 0.09789276123046875″ for the trial crossing. A cut on the 1/32″ grid had suggested a much larger loss. The range concerns the best extra diameter for the specific rear crossing. The physical pipe and the upper stack plan location stay fixed in size and plan respectively. The loose link moves the upper run and stack branch height.
+
+For each proposed diameter, the interval calculation filters cuts against the most favorable B crossing and the required ellipse support in all six faces. A verified lower bound needs a real cut and replay. An upper bound can decrease only after the entire cut interval has been excluded. An unfinished check keeps both prior bounds unchanged. At 1.568″ the interval remains wider than at 1.57″. At 1.567″ even the bare pipe is excluded in this model. No change to the acceptance threshold or exported routes.
+
+```sh
+node_modules/.bin/vite-node scripts/extra-diameter.ts | python3 -B scripts/extra_diameter_check.py
+```

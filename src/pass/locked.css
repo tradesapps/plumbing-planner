@@ -76,3 +76,24 @@
   margin-top: 6px;
   line-height: 1.4;
 }
+#lossButton {
+  width: 100%;
+  margin: 10px 0;
+}
+#loss {
+  padding: 12px;
+  background: #fff6e2;
+  font-size: 13px;
+  border-top: 1px solid #eadaba;
+}
+#loss p {
+  margin: 6px 0 0;
+}
+#loss meter {
+  display: block;
+  width: 100%;
+  height: 16px;
+}
+#loss meter::-webkit-meter-optimum-value {
+  background: #bf7416;
+}

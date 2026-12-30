@@ -20,6 +20,7 @@ export function faces(
   center: V,
   width: number,
   diameter: number,
+  extraDiameter = 0.125,
 ) {
   if (Math.abs(out.x) < 1e-8 || Math.abs(out.length() - 1) > 1e-8)
     throw Error("Check pipe axis");
@@ -38,7 +39,7 @@ export function faces(
       center: center.clone().setX(x),
       p,
       gap: diameter / 2 - radius(od / 2),
-      reserve: diameter / 2 - radius((od + 0.125) / 2),
+      reserve: diameter / 2 - radius((od + extraDiameter) / 2),
     };
   });
 }

@@ -21,7 +21,7 @@ bank=iv.atan2(iv.sqrt(1-co**2),co)
 X=36-x
 Z=N('1.53125')-z
 bearing=iv.atan2(Z,X)
-def lost(lo,hi,full,depth,radius=0):
+def lost(lo,hi,full,depth,radius=0,extra_od=None):
     length=N([lo,hi])+N('2.26')
     lateral=(length+N('5.32'))*c*iv.sin(bank)
     angle=bearing+iv.atan2(lateral,iv.sqrt(X**2+Z**2-lateral**2))
@@ -38,7 +38,7 @@ def lost(lo,hi,full,depth,radius=0):
         return True
     # The tilted ellipse contains a circle. A normal along the offset
     # strengthens this test, while still giving a lower bound.
-    r=N('1.0125' if full else '.95')
+    r=N('1.0125' if full else '.95') if extra_od is None else N('.95')+N(extra_od)/2
     for hx,hy,hz in holes:
         for side in (-.75,.75):
             u=cy+(hx+side-cx)*dy-pin(hy)

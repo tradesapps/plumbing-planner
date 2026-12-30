@@ -3,6 +3,7 @@ import { crossB, crossingRecord } from "./cross-b";
 import { dropB, wallPacket } from "./drop-b";
 import { seatB } from "./seat-b";
 import { ventSite, ventBetween } from "./vent-choice";
+import { keepDiameter } from "./extra-diameter";
 import { startLink } from "./fixed-posts";
 
 type Ends = [number[], number[]];
@@ -20,7 +21,8 @@ const matches = (pair: Ends, ref: Ends) =>
   pair.every(
     (p, i) => ref[i]?.length === 3 && p.every((x, j) => x === ref[i][j]),
   ) && ref.length === 2;
-export function locked(s: Setup) {
+export function locked(s: Setup, estimate = false) {
+  let allowance: ReturnType<typeof keepDiameter> | undefined;
   const { depth, locks, between } = s;
   if (!(depth >= 1.55 && depth <= 1.75) || typeof between !== "boolean")
     throw Error("Check chase settings");
@@ -43,6 +45,11 @@ export function locked(s: Setup) {
     const x = ventBetween(depth, true);
     coverage = x.range.status;
     if (x.t && !cuts.includes(x.t.cut)) cuts.push(x.t.cut);
+    if (!x.t && estimate && coverage === "excluded") {
+      allowance = keepDiameter(depth);
+      if (allowance.cut !== null && !cuts.includes(allowance.cut))
+        cuts.push(allowance.cut);
+    }
     if (!x.t) {
       const near = ventBetween(depth, false);
       if (near.t && !cuts.includes(near.t.cut)) cuts.push(near.t.cut);
@@ -127,7 +134,18 @@ export function locked(s: Setup) {
       r.index === drops[0].index &&
       r.turn === "rolled",
   );
-  return { options, full, near, clashes, pick, original, coverage, main, cuts };
+  return {
+    options,
+    full,
+    near,
+    clashes,
+    pick,
+    original,
+    coverage,
+    main,
+    cuts,
+    allowance,
+  };
 }
 export type LockRow = ReturnType<typeof locked>["pick"];
 export function lockedPacket(s: Setup, id: string) {

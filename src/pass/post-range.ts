@@ -11,7 +11,7 @@ import {
   real as R,
   type I,
 } from "../bay/bounds";
-import { fixedPosts, startMark, template } from "./fixed-posts";
+import { fixedPosts, startMark, template, faces } from "./fixed-posts";
 import { direct } from "./direct";
 import { headerSite } from "./head";
 const c = sqrt(R(0.5)),
@@ -31,7 +31,11 @@ export function postRange(
   limit = 2048,
   reading = 0,
   favorable = false,
-  shared?: { depth: number; accept: (cut: number) => boolean },
+  shared?: {
+    depth: number;
+    extraDiameter?: number;
+    accept: (cut: number) => boolean;
+  },
 ) {
   if (
     Math.abs(shift) > 0.05 ||
@@ -52,6 +56,12 @@ export function postRange(
       !(shared.depth >= 1.5 && shared.depth <= 2))
   )
     throw Error("Shared wall only");
+  const custom = shared?.extraDiameter;
+  if (
+    custom !== undefined &&
+    (extra || reading !== 0 || !(custom >= 0 && custom <= 0.125))
+  )
+    throw Error("Check extra diameter");
   let blockedByVent = 0;
   const seed = template(
     direct(headerSite().site, "inclined", "table", 1, 2.625),
@@ -61,7 +71,12 @@ export function postRange(
   const x = sub(R(36), R(start.x)),
     z = sub(target, R(start.z)),
     l2 = add(square(x), square(z));
-  const radius = extra ? R(1.0125) : R(0.95);
+  const radius =
+    custom === undefined
+      ? extra
+        ? R(1.0125)
+        : R(0.95)
+      : add(R(0.95), mul(R(0.5), R(custom)));
   // The translated center moves with both faces. A larger aperture is
   // only a necessary test. It can never produce a physical witness.
   const boundary = add(R(1.0625), R(favorable ? reading : -reading));
@@ -149,6 +164,12 @@ export function postRange(
     if (
       !favorable &&
       (!shared || shared.accept(row.cut)) &&
+      (custom === undefined ||
+        row.posts.every((p) =>
+          faces(row.fixed.seat, row.fixed.out, p.p, 1.5, 2.125, custom).every(
+            (face) => face.reserve > 1e-10,
+          ),
+        )) &&
       (row.fixed.status === "conditional" ||
         (!extra && row.fixed.status === "allowance")) &&
       (reading === 0 ||

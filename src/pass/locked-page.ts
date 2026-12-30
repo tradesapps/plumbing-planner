@@ -144,6 +144,29 @@ function display(r: LockRow) {
     : m.near.length
       ? "near"
       : "blocked";
+  const allowance = m.allowance;
+  const panel = e("loss");
+  e("lossButton").hidden =
+    !!allowance || !m.near.length || m.coverage !== "excluded";
+  panel.hidden = !allowance;
+  panel.replaceChildren();
+  if (allowance) {
+    const { low, high, cut } = allowance;
+    const lower = (v: number) => fmt(Math.floor(v * 1e6) / 1e6);
+    const upper = (v: number) => fmt(Math.ceil(v * 1e6) / 1e6);
+    if (
+      low !== null &&
+      high !== null &&
+      m.options.some((r) => r.cut === cut && r.status === "allowance")
+    ) {
+      panel.innerHTML = `<strong>Keep ${lower(low)} of ⅛″</strong>
+       <meter min="0" max="0.125" value="${low}" aria-label="Extra pipe diameter retained"></meter>
+       <p>Best extra diameter at the stud holes is between ${lower(low)} and ${upper(high)}. A ${fmt(cut!)} connector works at the lower bound. That leaves ${lower(0.125 - high)} to ${upper(0.125 - low)} short.</p>
+       <p>Fixed holes and pipe sizes. Only the extra allowance changes. This remains an exception.</p>`;
+    } else
+      panel.textContent =
+        "Could not verify the extra diameter for this selection.";
+  }
   const root = e("choices");
   cards.clear();
   root.replaceChildren();
@@ -213,6 +236,17 @@ e("drop").onclick = () => {
   if (s.locks.drop) delete s.locks.drop;
   else s.locks.drop = chosen.pins.drop;
   refresh(true);
+};
+e("lossButton").onclick = () => {
+  m = locked(s, true);
+  const improved = m.options.find(
+    (r) =>
+      r.cut === m.allowance?.cut &&
+      r.index === chosen.index &&
+      r.turn === "rolled" &&
+      r.status === "allowance",
+  );
+  display(improved ?? m.pick);
 };
 e("depth").onchange = e("method").onchange = () => refresh();
 document
