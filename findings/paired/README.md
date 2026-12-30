@@ -136,3 +136,48 @@ python3 -B scripts/compare_hold.py /tmp/before.jsonl /tmp/after.jsonl
 ```
 
 On seed 2321233 the [balanced run](hold-roomier.json) preserved all 1,536 first placements. It improved 635. The number with less than 1/16″ exposed dropped from 515 to six. Every selected route was reconstructed in Python. For each of those six cases a separate check found a less cramped alternative in slot two or three by changing bend sides and free grades. In some cases the drops move inside the same openings. These alternatives are separate from the counts for rebalancing. The [viewer](../../docs/pair.md#which-option-leaves-room) lets you compare A-014.
+
+### Transfer to unseen layouts
+
+Seed 2321234 was set before running on these sites. Reproduce by adding `--fresh` to the Python input generator and at the end of both solver invocations in the balancing comparison. Input SHA-256 on this box was `5a0a719e57812004106997ef957d1c7556911560fa823a0101ba2fc12ef5c39a`.
+
+| Same 384 new layouts, four tests each | [Joint search](transfer-before.json) | [Rebalance](transfer-after.json) |
+|---|---:|---:|
+| First choices recovered | 1,536 | 1,536 |
+| Under 1/16″ exposed | 509 | 4 |
+| Maximum independent endpoint discrepancy | 2.85 × 10⁻¹⁴″ or less | 2.85 × 10⁻¹⁴″ or less |
+| Seconds on this box | 356 | 345 |
+
+No cutoff, 638 improved exposed lengths. This is a change in proposal quality for the first fit on synthetic sites. It does not make a broader range of routings searchable. The trials share a generator and have substantial room inside most holes. Paired tests on the same layout are correlated.
+
+### Rounding and recovery
+
+```sh
+python3 -B scripts/survey_reference.py > /tmp/tape.json
+npx vite-node scripts/survey-challenge.ts /tmp/tape.json /tmp/tape.jsonl
+python3 -B scripts/survey_reference.py /tmp/tape.jsonl
+```
+
+Use a new output file for each run. On seed 2321233 keep only the site, a bookkeeping ID and the horizontal and vertical projections from the known start to the hidden A arm stop, rounded separately to the nearest 1/16″. No true endpoint or grade enters the search. [Results](survey.json) in 149 seconds on this box.
+
+* Exact interpretation eliminated all 384 before the first assembly probe. Even in the right topology the tee length and the fall have to agree.
+* All 384 true grades were inside their bands. All three probes on all 384 sites gave a nominal fit, with independent replay of all 1,152 witnesses. These are relatively generous bores. The [borderline reading](../../docs/pair.md#when-a-tape-reading-changes-the-answer) gives a different result between the two extremes.
+* No midpoint prediction recovered the true end within the numerical pin threshold. The median error was 0.016245″ and the largest was 0.031160″. A compatible prediction can guide a layout but cannot substitute for the actual locked part.
+
+### Holding the pipe between wyes
+
+Starting from seed 2321235, take 384 independently built routes and replace the opening inputs with four paired conditions for each route. The openings are centered on the planted pipe axes to six decimal places. Keep the two endpoints and diameter of the 3″ link between wyes. No grade, connector length, choice of bends or neighboring cut is given to search. Check the reference assemblies first and independently reconstruct all selected results afterward.
+
+| Condition | Diameter of the plate and deck holes | Known route |
+|---|---|---|
+| Ordinary | 2⅝″ | Full allowance |
+| Close | Minimum at the reference grade for the allowance plus 0.002″, rounded up to a millionth | Full allowance |
+| Small | 2½″ | Physical clearance only |
+| Edge | Minimum at the reference grade for wood clearance plus 0.002″, rounded up to a millionth | Physical clearance only |
+
+Close and edge deliberately exercise a boundary. The decimals control a numerical experiment, with no implied construction precision. No favorable outcome can override another check. The only exception permitted in the last two conditions is less than the requested extra ⅛″ of **diameter**. The 100 candidate limit applies to assembled probes. Linear optimization and inference work are timed separately from the probe count.
+
+```sh
+python3 -B scripts/bridge_reference.py > /tmp/bridge.json
+npx vite-node scripts/hold-challenge.ts /tmp/bridge.json /tmp/bridge.jsonl run roomier --bridge
+```

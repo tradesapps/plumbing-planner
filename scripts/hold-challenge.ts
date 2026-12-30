@@ -15,10 +15,11 @@ import { verifyCuts } from "../src/paired/verify";
 import { findPair, reproduce } from "../src/paired/search";
 
 const [, , input, path, run = "validate", policy = "combined"] = process.argv;
+const bridge = process.argv.includes("--bridge");
 const fresh = process.argv.includes("--fresh");
 const cases = JSON.parse(readFileSync(input, "utf8"));
 let error = 0;
-for (const { id, site, reference: g } of cases) {
+for (const { id, site, reference: g, expected = "fit" } of cases) {
   const A = { x: g.axes.A, grade: g.grades.A },
     B = { x: g.axes.B, grade: g.grades.B };
   const c = verifyCuts(
@@ -33,7 +34,11 @@ for (const { id, site, reference: g } of cases) {
     },
     g.tubes,
   );
-  assert.deepEqual(c.errors, [], id);
+  assert.deepEqual(
+    c.errors,
+    expected === "reserve" ? ["A allowance", "B allowance"] : [],
+    id,
+  );
   const known = assemble(
     branch(
       "A",
@@ -52,7 +57,7 @@ for (const { id, site, reference: g } of cases) {
       site.B.x,
     ),
   );
-  assert.equal(known.status, "fit", id);
+  assert.equal(known.status, expected, id);
   for (const [k, v] of Object.entries(known.cuts)) {
     error = Math.max(
       error,
@@ -74,15 +79,21 @@ const finished = readFileSync(path, "utf8")
   .map((s) => JSON.parse(s));
 let step = 0;
 for (const { id, site, shape, reference: g } of cases) {
-  const groups: [string, TubeId | null][] = [
-    ["free", null],
-    ["arm", "A.arm"],
-    [
-      "branch",
-      shape === "direct" ? "A.branch" : shape === "A" ? "A.middle" : "B.middle",
-    ],
-    ["inlet", "inlet"],
-  ];
+  const groups: [string, TubeId | null][] = bridge
+    ? [["bridge", "bridge"]]
+    : [
+        ["free", null],
+        ["arm", "A.arm"],
+        [
+          "branch",
+          shape === "direct"
+            ? "A.branch"
+            : shape === "A"
+              ? "A.middle"
+              : "B.middle",
+        ],
+        ["inlet", "inlet"],
+      ];
   for (const [trial, key] of groups) {
     const pins: Pin[] = key
       ? [
@@ -124,7 +135,7 @@ for (const { id, site, shape, reference: g } of cases) {
       };
       appendFileSync(path, JSON.stringify(row) + "\n");
     }
-    const label = shape + "-" + trial;
+    const label = bridge ? id.split("-").at(-1) : shape + "-" + trial;
     const group = summary.get(label) ?? {
       n: 0,
       fit: 0,
@@ -150,7 +161,7 @@ const audit = JSON.parse(
     "python3",
     [
       "-B",
-      "scripts/hold_reference.py",
+      bridge ? "scripts/bridge_reference.py" : "scripts/hold_reference.py",
       "--audit",
       path,
       ...(fresh ? ["--fresh"] : []),
@@ -162,14 +173,15 @@ console.log(
   JSON.stringify(
     {
       cases: cases.length,
-      seed: fresh ? 2321234 : 2321233,
+      seed: bridge ? (fresh ? 2321236 : 2321235) : fresh ? 2321234 : 2321233,
       policy,
       trials: step,
       referenceMaxError: error,
       ...audit,
       seconds: (performance.now() - start) / 1000,
       resumedAt: finished.length,
-      groups: Object.fromEntries(summary),
+      counts: bridge ? Object.fromEntries(summary) : undefined,
+      groups: bridge ? audit.groups : Object.fromEntries(summary),
     },
     null,
     2,

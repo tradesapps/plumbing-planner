@@ -1,0 +1,34 @@
+{
+  "sites": 384,
+  "resolution": 0.0625,
+  "gradesContained": 384,
+  "groups": {
+    "literal": {
+      "cutoffs": 0,
+      "probes": 0,
+      "miss": 384
+    },
+    "low": {
+      "cutoffs": 0,
+      "probes": 4287,
+      "fit": 384
+    },
+    "mid": {
+      "cutoffs": 0,
+      "probes": 4287,
+      "fit": 384
+    },
+    "high": {
+      "cutoffs": 0,
+      "probes": 4291,
+      "fit": 384
+    }
+  },
+  "disagreements": 0,
+  "replayed": 1152,
+  "maxReplayError": 2.876656200481457e-14,
+  "medianGradeWidth": 0.015558492372645949,
+  "medianMidpointError": 0.016244998622403025,
+  "worstMidpointError": 0.031159639177246394,
+  "withinNumericalTolerance": 0
+}

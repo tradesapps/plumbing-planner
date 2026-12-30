@@ -10,8 +10,8 @@ SEED = 2321234 if "--fresh" in sys.argv else 2321233
 PER_SHAPE = 128
 
 
-def samples():
-    rng = Random(SEED)
+def samples(seed=SEED):
+    rng = Random(seed)
     for i in range(PER_SHAPE):
         for shape in ("direct", "A", "B"):
             a, b = rng.uniform(20.75,21.97), rng.uniform(30.64,31.60)
