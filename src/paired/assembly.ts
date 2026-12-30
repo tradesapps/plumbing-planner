@@ -74,6 +74,7 @@ export function branch(
   diameter = 2.625,
   proposed = false,
   cut = 0,
+  boreX = placement.x,
 ) {
   const { x, grade } = placement;
   const terminal = mount[side];
@@ -82,17 +83,20 @@ export function branch(
     !Number.isFinite(grade) ||
     grade < 0.25 ||
     grade > 0.5 ||
-    x < 20 + terminal.shift ||
-    x > 26 + terminal.shift ||
+    boreX < 20 + terminal.shift ||
+    boreX > 26 + terminal.shift ||
+    !Number.isFinite(boreX) ||
+    Math.round(boreX * 1e6) / 1e6 !== boreX ||
+    Math.abs(x - boreX) > 0.25 ||
     !Number.isFinite(x)
   )
     throw Error("Outside branch range");
   // Both rough-ins share world coordinates. Only the terminal and its
   // wall move. The joist and the graded main are not translated.
-  const site = { ...existing, center: x, diameter };
+  const site = { ...existing, center: boreX, diameter };
   const job = jobFor({
     ...site,
-    center: Math.round((x - terminal.shift) * 1e6) / 1e6,
+    center: Math.round((boreX - terminal.shift) * 1e6) / 1e6,
   });
   job.site.members.splice(1, 3, ...framing(side));
   for (const w of framing(side === "A" ? "B" : "A"))
@@ -106,7 +110,7 @@ export function branch(
     p.z = terminal.wallZ;
   }
   for (const o of job.site.openings.slice(0, 2)) {
-    o.center.x = x;
+    o.center.x = boreX;
     o.center.z = terminal.wallZ;
     if (proposed) o.status = "proposed";
   }

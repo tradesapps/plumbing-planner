@@ -15,12 +15,16 @@ let maxError = 0;
 const start = performance.now();
 for (const { id, site, reference, group } of data) {
   const { cut, grades, tubes, expected } = reference;
-  const at = (side: "A" | "B") => ({ x: site[side].x, grade: grades[side] });
+  const at = (side: "A" | "B") => ({
+    x: reference.axes?.[side] ?? site[side].x,
+    grade: grades[side],
+  });
   const result = verifyCuts(
     {
       A: at("A"),
       B: at("B"),
       cut,
+      bores: { A: site.A.x, B: site.B.x },
       aDiameter: site.A.diameter,
       bDiameter: site.B.diameter,
     },
@@ -30,11 +34,15 @@ for (const { id, site, reference, group } of data) {
   // verify compatibility with the geometric model before scoring recovery.
   if (expected === "fit") assert.deepEqual(result.errors, [], id);
   else if (expected === "reserve")
-    assert.deepEqual(result.errors, ["A allowance"], id);
+    assert.deepEqual(
+      result.errors,
+      reference.axes ? ["A allowance", "B allowance"] : ["A allowance"],
+      id,
+    );
   else assert.deepEqual(result.errors, ["B collision", "B allowance"], id);
   const witness = assemble(
-    branch("A", at("A"), site.A.diameter, false, cut),
-    branch("B", at("B"), site.B.diameter),
+    branch("A", at("A"), site.A.diameter, false, cut, site.A.x),
+    branch("B", at("B"), site.B.diameter, false, 0, site.B.x),
   );
   assert.equal(
     witness.status,
@@ -92,7 +100,7 @@ for (const { id, site, reference, group } of data) {
     assert.equal(z.answer, "cutoff", id);
     assert.ok(["found", "cutoff"].includes(early.answer), id);
     assert.ok(["found", "menu-miss"].includes(all.answer), id);
-  } else {
+  } else if (!reference.axes) {
     assert.equal(all.fit.length, 0, id);
     assert.equal(
       all.answer,

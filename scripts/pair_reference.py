@@ -24,7 +24,7 @@ def distance(a, b):
     return math.dist([a[k] for k in "xyz"], [b[k] for k in "xyz"])
 
 
-def construct(site, grades, cut):
+def construct(site, grades, cut, stations=None):
     tubes = {}
     joints = {}
     checks = []
@@ -40,6 +40,8 @@ def construct(site, grades, cut):
     for side, hand in [("A", 1), ("B", -1)]:
         g = grades[side] / 12
         x, diameter = site[side]["x"], site[side]["diameter"]
+        dx = stations[side] - x if stations else 0
+        x += dx
         z, anchor = 30 - hand * 16, 13 - hand * 3
         norm = math.sqrt(1 + g*g)
         wall = point(1/norm, -g/norm, 0)
@@ -94,8 +96,8 @@ def construct(site, grades, cut):
             tube("A.branch",2,q,final_stop,1.5)
         else:
             tube(side+".branch", 2, step(low,v,3.25),final_stop,1.5)
-        checks.append({"side":side,"physical":(diameter-2.375*norm-2.25*g)/2,
-                       "allowance":(diameter-2.5*norm-2.25*g)/2})
+        checks.append({"side":side,"physical":(diameter-2.375*norm-2.25*g)/2 - abs(dx),
+                       "allowance":(diameter-2.5*norm-2.25*g)/2 - abs(dx)})
     main = point(48*h,-h,0)
     first,last = sorted(joints.values(),key=lambda p:p["x"])
     assert distance(first,last) >= 8-1e-10
@@ -178,10 +180,40 @@ def transition():
                    reference=dict(grades=grades,cut=cut,expected="fit",**gold))
 
 
+def shifted():
+    """Tight opposing branches with planted stations away from the bore centers."""
+    rng=Random(2321231)
+    for i in range(48):
+        group=["inside","asymmetric","rim","reduced"][i//12]
+        ga=rng.uniform(.47,.5)
+        gb=rng.uniform(.355,.38)
+        cut=rng.uniform(3.179,3.189)
+        grades={"A":ga,"B":gb}
+        a=round(rng.uniform(24.85,25.15),6)
+        da,db=(2.75,2.75) if group!="asymmetric" else (2.613,2.75)
+        # Use most of the extra space on the two sides, with independent
+        # factory lengths and chosen fall. Reduced intentionally exceeds
+        # the requested allowance while still clearing the timber.
+        share={"inside":.64,"asymmetric":.86,"rim":.975,"reduced":1.37}[group]
+        dx={k:share*(d/2-1.25*math.hypot(1,grades[k]/12)-1.125*grades[k]/12)
+            for k,d in zip("AB",(da,db))}
+        site={"A":{"x":a,"diameter":da},"B":{"x":30,"diameter":db}}
+        axes={"A":a-dx["A"],"B":30+dx["B"]}
+        tube=construct(site,grades,cut,axes)["tubes"]["bridge"]
+        excess=distance(tube["a"],tube["z"])-3-rng.uniform(.001,.004)
+        site["B"]["x"]=round(30-excess*(48+gb/12)/math.sqrt(2305),6)
+        axes["B"]=site["B"]["x"]+dx["B"]
+        gold=construct(site,grades,cut,axes)
+        label="reserve" if group=="reduced" else "fit"
+        assert all(c["physical"]>0 and (c["allowance"]>0)==(label=="fit") for c in gold["checks"])
+        yield dict(id=f"{group}-{i:02d}",group=group,site=site,
+                   reference=dict(grades=grades,cut=cut,expected=label,axes=axes,**gold))
+
+
 def audit(path):
     with open(path,encoding="utf8") as f:
         results=json.load(f)
-    samples=list(transition() if results[0]["id"]=="edge-00" else designs())
+    samples=list(shifted() if results[0]["id"]=="inside-00" else transition() if results[0]["id"]=="edge-00" else designs())
     assert len(results)==len(samples)
     error=0
     replayed=0
@@ -190,7 +222,7 @@ def audit(path):
         if not row["selected"]:
             continue
         sel = row["selected"]
-        gold=construct(example["site"],{s:sel[s]["grade"] for s in "AB"},sel["cut"])
+        gold=construct(example["site"],{s:sel[s]["grade"] for s in "AB"},sel["cut"],{s:sel[s]["x"] for s in "AB"})
         assert set(gold["tubes"])==set(row["tubes"])
         for key,p in gold["tubes"].items():
             got=row["tubes"][key]
@@ -208,4 +240,4 @@ if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--audit":
         audit(sys.argv[2])
     else:
-        print(json.dumps(list(transition() if "--transition" in sys.argv else designs()),allow_nan=False))
+        print(json.dumps(list(shifted() if "--shifted" in sys.argv else transition() if "--transition" in sys.argv else designs()),allow_nan=False))

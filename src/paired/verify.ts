@@ -10,6 +10,7 @@ type Trial = {
   B: { x: number; grade: number };
   bDiameter: number;
   aDiameter?: number;
+  bores?: { A: number; B: number };
   cut?: number;
 };
 const length = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -84,7 +85,7 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
     const check = replay(
       {
         ...existing,
-        center: p.x,
+        center: t.bores?.[side] ?? p.x,
         diameter: shifted ? t.bDiameter : (t.aDiameter ?? 2.625),
       },
       route,
@@ -122,6 +123,7 @@ export function checkAssembly(r: Assembly, pins: Pin[] = []) {
       B: r.B.placement,
       bDiameter: r.B.site.diameter,
       aDiameter: r.A.site.diameter,
+      bores: { A: r.A.site.center, B: r.B.site.center },
       cut: r.A.model.offset?.middle.cut,
     },
     r.cuts,
