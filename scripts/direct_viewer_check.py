@@ -1,4 +1,4 @@
-"""Test both a held riser and a new cut in the browser."""
+"""Check rigid inlet choices and an independent outward-axis measurement."""
 import sys
 import json
 from playwright.sync_api import sync_playwright
@@ -33,6 +33,35 @@ with sync_playwright() as pw:
         check("Angular conflict")
         assert not page.is_visible("#save")
         shot("square")
+        if not page.locator("#axes").evaluate("e=>e.open"):
+            page.click("#axes summary")
+        def measure(msg):
+            assert msg in page.inner_text("#measure706"),(page.inner_text("#measure706"),errors)
+        measure("Both angles")
+        shot("figure")
+        page.select_option("#px706","1")
+        measure("No straight")
+        page.select_option("#px706","1.25")
+        measure("Pitched only")
+        page.select_option("#origin706","pitched")
+        measure("Both angles")
+        page.select_option("#span706","24")
+        measure("Pitched only")
+        with page.expect_download() as dl:
+            page.click("#template706")
+        axes=dl.value.path().read_bytes()
+        page.select_option("#origin706","square")
+        measure("Square only")
+        page.select_option("#origin706","local")
+        page.set_input_files("#file706",dict(name="demo.json",mimeType="application/json",buffer=axes))
+        page.wait_for_function("document.querySelector('#measure706').textContent.includes('Pitched only')")
+        check("Angular conflict")
+        assert not page.is_visible("#save")
+        page.set_input_files("#file706",dict(name="bad.json",mimeType="application/json",buffer=b"{}"))
+        page.wait_for_function("document.querySelector('#measure706').textContent.includes('Invalid axes')")
+        page.click("#reset")
+        measure("Both angles")
+        page.click("#axes summary")
         mode("inclined")
         check("outlet")
         check("short")

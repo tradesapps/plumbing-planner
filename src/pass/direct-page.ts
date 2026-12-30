@@ -1,3 +1,4 @@
+import { portPanel } from "./port-panel";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./join.css";
@@ -187,7 +188,9 @@ el("save").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
+const resetPanel = portPanel();
 function reset() {
+  resetPanel();
   mount = "square";
   input("sourceRef").value = "table";
   input("size").value = "2.5";

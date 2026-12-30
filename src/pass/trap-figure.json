@@ -1,0 +1,42 @@
+{
+  "source": "Charlotte Pipe DC-DWV, April 2026, p. 57, 706 X",
+  "sha256": "80e0682c02b0b58de6ab75b32940f73a845cfd0e9ab52989fb8358f4195736fb",
+  "inlet": {
+    "count": 267,
+    "slope": 0.004932458733720049,
+    "maxResidual": 0.5073387484520889
+  },
+  "outlet": {
+    "count": 273,
+    "slope": -0.019638306643088677,
+    "maxResidual": 1.3702891116285092
+  },
+  "outwardDegrees": 90.84244069632454,
+  "bounds": [
+    {
+      "pixelError": 1,
+      "angle": null
+    },
+    {
+      "pixelError": 1.25,
+      "angle": [
+        90.13485692422019,
+        91.57343775263483
+      ]
+    },
+    {
+      "pixelError": 1.5,
+      "angle": [
+        89.8583672564618,
+        91.85458639749976
+      ]
+    },
+    {
+      "pixelError": 2,
+      "angle": [
+        89.44465236789789,
+        92.40381461080743
+      ]
+    }
+  ]
+}

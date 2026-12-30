@@ -48,3 +48,41 @@
 #warning {
   margin-bottom: 14px;
 }
+#axes {
+  margin-top: 14px;
+}
+#axes .row {
+  margin: 10px 0;
+}
+#axes select {
+  padding: 6px 8px;
+  width: auto;
+}
+#axes p,
+#axes label,
+#axes select,
+#template706,
+#measure706 {
+  font-size: 13px;
+}
+#axes input {
+  max-width: 100%;
+}
+#measure706 {
+  background: #eef6f5;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#measure706 span {
+  display: block;
+  margin-top: 3px;
+}
+#measure706 svg {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  font-size: 12px;
+  fill: #253943;
+}
