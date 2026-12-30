@@ -24,6 +24,7 @@ export type Main = {
 export type Receiver = {
   main: Main;
   boresZ: number;
+  fixtureZ?: number;
   extent: number;
   section: Profile;
 };
@@ -43,6 +44,7 @@ export function demo(): Receiver {
   return {
     main: { x: 38, z: 72, depth: 5.25, length: 144, sign: 1 },
     boresZ: 30,
+    fixtureZ: 30,
     extent: 144,
     section: control(),
   };
@@ -85,7 +87,16 @@ export function receiverFromJob(data: unknown): Receiver {
     boresZ >= extent
   )
     throw Error("Check the main length, joist top datum and opening position.");
-  return { section, main, boresZ, extent };
+  const shower = (job.fixtures as Record<string, unknown>[]).find(
+    (f) => f.kind === "shower" && f.outlet === "floor",
+  );
+  return {
+    section,
+    main,
+    boresZ,
+    extent,
+    fixtureZ: shower?.y === undefined ? undefined : inches(shower.y),
+  };
 }
 
 const asInches = (n: bigint) => Number(n) / Number(unit);
