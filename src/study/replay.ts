@@ -31,7 +31,12 @@ const ids: Id[] = [
   "tail",
 ];
 const eps = 1e-8;
-export function replay(site: Site, route: Route, pins: Hold[] = []) {
+export function replay(
+  site: Site,
+  route: Route,
+  pins: Hold[] = [],
+  terminal = { shift: 0, wallZ: 14 },
+) {
   const errors: string[] = [];
   let maxResidual = 0;
   function close(a: Point, b: Point, label: string) {
@@ -73,8 +78,8 @@ export function replay(site: Site, route: Route, pins: Hold[] = []) {
     close(p.a, pin.a, "pin start");
     close(p.z, pin.z, "pin end");
   }
-  close(arm.a, pt(10, 24, 14), "arm point");
-  close(vent.z, pt(16, 72, 14), "vent point");
+  close(arm.a, pt(10 + terminal.shift, 24, terminal.wallZ), "arm point");
+  close(vent.z, pt(16 + terminal.shift, 72, terminal.wallZ), "vent point");
   close(lead.a, pt(0, -5, 30), "main start");
   close(tail.z, pt(52, -5 - 52 / 48, 30), "main end");
   close(at(stub, 37 / 16), at(arm, -37 / 16), "stub elbow");
@@ -96,8 +101,8 @@ export function replay(site: Site, route: Route, pins: Hold[] = []) {
   if (site.plumb && Math.hypot(u.x, u.z) > 1e-10) errors.push("plumb");
   if (
     Math.max(
-      Math.abs(drop.a.z - 14),
-      Math.abs(drop.z.z - 14),
+      Math.abs(drop.a.z - terminal.wallZ),
+      Math.abs(drop.z.z - terminal.wallZ),
       Math.abs(lead.a.z - 30),
       Math.abs(lead.z.z - 30),
     ) > eps

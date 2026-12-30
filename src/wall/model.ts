@@ -94,6 +94,7 @@ export function construct<C extends Setting>(
   c: C,
   job: ReturnType<typeof input>,
   midX = job.site.openings[0].center.x,
+  roomSide: 1 | -1 = 1,
 ) {
   const A = vec(job.fixtures[0].drainOutlet),
     Vt = vec(job.ventStackTerminal),
@@ -110,9 +111,13 @@ export function construct<C extends Setting>(
     .setY((deck.box.min.y + plate.box.max.y) / 2);
   const T = at(A, b, delta(A, Vt).dot(b)),
     H = at(A, b, delta(A, D).dot(b));
-  // k·v=0 and v·m=cos(45°). Positive z is the side with the main.
+  // k·v=0 and v·m=cos(45°). Aim towards the main from either wall.
   const x = Math.SQRT1_2 / (m.x - g * m.y);
-  const v = new V(x, -g * x, Math.sqrt(1 - x * x * (1 + g * g)));
+  const v = new V(
+    x,
+    -g * x,
+    Math.sign(start.z - D.z) * Math.sqrt(1 - x * x * (1 + g * g)),
+  );
   const L = (start.z - D.z) / v.z;
   const n = new V(-m.y, m.x, 0);
   const S = at(D, k, (delta(D, start).dot(n) - L * v.dot(n)) / k.dot(n));
@@ -121,7 +126,7 @@ export function construct<C extends Setting>(
   // 90° to the arm, with 1/4 in/ft fall into the wall.
   const K = at(A, b, -elbow),
     h = Math.sin(Math.atan(1 / 48));
-  const r = new V(-g * h, -h, -Math.sqrt(1 - h * h * (1 + g * g)));
+  const r = new V(-g * h, -h, -roomSide * Math.sqrt(1 - h * h * (1 + g * g)));
   const F = at(K, r, -10);
   const parts = [
     segment("stub", 2, F, K, r, 0, elbow),
