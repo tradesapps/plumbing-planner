@@ -55,16 +55,28 @@
           <label for="drop">Where does B start?</label>
           <select id="drop">
             <option value="none">Graded pipe in the bay</option>
+            <option value="shift">3 bends · catalog · loose inlet</option>
             <option value="near">3 bends · catalog · near miss</option>
             <option value="right">4 bends · catalog · right first</option>
             <option value="left">4 bends · catalog · left first</option>
             <option value="four">4 bends · Revit · right first</option>
             <option value="five">5 bends · Revit · near miss</option>
+            <option value="slide">5 bends · Revit · loose inlet</option>
             <option value="print">6 bends · catalog</option>
             <option value="table">6 bends · Revit</option>
             <option value="street">6 bends · Revit · last street</option>
           </select>
           <div id="landing" hidden>
+            <div id="moveControl" hidden>
+              <label for="travel">Inlet within the fixed hole</label>
+              <select id="travel">
+                <option value="0">Glued at center</option>
+                <option value="1">Loose · 1/64″</option>
+                <option value="2">Loose · 1/32″</option>
+                <option value="3" selected>Loose · 3/64″</option>
+              </select>
+              <div id="travelBand"></div>
+            </div>
             <div id="rollControl">
               <label for="rollB"
                 >Second bend roll <output id="rollValue"></output

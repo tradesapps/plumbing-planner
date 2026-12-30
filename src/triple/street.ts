@@ -136,7 +136,13 @@ export function replayChain(
   depth: number,
   plan: Assembly,
   parts: { angle: number; outlet: number; tip: number }[],
-  frame: { left: number; right: number; bottom: number; z: number },
+  frame: {
+    left: number;
+    right: number;
+    bottom: number;
+    z: number;
+    offsetX?: number;
+  },
 ) {
   const { cuts, rolls } = plan;
   const count = parts.length;
@@ -205,7 +211,9 @@ export function replayChain(
     names.push("Bend " + (i + 1));
   }
   const pairs = separateNonNeighbors(shapes, names, axes);
-  const error = p.distanceTo(new V(36.375, -depth, frame.z));
+  const error = p.distanceTo(
+    new V(36 + (frame.offsetX ?? 0.375), -depth, frame.z),
+  );
   const direction = axes[count].distanceTo(new V(0, -1, 48).normalize());
   const grade = axes.every((u) => -48 * u.y + 1e-10 >= Math.hypot(u.x, u.z));
   const deckGap = -0.75 - (ends[0].y + 0.75);

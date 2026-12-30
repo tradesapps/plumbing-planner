@@ -45,16 +45,19 @@ export function throughThree(
   offset: number,
   budget = 8192,
   expand = false,
+  travel = 0,
 ) {
   if (!(
     depth > 0 &&
     depth <= 8 &&
     Number.isFinite(offset) &&
+    Number.isFinite(travel) &&
+    travel >= 0 &&
     Number.isSafeInteger(budget) &&
     budget >= 0
   ))
     throw Error("Check short-chain bounds");
-  const target = real(offset);
+  const target = add(real(offset), bound(real(-travel).lo, real(travel).hi));
   const room = sub(real(depth), add(real(1.5), mul(g, real(46.25))));
   let boxes = 0;
   const open: string[] = [];

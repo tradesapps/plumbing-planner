@@ -35,7 +35,29 @@ with sync_playwright() as pw:
         page.click('[data-view="b"]')
         assert "100 coupling" in page.inner_text("#readout")
         shot("coupling")
+        page.select_option("#drop","shift")
+        assert "0.0202″" in page.inner_text("#fitB")
+        assert "0.015625″" in page.inner_text("#travelBand")
+        page.locator("#travelBand").evaluate("e=>e.scrollIntoView({block:'center'})")
+        shot("shift")
+        moved=export()
+        assert moved["wallB"]["shift"]==-3/64
+        page.select_option("#travel","0")
+        assert "hits deck" in page.inner_text("#fitB") and not page.is_visible("#save")
+        page.select_option("#travel","1")
+        assert not page.is_visible("#save")
+        page.select_option("#travel","2")
+        another=export()
+        assert another["wallB"]["shift"]==-1/32
+        assert moved["pins"]["fixedFeed"]==another["pins"]["fixedFeed"]
+        assert moved["wallB"]["holeAxis"]==another["wallB"]["holeAxis"]
+        page.select_option("#drop","slide")
+        assert "0.00002″" in page.inner_text("#fitB")
+        assert "unresolved" in page.inner_text("#fitB") and not page.is_visible("#save")
+        page.select_option("#travel","3")
+        assert "Too short" in page.inner_text("#fitB")
         page.select_option("#drop","near")
+        assert not page.is_visible("#moveControl")
         assert "246 catalog" in page.inner_text("#fitB")
         assert "0.00944" in page.inner_text("#fitB") and not page.is_visible("#save")
         page.select_option("#drop","five")
@@ -45,7 +67,7 @@ with sync_playwright() as pw:
         assert not page.is_visible("#save") and "up to four" in page.inner_text("#fitB")
         page.select_option("#drop","right")
         assert "0.02147" in page.inner_text("#fitB")
-        assert page.is_visible(".pathPlan")
+        assert page.is_visible("#fitB .pathPlan")
         page.locator("#fitB").evaluate("e=>e.scrollIntoView({block:'center'})")
         shot("plan")
         assert export()["wallB"]["parts"]==[319,323,324,324]

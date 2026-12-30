@@ -80,8 +80,14 @@ export function throughFive(
   offset: number,
   budget = 6000,
   expand = false,
+  travel = 0,
+  fullCorner = false,
 ) {
-  const early = throughFour(depth, offset, expand);
+  if (!Number.isFinite(travel) || travel < 0) throw Error("Check inlet travel");
+  const dx = add(real(offset), bound(real(-travel).lo, real(travel).hi));
+  const outer = Math.abs(offset) + travel;
+  if (real(outer).hi < higher(dx.hi, -dx.lo)) return null;
+  const early = throughFour(depth, outer, expand);
   if (!early?.excluded) return null;
   if (!Number.isSafeInteger(budget) || budget < 0)
     throw Error("Check proof budget");
@@ -92,7 +98,7 @@ export function throughFive(
     bound(s.lo, add(g, allowance).hi),
     bound(s.lo, add(g, allowance).hi),
   ];
-  const dx = real(offset);
+
   const maxLength = div(sub(real(depth), frac(281)), s).hi;
   const pending: string[] = [];
   let cells = 0,
@@ -102,7 +108,10 @@ export function throughFive(
     for (const b of allowed) {
       if (b.exit < 0 || (a.exit < 0 && b.entry < 0)) continue;
       orders++;
-      const d3 = minRun(69, a.entry),
+      // A full 1½″ ball at corner three must also miss the flat
+      // inlet disk of the next hub along their common pipe.
+      const d3 =
+          fullCorner && a.entry > 0 ? frac(225 + a.entry) : minRun(69, a.entry),
         d4 = minRun(a.exit, b.entry);
       const vary3 = a.entry > 0,
         vary4 = a.exit > 0 && b.entry > 0;

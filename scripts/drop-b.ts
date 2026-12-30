@@ -8,7 +8,16 @@ for (const a of [111, 120, 141])
     const tie = combine({ a, b }, "b").proposal;
     for (const source of ["print", "table"] as const)
       for (const roll of source === "print"
-        ? [undefined, -5, "left" as const, "right" as const]
+        ? [
+            ...[-0.057993, -3 / 64, -1 / 32, -0.028387].map((shift) => ({
+              shift,
+              bends: 3 as const,
+            })),
+            undefined,
+            -5,
+            "left" as const,
+            "right" as const,
+          ]
         : [-1, -2, -3, -4]) {
         const pins = {
           hold: "b",

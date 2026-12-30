@@ -1,3 +1,4 @@
+import { shiftedThree, type Travel } from "./shift-b";
 import { fourB, nearThree, nearFive } from "./four-b";
 import { Vector3 as V } from "three";
 import { streetBound, headroom, type DataSet } from "../triple/headroom";
@@ -30,7 +31,7 @@ export function dropB(
   tie: Combined | undefined,
   held: boolean,
   source: DataSet,
-  choice?: number | "five" | "near" | "left" | "right",
+  choice?: Travel | number | "five" | "near" | "left" | "right",
 ) {
   if (tie && (held || q !== tie.layout))
     throw Error("Cannot split or substitute the pinned feed");
@@ -70,7 +71,17 @@ export function dropB(
   const terminal = coupling?.before ?? feed.b;
   // Construct in the smaller landing frame. Translate, extend on grade,
   // and replay to the actual stop, with this bay's four limits.
-  const offset = dropWall.clone().sub(new V(36, 3.9375, 0));
+  const moving = typeof choice === "object" ? choice : undefined;
+  const shift = moving?.shift ?? 0;
+  if (
+    !Number.isFinite(shift) ||
+    Math.abs(shift) > 0.125 ||
+    (moving && ![3, 5].includes(moving.bends))
+  )
+    throw Error("Check travel in fixed opening");
+  const inlet = dropWall.clone().setX(dropWall.x + shift);
+  const boreGap = boreRadius - 1.1875 - Math.abs(shift);
+  const offset = inlet.clone().sub(new V(36, 3.9375, 0));
   const world = (p: V) => p.clone().add(offset);
   const z = terminal.z - offset.z;
   const depth = deck - terminal.y;
@@ -80,28 +91,34 @@ export function dropB(
     right: right - offset.x,
     bottom: -joistDepth - offset.y,
     z,
+    offsetX: port.x - inlet.x,
   };
   const compact = typeof choice === "number";
   const four = choice === "left" || choice === "right";
-  if (choice === "near" && source !== "print")
+  const five = choice === "five" || moving?.bends === 5;
+  if ((choice === "near" || moving?.bends === 3) && source !== "print")
     throw Error("Use the catalog for this trial");
-  if (choice === "five" && source !== "table")
-    throw Error("Use table for this trial");
+  if (five && source !== "table") throw Error("Use table for this trial");
   const { plan, check } =
-    choice === "five"
-      ? nearFive(depth, frame)
-      : choice === "near"
-        ? nearThree(depth, frame)
-        : four
-          ? fourB(depth, source, frame, choice === "left" ? 1 : -1)
-          : (() => {
-              const plan = streetPlan(
-                { ...input, depth: depth - (z - 32) / 48 },
-                choice,
-              );
-              plan.cuts[6] = plan.cuts[6]! + (z - 32) / v.z;
-              return { plan, check: streetReplay(input, plan, compact, frame) };
-            })();
+    moving?.bends === 3
+      ? shiftedThree(depth, frame)
+      : five
+        ? nearFive(depth, frame)
+        : choice === "near"
+          ? nearThree(depth, frame)
+          : four
+            ? fourB(depth, source, frame, choice === "left" ? 1 : -1)
+            : (() => {
+                const plan = streetPlan(
+                  { ...input, depth: depth - (z - 32) / 48 },
+                  typeof choice === "number" ? choice : undefined,
+                );
+                plan.cuts[6] = plan.cuts[6]! + (z - 32) / v.z;
+                return {
+                  plan,
+                  check: streetReplay(input, plan, compact, frame),
+                };
+              })();
   const n = plan.rolls.length;
   const starts = check.starts.map(world),
     ends = check.ends.map(world),
@@ -137,17 +154,19 @@ export function dropB(
     throw Error("Check the B feed, direction and seated ends");
   const pass =
     check.screened &&
-    Math.min(wallGap, studGap, sleeveGap ?? Infinity, engagement) >= 0;
+    Math.min(boreGap, wallGap, studGap, sleeveGap ?? Infinity, engagement) >= 0;
   const parts =
-    choice === "five"
-      ? [319, 326, 326, 321, 326]
-      : choice === "near"
-        ? [319, 320, 324]
-        : four
-          ? [319, 323, 324, 324]
-          : compact
-            ? [319, 326, 326, 324, 324, 326]
-            : [319, 326, 326, 324, 324, 324];
+    moving?.bends === 3
+      ? [319, 323, 326]
+      : five
+        ? [319, 326, 326, 321, 326]
+        : choice === "near"
+          ? [319, 320, 324]
+          : four
+            ? [319, 323, 324, 324]
+            : compact
+              ? [319, 326, 326, 324, 324, 326]
+              : [319, 326, 326, 324, 324, 324];
   const squareMiss = 90 - (Math.acos(down.dot(v)) * 180) / Math.PI;
   const sideMiss = Math.abs(dropWall.x - port.x) - (boreRadius - 1.1875);
   return {
@@ -164,6 +183,10 @@ export function dropB(
     feedCut,
     tail,
     coupling,
+    inlet,
+    shift,
+    boreGap,
+    allowanceGap: boreGap - 1 / 16,
     wallGap,
     studGap,
     sleeveGap,
@@ -180,7 +203,7 @@ export function wallPacket(
   tie: Combined | undefined,
   held: boolean,
   source: DataSet,
-  choice?: number | "five" | "near" | "left" | "right",
+  choice?: Travel | number | "five" | "near" | "left" | "right",
 ) {
   const d = dropB(q, tie, held, source, choice);
   if (!d.pass) throw Error("No screened wall connection");
@@ -194,7 +217,11 @@ export function wallPacket(
     wallB: {
       source,
       parts: d.parts,
-      wall: dropWall,
+      wall: d.inlet,
+      holeAxis: dropWall,
+      shift: d.shift,
+      boreGap: d.boreGap,
+      allowanceGap: d.allowanceGap,
       boreDiameter: 2 * boreRadius,
       rolls: d.plan.rolls,
       beforeBends: d.plan.cuts.slice(0, -1),

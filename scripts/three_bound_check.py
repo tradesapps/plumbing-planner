@@ -24,7 +24,7 @@ def acos(x):
     return iv.atan2(iv.sqrt(1-k**2),k)
 
 
-def check(order,room):
+def check(order,room,offsets=(.375,.375)):
     if len(order)==1 or order[0][0]==90:
         return True
     A,B=order[:2]
@@ -70,7 +70,8 @@ def check(order,room):
                         break
                     rates.append(x2/burn2)
                 where=base+m([0,left.b])*m([min(x.a for x in rates),max(x.b for x in rates)])
-                if any(where.a<=target<=where.b for target in (-.375,.375)):
+                lo,hi=offsets
+                if (where.a<=hi and where.b>=lo) or (where.a<=-lo and where.b>=-hi):
                     possible=True
                     break
             if not possible:

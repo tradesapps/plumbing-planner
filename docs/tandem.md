@@ -172,3 +172,27 @@ npm test -- tests/pass/quarters.test.ts
 python3 -B scripts/three_bound_check.py --quarters
 python3 -B scripts/five_bound_check.py --quarters
 ```
+
+### A hole fixes a circle, a glued drop fixes an axis
+
+Try `/tandem.html?case=clean&pin=b&feed=held&drop=shift`. Toggle between the centered inlet and a loose pipe 3/64″ to the left. The opening center stays at (23.625, 1.75) in X and Z. Both ends of the B feed stay in place. The pipe OD leaves ⅛″ radial travel in the 2⅝″ hole, or 1/16″ after reserving a further 1/16″. This experiment varies X only. A centered glued pipe cannot take the shorter option.
+
+| Inlet X shift | 319 → 323 → 326 first hub below deck | Radial clearance beyond reserve |
+| --- | ---: | ---: |
+| Centered | −0.030329″ | 0.062500″ |
+| −1/32″ | +0.003105″ | 0.031250″ |
+| −3/64″ | +0.020195″ | 0.015625″ |
+
+The 45° and 22½° street elbows seat directly, both tips upstream. Their fixed center spacings are 3.375″ and 2.96875″. The first leg overshoots to the left. From the downstream axis, solve the second leg's Z component from the 22½° turn for each downward component. The 45° dot product and first leg's fixed ½ down component give two possible plan bearings. Use the overshooting root. Vary the second descent to match X. Trim the initial pipe and tail for the exact endpoints. Each displayed trial then goes through the full cuts-and-rolls replay and frame checks. The viewer's band approximates the grade and deck limits of this construction. It does not guarantee every clearance throughout the band.
+
+The two independent bounds allow **every** X position in the opening. Only this order survives through three bends among 835 oriented catalog sequences. Positions less than 0.028386″ left or farther than 0.057994″ left are excluded, including all centered and rightward positions. Witnesses at 0.028387″ and 0.057993″ left bound the transition within a millionth of an inch in this calculation. That numeric precision is for testing the search. It says nothing about manufacturing or installation accuracy. The centered four-bend minimum stands. The demonstrated moved positions have a minimum of three.
+
+Try `/tandem.html?case=clean&pin=b&feed=held&drop=slide` for the opposite result with table dimensions. Moving 1/32″ right gives five bends enough straight pipe between the hubs and a mere 0.00002151″ of deck clearance. The trial sphere at corner three extends 1½″ down the connecting pipe toward the inlet face of bend four, whose setback to the lip is 2¼″. Their spacing is below 3¾″. Requiring the full sphere to clear the face eliminates the remaining order for every X within ±⅛″. This is a consequence of that envelope. Without it, one of the 101 endings remains open. No physical collision claim follows. The six-bend control still works on center.
+
+The two calculations switch only the target interval and the necessary distance to the fourth hub. The 3D screen and exports retain the original shell assumptions. Actual molded corners, spigot shoulders, whether a loose drop is available and the wall fixture above it remain unverified.
+
+```sh
+python3 -B scripts/travel_check.py --quarters
+node_modules/.bin/vite-node scripts/drop-b.ts | python3 -B scripts/drop_b_check.py
+npm test -- tests/pass/shift-b.test.ts
+```

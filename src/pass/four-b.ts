@@ -110,7 +110,7 @@ export function nearFive(
     .multiplyScalar(2.81)
     .addScaledVector(axes[2], 2.19)
     .addScaledVector(axes[4], 3);
-  const spacing = (0.375 - pre.x) / axes[3].x;
+  const spacing = ((frame.offsetX ?? 0.375) - pre.x) / axes[3].x;
   pre.addScaledVector(axes[3], spacing);
   const tail = (frame.z - pre.z) / c;
   const parts = [60, 22.5, 22.5, 45, 22.5].map((angle, i) => ({

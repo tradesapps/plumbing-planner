@@ -1,3 +1,4 @@
+import { travelPlot } from "./travel-plot";
 import { throughFive } from "./five-bound";
 import { port } from "./tandem";
 import { throughThree } from "./three-bound";
@@ -48,20 +49,24 @@ function focus(v: Camera) {
 const dropSettings = () =>
   [
     e("keep").checked,
-    ["near", "print", "left", "right"].includes(e("drop").value)
+    ["shift", "near", "print", "left", "right"].includes(e("drop").value)
       ? "print"
       : "table",
-    e("drop").value === "five"
-      ? "five"
-      : e("drop").value === "near"
-        ? "near"
-        : e("drop").value === "street"
-          ? +e("rollB").value
-          : e("drop").value === "left"
-            ? "left"
-            : ["four", "right"].includes(e("drop").value)
-              ? "right"
-              : undefined,
+    e("drop").value === "shift"
+      ? { bends: 3 as const, shift: -Number(e("travel").value) / 64 }
+      : e("drop").value === "slide"
+        ? { bends: 5 as const, shift: Number(e("travel").value) / 64 }
+        : e("drop").value === "five"
+          ? "five"
+          : e("drop").value === "near"
+            ? "near"
+            : e("drop").value === "street"
+              ? +e("rollB").value
+              : e("drop").value === "left"
+                ? "left"
+                : ["four", "right"].includes(e("drop").value)
+                  ? "right"
+                  : undefined,
   ] as const;
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
@@ -156,6 +161,18 @@ function paint(move = false) {
     e("drop").value === "none" ? undefined : dropB(q, tie, ...dropSettings());
   e("landing").hidden = !d;
   if (d) {
+    const moving = ["shift", "slide"].includes(e("drop").value);
+    e("moveControl").hidden = !moving;
+    if (moving) {
+      e("travelBand").innerHTML = travelPlot(d);
+      const side = d.parts.length === 3 ? "left" : "right";
+      for (const o of Array.from(
+        document.querySelectorAll<HTMLOptionElement>("#travel option"),
+      ))
+        if (o.value !== "0")
+          o.textContent =
+            o.textContent!.replace(/ (left|right)$/, "") + " " + side;
+    }
     e("rollControl").hidden = !d.compact;
     e("rollValue").textContent = e("rollB").value + "°";
     const { check, limits } = d;
@@ -182,7 +199,32 @@ function paint(move = false) {
     e("boundB").textContent = bound?.excluded
       ? `Use only 319, 320, 321, 323, 324 and 326, in either compatible orientation, at ¼″/ft or steeper. With Revit takeoffs, only one prefix has enough depth. Even with continuous rolls its sideways travel is at least ${Math.floor(bound.three * 1000) / 1000}″ for three bends or ${Math.floor(bound.four * 1000) / 1000}″ for four. We need ⅜″. ${fifth?.excluded ? "The 45 compatible two-bend endings also fail with five bends total." : "Five remains open."}`
       : "No short-chain conclusion.";
+    if (moving) {
+      if (d.parts.length === 3) {
+        e("fitB").innerHTML +=
+          "<p>319 → 323 → 326. Both street tips seat directly. " +
+          (d.pass
+            ? "Three is the catalog minimum at this position."
+            : "Move the loose inlet left 1/32″ or 3/64″. For a centered pipe, compare four bends.") +
+          "</p>" +
+          overshootPlot(d);
+        e("boundB").textContent =
+          "The fixed hole allows ⅛″ of travel either way. Of 835 catalog orders through three bends including quarter bends, only this one survives within that travel. The darker band also requires enough drop. Recheck actual dimensions.";
+      } else {
+        e("fitB").innerHTML +=
+          "<p>319 → 326 → 326 → 321 → 326. " +
+          (check.cutMargin < 0
+            ? "Too short to seat the connector."
+            : check.deckGap >= 0
+              ? "The cut seats, but the assumed corner of bend 3 reaches into hub 4. Measure the outlet profile."
+              : "Compare 1/32″ right, then check the outlet profile.") +
+          "</p>";
+        e("boundB").textContent =
+          "With Revit takeoffs and the full 1½″ corner sphere, all 101 five-bend endings fail over the entire ⅛″ travel each way. Without that profile assumption one remains open. A modeled overlap does not prove physical interference.";
+      }
+    }
     if (
+      !moving &&
       d.source === "print" &&
       d.parts.length <= 4 &&
       throughThree(0.75 - q.B.inlet.y, 0.375).excluded
@@ -192,7 +234,7 @@ function paint(move = false) {
           ? "<p>319 → 320 → 324. All 246 catalog orders through three bends are excluded here. Compare four bends.</p>"
           : "<p>Four is the catalog minimum for this wall and the six listed elbows.</p>";
     }
-    if (d.source === "table" && fifth?.excluded) {
+    if (!moving && d.source === "table" && fifth?.excluded) {
       if (d.parts.length === 5)
         e("fitB").innerHTML +=
           "<p>319 → 326 → 326 → 321 → 326. Another 0.00011″ of depth would clear this wall trial. Treat this as a measurement question.</p>";
@@ -286,6 +328,7 @@ for (const id of ["a", "b"])
   };
 e("drop").onchange = () =>
   focus(e("drop").value === "none" ? "joints" : "drop");
+e("travel").onchange = () => focus("drop");
 e("rollB").oninput = () => {
   if (camera === "drop") paint();
   else focus("drop");
@@ -293,6 +336,7 @@ e("rollB").oninput = () => {
 e("reset").onclick = () => {
   e("drop").value = "none";
   e("rollB").value = "-2";
+  e("travel").value = "3";
   wood = tags = true;
   hold = "a";
   e("keep").checked = false;
@@ -370,6 +414,8 @@ const mode = params.get("drop");
 if (
   mode &&
   [
+    "shift",
+    "slide",
     "five",
     "near",
     "left",
@@ -381,5 +427,6 @@ if (
   ].includes(mode)
 ) {
   e("drop").value = mode;
+  if (mode === "slide") e("travel").value = "2";
   focus("drop");
 }

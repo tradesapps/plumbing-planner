@@ -6,7 +6,7 @@ from four_bound_check import stock, span, D, F, expanded
 def exact(f):
     return m(f.numerator)/f.denominator
 
-def inspect(depth, budget=5000):
+def inspect(depth, budget=5000, travel=0, full_corner=False):
     # four_bound_check independently established this for the original D.
     assert D<=depth<=D+F('.00011')
     direct=m('2.81'),m('2.19')
@@ -21,6 +21,8 @@ def inspect(depth, budget=5000):
         if b[2]<0 or max(a[2],b[1])<0:continue
         orders+=1
         distances=(*direct,exact(span(69,a[1])),exact(span(a[2],b[1])))
+        if full_corner and a[1]>0:
+            distances=(*direct,exact((F(225)+a[1])/100),distances[3])
         angles=[22.5,22.5]+[22.5 if part[0]==22 else part[0] for part in (a,b)]
         vary=(False,False,a[1]>0,min(a[2],b[1])>0)
         stack=[(ranges,0)]
@@ -50,7 +52,7 @@ def inspect(depth, budget=5000):
                     if r.a>0:
                         upper=min(upper,((room-cost)/r).b)
                     reach+=(d+(m([0,upper]) if variable else 0))*length*iv.sin(az)
-                if any(reach.a<=dx<=reach.b for dx in (-.375,.375)):
+                if any(reach.a<=dx+travel and reach.b>=dx-travel for dx in (-.375,.375)):
                     break
             else:
                 continue
