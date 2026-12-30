@@ -1,3 +1,5 @@
+import { throughFive } from "./five-bound";
+import { port } from "./tandem";
 import { throughThree } from "./three-bound";
 import { overshootPlot } from "./overshoot-plot";
 import { throughFour } from "./four-bound";
@@ -23,6 +25,7 @@ const fmt = (v: number) => +v.toFixed(5) + "″";
 const view = tandemScene(e("space"), focus);
 const params = new URLSearchParams(location.search);
 const bounds = barrierPanel();
+const fifth = throughFive(0.75 - port.y, 0.375);
 if (params.get("feed") === "held") e("keep").checked = true;
 let camera: Camera = "joints",
   hold: Held = params.get("pin") === "b" ? "b" : "a",
@@ -48,15 +51,17 @@ const dropSettings = () =>
     ["near", "print", "left", "right"].includes(e("drop").value)
       ? "print"
       : "table",
-    e("drop").value === "near"
-      ? "near"
-      : e("drop").value === "street"
-        ? +e("rollB").value
-        : e("drop").value === "left"
-          ? "left"
-          : ["four", "right"].includes(e("drop").value)
-            ? "right"
-            : undefined,
+    e("drop").value === "five"
+      ? "five"
+      : e("drop").value === "near"
+        ? "near"
+        : e("drop").value === "street"
+          ? +e("rollB").value
+          : e("drop").value === "left"
+            ? "left"
+            : ["four", "right"].includes(e("drop").value)
+              ? "right"
+              : undefined,
   ] as const;
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
@@ -175,7 +180,7 @@ function paint(move = false) {
     <p>${end}. ${!d.pass ? "Compare the other arrangements." : check.deckGap < 1 / 64 ? "Too close to rely on in the field." : "Check actual fittings."}</p>`;
     const bound = throughFour(0.75 - q.B.inlet.y, 0.375);
     e("boundB").textContent = bound?.excluded
-      ? `Use only 319, 320, 321, 323, 324 and 326, in either compatible orientation, at ¼″/ft or steeper. With Revit takeoffs, only one prefix has enough depth. Even with continuous rolls its sideways travel is at least ${Math.floor(bound.three * 1000) / 1000}″ for three bends or ${Math.floor(bound.four * 1000) / 1000}″ for four. We need ⅜″. Five remains open.`
+      ? `Use only 319, 320, 321, 323, 324 and 326, in either compatible orientation, at ¼″/ft or steeper. With Revit takeoffs, only one prefix has enough depth. Even with continuous rolls its sideways travel is at least ${Math.floor(bound.three * 1000) / 1000}″ for three bends or ${Math.floor(bound.four * 1000) / 1000}″ for four. We need ⅜″. ${fifth?.excluded ? "The 45 compatible two-bend endings also fail with five bends total." : "Five remains open."}`
       : "No short-chain conclusion.";
     if (
       d.source === "print" &&
@@ -186,6 +191,13 @@ function paint(move = false) {
         d.parts.length === 3
           ? "<p>319 → 320 → 324. All 246 catalog orders through three bends are excluded here. Compare four bends.</p>"
           : "<p>Four is the catalog minimum for this wall and the six listed elbows.</p>";
+    }
+    if (d.source === "table" && fifth?.excluded) {
+      if (d.parts.length === 5)
+        e("fitB").innerHTML +=
+          "<p>319 → 326 → 326 → 321 → 326. Another 0.00011″ of depth would clear this wall trial. Treat this as a measurement question.</p>";
+      e("fitB").innerHTML +=
+        "<p>Six is the minimum for B with the table dimensions and listed bends. Check the actual parts.</p>";
     }
     if (d.parts.length === 4) {
       e("fitB").innerHTML += overshootPlot(d);
@@ -357,7 +369,16 @@ if (params.get("join") === "600" && other.proposal) {
 const mode = params.get("drop");
 if (
   mode &&
-  ["near", "left", "right", "four", "print", "table", "street"].includes(mode)
+  [
+    "five",
+    "near",
+    "left",
+    "right",
+    "four",
+    "print",
+    "table",
+    "street",
+  ].includes(mode)
 ) {
   e("drop").value = mode;
   focus("drop");

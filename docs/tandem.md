@@ -114,7 +114,7 @@ Try `/tandem.html?case=clean&pin=b&feed=held&drop=near`. Keep the same wall, fee
 | Dimensions for the bends in B | Up to 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- |
 | Printed 2″ ABS | Excluded | Two witnesses | Unexamined | Witness |
-| Revit substitutions | Excluded | Excluded | Open | Witness |
+| Revit substitutions | Excluded | Excluded | Excluded | Witness |
 
 Count only elbows from the wall stop to the graded line. The 100 coupling on a held feed and downstream fittings are common to the alternatives. Use 319, 320, 321, 323, 324 and 326, the [specified stops, tips and angles](street.md), simple unbent pipe, full insertion, plain pipe at both ends, no two facing spigots, and no intervening adapter. Require the first hub entirely below the deck and fall of at least ¼″/ft for every segment. Permit every rigid roll and length. These conclusions do not apply to other fittings, different axes, use of the hole by the first hub, socket play, or unmeasured parts.
 
@@ -145,3 +145,16 @@ node_modules/.bin/vite-node scripts/drop-b.ts | python3 -B scripts/drop_b_check.
 ```
 
 The expanded replay includes 54 four-bend packets in addition to the original 162. It checks both handed layouts through the same downstream alternatives. All lengths are nominal. A claimed minimum in this experiment is conditional on the selected dimensions and part list.
+
+### Checking the remaining five-bend question
+
+Try `/tandem.html?case=clean&pin=b&feed=held&drop=five`. The upstream 319 and two reversed 326s are followed by 321 and a final reversed 326. The inlet hub overlaps the deck by just 0.000108023″. The larger screen leaves enough room between non-neighbor fittings. Compare with **6 bends · Revit · last street** at −2°. That alternative clears the model by 0.001889″.
+
+**Six is the minimum for the table assumptions at this exact datum.** Retain the same restrictions as the four-bend comparison. The last pipe has to reach the datum at Z = 48, either within the continuous pipe or through the coupling. The starting elevation and the two end axes are fixed. Do not transfer the minimum to an existing installation. A tiny change in available depth can change it.
+
+1. The four-bend calculation already requires the unique three-part prefix for any longer route at this depth. The first turn sets the first down component to ½. The three unknown down components after turns two, three and four have lower bounds sin(7½°), sin(gamma), sin(gamma) where gamma is atan(1/48). The remaining excess depth bounds each from above. For the fourth leg, every compatible fourth-to-fifth spacing is at least 2.19″.
+2. Enumerate the 45 compatible oriented suffixes. Start from the fixed outlet and reconstruct the four preceding plan directions. Each horizontal dot product and squared length admits two roots at most. Fix one reflection at the outlet, compare both signed offsets, and include both choices at each preceding joint. No grid of angles.
+3. Charge all required distances at their minimum depth cost. Each variable cut can use the whole leftover excess independently for a conservative test. When the excess cost per inch can be zero, total fall still bounds length. Every inch of axis consumes at least sin(gamma) of downward travel. Even giving a single extension the full remaining drop from the first corner to the datum is sufficient here.
+4. Exclude only if every root misses the depth or lateral condition over its entire interval. Subdivide remaining boxes. Exhausting the budget, reaching the box width limit or leaving the range with one compulsory prefix gives no five-bend exclusion.
+
+The [integer interval calculation](../src/pass/five-bound.ts) dismissed all 45 suffixes in 129 boxes. The [Python check](../scripts/five_bound_check.py) starts with wider bounds, adds plan angles with interval trigonometry and uses each axis’s vertical projection to cap its length. It independently dismisses all 45 in 93 boxes. Use `python3 -B scripts/five_bound_check.py` with mpmath 1.3. Both exclusions still hold at 0.00008″ more depth. At 0.00011″ more, both leave only 321 → reversed 326 open, and a separate construction fits. Python independently bounds the depth cost of that witness. This brackets a transition without asserting where the optimum occurs. The hypothetical deeper landing changes none of the saved assembly or pin data.

@@ -161,7 +161,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
         );
         stage.add(
           drop.centers[drop.parts.length - 1],
-          drop.compact ? "326 · direct" : "324 · hub",
+          drop.parts.at(-1) === 326 ? "326 · direct" : "324 · hub",
           25,
           52,
           () => focus("b"),
