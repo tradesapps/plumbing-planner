@@ -1,0 +1,90 @@
+{
+  "326": {
+    "url": "https://charlottepipe.archbase.io/products/cfe460d0-1beb-4817-ba08-f92ba06fd028",
+    "sha256": "75975a95738bbd2a6e2fbad1ddc646045d6d7f67d963932784ce61cd280ac583",
+    "file": "Pipe-Fitting_Sixteenth-bend_ABS-DWV_326_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:12:45Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "PID": 2.37,
+      "HL": 0.75,
+      "A": 0.69,
+      "B": 1.5
+    }
+  },
+  "319": {
+    "url": "https://charlottepipe.archbase.io/products/493f9c11-f76e-468a-b2bd-ecb1bc0e133f",
+    "sha256": "1dbb52c3ca52979a39f7a17e742b8b342bdd6991ed471057b1edc9e49b6569ec",
+    "file": "Pipe-Fitting_Sixth_ABS-DWV_319_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:21:14Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "HL": 0.75,
+      "PID": 2.37,
+      "A": 1.31
+    }
+  },
+  "323": {
+    "url": "https://charlottepipe.archbase.io/products/57c36662-5e99-44a2-ad7f-c915857fd885",
+    "sha256": "2ba4ea966bae5b1fb9b3db24b19648c584f18c93b0752dba7e3afaff16083941",
+    "file": "Pipe-Fitting_Eighth-Bend-Street_ABS-DWV_323_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:21:00Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.4,
+      "PID": 2.37,
+      "A": 1.5,
+      "HL": 0.75,
+      "B": 2.38
+    }
+  },
+  "320": {
+    "url": "https://charlottepipe.archbase.io/products/039f6784-f7f4-41fc-97f2-ace78ad685b8",
+    "sha256": "7dc5b72a6819349bc33834beafdaaa960d84e084ea401d5e5801996e5fe40147",
+    "file": "Pipe-Fitting_Sixth-Bend-Street_ABS-DWV_320_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:12:51Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "PID": 2.37,
+      "HL": 0.75,
+      "A": 1.31,
+      "B": 2.19
+    }
+  },
+  "324": {
+    "url": "https://charlottepipe.archbase.io/products/c6f9a127-e41f-4182-9442-e8f3f6a012c5",
+    "sha256": "4ceb79c165a9ceaa64ed47f93b639a9ff6766f3cf9f15f87ec81cc15dd28000c",
+    "file": "Pipe-Fitting_Sixteenth-Bend_ABS-DWV_324_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:19:56Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD1": 2.49,
+      "PID1": 2.37,
+      "HL": 0.75,
+      "A": 0.69
+    }
+  }
+}

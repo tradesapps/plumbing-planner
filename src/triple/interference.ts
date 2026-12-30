@@ -1,7 +1,7 @@
 import { Vector3 as V } from "three";
 import type { reconstruct } from "./check";
 type Assembly = ReturnType<typeof reconstruct>;
-type Solid = { a: V; b: V; axis?: V; r: number };
+export type Solid = { a: V; b: V; axis?: V; r: number };
 const cylinder = (a: V, b: V, axis: V, r: number): Solid => ({ a, b, axis, r });
 function upper(parts: Solid[], dir: V) {
   let h = -Infinity;
@@ -31,6 +31,14 @@ export function separation(r: Assembly) {
     ]);
     names.push("Bend " + (i + 1));
   }
+  return separateNonNeighbors(pieces, names, r.axes);
+}
+
+export function separateNonNeighbors(
+  pieces: Solid[][],
+  names: string[],
+  axes: V[],
+) {
   let margin = Infinity,
     pair = ["", ""];
   for (let i = 0; i < pieces.length; i++)
@@ -39,9 +47,9 @@ export function separation(r: Assembly) {
       // other combination, including the two pipes meeting one elbow.
       const a = pieces[i],
         b = pieces[j];
-      const candidates = [...r.axes];
-      for (const u of r.axes)
-        for (const v of r.axes) candidates.push(u.clone().add(v));
+      const candidates = [...axes];
+      for (const u of axes)
+        for (const v of axes) candidates.push(u.clone().add(v));
       for (const p of a)
         for (const q of b) {
           for (const s of [p.a, p.b])

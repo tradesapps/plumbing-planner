@@ -80,3 +80,82 @@ export function headroom(
     excluded: inches(real(depth).hi) < lower,
   };
 }
+
+// Negative socket values are spigot tip distances. Allow either direction
+// for the street fittings to relax (never tighten) the geometric screen.
+export type DataSet = "print" | "table";
+export function streetBound(
+  z: number,
+  depth: number,
+  source: DataSet = "print",
+) {
+  if (z < 0 || depth < 0) throw Error("Use positive distance and depth.");
+  type Part = [string, Bend, number, number];
+  const street: Part[] =
+    source === "table"
+      ? [
+          ["320", 60, 1.31, -2.19],
+          ["323", 45, 1.5, -2.38],
+          ["326", 22.5, 0.69, -1.5],
+        ]
+      : [
+          ["320", 60, 1.3125, -2.1875],
+          ["323", 45, 1.46875, -2.125],
+          ["326", 22.5, 0.6875, -1.5],
+        ];
+  const first = source === "table" ? 1.31 : 1.25,
+    small = source === "table" ? 0.69 : 0.5;
+  const bends: Part[] = [
+    ["319", 60, first, first],
+    ["321", 45, 1.5, 1.5],
+    ["324", 22.5, small, small],
+    ...street,
+    ...street.map(([name, t, a, b]): Part => [name + " reversed", t, b, a]),
+  ];
+  // A direct connection includes one hub stop and one spigot tip.
+  // A pair of positive stops requires at least 1.5 inches of pipe.
+  // Use exact decimal hundredths for the table sensitivity check.
+  const length = (x: number) =>
+    source === "table" ? div(real(Math.round(100 * x)), real(100)) : real(x);
+  function spacing(out: number, into: number) {
+    return length(
+      Math.abs(out) + Math.abs(into) + (out > 0 && into > 0 ? 1.5 : 0),
+    );
+  }
+  const rows: { prefix: string[]; depth: number }[] = [];
+  const base = add(real(1.5), mul(real(z), grade)); // 3/4 deck plus 3/4 first hub
+  for (const [i, a, h, u] of bends) {
+    if (h < 0) continue; // first elbow must accept plain pipe
+    for (const [j, b, v, w] of bends) {
+      if (u < 0 && v < 0) continue;
+      const first = add(
+        add(base, length(h)),
+        mul(spacing(u, v), overhead(cos(a), sin(a))),
+      );
+      if (a + b >= 90) {
+        rows.push({ prefix: [i, j], depth: inches(first.lo) });
+        continue;
+      }
+      const second = overhead(
+        sub(mul(cos(a), cos(b)), mul(sin(a), sin(b))),
+        add(mul(sin(a), cos(b)), mul(cos(a), sin(b))),
+      );
+      for (const [k, , t] of bends) {
+        if (w < 0 && t < 0) continue;
+        rows.push({
+          prefix: [i, j, k],
+          depth: inches(add(first, mul(spacing(w, t), second)).lo),
+        });
+      }
+    }
+  }
+  rows.sort((x, y) => x.depth - y.depth);
+  const minimum = rows[0].depth;
+  const room = inches(real(depth).hi);
+  return {
+    minimum,
+    excluded: room < minimum,
+    rows,
+    possible: rows.filter((r) => r.depth <= room),
+  };
+}

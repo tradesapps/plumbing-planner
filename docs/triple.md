@@ -96,3 +96,5 @@ If A+B < 90°, the maximum possible such sum is 82½°. Thus another hub is comp
       + [F(B)+min F] q(A+B)     (last term only when A+B < 90°).
 
 Taking the smallest of these nine outward-rounded lower bounds requires at least 5.2577″ with catalog setbacks (60°, 22½°), or 5.3444″ using the alternate 324 table (60°, 60°). A depth above that limit is undecided. The [test](../tests/triple/headroom.test.ts) cross-checks the arithmetic over 29,515 orders per set through nine bends after dropping five pairs that cannot reach the direction. The proof covers longer orders by nonnegative excess cost. Neither the arithmetic nor the proof applies to street fittings, an inlet above the underside of the deck, another port direction, other part sizes or reduced fall.
+
+[Try the same five-inch test with direct street elbows.](street.md)
