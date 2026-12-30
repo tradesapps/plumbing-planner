@@ -87,6 +87,26 @@
           <output id="height"></output>
         </div>
         <div id="wyeInfo" hidden></div>
+        <details id="lift" class="notes" hidden>
+          <summary>Would a different riser cut help?</summary>
+          <p id="bound"></p>
+          <label for="add">Change the loose riser cut · inches</label>
+          <input
+            id="add"
+            type="range"
+            min="-8"
+            max="8"
+            step="1"
+            value="1"
+            style="width: 100%"
+          />
+          <p id="liftValues"></p>
+          <p>
+            Only the top of A’s loose riser moves in this calculation. B and the
+            wye are installed. The 3D view retains the original pin for
+            comparison. No export.
+          </p>
+        </details>
         <div id="changeHeight">
           <p class="subtitle">Change from the original branch · 1/64″ steps</p>
           <div id="bands"></div>

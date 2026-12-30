@@ -480,3 +480,18 @@ An independent triangle reconstruction checked 357 synthetic port frames using t
 node_modules/.bin/vite-node scripts/wye-pin.ts | python3 -B scripts/wye_pin_check.py
 python3 -B scripts/wye_pin_viewer_check.py http://localhost:3000/branch.html
 ```
+
+### Would a longer loose riser solve the installed pinch?
+
+Under **Original pin** with B glued, open **Would a different riser cut help?** The panel tests changing the riser’s upper stop by up to ⅛″ before installation. The lower stop stays put. This calculation leaves the 3D reference alone and never exports a near miss.
+
+A 1/64″ longer riser clears B by 0.000368″ but forces 0.249828″ per foot. Across the modeled corner span that is a 0.000638″ fall shortfall. The nominal length meets the slope and instead overlaps B by 0.000142″. Neither number describes a known field tolerance.
+
+For this pair of 45s and the original 323 terminal, the mirror hand stays excluded because vertical changes do not change the plan ratio. Outward interval subdivision over the common hand visited 251 intervals. Every final interval either misses the required slope or puts the closest point within both finite pieces at a conflicting separation. A work limit leaves unexamined intervals open.
+
+The separate pitch-space calculation starts at the fixed last corner. Raising the grade increases the vent bearing θ in this hand. The perpendicular distance to B is (Z − z) cos θ + (x − X) sin θ, with X,Z the corner coordinates and x,z the B upright coordinates. It is positive and decreasing over these angles. The closest stations stay inside both straight spans. Even the most favorable grade leaves the modeled overlap. The companion check also reconstructs 129 changes in riser cut by the sine law.
+
+```sh
+node_modules/.bin/vite-node scripts/lift.ts | python3 -B scripts/lift_check.py
+python3 -B scripts/lift_viewer_check.py http://localhost:3000/branch.html
+```

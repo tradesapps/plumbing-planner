@@ -1,3 +1,4 @@
+import { liftStudy } from "./lift";
 import { pinComparison, pinnedPacket } from "./wye-pin";
 import "../bay/style.css";
 import "../bay/tags.css";
@@ -22,6 +23,36 @@ function switchPin(held: boolean) {
   const fixed = pin();
   e("changeHeight").hidden = e("changeRise").hidden = !!fixed;
   e("wyeInfo").hidden = !fixed;
+  e("lift").hidden = fixed !== "a" || !held;
+  if (!e("lift").hidden) {
+    const trial = liftStudy(study),
+      cover = trial.cover();
+    e("bound").textContent =
+      cover.status === "excluded"
+        ? "No cut within ±⅛″ clears B and meets ¼″ per foot in this arrangement. All " +
+          cover.checked +
+          " intervals checked."
+        : "Search unfinished.";
+    const add = document.getElementById("add") as HTMLInputElement;
+    function update() {
+      const r = trial.sample(+add.value / 64);
+      e("liftValues").textContent =
+        (r.lift > 0 ? "+" : "") +
+        fmt(r.lift) +
+        " · " +
+        fmt(r.pitch) +
+        "/ft · " +
+        (r.gap < 0 ? fmt(-r.gap) + " overlap" : fmt(r.gap) + " clear") +
+        " · " +
+        (r.short > 1e-10 ? fmt(r.short) + " fall short" : "meets fall") +
+        " · " +
+        (r.reserve < 0
+          ? fmt(-r.reserve) + " allowance short"
+          : "stud allowance met");
+    }
+    add.oninput = update;
+    update();
+  }
   if (!fixed) {
     setGrade(selected.pitch);
     return;
