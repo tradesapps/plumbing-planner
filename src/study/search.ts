@@ -70,7 +70,15 @@ export function inspect(
   const ok = model.ok && check.ok;
   // Only an allowance deficit without any other violation is a near miss.
   // The trial labels even a small loss of fall or clash separately.
-  const status = ok
+  const status:
+    | "fit"
+    | "reserve"
+    | "fall"
+    | "axis"
+    | "pinned"
+    | "collision"
+    | "hubs"
+    | "unresolved" = ok
     ? "fit"
     : warnings.length === 0 && !hard.length && margin < 0 && air >= 0
       ? "reserve"

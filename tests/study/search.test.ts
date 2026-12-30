@@ -96,3 +96,19 @@ it("accounts for offsets where added slope helps before it hurts", () => {
     expect(inspect(s, g, q.mid).margin).toBeCloseTo((q.hi - q.lo) / 2, 9);
   }
 });
+
+import { audit, record } from "../../src/study/record";
+it("checks exported cut ends even on a diagnostic probe and an unselected fit", () => {
+  const s = survey(sites.narrow);
+  for (const c of [s.best!, s.baseline[1]]) {
+    const x = JSON.parse(JSON.stringify(record(s, c)));
+    expect(audit(x).selected).toBe(c.status);
+    x.selected.ends.arm.a.x += 0.0002;
+    expect(() => audit(x)).toThrow(/Changed pipe/);
+  }
+  const b = survey(sites.existing),
+    y = record(b, b.best!);
+  expect(audit(y).proof).toBe("reserve");
+  y.proof!.cover.pop();
+  expect(() => audit(y)).toThrow(/Unverified/);
+});
