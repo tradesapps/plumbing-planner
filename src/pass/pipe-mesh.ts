@@ -47,7 +47,7 @@ export function pipeMesh(root: () => T.Group) {
     for (const z of [-0.35, d - 0.1])
       tube(at(p, u, z), at(p, u, z + 0.1), r + 0.038, band, id);
   }
-  function elbow(a: V, b: V, u: V, v: V, id: string) {
+  function elbow(a: V, b: V, u: V, v: V, id: string, street = false) {
     const center = a.clone().lerp(b, 0.5);
     const cosine = u.dot(v);
     const bis = v.clone().sub(u).normalize();
@@ -69,7 +69,7 @@ export function pipeMesh(root: () => T.Group) {
       id,
     );
     hub(a, u.clone().negate(), id);
-    hub(b, v, id);
+    if (!street) hub(b, v, id);
   }
   return { fitting, band, abs, pipe, gold, mint, red, mesh, tube, hub, elbow };
 }

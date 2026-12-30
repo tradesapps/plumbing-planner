@@ -1,3 +1,4 @@
+import { plumb, plumbPacket, plumbBound, type Hand } from "./plumb";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./join.css";
@@ -28,12 +29,29 @@ let site = demo(),
 let pitch: "same" | GradeChoice["vary"] = "same",
   slope = 0.5,
   required = 0;
+let hand: Hand | 0 = 0;
 const stage = endScene(el("space"), focus);
 function focus(target: Lens) {
   lens = target;
   render(true);
 }
+function inletTrial() {
+  return hand === 0
+    ? undefined
+    : plumb(site, {
+        source: f("reference").value as Dimensions,
+        side: hand,
+        pitch: pitch === "same" ? site.section.grade : slope,
+        fraction: +f("station").value / 100,
+        deck,
+        hole: +f("opening").value,
+        required,
+        header: obstacle === "header",
+      });
+}
 function solve() {
+  const inlet = inletTrial();
+  if (inlet) return inlet.base;
   return evaluate(
     site,
     f("reference").value as Dimensions,
@@ -46,11 +64,11 @@ function solve() {
   );
 }
 function patterns() {
-  const { trial } = solve();
+  const { trial, site: effective } = solve();
   const start = locked
     ? trial.start
     : { depth: +f("depth").value, z: site.fixtureZ!, reach: 7.56 };
-  const key = JSON.stringify([start, site]);
+  const key = JSON.stringify([start, locked ? effective : site]);
   if (prior === key) return;
   prior = key;
   press(el("match"), locked);
@@ -61,7 +79,7 @@ function patterns() {
       ? "Trial shoulder held in plan and depth. Drag the slider to free it."
       : "Free start within 7.56″ in plan of the shower. The drawing above stays fixed.",
   );
-  const rows = endTable(site, start);
+  const rows = endTable(locked ? effective : site, start);
   set(
     "count",
     rows.open.length +
@@ -123,7 +141,8 @@ function patterns() {
   );
 }
 function render(move = false) {
-  const study = solve(),
+  const inlet = inletTrial();
+  const study = inlet?.base ?? solve(),
     { trial: a, state } = study;
   const { aperture, q } = a;
   const short = state === "short",
@@ -142,7 +161,7 @@ function render(move = false) {
         ? `The low point could be ${inch(-low)} below or ${inch(high)} above the limit. Verify the body.`
         : `The assumed trap has ${inch(low)}–${inch(high)} to spare above the limit.`;
   const window = rollWindow(site, a.source, deck, required);
-  const [title, why] = {
+  let [title, why] = {
     grade: [
       "Diagonal too flat",
       `The two 45° joints force ${grade(q.diag)} on the link, below ${grade(site.section.grade)}. Try Roll link.`,
@@ -188,8 +207,63 @@ function render(move = false) {
       `The assumed hole clears the extra ⅛″ by ${inch(aperture.diameterMargin, 4)}. Confirm the end bay and inlet tilt.`,
     ],
   }[state];
-  el("result").className =
-    state === "allowance" || state === "unknown"
+  el("inletMenu").hidden = obstacle !== "plumb" && !hand;
+  const bound = plumbBound(site, a.source, required);
+  set(
+    "largeBound",
+    bound.excluded
+      ? `Without 22½° parts, the downhill inlet chains tested need at least ${inch(Math.floor(bound.loss * 10000) / 10000, 4)} more depth with the assumed trap exterior.`
+      : "The larger bends remain unresolved under this depth bound.",
+  );
+  each("[data-hand]").forEach((b) => press(b, +b.dataset.hand! === hand));
+  set(
+    "handNote",
+    inlet
+      ? `Two 22½° street bends shift the trap ${inch(Math.abs(inlet.shift.x), 4)}. ${site.section.limits.smallBends ? "Small bends enabled." : "Exception · small bends are off in this layout."}`
+      : "Try two 22½° street bends to keep the drop plumb. This starts a separate rolled-link trial.",
+  );
+  const feedBtn =
+    document.querySelector<HTMLButtonElement>("[data-pitch=feed]")!;
+  feedBtn.disabled = !!hand;
+  if (inlet) {
+    [title, why] = {
+      preference: [
+        "Plumb · part exception",
+        `First hub clears the deck by ${inch(inlet.lip, 4)}. Confirm ${inch(inlet.outside)} of open bay on the side away from the main.`,
+      ],
+      trial: [
+        "Plumb centerlines meet",
+        `Hub gap to deck ${inch(inlet.lip)}. Check the outside bay and vent.`,
+      ],
+      lip: [
+        "Hub hits deck",
+        `First hub extends ${inch(-inlet.lip)} into the deck. Reduce the diagonal slope.`,
+      ],
+      wood: [
+        "Opening or bay too narrow",
+        "The plumb pipe or assumed side clearance does not fit.",
+      ],
+      height: ["Check trap height", text],
+      geometry: [
+        "Outside this trial",
+        "The supported centerline could not be recovered.",
+      ],
+      unverified: ["Header needs checking", "No verified header clearance."],
+      header: [
+        "Feed runs into wood",
+        "The selected vertical offset still requires an open end.",
+      ],
+      allowance: [
+        "Plumb · allowance short",
+        "The specified deck allowance does not fit.",
+      ],
+    }[inlet.status];
+  }
+  el("result").className = inlet
+    ? inlet.exportable
+      ? "allowance"
+      : "wood"
+    : state === "allowance" || state === "unknown"
       ? "allowance"
       : state === "conditional"
         ? "clear"
@@ -216,13 +290,15 @@ function render(move = false) {
   const feed = pitch === "feed";
   set(
     "pitchTip",
-    feed
-      ? `For a steeper feed, the diagonal meets grade again at ${grade(q.threshold)}. Check the upper clearance as you lift the trap.`
-      : window
-        ? `Trap screen alone accepts diagonal fall ${grade(window.lo)}–${grade(window.hi)} with feed at ${grade(site.section.grade)}.`
-        : "No interval in the tested diagonal grades for this trap screen.",
+    inlet
+      ? "Slide the diagonal fall to trade trap height for room above the first hub. The opening stays fixed."
+      : feed
+        ? `For a steeper feed, the diagonal meets grade again at ${grade(q.threshold)}. Check the upper clearance as you lift the trap.`
+        : window
+          ? `Trap screen alone accepts diagonal fall ${grade(window.lo)}–${grade(window.hi)} with feed at ${grade(site.section.grade)}.`
+          : "No interval in the tested diagonal grades for this trap screen.",
   );
-  el("find").hidden = feed ? q.threshold > 3 : !window;
+  el("find").hidden = inlet ? true : feed ? q.threshold > 3 : !window;
   set("find", feed ? "Try grade threshold" : "Try middle of range");
   set(
     "source",
@@ -233,18 +309,25 @@ function render(move = false) {
   );
   set(
     "readout",
-    hidden || state === "grade" || state === "seat"
+    inlet
       ? title
-      : state === "hit"
-        ? "Header · centerline clash"
-        : state === "plumb"
-          ? "Plumb port · tilt conflict"
-          : state === "deck"
-            ? title
-            : "No joist holes · vent unresolved",
+      : hidden || state === "grade" || state === "seat"
+        ? title
+        : state === "hit"
+          ? "Header · centerline clash"
+          : state === "plumb"
+            ? "Plumb port · tilt conflict"
+            : state === "deck"
+              ? title
+              : "No joist holes · vent unresolved",
   );
-  el("readout").dataset.tone =
-    study.exportable && state !== "seat" ? "warn" : "bad";
+  el("readout").dataset.tone = inlet
+    ? inlet.exportable
+      ? "warn"
+      : "bad"
+    : study.exportable && state !== "seat"
+      ? "warn"
+      : "bad";
   set("distance", hidden ? "—" : inch(q.pastEnd, 2));
   set("left", hidden ? "" : inch(study.minBeyond, 2));
   set("right", hidden ? "" : inch(study.maxBeyond, 2));
@@ -257,12 +340,14 @@ function render(move = false) {
   );
   set(
     "deck",
-    `${inch(deck)} deck · ${inch(+f("opening").value)} hole · ${a.tilt.toFixed(4)}° tilt required. ${hidden ? "" : "Drop to trap stop " + inch(a.drop, 4) + "."}`,
+    inlet
+      ? `Plumb · ${inch(inlet.gap)} radial gap through deck. Drop cut ${inch(inlet.cut, 4)} to first stop.`
+      : `${inch(deck)} deck · ${inch(+f("opening").value)} hole · ${a.tilt.toFixed(4)}° tilt required. ${hidden ? "" : "Drop to trap stop " + inch(a.drop, 4) + "."}`,
   );
   el("cuts").innerHTML = hidden
     ? "No supported cuts."
     : [
-        ["Drop", a.drop],
+        ["Drop", inlet?.cut ?? a.drop],
         ["Parallel feed", a.feed],
         ["Diagonal", q.pipes.diagonal.length],
         ["Main before wye", q.pipes.upstream.length],
@@ -270,12 +355,12 @@ function render(move = false) {
       ]
         .map(([label, n]) => `<span>${label}</span><b>${inch(+n, 5)}</b>`)
         .join("");
-  el("save").hidden = !study.exportable;
+  el("save").hidden = !(inlet?.exportable ?? study.exportable);
   each("[data-lens]").forEach((b) => press(b, lens === b.dataset.lens));
   each("[data-test]").forEach((b) => press(b, obstacle === b.dataset.test));
   press(el("wood"), wood);
   press(el("tags"), tags);
-  stage.draw(study, lens, wood, tags, move);
+  stage.draw(study, lens, wood, tags, move, inlet);
   patterns();
 }
 each("[data-lens]").forEach(
@@ -285,9 +370,18 @@ each("[data-test]").forEach(
   (b) =>
     (b.onclick = () => {
       obstacle = b.dataset.test as Obstacle;
+      if (obstacle === "unknown") hand = 0;
       focus(
         obstacle === "header" ? "end" : obstacle === "plumb" ? "trap" : "route",
       );
+    }),
+);
+each("[data-hand]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      hand = +b.dataset.hand! as Hand | 0;
+      if (hand) changePitch("diagonal", Math.max(0.5, site.section.grade));
+      else focus("trap");
     }),
 );
 function changePitch(target: typeof pitch, n: number) {
@@ -353,12 +447,22 @@ el("tags").onclick = () => {
 el("plus").onclick = () => stage.zoom(1.35);
 el("minus").onclick = () => stage.zoom(1 / 1.35);
 el("save").onclick = () => {
-  const blob = new Blob([JSON.stringify(exportStudy(solve()), null, 2)], {
-    type: "application/json",
-  });
+  const inlet = inletTrial();
+  const blob = new Blob(
+    [
+      JSON.stringify(
+        inlet ? plumbPacket(inlet) : exportStudy(solve()),
+        null,
+        2,
+      ),
+    ],
+    {
+      type: "application/json",
+    },
+  );
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "Reach-end-trial.json";
+  link.download = inlet ? "Reach-plumb-trial.json" : "Reach-end-trial.json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
@@ -369,6 +473,7 @@ function reset() {
   f("depth").value = "4";
   pitch = "same";
   slope = site.section.grade;
+  hand = 0;
   obstacle = "unknown";
   wood = true;
   tags = true;
@@ -421,3 +526,9 @@ f("file").onchange = async () => {
   }
 };
 reset();
+if (new URLSearchParams(location.search).get("case") === "plumb") {
+  obstacle = "plumb";
+  hand = 1;
+  f("reference").value = "table";
+  changePitch("diagonal", 0.5);
+}

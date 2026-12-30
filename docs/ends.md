@@ -62,3 +62,32 @@ Choose **Same fall**, **Steeper feed**, then **Roll link**. Trap view shows the 
 ```sh
 node_modules/.bin/vite-node scripts/ends.ts --pitch | python3 -B scripts/around_replay.py
 ```
+
+## Keep the shower plumb
+
+Open `/ends.html?case=plumb` or select **Plumb inlet** and compare **Direct**, **326 toward** and **326 away**. The two 326 trials explicitly use 22½° parts, even when the example or input has that option turned off. The choice does not change the saved preference. The old job editor exposes this as a checkbox. Some earlier search tools included these parts regardless. Keep the distinction visible.
+
+### Which larger turns could do it?
+
+Take an upright square trap in the local pitch frame. Keep the feed and main parallel at the input grade. A plumb inlet pipe entering the deck must turn through the small grade angle before the trap hub. Require the entire first inlet hub below the deck, downhill intermediate legs, full insertion and no joint play. Use the [2″ parts](street.md) 319, 320, 321, 323 and the [300 and 304](stack.md). A direct rigid joint cannot take the angle. A single bend turns too far. A first 90° turns the plumb pipe level, so cannot meet positive grade.
+
+For any longer chain in this set, even allowing either orientation of each street bend, give every dimension its most favorable value independently.
+
+1. The first 45° or 60° corner is at least 2″ below the underside of the deck. That includes the ¾″ socket lip.
+2. The next corner is at least 3.375″ away. A hub and spigot need at least 1.25 + 2.125, and a pair of hubs needs more. Two spigot ends cannot connect directly. This first link must lose at least half its length vertically.
+3. Charge no depth at all to any remaining intermediate legs. The last corner is at least 2.125″ along the final axis before the inlet stop. The trap virtual corner is 2.5″ back up that axis. The low centerline lies at least B projected down the same axis below the virtual corner.
+
+So the minimum depth of the low centerline is 2 + 3.375/2 + (2.125 − 2.5 + B) cos β. Add the assumed exterior radius and compare with the ceiling limit using outward interval arithmetic. For the 2×10 control at ¼″/ft the minimum shortage with a 1¼″ radius is 0.06155″ by print and 0.19152″ by lookup. A smaller actual radius, different pitch, dropped ceiling, different inlet location within a drain, trap roll or another part family requires a new test. This does not rule out a real installation.
+
+### The small-angle exception
+
+Fully seat a 326 street spigot into the second 326, then the second spigot into the trap. No intermediary pipe cuts. If k is the tilted trap inlet and w is the shared direction, dot(w,down) = dot(w,k) = cos 22½°. The longitudinal component of w toward the main's downstream end is −cos 22½° tan(β/2). There are two signs for the remaining transverse component. The 326 corner distance is A + 1.5. Apply the resulting transverse and longitudinal shifts to the downstream problem. Solve backward for trap height, then for the first plumb cut. The lateral shift is about 0.84″. The deck opening sees a plumb pipe with 1/16″ radial gap and exactly zero surplus on the ⅛″ extra diameter goal.
+
+Each hand needs confirmation of adjacent space outside the modeled joists. Check actual shoulder and spigot geometry, the drain body and assembly access separately. The illustrated 706X exterior is still an assumption. No vent has been included in this trial.
+
+```sh
+node_modules/.bin/vite-node scripts/plumb.ts | python3 -B scripts/plumb_replay.py
+node_modules/.bin/vitest run tests/pass/plumb.test.ts
+```
+
+The Python forward check sweeps the plumb cone by bisection, advances both street spigots and the trap, locates the two 45° joints separately and checks the link needed between them. Each source, hand and station combination uses the actual five lengths. It also checks the ceiling envelope and first hub. Use `python3 -B scripts/plumb_replay.py Reach-plumb-trial.json` for a browser download.

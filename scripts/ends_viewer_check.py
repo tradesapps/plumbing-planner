@@ -2,6 +2,7 @@
 import json
 import sys
 from around_replay import replay
+from plumb_replay import replay as check_plumb
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
@@ -28,7 +29,7 @@ with sync_playwright() as pw:
             with page.expect_download() as data:
                 click("#save")
             content = json.load(open(data.value.path()))
-            replay(content)
+            (check_plumb if "settings" in content else replay)(content)
             return content
         def slider(name,n):
             page.locator('#'+name).evaluate("(el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))}",n)
@@ -49,6 +50,26 @@ with sync_playwright() as pw:
         check("Square trap misses")
         assert not page.is_visible("#save")
         shot("trap")
+        click("[data-hand='1']")
+        check("Plumb · part exception")
+        assert page.is_disabled("[data-pitch=feed]")
+        first=export()
+        assert first["exception"] and first["settings"]["side"]==1
+        shot("inlet")
+        click("[data-hand='-1']")
+        check("Plumb · part exception")
+        other=export()
+        assert other["settings"]["side"]==-1
+        assert first["lengths"][0]>other["lengths"][0]
+        slider("grade",.625)
+        check("Hub hits deck")
+        assert not page.is_visible("#save")
+        slider("grade",.5)
+        click("[data-test=header]")
+        check("Feed runs into wood")
+        click("[data-test=plumb]")
+        click("[data-hand='0']")
+        check("Square trap misses")
         click("[data-test=unknown]")
         click("[data-pitch=same]")
         shot("low")
@@ -102,6 +123,10 @@ with sync_playwright() as pw:
             page.select_option("#reference","table")
             check("allowance short")
             assert export()["trapScreen"]["lower"]>0
+            click("[data-test=plumb]")
+            click("[data-hand='1']")
+            check("Plumb · part exception")
+            assert export()["exception"]
             click("[data-test=header]")
             check("runs into wood")
             click("#restore")

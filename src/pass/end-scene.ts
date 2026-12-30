@@ -1,3 +1,4 @@
+import type { Plumb } from "./plumb";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { dispose, workbench } from "../wall/workbench";
@@ -25,10 +26,13 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
     wood: boolean,
     tags: boolean,
     move: boolean,
+    inlet?: Plumb,
   ) => {
     const { site: r, trial: a, state } = study;
     const { section: p, main: m } = r;
-    const { q, shower, inletStop, k, shoulder } = a;
+    const { q, inletStop, k, shoulder } = a;
+    const shower = inlet?.shower ?? a.shower;
+    const holeDiameter = inlet?.settings.hole ?? a.aperture.bore.diameterIn;
     const { v, u, b, join, turn, edge, pipes } = q;
     const { feed, diagonal, upstream, downstream } = pipes;
     const sign = m.sign,
@@ -97,7 +101,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
       l.computeLineDistances();
       route.add(l);
     };
-    const e = new V(shower.x, -study.header.depth, edge - sign * 0.75);
+    const e = new V(shoulder.x, -study.header.depth, edge - sign * 0.75);
     const startX = shower.x - hand * 6,
       endX = m.x + hand * 6;
     const y = -p.joistDepth - 2;
@@ -167,15 +171,28 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
       );
       hub(inletStop, k.clone().negate(), "trap");
       hub(shoulder, u, "trap");
-      tube(
-        shower,
-        inletStop,
-        1.1875,
-        state === "plumb" || state === "deck" ? red : gold,
-        "trap",
-      );
+      if (inlet) {
+        const { start, first, second, w, meet, A } = inlet;
+        const down = new V(0, -1, 0);
+        tube(shower, start, 1.1875, inlet.lip < 0 ? red : gold, "trap");
+        const tangent = at(first, w, A);
+        elbow(start, tangent, down, w, "trap", true);
+        tube(tangent, meet, 1.1875, 0x4b9396, "trap");
+        const last = at(second, k, A);
+        elbow(meet, last, w, k, "trap", true);
+        tube(last, inletStop, 1.1875, 0x4b9396, "trap");
+        if (lens === "trap")
+          stage.add(meet, "2 × 326", 36, 13, () => focus("route"), "warn");
+      } else
+        tube(
+          shower,
+          inletStop,
+          1.1875,
+          state === "plumb" || state === "deck" ? red : gold,
+          "trap",
+        );
       const rim = mesh(
-        new T.RingGeometry(a.aperture.bore.diameterIn / 2, 2.7, 64),
+        new T.RingGeometry(holeDiameter / 2, 2.7, 64),
         0xc8d4da,
         "trap",
       );
@@ -190,14 +207,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
         shape.lineTo(-3, 5);
         shape.closePath();
         const hole = new T.Path();
-        hole.absarc(
-          0,
-          0,
-          a.aperture.bore.diameterIn / 2,
-          0,
-          2 * Math.PI,
-          false,
-        );
+        hole.absarc(0, 0, holeDiameter / 2, 0, 2 * Math.PI, false);
         shape.holes.push(hole);
         const slab = mesh(
           new T.ExtrudeGeometry(shape, {
@@ -245,7 +255,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
         );
         stage.add(
           shower,
-          a.tilt.toFixed(3) + "° tilt",
+          inlet ? "Plumb drop" : a.tilt.toFixed(3) + "° tilt",
           42,
           -39,
           () => focus("route"),
@@ -283,7 +293,9 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
       if (lens === "trap" && clear)
         stage.move(
           at(a.corner, u, 2.9),
-          new V(side, 0.36, -sign * 0.26),
+          inlet
+            ? new V(side * 0.33, 0.07, -sign)
+            : new V(side, 0.36, -sign * 0.26),
           19,
           19,
         );

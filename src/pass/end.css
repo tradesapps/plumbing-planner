@@ -137,3 +137,10 @@
 #gradeValue {
   font-size: 13px;
 }
+#largeBound,
+#handNote {
+  font-size: 13px;
+}
+#inletMenu {
+  padding: 5px 0;
+}
