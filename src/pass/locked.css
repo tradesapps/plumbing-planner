@@ -176,3 +176,28 @@
   border-radius: 8px;
   line-height: 1.45;
 }
+#turnWye {
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 9px;
+  font-size: 13px;
+  color: #07584e;
+  border: 1px solid #93bbb7;
+  background: white;
+}
+#turnWye[aria-pressed="true"] {
+  background: #175952;
+  color: white;
+}
+#runDetail {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #eef4f6;
+  border-radius: 8px;
+  font-size: 13px;
+}
+#runDetail p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 5px 0;
+}

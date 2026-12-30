@@ -627,3 +627,46 @@ For each selected grade, interval bounds use rise divided by the length of
 the hypotenuse of the 12″ run and that rise. Projection into the horizontal
 plane uses the run divided by the same length. Subdivision varies the cut at
 the chosen grade. A failed setting leaves other slopes open.
+
+### Only the wye can turn at the original elevation
+
+In `/locked.html?case=P02-2`, choose **Hold stack height · allow rotation**.
+Both through stops remain fixed at the original junction. The side socket moves.
+The controls now pin the resulting vent and drop. Open a downloaded comparison
+to regenerate both the original and changed placements before accepting the file.
+P01-4 illustrates the difference between this constraint and the loose stack.
+Rotation alone leaves an allowance exception. Allowing the connection to rise
+can meet the full target.
+
+For the same-hand rigid 321 pair into the 323 and wye, let U be the sum
+of the two diagonal center spacings. Then U = cut + 2.26 + 5.32. Let L be
+the horizontal span, H the vertical rise after the first takeoff, r the
+rise per inch, c = √½, f = c(√(1+r²) − r) and b² = ½ − f². The remaining
+straight has horizontal length √(L² − b²U²) − fU. Consequently
+
+    H = (c − rf)U + r√(L² − b²U²).
+
+The smaller quadratic root gives U. The larger root would require negative
+remaining projected length. Subdivide the grade from ¼ to 0.26 inches per
+foot using outward intervals for that root. Clip only on necessary reach or
+clearance tests. Replay an actual cut before reporting a fit. A stopped
+search leaves its open intervals undecided. With bearing fixed as well,
+projecting the first-to-third corner displacement along the diagonal and
+subtracting the perpendicular distance uniquely recovers the original
+spacing for this hand.
+
+Of 125 synthetic cases, 20 already met full allowance with the original
+bearing. Keeping height but allowing rotation produced 94 full placements
+and 31 with bare clearance only. The ¼″/ft free-height search and this
+rotatable fixed-height search cover different choices. 58 full successes
+overlap. 36 work only in this second comparison and six only in the first.
+Independently recomputing the horizontal projection in Python instead of
+solving a quadratic covered the 31 full-allowance exclusions in 213 grade
+intervals. All 125 physical assemblies replayed. The worst displacement
+of a main run stop was below 3e-14″ from numerical roundoff. No joint play.
+
+```
+node_modules/.bin/vite-node scripts/pin-trials.ts > /tmp/held.ndjson
+node_modules/.bin/vite-node scripts/run-stops.ts | python3 -B scripts/run_stops_check.py /tmp/held.ndjson
+python3 -B scripts/run_stops_viewer_check.py http://localhost:3000/locked.html
+```

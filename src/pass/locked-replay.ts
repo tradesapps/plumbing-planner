@@ -1,3 +1,4 @@
+import { stayLevel, levelPacket } from "./run-stops";
 import { locked, lockedPacket, type Setup } from "./locked";
 import { ventSite } from "./vent-choice";
 import inputs from "../../tests/pass/pins/frozen.ndjson?raw";
@@ -29,6 +30,11 @@ export function comparePins(id: string) {
   return setups.map((s) => ({ s, result: locked(s) }));
 }
 
+export function comparisonPacket(id: string) {
+  const packet = levelPacket(comparePins(id)[0].s);
+  return { ...packet, rotation: { ...packet.rotation, caseId: id } };
+}
+
 // Compare JSON data after serialization (e.g. omit undefined optional fields).
 // Never import scene geometry, labels or verdicts from the file.
 function identical(a: unknown, b: unknown): boolean {
@@ -54,6 +60,20 @@ export function reopenLocked(text: string) {
   if (text.length > 262144) throw Error("File too large");
   const input = JSON.parse(text);
   const { setup, id } = input.selection;
+  if (input.rotation) {
+    const key = input.rotation.caseId;
+    const check = comparisonPacket(key);
+    if (!identical(JSON.parse(JSON.stringify(check)), input))
+      throw Error("Changed stack");
+    const level = stayLevel(comparePins(key)[0].s);
+    return {
+      s: level.config,
+      result: level.result,
+      chosen: level.pick,
+      level,
+      key: key as string,
+    };
+  }
   if (
     typeof id !== "string" ||
     !Number.isFinite(setup.depth) ||
@@ -76,7 +96,12 @@ export function reopenLocked(text: string) {
   };
   const s: Setup = { depth: setup.depth, between: setup.between, locks: {} };
   if (setup.pitch !== undefined) {
-    if (![0.255, 0.26].includes(setup.pitch)) throw Error("Grade unavailable");
+    if (
+      !Number.isFinite(setup.pitch) ||
+      setup.pitch < 0.25 ||
+      setup.pitch > 0.26
+    )
+      throw Error("Grade unavailable");
     s.pitch = setup.pitch;
   }
   if (pins.vent)
@@ -86,5 +111,11 @@ export function reopenLocked(text: string) {
   if (!identical(JSON.parse(JSON.stringify(fresh)), input))
     throw Error("Layout changed");
   const result = locked(s);
-  return { s, result, chosen: result.options.find((r) => r.id === id)! };
+  return {
+    s,
+    result,
+    chosen: result.options.find((r) => r.id === id)!,
+    level: undefined,
+    key: undefined,
+  };
 }

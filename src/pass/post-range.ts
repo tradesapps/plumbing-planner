@@ -15,10 +15,8 @@ import { fixedPosts, startMark, template, faces } from "./fixed-posts";
 import { direct } from "./direct";
 import { headerSite } from "./head";
 const c = sqrt(R(0.5));
-function gradeTerms(pitch: number) {
-  if (!(pitch >= 0.25 && pitch <= 0.26)) throw Error("Check upper grade");
-  const adjacent = R(12),
-    rise = R(pitch);
+function gradeTerms(rise: I) {
+  const adjacent = R(12);
   const hyp = sqrt(add(square(adjacent), square(rise)));
   const s = div(rise, hyp),
     k = div(adjacent, hyp);
@@ -40,8 +38,10 @@ export function postRange(
   shared?: {
     depth: number;
     pitch?: number;
+    // Fixed stack elevation makes the vent cut a function of grade.
+    height?: number;
     extraDiameter?: number;
-    accept: (cut: number) => boolean;
+    accept: (cut: number, grade: number) => boolean;
   },
 ) {
   if (
@@ -64,7 +64,17 @@ export function postRange(
   )
     throw Error("Shared wall only");
   const pitch = shared?.pitch ?? 0.25;
-  const { s, k, f, b } = gradeTerms(pitch);
+  if (!(pitch >= 0.25 && pitch <= 0.26)) throw Error("Check upper grade");
+  const height = shared?.height;
+  if (
+    height !== undefined &&
+    (!(height > 35.3 && height < 35.55) ||
+      shared?.pitch !== undefined ||
+      reading !== 0 ||
+      shared?.extraDiameter !== undefined)
+  )
+    throw Error("Check stack height study");
+  const fixedGrade = gradeTerms(R(pitch));
   const custom = shared?.extraDiameter;
   if (
     custom !== undefined &&
@@ -89,7 +99,24 @@ export function postRange(
   // The translated center moves with both faces. A larger aperture is
   // only a necessary test. It can never produce a physical witness.
   const boundary = add(R(1.0625), R(favorable ? reading : -reading));
-  function reject(link: I) {
+  // H = (c - r f) U + r sqrt(L² - b² U²). U is the sum of
+  // diagonal spacings. The larger quadratic root has H - (c-r f)U < 0.
+  // The smaller root below is the only admissible one.
+  function length(rise: I, terms: ReturnType<typeof gradeTerms>) {
+    const r = div(rise, R(12)),
+      h = sub(sub(R(height!), R(start.y)), R(1.13));
+    const a = sub(c, mul(r, terms.f)),
+      b2 = square(terms.b);
+    const den = add(square(a), mul(square(r), b2));
+    const disc = sub(mul(l2, den), mul(b2, square(h)));
+    const u = div(sub(mul(a, h), mul(r, sqrt(disc))), den);
+    return sub(sub(u, R(5.32)), R(2.26));
+  }
+  function reject(box: I) {
+    const terms = height === undefined ? fixedGrade : gradeTerms(box);
+    const { f, b, k, s } = terms;
+    const link = height === undefined ? box : length(box, terms);
+    if (link.hi < R(4.375).lo || link.lo > R(4.875).hi) return true;
     if (target.hi < R(1.5).lo || target.lo > R(2).hi) return true;
     const span = add(link, R(2.26)),
       rear = R(5.32);
@@ -151,7 +178,11 @@ export function postRange(
       }
     return false;
   }
-  const todo = [bound(R(4.375).lo, R(4.875).hi)];
+  const todo = [
+    height === undefined
+      ? bound(R(4.375).lo, R(4.875).hi)
+      : bound(R(0.25).lo, R(0.26).hi),
+  ];
   let possible = false;
   let checked = 0,
     unresolved = 0,
@@ -164,7 +195,31 @@ export function postRange(
       continue;
     }
     const half = (box.lo + box.hi) / 2n;
-    const row = fixedPosts(seed, shift, n(half), lastError, pitch);
+    const grade = height === undefined ? pitch : Math.min(0.26, n(half));
+    let cut = n(half);
+    if (height !== undefined) {
+      const r = grade / 12,
+        c = Math.SQRT1_2,
+        f = c * (Math.hypot(1, r) - r),
+        b2 = 0.5 - f * f;
+      const h = height - start.y - 1.13,
+        a = c - r * f,
+        den = a * a + r * r * b2;
+      const len2 = (36 - start.x) ** 2 + (startMark - start.z) ** 2;
+      cut =
+        (a * h - r * Math.sqrt(len2 * den - b2 * h * h)) / den - 5.32 - 2.26;
+      if (!(cut >= 4.375 && cut <= 4.875)) {
+        if (n(box.hi - box.lo) < 1e-10) unresolved++;
+        else todo.push(bound(box.lo, half), bound(half, box.hi));
+        continue;
+      }
+    }
+    const row = fixedPosts(seed, shift, cut, lastError, grade);
+    if (
+      height !== undefined &&
+      Math.abs(row.fixed.fitting!.join.y - height) > 1e-10
+    )
+      throw Error("Stack height drift");
     const room = extra ? row.extra.reserve : row.physical.gap;
     if (favorable && room >= -reading) {
       possible = true;
@@ -172,7 +227,7 @@ export function postRange(
     }
     if (
       !favorable &&
-      (!shared || shared.accept(row.cut)) &&
+      (!shared || shared.accept(row.cut, grade)) &&
       (custom === undefined ||
         row.posts.every((p) =>
           faces(row.fixed.seat, row.fixed.out, p.p, 1.5, 2.125, custom).every(

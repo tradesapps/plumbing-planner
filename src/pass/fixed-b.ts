@@ -9,7 +9,7 @@ const depth = 1.573,
 // At the stack plan point the two diagonal contributions have the same
 // hand. Their total center distance U includes the last 323 and wye.
 // Solve for U using the total rise. Only the intervening run changes grade.
-function cutForHeight(w: Wall, y: number, pitch: number) {
+export function cutForHeight(w: Wall, y: number, pitch: number) {
   const rise = pitch / 12;
   const a = w.base.row.fixed.start;
   const span = Math.hypot(36 - a.x, 1.53125 - a.z);

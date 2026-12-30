@@ -1,3 +1,5 @@
+import { comparisonPacket } from "./locked-replay";
+import { stayLevel } from "./run-stops";
 import { ventSite } from "./vent-choice";
 import { challenges, comparePins, reopenLocked } from "./locked-replay";
 import "../bay/style.css";
@@ -50,6 +52,8 @@ const names = [
   "6 bends · center",
 ];
 const cards = new Map<LockRow, HTMLButtonElement>();
+let sameHeight:
+  { key: string; level: ReturnType<typeof stayLevel> } | undefined;
 function choose(r: LockRow) {
   chosen = r;
   const ok = r.status === "pass";
@@ -62,7 +66,37 @@ function choose(r: LockRow) {
   e("grade").disabled = !!s.locks.vent;
   const head = r.q.row.fixed;
   const change = e("shift");
-  change.hidden = head.pitch === 0.25;
+  change.hidden = head.pitch === 0.25 || !!sameHeight;
+  const pane = e("runDetail");
+  pane.hidden = !sameHeight;
+  e("turnWye").setAttribute("aria-pressed", String(!!sameHeight));
+  if (sameHeight) {
+    const { level: t, key } = sameHeight;
+    const why =
+      t.status === "pass"
+        ? "Full allowance at the original height."
+        : t.status === "allowance"
+          ? "Clears wood. Full allowance excluded at this height."
+          : t.status === "excluded"
+            ? "No physical fit at this height in the tested family."
+            : "Grade search incomplete.";
+    pane.innerHTML =
+      "<strong>" +
+      key +
+      " · " +
+      why +
+      "</strong><p>Both stack stops stay put. The wye turns " +
+      t.angle.toFixed(5) +
+      "° and the side stop moves " +
+      fmt(t.move) +
+      ".</p><p>Vent cut " +
+      fmt(t.base.cut) +
+      " → " +
+      fmt(t.pick.cut) +
+      ". Rise " +
+      fmt(t.config.pitch ?? 0.25) +
+      " per foot. B stays pinned.</p><p>Only the original fitting order and ¼″–0.26″/ft. A turn requires a loose wye. Changing settings leaves this comparison.</p>";
+  }
   if (!change.hidden) {
     const reference = ventSite(s.depth).trial(r.cut, 0).q.row.fixed.fitting!;
     const next = head.fitting!;
@@ -240,6 +274,7 @@ function display(r: LockRow) {
   choose(r);
 }
 function refresh(same = false) {
+  sameHeight = undefined;
   e("opened").hidden = true;
   markStep(-1);
   s.depth = +e("depth").value;
@@ -294,7 +329,10 @@ e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 e("save").onclick = () => {
   if (e("save").disabled) return;
-  const packet = lockedPacket(s, chosen.id);
+  const packet =
+    sameHeight && sameHeight.level.pick.id === chosen.id
+      ? comparisonPacket(sameHeight.key)
+      : lockedPacket(s, chosen.id);
   const a = document.createElement("a");
   a.download = "reach-locked.json";
   a.href = URL.createObjectURL(
@@ -326,11 +364,24 @@ function markStep(i: number) {
     .querySelectorAll("button")
     .forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
 }
-function restore(setup: Setup, result: ReturnType<typeof locked>, r: LockRow) {
+function restore(
+  setup: Setup,
+  result: ReturnType<typeof locked>,
+  r: LockRow,
+  active?: typeof sameHeight,
+) {
+  sameHeight = active;
   s.depth = setup.depth;
   if (setup.pitch === undefined) delete s.pitch;
   else s.pitch = setup.pitch;
-  e("grade").value = String(s.pitch ?? 0.25);
+  const selector = e("grade") as unknown as HTMLSelectElement;
+  selector.querySelector("[data-level]")?.remove();
+  if (s.pitch !== undefined && ![0.25, 0.255, 0.26].includes(s.pitch)) {
+    const opt = new Option(fmt(s.pitch) + " · solved", String(s.pitch));
+    opt.dataset.level = "";
+    selector.append(opt);
+  }
+  selector.value = String(s.pitch ?? 0.25);
   s.between = setup.between;
   s.locks = structuredClone(setup.locks);
   m = result;
@@ -380,6 +431,12 @@ function challenge() {
     };
     e("steps").append(b);
   });
+  e("turnWye").onclick = () => {
+    const level = stayLevel(rows[0].s);
+    restore(level.config, level.result, level.pick, { key: id, level });
+    markStep(-1);
+    e("opened").hidden = true;
+  };
   e("steps").querySelector("button")!.click();
 }
 examples.onchange = challenge;
@@ -401,7 +458,14 @@ input.onchange = async () => {
     examples.value = "saved";
     e("steps").replaceChildren();
     e("compare").hidden = true;
-    restore(saved.s, saved.result, saved.chosen);
+    restore(
+      saved.s,
+      saved.result,
+      saved.chosen,
+      saved.level && saved.key
+        ? { key: saved.key, level: saved.level }
+        : undefined,
+    );
     notice.textContent =
       "Layout verified. The selected route and its pins match.";
     notice.dataset.state = "ok";
