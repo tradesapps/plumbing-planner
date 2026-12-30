@@ -51,6 +51,20 @@ with sync_playwright() as pw:
         assert another["wallB"]["shift"]==-1/32
         assert moved["pins"]["fixedFeed"]==another["pins"]["fixedFeed"]
         assert moved["wallB"]["holeAxis"]==another["wallB"]["holeAxis"]
+        page.select_option("#drop","disk")
+        assert "0.00054″" in page.inner_text("#fitB")
+        assert export()["wallB"]["forward"]==1/32
+        page.locator("#diskMap").evaluate("e=>e.scrollIntoView({block:'center'})")
+        shot("disk")
+        for key in ("center","inside","both","across"):
+            page.select_option("#disk",key)
+            assert not page.is_visible("#save")
+        page.select_option("#disk","edge")
+        assert "0.00000066″" in page.inner_text("#fitB")
+        edge=export()
+        assert edge["pins"]["fixedFeed"]==moved["pins"]["fixedFeed"]
+        assert edge["wallB"]["holeAxis"]==moved["wallB"]["holeAxis"]
+        assert abs(edge["wallB"]["rolls"][1]-.282)<1e-10
         page.select_option("#drop","slide")
         assert "0.00002″" in page.inner_text("#fitB")
         assert "unresolved" in page.inner_text("#fitB") and not page.is_visible("#save")

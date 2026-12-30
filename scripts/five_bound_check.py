@@ -6,7 +6,7 @@ from four_bound_check import stock, span, D, F, expanded
 def exact(f):
     return m(f.numerator)/f.denominator
 
-def inspect(depth, budget=5000, travel=0, full_corner=False):
+def inspect(depth, budget=5000, travel=0, full_corner=False,max_level=36):
     # four_bound_check independently established this for the original D.
     assert D<=depth<=D+F('.00011')
     direct=m('2.81'),m('2.19')
@@ -28,7 +28,7 @@ def inspect(depth, budget=5000, travel=0, full_corner=False):
         stack=[(ranges,0)]
         while stack:
             spans,level=stack.pop()
-            if level>=36 or cells>=budget:
+            if level>=max_level or cells>=budget:
                 open_orders.append((a,b))
                 break
             cells+=1

@@ -1,3 +1,4 @@
+import { diskChoice, diskPlot } from "./disk-plot";
 import { travelPlot } from "./travel-plot";
 import { throughFive } from "./five-bound";
 import { port } from "./tandem";
@@ -52,21 +53,23 @@ const dropSettings = () =>
     ["shift", "near", "print", "left", "right"].includes(e("drop").value)
       ? "print"
       : "table",
-    e("drop").value === "shift"
-      ? { bends: 3 as const, shift: -Number(e("travel").value) / 64 }
-      : e("drop").value === "slide"
-        ? { bends: 5 as const, shift: Number(e("travel").value) / 64 }
-        : e("drop").value === "five"
-          ? "five"
-          : e("drop").value === "near"
-            ? "near"
-            : e("drop").value === "street"
-              ? +e("rollB").value
-              : e("drop").value === "left"
-                ? "left"
-                : ["four", "right"].includes(e("drop").value)
-                  ? "right"
-                  : undefined,
+    e("drop").value === "disk"
+      ? diskChoice(e("disk").value)
+      : e("drop").value === "shift"
+        ? { bends: 3 as const, shift: -Number(e("travel").value) / 64 }
+        : e("drop").value === "slide"
+          ? { bends: 5 as const, shift: Number(e("travel").value) / 64 }
+          : e("drop").value === "five"
+            ? "five"
+            : e("drop").value === "near"
+              ? "near"
+              : e("drop").value === "street"
+                ? +e("rollB").value
+                : e("drop").value === "left"
+                  ? "left"
+                  : ["four", "right"].includes(e("drop").value)
+                    ? "right"
+                    : undefined,
   ] as const;
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
@@ -161,9 +164,12 @@ function paint(move = false) {
     e("drop").value === "none" ? undefined : dropB(q, tie, ...dropSettings());
   e("landing").hidden = !d;
   if (d) {
-    const moving = ["shift", "slide"].includes(e("drop").value);
-    e("moveControl").hidden = !moving;
-    if (moving) {
+    const disk = e("drop").value === "disk";
+    const moving = disk || ["shift", "slide"].includes(e("drop").value);
+    e("diskControl").hidden = !disk;
+    e("moveControl").hidden = !moving || disk;
+    if (disk) e("diskMap").innerHTML = diskPlot(d);
+    else if (moving) {
       e("travelBand").innerHTML = travelPlot(d);
       const side = d.parts.length === 3 ? "left" : "right";
       for (const o of Array.from(
@@ -193,13 +199,24 @@ function paint(move = false) {
         ? "deck"
         : "open";
     e("fitB").innerHTML = `<strong>${title}</strong>
-    <p>${fmt(Math.abs(check.deckGap))} ${check.deckGap < 0 ? "overlap" : "under deck"} · ${fmt(check.pairs.margin)} between trial shells.</p>
+    <p>${Math.abs(check.deckGap) < 0.00001 ? Math.abs(check.deckGap).toFixed(8) + "″" : fmt(Math.abs(check.deckGap))} ${check.deckGap < 0 ? "overlap" : "under deck"} · ${fmt(check.pairs.margin)} between trial shells.</p>
     <p>${end}. ${!d.pass ? "Compare the other arrangements." : check.deckGap < 1 / 64 ? "Too close to rely on in the field." : "Check actual fittings."}</p>`;
     const bound = throughFour(0.75 - q.B.inlet.y, 0.375);
     e("boundB").textContent = bound?.excluded
       ? `Use only 319, 320, 321, 323, 324 and 326, in either compatible orientation, at ¼″/ft or steeper. With Revit takeoffs, only one prefix has enough depth. Even with continuous rolls its sideways travel is at least ${Math.floor(bound.three * 1000) / 1000}″ for three bends or ${Math.floor(bound.four * 1000) / 1000}″ for four. We need ⅜″. ${fifth?.excluded ? "The 45 compatible two-bend endings also fail with five bends total." : "Five remains open."}`
       : "No short-chain conclusion.";
-    if (moving) {
+    if (disk) {
+      e("fitB").innerHTML +=
+        "<p>" +
+        (d.pass
+          ? "Five bends clear this model. Verify the real parts."
+          : check.deckGap < 0
+            ? "Try the forward move to shorten the run."
+            : "Moving right uses up space between bends 3 and 4.") +
+        "</p>";
+      e("boundB").textContent =
+        "Using the Revit takeoffs and full corner spheres, every move through 0.0045″ fails with up to five bends. The diagonal test clears at 0.004699″ after a 0.282° roll. This compares calculated geometry only. The 1/32″ forward move needs no extra roll.";
+    } else if (moving) {
       if (d.parts.length === 3) {
         e("fitB").innerHTML +=
           "<p>319 → 323 → 326. Both street tips seat directly. " +
@@ -328,6 +345,7 @@ for (const id of ["a", "b"])
   };
 e("drop").onchange = () =>
   focus(e("drop").value === "none" ? "joints" : "drop");
+e("disk").onchange = () => focus("drop");
 e("travel").onchange = () => focus("drop");
 e("rollB").oninput = () => {
   if (camera === "drop") paint();
@@ -337,6 +355,7 @@ e("reset").onclick = () => {
   e("drop").value = "none";
   e("rollB").value = "-2";
   e("travel").value = "3";
+  e("disk").value = "forward";
   wood = tags = true;
   hold = "a";
   e("keep").checked = false;
@@ -414,6 +433,7 @@ const mode = params.get("drop");
 if (
   mode &&
   [
+    "disk",
     "shift",
     "slide",
     "five",

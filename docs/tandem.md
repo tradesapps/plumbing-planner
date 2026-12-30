@@ -196,3 +196,17 @@ python3 -B scripts/travel_check.py --quarters
 node_modules/.bin/vite-node scripts/drop-b.ts | python3 -B scripts/drop_b_check.py
 npm test -- tests/pass/shift-b.test.ts
 ```
+
+### Move along the bay too
+
+Try `/tandem.html?case=clean&pin=b&feed=held&drop=disk`. Use the same opening, table takeoffs and full corner spheres. **1/32″ right** clears the deck and loses modeled clearance at the connector. **1/32″ forward** shortens the run and leaves 0.000543″ under the deck with 0.05492″ between the nearest non-mating shells. Both leave 1/32″ beyond the selected radial reserve. Moving both ways together still fails the corner check. A fixed centered stop permits none of these changes.
+
+In the plan view the black dot is the checked inlet center. The outer circle represents all travel of a plumb pipe, with the inner dashed circle retaining the reserve. For each displayed second roll, the other rolls are solved first. Rightward movement reduces the length of leg three by the movement divided by its X component. The purple line is where the full corner just touches the next hub face. The deck limit is also linear. Shortening leg three saves its fall in excess of forward grade, and moving forward saves the movement divided by 48. The green region checks just those two inequalities. Select a position to run the full replay.
+
+**How far from center do five bends become possible?** Under these assumptions the minimum movement is between 0.00450″ and 0.00470″. Do not round the displayed diagonal test onto the lower boundary.
+
+- Cover the smaller disk in eight strips of absolute X. For each strip grant all movements up to the largest absolute X, plus the greatest forward travel at its inner edge. This overestimates available space. Use the same quarter-bend expansion as above. For an exclusion give each route the saved fall as additional depth in the fixed-run calculation. The depth terms only require lower bounds and the total-length cap grows more generous. Recheck the compulsory prefix and all suffixes. Eight successful exclusions are required. A pending box or budget stop keeps the result open.
+- The independent calculation rounds strip boundaries to integer millionths and uses an upward integer square root. The TypeScript calculation uses outward binary intervals. Both exclude every ending in every strip. The full corner screen remains essential to this statement.
+- At X +0.00091″, Z +0.00461″ and a 0.282° second roll, the five bends seat with 0.04045″ between the nearest trial shells and just 0.000000664″ below the deck. Both ends of the held feed remain fixed. That margin is useful for detecting software errors only. The larger 1/32″ forward trial is still too close to rely on without verifying the parts and site.
+
+Use `python3 -B scripts/disk_check.py --quarters` for the independent exclusion and `npm test -- tests/pass/travel-disk.test.ts` for the two radii and interrupted calculation. The wall export records the fixed axis, actual stop, both movements, cuts, coupling, rolls and remaining reserve.

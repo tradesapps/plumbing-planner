@@ -18,7 +18,19 @@ for (const a of [111, 120, 141])
             "left" as const,
             "right" as const,
           ]
-        : [-1, -2, -3, -4]) {
+        : [
+            { bends: 5 as const, shift: 0, forward: 1 / 32 },
+            {
+              bends: 5 as const,
+              shift: 0.00091,
+              forward: 0.00461,
+              roll: 0.282,
+            },
+            -1,
+            -2,
+            -3,
+            -4,
+          ]) {
         const pins = {
           hold: "b",
           initialA: initial.A.pipes.diagonal,

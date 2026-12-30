@@ -81,6 +81,7 @@ export function nearThree(
 export function nearFive(
   depth: number,
   frame: Parameters<typeof replayChain>[3],
+  roll = 0,
 ) {
   const g = Math.atan(1 / 48),
     s = Math.sin(g),
@@ -95,12 +96,19 @@ export function nearFive(
     );
   const az = (angle: number) => Math.acos((Math.cos(angle) - s * s) / (c * c));
   const a3 = az(2 * b) - az(b);
+  if (!Number.isFinite(roll) || Math.abs(roll) > 5)
+    throw Error("Check second roll");
+  const u = ray(0, Math.PI / 6);
+  const v = ray(0, t).applyAxisAngle(u, (roll * Math.PI) / 180);
+  const up = new V(0, 1, 0);
   const theta =
-    a3 - Math.acos((Math.cos(b) - s * Math.sin(t)) / (c * Math.cos(t)));
+    a3 -
+    Math.acos((Math.cos(b) + s * v.y) / (c * Math.hypot(v.x, v.z))) -
+    Math.atan2(v.x, v.z);
   const axes = [
     new V(0, -1, 0),
-    ray(theta, Math.PI / 6),
-    ray(theta, t),
+    u.applyAxisAngle(up, theta),
+    v.applyAxisAngle(up, theta),
     ray(a3),
     ray(-az(b)),
     ray(0),

@@ -73,14 +73,19 @@ export function dropB(
   // and replay to the actual stop, with this bay's four limits.
   const moving = typeof choice === "object" ? choice : undefined;
   const shift = moving?.shift ?? 0;
+  const forward = moving?.bends === 5 ? (moving.forward ?? 0) : 0;
+  const radius = Math.hypot(shift, forward);
   if (
-    !Number.isFinite(shift) ||
-    Math.abs(shift) > 0.125 ||
+    !Number.isFinite(radius) ||
+    radius > 0.125 ||
     (moving && ![3, 5].includes(moving.bends))
   )
     throw Error("Check travel in fixed opening");
-  const inlet = dropWall.clone().setX(dropWall.x + shift);
-  const boreGap = boreRadius - 1.1875 - Math.abs(shift);
+  const inlet = dropWall
+    .clone()
+    .setX(dropWall.x + shift)
+    .setZ(dropWall.z + forward);
+  const boreGap = boreRadius - 1.1875 - radius;
   const offset = inlet.clone().sub(new V(36, 3.9375, 0));
   const world = (p: V) => p.clone().add(offset);
   const z = terminal.z - offset.z;
@@ -103,7 +108,7 @@ export function dropB(
     moving?.bends === 3
       ? shiftedThree(depth, frame)
       : five
-        ? nearFive(depth, frame)
+        ? nearFive(depth, frame, moving?.bends === 5 ? moving.roll : 0)
         : choice === "near"
           ? nearThree(depth, frame)
           : four
@@ -185,6 +190,8 @@ export function dropB(
     coupling,
     inlet,
     shift,
+    forward,
+    radius,
     boreGap,
     allowanceGap: boreGap - 1 / 16,
     wallGap,
@@ -220,6 +227,7 @@ export function wallPacket(
       wall: d.inlet,
       holeAxis: dropWall,
       shift: d.shift,
+      forward: d.forward,
       boreGap: d.boreGap,
       allowanceGap: d.allowanceGap,
       boreDiameter: 2 * boreRadius,

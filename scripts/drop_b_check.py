@@ -16,15 +16,18 @@ def inspect(row):
     r = row["wallB"]
     p = pt(r["wall"])
     hole=pt(r.get("holeAxis",r["wall"]))
-    assert hole == (23.625, 4.6875, 1.75) and p[1:]==hole[1:]
+    assert hole == (23.625, 4.6875, 1.75) and p[1]==hole[1]
     shift=p[0]-hole[0]
     assert abs(shift-r.get("shift",0))<1e-12
-    assert abs(shift)<=.125
+    forward=p[2]-hole[2]
+    assert abs(forward-r.get("forward",0))<1e-12
+    travel=hypot(shift,forward)
+    assert travel<=.125
     if "boreGap" in r:
-        assert abs(.125-abs(shift)-r["boreGap"])<1e-12
-        assert abs(.0625-abs(shift)-r["allowanceGap"])<1e-12
-    if shift:
-        assert r["parts"]==[319,323,326] and abs(shift)<=.0625
+        assert abs(.125-travel-r["boreGap"])<1e-12
+        assert abs(.0625-travel-r["allowanceGap"])<1e-12
+    if travel:
+        assert r["parts"] in ([319,323,326],[319,326,326,321,326]) and travel<=.0625
     assert pt(r["datum"]) == b0 and r["boreDiameter"] == 2.625
     assert min(abs(p[0]-x) for x in (11.25,27.25)) > 1.3125+.75
     assert 1.3125 < p[2] < 3.5-1.3125
@@ -32,6 +35,9 @@ def inspect(row):
     a,b,c = (1.25, .6875, .5) if r["source"]=="print" else (1.31,.69,.69)
     if len(r["parts"]) == 3:
         assert r["source"]=="print" and r["parts"]==[319,323,326]
+    elif len(r["parts"]) == 5:
+        assert r["source"]=="table" and r["parts"]==[319,326,326,321,326]
+        assert r["beforeBends"][3]+.69+1.5 > 3.75
     elif len(r["parts"]) == 4:
         assert r["source"]=="print" and r["parts"]==[319,323,324,324]
     else:
@@ -59,12 +65,12 @@ def inspect(row):
             else:
                 errors.append(abs(r["deckGap"] + p[1]+.75))
             ring(along(p,f,-.75),f)
-        p=along(p,f,{319:a,323:2.125,326:1.5,324:c}[part])
+        p=along(p,f,{319:a,321:1.5,323:2.125,326:1.5,324:c}[part])
         ring(p)
         right,normal=spin(right,normal,angle)
-        f,right=spin(f,right,60 if i==0 else 45 if part==323 else 22.5)
+        f,right=spin(f,right,60 if i==0 else 45 if part in (321,323) else 22.5)
         assert -48*f[1] >= hypot(f[0],f[2])-1e-10
-        p=along(p,f,{319:a,323:1.46875,326:b,324:c}[part])
+        p=along(p,f,{319:a,321:1.5,323:1.46875,326:b,324:c}[part])
         ring(along(p,f,.75),f)
     errors.append(dist(f,u))
     combined="combined" in row

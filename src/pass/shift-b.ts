@@ -60,4 +60,6 @@ export function shiftedThree(
   };
   return { plan, check: replayChain(depth, plan, part, frame) };
 }
-export type Travel = { shift: number; bends: 3 | 5 };
+export type Travel =
+  | { shift: number; bends: 3 }
+  | { shift: number; bends: 5; forward?: number; roll?: number };
