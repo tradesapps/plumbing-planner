@@ -88,3 +88,24 @@ for batch in C D; do
   node_modules/.bin/vite-node scripts/recover-return.ts "$batch" | python3 -B scripts/score_returns.py "$batch"
 done
 ```
+
+### Holdout result with the specified order
+
+The solver and limits stayed fixed. Inputs and answers were committed at
+f41481a before scoring. Every witness passed the separate Python replay
+including the second center and separation screen. A and B regenerated
+byte for byte. The 24 shallow terminals were excluded by all three runs.
+
+| Batch | Planted positives | 1° recovered | ¼° recovered | Guided recovered |
+| --- | ---: | ---: | ---: | ---: |
+| A · development | 36 | 33 | 35 | 36 |
+| B · reserved | 36 | 34 | 36 | 36 |
+| C · fresh | 36 | 35 | 36 | 36 |
+| D · paired subset of C | 24 | 19 | 24 | 24 |
+
+C21 was missed at 1°. Narrowing the intervals on the same terminals
+kept that miss and introduced four more at 1° (D18, D22, D24 and D34).
+All five were recovered at ¼° and by subdivision. The guided search
+visited up to 52 intervals in C and 56 in D. These figures describe
+one generator and the declared envelope model. They give no estimate
+of coverage across installations or other part families.
