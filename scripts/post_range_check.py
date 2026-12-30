@@ -15,7 +15,7 @@ side=iv.sqrt(s/(one+s))
 tilt=iv.atan2(side,iv.sqrt(.5-side**2))
 
 
-def check_boxes(row,seed,holes):
+def check_boxes(row,seed,holes,allow=0):
     x,y,z=seed
     target=I(1.53125)+row["shift"]
     length=I(36)-x
@@ -52,7 +52,7 @@ def check_boxes(row,seed,holes):
                 normal=iv.sqrt(I(u)**2+I(v)**2)
                 ny,nz=u/normal,v/normal
                 radius=r*iv.sqrt(one+((ny*s+nz*outz)/outx)**2)
-                if ny*dy+nz*dz+radius>1.0625:
+                if ny*dy+nz*dz+radius>I(1.0625)+allow:
                     return True
         return False
 

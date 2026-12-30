@@ -67,11 +67,30 @@ with sync_playwright() as pw:
         page.select_option("#preset","out")
         status("Pipe hits")
         assert page.locator("#searches button:disabled").count()==2
-        page.click("details summary")
+        page.get_by_text("What changes?",exact=True).click()
         page.select_option("#budget","1")
         assert "Unfinished" in page.inner_text("#searches")
         page.click("#reset")
         status("Pipe hits")
+        page.click("#survey summary")
+        page.wait_for_selector("#reports [data-kind=flips]")
+        assert page.locator("#reports [data-kind=excluded]").count()==1
+        assert "stud 3" in page.inner_text("#reports")
+        shot("uncertainty")
+        page.select_option("#preset","drawn")
+        assert page.locator("#reports [data-kind=stable]").count()==1
+        assert page.locator("#reports [data-kind=unresolved]").count()==1
+        with page.expect_download() as d:
+            page.click("#reports [data-kind=stable] button")
+        data=json.load(open(d.value.path()))
+        check(data)
+        assert data["survey"]["radius"]==.03125
+        page.select_option("#radius","0.015625")
+        assert page.locator("#reports [data-kind=stable]").count()==2
+        page.select_option("#preset","out")
+        assert page.locator("#reports [data-kind=excluded]").count()==2
+        page.click("#reset")
+        assert not page.is_visible("#reports")
         assert not errors,errors
         print(w,"PASS",flush=True)
         page.close()

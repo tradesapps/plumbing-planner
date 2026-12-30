@@ -29,10 +29,15 @@ export function postRange(
   lastError: number,
   extra: boolean,
   limit = 2048,
+  reading = 0,
+  favorable = false,
 ) {
   if (
     Math.abs(shift) > 0.05 ||
-    Math.abs(lastError) > 0.15 ||
+    Math.abs(lastError) > 0.25 ||
+    !Number.isFinite(shift + lastError + reading) ||
+    reading < 0 ||
+    reading > 1 / 8 ||
     !Number.isInteger(limit) ||
     limit < 0
   )
@@ -46,6 +51,9 @@ export function postRange(
     z = sub(target, R(start.z)),
     l2 = add(square(x), square(z));
   const radius = extra ? R(1.0125) : R(0.95);
+  // The translated center moves with both faces. A larger aperture is
+  // only a necessary test. It can never produce a physical witness.
+  const boundary = add(R(1.0625), R(favorable ? reading : -reading));
   function reject(link: I) {
     if (target.hi < R(1.5).lo || target.lo > R(2).hi) return true;
     const span = add(link, R(2.26)),
@@ -79,11 +87,12 @@ export function postRange(
           const slope = div(add(mul(y, s), mul(u, outZ)), mul(d, outX));
           support = mul(radius, sqrt(add(one, square(slope))));
         }
-        if (add(d, support).lo > R(1.0625).hi) return true;
+        if (add(d, support).lo > boundary.hi) return true;
       }
     return false;
   }
   const todo = [bound(R(4.375).lo, R(4.875).hi)];
+  let possible = false;
   let checked = 0,
     unresolved = 0,
     removed = 0;
@@ -96,9 +105,17 @@ export function postRange(
     }
     const half = (box.lo + box.hi) / 2n;
     const row = fixedPosts(seed, shift, n(half), lastError);
+    const room = extra ? row.extra.reserve : row.physical.gap;
+    if (favorable && room >= -reading) {
+      possible = true;
+      break;
+    }
     if (
-      row.fixed.status === "conditional" ||
-      (!extra && row.fixed.status === "allowance")
+      !favorable &&
+      (row.fixed.status === "conditional" ||
+        (!extra && row.fixed.status === "allowance")) &&
+      (reading === 0 ||
+        (room > reading + 1e-10 && row.posts.every((p) => p.wood > reading)))
     ) {
       witness = row;
       break;
@@ -115,6 +132,12 @@ export function postRange(
     removed,
     open,
     witness,
-    status: witness ? "found" : open ? "unfinished" : "excluded",
+    status: witness
+      ? "found"
+      : possible
+        ? "possible"
+        : open
+          ? "unfinished"
+          : "excluded",
   };
 }

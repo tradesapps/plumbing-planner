@@ -45,3 +45,22 @@ node_modules/.bin/vite-node scripts/post-range.ts | python3 -B scripts/post_rang
 ```
 
 The independent interval test uses mpmath. Both tests take the reference bore centers and held riser endpoint as input.
+
+## When the reading can change the answer
+
+Open `/studs.html?case=survey`. Assume each opening center can be displaced by up to 1/32″ radially anywhere in the plane of the stud face. This is an example bound, not a measured instrument accuracy. The two faces of each hole move together. The hole diameter, axis, stack entry, held pipe, part dimensions and framing are fixed. The straight cut and wye height follow the connector choice. The comparison does not alter the main view.
+
+- With stud 3 recorded 3/32″ deeper, the nominal pipe can clear. A further 1/32″ of depth excludes every pipe cut in range. Recheck that stud first. Even favorable readings cannot recover the extra diameter.
+- Choose As drawn. One cut keeps the bare pipe clear throughout the uncertainty. Each of three sampled readings admits a cut for full allowance, but no single cut keeps that allowance for every center in the uncertainty disks. Reducing the assumed bound to 1/64″ admits a common cut.
+- With stud 3 recorded ⅛″ deeper, 1/64″ errors cannot rescue even the pipe. With 1/32″ errors the answer depends on the true location. A favorable example records its own center coordinates in its download.
+
+For a **fixed cut**, the worst radial loss in a circular opening is exactly the error radius. The triangle inequality gives the upper bound. Translating the hole away from the farthest pipe point realizes it, and the opposite face moves with it. A common cut must fit an opening reduced by that radius on every face. For a **negative** result, expand the allowed radius by the same amount and test every cut in the interval. Failure even under this generous bound excludes all allowed readings. Passing the enlarged opening is inconclusive. Only an explicit layout in the actual diameter can establish a candidate. The results keep a definite flip separate from a failed attempt to find one common cut.
+
+Six controlled sections, two targets and five assumed error radii produced 60 comparisons. Ten have a common cut, 22 exclude the target even with favorable centers, 27 have examples of opposite answers, and one has no common cut but no demonstrated flip. These counts do not establish field probabilities.
+
+```sh
+node_modules/.bin/vitest run tests/pass/reading.test.ts
+node_modules/.bin/vite-node scripts/reading.ts | python3 -B scripts/reading_check.py
+```
+
+Python checks the displacement bounds, reconstructs the six faces of every saved example, and uses the separate bearing intervals for exclusions and common-cut failures. None of these bounds covers angled drills, irregular framing, uncertain fitting sizes, execution errors or alternative routing families.

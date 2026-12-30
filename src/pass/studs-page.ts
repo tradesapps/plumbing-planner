@@ -1,3 +1,4 @@
+import { readingPanel } from "./reading-panel";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./join.css";
@@ -21,6 +22,7 @@ const lenses = Array.from(
   document.querySelectorAll<HTMLButtonElement>("[data-lens]"),
 );
 const scene = headScene(e("space"), focus);
+const survey = readingPanel();
 let index = 5,
   lens: Lens = "post",
   tags = true,
@@ -65,6 +67,7 @@ function draw(move = false) {
   e("result").className = bad ? "wood" : warn ? "allowance" : "clear";
   e("result").innerHTML =
     `<h2>${fmt(a.cut)} · ${name}</h2><p>${hint}Tightest pipe gap at stud ${a.physical.i + 1}, ${a.physical.side} face · ${label(a.physical.gap)}.</p>`;
+  survey.update({ shift: a.shift, error: a.lastError });
   txt("by", (a.shift > 0 ? "+" : "") + fmt(a.shift));
   e("tape").innerHTML = rows
     .map(
@@ -240,8 +243,11 @@ e("save").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 e("reset").onclick = () => {
+  survey.reset();
   tags = wood = true;
   e("budget").value = "2048";
   preset("read");
 };
 preset(new URLSearchParams(location.search).get("case") ?? "read");
+if (new URLSearchParams(location.search).get("case") === "survey")
+  (document.querySelector("#survey") as HTMLDetailsElement).open = true;

@@ -102,3 +102,43 @@ aside [data-state="allowance"] {
 #budget {
   font-size: 13px;
 }
+#survey {
+  margin-top: 12px;
+}
+#survey p,
+#survey select,
+#survey button {
+  font-size: 13px;
+}
+#reports article {
+  padding: 12px 14px;
+  background: #fff2dd;
+  border-radius: 8px;
+  margin-top: 10px;
+}
+#reports [data-kind="stable"] {
+  background: #e0f6ee;
+}
+#reports [data-kind="excluded"] {
+  background: #ffece5;
+}
+#reports h3 {
+  margin: 3px 0;
+  font-size: 15px;
+}
+#reports small {
+  font-size: 12px;
+  color: #485863;
+}
+#reports button {
+  padding: 6px 10px;
+  background: white;
+  margin-top: 8px;
+}
+.samples {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  font-size: 12px;
+}
