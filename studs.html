@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Fixed openings</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Fixed openings</span><small>1½″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="wall">Wall</button
+          ><button data-lens="turn">Turn</button
+          ><button data-lens="post">Stud</button
+          ><button data-lens="end">End</button
+          ><button data-lens="plan">Top</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source">Held pipe · three fixed holes</div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Will the same holes work?</h1>
+        <p>
+          The stack mark and cut can change. The blue riser and six drilled
+          faces stay fixed. Compare the plan with a last hole measured 3/32″
+          deeper.
+        </p>
+        <div id="cap">
+          <button id="asDrawn">As drawn</button
+          ><button id="asRead">3/32″ deeper</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div class="row">
+          <label for="offset">Stack depth change</label
+          ><strong id="by"></strong>
+        </div>
+        <input id="offset" type="range" min="-3" max="3" step="1" value="0" />
+        <label for="tape">First connector · sixteenth-inch marks</label>
+        <div id="tape"></div>
+        <p id="summary"></p>
+        <div id="slices"></div>
+        <div id="faceCard"></div>
+        <p id="newHoles"></p>
+        <button id="save">Save held-hole trial ↓</button>
+        <p class="warning">
+          A synthetic comparison at a deliberately shifted stack. Verify the
+          near-zero margins and fitting envelopes. No drilling, structural or
+          vent approval.
+        </p>
+        <details>
+          <summary>What changes?</summary>
+          <p>
+            The example uses a Revit 323 spigot and a 601 at a stack depth of
+            1.53125″, then shifts the depth in 1/64″ steps. The starting 4⅝″
+            connector gives the three 2⅛″ opening centers. The measured
+            alternative moves only the last hole. Each test changes the straight
+            cut, heading and tie height to close the geometry.
+          </p>
+          <p>
+            Green retains the extra ⅛″ diameter. Amber clears the pipe alone.
+            Red fails a wall or bore check. Only the nine shown cuts and one
+            roll choice are compared. All lower shower assumptions remain.
+          </p>
+          <a href="./sweep.html">See the continuous search with new holes</a>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/studs-page.ts"></script>
+  </body>
+</html>

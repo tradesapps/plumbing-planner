@@ -1,0 +1,57 @@
+"""Verify a fixed-hole conflict, recut and exit face."""
+import sys
+import json
+from playwright.sync_api import sync_playwright
+from head_replay import check
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox","--enable-unsafe-swiftshader"])
+    for w,h in [(390,844),(1440,900)]:
+        page=browser.new_page(viewport=dict(width=w,height=h),is_mobile=w==390,has_touch=w==390)
+        page.set_default_timeout(14000)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        if sys.argv[1].startswith("/"):
+            page.context.set_offline(True)
+            page.set_content(open(sys.argv[1]).read())
+        else:
+            page.goto(sys.argv[1])
+        def status(msg,download=False):
+            assert msg in page.inner_text("#result h2"), (page.inner_text("#result"),errors)
+            assert page.is_visible("#save")==download
+        def shot(name):
+            page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.screenshot(path=f"/tmp/post-{name}-{w}.png")
+        def export():
+            with page.expect_download() as d:
+                page.click("#save")
+            row=json.load(open(d.value.path()))
+            check(row)
+            return row["upper"]
+        def focus(lens):
+            page.click('[data-lens="'+lens+'"]')
+        status("Pipe hits")
+        assert "0.00173" in page.inner_text("#result")
+        shot("miss")
+        page.click('[data-cut="4"]')
+        status("Only the pipe",True)
+        a=export()
+        assert a["status"]=="allowance"
+        page.click('[data-slice="5"]')
+        assert "exit" in page.inner_text("#faceCard")
+        shot("exit")
+        page.click("#asDrawn")
+        status("Allowance retained",True)
+        b=export()
+        assert a["fixed"]==b["fixed"]
+        assert a["holes"][0]["p"]==b["holes"][0]["p"]
+        assert a["holes"][2]["p"]["z"]-b["holes"][2]["p"]["z"]==.09375
+        page.locator("#offset").press("End")
+        status("Branch bend")
+        page.click("#reset")
+        status("Pipe hits")
+        assert not errors,errors
+        print(w,"PASS",flush=True)
+        page.close()
+    browser.close()

@@ -1,0 +1,65 @@
+#tape {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 3px;
+}
+#tape button {
+  font-size: 10px;
+  padding: 10px 0;
+  border-radius: 5px;
+}
+#by {
+  color: #076251;
+}
+#slices {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr;
+  gap: 5px;
+  align-items: center;
+  text-align: center;
+  font-size: 12px;
+  margin-top: 15px;
+}
+#slices button {
+  padding: 7px 4px;
+}
+aside [data-state="conditional"] {
+  background: #dbf2ec;
+  color: #176452;
+}
+aside [data-state="blocked"] {
+  background: #ffebe4;
+  color: #a4381a;
+}
+aside [data-state="allowance"] {
+  background: #fff0d5;
+  color: #804a04;
+}
+#tape [aria-pressed="true"],
+#slices [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #153744;
+}
+#summary,
+#newHoles,
+#faceCard p {
+  font-size: 12px;
+}
+#faceCard {
+  background: #f0f5f5;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-top: 12px;
+}
+#faceCard svg {
+  width: 36%;
+  flex-shrink: 0;
+}
+#faceCard p {
+  margin-top: 3px;
+}
+#faceCard [data-gap="short"] {
+  color: #983b20;
+}

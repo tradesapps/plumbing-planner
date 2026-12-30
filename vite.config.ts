@@ -22,6 +22,7 @@ export default defineConfig({
         "direct.html",
         "head.html",
         "sweep.html",
+        "studs.html",
         "stack.html",
         "landing.html",
         "return.html",

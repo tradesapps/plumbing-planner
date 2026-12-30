@@ -6,6 +6,34 @@ import sys
 from riser_replay import replay, extension, pt, along, dot, root
 
 
+def radial(center,origin,out,od):
+    """Max support of an oblique cut, in world YZ coordinates."""
+    span=(center[0]-origin[0])/out[0]
+    dy=origin[1]+span*out[1]-center[1]
+    dz=origin[2]+span*out[2]-center[2]
+    def support(t):
+        y,z=cos(t),sin(t)
+        return dy*y+dz*z+od/2*hypot(1,(out[1]*y+out[2]*z)/out[0])
+    step=pi/24
+    scan=[support(i*step) for i in range(48)]
+    best=max(scan)
+    if best-min(scan)<1e-13:
+        return best
+    for i,v in enumerate(scan):
+        if v<scan[i-1] or v<scan[(i+1)%48]:
+            continue
+        a,b=(i-1)*step,(i+1)*step
+        for _ in range(47):
+            p=(2*a+b)/3
+            q=(a+2*b)/3
+            if support(p)<support(q):
+                a=p
+            else:
+                b=q
+        best=max(best,support((a+b)/2))
+    return best
+
+
 def check(row):
     err=replay(row,continuation=extension)
     upper=row["upper"]
@@ -88,11 +116,15 @@ def check(row):
         count+=1
         hole=next(h for h in upper["holes"] if h["p"]["x"]==x or abs(h["p"]["x"]-x)<1e-9)
         center=along(seat,out,(x-seat[0])/out[0])
+        if "fixedPosts" in row:
+            center=pt(hole["p"])
         diameter=upper["diameter"]
         assert diameter/2-1e-9<=center[2]<=depth-diameter/2+1e-9
         # Centered square drill. The farthest ellipse radius is parallel
         # to the displacement of its center on either post face.
         def need(od):
+            if "fixedPosts" in row:
+                return 2*max(radial((x+side*width/2,*center[1:]),seat,out,od) for side in [-1,1])
             return (od+width*hypot(out[1],out[2]))/abs(out[0])
         err=max(err,dist(center,pt(hole["p"])),abs(need(1.9)-hole["physical"]),abs(need(2.025)-hole["target"]))
         assert need(1.9)<=diameter+1e-9
