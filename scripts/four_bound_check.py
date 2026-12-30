@@ -40,9 +40,9 @@ for n in range(1,5):
             assert n>=3
             y2=coslo[a]*coslo[b]-sinhi[a]*sinhi[b]
             minimum+=span(k,chain[2][1])*(y2-F(1,48))
-        if minimum<=D:
+        if minimum<=D+F('.00011'):
             survivors.add(chain[:3])
-            assert D-minimum<F('.0112')
+            assert D+F('.00011')-minimum<F('.01121')
             if n==4:assert span(chain[2][2],chain[3][1])>=F('2.19')
     counts.append(count)
 assert survivors=={(stock[0],stock[-1],stock[-1])}
@@ -53,8 +53,8 @@ assert half*C-sinhi[60]*sinhi[22]>F('.1305')
 
 # Use the lower estimate charged above itself in the excess test.
 y2=half*C-sinhi[60]*sinhi[22]
-assert y2+F('.0112')/F('2.19')<F('.136')
-assert F(1,48)+F('.0112')/F('2.19')<F('.026')
+assert y2+F('.01121')/F('2.19')<F('.136')
+assert F(1,48)+F('.01121')/F('2.19')<F('.026')
 assert 1-y2**2<F('.992')**2
 assert F('.923881')**2*(1+F(1,48)**2)<F('.925')**2
 assert C-F('.136')*F('.026')-F('.992')*F('.925')>0

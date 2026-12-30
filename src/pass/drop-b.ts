@@ -1,4 +1,4 @@
-import { fourB, nearThree } from "./four-b";
+import { fourB, nearThree, nearFive } from "./four-b";
 import { Vector3 as V } from "three";
 import { streetBound, headroom, type DataSet } from "../triple/headroom";
 import { streetPlan, streetReplay } from "../triple/street";
@@ -30,7 +30,7 @@ export function dropB(
   tie: Combined | undefined,
   held: boolean,
   source: DataSet,
-  choice?: number | "near" | "left" | "right",
+  choice?: number | "five" | "near" | "left" | "right",
 ) {
   if (tie && (held || q !== tie.layout))
     throw Error("Cannot split or substitute the pinned feed");
@@ -85,19 +85,23 @@ export function dropB(
   const four = choice === "left" || choice === "right";
   if (choice === "near" && source !== "print")
     throw Error("Use the catalog for this trial");
+  if (choice === "five" && source !== "table")
+    throw Error("Use table for this trial");
   const { plan, check } =
-    choice === "near"
-      ? nearThree(depth, frame)
-      : four
-        ? fourB(depth, source, frame, choice === "left" ? 1 : -1)
-        : (() => {
-            const plan = streetPlan(
-              { ...input, depth: depth - (z - 32) / 48 },
-              choice,
-            );
-            plan.cuts[6] = plan.cuts[6]! + (z - 32) / v.z;
-            return { plan, check: streetReplay(input, plan, compact, frame) };
-          })();
+    choice === "five"
+      ? nearFive(depth, frame)
+      : choice === "near"
+        ? nearThree(depth, frame)
+        : four
+          ? fourB(depth, source, frame, choice === "left" ? 1 : -1)
+          : (() => {
+              const plan = streetPlan(
+                { ...input, depth: depth - (z - 32) / 48 },
+                choice,
+              );
+              plan.cuts[6] = plan.cuts[6]! + (z - 32) / v.z;
+              return { plan, check: streetReplay(input, plan, compact, frame) };
+            })();
   const n = plan.rolls.length;
   const starts = check.starts.map(world),
     ends = check.ends.map(world),
@@ -135,13 +139,15 @@ export function dropB(
     check.screened &&
     Math.min(wallGap, studGap, sleeveGap ?? Infinity, engagement) >= 0;
   const parts =
-    choice === "near"
-      ? [319, 320, 324]
-      : four
-        ? [319, 323, 324, 324]
-        : compact
-          ? [319, 326, 326, 324, 324, 326]
-          : [319, 326, 326, 324, 324, 324];
+    choice === "five"
+      ? [319, 326, 326, 321, 326]
+      : choice === "near"
+        ? [319, 320, 324]
+        : four
+          ? [319, 323, 324, 324]
+          : compact
+            ? [319, 326, 326, 324, 324, 326]
+            : [319, 326, 326, 324, 324, 324];
   const squareMiss = 90 - (Math.acos(down.dot(v)) * 180) / Math.PI;
   const sideMiss = Math.abs(dropWall.x - port.x) - (boreRadius - 1.1875);
   return {
@@ -174,7 +180,7 @@ export function wallPacket(
   tie: Combined | undefined,
   held: boolean,
   source: DataSet,
-  choice?: number | "near" | "left" | "right",
+  choice?: number | "five" | "near" | "left" | "right",
 ) {
   const d = dropB(q, tie, held, source, choice);
   if (!d.pass) throw Error("No screened wall connection");

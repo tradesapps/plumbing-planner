@@ -74,3 +74,60 @@ export function nearThree(
   ];
   return { plan, check: replayChain(depth, plan, parts, frame) };
 }
+
+// Table near miss. The fourth turn crosses over the +Z direction by
+// 45° in space. Its plan bearing change is slightly more than twice
+// the preceding nominal 22.5° change at the same grade.
+export function nearFive(
+  depth: number,
+  frame: Parameters<typeof replayChain>[3],
+) {
+  const g = Math.atan(1 / 48),
+    s = Math.sin(g),
+    c = Math.cos(g),
+    b = Math.PI / 8,
+    t = Math.PI / 24;
+  const ray = (yaw: number, p = g) =>
+    new V(
+      Math.cos(p) * Math.sin(yaw),
+      -Math.sin(p),
+      Math.cos(p) * Math.cos(yaw),
+    );
+  const az = (angle: number) => Math.acos((Math.cos(angle) - s * s) / (c * c));
+  const a3 = az(2 * b) - az(b);
+  const theta =
+    a3 - Math.acos((Math.cos(b) - s * Math.sin(t)) / (c * Math.cos(t)));
+  const axes = [
+    new V(0, -1, 0),
+    ray(theta, Math.PI / 6),
+    ray(theta, t),
+    ray(a3),
+    ray(-az(b)),
+    ray(0),
+  ];
+  const pre = axes[1]
+    .clone()
+    .multiplyScalar(2.81)
+    .addScaledVector(axes[2], 2.19)
+    .addScaledVector(axes[4], 3);
+  const spacing = (0.375 - pre.x) / axes[3].x;
+  pre.addScaledVector(axes[3], spacing);
+  const tail = (frame.z - pre.z) / c;
+  const parts = [60, 22.5, 22.5, 45, 22.5].map((angle, i) => ({
+    angle,
+    outlet: [1.31, 0.69, 0.69, 1.5, 0.69][i],
+    tip: [0, 1.5, 1.5, 0, 1.5][i],
+  }));
+  const plan = {
+    rolls: relativeRolls(axes),
+    cuts: [
+      3.9375 + depth + pre.y - tail * s - 1.31,
+      null,
+      null,
+      spacing - 0.69 - 1.5,
+      null,
+      tail - 0.69,
+    ],
+  };
+  return { plan, check: replayChain(depth, plan, parts, frame) };
+}
