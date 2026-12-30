@@ -14,3 +14,12 @@ From the project root, regenerate into a new directory and check the frozen hash
 python3 -B scripts/freeze_returns.py /tmp/new-returns
 (cd tests/triple/returns && sha256sum -c SHA256SUMS)
 ```
+
+## A before adaptation
+
+```sh
+node_modules/.bin/vite-node scripts/return-batch.ts A > /tmp/baseline.ndjson
+python3 -B scripts/score_returns.py A < /tmp/baseline.ndjson
+```
+
+The recorded output is in A-baseline.ndjson. With the specified bend order, 33 of 36 positive targets were recovered on a 1° grid. A05, A21 and A27 were missed. The ¼° grid recovered 35 of 36 but still missed A05. All 68 recovered routes replay independently and pass the Python separation check. All eight shallow controls were excluded. No known positive was classified as excluded. These cases do not establish a rate for unmeasured jobs.
