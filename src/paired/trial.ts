@@ -6,7 +6,7 @@ import {
   type PairSite,
   type Policy,
 } from "./search";
-import { type Pin, holds } from "./assembly";
+import { type Pin, holds, pin, type TubeId } from "./assembly";
 import { Vector3 as V } from "three";
 
 export const examples = {
@@ -24,6 +24,14 @@ export const examples = {
       A: { x: 24.790802, diameter: 2.625 },
       B: { x: 26.553093, diameter: 2.625 },
     },
+  },
+  inside: {
+    name: "Room in the holes",
+    site: { A: { x: 25, diameter: 2.75 }, B: { x: 26.71875, diameter: 2.75 } },
+  },
+  rim: {
+    name: "Clear wood only",
+    site: { A: { x: 25, diameter: 2.75 }, B: { x: 26.5625, diameter: 2.75 } },
   },
   narrow: {
     name: "Between grades",
@@ -67,6 +75,7 @@ export const policies = {
   menu: "Presets",
   adaptive: "Free cut",
   tape: "1/16″ cut",
+  slide: "Use room",
 };
 export function solve(s: Settings) {
   if (
@@ -203,4 +212,23 @@ export function restore(x: ReturnType<typeof serialize>) {
   } else if (x.selected !== null || x.ends !== null)
     throw Error("Unexpected endpoints");
   return { t, index: x.index };
+}
+
+// Changing a pin creates a fresh set of suggestions. If the budget or
+// search family misses a known positive after adding a constraint, keep
+// the current trial visible instead of clearing it or moving the pin.
+export function pinInTrial(t: Trial, index: number, id: TubeId) {
+  const release = t.s.pins.some((p) => p.id === id);
+  const row = select(t, index);
+  if (!release && (!row || row.r.status !== "fit"))
+    throw Error("Only a nominal fit can supply a pin.");
+  const pins = release
+    ? t.s.pins.filter((p) => p.id !== id)
+    : [...t.s.pins, pin(row!.r, id)];
+  const next = solve({ ...t.s, pins });
+  if (row?.r.status === "fit" && !next.query.fit.length)
+    throw Error(
+      "Search missed the known route with these pins. Current trial retained. Try a higher probe limit or Use room.",
+    );
+  return next;
 }

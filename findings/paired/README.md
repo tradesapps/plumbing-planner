@@ -50,3 +50,25 @@ npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json len
 npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json adaptive
 npx vite-node scripts/pair-challenge.ts /tmp/transition.json /tmp/check.json tape
 ```
+
+## Off-center challenge
+
+The [frozen input code and baseline](https://github.com/tradesapps/plumbing-planner/commit/a4e29f2e0d53813198fb8952eeb21c26ac225fa4) establish a third independent construction. Seed 2321231. Each case starts from a known assembly. The two specified holes stay fixed during discovery. Discovery receives only the location and diameter of each aligned pair. The planted grades, cut and lateral positions are withheld. Some sites admit more than one solution.
+
+| Group | Planted | Centered search | Use room |
+|---|---:|---:|---:|
+| Inside | 12 strict | 0 | 12 strict |
+| Different bore diameters | 12 strict | 0 | 12 strict |
+| Near the allowance limit | 12 strict | 0 | 12 strict |
+| Reduced reserve | 12 near | 0 | 12 near |
+
+[Centered baseline](shift-baseline.json) and [Use room](shift-recovery.json) at budget 100. The first 21 probes miss all. Python rechecked all 48 selected routes with maximum endpoint discrepancy under 1.8 × 10⁻¹⁴″. The 36 strict choices all have an exposed gap below 1/16″ and none retains the full reserve under 1/32″ of adverse movement in a bore center. A route with reduced reserve gives no proof that every other route requires that exception.
+
+For a fixed slope g and approved projected diameter D, available displacement on either side is (bore diameter − D √(1 + g²))/2 − 1.125g. The last term is the shift to the outermost timber face. With no pins, a trial common gap d leaves that much less travel at each hole. The largest wye spacing for this order occurs at the left limit for A and right limit for B. Intersect this with the connector calculation. With pins, holding an axis alone can move the lower end. At fixed grades, the stations and connector length determine the XYZ ends affinely. Intersect the pin equalities with the hole and socket inequalities and search the vertices for a large common gap. These numerical methods generate candidates. The full assembly and replay still have to pass.
+
+```sh
+python3 scripts/pair_reference.py --shifted > /tmp/stations.json
+npx vite-node scripts/pair-challenge.ts /tmp/stations.json /tmp/centered.json adaptive
+npx vite-node scripts/pair-challenge.ts /tmp/stations.json /tmp/room.json slide
+python3 scripts/pair_reference.py --audit /tmp/room.json
+```

@@ -119,3 +119,15 @@ python3 scripts/read-paired-bim.py /path/to/zips | diff -u src/paired/bim.json -
 ```
 
 The extractor checks each RFA revision, family name, units header, row label, nominal diameters and next key. Different file versions require checking the lookup in Revit. No manufacturer files are bundled.
+
+## Move the pipe inside the hole
+
+Open **[/pair.html?case=inside](../pair.html?case=inside)**. A and B have Ø2¾″ openings at X25 and X26.71875. Click **Free cut** for the centered control, then **Use room** to consider off-center drops. The two tracks show where each pipe axis can cross the middle of the combined plate and deck at Y ⅜″. The dashed mark is the actual bore center. The white dot is the pipe. Green retains the requested ⅛″ of extra opening diameter. Amber clears the wood but loses some of that allowance. The selected route can be located on either wall. Verify fit at both outer faces before judging from the picture.
+
+Try **Drop A → Pin & solve** and change only B's measured center to 26.725. The solver keeps both ends of A's drop. Check another route with the arrows. Each fit retains those same ends. **Pin a pipe and solve the rest** also allows inspection and holding from the cut list. Pins in Test site affect that trial only. Export the site to keep them. **Back to plan** restores the earlier plan.
+
+![A pinned drop and three remaining routes](reach/slide.jpg)
+
+A simple check at the original two openings holds the grades at ½ and ⅜ inch per foot and the offset cut at 3 3/16″. Centering gives a 0.04432″ overlap at the wyes. Moving A left and B right by 1/32″ each gives 0.01815″ of space. This is a geometric witness with only 0.004625″ of exposed pipe elsewhere. The search also adjusts cut length and positions, so its first result leaves more room. **Clear wood only** shows how an allowance miss looks. The site is synthetic. No drilling authorization, molded fitting verification or joint play is implied.
+
+For the CLI use `"policy":"slide"`. The solver runs the centered control first, then tries lateral room at four grades per wall for the two-bend offset. It tests clearance-only positions separately after strict search misses. With pins, both XYZ coordinates at both ends constrain a small linear program for each grade pair. The budget counts candidate probes, excluding the computations used to generate them. Pins are checked again during replay with a numerical tolerance of 10⁻⁹″. A failed search still leaves untested settings.

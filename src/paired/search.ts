@@ -1,3 +1,4 @@
+import { stations } from "./slide";
 import { connectorWindow } from "./window";
 import { grades } from "../wall/model";
 import { gradeWindow } from "../study/search";
@@ -100,14 +101,14 @@ function priority(a: Suggestion, b: Suggestion) {
   );
 }
 
-export type Policy = "menu" | "length" | "adaptive" | "tape";
+export type Policy = "menu" | "length" | "adaptive" | "tape" | "slide";
 export function findPair(
   site: PairSite,
   budget = 100,
   pins: Pin[] = [],
   policy: Policy = "adaptive",
 ) {
-  if (!["menu", "length", "adaptive", "tape"].includes(policy))
+  if (!["menu", "length", "adaptive", "tape", "slide"].includes(policy))
     throw Error("Unknown search policy");
   if (!Number.isSafeInteger(budget) || budget < 0 || budget > 1000)
     throw Error("Invalid pair budget");
@@ -120,12 +121,12 @@ export function findPair(
       ? fixedBound(site.A.x, site.B.x)
       : null;
   const cache = new Map<string, Branch>();
-  const at = (side: "A" | "B", grade: number, cut: number) => {
-    const key = side + "/" + grade + "/" + cut;
+  const at = (side: "A" | "B", grade: number, cut: number, station: number) => {
+    const key = side + "/" + grade + "/" + cut + "/" + station;
     let q = cache.get(key);
     if (!q) {
       const { x, diameter } = site[side];
-      q = branch(side, { x, grade }, diameter, false, cut);
+      q = branch(side, { x: station, grade }, diameter, false, cut, x);
       cache.set(key, q);
     }
     return q;
@@ -145,10 +146,16 @@ export function findPair(
   const counts = patterns.map(counter);
   let total = A.values.length * B.values.length * patterns.length;
   let tried = 0;
-  function probe(ga: number, gb: number, row: ReturnType<typeof counter>) {
+  function probe(
+    ga: number,
+    gb: number,
+    row: ReturnType<typeof counter>,
+    ax = site.A.x,
+    bx = site.B.x,
+  ) {
     tried++;
     row.tried++;
-    const r = assemble(at("A", ga, row.cut), at("B", gb, 0));
+    const r = assemble(at("A", ga, row.cut, ax), at("B", gb, 0, bx));
     if (!holds(r, pins)) {
       row.pinnedOut++;
       return;
@@ -222,6 +229,20 @@ export function findPair(
       probe(ga, gb, row);
     }
   }
+  const centeredProbes = tried;
+  if (policy === "slide" && !fit.length && tried === total) {
+    for (const strict of [true, false]) {
+      if (fit.length || tried < total) break;
+      const candidates = stations(site, pins, strict);
+      total += candidates.length;
+      for (const { ga, gb, ax, bx, cut } of candidates) {
+        if (tried >= budget) break;
+        const row = counter(cut);
+        counts.push(row);
+        probe(ga, gb, row, ax, bx);
+      }
+    }
+  }
   const cutoff = tried < total;
   const proofs = [A.proof, B.proof];
   const answer = fit.length
@@ -239,6 +260,7 @@ export function findPair(
     site,
     policy,
     menuProbes,
+    centeredProbes,
     answer,
     counts,
     tried,
@@ -254,12 +276,20 @@ export function reproduce(site: PairSite, q: Suggestion, pins: Pin[] = []) {
   const r = assemble(
     branch(
       "A",
-      { x: site.A.x, grade: q.A.grade },
+      { x: q.A.x, grade: q.A.grade },
       site.A.diameter,
       false,
       q.cut,
+      site.A.x,
     ),
-    branch("B", { x: site.B.x, grade: q.B.grade }, site.B.diameter),
+    branch(
+      "B",
+      { x: q.B.x, grade: q.B.grade },
+      site.B.diameter,
+      false,
+      0,
+      site.B.x,
+    ),
   );
   const c = checkAssembly(r, pins);
   if (

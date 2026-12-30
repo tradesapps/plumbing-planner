@@ -341,3 +341,88 @@
     font-size: 11px;
   }
 }
+.slideBox {
+  border-block: 1px solid var(--hair);
+  padding-bottom: 8px;
+}
+.boreKey,
+.locate {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.boreKey {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 7px;
+}
+.boreKey span:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: #168879;
+  display: inline-block;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.boreKey span + span:before {
+  background: #ffc57b;
+}
+.locate button {
+  color: var(--green);
+  background: #e8f4f0;
+  flex: 1;
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 5px;
+}
+.locate,
+.slideBtn {
+  margin-top: 9px;
+}
+@media (max-width: 365px) {
+  #lab .segments button,
+  .locate button {
+    font-size: 11px;
+    padding: 4px 2px;
+  }
+}
+.trialHeld {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.trialHeld button,
+.pinGrid button[data-hold] {
+  background: #e5f5ef;
+  color: var(--green);
+  padding: 4px 7px;
+  font-size: 12px;
+  min-height: 32px;
+}
+.pinGrid {
+  display: grid;
+  grid-template-columns: 1fr auto 64px;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  margin-top: 8px;
+  color: var(--ink);
+}
+.pinGrid button[data-inspect] {
+  justify-content: start;
+  text-align: left;
+  padding: 4px;
+  font-weight: 500;
+}
+.pinGrid button[data-hold][aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.shelf p {
+  margin-top: 8px;
+}

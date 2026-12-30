@@ -1,0 +1,68 @@
+{
+  "count": 48,
+  "policy": "slide",
+  "groups": {
+    "inside": {
+      "count": 12,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 12,
+      "near": 0,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 0,
+      "smallerThanOneSixteenth": 12,
+      "noConnectorTickAtSelectedGrades": 0
+    },
+    "asymmetric": {
+      "count": 12,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 12,
+      "near": 0,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 0,
+      "smallerThanOneSixteenth": 12,
+      "noConnectorTickAtSelectedGrades": 0
+    },
+    "rim": {
+      "count": 12,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 12,
+      "near": 0,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 0,
+      "smallerThanOneSixteenth": 12,
+      "noConnectorTickAtSelectedGrades": 1
+    },
+    "reduced": {
+      "count": 12,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 12,
+      "hard": 0,
+      "open": 0,
+      "nominalWithCenterReserve": 0,
+      "atBranchMinimum": 0,
+      "smallerThanOneSixteenth": 0,
+      "noConnectorTickAtSelectedGrades": 0
+    }
+  },
+  "maxReferenceError": 1.517719948885615e-14,
+  "audit": {
+    "audited": 48,
+    "maxEndpointError": 1.7852165294699933e-14
+  },
+  "seconds": 4.734522914
+}

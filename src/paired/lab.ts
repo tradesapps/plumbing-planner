@@ -1,3 +1,4 @@
+import { radius } from "./slide";
 import { svg } from "../wall/icons";
 import {
   examples,
@@ -11,7 +12,7 @@ import {
   type Trial,
 } from "./trial";
 import type { Policy } from "./search";
-import type { Assembly } from "./assembly";
+import type { Assembly, TubeId } from "./assembly";
 import { title, datumTable } from "./panel";
 type Picked = NonNullable<ReturnType<typeof select>>;
 const inches = (n: number, dec = 5) =>
@@ -39,7 +40,7 @@ function graph(row: Picked) {
  <path d="M${x(q.cut)} 17v31" stroke="#182f39" stroke-width="2.5"/>
  <path d="M${x(q.cut) - 5} 12h10l-5 7z" fill="#182f39"/>
  <g fill="#374c57" font-size="12"><text x="14" y="65">${inches(w.lo, 6)} min</text><text x="326" y="65" text-anchor="end">${inches(w.hi, 6)} max</text></g></svg>
- <p>${w.tape ? `${w.tape.count} sixteenth-inch mark${w.tape.count === 1 ? "" : "s"} in the socket range.${w.tape.count === 1 ? " Only " + inches(w.tape.first, 4) + "." : ""}` : "No 1/16″ mark fits between the green limits at these grades. Try 1/16″ cut to let the solver change grades."}</p>`;
+ <p>${w.tape ? `${w.tape.count} sixteenth-inch mark${w.tape.count === 1 ? "" : "s"} in the socket range.${w.tape.count === 1 ? " Only " + inches(w.tape.first, 4) + "." : ""}` : `No 1/16″ mark fits between the green limits at these grades. ${row.r.A.placement.x === row.r.A.site.center && row.r.B.placement.x === row.r.B.site.center ? "Try 1/16″ cut to let the solver change grades." : "The tape policy checks centered pipes only."}`}</p>`;
 }
 
 function field(row: Picked, s: Settings) {
@@ -61,7 +62,7 @@ function answer(row: Picked) {
     return status(
       "warn",
       "Clearance short",
-      `${mark}. The pipe clears the wood, but it needs ${inches(-2 * q.clearance)} more opening diameter for the requested allowance.`,
+      `${mark}. The pipe clears the wood, but it needs ${inches(-2 * q.clearance)} more opening diameter for the requested allowance at these pipe positions.`,
     );
   const tight = Math.min(q.gap, q.body) < 0.125;
   if (tight)
@@ -95,7 +96,7 @@ function noHit(t: Trial) {
         "warn",
         "No fit found here",
         t.s.pins.length
-          ? "Pins limit the available routes. Return to the plan to change them."
+          ? "Pins limit the available routes. Release a test pin or change the search."
           : "Checked only the listed patterns and settings. Other cuts, grades or fitting combinations may work.",
       );
     case "allowance-blocks-patterns":
@@ -134,7 +135,7 @@ function form(t: Trial) {
    .join(
      "",
    )}<option disabled ${!preset ? "selected" : ""}>Custom bores</option></select>
- ${s.pins.length ? `<p>Holding ${s.pins.map((q) => title(q.id)).join(", ")} from the plan.</p>` : ""}
+ ${s.pins.length ? `<div class="trialHeld">Holding ${s.pins.map((q) => `<button data-hold="${q.id}" aria-label="Release ${title(q.id)}">${title(q.id)} ×</button>`).join("")}</div>` : ""}
  <details><summary>Opening measurements</summary>
  <form id="measure"><div><b>Wall</b><b>X (in)</b><b>Diameter (in)</b></div>${(["A", "B"] as const).map((side) => `<div><b>${side}</b><input required type="number" name="${side}x" aria-label="${side} center" min="${side === "A" ? 20 : 26}" max="${side === "A" ? 26 : 32}" step=".000001" value="${site[side].x}"/><input required type="number" aria-label="${side} diameter" name="${side}d" min="2.375" max="2.75" step=".000001" value="${site[side].diameter}"/></div>`).join("")}
  <p>Plate and deck are aligned on each wall. Other framing stays fixed.</p><button class="primary">Check these openings</button></form></details>
@@ -160,16 +161,17 @@ export function studyPanel(
   el.innerHTML =
     form(t) +
     `<div class="labBody">${row ? answer(row) : noHit(t)}
+ ${!row && t.query.answer === "menu-miss" && t.s.policy !== "slide" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
  ${
    row && q
      ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
- ${graph(row)}${field(row, t.s)}
+ ${row.r.status === "fit" ? pinShelf(row, t.s) : ""}${motion(row, t.s)}${graph(row)}${field(row, t.s)}
  <div class="now"><dl>
  <dt>Lowest branch fall</dt><dd>${inches(q.branchFall, 6)}/ft</dd><dt>Link gap</dt><dd>${inches(q.linkGap)}</dd>
  <dt>Least exposed pipe</dt><dd>${inches(q.gap)}</dd><dt>Radial spare at bores</dt><dd>${inches(q.clearance)}</dd></dl></div>${datumTable(row.r, t.s.pins)}`
      : ""
  }
- <details><summary>What did search cover?</summary><p>Centered drops and two patterns. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. All three can try intermediate grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
+ <details><summary>What did search cover?</summary><p>Two patterns with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Only Use room can move a pipe sideways inside a fixed opening. All four options use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
  <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
  </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;
   render(row?.r ?? null);
@@ -199,4 +201,45 @@ export function studyPanel(
     if (d.error) update({ ...t, s: { ...t.s, error: Number(d.error) } }, index);
     if (d.step) update(t, (index + n + Number(d.step)) % n);
   };
+}
+
+function motion(row: Picked, s: Settings) {
+  if (s.policy !== "slide") return "";
+  const q = row.choice;
+  const shift = (k: "A" | "B") => q[k].x - s.site[k].x;
+  if (!shift("A") && !shift("B"))
+    return "<p>The centered search already returned this route.</p>";
+  // Axial projection along the 1:48 main per unit of change in drop X.
+  const gain = (k: "A" | "B") =>
+    (shift(k) * Math.sqrt(2305)) / (48 + q[k].grade / 12);
+  const centered = q.linkGap + gain("A") - gain("B");
+  const render = (k: "A" | "B", y: number) => {
+    const d = shift(k),
+      scale = 740;
+    const half = (strict: boolean) =>
+      scale * Math.max(0, radius(s.site[k].diameter, q[k].grade, strict));
+    const band = (strict: boolean) =>
+      `<rect x="${138 - half(strict)}" y="-6" width="${2 * half(strict)}" height="12" rx="3" fill="${strict ? "#168879" : "#ffc57b"}"/>`;
+    return `<g transform="translate(0 ${y})">
+   <text x="4" y="4" font-weight="650">${k}</text>
+   ${band(false)}${band(true)}
+   <path d="M138 -11v22" stroke="#263e4a" stroke-dasharray="3 2"/>
+   <circle cx="${138 + d * scale}" r="5" stroke="#152c35" fill="#fff" stroke-width="2.5"/>
+   <text x="337" y="4" text-anchor="end">${d > 0 ? "+" : d < 0 ? "−" : ""}${inches(Math.abs(d), 4)}</text></g>`;
+  };
+  return `<div class="slideBox"><h2>Inside the same holes <small>Shift in X</small></h2>
+ <svg class="interval" viewBox="0 0 340 66" role="img" aria-label="Shift from center for A ${inches(shift("A"))}, B ${inches(shift("B"))}" font-size="13" fill="#25434c">${render("A", 17)}${render("B", 49)}</svg>
+ <div class="boreKey"><span>With allowance</span><span>Clears wood only</span></div>
+ <p>At this cut and these grades, centering both pipes would leave ${inches(Math.abs(centered), 4)} of ${centered < 0 ? "overlap" : "gap"} between the wyes. Moving the pipe axes leaves ${inches(q.linkGap, 4)} clear.</p>
+ <div class="locate">${(["A", "B"] as const).map((k) => `<button data-inspect="${k}.drop">Drop ${k} · X ${inches(q[k].x, 4)}</button>`).join("")}</div></div>`;
+}
+
+function pinShelf(row: Picked, s: Settings) {
+  return `<details class="shelf"><summary>Pin a pipe and solve the rest</summary><p>Freeze both ends in this test. Unpinned pipes can change. Export to keep this trial.</p>
+ <div class="pinGrid">${(Object.keys(row.r.cuts) as TubeId[])
+   .map((id) => {
+     const held = s.pins.some((q) => q.id === id);
+     return `<button data-inspect="${id}">${title(id)}</button><span>${inches(row.r.cuts[id]!.cut, 3)}</span><button data-hold="${id}" aria-pressed="${held}">${held ? "Release" : "Pin"}</button>`;
+   })
+   .join("")}</div></details>`;
 }

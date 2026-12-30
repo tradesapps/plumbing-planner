@@ -2,7 +2,15 @@ import "../wall/style.css";
 import "../study/style.css";
 import "./style.css";
 import { studyPanel } from "./lab";
-import { solve, serialize, restore, settings, type Trial } from "./trial";
+import {
+  pinInTrial,
+  solve,
+  serialize,
+  restore,
+  settings,
+  examples,
+  type Trial,
+} from "./trial";
 import { type Assembly } from "./assembly";
 import { findPair, original } from "./search";
 import { svg } from "../wall/icons";
@@ -84,8 +92,13 @@ function pick(id: PickId | null) {
   const summary = p
     ? `${size(p.cut)} cut · ${size(p.gap)} exposed`
     : "Illustrative fitting profile";
+  const held = labState?.t.s.pins.some((p) => p.id === key);
+  const localButton =
+    current?.status === "fit" || held
+      ? `<button class="freeze" data-hold="${key}">${svg("pin")}${held ? "Release" : "Pin & solve"}</button>`
+      : "";
   $("selected").innerHTML =
-    `<div><strong>${title(id)}</strong><small>${summary}</small></div>${p && !labState ? pinButton(plan, key) : ""}<button id="clear" aria-label="Deselect">${svg("close")}</button>`;
+    `<div><strong>${title(id)}</strong><small>${summary}</small></div>${p ? (labState ? localButton : pinButton(plan, key)) : ""}<button id="clear" aria-label="Deselect">${svg("close")}</button>`;
   $("clear").onclick = () => pick(null);
 }
 function camera(v: View) {
@@ -169,7 +182,17 @@ function showTest(t: Trial, index = 0) {
       pick(null);
     },
     showTest,
-    () => apply(plan),
+    () => {
+      if (
+        labState?.t.s.pins.length &&
+        JSON.stringify(labState.t.s.pins) !== JSON.stringify(plan.pins) &&
+        !confirm(
+          "Leave the test and its pins? Export first to keep them. The original plan will return.",
+        )
+      )
+        return;
+      apply(plan);
+    },
   );
   if (first) $("lab").scrollTop = 0;
 }
@@ -233,6 +256,13 @@ $("app").addEventListener("click", (e) => {
     if (innerWidth < 760) $("world").scrollIntoView({ block: "center" });
   }
   if (d.part) pick(d.part as PickId);
+  if (d.hold && labState) {
+    try {
+      showTest(pinInTrial(labState.t, labState.index, d.hold as TubeId));
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Cannot update trial pins.");
+    }
+  }
   if (d.pin) apply(changePin(plan, d.pin as TubeId));
   if (d.row) apply(selectRow(plan, plan.rows[Number(d.row)]));
   if (d.cycle) apply(selectRow(plan, cycle(plan, Number(d.cycle))));
@@ -334,5 +364,10 @@ camera(mode);
 
 if (query === "challenge") {
   showTest(solve(settings));
+  camera("detail");
+}
+
+if (query === "inside") {
+  showTest(solve({ ...settings, policy: "slide", site: examples.inside.site }));
   camera("detail");
 }
