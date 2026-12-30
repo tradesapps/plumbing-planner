@@ -13,6 +13,7 @@ export default defineConfig({
         "crossing.html",
         "receiver.html",
         "join.html",
+        "ends.html",
         "stack.html",
         "landing.html",
         "return.html",

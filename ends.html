@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Joist ends</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Joist ends</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="route">3D</button
+          ><button data-lens="plan">Plan</button
+          ><button data-lens="end">End</button
+          ><button data-lens="joint">Wye</button
+          ><button data-lens="trap">Trap</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Beyond the joists</h1>
+        <p>
+          Follow the shower drain down its bay and across to the main without
+          using a joist hole.
+        </p>
+        <div id="cap" aria-label="Test one condition">
+          <button data-test="unknown">Open end</button
+          ><button data-test="header">Add header</button
+          ><button data-test="plumb">Plumb inlet</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div class="row">
+          <label for="station">Wye past joist ends</label><b id="distance"></b>
+        </div>
+        <input
+          id="station"
+          type="range"
+          step="1"
+          min="0"
+          max="100"
+          value="50"
+        />
+        <div class="extent">
+          <span id="left"></span><span id="right"></span>
+        </div>
+        <p id="range"></p>
+        <p class="warning">
+          The amber zone needs a site check. The trial assumes a square trap and
+          a tilted shower inlet. Venting and ceiling clearance remain open.
+        </p>
+        <div class="fields">
+          <div>
+            <label for="reference">Dimensions</label>
+            <select id="reference">
+              <option value="print">Catalog</option>
+              <option value="table">Revit lookup</option>
+            </select>
+          </div>
+          <div>
+            <label for="opening">Deck opening</label
+            ><select id="opening">
+              <option value="2.5">2½″ assumed</option>
+              <option value="2.625">2⅝″ trial</option>
+            </select>
+          </div>
+        </div>
+        <p id="deck"></p>
+        <section class="notes">
+          <h2>Could another path work?</h2>
+          <p>
+            Test gravity alone from a free outlet after the trap. This separate
+            test ignores the header, inlet direction and fitting sizes.
+          </p>
+          <div class="row">
+            <label for="depth">Outlet below joist tops</label
+            ><b id="depthLabel"></b>
+          </div>
+          <input
+            id="depth"
+            type="range"
+            min="2"
+            max="5"
+            step=".125"
+            value="4"
+          />
+          <div class="row">
+            <button id="match">Use trial outlet</button
+            ><button id="four">Use 4″ depth</button>
+          </div>
+          <p id="active"></p>
+          <h2 id="count"></h2>
+          <div id="paths"></div>
+          <p id="detail"></p>
+          <details>
+            <summary>How the crossing test works</summary>
+            <p>
+              Read one letter for each joist from the shower toward the main. B
+              goes through the existing bore, N around the zero end, F around
+              the far end and U underneath. Each cell represents a sequence of
+              first crossings. Select one for its strongest height test.
+            </p>
+            <p>
+              Each path starts on the shower side, stays below the deck and must
+              lose the selected grade along the entire run. No new holes. The
+              test grants zero thickness at the ends, allows a 2″ nominal pipe
+              in the openings, and gives the route the entire main to meet. Any
+              missing fall excludes that pattern under these assumptions.
+              Passing only means the height check left it open.
+            </p>
+          </details>
+          <details>
+            <summary>Five cuts and takeoffs</summary>
+            <div id="cuts" class="ledger"></div>
+            <p>
+              Illustrative distances between pipe stops for 706X → 321 → 601.
+              The grade test does not include hub insertion. The drawn trial
+              includes it. A moving wye trades parallel length for length on the
+              main.
+            </p>
+          </details>
+          <details>
+            <summary>What needs checking on site?</summary>
+            <p>
+              Is there a header, blocking, another pipe or a wall where the feed
+              leaves the bay? Is the far portion of the main accessible? What
+              are the inlet direction and molded trap pitch? Check the low
+              point, vent, supports, installation access and permitted framing
+              separately.
+            </p>
+            <p>
+              The beam trial fills the last 1½″ of the shower bay to full joist
+              depth. Only a hit by the straight pipe center proves this clash.
+              The 321 and 601 have conservative end setbacks. Body shapes are
+              illustrative. No joint play or hidden angle allowance.
+            </p>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Use 2–8 separating joists with aligned holes, a floor shower and a
+              parallel 3″ main. Reads only the section in this browser. Deck
+              openings remain hypothetical.
+            </p>
+            <input type="file" id="file" accept=".json,application/json" />
+            <p role="alert" id="message"></p>
+            <button id="restore">Restore example</button>
+          </details>
+          <button id="save">Download trial for replay ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/end-page.ts"></script>
+  </body>
+</html>

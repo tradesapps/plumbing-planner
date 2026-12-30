@@ -1,0 +1,89 @@
+#cap {
+  margin-top: 16px;
+}
+#cap button {
+  font-size: 13px;
+  padding: 8px 3px;
+}
+#result {
+  margin: 12px 0 0;
+}
+.extent {
+  display: flex;
+  justify-content: space-between;
+  color: #56707a;
+  font-size: 12px;
+}
+#distance,
+#depthLabel {
+  font-size: 14px;
+  color: var(--teal);
+  font-weight: 700;
+}
+.warning {
+  font-size: 13px;
+  border-left: 3px solid #db9c37;
+  padding-left: 11px;
+  color: #714911;
+  margin: 14px 0 0;
+}
+#deck,
+#range,
+#detail {
+  font-size: 13px;
+}
+#detail {
+  color: #233c49;
+  background: #f1f5f7;
+  border-radius: 6px;
+  padding: 10px;
+}
+#paths {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-height: 255px;
+  overflow: auto;
+  padding: 3px 0;
+}
+#paths.long {
+  grid-template-columns: repeat(3, 1fr);
+}
+#paths button {
+  padding: 6px 0;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.2px;
+}
+#paths button.excluded {
+  color: #526572;
+  background: #edf1f3;
+}
+#paths button.possible {
+  color: #005f51;
+  background: #b6f2df;
+}
+#paths button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px currentColor inset;
+}
+#match,
+#four {
+  color: var(--teal);
+  font-size: 12px;
+  border: 1px solid #d6e3df;
+}
+#match[aria-pressed="true"] {
+  background: var(--teal);
+  color: #fff;
+}
+@media (max-width: 380px) {
+  .fields select {
+    font-size: 13px;
+  }
+  .fields {
+    gap: 7px;
+  }
+  #cap button {
+    font-size: 12px;
+  }
+}

@@ -271,7 +271,7 @@ export function evaluate(
     exportable: state === "allowance" || state === "conditional",
     minBeyond: lower + (r.main.z - edge) * r.main.sign,
     maxBeyond: upper + (r.main.z - edge) * r.main.sign,
-  };
+  } as const;
 }
 export type EndStudy = ReturnType<typeof evaluate>;
 export function exportStudy(s: EndStudy) {

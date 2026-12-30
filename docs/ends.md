@@ -41,3 +41,9 @@ node_modules/.bin/vitest run tests/pass/ends.test.ts tests/pass/bypass.test.ts
 ```
 
 The 768 planted plane tests include every pattern with mixed orientations and grades. Half have an explicit trajectory through the windows, half have too little fall even on the direct line. These test the necessary bounds, not installed pipe. The Python replay constructs headings by bisection and builds from each terminal using the five lengths, checking the two constructions meet. It also checks the deck ellipse, the diagonal across each wood face and the assumed end clearances. Append a local job path after `--replay` to use that section. The CLI tests 101 stations per dimension set with the same default deck and opening.
+
+## Try the section
+
+Open `/ends.html`. Choose **Add header**, move the wye from one end to the other and inspect the feed in **End** view. Then choose **Plumb inlet** and inspect the square trap. Restore **Open end**, compare the two assumed deck openings and export the trial for `python3 -B scripts/around_replay.py file.json`. These exports are centerline trials only. The original drawing is a control. Use **Load a saved job** for a local section with its own deck thickness.
+
+In the lower panel the 4″ free-start trial leaves just FFF in the example. Compare 2″, 4½″ and the actual trial shoulder. This separate test deliberately grants freedom downstream of the trap. It does not change the assembly above it.
