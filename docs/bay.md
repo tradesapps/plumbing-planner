@@ -25,3 +25,9 @@ The horizontal bore has an elliptical pipe section, with major radius ½ OD × h
 - `python3 scripts/bay_challenges.py` lays out controls independently before discovery. Only job data enters the search. Witnesses stay in tests.
 - `npx vitest run tests/bay` replays the planted controls and newly found answers, checks cut or bore perturbations and a limited search.
 - `python3 scripts/bay_viewer_check.py http://localhost:3000/bay.html` exercises a production preview using Python Playwright and Chromium at desktop and phone sizes.
+
+## Independent comparison of the centered family
+
+Run `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 scripts/bay_reference.py` with SciPy. The Python program enumerates the Cartesian product of signed turns, then inserts holes in all ordered positions where the heading is zero. Its linear programs use actual cuts as variables with socket and reserved lengths as lower bounds. This differs from the browser's recursive turn generation and direct slope-cone calculation. The independent program also reconstructs every successful cut list in three dimensions. Both share the physical assumptions.
+
+At the first comparison, 108 jobs (eight frozen controls and 100 constructed jobs) produced 120,930 legal signed partitions. There were 15,919 distinct per-span linear programs. All 732 returned sequences agreed, as did the 57 jobs with no centered path through six bends. Largest reconstructed end error was 1.44 × 10⁻¹⁴ inches or less. Success here refers to centerline placement before the bore diameter test. These are deterministic numerical comparisons on a selected set. They give neither an estimate of field reliability nor a guarantee that a hole must be crossed at its center.
