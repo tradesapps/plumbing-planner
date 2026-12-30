@@ -33,3 +33,33 @@ On A, all 36 verified and the eight shallow controls were excluded. A05 took 30 
 ```sh
 node_modules/.bin/vite-node scripts/recover-return.ts A | python3 -B scripts/score_returns.py A
 ```
+
+## Reserved batch and alternate orders
+
+The guided search and budget were committed at 57c976f before running B. Each batch has 36 planted positives and eight shallow controls. The search saw only the input file. All recovered builds passed the independent Python replay including profiles. Every shallow control was excluded.
+
+| Same order | A recovered | B recovered | Remaining misses |
+|---|---:|---:|---|
+| 1° | 33 | 34 | A05, A21, A27, B18, B31 |
+| ¼° | 35 | 36 | A05 |
+| Guided | 36 | 36 | None in these batches |
+
+On B the finer grid and guided search both recovered all positives. The guided method tested 438 first-roll midpoints on B and 409 on A. The grid comparison scans all 1,440 positions per terminal at ¼°, while discovery stops at a verified result. Counts are not a runtime comparison.
+
+Testing every ordered triple of these three angles on the five initial misses gives the following separate result, including each specified order. Each passing order lists just one representative. This does not count all possible layouts.
+
+| ID | Verified orders | Excluded | Work limit |
+|---|---:|---:|---:|
+| A05 | 5 | 21 | 1 |
+| A21 | 3 | 24 | 0 |
+| A27 | 6 | 21 | 0 |
+| B18 | 6 | 21 | 0 |
+| B31 | 7 | 20 | 0 |
+
+The unresolved order is A05 with 60°, 22½°, 45°. Preserve this outcome even if subsequent work settles it. The 27 recovered orders were checked by a separate Python reconstruction. The exclusions use necessary geometric inequalities for these orders. These counts say nothing about street fittings, other sequences or an actual field success rate.
+
+```sh
+node_modules/.bin/vite-node scripts/return-batch.ts B | python3 -B scripts/score_returns.py B
+node_modules/.bin/vite-node scripts/recover-return.ts B | python3 -B scripts/score_returns.py B
+node_modules/.bin/vite-node scripts/other-returns.ts | python3 -B scripts/other_returns_check.py
+```

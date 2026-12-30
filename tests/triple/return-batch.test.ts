@@ -31,3 +31,15 @@ it("retains the known positives under interrupted subdivision and checks the sha
   }
   expect(() => recoverReturn(cases[0], -1)).toThrow();
 });
+
+import reserved from "./returns/B-inputs.json";
+it("replays the frozen method on B after reserving its outcomes", () => {
+  const missed: string[] = [];
+  for (const q of reserved as Challenge[]) {
+    const known = q.group !== "shallow";
+    if (known && !findReturn(q, 1).p) missed.push(q.id);
+    expect(Boolean(findReturn(q, 0.25).p)).toBe(known);
+    expect(recoverReturn(q).status).toBe(known ? "witness" : "excluded");
+  }
+  expect(missed).toEqual(["B18", "B31"]);
+}, 10000);
