@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Upper vent</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Upper vent</span><small>1½″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="wall">Wall</button
+          ><button data-lens="turn">Turn</button
+          ><button data-lens="post">Stud</button
+          ><button data-lens="end">End</button
+          ><button data-lens="plan">Top</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Turn above a fixed riser</h1>
+        <p>
+          The blue pipe stays put. Roll two 45° elbows to rise ¼″ per foot
+          toward the stack mark. A square turn would leave the run level.
+        </p>
+        <div id="cap">
+          <button id="left">Roll A</button><button id="right">Roll B</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <label for="stationZ">Stack mark · depth into wall</label>
+        <select id="stationZ">
+          <option value="asIs">As entered</option>
+          <option value="face">Wall face · 0″</option>
+          <option value="center">Wall center</option>
+        </select>
+        <div class="fields">
+          <div>
+            <label for="link">Connector</label
+            ><select id="link">
+              <option value="1.5">1½″</option>
+              <option value="2">2″</option>
+              <option value="3">3″</option>
+              <option value="6">6″</option>
+            </select>
+          </div>
+          <div>
+            <label for="hole">Stud hole</label
+            ><select id="hole">
+              <option value="1.875">1⅞″</option>
+              <option value="2">2″</option>
+              <option value="2.125">2⅛″</option>
+            </select>
+          </div>
+        </div>
+        <label class="allow"
+          ><input type="checkbox" id="drill" /> Explore new stud openings</label
+        >
+        <div id="stamp"></div>
+        <div id="metrics" class="ledger"></div>
+        <h2>Through the studs</h2>
+        <p id="posts"></p>
+        <div id="marks"></div>
+        <p class="warning">
+          An open pipe ends at the mark. No stack fitting, drilling approval or
+          flood-level check. Confirm support, vent use and fitting shapes.
+        </p>
+        <button id="save">Save conditional trial ↓</button>
+        <details>
+          <summary>What stays fixed?</summary>
+          <p>
+            Start with the inclined shower example, a 2⅝″ deck opening and Revit
+            stop lengths. Both ends of the 24″-high riser stay fixed. The lower
+            solution assumes an inclined shower, square trap, open joist ends
+            and a new tilted opening at the plate.
+          </p>
+          <p>
+            Each change proposes new holes normal to the stud faces, centered on
+            the pipe at mid-thickness. Choose a stud to inspect it. A ring at an
+            open edge marks a conflict. End view hides framing beyond the mark.
+            Height is from deck, depth from wall face.
+          </p>
+          <a href="./direct.html">Inspect the shower assumptions</a>
+        </details>
+        <details>
+          <summary>Local section</summary>
+          <p>
+            Choose an ABS job. Uses the original stack position first.
+            Unsupported sections leave the previous one in view. Data stays
+            local.
+          </p>
+          <input type="file" id="file" accept=".json,application/json" />
+          <p id="error"></p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/head-page.ts"></script>
+  </body>
+</html>

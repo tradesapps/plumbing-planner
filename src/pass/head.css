@@ -1,0 +1,52 @@
+#stamp {
+  color: #405d66;
+  font-size: 12px;
+  font-weight: 650;
+}
+#metrics {
+  margin-bottom: 16px;
+}
+.allow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+  accent-color: #006653;
+}
+#posts,
+#marks button,
+details p,
+details a {
+  font-size: 13px;
+}
+#marks {
+  margin: 9px 0;
+}
+#marks button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+#marks button span {
+  margin-left: auto;
+}
+#marks strong {
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: #ebf1f2;
+}
+#marks button[aria-pressed="true"] {
+  background: #d6f2e8;
+  color: var(--teal);
+}
+#file {
+  max-width: 100%;
+}
+#save {
+  margin-bottom: 12px;
+}
