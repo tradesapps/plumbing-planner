@@ -227,3 +227,33 @@
 #reserves b {
   color: #03614c;
 }
+#bridgeTool {
+  margin: 12px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #edf4f6;
+}
+#bridgeNow {
+  font-weight: 600;
+  font-size: 13px;
+  margin-top: 4px;
+}
+#bridgeTool button {
+  margin: 7px 3px 0 0;
+  padding: 7px 9px;
+  background: white;
+  color: #064c41;
+  border: 1px solid #9cbcb5;
+  font-size: 13px;
+}
+#bridgeTool #useBridge {
+  background: #056958;
+  color: white;
+}
+#bridgeNote:empty {
+  display: none;
+}
+#bridgeNote {
+  font-weight: 500;
+  color: #173849;
+}

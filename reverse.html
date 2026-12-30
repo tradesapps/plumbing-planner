@@ -97,10 +97,11 @@
           <details>
             <summary>What did the scan cover?</summary>
             <p>
-              Both rolls, this 326 offset and these parts. Fixed 8.4″ between
-              turn centers and 1½″ tee cut. Each angle proposes its own opening
-              at the same depth in the wall. Teal marks the vent and inlet lip
-              checks alone. Choose a center to see the whole route.
+              Both rolls, this 326 offset and these parts. Fixed
+              <span id="spanRead"></span> between turn centers and 1½″ tee cut.
+              Each angle proposes its own opening at the same depth in the wall.
+              Teal marks the vent, inlet lip and return bay checks alone. Choose
+              a center to see the whole route.
             </p>
             <p id="coverage"></p>
             <div id="gaps"></div>
@@ -121,6 +122,16 @@
             </select>
           </div>
           <p id="marginNote" aria-live="polite"></p>
+          <section id="bridgeTool">
+            <strong>Between the sweeps</strong>
+            <div id="bridgeNow"></div>
+            <p id="bridgeContext"></p>
+            <button id="findBridge">Find another cut</button>
+            <button id="restoreBridge" hidden>Restore 1.9″</button>
+            <p id="bridgeNote" aria-live="polite"></p>
+            <button id="useBridge" hidden>Apply cut and roll</button>
+          </section>
+          <strong>At the current cut</strong>
           <div id="reserves"></div>
           <p id="heldNote"></p>
           <p>

@@ -44,7 +44,7 @@ def frame(row):
     X = coordinate(x, dx, hand*dz)
     Z = coordinate(I(row["r"]["fixtureZ"]), dz, -hand*dx)
     distance = I(row["choice"]["tail"])+I(1.9375)+I(3.25)
-    width = I(row["choice"]["span"])
+    width = I(row["choice"]["span"]) if "span_box" not in row else I(row["span_box"])/row["unit"]
     ca = (1/iv.sqrt(2)-s*s)/(c*c)
     sa = iv.sqrt(1-ca*ca)
     # Choose a virtual station at main start. Backtrack from that station
@@ -55,8 +55,17 @@ def frame(row):
         diagonal = (I(m["x"])-x1)*hand/sa
         run = I(m["z"])-diagonal*ca-z1
         return I(m["depth"])-(diagonal+run)/48-s*(distance+width)
-    before = tap_depth(0)
-    change = tap_depth(1)-before
+    if "span_box" in row:
+        # Evaluate the depth at one end and use the exact plan slopes
+        # across the box. Avoid subtracting two uncertain long runs.
+        interval=width
+        width=interval.a
+        before=tap_depth(0)
+        change=tap_depth(1)-before
+        before+=(interval-width)*((c*cy+c*sy*(1-ca)/sa)/48-s)
+    else:
+        before = tap_depth(0)
+        change = tap_depth(1)-before
 
     def blocked(cell):
         u = I([cell["a"],cell["b"]])/row["unit"]
@@ -75,6 +84,12 @@ def frame(row):
         factor = iv.sqrt(1+xrate**2)
         tilt = iv.sqrt(xrate**2+zrate**2)
         reason = cell["reason"]
+        if reason == "next":
+            sweep_span=I(row["span_box"])/row["unit"] if "span_box" in row else I(row["choice"]["span"])
+            center=X+c*((L+distance)*dx+sweep_span*hand*sy)
+            need=I(p["width"])/2+1.5
+            return ((center-I(p["gates"][0]["x"]))*hand<need or
+                    (I(p["gates"][1]["x"])-center)*hand<need)
         if reason == "lip":
             lip_depth = depth-(L+reach)*s+c-(inset+1.5)*iv.sqrt((1+1/iv.sqrt(2))/2)-inset-.75
             return lip_depth < reserve

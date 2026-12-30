@@ -21,6 +21,7 @@ const base = reverseInput(
   data ? readWall(data.job) : exampleWall,
   data?.job,
 );
+import { searchBridge } from "../src/pass/bridge-search";
 const rows = [];
 const reserve = Number(process.env.RESERVE ?? 0);
 for (const source of ["print", "table"] as const)
@@ -44,6 +45,37 @@ for (const source of ["print", "table"] as const)
           required: Number(data?.job.constraints?.trapBottomClearanceIn ?? 0),
         };
         const choice = { ...nearTurn, roll: 0 };
+        if (process.env.BRIDGE === "1") {
+          const q = searchBridge(
+            reverse(r, settings, low, choice),
+            entry,
+            6,
+            reserve,
+          );
+          rows.push({
+            reserve,
+            r,
+            settings,
+            choice,
+            low,
+            entry,
+            spacing,
+            unit: Number(unit),
+            status: q.status,
+            visits: q.visits,
+            cells:
+              q.status === "excluded"
+                ? q.blocked.map(({ u, span, reason }) => ({
+                    a: Number(u.lo),
+                    b: Number(u.hi),
+                    span: [Number(span.lo), Number(span.hi)],
+                    reason,
+                  }))
+                : [],
+            witness: q.hit ? reversePacket(q.hit) : null,
+          });
+          continue;
+        }
         const q = discoverRoll(
           reverse(r, settings, low, choice),
           entry,

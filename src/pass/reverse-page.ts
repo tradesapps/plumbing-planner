@@ -50,6 +50,7 @@ let mode = "tilted",
 let lens: ReverseLens = "bay";
 const viewer = reverseScene(get("space"), focus);
 let precise: number | undefined;
+let span = nearTurn.span;
 const panel = rollPanel(
   (angle) => {
     precise = angle;
@@ -58,15 +59,22 @@ const panel = rollPanel(
   },
   () => render(),
 );
-const comparison = marginPanel((t) => {
-  if (panel.held()) return;
-  const { settings, choice } = t.h;
-  f("reference").value = settings.source;
-  f("hand").value = String(settings.side);
-  precise = choice.roll;
-  f("roll").value = String(precise);
-  focus("bore");
-});
+const comparison = marginPanel(
+  (t) => {
+    if (panel.held()) return;
+    const { settings, choice } = t.h;
+    f("reference").value = settings.source;
+    f("hand").value = String(settings.side);
+    span = choice.span;
+    precise = choice.roll;
+    f("roll").value = String(precise);
+    focus("bore");
+  },
+  () => {
+    span = nearTurn.span;
+    focus("bay");
+  },
+);
 f("layout").onchange = () => focus("bore");
 function solve() {
   const settings = {
@@ -96,6 +104,7 @@ function solve() {
         };
   const result = reverse(r, settings, framing, {
     ...nearTurn,
+    span,
     roll: precise ?? +f("roll").value,
   });
   return checkReverse(
@@ -229,6 +238,7 @@ function render(move = false) {
     "source",
     (r.section.source === "job" ? "Local job" : "Example") + " · ¼″ per foot",
   );
+  write("spanRead", inch(span, 5));
   write("rollValue", +h.choice.roll.toFixed(4) + "°");
   write("behindValue", inch(t.behind, 4));
   write("stationValue", inch(h.q.pastEnd));
@@ -342,6 +352,7 @@ get("save").onclick = () => {
 function reset() {
   panel.clear();
   comparison.reset();
+  span = nearTurn.span;
   precise = undefined;
   f("layout").value = "site";
   token++;
@@ -356,13 +367,19 @@ function reset() {
   write("message", "");
   const demo = new URLSearchParams(location.search).get("case");
   if (
-    (demo === "narrow" || demo === "reserve") &&
+    (demo === "narrow" || demo === "reserve" || demo === "cut") &&
     r.section.source === "control"
   ) {
     f("layout").value = "narrow";
     f("roll").value = demo === "reserve" ? "37.5" : "40";
     if (demo === "reserve")
       (get("reservePanel") as HTMLDetailsElement).open = true;
+    if (demo === "cut") {
+      f("roll").value = "40.625";
+      f("reserve").value = "0.0625";
+      f("hand").value = "1";
+      (get("reservePanel") as HTMLDetailsElement).open = true;
+    }
     focus("bore");
   } else focus("bay");
 }

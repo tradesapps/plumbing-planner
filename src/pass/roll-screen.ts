@@ -29,7 +29,11 @@ const deg = (u: bigint) =>
 // Parameterize the full turn by u = tan(roll) in [-1,1]. The takeoff
 // slopes in X and Z are affine in u. Use the actual inputs, without
 // rounding any of the intermediate port frames to the displayed angles.
-export function armBounds(h: Reverse, entry: WallEntry) {
+export function armBounds(
+  h: Reverse,
+  entry: WallEntry,
+  span: I = R(h.choice.span),
+) {
   const { settings: a, r, choice, low } = h,
     { section: p, main: m } = r;
   const { bay } = low;
@@ -66,7 +70,6 @@ export function armBounds(h: Reverse, entry: WallEntry) {
     mul(reach, wz),
   );
   const run = sum(R(tee.outlet), R(choice.tail), R(3.25));
-  const span = R(choice.span);
   const farX = sum(refX, mul(run, wx), mul(span, bx)),
     farZ = sum(refZ, mul(run, wz), mul(span, bz));
   const diagZ = div(sub(ray(2).x, square(s)), c);
@@ -121,6 +124,7 @@ export function armBounds(h: Reverse, entry: WallEntry) {
       fz = hypot1(zRate);
     const branch = add(R(tee.branch), R(tee.insert));
     const endX = add(x, mul(xRate, mul(asc, branch)));
+    const returnX = add(farX, mul(wx, arm));
     const boreRadius =
       entry === "angled"
         ? R(0.95)
@@ -129,6 +133,13 @@ export function armBounds(h: Reverse, entry: WallEntry) {
       // A reversal of the lateral direction would invalidate this branch
       // of the affine equation. Its side is fixed by the family definition.
       direction: mul(hand, sub(R(m.x), add(farX, mul(wx, arm)))),
+      next: sub(
+        min(
+          mul(hand, sub(returnX, R(p.gates[0].x))),
+          mul(hand, sub(R(p.gates[1].x), returnX)),
+        ),
+        add(half(R(p.width)), R(1.5)),
+      ),
       rise: sub(asc, runPlan),
       stud: sub(toStud(start, tip), mul(R(0.95), fx)),
       seat:

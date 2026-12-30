@@ -90,3 +90,27 @@ python3 -B scripts/margin_viewer_check.py 'http://localhost:3000/reverse.html?ca
 ```
 
 The audit independently checks every blocked cell, including the clearance requirement, and remeasures all five gaps from reconstructed pipe endpoints and axes on each witness.
+
+## Was the short connector limiting the answer?
+
+Use `/reverse.html?case=cut` or start with Tight, Revit, Toward, 40.625° and the 1/16″ reserve. Press **Find another cut**. The 1.9″ connector cannot meet the selected five margins at any roll on this offset. The search recovers a 1⅝″ connector at 40.625° without changing the selected parts, pitch, tee cut or framing. The opening center moves about 0.0029″, so this is a proposal for a new assembly. Inspect the suggestion before **Apply cut and roll**. Holding the vent disables this search. **Restore 1.9″** resets that length at the current angle.
+
+The two independent variables are the roll tangent in [−1, 1] and distance between 304 corners in [8, 10] inches. Subtract the two 3¼″ setbacks for a cut in [1½, 3½]. Keep the tee-to-sweep cut at 1½″. At each closed rectangle, carry span as an interval through the same construction. Include the clearance from the return's center to both adjacent joists after subtracting half the timber width and a 1½″ envelope. A strictly negative upper bound on a required margin rejects a whole rectangle. Trial points use 1/16″ and ⅛° marks where possible, then the unrounded center. Only a full assembly check can accept a candidate. A failed point never rejects a rectangle.
+
+Stop on a witness, complete exclusion, unresolved regions or a budget of 2,048 visits. Unknowns include boxes that pass these necessary screens but have no verified full route. The independent checker partitions each negative by every span endpoint, checks tangent coverage without gaps across every strip, and re-evaluates each rejection with separate interval arithmetic. Witnesses go through the cut replay. This does not certify hidden framing or the fitting assumptions.
+
+| Same 24 designed variants | Nominal | 1/64″ | 1/32″ | 1/16″ |
+| --- | ---: | ---: | ---: | ---: |
+| Witness with fixed 1.9″ cut | 10 | 8 | 8 | 2 |
+| Witness with free cut | 12 | 8 | 8 | 6 |
+| Full exclusion in this cut and roll domain | 12 | 16 | 16 | 18 |
+
+An early search used its entire budget on one further local trial. The short connectors that gave the first bend enough room put the parallel return too close to the next joist. Bounding that return in every rectangle resolved this case. The clearance condition was already part of the full route check.
+
+```sh
+for reserve in 0 0.015625 0.03125 0.0625
+do
+  BRIDGE=1 RESERVE="$reserve" node_modules/.bin/vite-node scripts/roll_screen.ts | python3 -B scripts/bridge_audit.py
+done
+python3 -B scripts/bridge_viewer_check.py 'http://localhost:3000/reverse.html?case=cut'
+```

@@ -13,6 +13,7 @@ const title: Record<Reason, string> = {
   bore: "Bore clearance",
   hub: "Tee to deck",
   lip: "First bend to deck",
+  next: "Return to joist",
   bay: "Bay envelope",
   deck: "Pipe at deck",
 };

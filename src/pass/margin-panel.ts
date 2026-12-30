@@ -1,3 +1,4 @@
+import { bridgePanel } from "./bridge-panel";
 import { compareMargin, margins, type MarginKey } from "./roll-screen";
 import type { checkReverse } from "./reverse";
 
@@ -12,7 +13,8 @@ const label: Record<MarginKey, string> = {
   lip: "first bend to deck",
 };
 const mark = (n: number) => n.toFixed(4) + "″";
-export function marginPanel(apply: (t: Trial) => void) {
+export function marginPanel(apply: (t: Trial) => void, restore: () => void) {
+  const bridge = bridgePanel(apply, restore);
   const panel = el("reservePanel") as HTMLDetailsElement;
   let last: Trial | undefined,
     locked = false,
@@ -23,6 +25,7 @@ export function marginPanel(apply: (t: Trial) => void) {
     locked = held;
     const reserve = Number(input("reserve").value);
     const { h } = trial;
+    bridge.draw(trial, held, reserve);
     const current = margins(trial);
     const short = reserve - current.min;
     const miss = short > 0;
@@ -108,6 +111,7 @@ export function marginPanel(apply: (t: Trial) => void) {
     cache = "";
     input("reserve").value = "0.03125";
     panel.open = false;
+    bridge.clear();
   };
   return { draw, reset };
 }
