@@ -114,3 +114,28 @@ do
 done
 python3 -B scripts/bridge_viewer_check.py 'http://localhost:3000/reverse.html?case=cut'
 ```
+
+## Solve around the held vent
+
+Open `/reverse.html?case=hold`. For the same demonstration offline, use the default example, press **Hold vent**, slide **Between sweeps** to 1½″ and set rear space to 5¹³⁄₁₆″.
+
+- The shorter connector forces a longer tee cut. That puts the return about 0.0603″ outside the available space behind the wall.
+- Choose **Apply linked cuts**. The new connector is 1¾″. The companion cut is about 1.54395″ and the rear limit now works in the model. Download the trial. Try **Original cuts** to return to the lengths at the instant of the hold.
+- At 5¾″, even the original 1½″ tee cut needs about 0.00579″ more behind the wall. This is a nominal shortfall at a modeled envelope, separate from actual material contact. Restore 6″ and use the slider again.
+
+The hold is page-local and includes the vent socket stop and free end, which also fix the proposed hole. The upstream positions are reused exactly. The wye can move with the downstream station range. No vertical or angular slack is applied to the held parts.
+
+### Why a pair of cuts moves together
+
+Let g be grade per inch, b the second turn's incoming direction, w the first turn's incoming direction and hand the transverse sign toward the main. The 45° diagonal uses drop sd, longitudinal travel bz and absolute transverse travel bx per inch. Its extra fall per inch across is (sd − g bz) / bx. Each inch added along a unit direction d costs
+
+    cost(d) = −d.y − g d.z − hand d.x (sd − g bz) / bx
+
+in fixed drop. To keep both vent endpoints fixed, shortening the connector by one inch lengthens the tee cut by cost(b)/cost(w), about 0.293″ in this arrangement. The two virtual corners move linearly. The available space behind the wall gives a minimum span. The minimum seated length of the tee cut gives a maximum. Those two conditions give a continuous interval, before all other checks. The viewer checks 1/16″ connector marks, the original span and the upper endpoint for suggestions. No verified suggestion does not exclude intermediate cuts.
+
+The companion cut stays at solver precision. Rounded displays are for inspecting the geometry. A practical cut, fitting profile, assembly sequence or physical clearance still needs verification.
+
+```sh
+node_modules/.bin/vitest run tests/pass/held-turn.test.ts
+python3 -B scripts/held_viewer_check.py 'http://localhost:3000/reverse.html?case=hold'
+```

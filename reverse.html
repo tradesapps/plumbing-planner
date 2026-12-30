@@ -94,14 +94,38 @@
           <div id="count"></div>
           <div id="choices"></div>
           <div id="pinState"></div>
+          <section id="linkPanel" hidden>
+            <div class="row">
+              <label for="jointCut">Between sweeps</label><b id="jointRead"></b>
+            </div>
+            <input
+              id="jointCut"
+              type="range"
+              min="1.5"
+              max="1.9"
+              step="0.0001"
+            />
+            <div class="row"><span>Tee cut</span><b id="otherCut"></b></div>
+            <div id="backRead"></div>
+            <div class="pitchOptions">
+              <button id="back5.75">5¾″</button
+              ><button id="back5.8125">5¹³⁄₁₆″</button
+              ><button id="back6">6″</button>
+            </div>
+            <div id="linkState" aria-live="polite"></div>
+            <button id="heal" hidden>Apply linked cuts</button>
+            <button id="anchorCut">Original cuts</button>
+            <p id="roomRange"></p>
+          </section>
           <details>
             <summary>What did the scan cover?</summary>
             <p>
               Both rolls, this 326 offset and these parts. Fixed
-              <span id="spanRead"></span> between turn centers and 1½″ tee cut.
-              Each angle proposes its own opening at the same depth in the wall.
-              Teal marks the vent, inlet lip and return bay checks alone. Choose
-              a center to see the whole route.
+              <span id="spanRead"></span> between turn centers and
+              <span id="tailRead"></span> tee cut. Each angle proposes its own
+              opening at the same depth in the wall. Teal marks the vent, inlet
+              lip and return bay checks alone. Choose a center to see the whole
+              route.
             </p>
             <p id="coverage"></p>
             <div id="gaps"></div>

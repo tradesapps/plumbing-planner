@@ -15,6 +15,8 @@ import {
   nearTurn,
   reversePacket,
 } from "./reverse";
+import { heldPanel } from "./held-panel";
+import { heldTurn } from "./held-turn";
 import { marginPanel } from "./margin-panel";
 import { rollPanel } from "./roll-panel";
 import { reverseScene, type ReverseLens } from "./reverse-scene";
@@ -50,7 +52,15 @@ let mode = "tilted",
 let lens: ReverseLens = "bay";
 const viewer = reverseScene(get("space"), focus);
 let precise: number | undefined;
-let span = nearTurn.span;
+let span = nearTurn.span,
+  tail = nearTurn.tail;
+const linked = heldPanel((next, room) => {
+  if (!panel.held()) return;
+  span = next;
+  if (room !== undefined) f("behind").value = String(room);
+  if (lens === "bay") render();
+  else focus("bay");
+});
 const panel = rollPanel(
   (angle) => {
     precise = angle;
@@ -90,6 +100,19 @@ function solve() {
     side: f("hand").value === "1" ? (1 as const) : (-1 as const),
     fraction: +f("station").value / 100,
   };
+  const anchor = panel.anchor();
+  if (anchor) {
+    const t = heldTurn(
+      anchor,
+      span,
+      +f("behind").value,
+      mode === "vertical" ? "square" : "angled",
+      settings.fraction,
+      settings.header,
+    );
+    tail = t.h.choice.tail;
+    return t;
+  }
   const layout = f("layout").value,
     x = r.section.extent.shower;
   const framing =
@@ -104,6 +127,7 @@ function solve() {
         };
   const result = reverse(r, settings, framing, {
     ...nearTurn,
+    tail,
     span,
     roll: precise ?? +f("roll").value,
   });
@@ -123,6 +147,8 @@ function render(move = false) {
   get("frames").hidden = r.section.source === "job";
   const fixed = panel.draw(t);
   comparison.draw(t, panel.held());
+  linked(panel.anchor(), t);
+  write("tailRead", inch(h.choice.tail, 5));
   const msgs: Record<keyof typeof t.checks, [string, string]> = {
     header: [
       "Header blocks the turn",
@@ -352,6 +378,7 @@ get("save").onclick = () => {
 function reset() {
   panel.clear();
   comparison.reset();
+  tail = nearTurn.tail;
   span = nearTurn.span;
   precise = undefined;
   f("layout").value = "site";
@@ -381,7 +408,15 @@ function reset() {
       (get("reservePanel") as HTMLDetailsElement).open = true;
     }
     focus("bore");
-  } else focus("bay");
+  } else {
+    focus("bay");
+    if (demo === "hold" && r.section.source === "control") {
+      get("hold").click();
+      span = 8;
+      f("behind").value = "5.8125";
+      render();
+    }
+  }
 }
 get("reset").onclick = reset;
 get("restore").onclick = () => {

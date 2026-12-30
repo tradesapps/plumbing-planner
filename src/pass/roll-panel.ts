@@ -45,7 +45,7 @@ export function rollPanel(
     const drift = held
       ? Math.max(held.root.distanceTo(h.root), held.tip.distanceTo(h.tip))
       : 0;
-    const valid = drift <= 1e-9;
+    const valid = drift === 0;
     for (const el of Array.from(
       document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
         "#layout,#roll,#reference,#hand,[data-roll]",
@@ -154,5 +154,5 @@ export function rollPanel(
       .join("");
     return valid;
   };
-  return { clear, draw, held: () => !!pin };
+  return { clear, draw, held: () => !!pin, anchor: () => pin?.h };
 }

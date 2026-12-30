@@ -18,6 +18,7 @@ export function reverse(
   settings: InletSetting,
   low: LowSettings,
   choice: ReverseSettings,
+  lock?: { arm: number; shoulder: V; root: V; tip: V },
 ) {
   const { section: p, main: m } = r;
   const { pitch, deck, required, side, source, fraction } = settings;
@@ -98,8 +99,10 @@ export function reverse(
   // as the return stays on the same side of the main.
   const zRate = up.z / up.y;
   const tap0 = depth - s * (run + span);
-  const arm = (low.z - ref.z - zRate * (height + tap0)) / (w.z + zRate * rate);
-  const outletDepth = tap0 + arm * (rate - s);
+  const arm =
+    lock?.arm ??
+    (low.z - ref.z - zRate * (height + tap0)) / (w.z + zRate * rate);
+  const outletDepth = lock ? -lock.shoulder.y : tap0 + arm * (rate - s);
   const shoulder = ref.clone().setY(-outletDepth);
   const corner = at(shoulder, w, -reach);
   const inlet = at(corner, k, 2.5);
@@ -110,6 +113,8 @@ export function reverse(
   const face = at(root, up, tee.insert);
   const bore = at(tap, up, (height - tap.y) / up.y);
   const tip = at(tap, up, (deck + 12 - tap.y) / up.y);
+  if (lock && (!lock.root.equals(root) || !lock.tip.equals(tip)))
+    throw Error("Cannot change a held vent");
   const near = at(tap, w, run),
     far = at(near, b, span);
   const start = { z: far.z, depth: -far.y, reach: 0 };

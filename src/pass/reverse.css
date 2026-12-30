@@ -257,3 +257,41 @@
   font-weight: 500;
   color: #173849;
 }
+#linkPanel {
+  background: #eef5f6;
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 8px;
+}
+#linkPanel .row {
+  align-items: center;
+}
+#linkPanel label,
+#linkPanel .row span {
+  margin: 0;
+  font-size: 13px;
+}
+#linkPanel b {
+  color: var(--teal);
+}
+#backRead,
+#linkState {
+  margin-top: 9px;
+}
+#linkState {
+  margin-bottom: 7px;
+}
+#linkState[data-fail="true"] {
+  color: #893316;
+}
+#anchorCut,
+#heal {
+  font-size: 12px;
+  padding: 7px;
+  background: white;
+  border: 1px solid #b5c8cd;
+}
+#linkPanel #heal {
+  background: #00644f;
+  color: white;
+}
