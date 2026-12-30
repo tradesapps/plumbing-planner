@@ -36,3 +36,11 @@ The nominal stack stands at X = 36, spanning Y = −6 to 68. The washer trap dat
 A level trap outlet and level tee side make a level direct arm, which fails minimum fall. Giving just one end a pitch makes the axes disagree. Giving both matching pitches is a conditional trial with rigid connections. It does not authorize tilting a socket or establish what is molded into a tee. The model assumes catalog stops are axial distances under each pitch hypothesis. Recheck actual port frames and setbacks before treating cuts as instructions.
 
 Run `npx vitest run tests/stack` for endpoint recovery, mismatched pitches, stacked length and source substitution.
+
+## Upright access on the washer arm
+
+The test assembly inserts a 600 wye and 321 eighth bend (2″ A = 1.50″, [catalog and BIM](reach/bim.md)). A two-inch connector leaves ½″ between lips. The access opening terminates at a free stub, with no adapter, plug or access-space claim. The wye and bend stay in the wall plane. Their combined direction is perpendicular to the washer arm. So even with perfectly aligned sockets a ¼″/ft drain pitch makes the access stub lean by 1.19349° from vertical. Requiring exact plumb rules out this arrangement. Other rolls and combinations remain untested.
+
+Four 1½″ thick studs have 2⅝″ horizontal bores aligned to the control grade at mid-thickness. Evaluate both faces including the enlarged projected section of the inclined pipe. Keep model contact separate from missing 1/16″ of requested radial room. Inside the first full bay, the entire assembly translates along the arm as a single unit. Intersect the permissible X positions from projecting the hubs and riser onto the wall axis with the shortest upstream and downstream exposed lengths. Use a provisional 1½″ sweep radius around fittings. This is an assumed keep-out zone. Its conflict alone cannot establish a physical clash. The screen does not check structural rules, shields or approval to bore.
+
+The arm has two cut pieces after adding the wye. Replaying the run adds the full wye length once. Rebuild the branch from its own cuts and the two 45° turns. A retained piece fixes both pipe stops. Recover the wye position from a moving endpoint where possible and then verify both ends. A retained stack link leaves the wye free to move.
