@@ -170,3 +170,28 @@
   margin: 6px 0;
   padding-left: 17px;
 }
+#profiles {
+  font-size: 13px;
+}
+#profileSize {
+  display: block;
+  width: 100%;
+  margin: 5px 0 10px;
+}
+#profileReport {
+  border-left: 4px solid #b67d25;
+  padding: 10px;
+  background: #fff6e4;
+  margin-bottom: 12px;
+}
+#profileReport p {
+  margin: 6px 0 0;
+}
+#profileReport[data-state="found"] {
+  background: #e1edea;
+  border-color: #147969;
+}
+#profileReport[data-state="excluded"] {
+  background: #f9ebe5;
+  border-color: #b75130;
+}

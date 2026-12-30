@@ -528,3 +528,18 @@ This excludes this fitting set in this synthetic bay at the original pin. The ro
 node_modules/.bin/vite-node scripts/order-block.ts | python3 -B scripts/order_block_check.py
 python3 -B scripts/order_block_viewer_check.py http://localhost:3000/branch.html
 ```
+
+### Does the result depend on a bulky elbow?
+
+Open `/branch.html?case=profiles`. This sensitivity check removes the artificial 0.26″/ft ceiling. The two stud faces alone limit the center's vertical travel to 0.225″ over at least 1.5″ horizontally. Thus no axis steeper than 1.8″/ft can pass. In this original orientation even 0.31″/ft misses the center plane for the otherwise favorable bearing. The interval calculation covers both bearings from 0.25 to 1.8″/ft. The Python calculation separates the monotone bearings at 0.31 and checks the finite upright directly.
+
+To test smaller corner balls, use the distance from the first bend center to the third. For two consecutive spacings d and e turning by θ, its square is d² + e² + 2de cos θ. For each permitted middle bend, take the shortest seated spacings. Bound the change in depth using the **known** first center, then subtract the squared depth and height bounds before taking the square root. This lower bound on X survives changes in depth that defeat the separate leg bounds.
+
+| Trial radius | Through stud and past B | Two or more turns on stack side | Overall at original pin |
+|---|---|---|---|
+| 1¼″ | excluded | excluded | excluded |
+| 1 3/16″ | excluded | excluded | excluded |
+| 1 5/32″ | unresolved | excluded | unresolved |
+| 1⅛″ | unresolved | unresolved | unresolved |
+
+The lone intervening turn fails the angle test in all four rows. The rotated installation survives all four. Only the calculation varies. The scene still depicts the original envelopes. A smaller ball weakens what we can exclude. It does not establish a working offset. Use the same commands as above to reproduce all four rows.

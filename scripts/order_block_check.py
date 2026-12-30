@@ -55,3 +55,56 @@ for i,q in enumerate(data["cases"]):
     print(i,len(pairs),"seat pairs, angle headroom",22.5-(alpha+atan(.15))*180/pi,"X shortage",need-span)
 p=data["witness"]
 assert inspect(p,p["crossingB"]["vent"])<1e-8
+
+# The bore faces alone impose a pitch cap. For the original installation
+# the positive yaw increases monotonically. From .31 on it misses the hole.
+q=data["profiles"][0]
+X,Y,Z=pt(q["corner"])
+x,y,z=pt(data["upright"]["a"])
+high=pt(data["upright"]["b"])[1]
+a,b,c=pt(q["axis"])
+plane,cy,cz=pt(q["last"])
+yaw=atan2(c,a)
+def phi(p):
+    t=atan(p/12)
+    return acos((1-sin(t))/cos(t))
+lo,hi=yaw+phi(.25),yaw+phi(.31)
+def depth(t):
+    return Z+(plane-X)*sin(t)/cos(t)
+def separation(t):
+    return (Z-z)*cos(t)+(x-X)*sin(t)
+assert -pi/2<yaw-phi(1.8)<yaw-phi(.25)<0<lo<hi<yaw+phi(1.8)<pi/2
+assert depth(yaw-phi(.25))>cz+.1125 and depth(hi)<cz-.1125
+assert 0<separation(hi)<separation(lo)<2.1375
+assert 24.6<x-separation(lo)*sin(hi)<x<26.5
+assert y<Y-(X-24.6)*.31/12/cos(hi)<Y<high
+# Direct angles and Euclidean chords for each compatible triple.
+triples=[(k,l) for k,l in pairs if legal(parts["323"][1],parts[k][0])]
+def chord(k,l):
+    d,e=step("323",k),step(k,l)
+    ang=pi/8 if k.startswith(("324","326")) else pi/4
+    return hypot(d+e*cos(ang),e*sin(ang))
+for i,r in enumerate(data["profiles"]):
+    radius=r["radius"]
+    assert abs(r["maxGrade"]-12*.225/1.5)<1e-9
+    if i>=4:
+        assert r["status"]=="found"
+        continue
+    cap=sqrt(radius**2-1.0625**2)
+    front=26.5-cap
+    rise=Y-cy+.1125
+    span=X-28-cap
+    # Dot comparison, using a separately derived extremal azimuth.
+    smax=(rise-(28+cap-plane)/48)/first_min
+    edge=acos((1-smax)/sqrt(1-smax*smax))+yaw
+    assert Z-first_min*sqrt(1-smax*smax)*sin(yaw)>3.5-radius
+    assert acos(cos(max(abs(yaw),abs(edge)))*cos(asin(smax)))+atan(.15)<pi/8
+    need=sqrt(min(chord(*t) for t in triples)**2-rise**2-(Z-radius)**2)
+    assert abs(need-r["chordX"])<1e-8
+    assert (need>span)==r["manyBlocked"]
+    if radius>=1.1875:
+        assert hypot(max(abs(x-24.6),abs(front-x)),Z-z+(front-X)*sin(lo)/cos(lo))<radius+1.1875
+        assert need>span and r["status"]=="excluded"
+    else:
+        assert r["status"]=="unfinished" and r["tail"]=="unfinished"
+print(len(triples),"seated chords, full pitch coverage at two radii, two unresolved and four rotated controls")

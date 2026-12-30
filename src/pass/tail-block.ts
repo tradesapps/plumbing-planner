@@ -16,10 +16,17 @@ import type { BranchStudy } from "./fixed-b";
 
 // A necessary passage at the fixed 323. Only for a straight through
 // the last stud and trial parts containing a swept 0.95 inch radius.
-// The first new corner must carry a 1.25 inch ball. A cap can enter the hole.
+// The first new corner carries a trial ball (default radius 1.25). A cap can enter the hole.
 // This check does not presume how many more bends follow that corner.
-export function tailBlock(s: BranchStudy, rotated: boolean, limit = 2048) {
+export function tailBlock(
+  s: BranchStudy,
+  rotated: boolean,
+  limit = 2048,
+  radius = 1.25,
+  allGrades = false,
+) {
   if (!Number.isSafeInteger(limit) || limit < 0) throw Error("Check work cap");
+  if (!(radius > 1.0625 && radius <= 1.25)) throw Error("Check corner ball");
   const r = s.at(0, true, rotated ? 0.257 : 0.25);
   const { axis, stop } = pinFor(r);
   const corner = stop.clone().addScaledVector(axis, -1.88);
@@ -47,7 +54,7 @@ export function tailBlock(s: BranchStudy, rotated: boolean, limit = 2048) {
   // Even if a spherical cap enters the bore, its section on the
   // stud face cannot exceed the bore radius. Ignore decentering here,
   // which deliberately allows extra room to turn.
-  const reach = sub(R(26.5), sqrt(sub(square(R(1.25)), square(R(1.0625)))));
+  const reach = sub(R(26.5), sqrt(sub(square(R(radius)), square(R(1.0625)))));
   const center = bound(prior.lo, reach.hi);
   function test(grade: I, sign: number) {
     const sine = div(grade, sqrt(add(R(144), square(grade))));
@@ -75,12 +82,15 @@ export function tailBlock(s: BranchStudy, rotated: boolean, limit = 2048) {
     const body =
       inside(height(center)) &&
       add(square(sub(center, x)), square(sub(depth(center), z))).hi <
-        square(R(2.4375)).lo;
+        square(add(R(radius), R(1.1875))).lo;
     return body && straight ? "both" : null;
   }
+  // Each bore face confines the center to a 0.1125 radius disk.
+  // Rise over 1.5 of horizontal run is at most 0.225.
+  const maximum = allGrades ? div(mul(R(12), R(0.225)), R(1.5)) : R(0.26);
   const queue = [-1, 1].map((sign) => ({
     sign,
-    g: bound(R(0.25).lo, R(0.26).hi),
+    g: bound(R(0.25).lo, maximum.hi),
   }));
   let open = 0,
     hole = 0,
@@ -105,6 +115,7 @@ export function tailBlock(s: BranchStudy, rotated: boolean, limit = 2048) {
     hole,
     both,
     open,
+    maxGrade: Number(maximum.hi) / Number(unit),
     maxX: Number(reach.hi) / Number(unit),
     corner,
     last,

@@ -47,10 +47,15 @@ const next = (a: End) =>
 const low = (q: I) => Number(q.lo) / Number(unit);
 const high = (q: I) => Number(q.hi) / Number(unit);
 const padded = (n: number) => add(R(n), bound(-R(1e-10).hi, R(1e-10).hi));
-export function orderBlock(s: BranchStudy, rotated: boolean) {
+export function orderBlock(
+  s: BranchStudy,
+  rotated: boolean,
+  radius = 1.25,
+  allGrades = false,
+) {
   const replay = s.at(0, true, rotated ? 0.257 : 0.25);
   const w = pinFor(replay),
-    tail = tailBlock(s, rotated, 4);
+    tail = tailBlock(s, rotated, allGrades ? 96 : 4, radius, allGrades);
   const c = sqrt(R(0.5)),
     cos22 = sqrt(div(add(one, c), two)),
     sin22 = sqrt(div(sub(one, c), two));
@@ -86,8 +91,8 @@ export function orderBlock(s: BranchStudy, rotated: boolean) {
 
   // From the first seated street 45, reach a second virtual corner
   // before the last bore. Permit the largest possible intrusion by a
-  // 1.25 ball in a 2.125 hole. No monotone X assumption.
-  const cap = sqrt(sub(square(R(1.25)), square(R(1.0625))));
+  // trial ball in a 2.125 hole. No monotone X assumption.
+  const cap = sqrt(sub(square(R(radius)), square(R(1.0625))));
   const right = add(R(28), cap);
   const space = sub(padded(tail.corner.x), right);
   const rise = sub(padded(tail.corner.y), bottom);
@@ -111,7 +116,7 @@ export function orderBlock(s: BranchStudy, rotated: boolean) {
   const b = mul(sqrt(two), sqrt(mul(two, mul(vertical, sub(one, vertical)))));
   const back = mul(sqrt(two), mul(az, sub(one, vertical)));
   const forbiddenDepth = sub(padded(tail.corner.z), mul(step, back));
-  const wrongHand = forbiddenDepth.lo > R(2.25).hi;
+  const wrongHand = forbiddenDepth.lo > sub(R(3.5), R(radius)).hi;
   const positive = add(back, mul(b, ax));
   const negative = mul(sqrt(two), az);
   const zLimit =
@@ -124,11 +129,31 @@ export function orderBlock(s: BranchStudy, rotated: boolean) {
   const dot = div(sub(xMin, mul(lateral, tilt)), sqrt(add(one, square(tilt))));
   const twoBlocked = dot.lo > cos22.hi;
   // A further leg cannot reverse X at this bearing (at most 45°).
-  // Its corners differ in depth by at most 3.5 - 2*1.25 = 1.
+  // Its corners differ in depth by at most the width less two ball radii.
   const forward = xMin.lo > c.hi;
-  const secondX = sqrt(sub(square(spacing), add(one, square(rise))));
+  const widthInDepth = sub(R(3.5), mul(two, R(radius)));
+  const secondX = sqrt(
+    sub(square(spacing), add(square(widthInDepth), square(rise))),
+  );
   const required = add(mul(step, xMin), secondX);
-  const manyBlocked = forward && required.lo > space.hi;
+  // A second, independent bound uses the chord between the seated
+  // street and the third corner. A short pair can only turn 22.5°.
+  const chord2 = smallest(
+    parts.map((middle) => {
+      const d = seat(parts[1].lead, middle.end)!;
+      const e = next(middle.lead);
+      return add(
+        add(square(d), square(e)),
+        mul(mul(two, mul(d, e)), middle.angle === 45 ? c : cos22),
+      );
+    }),
+  );
+  const zSpan = sub(padded(tail.corner.z), R(radius));
+  if (zSpan.lo <= 0n || padded(tail.corner.z).lo < R(1.75).hi)
+    throw Error("Check chord depth");
+  const chordX = sqrt(sub(chord2, add(square(zSpan), square(rise))));
+  const manyBlocked =
+    forward && (required.lo > space.hi || chordX.lo > space.hi);
   const all =
     noStraight &&
     smallNeedsAnother &&
@@ -141,7 +166,14 @@ export function orderBlock(s: BranchStudy, rotated: boolean) {
   const pass = replay.status === "conditional";
   if (all && pass) throw Error("Exclusion contradicts witness");
   return {
-    status: pass ? ("found" as const) : all ? ("excluded" as const) : ("unfinished" as const),
+    status: pass
+      ? ("found" as const)
+      : all
+        ? ("excluded" as const)
+        : ("unfinished" as const),
+    radius,
+    maxGrade: tail.maxGrade,
+    checked: tail.checked,
     choices,
     available: high(available),
     spacing: low(spacing),
@@ -155,6 +187,7 @@ export function orderBlock(s: BranchStudy, rotated: boolean) {
     manyBlocked,
     space: high(space),
     required: low(required),
+    chordX: low(chordX),
     tail: tail.status,
     axis: w.axis,
     stop: w.stop,

@@ -1,4 +1,4 @@
-import { orderPanel } from "./order-panel";
+import { profilePanel, orderPanel } from "./order-panel";
 import { lastTurn } from "./tail-panel";
 import { liftStudy } from "./lift";
 import { pinComparison, pinnedPacket } from "./wye-pin";
@@ -25,8 +25,11 @@ function switchPin(held: boolean) {
   const fixed = pin();
   e("changeHeight").hidden = e("changeRise").hidden = !!fixed;
   e("wyeInfo").hidden = !fixed;
-  e("orders").hidden = !fixed || !held;
-  if (fixed && held) orderPanel(study, fixed === "b");
+  e("profiles").hidden = e("orders").hidden = !fixed || !held;
+  if (fixed && held) {
+    orderPanel(study, fixed === "b");
+    profilePanel(study, fixed === "b");
+  }
   e("turnTest").hidden = !fixed || !held;
   if (fixed && held) lastTurn(study, fixed === "b");
   e("lift").hidden = fixed !== "a" || !held;
@@ -236,8 +239,9 @@ e("minus").onclick = () => view.zoom(0.8);
 bands();
 choose(selected);
 if (params.get("case") === "rise") e("solve").click();
-if (["pin", "turn", "orders"].includes(params.get("case") ?? "")) {
+if (["pin", "turn", "orders", "profiles"].includes(params.get("case") ?? "")) {
   if (params.get("case") === "turn") e("turnTest").setAttribute("open", "");
+  if (params.get("case") === "profiles") e("profiles").setAttribute("open", "");
   if (params.get("case") === "orders") e("orders").setAttribute("open", "");
   wye.value = "a";
   switchPin(selected.held);

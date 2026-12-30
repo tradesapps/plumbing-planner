@@ -39,3 +39,23 @@ it("keeps the known positive at the same center with a different socket directio
     7,
   );
 });
+it("covers any pitch through the bore with a thinner corner using seated chords", () => {
+  const p = orderBlock(s, false, 1.1875, true);
+  expect(p.maxGrade).toBeCloseTo(1.8, 10);
+  expect(p.checked).toBeGreaterThan(2);
+  expect(p.required).toBeLessThan(p.space);
+  expect(p.chordX - p.space).toBeGreaterThan(0.143);
+  expect(p.status).toBe("excluded");
+  expect(orderBlock(s, true, 1.1875, true).status).toBe("found");
+});
+it("distinguishes a missing crossing proof and a missing order proof", () => {
+  const small = orderBlock(s, false, 1.15625, true),
+    tiny = orderBlock(s, false, 1.125, true);
+  expect(small.tail).toBe("unfinished");
+  expect(small.manyBlocked).toBe(true);
+  expect(tiny.manyBlocked).toBe(false);
+  expect(small.status).toBe("unfinished");
+  expect(tiny.status).toBe("unfinished");
+  for (const radius of [1.0625, 1.26, NaN])
+    expect(() => orderBlock(s, false, radius, true)).toThrow();
+});

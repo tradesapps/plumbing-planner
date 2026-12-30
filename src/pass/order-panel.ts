@@ -1,5 +1,7 @@
 import { orderBlock } from "./order-block";
 import type { BranchStudy } from "./fixed-b";
+const down = (v: number) => inch(Math.floor(v * 100000) / 100000);
+const up = (v: number) => inch(Math.ceil(v * 100000) / 100000);
 const inch = (v: number) => +v.toFixed(5) + "″";
 export function orderPanel(s: BranchStudy, rotated: boolean) {
   const result = orderBlock(s, rotated);
@@ -33,6 +35,35 @@ export function orderPanel(s: BranchStudy, rotated: boolean) {
   const angle = (Math.acos(result.dot) * 180) / Math.PI;
   e("moreTurns").innerHTML = `<strong>After the 323</strong><ul>
  <li>Straight to the stud · ${result.tail === "excluded" ? "blocked at the bore or B" : result.status === "found" ? "verified at 0.257″ per foot" : "open"}.</li>
- <li>One more bend · at most ${angle.toFixed(3)}° available, below the smallest 22.5° bend.</li>
- <li>Two or more · the first two legs need ${inch(result.required)} along the wall. Only ${inch(result.space)} remains.</li></ul>`;
+ <li>One more bend · at most ${Math.ceil(angle * 1000) / 1000}° available, below the smallest 22.5° bend.</li>
+ <li>Two or more · the first two legs need ${down(result.required)} along the wall. Only ${up(result.space)} remains.</li></ul>`;
+}
+
+export function profilePanel(study: BranchStudy, rotated: boolean) {
+  const select = document.getElementById("profileSize") as HTMLSelectElement;
+  const output = document.getElementById("profileReport")!;
+  function update() {
+    const q = orderBlock(study, rotated, +select.value, true);
+    const blocked = q.status === "excluded";
+    const positive = q.status === "found";
+    output.dataset.state = q.status;
+    const title = positive
+      ? "A route survives at the rotated pin"
+      : blocked
+        ? "Excluded for these parts at every permitted pitch"
+        : "The calculation leaves a gap";
+    const straight = positive
+      ? "The full route still clears B at 0.257″/ft."
+      : q.tail === "excluded"
+        ? "The bore or B blocks both headings."
+        : "A turn beside B remains unresolved. No route verified.";
+    const chord = q.chordX - q.space;
+    const longer =
+      chord > 0
+        ? `Two or more turns need at least ${down(q.chordX)} along the wall, exceeding the available ${up(q.space)}.`
+        : `A longer chain also remains open. A lower bound of ${down(q.chordX)} fits within ${up(q.space)}.`;
+    output.innerHTML = `<strong>${title}</strong><p>${straight}</p><p>Between the 323 and the stud, a single extra bend needs more angle than available. ${longer}</p>`;
+  }
+  select.onchange = update;
+  update();
 }
