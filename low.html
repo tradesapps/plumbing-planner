@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Wall return</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Wall return</span><small>1½″ + 2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="route">3D</button
+          ><button data-lens="wall">Bay</button
+          ><button data-lens="rise">Takeoff</button
+          ><button data-lens="bore">Hub</button
+          ><button data-lens="plan">Trap</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Can both ends clear?</h1>
+        <p>
+          Follow the blue vent back to the wall. A steeper drain diagonal lifts
+          the trap but pushes the wall elbow closer to the deck.
+        </p>
+        <div id="cap">
+          <button data-source="print">Catalog</button
+          ><button data-source="table">Revit</button
+          ><button id="reserve" aria-pressed="false">Add 1/32″</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div class="twins">
+          <button id="atTrap">Trap bottom<strong></strong></button>
+          <button id="atWall">Hub lip<strong></strong></button>
+        </div>
+        <div class="row">
+          <label for="pitch">Drain diagonal</label><b id="pitchValue"></b>
+        </div>
+        <div id="ruler" aria-hidden="true"></div>
+        <input id="pitch" type="range" min=".25" max="1" step="any" />
+        <div class="extent">
+          <span id="first"></span><span id="last"></span>
+        </div>
+        <div id="nudge">
+          <button id="less">−0.005</button
+          ><button id="best">Balance gaps</button
+          ><button id="more">+0.005</button>
+        </div>
+        <p id="span"></p>
+        <div class="row">
+          <label for="cut">Vent link cut</label><b id="cutValue"></b>
+        </div>
+        <input
+          id="cut"
+          type="range"
+          min="1.375"
+          max="7"
+          step=".125"
+          value="1.5"
+        />
+        <div id="compare"></div>
+        <p id="limits" class="warning"></p>
+        <section class="notes">
+          <details open>
+            <summary>Which dimensions matter?</summary>
+            <p id="impact"></p>
+            <div class="ledger" id="metrics"></div>
+            <p>
+              Only the drain’s 326, 706X and downstream 601 change with the
+              source. The reducing vent wye and both vent elbows always use the
+              printed ABS dimensions. The low point of the trap and the hub
+              radii are assumptions.
+            </p>
+          </details>
+          <details>
+            <summary>Fittings and site conditions</summary>
+            <p>
+              Take off 24″ past the outlet stop through a 2 × 2 × 1½ wye, turn
+              back with a 45° and turn up with a 90°. A new 2⅛″ opening goes
+              through the deck and 1½″ plate. The riser stops open 12″ above the
+              floor. Verify the actual riser location, connection above the
+              drain centerline, vent routing, supports, clearances and
+              permission to drill.
+            </p>
+            <div class="ledger" id="cuts"></div>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Local only. Use the plumb trial’s ABS shower, ¼″/ft feed heading
+              away from a 2×4 or 2×6 wall, parallel 3″ main and 2–8 separating
+              joists with aligned bores. Both openings are hypothetical.
+            </p>
+            <input type="file" id="file" accept=".json,application/json" />
+            <p role="alert" id="message"></p>
+            <button id="restore">Restore example</button>
+          </details>
+          <button id="save">Download trial for replay ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/low-page.ts"></script>
+  </body>
+</html>

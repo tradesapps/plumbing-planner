@@ -15,6 +15,7 @@ export default defineConfig({
         "join.html",
         "ends.html",
         "vent.html",
+        "low.html",
         "stack.html",
         "landing.html",
         "return.html",

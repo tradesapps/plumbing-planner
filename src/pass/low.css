@@ -1,0 +1,84 @@
+.twins,
+#nudge,
+#compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.twins button {
+  background: #ecf6f3;
+  color: #0b574c;
+  text-align: left;
+  font-size: 12px;
+  padding: 10px 12px;
+  line-height: 1.4;
+}
+.twins strong {
+  display: block;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.twins button[data-low="true"] {
+  background: #fce8df;
+  color: #912718;
+}
+#nudge {
+  grid-template-columns: 1fr 1.5fr 1fr;
+}
+#nudge button {
+  font-size: 13px;
+  padding: 8px 4px;
+}
+#best {
+  background: #106657;
+  color: white;
+}
+#ruler {
+  height: 10px;
+  border-radius: 5px;
+  background: #e6ebee;
+  margin: 12px 8px 0;
+  position: relative;
+}
+#ruler i {
+  position: absolute;
+  top: 0;
+  height: 10px;
+  background: #27ae91;
+  border-radius: 4px;
+}
+#ruler b {
+  position: absolute;
+  top: -4px;
+  height: 18px;
+  width: 2px;
+  background: #233d47;
+}
+#ruler span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-left: 1px solid #9ea9af;
+}
+#compare {
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  background: #f0f5f7;
+  color: #294753;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 12px;
+}
+#pitch {
+  margin: 3px 0;
+}
+#cutValue {
+  color: var(--teal);
+}
+#impact {
+  font-size: 13px;
+}
+#camera button {
+  padding-inline: 9px;
+}

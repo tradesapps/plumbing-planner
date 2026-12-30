@@ -33,3 +33,45 @@ python3 -B scripts/vent_replay.py Reach-local-rise.json
 ```
 
 The browser script also accepts a local section path as the second argument. The Python replay rebuilds the drain and split cuts, verifies the branch and terminal, checks held coordinates and samples 1,024 cylinder generators on both deck faces as a separate regression check. Sampling alone does not certify clearance.
+
+## A smaller wall turn changes the result
+
+Open `/low.html`. The tap is 24″ past the trap stop. Follow the blue return in **Bay**. Select **Hub lip** and increase the drain diagonal by 0.005″/ft. Now balance the gaps, choose **Trap bottom** and decrease the diagonal by the same amount. Compare **Revit**, **Catalog** and **Add 1/32″**. The ticks are 0.01″/ft apart. Green shows the continuous overlap of the two vertical screens. Other checks remain separate. A zero or negative number is a reading against the assumed envelope, not an assertion about measured ABS.
+
+The strict wall exclusion above stands. This trial changes the vent arrangement and invokes a below-rim exception. **Do not count it as an ordinary vent.** The project screen refers to structural necessity, drainage fittings and grade. Even the existence of a valid structural exception is unsettled. Verify location of the vent opening relative to the drain centerline, allowable connections, adopted rules and vent sizing separately. The open end still needs continuation. No new joist bore is used. A new deck and plate opening is required. The two street bends, absence of a blocking header and the [other drain hypotheses](ends.md) still apply.
+
+### Trial parts and cuts
+
+Use Charlotte [ABS DC-DWV](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf), April 2026, with the same stop interpretation as the [shower trial](shower.md).
+
+| Page | Nominal part | Assumed stop offsets in inches |
+| --- | --- | --- |
+| 52 | 601 reducing wye, 2 × 2 × 1½ | A = 4.25, B = 11/32, C = 3.375. From the intersection go A−B upstream, B downstream and C up the side leg. |
+| 32 | 321, 1½ | 1.125 each way |
+| 26 | 300, 1½ | 1.75 each way |
+| 10 | 1½ socket | 0.687 from stop to lip |
+
+The link cut is 1½″ by default. That leaves only 0.126″ between the two lips at full insertion. Both source choices retain these four printed rows. The switch changes the drain's 326, 706X and **3 × 3 × 2** wye together, using their respective printed or Revit lookup rows. The angled fitting bodies in the view illustrate the connections. The test uses simple declared radii and the physical pipe OD, not collision detection on manufacturing solids. A 1½″ plate, 2⅛″ proposed hole and 1.9″ OD are explicit. The upright rises perpendicular to the reverse feed, tilting slightly toward the room. Intersect its axis at mid-thickness of plate and deck, at half wall depth. At both faces check the cylinder and the separate extra diameter target. Check the stud grid, lateral separation from the inlet, outer bay joist, room within the wall up to the terminal and the tilted high edge of a 1¼″ radius lip. Check the proposed 4–60″ arm band as before. These screens do not test nailing protection, boring permission or an assembly sequence.
+
+### Why a tiny window appears
+
+Set c and s to cosine and sine of arctan(1/48). Uphill on the return is (0,s,−c). A 45° leg with the same rise has Y = s and Z = −(√½ − s²)/c. The remaining unit component points away from the separating joists. This satisfies both rigid 45° connections. Up the final 90° is (0,c,s). The pitch adjustment acts on the diagonal **at the far end of the drain**, leaving these vent directions unchanged.
+
+Let D be depth at the trap outlet stop and Z its longitudinal location. With the pair of 326s, changing the inlet cut moves the trap vertically. Z stays fixed. Let L = 3.375 + link cut + 1.125, z be the proposed wall bore location and H the combined plate and deck thickness. Project the bore midpoint onto the return axis. The resulting elbow depth is
+
+    c²D − (Z−z)sc − (H/2)s² − Ls(1−√½).
+
+Moving the tap along the original feed cancels. Subtract (1.75 + 0.687)c + 1.25s for the high edge of the elbow hub. The conservative trap margin is joist depth less requested clearance, D, Bc and the 1¼″ trial radius. The **hub gap plus c² times the trap gap** is invariant to the drain roll, tap position and downstream wye station. The two heights can both pass only if that sum covers the requested reserves. The actual search bisects each monotone limit over diagonal grades ¼–1″/ft and balances the two gaps. It checks the other constraints at the chosen solution. No sampling count establishes a negative result.
+
+The example gives 0.4247461–0.4295572″/ft with the catalog and default link. A grid at hundredths misses the entire interval. Balanced, each gap is 0.012232″. Requiring 1/32″ at both ends removes that interval. With Revit dimensions the best smaller margin is −0.054991″. Moving the assumed bottom from the outlet projection to the inlet projection can recover A sin(α), about 0.142″ for the Revit trap. That is larger than the combined shortfall. Confirm the actual shape before ruling out the part. Neither source establishes physical fit.
+
+### Replay
+
+```sh
+node_modules/.bin/vitest run tests/pass/low.test.ts
+node_modules/.bin/vite-node scripts/low.ts | python3 -B scripts/low_replay.py
+python3 -B scripts/low_viewer_check.py http://localhost:3000/low.html
+python3 -B scripts/low_replay.py Reach-low-return.json
+```
+
+The CLI and browser checks accept a final optional local job path. The Python check starts independently at the shower and main, rebuilds the 601 takeoff from both ends, bisects the angle on a cone for the vent link, walks the cuts to the stub and measures the hub and trap limits. Controls span two inlet hands, four vent cuts, three tap locations, three downstream wye positions and five pitches inside each nonempty height band. This is a constructive check on emitted trials.

@@ -1,3 +1,5 @@
+import { drawLow, aimLow } from "./low-scene";
+import type { Low } from "./low";
 import { drawVent, aimVent, type VentView } from "./vent-scene";
 import type { Plumb } from "./plumb";
 import * as T from "three";
@@ -30,6 +32,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
     move: boolean,
     inlet?: Plumb,
     vent?: VentView,
+    low?: Low,
   ) => {
     const { site: r, trial: a, state } = study;
     const { section: p, main: m } = r;
@@ -146,7 +149,11 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
       hub(downstream.a, v, "joint", true);
       hub(diagonal.b, b.clone().negate(), "joint");
       if (vent) drawVent(stage, route, focus, vent, lens);
-      if (vent?.mode === "local") {
+      if (low) {
+        drawLow(stage, route, focus, low, lens, wood);
+        tube(feed.a, low.before, 1.1875, 0x289b92, "rise");
+        tube(low.after, feed.b, 1.1875, 0x289b92, "end");
+      } else if (vent?.mode === "local") {
         tube(feed.a, vent.trial.before, 1.1875, 0x289b92, "rise");
         tube(vent.trial.after, feed.b, 1.1875, 0x289b92, "end");
       } else
@@ -298,7 +305,9 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
     if (move) {
       const side = -hand,
         view = new V(side, 1.38, sign * 0.37);
-      if (vent && ["rise", "bore", "wall"].includes(lens))
+      if (low && ["rise", "bore", "wall"].includes(lens))
+        aimLow(stage, low, lens);
+      else if (vent && ["rise", "bore", "wall"].includes(lens))
         aimVent(stage, vent, lens, side);
       else if (lens === "trap" && clear)
         stage.move(
