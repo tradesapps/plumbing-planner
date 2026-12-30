@@ -45,6 +45,18 @@ with sync_playwright() as pw:
         assert first["pins"]["fixedFeed"] and first["pins"]==second["pins"]
         assert first["wallB"]==second["wallB"]
         assert first["crossingB"]["vent"]==second["crossingB"]["vent"]
+        page.select_option("#bridge","flat")
+        assert "0.0074" in page.inner_text("#bridgeMap") and not page.is_visible("#save")
+        page.select_option("#bridge","rolled")
+        assert "0.0108" in page.inner_text("#bridgeMap")
+        shot("rolled")
+        third=export()
+        assert third["wallB"]==second["wallB"]
+        assert third["crossingB"]["upper"]==second["crossingB"]["upper"]
+        page.select_option("#bridge","shallow")
+        assert "0.0095" in page.inner_text("#bridgeMap") and not page.is_visible("#save")
+        page.select_option("#bridge","roomy")
+        assert "0.0881" in page.inner_text("#bridgeMap") and page.is_visible("#save")
         page.click('[data-view="drop"]')
         page.click('[data-view="bridge"]')
         page.select_option("#bridge","straight")

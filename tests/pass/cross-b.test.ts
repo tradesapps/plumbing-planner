@@ -51,3 +51,21 @@ it("compares two offsets while all prior cuts, upper stops and the vent remain p
     expect(t.start.z).toBe(t.end.z);
   }
 });
+it("a small change of bearing rescues a route at fixed wall depth", () => {
+  const flat = bridge(q, d, "flat"),
+    rolled = bridge(q, d, "rolled");
+  expect(flat.extra).toBe(rolled.extra);
+  expect(flat.pass).toBe(false);
+  expect(flat.limit!.minimum).toBeCloseTo(1.601113, 6);
+  expect(rolled.limit!.minimum).toBeCloseTo(1.571982, 6);
+  expect(rolled.pass).toBe(true);
+  expect(rolled.side).toBeCloseTo(1.411103, 6);
+  expect(rolled.start).toEqual(flat.start);
+  expect(rolled.end).toEqual(flat.end);
+  expect(rolled.wall).toBeCloseTo(0.01077236, 8);
+  expect(rolled.edge).toBeCloseTo(rolled.wall, 10);
+  expect(rolled.clearance).toBeCloseTo(rolled.wall, 10);
+  expect(bridge(q, d, "shallow").limit!.room).toBeLessThan(-0.009);
+  expect(bridge(q, d, "roomy").clearance).toBeGreaterThan(1 / 16);
+  expect(() => bridgePacket(q, undefined, true, "flat")).toThrow();
+});

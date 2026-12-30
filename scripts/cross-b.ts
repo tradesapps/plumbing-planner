@@ -11,7 +11,7 @@ for (const a of [111, 120, 141])
       initialA: initial.A.pipes.diagonal,
       initialB: initial.B.pipes.diagonal,
     };
-    for (const key of ["tight", "chase"]) {
+    for (const key of ["tight", "chase", "rolled", "roomy"]) {
       if (result)
         for (const held of [false, true])
           output.push({

@@ -9,9 +9,10 @@ export const crossingTitle = (x: CrossingB) =>
         : "Fitting envelope outside wall";
 const fmt = (n: number) => +Math.abs(n).toFixed(4) + "″";
 export function crossingPanel(t: CrossingB) {
-  const y = t.ventPoint.y,
+  const center = t.bay.at(t.start.x + t.side);
+  const y = center.y,
     pos = (z: number) => 99 + z * 30;
-  const vent = pos(t.ventPoint.z),
+  const vent = pos(center.z),
     b = pos(t.start.z + t.offset);
   return `<figure class="pathPlan">
  <figcaption>At the crossing <b>${fmt(y)} high</b></figcaption>
@@ -31,5 +32,12 @@ export function crossingPanel(t: CrossingB) {
  Pipe diameters along depth. Exact gap uses both axes.</figure>
  <strong>${crossingTitle(t)}</strong>
  <p>${fmt(t.clearance)} ${t.clearance < 0 ? "pipe overlap" : "between pipes"} · ${fmt(t.wall)} ${t.wall < 0 ? "outside wall" : "wall margin"}.</p>
- <p>${t.pass ? "Four 22½° bends return B to its original line. Check space behind this bay and the actual fittings." : t.extra === 0 ? "Try adding 2″ behind this bay. No hole moves." : "Compare a 2″ offset with 2″ of extra depth."}</p>`;
+ ${t.limit ? rollNotes(t) : `<p>${t.pass ? "Four 22½° bends return B to its original line. Check space behind this bay and the actual fittings." : t.extra === 0 ? "Try adding 2″ behind this bay. No hole moves." : "Compare a 2″ offset with 2″ of extra depth."}</p>`}`;
+}
+
+function rollNotes(t: CrossingB) {
+  const a = t.limit!;
+  const degrees = (Math.atan2(t.side, -t.offset) * 180) / Math.PI;
+  return `<p>${degrees.toFixed(2)}° from straight back · ${fmt(t.side)} right · ${fmt(t.offset)} back.</p>
+ <p>${t.pass ? `${fmt(t.edge)} to stud. ${t.edge < 1 / 16 ? "Less than 1/16″ extra. Check actual parts." : "Over 1/16″ at this crossing."}` : `Needs at least ${fmt(-a.room)} more depth ${a.turned ? "with these corner envelopes." : "at fixed X. Try rolling at this same depth."}`}</p>`;
 }

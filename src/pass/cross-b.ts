@@ -38,9 +38,59 @@ export function crossingBay(q: Tandem) {
   return { a, b, u, at, low, high, left, right, face, back, front };
 }
 
-export function crossB(q: Tandem, d: DropB, offset: number, extra: number) {
+// Every virtual corner has a full radius 1.5 ball. Straight segments
+// join points in the same inset rectangle, as do both fixed stops.
+// At the crossing the nearest vent station in plan must be in its span.
+export function chaseLimit(
+  q: Tandem,
+  d: DropB,
+  extra: number,
+  turned: boolean,
+) {
+  const b = crossingBay(q);
+  const k = b.u.z / b.u.x,
+    scale = Math.hypot(1, k);
+  const ventZ = (x: number) => b.at(x).z;
+  const stud = b.right - body;
+  if (!(
+    extra >= 1.5 &&
+    extra <= 2 &&
+    d.inlet.x >= b.left + body &&
+    d.inlet.x <= stud &&
+    d.inlet.z >= body &&
+    d.inlet.z <= b.face - body
+  ))
+    throw Error("Outside rear crossing trial");
+  const x = turned ? stud : d.inlet.x;
+  const minimum = body + (pipe + vent) * scale - ventZ(x);
+  const front = (b.face - body - ventZ(b.left + body)) / scale;
   if (
-    ![0, -1.75, -1.875, -2, -2.125].includes(offset) ||
+    front >= pipe + vent ||
+    b.a.x > b.left - 1 ||
+    b.b.x < b.right + 1 ||
+    k > 0.03
+  )
+    throw Error("Check front and vent coverage");
+  const room = extra - minimum;
+  // Increase the distance from wall, stud and vent equally. If the
+  // rectangle misses, keep its boundaries intact and show the shortfall.
+  const reserve = Math.max(0, room / (1 + scale + (turned ? k : 0)));
+  const side = turned ? x - reserve - d.inlet.x : 0;
+  const offset = body - extra + reserve - d.inlet.z;
+  return { minimum, room, reserve, side, offset, turned };
+}
+export function crossB(
+  q: Tandem,
+  d: DropB,
+  offset: number,
+  extra: number,
+  solve?: "straight" | "rolled",
+) {
+  const limit = solve ? chaseLimit(q, d, extra, solve === "rolled") : undefined;
+  const side = limit?.side ?? 0;
+  if (limit) offset = limit.offset;
+  if (
+    (!limit && ![0, -1.75, -1.875, -2, -2.125].includes(offset)) ||
     d.source !== "print" ||
     !d.pass ||
     !Number.isFinite(offset + extra) ||
@@ -57,8 +107,9 @@ export function crossB(q: Tandem, d: DropB, offset: number, extra: number) {
     throw Error("Check crossing heights");
   const mid = ventPoint.y;
   const angle = Math.PI / 8;
-  const tilted = Math.abs(offset) / Math.tan(angle);
-  const point = (y: number, z = 0) => new V(start.x, y, start.z + z);
+  const tilted = Math.hypot(offset, side) / Math.tan(angle);
+  const point = (y: number, z = 0) =>
+    new V(start.x + (z === 0 ? 0 : side), y, start.z + z);
   const corners =
     offset === 0
       ? []
@@ -85,7 +136,12 @@ export function crossB(q: Tandem, d: DropB, offset: number, extra: number) {
       planes[1] - a.z - z,
       planes[1] - b.z - z,
     );
-    edge = Math.min(edge, a.x - r - bay.left, bay.right - a.x);
+    const dx = r * Math.hypot(u.y, u.z);
+    edge = Math.min(
+      edge,
+      Math.min(a.x, b.x) - dx - bay.left,
+      bay.right - Math.max(a.x, b.x) - dx,
+    );
     return { a, b, axis: u, r };
   }
   const connector = {
@@ -113,6 +169,11 @@ export function crossB(q: Tandem, d: DropB, offset: number, extra: number) {
         throw Error("Check turn");
       const left = along(prev, v, -1.25),
         right = along(prev, u, 1.25);
+      edge = Math.min(
+        edge,
+        prev.x - body - bay.left,
+        bay.right - prev.x - body,
+      );
       wall = Math.min(
         wall,
         prev.z - planes[0] - body,
@@ -156,6 +217,8 @@ export function crossB(q: Tandem, d: DropB, offset: number, extra: number) {
     end,
     bay,
     offset,
+    side,
+    limit,
     extra,
     corners,
     connector,
@@ -183,6 +246,19 @@ const modes = {
   tight: [-1.875, 2],
 } as const;
 export function bridge(q: Tandem, d: DropB, key: string) {
+  if (
+    key === "rolled" ||
+    key === "flat" ||
+    key === "shallow" ||
+    key === "roomy"
+  )
+    return crossB(
+      q,
+      d,
+      0,
+      key === "shallow" ? 1.5625 : key === "roomy" ? 1.75 : 1.59375,
+      key === "flat" ? "straight" : "rolled",
+    );
   if (!Object.hasOwn(modes, key)) throw Error("Unknown wall crossing");
   const [offset, extra] = modes[key as keyof typeof modes];
   return crossB(q, d, offset, extra);
@@ -207,6 +283,8 @@ export function bridgePacket(
       connector: v.connector,
       number: 324,
       offset: v.offset,
+      side: v.side,
+      studGap: v.edge,
       extra: v.extra,
       clearance: v.clearance,
       wall: v.wall,

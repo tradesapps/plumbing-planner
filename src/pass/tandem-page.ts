@@ -199,7 +199,9 @@ function paint(move = false) {
         : !check.pairs.separate
           ? "Bend clearance unresolved"
           : d.pass
-            ? "Wall drop clears model"
+            ? over
+              ? "Lower three bends clear"
+              : "Wall drop clears model"
             : "Wall drop unresolved";
     const end = d.coupling
       ? "Held feed · 100 coupling"
@@ -309,6 +311,9 @@ function paint(move = false) {
     e("bridgeMap").innerHTML = crossingPanel(over);
     e("boundB").textContent =
       "A separate 2⅜″ swept diameter staying inside this bay has to pass the 1.9″ vent somewhere. Even the most favorable location needs at least 1.2526″ behind the wall or 1.6489″ in front. Leaving the bay, changing the vent or joining it requires another analysis.";
+    if (over.limit)
+      e("boundB").textContent +=
+        " With 1½″ balls at all corners, the best possible vent crossing needs at least 1.572″ extra behind the bay. Keeping the original X needs 1.6011″. These are envelope limits. The vent slopes slightly toward the front as it travels right.";
     if (camera === "bridge") e("readout").textContent = crossingTitle(over);
     if (!over.pass) {
       e("save").hidden = true;
@@ -490,5 +495,10 @@ if (
   if (mode === "slide") e("travel").value = "2";
   if (mode === "bridge" && params.get("space") === "extra")
     e("bridge").value = "chase";
+  if (
+    mode === "bridge" &&
+    ["flat", "rolled", "roomy", "shallow"].includes(params.get("space") || "")
+  )
+    e("bridge").value = params.get("space")!;
   focus(mode === "bridge" ? "bridge" : "drop");
 }

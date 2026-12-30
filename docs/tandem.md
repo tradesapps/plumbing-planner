@@ -232,3 +232,22 @@ The gap uses the common normal of both axes. The independent replay instead mini
 node_modules/.bin/vite-node scripts/cross-b.ts | python3 -B scripts/cross_b_check.py
 python3 -B scripts/cross_b_viewer_check.py http://localhost:3000/tandem.html
 ```
+
+### How much rear space buys a crossing?
+
+Use `/tandem.html?case=clean&pin=b&feed=held&drop=bridge&space=flat`. Compare **1 19/32″ · straight back** and **1 19/32″ · roll to fit**. Only the upper offset plane, connector lengths and their two vertical approaches change. Both endpoints, the lower pipe, the vent, the stud holes and the added depth are identical. B moves 1.41110″ toward the right stud and 1.83298″ back in the rolled case. The same movement reverses above the crossing.
+
+| Added depth | Trial | Limiting result |
+| ---: | --- | ---: |
+| 1 9/16″ | Rolled | 0.00948″ short of envelope depth |
+| 1 19/32″ | Straight back | 0.00736″ short at fixed X |
+| 1 19/32″ | Rolled | 0.01077″ nominal gap |
+| 1¾″ | Rolled | 0.08810″ nominal gap |
+
+The earlier pipe-only bound remains in force. The stronger test adds two assumptions. Every virtual corner has a 1½″ sphere, and line segments between corners and stops retain a continuous 1.1875″ radius swept path. Apply the same inset rectangle to both fixed endpoints. Convexity confines all intervening axes to that rectangle. This does not describe every molded elbow.
+
+Let the vent depth be z(x) with slope k > 0, and h = √(1 + k²). Project each point of B horizontally to the nearest point on the vent's plan line. The projected stations remain on the actual vent segment for this bay and these depths. As B goes from below to above the vent, it must match the elevation of its projected station somewhere. There, the true distance to that vent point equals the perpendicular plan distance. Passing in front cannot give 2.1375″ of separation. The best rear position anywhere in the rectangle has X = 25″ and depth 1½″ minus added space. Thus the added space must be at least
+
+    1.5 + 2.1375 h − z(25) = 1.57198232″ approximately
+
+Keeping the original X gives 1.60111298″ instead. When a positive gap m is needed to both stud and wall, retreat m from each extreme. Reserving m to the vent as well consumes (1 + k + h) m of added depth. The rolled trial splits the excess accordingly. The straight-back trial only uses (1 + h) m because X is fixed. Solve the roll by the bearing of the horizontal movement. Divide its length by tan(22½°) to obtain the rise of each offset. Check all hubs, wall planes, stud faces, vent, pipe overlaps, seat lengths and fall in the resulting assembly. The independent reconstruction checks the angular legs using their full cut lengths. The depth limit is specific to this model. Even a positive gap is not a construction tolerance.

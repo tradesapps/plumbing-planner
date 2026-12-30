@@ -6,7 +6,7 @@ from drop_b_check import inspect as lower, pt, along
 def inspect(row):
     errors=[lower(row)]
     t=row["crossingB"]
-    assert t["number"]==324 and t["extra"]==2
+    assert t["number"]==324 and t["extra"] in (2,1.59375,1.75)
     a,b=map(pt,t["vent"])
     # Verified stops on A's existing vent, also checked in the lower replay.
     assert row["upper"]["tie"]["stop"]==t["vent"][1]
@@ -32,12 +32,19 @@ def inspect(row):
     errors.append(dist(along(start,up,27/32),pt(t["connector"]["b"])))
     p=start
     assert len(t["pipes"])==5
+    assert 1.57198 < 3.6375 + 2.1375*(hypot(1,sz)-1) - (a[2]+sz*(25-a[0])) < 1.57199
+    side=t["side"]
+    radius=hypot(side,t["offset"])
     wall_gaps=[.25]
+    stud_gaps=[]
     for i,(tube,sign) in enumerate(zip(t["pipes"],(0,-1,0,1,0))):
-        ray=(0,cos(sign*pi/8),sin(sign*pi/8))
+        sine=-sin(sign*pi/8)
+        ray=(sine*side/radius,cos(sign*pi/8),sine*t["offset"]/radius)
         if i:
-            wall_gaps.extend([p[2]+2-1.5,3.5-p[2]-1.5])
-            assert abs(p[1]-a[1]-sy*(p[0]-a[0]))>=5.99
+            wall_gaps.extend([p[2]+t["extra"]-1.5,3.5-p[2]-1.5])
+            stud_gaps.extend([p[0]-13.5,25-p[0]])
+            assert abs(p[1]-a[1]-sy*(wall[0]-a[0]))>=5.999999
+            assert min(abs(p[1]-a[1]-sy*(x-a[0])) for x in [12,26.5])>1.25+1.5+.95
             p=along(p,ray,.5)
         errors.append(dist(pt(tube["a"]),p))
         assert tube["length"]>=1.5 and ray[1]*48>=abs(ray[2])
@@ -49,13 +56,18 @@ def inspect(row):
             assert 12<x<26.5 and p[1]<y<p[1]+tube["length"]
             gap=hypot(x-p[0],z-p[2])-1.1875-.95
             assert gap>0
+            errors.append(abs(p[0]-wall[0]-side))
+            if side>0:
+                # Extremal X and inset Z produce equal reserve.
+                errors.extend([abs(gap-(25-p[0])),abs(gap-(p[2]+t["extra"]-1.5))])
             errors.extend([abs(gap-t["clearance"]),abs(p[2]-wall[2]-t["offset"])])
         p=along(p,ray,tube["length"])
         errors.append(dist(pt(tube["b"]),p))
         if i<4:
             p=along(p,ray,.5)
     errors.extend([abs(t["wall"]-min(wall_gaps)),dist(p,pt(t["upper"])),dist(p,(wall[0],54.75,wall[2]))])
-    assert min(wall_gaps)>0 and max(errors)<1e-8
+    errors.append(abs(t["studGap"]-min(stud_gaps)))
+    assert min(stud_gaps)>0 and min(wall_gaps)>0 and max(errors)<1e-8
     return max(errors)
 
 if __name__=="__main__":
