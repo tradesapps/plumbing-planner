@@ -29,14 +29,13 @@ const deg = (u: bigint) =>
 // Parameterize the full turn by u = tan(roll) in [-1,1]. The takeoff
 // slopes in X and Z are affine in u. Use the actual inputs, without
 // rounding any of the intermediate port frames to the displayed angles.
-export function armBounds(
+export function armFrame(
   h: Reverse,
-  entry: WallEntry,
   span: I = R(h.choice.span),
+  tail: I = R(h.choice.tail),
 ) {
-  const { settings: a, r, choice, low } = h,
+  const { settings: a, r } = h,
     { section: p, main: m } = r;
-  const { bay } = low;
   const hand = R(Math.sign(m.x - p.extent.shower)),
     side = R(a.side);
   const g = div(one, R(48)),
@@ -69,7 +68,7 @@ export function armBounds(
     mul(lateral, az),
     mul(reach, wz),
   );
-  const run = sum(R(tee.outlet), R(choice.tail), R(3.25));
+  const run = sum(R(tee.outlet), tail, R(3.25));
   const farX = sum(refX, mul(run, wx), mul(span, bx)),
     farZ = sum(refZ, mul(run, wz), mul(span, bz));
   const diagZ = div(sub(ray(2).x, square(s)), c);
@@ -84,6 +83,53 @@ export function armBounds(
     neg(mul(s, add(run, span))),
   );
   const rate = sum(mul(g, wz), mul(lost, mul(hand, wx)));
+  return {
+    refX,
+    refZ,
+    wx,
+    wz,
+    c,
+    s,
+    hand,
+    hx,
+    hz,
+    ax,
+    az,
+    hub,
+    reach,
+    ct,
+    farX,
+    tap0,
+    rate,
+  };
+}
+export function armBounds(
+  h: Reverse,
+  entry: WallEntry,
+  span: I = R(h.choice.span),
+) {
+  const { settings: a, r, low } = h,
+    { section: p, main: m } = r;
+  const { bay } = low;
+  const {
+    refX,
+    refZ,
+    wx,
+    wz,
+    c,
+    s,
+    hand,
+    hx,
+    hz,
+    ax,
+    az,
+    hub,
+    reach,
+    ct,
+    farX,
+    tap0,
+    rate,
+  } = armFrame(h, span);
   const slab = add(R(a.deck), R(bay.plate)),
     height = half(slab),
     top = add(R(a.deck), R(12));

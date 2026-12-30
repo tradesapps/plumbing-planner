@@ -50,3 +50,30 @@ node_modules/.bin/vite-node scripts/refit.ts | python3 -B scripts/refit_replay.p
 python3 -B scripts/refit_replay.py Reach-refit.json
 python3 -B scripts/refit_viewer_check.py 'http://localhost:3000/gauge.html?case=refit'
 ```
+
+## When does an empty list mean something?
+
+Try `/gauge.html?case=skew` or choose **25 aims** and **¼″ skew**. Both rolls and tap placements between the sampled aims matter. The extra table asks whether any straight pipe could make the passage, using the specified trap orientation, part reference, grade and reverse sweep arrangement. The takeoff is square to the arm. It is followed by a straight pipe through both layers. The upper bend choice is free above the opening.
+
+- At +¼″ skew the example excludes the pipe itself. That conclusion covers the entire 8–10″ sweep span and 1½–2″ tee connector ranges as well as the single settings. It uses no stud collision or fitting shell estimate.
+- At +⅛″ skew a physical placement fits. The extra diameter is excluded. The two conclusions are compatible.
+- On-axis or otherwise unresolved, the test cannot give a negative verdict. A separate placement can still establish a witness. **Example fits** is a nominal outcome. **Excluded** survives even a favorable translation in the displayed error box. Change X direction when mirroring a section.
+
+### A necessary condition on both faces
+
+In either X or Z, write b for bore slope per inch of rise, p for pipe slope, H for half the combined thickness, and D for the separation of the two centers in that coordinate at the middle height. The two face center differences are D ± H(p − b). Their largest absolute value is |D| + H|p − b|. A horizontal section of a cylinder of radius r has half-width r√(1+p²) in this coordinate. Containment therefore requires
+
+    |D| ≤ R√(1+b²) − r√(1+p²) − H|p − b|
+
+where R is bore radius. This remains necessary even if the two principal axes differ. Passing both coordinate tests cannot by itself establish full containment.
+
+Initially subtract only r from the available half-width. The resulting rectangle contains every possible pipe center at mid-height. Add the allowed common survey shift. The affine tap position T(L) and fixed drain direction w give w·(C − T(L)) = 0 for a point C in that rectangle. Solve this scalar equation over the whole rectangle and both cut ranges. Bound the two pipe slopes by dividing C − T by its rise. Use those bounds in the inequality above and contract the rectangle. A negative upper bound on the remaining width excludes every placement. An unsupported division or a rectangle left after 12 passes gives no exclusion.
+
+The calculation rounds interval endpoints outward at 2⁻⁴⁰. The actual input face coordinates, including any user adjustments, are the specified data. The independent audit uses 40-digit interval arithmetic, reconstructs the drain from plan yaw and the virtual main tie, and uses separate unit changes for the three cut derivatives. It checks every reported exclusion. It does not certify unresolved cells.
+
+```sh
+node_modules/.bin/vitest run tests/pass/gauge-bound.test.ts
+node_modules/.bin/vite-node scripts/passage.ts | python3 -B scripts/passage_audit.py
+```
+
+The symmetric sweep uses 21 signed drifts, two part references and three common error bounds. Across the resulting 126 comparisons and two cut ranges, the example excludes 60 of 252 pipe tests and 109 of 252 allowance tests. The remaining 335 tests stay open under this bound. These counts overlap. They describe a designed stress test, not a probability. Other takeoff fittings, a bend below the opening, other inlet offsets and different downstream routing are outside this exclusion.

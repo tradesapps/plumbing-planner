@@ -1,6 +1,7 @@
 import "../bay/style.css";
 import "./gauge.css";
 import { gaugeTrial, gaugePacket, readings, observation } from "./gauge-trial";
+import { continuous } from "./gauge-bound";
 import { refit, refitPacket } from "./refit";
 import type { Gauge } from "./gauge";
 
@@ -103,6 +104,54 @@ function search() {
     budget,
   );
 }
+function proof(a: ReturnType<typeof search>) {
+  el("coverage").hidden = budget !== 25;
+  if (budget !== 25) return;
+  const { results } = continuous(trial.trial.h, a.fixed, error, a.source);
+  const answer = (r: (typeof results)[number]) => {
+    const blocked = r.why === "x" || r.why === "z";
+    const witness =
+      a.best &&
+      a.best.view.frame >= 0 &&
+      a.best.view[r.test === "pipe" ? "physical" : "reserve"] >= 0;
+    return blocked
+      ? '<b class="excluded">Excluded</b>'
+      : witness
+        ? '<b class="example">Example fits</b>'
+        : '<b class="unknown">Unresolved</b>';
+  };
+  el("cells").innerHTML =
+    "<span>Cuts</span><span>Pipe</span><span>With extra</span><span>Fixed</span>" +
+    answer(results[0]) +
+    answer(results[1]) +
+    "<span>Variable</span>" +
+    answer(results[2]) +
+    answer(results[3]);
+  const b = results[2],
+    c = results[3];
+  const lost = (r: typeof b) => r.why === "x" || r.why === "z";
+  const failed = lost(b) ? b : lost(c) ? c : null;
+  el("reason").textContent = failed
+    ? (failed === b ? "No straight pipe" : "No pipe with the extra diameter") +
+      " from this tee can cross both faces. The " +
+      failed.why.toUpperCase() +
+      " limits conflict after " +
+      failed.trace.length +
+      " passes, even with variable cuts."
+    : "A surviving range alone proves no placement. Example fits refers to the displayed readings only.";
+}
+function applySkew(d: number) {
+  compare = true;
+  budget = 25;
+  error = 0;
+  input("newSource").value = "table";
+  input("x").value = input("z").value = "0";
+  input("drift").value = String(d);
+  paint();
+}
+el("lessSkew").onclick = () => applySkew(0.125);
+el("moreSkew").onclick = () => applySkew(0.25);
+
 function comparePlan() {
   el("compare").hidden = !compare;
   el("datum").hidden = !compare;
@@ -120,6 +169,7 @@ function comparePlan() {
     b.setAttribute("aria-pressed", String(budget === [0, 1, 25][i])),
   );
   const a = search();
+  proof(a);
   const b = a.best;
   const center = a.center;
   const title = !budget
@@ -316,5 +366,8 @@ input("file").onchange = async () => {
         "No supported 39° trial for this file. Previous trial retained.";
   }
 };
-if (new URLSearchParams(location.search).get("case") === "refit") example();
+if (new URLSearchParams(location.search).get("case") === "skew")
+  applySkew(0.25);
+else if (new URLSearchParams(location.search).get("case") === "refit")
+  example();
 else pick(0);

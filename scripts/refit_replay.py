@@ -10,6 +10,17 @@ def check(row):
     a=row["original"]
     b=row["alternative"]
     err=audit(a)
+    if "bounds" in row:
+        from passage_audit import audit as verify
+        proof=row["bounds"]
+        assert proof["source"]==row["source"] and proof["error"]==a["error"]
+        for k in ("bottom","top"):
+            assert proof[k]==a["observed"][k]
+        assert proof["diameter"]==a["reading"]["diameter"]
+        for result in proof["results"]:
+            if result["why"] in ("x","z"):
+                assert verify(a["route"],proof,result)
+                assert not row["clear"]
     if b is None:
         assert not row["checked"] and not row["clear"]
         return err

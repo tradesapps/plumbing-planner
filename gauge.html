@@ -54,6 +54,36 @@
         <section id="compare" hidden>
           <div id="aims" class="mode"></div>
           <p id="verdict" aria-live="polite"></p>
+          <div id="coverage" hidden>
+            <h2>Continuous placement check</h2>
+            <div id="cells"></div>
+            <p id="reason"></p>
+            <div class="pair">
+              <button id="lessSkew">⅛″ skew</button>
+              <button id="moreSkew">¼″ skew</button>
+            </div>
+            <details>
+              <summary>What does excluded mean?</summary>
+              <p>
+                Only this drain arrangement with a rigid square takeoff and
+                straight vent through the opening. Every tap position and roll
+                must fit both faces, even between the 25 aims.
+              </p>
+              <p>
+                Fixed uses an 8.4″ sweep span and 1½″ tee link. Variable covers
+                every span from 8″ to 10″ and every link from 1½″ to 2″. Both
+                use the chosen part reference. The reading range allows the same
+                X and Z shift at both faces.
+              </p>
+              <p>
+                Excluded rules out even the most favorable reading in the range.
+                Example fits uses the nominal reading. Unresolved leaves a
+                possibility. Other fitting sequences or a turn below the opening
+                could change the result. Skew buttons set exact readings with
+                the Revit reference.
+              </p>
+            </details>
+          </div>
           <div id="differences" class="ledger"></div>
           <div class="row">
             <label for="newSource">New fittings</label

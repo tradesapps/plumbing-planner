@@ -1,3 +1,4 @@
+import { continuous } from "./gauge-bound";
 import { Vector3 as V } from "three";
 import { gauge, uncertainty, type Gauge, type Reading } from "./gauge";
 import { gaugePacket } from "./gauge-trial";
@@ -143,6 +144,7 @@ export function refitPacket(r: Refit) {
   const { t, m, error, best, source, tested, partial, total, checked, clear } =
     r;
   return {
+    bounds: continuous(t.trial.h, r.fixed, error, source),
     original: gaugePacket(t, m, error),
     alternative: best ? gaugePacket(best.trial, best.reading, error) : null,
     scope:

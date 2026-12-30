@@ -55,6 +55,15 @@ with sync_playwright() as pw:
         click("Skew")
         read("No full margin")
         read("intersects wood","#result")
+        click("¼″ skew")
+        assert p.locator("#cells .excluded").count()==4
+        shot("skew")
+        d=export()
+        assert d["bounds"]["results"][2]["why"]=="x"
+        click("⅛″ skew")
+        assert p.locator("#cells .excluded").count()==2
+        assert p.locator("#cells .example").count()==2
+        shot("allowance")
         click("Original")
         assert p.inner_text("#differences")==""
         if len(sys.argv)>2:
