@@ -81,3 +81,18 @@ Run `node_modules/.bin/vite-node scripts/coverage.ts`. Each entry gives orders w
 At −5″ the full family fails even without using the assumed outer shell radius. A six-box interruption leaves unexamined cases and cannot give the same verdict. The 120 controls in commit a97a01a were frozen before extending the all-45° audit. They use four independent forward rolls and cuts per angularly eligible order for this grade range. The test reconstructs each target and checks that none was excluded. The controls test the underlying necessary conditions. The generator does not establish envelope clearance or field success.
 
 Try **More bends → Check all 36 fitting orders** in the fixed-hole view. Select a ✓ to see a screened example. Select other cells to inspect the reason without replacing a displayed route. Change the end depth to 5″ to see the empty case in the same wall. Compare the full check with the small budget. The audit limit affects exclusion only. A new depth invalidates the previous cuts and redraws the floor terminal.
+
+## Would adding more elbows work at 5″?
+
+For the same three hub × hub parts, **no, even with an unlimited number**. The first socket must stay below the ¾″ deck and the inlet is plumb. A downstream inch of straight axis v costs at least zero excess depth, defined by −vᵧ − v𝓏/48, because fall must be at least ¼″ per horizontal foot. Summed over the entire route, the forward term telescopes. Backtracking cannot recover depth. This uses exact nominal axes and requires the same fall on the straight tangent lines through the virtual fitting corners.
+
+The outlet is 88.8065° from plumb down, so even the largest available 60° first bend requires another. Let F be the corner-to-hub-face distance (catalog stop plus ¾″ seating depth). Between consecutive virtual corners require at least the sum of both F values, since those hubs cannot nest. After A degrees of turn from plumb the minimum excess cost per inch is
+
+    q(A) = max(0, cos(A) − sin(A)/48)    for 0 ≤ A ≤ 90°.
+
+If A+B < 90°, the maximum possible such sum is 82½°. Thus another hub is compulsory, and its incoming direction is at most A+B from plumb by the triangle inequality on the unit sphere. For each first pair A,B, the depth is bounded below by
+
+    ¾ + 32/48 + F(A) + [F(A)+F(B)] q(A)
+      + [F(B)+min F] q(A+B)     (last term only when A+B < 90°).
+
+Taking the smallest of these nine outward-rounded lower bounds requires at least 5.2577″ with catalog setbacks (60°, 22½°), or 5.3444″ using the alternate 324 table (60°, 60°). A depth above that limit is undecided. The [test](../tests/triple/headroom.test.ts) cross-checks the arithmetic over 29,515 orders per set through nine bends after dropping five pairs that cannot reach the direction. The proof covers longer orders by nonnegative excess cost. Neither the arithmetic nor the proof applies to street fittings, an inlet above the underside of the deck, another port direction, other part sizes or reduced fall.

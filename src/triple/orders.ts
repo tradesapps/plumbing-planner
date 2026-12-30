@@ -1,3 +1,4 @@
+import { headroom } from "./headroom";
 import { coverage } from "./coverage";
 const el = (id: string) => document.getElementById(id)!;
 const value = (id: string) => (el(id) as HTMLSelectElement).value;
@@ -13,6 +14,10 @@ export function orders(selectOrder: (order: string) => void) {
       key = [y, source, cap].join("/");
     if (!ledger.has(key)) ledger.set(key, coverage(y, source, cap));
     const r = ledger.get(key)!;
+    const h = headroom(32, -y, source);
+    const lower = Math.floor(h.minimum * 10000) / 10000;
+    el("longer").innerHTML =
+      `<b>More than three bends?</b> ${h.excluded ? "Still too shallow." : "Depth alone leaves it open."} The plumb inlet, first hubs and ¼″/ft fall demand at least ${lower.toFixed(4)}″ below the floor for any number of these 22½°, 45° and 60° hub × hub elbows. This separate bound assumes the first hub stays below the deck.`;
     const title =
       r.excluded === 36
         ? "All 36 excluded in this family"
