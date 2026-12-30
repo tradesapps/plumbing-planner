@@ -295,7 +295,8 @@ function show(id: string, requested = 0) {
       e("target").innerHTML = label;
       e("readout").textContent = option ? id + " · Four elbows fit" : normal;
       e("pipeFaces").textContent = option
-        ? "Full ¼″ request. Same second-center window."
+        ? (requested === 0.25 ? "Full ¼″ request. " : "Full ⅛″ request. ") +
+          (q.gate ? "Same second-center window." : "Both terminal frames held.")
         : message;
       e("result").innerHTML = option
         ? "<strong>Four elbows fit</strong>All 27 three-elbow orders remain excluded."

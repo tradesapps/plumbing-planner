@@ -1,4 +1,5 @@
-import { fourth } from "./four-return";
+import { lateralFloor } from "./depth-floor";
+import { fourth, onGrade } from "./four-return";
 import type { Challenge } from "./return-batch";
 import type { PlacedElbows } from "../landing/view";
 
@@ -9,7 +10,7 @@ export function fourthPanel(
 ) {
   const panel = document.querySelector<HTMLElement>("#fourth")!;
   const smaller = document.querySelector<HTMLElement>("#gapLimit")!;
-  panel.hidden = gap !== 0.25 || q.s.source !== "family";
+  panel.hidden = ![0.125, 0.25].includes(gap) || q.s.source !== "family";
   panel.replaceChildren();
   if (panel.hidden) return;
   const trigger = document.createElement("button");
@@ -19,14 +20,24 @@ export function fourthPanel(
   answer.setAttribute("aria-live", "polite");
   panel.append(trigger, answer);
   trigger.onclick = () => {
-    const { status, p, bound } = fourth(q, gap);
-    if (status === "depth") {
+    const exact =
+      gap === 0.125 && q.s.end.grade === 0.25 ? onGrade(q, gap) : null;
+    const { status, p, bound } = exact
+      ? { p: exact, status: "witness", bound: null }
+      : fourth(q, gap);
+    if (status === "depth" && bound) {
       answer.textContent =
         "At least " +
         Math.floor(bound.least.minimum * 1e5) / 1e5 +
         "″ of depth is needed. Short by at least " +
         Math.floor(bound.least.short * 1e5) / 1e5 +
-        "″ even with more elbows. This assumes only the three Revit hub types, ¼″ between hubs, full seating, ¼″/ft minimum fall and every fitting below the deck. Other parts are open.";
+        "″ even with more elbows. This assumes only the three Revit hub types, " +
+        gap +
+        "″ between hubs, full seating, ¼″/ft minimum fall and every fitting below the deck. Other parts are open." +
+        (gap === 0.25
+          ? " Try ⅛″ between hubs and test the fourth elbow again."
+          : "") +
+        "";
       trigger.hidden = true;
       return;
     }
@@ -69,6 +80,12 @@ export function fourthPanel(
             "</b></div>",
         )
         .join("");
+    if (exact && lateralFloor(q.s, 0.146).excluded) {
+      answer.insertAdjacentHTML(
+        "afterbegin",
+        "<p><b>Check the actual parts</b><br>Deck reserve is below 0.001″. The final three legs run at minimum grade. The best common gap is at least 0.1251″ and below 0.146″ with these hub types, even allowing more turns. The exact limit is open.</p>",
+      );
+    }
     const save = document.createElement("button");
     save.id = "saveFour";
     save.textContent = "Download four-elbow plan";
@@ -85,7 +102,7 @@ export function fourthPanel(
                 build: p.build,
                 minimumExposed: gap,
                 scope:
-                  "Synthetic four-elbow Revit trial. Second center X constrained by gate.",
+                  "Synthetic four-elbow Revit trial. Hold any specified second-center window.",
               },
               null,
               2,

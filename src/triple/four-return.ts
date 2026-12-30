@@ -142,3 +142,64 @@ export function fourth(q: Challenge, gap: number, limit = 400000) {
   }
   return { status: "open", bound, probes, p: null } as const;
 }
+
+// A boundary the angular sampling can miss: every leg downstream of
+// the first inclined one is exactly at minimum grade. Solve headings
+// backwards. Use either of the two lower cuts for the lateral remainder.
+export function onGrade(q: Challenge, gap: number) {
+  const s = q.s;
+  if (
+    s.x !== 36 ||
+    s.startY !== 3.9375 ||
+    s.source !== "family" ||
+    s.end.grade !== 0.25
+  )
+    throw Error("Check grade trial");
+  const bound = depthFloor(s, gap);
+  const w = new V(0, -1, 48).normalize();
+  const yaw = (a: Bend) => Math.acos((cos(a) - w.y * w.y) / (w.z * w.z));
+  const axis = (u: number) => new V(w.z * Math.sin(u), w.y, w.z * Math.cos(u));
+  const signs = [-1, 1];
+  for (const { a, b, short } of bound.rows) {
+    if (short > 0) continue;
+    const alpha = Math.sin(a * radians);
+    const theta = Math.acos((cos(b) + cos(a) * w.y) / (alpha * w.z));
+    if (!Number.isFinite(theta)) continue;
+    for (const c of bends)
+      for (const k of bends) {
+        const turns = [a, b, c, k];
+        const minimum = turns
+          .slice(1)
+          .map(
+            (v, i) =>
+              stop(v, s.source) + stop(turns[i], s.source) + 1.5 + gap + 0.0001,
+          );
+        for (const i of signs)
+          for (const j of signs)
+            for (const l of signs) {
+              const third = i * yaw(k),
+                second = third + j * yaw(c),
+                first = second + l * theta;
+              const u = new V(
+                alpha * Math.sin(first),
+                -cos(a),
+                alpha * Math.cos(first),
+              );
+              const axes = [down, u, axis(second), axis(third), w];
+              const x =
+                s.end.x -
+                36 -
+                minimum.reduce((sum, v, m) => sum + axes[m + 1].x * v, 0);
+              for (const m of [1, 2]) {
+                const vx = axes[m + 1].x;
+                if (Math.abs(vx) < 1e-10 || x / vx < 0) continue;
+                const lengths = [...minimum];
+                lengths[m] += x / vx;
+                const p = fit(q, turns, axes, lengths, gap);
+                if (p) return p;
+              }
+            }
+      }
+  }
+  return null;
+}

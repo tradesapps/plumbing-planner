@@ -285,3 +285,40 @@ piecewise straight centerlines in the stated model.
 node_modules/.bin/vite-node scripts/four-return.ts | python3 -B scripts/four_return_check.py
 python3 -B scripts/four_return_check.py four-B26.json
 ```
+
+### A turn on the grade boundary
+
+In B05 with the Revit tables, set **At least ⅛″**. The three-elbow upper
+bound is below .11620″. Select **Try a fourth elbow**. The new 60° / 60° /
+22½° / 22½° plan first moves right to X = 36.67354″, then comes back
+left to X = 32.32218″. The last three legs run at exactly ¼″/ft. Compute
+their bearings backwards from the fixed outlet at that grade and then
+solve the lateral remainder. This is a special construction for the
+boundary, where an angular grid can skip an entire family. The two
+shorter exposed lengths are about .1251″ each. The modeled first hub
+has only .000641″ of deck reserve. This is a nominal witness and demands
+a check against real parts and framing.
+
+For these three Revit hub types, the best common gap for any number of
+bends is at least .1251″ to display precision and below .146″. The
+unknown interval is real. For an independent upper test, use the total
+horizontal displacement instead of forward Z alone. Set aside the
+minimum lengths of the first two inner legs. Their three-dimensional
+resultant length follows from the law of cosines at the second bend.
+Its vertical drop is at least the first length times the cosine of
+the first angle plus the second length times the minimum vertical
+component. This also gives an upper bound on the horizontal reach of
+those two lengths. All remaining pieces, including any additional
+length on the first two, must pay at least 1/48 of the remaining
+horizontal distance. Use the earlier tilt bound as well.
+
+Two bends have just one inner length. Its tilt and angle to the outlet
+fix the forward and absolute sideways components. The required X
+displacement fixes the length or excludes that order. No two-bend
+case fits at .146″. The separate sweep across all 27 initial triples
+is at least .000318″ short of depth at that spacing. These limits refer
+to the synthetic case and the stated menu and seating assumptions.
+
+```sh
+node_modules/.bin/vite-node scripts/eighth-return.ts | python3 -B scripts/eighth_return_check.py
+```

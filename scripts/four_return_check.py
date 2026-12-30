@@ -17,7 +17,7 @@ def check(row):
     if "gate" in row:assert q["gate"]==row["gate"]
     cuts,rolls=row["build"]["cuts"],row["build"]["rolls"]
     assert len(turns)==len(rolls)==4 and len(cuts)==5
-    assert min(cuts[1:-1])>=1.75 and cuts[0]>=1.5 and cuts[-1]>=.75
+    assert min(cuts[1:-1])>=1.5+row.get("minimumExposed",.25) and cuts[0]>=1.5 and cuts[-1]>=.75
     p,f,r,n=P,D,(0,0,1),(-1,0,0)
     centers=[]
     axes=[D]
@@ -48,7 +48,7 @@ def check(row):
     assert dist(end,tuple(T[k] for k in "xyz"))<1e-8
     assert dist(f,unit((0,-T["grade"],12)))<1e-9
     assert all(-u[1]*48>=hypot(u[0],u[2])-1e-10 for u in axes)
-    assert q["gate"]["left"]<=centers[1][0]<=q["gate"]["right"]
+    if q["gate"]:assert q["gate"]["left"]<=centers[1][0]<=q["gate"]["right"]
     def high(piece,direction):
         return max(dot(point,direction)+radius*sqrt(max(0,1-dot(direction,u)**2)) for point,u,radius in piece)
     directions=axes+[unit(add(x,y)) for x,y in combinations(axes,2)]
