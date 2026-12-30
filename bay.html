@@ -51,6 +51,7 @@
           <select id="case">
             <option value="one">One joist · return to center</option>
             <option value="offset">Slight offset · 1/32″</option>
+            <option value="miss">Allowance only · 0.08″</option>
             <option value="edge">Long return · 9 1/32″</option>
             <option value="two">Two joists · staggered openings</option>
           </select>
@@ -85,10 +86,15 @@
           ><button id="within">Use bore space</button>
         </div>
         <section id="result" aria-live="polite"></section>
+        <section id="coverage"></section>
         <section id="inspect"></section>
         <section class="notes">
           <details open>
             <summary>What did we search?</summary>
+            <label class="budget"
+              ><input type="checkbox" id="limited" /> Stop each pass at 10
+              assignments</label
+            >
             <p id="counts"></p>
             <p>
               Forward runs on one sloped plane. The pipes run straight through

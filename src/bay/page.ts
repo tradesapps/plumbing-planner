@@ -2,6 +2,7 @@ import "./style.css";
 import "./tags.css";
 import { scene, type Camera } from "./scene";
 import { search } from "./search";
+import { coverage, explain } from "./coverage";
 import { slide } from "./slide";
 import type { Job } from "./model";
 
@@ -24,9 +25,11 @@ function read(): Job {
             z:
               input("case").value === "offset"
                 ? 1 / 32
-                : input("case").value === "edge"
-                  ? 9 + 1 / 32
-                  : 4.25,
+                : input("case").value === "miss"
+                  ? 0.08
+                  : input("case").value === "edge"
+                    ? 9 + 1 / 32
+                    : 4.25,
             diameter,
           },
         ],
@@ -34,6 +37,8 @@ function read(): Job {
   };
 }
 let flexible = false;
+const limited = el("limited") as HTMLInputElement;
+const limit = () => ({ elbows, budget: limited.checked ? 10 : undefined });
 let job = read(),
   elbows = 4,
   result = search(job, { elbows }),
@@ -77,14 +82,28 @@ function paint() {
       btn.setAttribute("aria-pressed", String(btn.dataset.id === selected)),
     );
 }
+let physical = slide(job, limit(), 0);
+function hasException() {
+  return flexible && !movable.plans.length && physical.plans.length > 0;
+}
+function proof() {
+  if (!flexible)
+    return coverage(job, limit(), "center", result.plans, result.complete);
+  return coverage(job, limit(), "allowance", movable.plans, movable.complete);
+}
 function paths() {
-  return flexible ? movable.plans : result.plans;
+  return flexible
+    ? hasException()
+      ? physical.plans
+      : movable.plans
+    : result.plans;
 }
 function render() {
   const { kind, minimum, visited, margins } = result;
   const plans = paths();
   const plan = plans[index],
     margin = margins[0];
+  const audit = proof();
   const excluded = result.status === "count-excluded";
   const title = !plan
     ? excluded
@@ -133,6 +152,40 @@ function render() {
       `<p><b>${movable.plans[0].turns.length ? "An off-center route fits." : "A straight pipe fits off center."}</b> Select Use bore space.</p>`,
     );
   }
+  if (hasException()) {
+    const p = physical.plans[index];
+    el("result").className = "allowance";
+    el("result").innerHTML =
+      `<h2>Pipe clears · allowance short</h2><p>Minimum radial gap ${fmt(p.floor)}. Short of the requested clearance on this path. No opening moved.</p>`;
+    const extra = coverage(
+      job,
+      limit(),
+      "pipe",
+      physical.plans,
+      physical.complete,
+    );
+    el("coverage").innerHTML = explain(audit, elbows) + explain(extra, elbows);
+  } else el("coverage").innerHTML = explain(audit, elbows);
+  if (audit.state === "incomplete") {
+    el("result").insertAdjacentHTML(
+      "afterbegin",
+      "<b>Stopped early · coverage incomplete</b>",
+    );
+    if (!plan)
+      el("result").innerHTML =
+        '<h2>Stopped early · coverage incomplete</h2><button id="finish">Finish search →</button>';
+    const finish = document.getElementById("finish");
+    if (finish)
+      finish.onclick = () => {
+        limited.checked = false;
+        solve(elbows);
+      };
+  }
+  if (plan && plan.gap < 0.0625)
+    el("result").insertAdjacentHTML(
+      "beforeend",
+      `<p><b>Tight assembly</b> · ${fmt(plan.gap)} shortest exposed pipe. Check working space.</p>`,
+    );
   el("inspect").innerHTML = plan
     ? `<div class="row"><h2>${kind === "wood" ? "Conflict" : "Path"} ${index + 1} of ${plans.length}</h2><div class="pair"><button id="prev" aria-label="Previous path" ${index === 0 ? "disabled" : ""}>←</button><button id="next" aria-label="Next path" ${index === plans.length - 1 ? "disabled" : ""}>→</button></div></div>
  <div class="turns">${plan.turns.map((a, i) => `<button data-id="e${i}">${a > 0 ? "+" : ""}${a}°</button>`).join("")}</div>
@@ -156,8 +209,9 @@ function change(step: number) {
 function solve(cap: number, frame = false) {
   elbows = cap;
   job = read();
-  result = search(job, { elbows });
-  movable = slide(job, { elbows });
+  result = search(job, limit());
+  movable = slide(job, limit());
+  physical = slide(job, limit(), 0);
   index = 0;
   selected = paths().length ? "p" + paths()[0].trace.crossings[0].run : "b0";
   el("cap")
@@ -192,9 +246,13 @@ el("save").onclick = () => {
     mode: flexible ? "lateral with allowance" : "centered",
     job,
     elbows,
-    assessment: flexible
-      ? { ...movable, plans: paths().length }
-      : { ...result, plans: paths().length },
+    coverage: proof(),
+    exception: hasException(),
+    assessment: hasException()
+      ? { ...physical, plans: paths().length }
+      : flexible
+        ? { ...movable, plans: paths().length }
+        : { ...result, plans: paths().length },
     selected: paths()[index] ?? null,
   };
   const url = URL.createObjectURL(
@@ -214,7 +272,8 @@ el("within").onclick = () => {
   flexible = true;
   solve(elbows);
 };
+limited.onchange = () => solve(elbows);
 const initial = new URL(location.href).searchParams.get("case");
-if (["offset", "edge", "two"].includes(initial ?? ""))
+if (["offset", "edge", "two", "miss"].includes(initial ?? ""))
   input("case").value = initial!;
 solve(initial === "offset" ? 2 : 4, true);

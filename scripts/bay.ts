@@ -3,16 +3,19 @@
 import fs from "node:fs";
 import { search, type Limit } from "../src/bay/search";
 import { slide } from "../src/bay/slide";
+import { audit } from "../src/bay/audit";
 import type { Job } from "../src/bay/model";
 
 const inputs: (Limit & { job: Job; lateral?: boolean })[] = JSON.parse(
   fs.readFileSync(process.argv[2], "utf8"),
 );
 const out = inputs.map(({ job, lateral, ...limit }) => {
+  const check = audit(job, limit, lateral ? "allowance" : "center");
   if (lateral) {
     const { plans, ...counts } = slide(job, limit);
     return {
       ...counts,
+      check,
       paths: plans.map(({ groups, cuts, offsets, floor }) => ({
         groups,
         cuts,
@@ -24,6 +27,7 @@ const out = inputs.map(({ job, lateral, ...limit }) => {
   const { plans, ...counts } = search(job, limit);
   return {
     ...counts,
+    check,
     paths: plans.map(({ groups, cuts }) => ({ groups, cuts })),
   };
 });

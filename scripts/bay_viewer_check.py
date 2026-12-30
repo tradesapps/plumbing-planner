@@ -75,6 +75,23 @@ with sync_playwright() as pw:
         assert save()['job']==edge['job']
         click("#within")
         shot("edge")
+        page.select_option("#case","miss")
+        click("#cap button:text-is('2')")
+        check("allowance short")
+        miss=save()
+        assert miss['coverage']['excluded'] and miss['exception']
+        assert miss['selected']['floor']>0
+        assert "Ruled out in this plane" in page.inner_text("#coverage")
+        shot("short")
+        page.select_option("#case","one")
+        click("#cap button:text-is('4')")
+        click("#limited")
+        check("Stopped early")
+        paused=save()
+        assert paused["coverage"]["state"]=="incomplete" and not paused["coverage"]["excluded"]
+        click("#finish")
+        check("Fits within the bores")
+        assert save()["coverage"]["state"]=="accounted"
         assert not errors,errors
         print(w,four["assessment"]["plans"],six["assessment"]["plans"],"PASS",flush=True)
         page.close()

@@ -108,6 +108,9 @@ def run():
     for (key,job,cap),r in zip(jobs,results):
         candidates=lists(job['grade'],len(job['holes']),cap)
         expected={g for g in candidates if solve(job,g)}
+        open_groups = {tuple(map(tuple,g)) for g in r['check']['open']}
+        assert r['check']['complete'] and expected <= open_groups,(key,expected-open_groups)
+        assert not (r['check']['excluded'] and expected)
         actual={tuple(map(tuple,p['groups'])):p for p in r['paths']}
         assert actual.keys()<=expected,(key,actual.keys()-expected)
         assert len(actual)==len(r['paths']) and r['complete'] and len(candidates)==r['visited']
