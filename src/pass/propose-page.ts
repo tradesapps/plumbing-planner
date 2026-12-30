@@ -1,3 +1,4 @@
+import { fitInsert, infillMotion, type Parking } from "./infill";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./propose.css";
@@ -40,7 +41,47 @@ function render(move: boolean) {
       : chosen?.d;
   const over =
     result.status === "bay" && drop ? crossB(q, drop, 0, 0) : chosen?.over;
-  view.draw(q, camera, wood, tags, move, undefined, drop, over);
+  const fit =
+    chosen?.closure && over
+      ? fitInsert(over, e("park").value as Parking, +e("length").value)
+      : undefined;
+  const position = +e("stroke").value / 100;
+  const split = fit?.pass ? { fit, position } : undefined;
+  e("splice").hidden = !fit;
+  if (fit) {
+    e("motion").hidden = !fit.pass;
+    e("inspectSplit").disabled = !fit.pass;
+    e("limits").className = fit.pass ? "" : "warn";
+    e("limits").textContent =
+      `${fmt(fit.minPiece)} – ${fmt(fit.maxPiece)} in this parking layout. ` +
+      (fit.pass
+        ? "Motion fits the model."
+        : fit.room < 0
+          ? `${fmt(-fit.room)} outside range.`
+          : "Motion unverified.");
+    if (split) {
+      const motion = infillMotion(fit, position);
+      e("phase").textContent = motion.phase;
+      e("lengths").textContent =
+        `Base · insert · upper stub  ${fit.cuts.map(fmt).join(" / ")}`;
+      if (camera === "splice") e("readout").textContent = motion.phase;
+    }
+  }
+  if (camera === "splice" && !split) camera = over ? "bridge" : "joints";
+  if (camera !== "splice" && chosen?.closure)
+    e("readout").textContent = "One-piece stroke blocked";
+  view.draw(
+    q,
+    camera,
+    wood,
+    tags,
+    move,
+    undefined,
+    drop,
+    over,
+    undefined,
+    split,
+  );
   for (const b of Array.from(
     document.querySelectorAll<HTMLElement>("[data-view]"),
   )) {
@@ -72,6 +113,9 @@ function choose(id: number) {
   if (!r) throw Error("Unknown trial");
   const { over: o, seating: s } = r;
   e("save").disabled = !r.pass;
+  e("save").hidden = !!top?.installed;
+  e("stroke").value = "100";
+  if (r.closure) camera = "splice";
   e("pinTop").disabled = !top && !r.pass;
   const info = r.closure
     ? "Fits in place · blocked stroke"
@@ -191,7 +235,9 @@ function run() {
   update();
 }
 const controls = Array.from(
-  document.querySelectorAll<HTMLSelectElement>("select:not(#option)"),
+  document.querySelectorAll<HTMLSelectElement>(
+    "select:not(#option):not(#park):not(#length)",
+  ),
 );
 for (const c of controls) c.onchange = run;
 e("pinTop").onclick = () => {
@@ -208,8 +254,25 @@ e("installed").onchange = () => {
   top = { ...top, installed: e("installed").checked };
   run();
 };
+for (const id of ["park", "length"])
+  e(id).onchange = () => {
+    e("stroke").value = "100";
+    focus("splice");
+  };
+e("inspectSplit").onclick = () => focus("splice");
+function scrub(n: number) {
+  e("stroke").value = String(n);
+  const move = camera !== "splice";
+  camera = "splice";
+  render(move);
+}
+e("stroke").oninput = () => scrub(+e("stroke").value);
+e("strokeStart").onclick = () => scrub(0);
+e("strokeEnd").onclick = () => scrub(100);
 e("reset").onclick = () => {
   top = undefined;
+  e("park").value = "outside";
+  e("length").value = "3";
   for (const c of controls)
     c.selectedIndex = Math.max(
       0,
@@ -234,3 +297,13 @@ e("tags").onclick = () => {
 e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 update();
+if (
+  new URLSearchParams(location.search).get("case") === "splice" &&
+  chosen?.pass
+) {
+  const a = chosen.over.pipes[4].a;
+  top = { x: a.x, bottom: a.y, installed: true };
+  e("inlet").value = "fixed";
+  run();
+  e("splice").scrollIntoView({ block: "center" });
+}

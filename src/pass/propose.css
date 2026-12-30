@@ -81,3 +81,29 @@ select {
     top: 52px;
   }
 }
+#splice {
+  margin-top: 14px;
+  border: 1px solid #bfdad4;
+  background: #f5faf9;
+  padding: 12px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#splice button {
+  border: 1px solid #c0d9d4;
+  color: var(--teal);
+  padding: 6px 9px;
+}
+#stroke {
+  width: 100%;
+  accent-color: var(--teal);
+  margin: 8px 0;
+  cursor: pointer;
+}
+#limits {
+  color: #15483f;
+  font-weight: 600;
+}
+#limits.warn {
+  color: #93360d;
+}

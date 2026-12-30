@@ -312,3 +312,20 @@ The Python check walks forward from the lower sleeve and back from the original 
 ```sh
 node_modules/.bin/vite-node scripts/pin-top.ts | python3 -B scripts/pin_top_check.py
 ```
+
+### An open-front insert between installed ends
+
+Use `/propose.html?case=splice` or pin the initial top pipe, center B and mark the top installed. Compare **Both stubs** with **Insert** at 3″, then at 9″. Scrub the motion to see which sleeves need access first. The ordinary route download stays disabled. The display tests an additional geometric hypothesis. It provides no installation approval.
+
+[Charlotte DC-DWV p. 25](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf#page=25) shows overall length L = 1 13/16″ for a 2″ ABS 130. [TM-PL p. 64](https://www.charlottepipe.com/uploads/documents/technical/TM-PL.pdf#page=64) describes a nonpressure repair with full-length parking on one pipe and a half-length mark on the other. These references do not establish the exterior profile, field fit or permission to use two in this new layout.
+
+Model two sleeves of assumed 3″ OD. Split the lower upright with a loose insert of length P. Both seams are exact butt contacts with **zero axial slack** for entry. The lower stub begins 27/32″ high, the remaining upper assembly ¾″ low. Their start positions are separate if P ≥ 1 19/32″. The top pipe stays fixed. Both groups translate only along Y. Horizontal distances are invariant, the central riser still spans the vent, and the other vertical gaps lose at most ¾″ on the upper assembly. The lower stub remains below the first elbow.
+
+After those strokes, the open +Z face gives a lateral path into the bay, restricted between the lower sleeve face and a slab 2¾″ below the first elbow center. A sleeve parked on a stub enters through the empty gap before the insert. The insert carries any remaining sleeves. A full sleeve travels half its length to center over its seam. A sleeve parked on the insert requires L/2 outside its seam for the final position. A sleeve parked on a stub requires L. Subtract those two exterior reservations from the available slab height for the maximum P. Minimum P is L for the two final half lengths or 2L for two sleeves parked together on the insert. Traveling sleeves remain ordered since their axial positions interpolate linearly between separated extremes.
+
+The default centered example therefore admits 1.8125″ through 7.94703″ with both stubs used and 3.625″ through 9.75953″ with both sleeves on the insert. A miss near the top of a range concerns this conservative slab. End contact, assumed sliding, initial staging, real joint dimensions, support, adhesive, hand clearance and permission remain unresolved. The aligned upper and lower groups are assumed to be present at the start. The exposed wall front is open throughout.
+
+```sh
+node_modules/.bin/vite-node scripts/infill.ts | python3 -B scripts/infill_check.py
+python3 -B scripts/infill_viewer_check.py http://localhost:3000/propose.html
+```

@@ -55,6 +55,58 @@
           <label for="option">Compare routes</label
           ><select id="option"></select>
           <div id="choice"></div>
+          <section id="splice" hidden>
+            <div class="row">
+              <h2>Split the upright</h2>
+              <button id="inspectSplit">View seams</button>
+            </div>
+            <p>Two 130 sleeves · open front · test only</p>
+            <div class="fields">
+              <div>
+                <label for="park">Park sleeves on</label
+                ><select id="park">
+                  <option value="outside">Both stubs</option>
+                  <option value="inside">Insert</option>
+                  <option value="low">Insert + top</option>
+                  <option value="high">Base + insert</option>
+                </select>
+              </div>
+              <div>
+                <label for="length">Insert cut</label
+                ><select id="length">
+                  <option value="1.75">1¾″</option>
+                  <option value="1.8125">1 13/16″</option>
+                  <option selected value="3">3″</option>
+                  <option value="3.625">3⅝″</option>
+                  <option value="6">6″</option>
+                  <option value="8">8″</option>
+                  <option value="9">9″</option>
+                  <option value="10">10″</option>
+                </select>
+              </div>
+            </div>
+            <p id="limits"></p>
+            <div id="motion">
+              <label for="stroke" id="phase"></label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="100"
+                id="stroke"
+              />
+              <div class="row">
+                <button id="strokeStart">Start</button
+                ><button id="strokeEnd">Finish</button>
+              </div>
+              <p id="lengths"></p>
+            </div>
+            <p>
+              Exact butt contact leaves zero axial slack. Sleeve OD assumed 3″.
+              Staging, glue, access for hands and permitted use remain open.
+            </p>
+          </section>
           <button id="save">Download selected route · JSON</button>
         </div>
         <div id="pinRow">

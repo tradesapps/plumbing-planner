@@ -1,3 +1,4 @@
+import { infillMotion, sleeveLength, type Insert } from "./infill";
 import { stagePose, type Stroke } from "./seat-b";
 import type { CrossingB } from "./cross-b";
 import { dropWall, boreRadius, type DropB } from "./drop-b";
@@ -9,7 +10,7 @@ import { sectionScene, type View } from "./section-scene";
 import { pipeMesh } from "./pipe-mesh";
 import { port, type Tandem } from "./tandem";
 export type Camera =
-  View | "top" | "bridge" | "drop" | "joints" | "conflict" | "b";
+  View | "splice" | "top" | "bridge" | "drop" | "joints" | "conflict" | "b";
 export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
   let parts = new T.Group();
   const stage: ReturnType<typeof workbench> = workbench<Camera>(
@@ -33,9 +34,11 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     drop?: DropB,
     over?: CrossingB,
     stroke?: Stroke,
+    split?: { fit: Insert; position: number },
   ) {
     const { A, B, main, crossing, collision, kind } = q;
     const approach =
+      view === "splice" ||
       view === "top" ||
       view === "bridge" ||
       view === "drop" ||
@@ -72,7 +75,11 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     const { feed, diagonal, upstream, downstream } = B.pipes;
     if (over) {
       const pose = stroke ? stagePose(stroke.seat, stroke.fraction) : undefined;
-      const at = (p: V, lift = pose?.group ?? 0) => p.clone().setY(p.y + lift);
+      const motion = split
+        ? infillMotion(split.fit, split.position)
+        : undefined;
+      const at = (p: V, lift = motion?.fall ?? pose?.group ?? 0) =>
+        p.clone().setY(p.y + lift);
       if (stroke) {
         const cap = mesh(
           new T.BoxGeometry(9, 0.45, 5.5),
@@ -84,7 +91,44 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
       const c = over.connector;
       tube(c.a, c.b, 1.46, fitting, "bridge");
       for (const [i, p] of over.pipes.entries()) {
-        const lift = i === 4 ? pose?.top : pose?.group;
+        if (i === 0 && split && motion) {
+          const { s, t } = split.fit;
+          const loc = (y: number, z = 0) => new V(p.a.x, y, p.a.z + z);
+          const id = "splice";
+          tube(at(p.a, motion.rise), loc(s + motion.rise), 1.1875, gold, id);
+          tube(loc(t + motion.fall), at(p.b), 1.1875, gold, id);
+          if (motion.show)
+            tube(
+              loc(s, motion.front),
+              loc(t, motion.front),
+              1.1875,
+              0xfef5ce,
+              id,
+            );
+          for (const { dy, dz, visible } of [
+            motion.lowSleeve,
+            motion.highSleeve,
+          ])
+            if (visible) {
+              tube(
+                loc(dy - sleeveLength / 2, dz),
+                loc(dy + sleeveLength / 2, dz),
+                1.5,
+                0x2ac8b5,
+                id,
+              );
+              tube(
+                loc(dy - 0.035, dz),
+                loc(dy + 0.035, dz),
+                1.502,
+                0x153e45,
+                id,
+              );
+            }
+          continue;
+        }
+        const lift =
+          i === 4 ? (motion ? 0 : pose?.top) : (motion?.fall ?? pose?.group);
         if (lift !== null)
           tube(
             at(p.a, lift),
@@ -201,7 +245,26 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           : collision
             ? crossing
             : center;
-      if (view === "top" && over && over.pipes.length === 5) {
+      if (view === "splice" && over && split) {
+        const { s, t } = split.fit;
+        const p = over.start.clone();
+        if (move)
+          stage.move(
+            p
+              .clone()
+              .setY((s + t) / 2)
+              .setZ(3.75),
+            new V(-0.82, 0.16, 1),
+            23,
+            21,
+          );
+        stage.add(p.clone().setY(s), "Lower seam", 55, 34, () =>
+          focus("splice"),
+        );
+        stage.add(p.clone().setY(t), "Upper seam", -55, -35, () =>
+          focus("splice"),
+        );
+      } else if (view === "top" && over && over.pipes.length === 5) {
         const last = over.pipes[4];
         if (move)
           stage.move(over.end.clone().setY(43), new V(-0.67, 0.14, -1), 29, 29);
