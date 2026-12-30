@@ -33,7 +33,7 @@ const sep = mul(R(8), c);
 export function barrier(station: number, shallower = 0, keepOut = 1) {
   if (!(
     station >= 90 &&
-    station <= 141 &&
+    station <= 141.5 &&
     Math.abs(shallower) <= 2 &&
     keepOut > 0 &&
     keepOut <= 4
@@ -97,5 +97,62 @@ export function barrier(station: number, shallower = 0, keepOut = 1) {
       xMain: r.main.x,
       latest: high(sub(end, sep)),
     },
+  };
+}
+
+// Keep the uncertainty in the remaining length correlated when read
+// directly. A common change of station origin cancels in a difference.
+export function surveyBarrier(
+  station: number,
+  lift: number,
+  stationError: number,
+  endError: number,
+  directTail: boolean,
+  mainOccupied: boolean,
+) {
+  if (!(
+    station >= 90 &&
+    station <= 141 &&
+    lift >= 0 &&
+    lift <= 1 &&
+    stationError >= 0 &&
+    stationError <= 0.5 &&
+    endError >= 0 &&
+    endError <= 0.5
+  ))
+    throw Error("Check reading limits");
+  const tail = sub(R(r.main.length), R(station));
+  const error = add(R(endError), R(directTail ? 0 : stationError));
+  const least = sub(tail, error),
+    most = add(tail, error);
+  // Extend the barrier only if even the shortest branch retains its
+  // outlet and socket, to the measured main end. Main remains graded.
+  if (least.lo < mul(R(2.38), c).hi) throw Error("Unsupported end");
+  const q = barrier(high(add(R(station), R(stationError))), lift);
+  const forward = mainOccupied ? least : R(0);
+  const margin = add(R(q.bounds.far), forward);
+  const earlier =
+    q.before === "grade"
+      ? "grade"
+      : q.bounds.near > 0 && q.bounds.separation > 0 && margin.lo > 0n
+        ? "barrier"
+        : "open";
+  const shortage = sub(R(10.38), div(most, c));
+  const later = shortage.lo > 0n ? "spacing" : "open";
+  return {
+    station,
+    lift,
+    stationError,
+    endError,
+    directTail,
+    mainOccupied,
+    tailMin: low(least),
+    tailMax: high(most),
+    gap: low(shortage),
+    far: low(margin),
+    extra: q.bounds.extra,
+    earlier,
+    later,
+    closed: earlier !== "open" && later !== "open",
   };
 }
