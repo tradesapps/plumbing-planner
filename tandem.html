@@ -77,12 +77,32 @@
                 <option value="thin">Add 1½″ · offset 2″</option>
                 <option value="short">Add 2″ · offset 1¾″</option>
                 <option value="tight">Add 2″ · offset 1⅞″</option>
+                <option value="tape">Add 1 19/32″ · two pre-cut pipes</option>
                 <option value="flat">Add 1 19/32″ · straight back</option>
                 <option value="rolled">Add 1 19/32″ · roll to fit</option>
                 <option value="shallow">Add 1 9/16″ · roll to fit</option>
                 <option value="roomy">Add 1¾″ · roll to fit</option>
                 <option value="chase">Add 2″ · offset 2″</option>
               </select>
+              <div id="offsetControl" hidden>
+                <label for="offsetCut"
+                  >Equal cuts <output id="offsetValue"></output
+                ></label>
+                <input
+                  type="range"
+                  min="62"
+                  max="82"
+                  step="1"
+                  value="76"
+                  id="offsetCut"
+                />
+                <label for="offsetMark">Roll from straight back</label>
+                <select id="offsetMark">
+                  <option value="middle">Use continuous angle</option>
+                  <option value="degrees" selected>Nearest whole degree</option>
+                  <option value="halves">Nearest half degree</option>
+                </select>
+              </div>
               <div id="bridgeMap" aria-live="polite"></div>
               <div class="dropActions">
                 <button data-view="bridge">Crossing</button

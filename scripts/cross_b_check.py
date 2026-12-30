@@ -35,6 +35,15 @@ def inspect(row):
     assert 1.57198 < 3.6375 + 2.1375*(hypot(1,sz)-1) - (a[2]+sz*(25-a[0])) < 1.57199
     side=t["side"]
     radius=hypot(side,t["offset"])
+    tape=t.get("tape")
+    if tape:
+        from math import atan2,degrees
+        errors.extend([abs(degrees(atan2(side,-t["offset"]))-tape["angle"]),
+                       abs(tape["ticks"]/16-t["pipes"][1]["length"]),
+                       abs(tape["ticks"]/16-t["pipes"][3]["length"])])
+        assert tape["open"] and tape["min"]<=tape["angle"]<=tape["max"]
+        if tape["step"]:
+            assert tape["angle"]%tape["step"]==0
     wall_gaps=[.25]
     stud_gaps=[]
     for i,(tube,sign) in enumerate(zip(t["pipes"],(0,-1,0,1,0))):
@@ -57,7 +66,7 @@ def inspect(row):
             gap=hypot(x-p[0],z-p[2])-1.1875-.95
             assert gap>0
             errors.append(abs(p[0]-wall[0]-side))
-            if side>0:
+            if side>0 and not tape:
                 # Extremal X and inset Z produce equal reserve.
                 errors.extend([abs(gap-(25-p[0])),abs(gap-(p[2]+t["extra"]-1.5))])
             errors.extend([abs(gap-t["clearance"]),abs(p[2]-wall[2]-t["offset"])])

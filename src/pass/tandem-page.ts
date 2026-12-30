@@ -1,3 +1,4 @@
+import type { TapeSetting } from "./cross-tape";
 import { bridge, bridgePacket, lowerStop } from "./cross-b";
 import { crossingPanel, crossingTitle } from "./cross-panel";
 import { diskChoice, diskPlot } from "./disk-plot";
@@ -49,6 +50,10 @@ function focus(v: Camera) {
   camera = v;
   paint(true);
 }
+const tapeSetting = (): TapeSetting => ({
+  ticks: +e("offsetCut").value,
+  mark: e("offsetMark").value as TapeSetting["mark"],
+});
 const dropSettings = () =>
   [
     e("keep").checked,
@@ -170,7 +175,7 @@ function paint(move = false) {
     e("drop").value === "none" ? undefined : dropB(q, tie, ...dropSettings());
   const over =
     e("drop").value === "bridge" && d
-      ? bridge(q, d, e("bridge").value)
+      ? bridge(q, d, e("bridge").value, tapeSetting())
       : undefined;
   e("bridgeControl").hidden = !over;
   e("landing").hidden = !d;
@@ -308,6 +313,8 @@ function paint(move = false) {
     );
   }
   if (over) {
+    e("offsetControl").hidden = !over.tape;
+    e("offsetValue").textContent = fmt(+e("offsetCut").value / 16);
     e("bridgeMap").innerHTML = crossingPanel(over);
     e("boundB").textContent =
       "A separate 2⅜″ swept diameter staying inside this bay has to pass the 1.9″ vent somewhere. Even the most favorable location needs at least 1.2526″ behind the wall or 1.6489″ in front. Leaving the bay, changing the vent or joining it requires another analysis.";
@@ -385,6 +392,9 @@ e("drop").onchange = () =>
         ? "bridge"
         : "drop",
   );
+e("offsetCut").oninput = () =>
+  camera === "bridge" ? paint() : focus("bridge");
+e("offsetMark").onchange = () => focus("bridge");
 e("bridge").onchange = () => focus("bridge");
 e("disk").onchange = () => focus("drop");
 e("travel").onchange = () => focus("drop");
@@ -398,6 +408,8 @@ e("reset").onclick = () => {
   e("travel").value = "3";
   e("disk").value = "forward";
   e("bridge").value = "straight";
+  e("offsetCut").value = "76";
+  e("offsetMark").value = "degrees";
   wood = tags = true;
   hold = "a";
   e("keep").checked = false;
@@ -437,7 +449,13 @@ e("save").onclick = () => {
         JSON.stringify(
           {
             ...(e("drop").value === "bridge"
-              ? bridgePacket(q, tie, e("keep").checked, e("bridge").value)
+              ? bridgePacket(
+                  q,
+                  tie,
+                  e("keep").checked,
+                  e("bridge").value,
+                  tapeSetting(),
+                )
               : e("drop").value !== "none"
                 ? wallPacket(q, tie, ...dropSettings())
                 : tie
@@ -497,7 +515,9 @@ if (
     e("bridge").value = "chase";
   if (
     mode === "bridge" &&
-    ["flat", "rolled", "roomy", "shallow"].includes(params.get("space") || "")
+    ["tape", "flat", "rolled", "roomy", "shallow"].includes(
+      params.get("space") || "",
+    )
   )
     e("bridge").value = params.get("space")!;
   focus(mode === "bridge" ? "bridge" : "drop");

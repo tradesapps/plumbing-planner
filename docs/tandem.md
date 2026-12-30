@@ -251,3 +251,17 @@ Let the vent depth be z(x) with slope k > 0, and h = √(1 + k²). Project each 
     1.5 + 2.1375 h − z(25) = 1.57198232″ approximately
 
 Keeping the original X gives 1.60111298″ instead. When a positive gap m is needed to both stud and wall, retreat m from each extreme. Reserving m to the vent as well consumes (1 + k + h) m of added depth. The rolled trial splits the excess accordingly. The straight-back trial only uses (1 + h) m because X is fixed. Solve the roll by the bearing of the horizontal movement. Divide its length by tan(22½°) to obtain the rise of each offset. Check all hubs, wall planes, stud faces, vent, pipe overlaps, seat lengths and fall in the resulting assembly. The independent reconstruction checks the angular legs using their full cut lengths. The depth limit is specific to this model. Even a positive gap is not a construction tolerance.
+
+### Hold two cuts and recover the roll
+
+Open `/tandem.html?case=clean&pin=b&feed=held&drop=bridge&space=tape`. At 4¾″ on both offset pieces, the common roll window runs from about 33.0805° to 33.9200° toward the right stud. Whole degrees miss it. Pick **Nearest half degree**. The 33.5° solution uses the exact same cuts, but leaves only about 0.00867″ at the tightest limit. These two pieces are pre-cut and unglued. The vertical approach pipes are trimmed to the stops. The upper opening is still free.
+
+A span of length L between two 324s has center distance L + 1″. Its plan radius r is (L + 1) sin(22½°). The horizontal move in the rear-right quadrant is (r sin θ, r cos θ), with the second coordinate pointing back. Three inequalities must hold at this 1 19/32″ chase depth.
+
+- The stud limits rightward motion to 1.421875″.
+- The back plane limits rearward motion to 1.84375″.
+- Keep the common normal distance to the vent at least 2.1375″. Thus the backward movement plus k times the rightward movement must be at least 1.75 + 2.1375 h − z(23.578125).
+
+Intersect the three closed angle intervals first. If one common interval exists, the nearest tick to its midpoint is sufficient to test for a tick inside. Every displayed choice goes through the full check. A representative miss with an empty intersection is illustrative only. Rejection applies to these matched pieces, pinned lines, offset plane convention and trial profiles. The end-to-end vertical equation contains the term 2(L + 1) cos(22½°), so the approach lengths cannot generally be rounded to binary fractions while preserving exact endpoints.
+
+For cuts from 3⅞″ to 5⅛″ in sixteenths, 19 of the 21 matched pairs have a working continuous angle, 17 keep a half-degree mark, and 12 keep a whole degree. The [independent check](../scripts/tape_b_check.py) intersects the plan circle with lines, scans every permitted tick and replays each exported witness. Run `node_modules/.bin/vite-node scripts/tape-b.ts | python3 -B scripts/tape_b_check.py`.

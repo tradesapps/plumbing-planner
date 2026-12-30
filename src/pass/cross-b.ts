@@ -1,3 +1,4 @@
+import { tapeRoll, type TapeSetting } from "./cross-tape";
 import { Vector3 as V } from "three";
 import { separateNonNeighbors, type Solid } from "../triple/interference";
 import type { Tandem } from "./tandem";
@@ -84,13 +85,27 @@ export function crossB(
   d: DropB,
   offset: number,
   extra: number,
-  solve?: "straight" | "rolled",
+  solve?: "straight" | "rolled" | TapeSetting,
 ) {
-  const limit = solve ? chaseLimit(q, d, extra, solve === "rolled") : undefined;
-  const side = limit?.side ?? 0;
+  const pinned = typeof solve === "object";
+  const bay = crossingBay(q);
+  if (pinned && (extra !== 1.59375 || d.inlet.z !== 1.75))
+    throw Error("Check tape site");
+  const tape = pinned
+    ? tapeRoll(
+        solve,
+        bay.u.z / bay.u.x,
+        bay.at(d.inlet.x).z,
+        bay.right - body - d.inlet.x,
+      )
+    : undefined;
+  const limit =
+    !pinned && solve ? chaseLimit(q, d, extra, solve === "rolled") : undefined;
+  const side = tape?.side ?? limit?.side ?? 0;
+  if (tape) offset = tape.offset;
   if (limit) offset = limit.offset;
   if (
-    (!limit && ![0, -1.75, -1.875, -2, -2.125].includes(offset)) ||
+    (!limit && !tape && ![0, -1.75, -1.875, -2, -2.125].includes(offset)) ||
     d.source !== "print" ||
     !d.pass ||
     !Number.isFinite(offset + extra) ||
@@ -99,7 +114,6 @@ export function crossB(
     Math.abs(offset) > 5
   )
     throw Error("Check B input");
-  const bay = crossingBay(q);
   const start = along(d.inlet, up, 0.125);
   const end = start.clone().setY(54.75);
   const ventPoint = bay.at(start.x);
@@ -219,6 +233,7 @@ export function crossB(
     offset,
     side,
     limit,
+    tape,
     extra,
     corners,
     connector,
@@ -245,7 +260,13 @@ const modes = {
   chase: [-2, 2],
   tight: [-1.875, 2],
 } as const;
-export function bridge(q: Tandem, d: DropB, key: string) {
+export function bridge(
+  q: Tandem,
+  d: DropB,
+  key: string,
+  setting?: TapeSetting,
+) {
+  if (key === "tape" && setting) return crossB(q, d, 0, 1.59375, setting);
   if (
     key === "rolled" ||
     key === "flat" ||
@@ -268,10 +289,11 @@ export function bridgePacket(
   tie: Combined | undefined,
   held: boolean,
   key: string,
+  setting?: TapeSetting,
 ) {
   const args = [q, tie, held, "print", lowerStop] as const;
   const d = dropB(...args),
-    v = bridge(q, d, key);
+    v = bridge(q, d, key, setting);
   if (!v.pass) throw Error("No screened crossing");
   return {
     ...wallPacket(...args),
@@ -285,6 +307,7 @@ export function bridgePacket(
       offset: v.offset,
       side: v.side,
       studGap: v.edge,
+      tape: v.tape,
       extra: v.extra,
       clearance: v.clearance,
       wall: v.wall,
