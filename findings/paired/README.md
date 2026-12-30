@@ -124,3 +124,15 @@ One hundred candidate probes per trial including retries. Run writes one record 
 No budget cutoff occurred. The baseline missed all 768 arm and branch pins before generating even one assembled probe. It never tried the grade already fixed by the known endpoints. The direction-aware search recovered the whole set. Independent scalar replay confirmed every returned route and held endpoint within 3 × 10⁻¹⁴″. On this box the two passes took about 670 and 287 seconds respectively. No wall-clock target follows.
 
 The second column of results measures recovery on the same cases after seeing baseline failures. Distinct sites number 384. Full precision is a deliberate assumption. This test alone cannot establish usability for field dimensions or the quality of the first suggestion. In particular, 515 first choices left less than 1/16″ of exposed pipe somewhere.
+
+### Balancing the connector after placement
+
+Use the trials above with explicit policies and compare each result in order.
+
+```sh
+npx vite-node scripts/hold-challenge.ts /tmp/hold.json /tmp/before.jsonl run combined
+npx vite-node scripts/hold-challenge.ts /tmp/hold.json /tmp/after.jsonl run roomier
+python3 -B scripts/compare_hold.py /tmp/before.jsonl /tmp/after.jsonl
+```
+
+On seed 2321233 the [balanced run](hold-roomier.json) preserved all 1,536 first placements. It improved 635. The number with less than 1/16″ exposed dropped from 515 to six. Every selected route was reconstructed in Python. For each of those six cases a separate check found a less cramped alternative in slot two or three by changing bend sides and free grades. In some cases the drops move inside the same openings. These alternatives are separate from the counts for rebalancing. The [viewer](../../docs/pair.md#which-option-leaves-room) lets you compare A-014.

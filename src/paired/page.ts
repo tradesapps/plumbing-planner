@@ -433,3 +433,16 @@ if (query === "held") {
   );
   camera("detail");
 }
+
+if (query === "space") {
+  showTest(
+    solve({ ...settings, site: examples.original.site, policy: "roomier" }),
+  );
+  camera("detail");
+}
+if (query === "trade") {
+  showTest(
+    solve({ ...settings, site: examples.trade.site, policy: "roomier" }),
+  );
+  camera("detail");
+}

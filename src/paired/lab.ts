@@ -1,3 +1,4 @@
+import { roomComparison, otherPlacement } from "./room-panel";
 import { pinEvidence } from "./pin-panel";
 import { terminalInputs, terminalOutput } from "./terminal-panel";
 import { spacingPanel } from "./spacing-panel";
@@ -101,7 +102,7 @@ function noHit(t: Trial) {
     );
   }
   if (
-    t.s.policy !== "combined" &&
+    !["combined", "roomier"].includes(t.s.policy) &&
     t.s.policy !== "opposite" &&
     t.proof.physical.excluded &&
     t.proof.physical.jog.reason === "spacing"
@@ -111,7 +112,10 @@ function noHit(t: Trial) {
       "Wyes too close in both patterns",
       "Under the stated assumptions these two layouts cannot fit. Even the best possible spacing falls short of 8″. Other arrangements are still open.",
     );
-  if (t.s.policy === "combined" && t.outlet.physical.excluded)
+  if (
+    ["combined", "roomier"].includes(t.s.policy) &&
+    t.outlet.physical.excluded
+  )
     return status(
       "bad",
       "No fit in these three layouts",
@@ -174,13 +178,13 @@ function form(t: Trial) {
  <p>Plate and deck are aligned on each wall. Other framing stays fixed.</p><button class="primary">Check these openings</button></form></details>
  ${terminalInputs(t)}
  <div class="segments">${Object.entries(policies)
-   .filter(([k]) => k !== "opposite" && k !== "combined")
+   .filter(([k]) => k !== "opposite" && k !== "combined" && k !== "roomier")
    .map(
      ([k, v]) =>
        `<button data-policy="${k}" aria-pressed="${k === s.policy}">${v}</button>`,
    )
    .join("")}</div>
- <div class="patternButtons"><button class="reverseBends" data-policy="opposite" aria-pressed="${s.policy === "opposite"}">${s.policy === "opposite" ? "Testing bends on B" : "Try bends on B"}</button><button class="reverseBends" data-policy="combined" aria-pressed="${s.policy === "combined"}">Try all three</button></div>
+ <div class="patternButtons"><button class="reverseBends" data-policy="opposite" aria-pressed="${s.policy === "opposite"}">${s.policy === "opposite" ? "Testing bends on B" : "Try bends on B"}</button><button class="reverseBends" data-policy="combined" aria-pressed="${["combined", "roomier"].includes(s.policy)}">Try all three</button></div>
  <div class="usage"><label>Probe limit <select id="budget">${budgets.map((k) => `<option ${k === s.budget ? "selected" : ""}>${k}</option>`).join("")}</select></label><span>${t.query.tried} tried · ${t.query.fit.length} fit · ${t.query.near.length} near${t.query.cutoff ? " · incomplete" : ""}</span></div></div>`;
 }
 export function studyPanel(
@@ -197,8 +201,9 @@ export function studyPanel(
   el.innerHTML =
     form(t) +
     `<div class="labBody">${row ? answer(row) : noHit(t)}
+ ${otherPlacement(t, index)} ${roomComparison(t, index)}
  ${pinEvidence(t, row?.r)}
- ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && t.s.policy !== "combined" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
+ ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && !["combined", "roomier"].includes(t.s.policy) ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
  ${
    row && q
      ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
@@ -211,7 +216,7 @@ export function studyPanel(
      : ""
  }
  ${spacingPanel(t)}
- <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Try all three solves for pipe positions and connector lengths together in each layout. It chooses one balanced trial per layout and grade pair. It can still miss a cut. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
+ <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Try all three solves for pipe positions and connector lengths together in each layout. It chooses one balanced trial per layout and grade pair. It can still miss a cut. Balance socket gaps checks one extra connector length per eligible placement, using the same probe limit. The order stays fixed for comparison. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
  <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
  </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;
   render(row?.r ?? null);
@@ -260,14 +265,18 @@ export function studyPanel(
     if (d.lean === "free") set(null, null);
     if (d.lean === "plumb") set(0, t.s.site.vents?.B ?? null);
     if (d.lean === "measured") set(0.39, 0.42);
+    if (d.balance)
+      update(solve({ ...t.s, policy: d.balance as Policy }), index);
     if (d.policy) refresh({ policy: d.policy as Policy });
     if (d.error) update({ ...t, s: { ...t.s, error: Number(d.error) } }, index);
+    if (d.go) update(t, Number(d.go));
     if (d.step) update(t, (index + n + Number(d.step)) % n);
   };
 }
 
 function motion(row: Picked, s: Settings) {
-  if (s.policy !== "slide" && s.policy !== "combined") return "";
+  if (s.policy !== "slide" && !["combined", "roomier"].includes(s.policy))
+    return "";
   const q = row.choice;
   const shift = (k: "A" | "B") => q[k].x - s.site[k].x;
   if (!shift("A") && !shift("B"))

@@ -6,7 +6,7 @@ from random import Random
 import sys
 from pair_reference import construct, distance
 
-SEED = 2321233
+SEED = 2321234 if "--fresh" in sys.argv else 2321233
 PER_SHAPE = 128
 
 
@@ -67,7 +67,7 @@ def audit(path):
 
 
 if __name__=="__main__":
-    if len(sys.argv)==3 and sys.argv[1]=="--audit":
+    if len(sys.argv)>=3 and sys.argv[1]=="--audit":
         audit(sys.argv[2])
     else:
         print(json.dumps(list(samples()),allow_nan=False))

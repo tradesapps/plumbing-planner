@@ -14,7 +14,8 @@ import {
 import { verifyCuts } from "../src/paired/verify";
 import { findPair, reproduce } from "../src/paired/search";
 
-const [, , input, path, run = "validate"] = process.argv;
+const [, , input, path, run = "validate", policy = "combined"] = process.argv;
+const fresh = process.argv.includes("--fresh");
 const cases = JSON.parse(readFileSync(input, "utf8"));
 let error = 0;
 for (const { id, site, reference: g } of cases) {
@@ -97,7 +98,12 @@ for (const { id, site, shape, reference: g } of cases) {
     if (row) {
       assert.deepEqual([row.id, row.trial], [id, trial]);
     } else {
-      const result = findPair(structuredClone(site), 100, pins, "combined");
+      const result = findPair(
+        structuredClone(site),
+        100,
+        pins,
+        policy as "combined" | "roomier",
+      );
       const selected = result.fit[0] ?? result.near[0];
       const r = selected ? reproduce(site, selected, pins).r : null;
       const ends = r
@@ -142,7 +148,13 @@ for (const { id, site, shape, reference: g } of cases) {
 const audit = JSON.parse(
   execFileSync(
     "python3",
-    ["-B", "scripts/hold_reference.py", "--audit", path],
+    [
+      "-B",
+      "scripts/hold_reference.py",
+      "--audit",
+      path,
+      ...(fresh ? ["--fresh"] : []),
+    ],
     { encoding: "utf8" },
   ),
 );
@@ -150,6 +162,8 @@ console.log(
   JSON.stringify(
     {
       cases: cases.length,
+      seed: fresh ? 2321234 : 2321233,
+      policy,
       trials: step,
       referenceMaxError: error,
       ...audit,

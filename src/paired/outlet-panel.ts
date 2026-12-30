@@ -12,7 +12,7 @@ export function outletTable(t: Trial) {
       : o.centered.excluded
         ? "Centering prevents all three"
         : "Remaining main after A";
-  return `<details class="proofCard" ${t.s.policy === "combined" ? "open" : ""}>
+  return `<details class="proofCard" ${["combined", "roomier"].includes(t.s.policy) ? "open" : ""}>
  <summary>${label}</summary>
  <p>With bends on B, the main past A needs 8″ between wyes and another 2⅜″ for the outlet stop and socket. The table assumes the two vent directions above.</p>
  <table><caption>Remaining length · need 10.375″</caption>

@@ -33,7 +33,7 @@ export function pinEvidence(t: Trial, r?: Assembly) {
     const explanation =
       lean != null
         ? `The vent also fixes ${side} at ${lean}″/ft.`
-        : policy === "combined"
+        : ["combined", "roomier"].includes(policy)
           ? "Search uses the held direction."
           : "Try all three uses this direction in the search.";
     return [

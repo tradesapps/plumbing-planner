@@ -123,7 +123,14 @@ function priority(a: Suggestion, b: Suggestion) {
 }
 
 export type Policy =
-  "menu" | "length" | "adaptive" | "tape" | "slide" | "opposite" | "combined";
+  | "menu"
+  | "length"
+  | "adaptive"
+  | "tape"
+  | "slide"
+  | "opposite"
+  | "combined"
+  | "roomier";
 export function findPair(
   site: PairSite,
   budget = 100,
@@ -139,6 +146,7 @@ export function findPair(
       "slide",
       "opposite",
       "combined",
+      "roomier",
     ].includes(policy)
   )
     throw Error("Unknown search policy");
@@ -183,7 +191,8 @@ export function findPair(
     reserve: 0,
   });
   const opposite = policy === "opposite";
-  const counts = opposite || policy === "combined" ? [] : patterns.map(counter);
+  const joint = policy === "combined" || policy === "roomier";
+  const counts = opposite || joint ? [] : patterns.map(counter);
   let total = A.values.length * B.values.length * counts.length;
   let tried = 0;
   function probe(
@@ -193,6 +202,7 @@ export function findPair(
     ax = site.A.x,
     bx = site.B.x,
     onB = opposite,
+    replace = false,
   ) {
     tried++;
     row.tried++;
@@ -220,7 +230,9 @@ export function findPair(
       )
     )
       throw Error("Counterexample to opening certificate");
-    (r.status === "fit" ? fit : near).push(suggestion(r, row.cut));
+    const choice = suggestion(r, row.cut);
+    if (!replace) (r.status === "fit" ? fit : near).push(choice);
+    return choice;
   }
   // Preserve the frozen menu order first. Analytic probes get the
   // remaining budget only on sites where that menu did not find a fit.
@@ -242,7 +254,7 @@ export function findPair(
         if (w) extra.push({ ga, gb, cut: w.tape?.best ?? w.best });
       }
   } else if (
-    policy !== "combined" &&
+    !joint &&
     policy !== "menu" &&
     !fit.length &&
     tried === total &&
@@ -305,7 +317,7 @@ export function findPair(
       }
     }
   }
-  if (policy === "combined" && A.values.length && B.values.length) {
+  if (joint && A.values.length && B.values.length) {
     for (const strict of [true, false]) {
       if (fit.length || tried < total) break;
       const proposals = arrangements(site, pins, strict, {
@@ -320,6 +332,56 @@ export function findPair(
         probe(q.ga, q.gb, row, q.ax, q.bx, q.pattern === "B");
       }
     }
+  }
+  fit.sort(priority);
+  near.sort((a, b) => b.clearance - a.clearance || priority(a, b));
+  // Preserve order for comparisons. Each left/right toggle represents
+  // identical grades, positions, pattern and pins. Only free cuts may move.
+  const adjustments: {
+    prior: Suggestion;
+    result: "direct" | "limited" | "budget" | "pin" | "rejected" | "improved";
+  }[] = [];
+  if (policy === "roomier") {
+    for (const list of [fit, near])
+      for (const [index, prior] of list.entries()) {
+        const { A: a, B: b, window: w } = prior;
+        if (!prior.cut || !w || w.spare <= prior.gap + 1e-9) {
+          adjustments.push({ prior, result: prior.cut ? "limited" : "direct" });
+          continue;
+        }
+        total++;
+        if (tried >= budget) {
+          adjustments.push({ prior, result: "budget" });
+          continue;
+        }
+        const row = counter(w.best);
+        counts.push(row);
+        const next = probe(
+          a.grade,
+          b.grade,
+          row,
+          a.x,
+          b.x,
+          prior.offsetSide === "B",
+          true,
+        );
+        // Do not accept a worse bore or smaller modeled body separation.
+        if (
+          !next ||
+          next.status !== prior.status ||
+          next.gap <= prior.gap + 1e-9 ||
+          next.clearance + 1e-10 < prior.clearance ||
+          next.body + 1e-10 < prior.body
+        ) {
+          adjustments.push({
+            prior,
+            result: row.pinnedOut ? "pin" : "rejected",
+          });
+          continue;
+        }
+        list[index] = next;
+        adjustments.push({ prior, result: "improved" });
+      }
   }
   const cutoff = tried < total;
   const proofs = [A.proof, B.proof];
@@ -336,12 +398,12 @@ export function findPair(
             : cutoff
               ? "cutoff"
               : "menu-miss";
-  fit.sort(priority);
-  near.sort((a, b) => b.clearance - a.clearance || priority(a, b));
+
   return {
     site,
     policy,
     terminalConflicts,
+    adjustments,
     menuProbes,
     centeredProbes,
     answer,

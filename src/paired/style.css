@@ -615,3 +615,14 @@
   line-height: 1.5;
   margin-block: 7px;
 }
+.balanceCard {
+  border-block: 1px solid var(--hair);
+  margin: 12px 0;
+  padding: 0 0 12px;
+}
+.balanceCard p {
+  color: #3c5962;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 4px 0;
+}

@@ -228,3 +228,13 @@ Open **[/pair.html?case=held](../pair.html?case=held)**. The starting input cont
 The original search only used a held pipe to reject routes. If the position required a different grade from every sampled grade, it could never propose the right placement. **Try all three** also reads the pipe direction. An arm, vent, drop, stub or branch determines its wall grade through the known orthogonal connections. An offset connector is harder. Let m be the direction of the main, w the direction of the held connector and v the unknown parallel branch direction. Both 45° fittings require v·m = v·w = √½. The point closest to the origin on the intersection of these two planes is √½ (m+w)/(1+m·w). Add or subtract a multiple of the unit normal to both to obtain the possible unit vectors. Try each consistent with the side of the wall and the grade limits. Reconstruct every cut and check the original endpoints again.
 
 A main inlet, link or outlet constrains wye stations instead. Its direction alone cannot reveal a unique wall grade. Recorded coordinates retain full precision even when a displayed dimension is rounded. A tape reading is a different input from two exact modeled ends.
+
+## Which option leaves room?
+
+Open **[/pair.html?case=space](../pair.html?case=space)**. Compare the cuts using **Show original cuts** and **Balance socket gaps**. A connector cut of about 3.155″ leaves only 0.02673″ exposed somewhere in the route. Shorten that connector to about 2.201″ and the smallest visible run increases to 0.70086″. This changes the adjacent cuts and wye position. The drop axes, wall grades, fittings and held cuts stay fixed.
+
+![Two wall sections and a comparison of the smallest exposed lengths](reach/pair-space.jpg)
+
+The solver checks the length that maximizes the smallest modeled free section in the connector window. Each additional check consumes a probe. It keeps the original if a pin would move, a physical check fails, the bore or body gap gets worse, the exposed length does not improve or the budget runs out. This does not guarantee a particular installation sequence, clearance to rotate a fitting, or room for a tool.
+
+Try **[/pair.html?case=trade](../pair.html?case=trade)**. The first option has less than 1/16″ of exposed pipe. **See roomier option** shows another already verified choice. In this case the bends move to A and both wall grades change. **Return to first choice** reverses the comparison. The shortcut looks for a nominal fit with both body separation and exposed pipe at least ⅛″ and no reduction in either or the minimum bore allowance. The two fractions are display thresholds. They have no code or manufacturer authority.

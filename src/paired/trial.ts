@@ -13,6 +13,13 @@ import { type Pin, holds, pin, type TubeId } from "./assembly";
 import { Vector3 as V } from "three";
 
 export const examples = {
+  trade: {
+    name: "Swap bend sides",
+    site: {
+      A: { x: 23.584538, diameter: 2.67717 },
+      B: { x: 29.258091, diameter: 2.701078 },
+    },
+  },
   original: { name: "Shared drain", site: original },
   outlet: {
     name: "Short main · A at 25⅞″",
@@ -97,6 +104,7 @@ export const policies = {
   slide: "Use room",
   opposite: "Bends on B",
   combined: "All three",
+  roomier: "Balance",
 };
 export function solve(s: Settings) {
   if (
@@ -208,6 +216,7 @@ export function serialize(t: Trial, index = 0) {
     spacing: t.proof,
     outlet: t.outlet,
     selected: row?.choice ?? null,
+    adjustment: t.query.adjustments[index] ?? null,
     comparison: row ? compareStops(row.r, t.s.pins) : null,
     ends: row
       ? Object.fromEntries(

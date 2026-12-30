@@ -24,7 +24,7 @@ export function spacingPanel(t: Trial) {
   return (
     outletTable(t) +
     `<details class="proofCard" ${!t.entries.length ? "open" : ""}>
- <summary>${t.s.policy === "opposite" || t.s.policy === "combined" ? "Compare straight and bends on A" : p.physical.excluded ? "Both patterns ruled out" : p.reserve.excluded ? "Full allowance ruled out" : p.centered.excluded ? "Centered fit ruled out" : "What the spacing check covers"}</summary>
+ <summary>${t.s.policy === "opposite" || ["combined", "roomier"].includes(t.s.policy) ? "Compare straight and bends on A" : p.physical.excluded ? "Both patterns ruled out" : p.reserve.excluded ? "Full allowance ruled out" : p.centered.excluded ? "Centered fit ruled out" : "What the spacing check covers"}</summary>
  <p>${blurb(p)}</p>
  <table><caption>Upper bounds on wye spacing · need 8″</caption>
  <thead><tr><th>Drop position</th><th>Direct</th><th>Bends on A</th></tr></thead>
@@ -38,7 +38,7 @@ export function spacingPanel(t: Trial) {
 export function emptyChart(t: Trial) {
   const p = t.proof;
   if (t.query.terminalConflicts.length) return blockedVent(t);
-  if (t.s.policy === "combined") return combinedEmpty(t);
+  if (["combined", "roomier"].includes(t.s.policy)) return combinedEmpty(t);
   if (t.s.policy === "opposite")
     return `<article><small>TWO BENDS ON B</small><strong>${t.query.cutoff ? "Search incomplete" : "No route to display"}</strong><p>No result for this selection of grades and cuts with centered drops. Other settings and layouts remain open.</p></article>`;
   const scope = p.physical.excluded
