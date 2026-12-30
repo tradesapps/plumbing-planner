@@ -97,3 +97,17 @@ npx vite-node scripts/outlet-challenge.ts /tmp/outlet.json /tmp/combined.json co
 npx vite-node scripts/check-outlet.ts /tmp/outlet.json >/tmp/bounds.json
 python3 -B scripts/check_outlet.py /tmp/bounds.json
 ```
+
+## Prospective held-pipe challenge
+
+Search baseline d5afa70. The seed and protocol were declared in [#232](https://github.com/tradesapps/plumbing-planner/issues/232#issuecomment-8206007944) before writing the generator. Seed 2321233 gives 384 synthetic reference solutions, 128 each for direct, A and B. No rejections or retries. CPU replay matched the initial 384 references within 3 × 10⁻¹⁴ inch before discovery. The input SHA-256 under Python 3.12 is 5aecb9b8f5a58cea5d0082e000ce9d2ef6c1d1e74a2660e797ff8c3086dd24f6.
+
+Each case is tested four times. Search takes only the four opening measurements and either no constraint, the actual A arm, the downstream diagonal or offset connector, or the complete 3″ inlet. A held pipe specifies its identity, size and two cut ends as available on a real pin. No numerical route choices are passed. Trials on a given case are paired, not independent. A clearance exception or a budget exhaustion is a miss for recovery. No real-world frequency is inferred from these deliberately planted observations.
+
+```sh
+python3 -B scripts/hold_reference.py > /tmp/hold.json
+npx vite-node scripts/hold-challenge.ts /tmp/hold.json /tmp/routes.jsonl validate
+npx vite-node scripts/hold-challenge.ts /tmp/hold.json /tmp/routes.jsonl run
+```
+
+One hundred candidate probes per trial including retries. Run writes one record per trial and invokes the independent Python endpoint replay at the end. To resume an interrupted experiment, use resume in place of run with unchanged source and input.
