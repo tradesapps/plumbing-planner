@@ -1,0 +1,202 @@
+import { svg } from "../wall/icons";
+import {
+  examples,
+  budgets,
+  errors,
+  policies,
+  sensitivity,
+  select,
+  solve,
+  type Settings,
+  type Trial,
+} from "./trial";
+import type { Policy } from "./search";
+import type { Assembly } from "./assembly";
+import { title } from "./panel";
+type Picked = NonNullable<ReturnType<typeof select>>;
+const inches = (n: number, dec = 5) =>
+  (Math.abs(n) < 0.5 * 10 ** -dec ? 0 : n).toFixed(dec) + "″";
+const status = (tone: string, head: string, desc: string) =>
+  `<div class="verdict ${tone}"><div>${svg(tone === "good" ? "check" : "warn")}<b>${head}</b></div><p>${desc}</p></div>`;
+
+function graph(row: Picked) {
+  const q = row.choice,
+    w = q.window;
+  if (!w) return "<p>The straight branch needs no offset connector.</p>";
+  const tick = 1 / 16;
+  const start = Math.floor(w.lo * 16) / 16 - tick / 2,
+    end = Math.ceil(w.hi * 16) / 16 + tick / 2;
+  const x = (v: number) => 14 + (312 * (v - start)) / (end - start);
+  const marks = Array.from(
+    { length: Math.round((end - start) * 16) },
+    (_, i) => start + (i + 0.5) * tick,
+  );
+  return `<h2>Connector cut <small>${inches(q.cut, 6)}</small></h2>
+ <svg class="interval" viewBox="0 0 340 76" role="img" aria-label="Cut interval with sixteenth-inch marks. Selected length ${inches(q.cut, 6)}">
+ <rect x="14" y="27" width="312" height="10" fill="#dfe6e8" rx="4"/>
+ <rect x="${x(w.lo)}" y="26" height="12" width="${x(w.hi) - x(w.lo)}" fill="#00806d"/>
+ ${marks.map((m) => `<path d="M${x(m)} 25v16" stroke="${m >= w.lo && m <= w.hi ? "#c5f5e6" : "#637d86"}"/>`).join("")}
+ <path d="M${x(q.cut)} 17v31" stroke="#182f39" stroke-width="2.5"/>
+ <path d="M${x(q.cut) - 5} 12h10l-5 7z" fill="#182f39"/>
+ <g fill="#374c57" font-size="12"><text x="14" y="65">${inches(w.lo, 6)} min</text><text x="326" y="65" text-anchor="end">${inches(w.hi, 6)} max</text></g></svg>
+ <p>${w.tape ? `${w.tape.count} sixteenth-inch mark${w.tape.count === 1 ? "" : "s"} in the socket range.${w.tape.count === 1 ? " Only " + inches(w.tape.first, 4) + "." : ""}` : "No 1/16″ mark fits between the green limits at these grades. Try 1/16″ cut to let the solver change grades."}</p>`;
+}
+
+function field(row: Picked, s: Settings) {
+  const r = sensitivity(row, s.error);
+  const desc =
+    r.verdict === "contact"
+      ? `Pipe could enter wood by ${inches(-r.air)}.`
+      : r.verdict === "allowance"
+        ? `The pipe still clears by ${inches(r.air)}. The allowance is short by ${inches(-r.spare)} radially.`
+        : `The requested allowance still has ${inches(r.spare)} of radial space.`;
+  return `<h2>Center error <small>Fixed pipe · either wall</small></h2>
+ <div class="segments">${errors.map((e, i) => `<button aria-pressed="${e === s.error}" data-error="${e}">${["None", "±1/64″", "±1/32″", "±1/16″"][i]}</button>`).join("")}</div>
+ <p class="explain">${desc} Worst case along the wall only.</p>`;
+}
+function answer(row: Picked) {
+  const q = row.choice;
+  const mark = q.cut ? "Two 45° bends" : "Straight branches";
+  if (q.status === "reserve")
+    return status(
+      "warn",
+      "Clearance short",
+      `${mark}. The pipe clears the wood, but it needs ${inches(-2 * q.clearance)} more opening diameter for the requested allowance.`,
+    );
+  const tight = Math.min(q.gap, q.body) < 0.125;
+  if (tight)
+    return status(
+      "warn",
+      "Very tight nominal fit",
+      `${mark}. Only ${inches(Math.min(q.gap, q.body))} between the closest modeled parts.${q.branchFall <= 0.25000001 ? " A branch is at minimum fall." : ""}`,
+    );
+  if (q.clearance < 1 / 32)
+    return status(
+      "warn",
+      "Check the opening centers",
+      `${mark}. Only ${inches(q.clearance)} of radial allowance remains.`,
+    );
+  return status(
+    "good",
+    "Nominal fit",
+    `${mark}. Checked ${Object.keys(row.r.cuts).length} cuts. Confirm fitting shapes and field dimensions.`,
+  );
+}
+function noHit(t: Trial) {
+  switch (t.query.answer) {
+    case "cutoff":
+      return status(
+        "warn",
+        "Search incomplete",
+        "The budget ran out. Untested settings remain. Raise the probe limit to continue.",
+      );
+    case "menu-miss":
+      return status(
+        "warn",
+        "No fit found here",
+        t.s.pins.length
+          ? "Pins limit the available routes. Return to the plan to change them."
+          : "Checked only the listed patterns and settings. Other cuts, grades or fitting combinations may work.",
+      );
+    case "allowance-blocks-patterns":
+      return status(
+        "warn",
+        "Allowance blocked",
+        "At least one drop cannot provide full clearance in these patterns. No checked alternative to display.",
+      );
+    default:
+      return status(
+        "bad",
+        "Drop blocked in both patterns",
+        "Under these bore and fall assumptions, the pipe cannot pass one of the walls. Other routes remain untested.",
+      );
+  }
+}
+function form(t: Trial) {
+  const s = t.s,
+    site = s.site;
+  const preset = Object.entries(examples).find(([, ex]) =>
+    ["A", "B"].every((k) => {
+      const side = k as "A" | "B";
+      return (
+        site[side].x === ex.site[side].x &&
+        site[side].diameter === ex.site[side].diameter
+      );
+    }),
+  )?.[0];
+  return `<div class="intro"><button class="return" data-back>‹ Back to plan</button><div class="eyebrow"><i></i>Search test · synthetic walls</div>
+ <h1>What fits here?</h1>
+ <select aria-label="Challenge" id="preset">${Object.entries(examples)
+   .map(
+     ([id, v]) =>
+       `<option value="${id}" ${preset === id ? "selected" : ""}>${v.name}</option>`,
+   )
+   .join(
+     "",
+   )}<option disabled ${!preset ? "selected" : ""}>Custom bores</option></select>
+ ${s.pins.length ? `<p>Holding ${s.pins.map((q) => title(q.id)).join(", ")} from the plan.</p>` : ""}
+ <details><summary>Opening measurements</summary>
+ <form id="measure"><div><b>Wall</b><b>X (in)</b><b>Diameter (in)</b></div>${(["A", "B"] as const).map((side) => `<div><b>${side}</b><input required type="number" name="${side}x" aria-label="${side} center" min="${side === "A" ? 20 : 26}" max="${side === "A" ? 26 : 32}" step=".000001" value="${site[side].x}"/><input required type="number" aria-label="${side} diameter" name="${side}d" min="2.375" max="2.75" step=".000001" value="${site[side].diameter}"/></div>`).join("")}
+ <p>Plate and deck are aligned on each wall. Other framing stays fixed.</p><button class="primary">Check these openings</button></form></details>
+ <div class="segments">${Object.entries(policies)
+   .map(
+     ([k, v]) =>
+       `<button data-policy="${k}" aria-pressed="${k === s.policy}">${v}</button>`,
+   )
+   .join("")}</div>
+ <div class="usage"><label>Probe limit <select id="budget">${budgets.map((k) => `<option ${k === s.budget ? "selected" : ""}>${k}</option>`).join("")}</select></label><span>${t.query.tried} tried · ${t.query.fit.length} fit · ${t.query.near.length} near${t.query.cutoff ? " · incomplete" : ""}</span></div></div>`;
+}
+export function studyPanel(
+  el: HTMLElement,
+  t: Trial,
+  index: number,
+  render: (r: Assembly | null) => void,
+  update: (n: Trial, i: number) => void,
+  back: () => void,
+) {
+  const row = select(t, index),
+    q = row?.choice;
+  const n = t.entries.length;
+  el.innerHTML =
+    form(t) +
+    `<div class="labBody">${row ? answer(row) : noHit(t)}
+ ${
+   row && q
+     ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
+ ${graph(row)}${field(row, t.s)}
+ <div class="now"><dl>
+ <dt>Lowest branch fall</dt><dd>${inches(q.branchFall, 6)}/ft</dd><dt>Link gap</dt><dd>${inches(q.linkGap)}</dd>
+ <dt>Least exposed pipe</dt><dd>${inches(q.gap)}</dd><dt>Radial spare at bores</dt><dd>${inches(q.clearance)}</dd></dl></div>`
+     : ""
+ }
+ <details><summary>What did search cover?</summary><p>Centered drops and two patterns. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. All three can try intermediate grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
+ <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
+ </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;
+  render(row?.r ?? null);
+  const preset = el.querySelector<HTMLSelectElement>("#preset")!;
+  const budget = el.querySelector<HTMLSelectElement>("#budget")!;
+  const measure = el.querySelector<HTMLFormElement>("#measure")!;
+  const refresh = (s: Partial<Settings>) => update(solve({ ...t.s, ...s }), 0);
+  preset.onchange = () =>
+    refresh({ site: examples[preset.value as keyof typeof examples].site });
+  budget.onchange = () => refresh({ budget: Number(budget.value) });
+  measure.onsubmit = (e) => {
+    e.preventDefault();
+    const f = new FormData(measure);
+    refresh({
+      site: {
+        A: { x: Number(f.get("Ax")), diameter: Number(f.get("Ad")) },
+        B: { x: Number(f.get("Bx")), diameter: Number(f.get("Bd")) },
+      },
+    });
+  };
+  el.onclick = (e) => {
+    const btn = (e.target as Element).closest("button");
+    if (!btn) return;
+    const d = btn.dataset;
+    if (d.back !== undefined) back();
+    if (d.policy) refresh({ policy: d.policy as Policy });
+    if (d.error) update({ ...t, s: { ...t.s, error: Number(d.error) } }, index);
+    if (d.step) update(t, (index + n + Number(d.step)) % n);
+  };
+}

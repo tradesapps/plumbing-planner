@@ -1,0 +1,204 @@
+import {
+  findPair,
+  original,
+  reproduce,
+  type PairSite,
+  type Policy,
+} from "./search";
+import { type Pin, holds } from "./assembly";
+import { Vector3 as V } from "three";
+
+export const examples = {
+  original: { name: "Shared drain", site: original },
+  long: {
+    name: "Beyond the menu",
+    site: {
+      A: { x: 24.868989, diameter: 2.676138 },
+      B: { x: 27.135021, diameter: 2.68158 },
+    },
+  },
+  sliver: {
+    name: "Almost touching",
+    site: {
+      A: { x: 24.790802, diameter: 2.625 },
+      B: { x: 26.553093, diameter: 2.625 },
+    },
+  },
+  narrow: {
+    name: "Between grades",
+    site: {
+      A: { x: 21.267041, diameter: 2.570228 },
+      B: { x: 31.471558, diameter: 2.680662 },
+    },
+  },
+  near: {
+    name: "Allowance short",
+    site: {
+      A: { x: 20.672401, diameter: 2.545776 },
+      B: { x: 31.272555, diameter: 2.616284 },
+    },
+  },
+  blocked: {
+    name: "Wood interference",
+    site: {
+      A: { x: 20.890062, diameter: 2.628832 },
+      B: { x: 31.389174, diameter: 2.386319 },
+    },
+  },
+};
+export type Settings = {
+  site: PairSite;
+  budget: number;
+  policy: Policy;
+  error: number;
+  pins: Pin[];
+};
+export const settings: Settings = {
+  site: examples.sliver.site,
+  policy: "adaptive",
+  budget: 100,
+  error: 1 / 32,
+  pins: [],
+};
+export const errors = [0, 1 / 64, 1 / 32, 1 / 16];
+export const budgets = [0, 21, 64, 100, 200];
+export const policies = {
+  menu: "Presets",
+  adaptive: "Free cut",
+  tape: "1/16″ cut",
+};
+export function solve(s: Settings) {
+  if (
+    !errors.includes(s.error) ||
+    !budgets.includes(s.budget) ||
+    typeof s.policy !== "string" ||
+    !Object.hasOwn(policies, s.policy)
+  )
+    throw Error("Invalid settings");
+  if (
+    !Array.isArray(s.pins) ||
+    s.pins.length > 17 ||
+    new Set(s.pins.map((p) => p.id)).size !== s.pins.length
+  )
+    throw Error("Invalid held pipes");
+  const pins = s.pins.map((pin) => {
+    const vec = (p: V) => {
+      if (![p.x, p.y, p.z].every(Number.isFinite))
+        throw Error("Invalid coordinate");
+      return new V(p.x, p.y, p.z);
+    };
+    if (
+      typeof pin.id !== "string" ||
+      !/^([AB]\.(arm|stub|wall|vent|drop|branch)|A\.(before|middle)|inlet|bridge|outlet)$/.test(
+        pin.id,
+      ) ||
+      ![1.5, 2, 3].includes(pin.size)
+    )
+      throw Error("Invalid cut");
+    return { ...pin, a: vec(pin.a), z: vec(pin.z) };
+  });
+  const query = findPair(s.site, s.budget, pins, s.policy);
+  const entries = [...query.fit, ...query.near];
+  return { s: { ...s, pins }, query, entries };
+}
+export type Trial = ReturnType<typeof solve>;
+export function select(t: Trial, index = 0) {
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= Math.max(1, t.entries.length)
+  )
+    throw Error("Missing selected route");
+  const choice = t.entries[index];
+  if (!choice) return null;
+  const { r, c } = reproduce(t.s.site, choice, t.s.pins);
+  return { r, c, choice, index };
+}
+export function sensitivity(
+  row: NonNullable<ReturnType<typeof select>>,
+  error: number,
+) {
+  const { r } = row;
+  const spare =
+    Math.min(r.A.independent.reserve[0], r.B.independent.reserve[0]) - error;
+  const air =
+    Math.min(r.A.independent.physical[0], r.B.independent.physical[0]) - error;
+  const minBranch = Math.min(
+    r.A.model.pipe.branch.fall,
+    r.B.model.pipe.branch.fall,
+  );
+  return {
+    spare,
+    air,
+    minBranch,
+    atMinimum: minBranch <= 0.25000001,
+    verdict: air < 0 ? "contact" : spare < 0 ? "allowance" : "clear",
+  };
+}
+export function serialize(t: Trial, index = 0) {
+  const row = select(t, index);
+  return {
+    schema: "reach-site-1",
+    units: "in",
+    settings: t.s,
+    index,
+    verdict: t.query.answer,
+    probes: t.query.tried,
+    selected: row?.choice ?? null,
+    ends: row
+      ? Object.fromEntries(
+          Object.entries(row.r.cuts).map(([key, q]) => [
+            key,
+            { size: q.size, a: q.a, z: q.z },
+          ]),
+        )
+      : null,
+    limits:
+      "Synthetic wall planes, nominal fittings. One site study. No real-world feasibility claim.",
+  };
+}
+export function restore(x: ReturnType<typeof serialize>) {
+  if (!x || x.schema !== "reach-site-1" || x.units !== "in")
+    throw Error("Expected a site study");
+  const t = solve(x.settings);
+  const row = select(t, x.index);
+  if (
+    !Number.isInteger(x.index) ||
+    x.verdict !== t.query.answer ||
+    x.probes !== t.query.tried
+  )
+    throw Error("Changed verdict");
+  if (row) {
+    const keys = Object.keys(row.r.cuts);
+    if (
+      !x.ends ||
+      Object.keys(x.ends).length !== keys.length ||
+      !keys.every((k) => Object.hasOwn(x.ends!, k)) ||
+      !Object.values(x.ends).every((q) =>
+        [q.a.x, q.a.y, q.a.z, q.z.x, q.z.y, q.z.z].every(Number.isFinite),
+      ) ||
+      !holds(
+        row.r,
+        Object.entries(x.ends).map(([k, v]) => ({
+          id: k as Pin["id"],
+          a: v.a,
+          z: v.z,
+          size: v.size,
+        })),
+      )
+    )
+      throw Error("Changed cut");
+    if (
+      x.selected?.cut !== row.choice.cut ||
+      x.selected.A.x !== row.choice.A.x ||
+      x.selected.B.x !== row.choice.B.x ||
+      Math.abs(x.selected.A.grade - row.choice.A.grade) > 1e-10 ||
+      Math.abs(x.selected.B.grade - row.choice.B.grade) > 1e-10 ||
+      ![x.selected.A.grade, x.selected.B.grade].every(Number.isFinite) ||
+      x.selected?.status !== row.choice.status
+    )
+      throw Error("Changed selection");
+  } else if (x.selected !== null || x.ends !== null)
+    throw Error("Unexpected endpoints");
+  return { t, index: x.index };
+}

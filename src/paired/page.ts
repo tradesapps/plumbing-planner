@@ -1,6 +1,9 @@
 import "../wall/style.css";
 import "../study/style.css";
 import "./style.css";
+import { studyPanel } from "./lab";
+import { solve, serialize, restore, settings, type Trial } from "./trial";
+import { type Assembly } from "./assembly";
 import { findPair, original } from "./search";
 import { svg } from "../wall/icons";
 import { downloadJSON } from "../reach/outlet-handoff";
@@ -51,21 +54,25 @@ $("app").innerHTML = `<header>
  <button id="sectionButton" class="glass" data-view="detail">Inspect wyes ${svg("arrow")}</button>
  <nav id="views" class="glass">${Object.entries(views)
    .map(([k, v]) => `<button data-view="${k}">${v}</button>`)
-   .join("")}</nav></section>
- <aside><div class="intro"><div class="eyebrow"><i></i>Two lavatories · PVC</div><h1>One shared main</h1>
+   .join(
+     "",
+   )}</nav><div id="empty" hidden><strong>No route to display</strong><span>See the search result for this test.</span></div></section>
+ <aside id="trial"><div class="intro"><div class="eyebrow"><i></i>Two lavatories · PVC</div><h1>One shared main</h1>
  <select id="demo" aria-label="Framing trial">${Object.entries(layouts)
    .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
    .join("")}</select>
  <div id="info"></div><p id="message" role="alert" hidden></p></div>
- <nav id="tabs"><button data-tab="explore">Options</button><button data-tab="cuts">Cut list</button><button data-tab="evidence">Evidence</button></nav>
+ <nav id="tabs"><button data-tab="explore">Options</button><button data-tab="cuts">Cut list</button><button data-tab="evidence">Evidence</button><button id="study">Test site</button></nav>
  <div id="details"></div>
- <footer>Nominal geometry on a synthetic site. Confirm structure, venting and actual parts before use.</footer></aside></main>`;
+ <footer>Nominal geometry on a synthetic site. Confirm structure, venting and actual parts before use.</footer></aside><aside id="lab" hidden></aside></main>`;
 const selector = $("demo") as HTMLSelectElement,
   layer = $("layer") as HTMLSelectElement,
   file = $("file") as HTMLInputElement;
 const stage = pairScene($("world"), pick);
+let labState: { t: Trial; index: number } | undefined;
+let current: Assembly | null = null;
 function pick(id: PickId | null) {
-  stage.highlight(id, plan.pins);
+  stage.highlight(id, labState?.t.s.pins ?? plan.pins);
   $("selected").hidden = !id;
   $("sectionButton").hidden = !!id || mode === "detail";
   if (!id) {
@@ -73,12 +80,12 @@ function pick(id: PickId | null) {
     return;
   }
   const key = id as TubeId,
-    p = plan.chosen.cuts[key];
+    p = (labState ? current : plan.chosen)?.cuts[key];
   const summary = p
     ? `${size(p.cut)} cut · ${size(p.gap)} exposed`
     : "Illustrative fitting profile";
   $("selected").innerHTML =
-    `<div><strong>${title(id)}</strong><small>${summary}</small></div>${p ? pinButton(plan, key) : ""}<button id="clear" aria-label="Deselect">${svg("close")}</button>`;
+    `<div><strong>${title(id)}</strong><small>${summary}</small></div>${p && !labState ? pinButton(plan, key) : ""}<button id="clear" aria-label="Deselect">${svg("close")}</button>`;
   $("clear").onclick = () => pick(null);
 }
 function camera(v: View) {
@@ -122,12 +129,74 @@ function panel() {
 }
 let revision = 0;
 function warn(e: unknown) {
+  if (labState) {
+    const error = document.createElement("p");
+    error.setAttribute("role", "alert");
+    error.textContent = typeof e === "string" ? e : "Cannot verify this trial.";
+    $("lab").querySelector('[role="alert"]')?.remove();
+    $("lab").prepend(error);
+    $("lab").scrollTop = 0;
+    return;
+  }
   selector.value = plan.site;
   $("message").textContent =
-    e instanceof Error ? e.message : "Cannot load this trial.";
+    e instanceof Error
+      ? e.message
+      : typeof e === "string"
+        ? e
+        : "Cannot load this trial.";
   $("message").hidden = false;
 }
+function showTest(t: Trial, index = 0) {
+  revision++;
+  const first = !labState;
+  labState = { t, index };
+  $("trial").hidden = true;
+  $("lab").hidden = false;
+  studyPanel(
+    $("lab"),
+    t,
+    index,
+    (r) => {
+      current = r;
+      $("empty").hidden = !!r;
+      $("world")
+        .parentElement!.querySelectorAll<HTMLElement>(".top,.zoom,#views")
+        .forEach((el) => {
+          el.inert = !r;
+        });
+      if (r) stage.load(r, t.s.pins);
+      pick(null);
+    },
+    showTest,
+    () => apply(plan),
+  );
+  if (first) $("lab").scrollTop = 0;
+}
+$("study").onclick = () => {
+  const { A, B } = plan.chosen;
+  showTest(
+    solve({
+      ...settings,
+      pins: plan.pins,
+      site: {
+        A: { x: A.placement.x, diameter: 2.625 },
+        B: { x: B.placement.x, diameter: layouts[plan.site].bDiameter },
+      },
+    }),
+  );
+};
 function apply(next: Plan) {
+  labState = undefined;
+  current = null;
+  $("trial").hidden = false;
+  $("lab").hidden = true;
+  $("empty").hidden = true;
+  $("world")
+    .parentElement!.querySelectorAll<HTMLElement>(".top,.zoom,#views")
+    .forEach((el) => {
+      el.inert = false;
+    });
   revision++;
   plan = next;
   $("message").hidden = true;
@@ -196,7 +265,7 @@ $("minus").onclick = () => stage.zoom(1 / 1.33);
 $("focus").onclick = () => camera(mode);
 $("reset").onclick = () => {
   if (
-    plan.pins.length &&
+    (plan.pins.length || labState?.t.s.pins.length) &&
     !confirm("Release all held pipes and return to fixed openings?")
   )
     return;
@@ -208,7 +277,9 @@ $("reset").onclick = () => {
   camera("both");
 };
 $("save").onclick = () =>
-  downloadJSON(pack(plan), "shared-main-" + plan.site + ".json");
+  labState
+    ? downloadJSON(serialize(labState.t, labState.index), "reach-site.json")
+    : downloadJSON(pack(plan), "shared-main-" + plan.site + ".json");
 $("open").onclick = () => file.click();
 file.onchange = async () => {
   const f = file.files?.[0];
@@ -219,9 +290,23 @@ file.onchange = async () => {
     if (f.size > 500000) throw Error();
     const data = await f.text();
     if (ticket !== revision) return;
-    const next = unpack(JSON.parse(data));
+    const parsed = JSON.parse(data);
+    if (parsed?.schema === "reach-site-1") {
+      const restored = restore(parsed);
+      if (
+        (plan.pins.length || labState?.t.s.pins.length) &&
+        !confirm(
+          "Open the saved site with its own pins? Back to plan keeps the original pins.",
+        )
+      )
+        return;
+      showTest(restored.t, restored.index);
+      camera("detail");
+      return;
+    }
+    const next = unpack(parsed);
     if (
-      plan.pins.length &&
+      (plan.pins.length || labState?.t.s.pins.length) &&
       !confirm("Replace the current trial and its pins with the saved trial?")
     )
       return;
@@ -235,3 +320,8 @@ file.onchange = async () => {
 };
 apply(plan);
 camera(mode);
+
+if (query === "challenge") {
+  showTest(solve(settings));
+  camera("detail");
+}

@@ -157,3 +157,135 @@
   min-height: 36px;
   padding: 6px 11px;
 }
+#tabs {
+  gap: 6px;
+  justify-content: space-between;
+}
+#tabs #study,
+.return {
+  color: var(--green);
+  font-weight: 650;
+}
+#empty {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: #233443;
+  color: #eef7f8;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 8px;
+}
+#empty strong {
+  font-size: 22px;
+}
+#empty span {
+  color: #c1d0d4;
+}
+#lab [role="alert"] {
+  background: #fff2df;
+  color: #873702;
+  padding: 10px var(--pad);
+}
+#lab .intro {
+  padding-top: 9px;
+}
+.return {
+  padding-inline: 0;
+  font-size: 13px;
+  min-height: 30px;
+  margin-bottom: 4px;
+}
+#preset,
+#budget {
+  background: #f6f9f8;
+  border: 1px solid #bfcdcc;
+  color: var(--ink);
+  padding: 8px;
+  border-radius: 6px;
+  font: inherit;
+}
+#preset {
+  width: 100%;
+  font-weight: 600;
+}
+#lab details {
+  font-size: 13px;
+  margin: 12px 0;
+}
+#measure > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42px 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0;
+  color: var(--ink);
+}
+#measure button {
+  margin: 6px 0;
+}
+#lab .segments {
+  display: flex;
+  gap: 3px;
+  border-radius: 7px;
+  background: #edf2f2;
+  padding: 3px;
+}
+#lab .segments button {
+  flex: 1;
+  padding: 4px;
+  font-size: 13px;
+  color: #37535e;
+  white-space: nowrap;
+}
+#lab .segments button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.usage {
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  gap: 5px;
+}
+#budget {
+  padding: 5px;
+}
+.labBody {
+  padding: 6px var(--pad) 12px;
+  flex: 1;
+}
+.labBody h2 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  align-items: baseline;
+  gap: 5px;
+  margin: 12px 0 5px;
+}
+.labBody h2 small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.interval {
+  height: auto;
+  width: 100%;
+  display: block;
+}
+.labBody p,
+#measure p {
+  font-size: 13px;
+  color: #455b67;
+  line-height: 1.4;
+}
+.labBody .cycle {
+  text-align: center;
+}
+.labBody .explain,
+.labBody details p {
+  margin-top: 7px;
+}

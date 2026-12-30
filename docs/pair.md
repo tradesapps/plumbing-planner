@@ -71,3 +71,23 @@ For other sites run `npx vite-node scripts/pair.ts site.json`. The file describe
 ```
 
 The query checks the simple connection and three offset cuts in turn for each grade pair. Where the regular four grades miss the entire opening interval, it also asks for its midpoint. There are 64 probes on the original site. The first 21 miss and probe 22 fits. Ranking considers inspection gaps under ⅛″, number of bends, spare opening allowance, hardware and socket room, branch grade and link room, in order. **menu-miss** leaves other fittings, off-center drops, continuous cut lengths and grades unresolved. The straight-pattern exclusion is reported separately. The output includes the first candidate's cut ends and independent replay. Only the original site receives a viewer record, matching the set of explicitly supported sites. The same command accepts a saved viewer record to check the chosen geometry and pins.
+
+## Compare a mathematical cut with a field mark
+
+Open **[/pair.html?case=challenge](../pair.html?case=challenge)** or **Test site** in the main view. The latter starts at the current plan's openings and holds its pinned cuts. Testing a different site leaves the underlying plan intact. **Back to plan** restores it. **Export** writes a separate `reach-site-1` file. **Open** repeats the search and checks the saved selection and all ends. The CLI also accepts this file. It recalculates diagnostics, ignoring any saved margins.
+
+On **Almost touching**, try the following in order.
+
+| Control | Result | What it means |
+|---|---|---|
+| Presets | 0 / 64 | The preset cuts miss. Other lengths remain open. |
+| Free cut, limit 64 | Incomplete | No length probe has run. |
+| Free cut, limit 100 | 2 / 66 | At ½ and ⅜ inch per foot the connector window is 3.188344–3.194042″. The best cut there leaves 0.00236″. |
+| 1/16″ cut | 1 / 65 | 3 3/16″ fits after a grade change, leaving one branch at the minimum fall. Only this connector is quantized. |
+| ±1/32″ center error | Clearance could fall short | The nominal pipe stays fixed. A hole can move along X in the adverse direction. This changes the clearance estimate without re-solving. |
+
+Free cut and 1/16″ cut use the preset menu first, then additional probes if the menu finds no passing assembly. The green strip describes socket spacing for the two selected grades. Changing a cut or a grade still requires full replay. **Allowance short** allows inspection of a route with a clearance shortfall. **Wood interference** has a physical obstruction for these patterns. The desired extra diameter is ⅛″. Neither case changes the holes.
+
+The [challenge results](../findings/paired/README.md) show why a nominal fit and a reliable installation are different questions. All examples use synthetic opening data. Actual coring position, molding, socket engagement, direction at terminals, ability to install, protection and code remain separate checks.
+
+![Connector window and bore measurement sensitivity](reach/pair-test.jpg)
