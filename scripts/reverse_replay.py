@@ -20,7 +20,7 @@ def root(func,lo,hi):
     return (lo+hi)/2
 
 
-def replay(row,reserve=0):
+def replay(row,reserve=0,continuation=None):
     a,r,u=row["settings"],row["r"],row["low"]
     p,m=r["section"],r["main"]
     drop,arm,tail,bridge,feed,diag,front,back,stub=row["cuts"]
@@ -66,12 +66,12 @@ def replay(row,reserve=0):
             dist(downstream,(m["x"],-m["depth"]-m["length"]/48,m["z"]+m["length"])))
     rot=row["choice"]["roll"]*pi/180
     up=tuple(-cos(rot)*t+sin(rot)*d for t,d in zip(into,away))
-    assert up[1]>=sqrt(.5) and abs(dot(up,axis))<1e-8
+    assert up[1]+1e-14>=sqrt(.5) and abs(dot(up,axis))<1e-8
     assert along(tap,up,2.1875+.687)[1]+1.25*hypot(up[0],up[2])+reserve<=1e-8
     end=along(tap,up,2.1875+stub)
     slab=a["deck"]+u["bay"]["plate"]
     center=along(tap,up,(slab*.5-tap[1])/up[1])
-    err=max(err,dist(end,pt(row["tip"])),dist(center,pt(row["bore"])),abs(end[1]-a["deck"]-12),abs(center[2]-u["z"]))
+    err=max(err,dist(end,pt(row["tip"])),dist(center,pt(row["bore"])),(abs(end[1]-a["deck"]-12) if continuation is None else continuation(row,end,up)),abs(center[2]-u["z"]))
     assert err<1e-8,err
     # Check the imported framing again without the solver's angle-window
     # or tangent triangles. Walk each sweep with a Lipschitz padding

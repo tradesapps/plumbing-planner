@@ -4,9 +4,10 @@ import { dispose, workbench } from "../wall/workbench";
 import { timber } from "../wall/wood";
 import { pipeMesh } from "./pipe-mesh";
 import { tee } from "./vent";
+import type { Riser } from "./riser";
 import type { checkReverse } from "./reverse";
 type Trial = ReturnType<typeof checkReverse>;
-export type ReverseLens = "bay" | "bore" | "trap" | "far" | "plan";
+export type ReverseLens = "bay" | "bore" | "trap" | "far" | "plan" | "edge";
 const at = (p: V, u: V, d: number) => p.clone().addScaledVector(u, d);
 const neg = (v: V) => v.clone().negate();
 const vertical = new V(0, 1, 0);
@@ -77,6 +78,7 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
     wood: boolean,
     tags: boolean,
     move: boolean,
+    rise?: Riser,
   ) => {
     const h = t.h,
       {
@@ -186,13 +188,17 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
       return m;
     };
     if (wood) {
-      const cutaway = lens === "bore";
+      const cutaway = lens === "bore" || lens === "edge";
+      const height = rise ? 27 : 16;
       for (const x of bay.studs) {
         if (Math.abs(x - shower.x) > 18) continue;
         box(
-          new V(bay.studWidth, 16, wall.face),
-          new V(x, t.slab + 8, wall.face / 2),
-          t.stud < 0 && Math.abs(x - h.tip.x) < 2 ? 0xbd6952 : 0xce9e6d,
+          new V(bay.studWidth, height, wall.face),
+          new V(x, t.slab + height / 2, wall.face / 2),
+          (t.stud < 0 && Math.abs(x - h.tip.x) < 2) ||
+            (rise && rise.gap < 0 && Math.abs(x - rise.second.x) < 2)
+            ? 0xbd6952
+            : 0xce9e6d,
           "bore",
           cutaway ? 0.72 : 1,
         );
@@ -301,7 +307,53 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
       t.checks.edge &&
       t.checks.ventRise;
     tube(root, tip, 0.95, ventOK ? blue : red, "bore");
-    tube(tip, at(tip, up, 0.01), 0.8, abs, "bore");
+    if (rise) {
+      const { e, first, second, seat, end, start } = rise;
+      const turn = (p: V, d: V, next: V, len: number, street = false) =>
+        elbow(at(p, d, -len), at(p, next, len), d, next, "bore", street, true);
+      if (e.mid) {
+        const street = e.name === "326-324";
+        turn(first, up, e.mid, 0.5, street);
+        tube(
+          at(first, e.mid, 0.5),
+          at(second, e.mid, -0.5),
+          0.95,
+          street ? fitting : blue,
+          "bore",
+        );
+        turn(second, e.mid, vertical, 0.5);
+      } else turn(first, up, vertical, e.lead);
+      tube(seat, end, 0.95, rise.pass ? blue : red, "bore");
+      tube(end, at(end, vertical, 0.01), 0.8, abs, "bore");
+      if (!rise.held && rise.original - rise.cut > 0.03) {
+        const ghost = start.h.tip;
+        for (let d = rise.cut + 0.2; d < rise.original; d += 0.35)
+          tube(
+            at(root, up, d),
+            at(root, up, Math.min(d + 0.18, rise.original)),
+            0.06,
+            gold,
+            "bore",
+            false,
+          );
+        tube(at(ghost, up, -0.04), ghost, 1, gold, "bore", false);
+      }
+      if (lens === "bore" || lens === "edge") {
+        tag(
+          seat,
+          rise.gap < 0
+            ? (-rise.gap).toFixed(3) + "″ short"
+            : e.name.replace("-", " + "),
+          32,
+          -44,
+          "edge",
+          rise.gap < 0 ? "warn" : "pass",
+        );
+        tag(h.bore, "Plate", -34, 38, "bay");
+        if (!rise.held && rise.original - rise.cut > 0.1)
+          tag(start.h.tip, "Old end", -28, -38, "bore", "warn");
+      }
+    } else tube(tip, at(tip, up, 0.01), 0.8, abs, "bore");
     // Show both actual 304s, preserving the small yaw.
     const u1 = at(near, w, -3.25),
       u2 = at(near, b, 3.25),
@@ -328,7 +380,9 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
     hub(upstream.b, neg(v), "far", true);
     hub(downstream.a, v, "far", true);
     hub(diagonal.b, neg(q.b), "far");
-    if (lens === "bore") {
+    if (rise && (lens === "bore" || lens === "edge")) {
+      /* tags above */
+    } else if (lens === "bore") {
       tag(
         h.bore,
         t.entry === "angled" ? "Tilted hole" : "Vertical hole",
@@ -373,7 +427,16 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
           58,
           43,
         );
-      if (lens === "bore")
+      if (rise && (lens === "bore" || lens === "edge")) {
+        stage.move(
+          h.bore.clone().lerp(rise.end, 0.47),
+          lens === "edge"
+            ? new V(hand * 1, 0.02, -0.13)
+            : new V(hand * 0.23, 0.18, -1),
+          lens === "edge" ? 19 : 29,
+          33,
+        );
+      } else if (lens === "bore")
         stage.move(
           h.bore.clone().lerp(tip, 0.16),
           new V(hand * 0.32, 0.14, -1),

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Turn the vent upright</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Turn the vent upright</span
+      ><small>1½″ + 2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="bay">Drain</button
+          ><button data-lens="bore">Vent</button
+          ><button data-lens="edge">Edge</button
+          ><button data-lens="trap">Trap</button
+          ><button data-lens="plan">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Can it turn upright?</h1>
+        <p>
+          The angled pipe reaches 12″ above the floor. Keep its full length or
+          try turning earlier in the same opening.
+        </p>
+        <div id="cap">
+          <button id="keep">Keep length</button
+          ><button id="early">Turn earlier</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div class="row">
+          <label for="case">Takeoff roll</label
+          ><select id="case">
+            <option value="39">39° · tight end</option>
+            <option value="40">40° · straight pipe hits</option>
+            <option value="37.5">37.5° · more room</option>
+            <option value="-40">−40° · opposite bay</option>
+            <option value="45">Aim for one 45°</option>
+            <option value="22">Aim for one 22½°</option>
+          </select>
+        </div>
+        <p id="turn"></p>
+        <div id="plans"></div>
+        <section id="adjust">
+          <div class="row">
+            <label for="cut">Lower pipe</label><strong id="length"></strong>
+          </div>
+          <input id="cut" type="range" min="0" max="100" step="0.1" />
+          <div class="row"><span id="short"></span><span id="long"></span></div>
+          <p id="spanNote"></p>
+        </section>
+        <div class="ledger" id="metrics"></div>
+        <p class="warning" id="limits">
+          Open at 24″ above floor. Assumes a tilted plate hole, open joist ends
+          and 22½° parts. Check actual fittings, framing and vent requirements.
+        </p>
+        <details>
+          <summary>What stays fixed?</summary>
+          <p>
+            Keep length fixes the pipe from its seated stop to the original open
+            end. Turn earlier is a separate proposal. It shortens the pipe along
+            the same axis. Gold marks its previous end. Changing takeoff roll
+            starts a different assembly with a new hole.
+          </p>
+          <p>
+            Checks assume a 1¼″ exterior radius around bend centerlines. The 1½″
+            ABS pipe has a 1.9″ outside diameter. A and B are the two ways to
+            roll the same pair. A 326 street bend seats directly into a 324 hub.
+            Two 324s need a separate 1½″ pipe cut.
+          </p>
+        </details>
+        <details>
+          <summary>Section and dimensions</summary>
+          <div class="row">
+            <label for="sourceRef">Reference</label
+            ><select id="sourceRef">
+              <option value="table">Revit</option>
+              <option value="print">Catalog</option>
+            </select>
+          </div>
+          <p>
+            The 324 and 326 dimensions agree. The 321 and drain assembly change
+            with this choice. Studs are shown through the 24″ trial.
+          </p>
+          <p>
+            Load an ABS job locally. The test uses the same wall and joist
+            assumptions as the reverse demo. No site file is modified.
+          </p>
+          <input id="file" type="file" accept=".json,application/json" />
+          <p id="error" role="alert"></p>
+        </details>
+        <button id="save">Download trial for replay ↓</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/riser-page.ts"></script>
+  </body>
+</html>

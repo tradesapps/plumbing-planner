@@ -40,14 +40,22 @@ export function pipeMesh(root: () => T.Group) {
     m.position.lerpVectors(a, b, 0.5);
     m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
   }
-  function hub(p: V, u: V, id: string, large = false) {
-    const r = large ? 2.03 : 1.44;
-    const d = large ? 1.5 : 0.75;
+  function hub(p: V, u: V, id: string, large = false, small = false) {
+    const r = large ? 2.03 : small ? 1.21 : 1.44;
+    const d = large ? 1.5 : small ? 0.687 : 0.75;
     tube(at(p, u, -0.35), at(p, u, d), r, fitting, id);
     for (const z of [-0.35, d - 0.1])
       tube(at(p, u, z), at(p, u, z + 0.1), r + 0.038, band, id);
   }
-  function elbow(a: V, b: V, u: V, v: V, id: string, street = false) {
+  function elbow(
+    a: V,
+    b: V,
+    u: V,
+    v: V,
+    id: string,
+    street = false,
+    small = false,
+  ) {
     const center = a.clone().lerp(b, 0.5);
     const cosine = u.dot(v);
     const bis = v.clone().sub(u).normalize();
@@ -64,12 +72,17 @@ export function pipeMesh(root: () => T.Group) {
         .add(pivot),
     );
     mesh(
-      new T.TubeGeometry(new T.CatmullRomCurve3(arc), 48, 1.23, 40),
+      new T.TubeGeometry(
+        new T.CatmullRomCurve3(arc),
+        48,
+        small ? 1.01 : 1.23,
+        40,
+      ),
       fitting,
       id,
     );
-    hub(a, u.clone().negate(), id);
-    if (!street) hub(b, v, id);
+    hub(a, u.clone().negate(), id, false, small);
+    if (!street) hub(b, v, id, false, small);
   }
   return { fitting, band, abs, pipe, gold, mint, red, mesh, tube, hub, elbow };
 }

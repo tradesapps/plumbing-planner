@@ -1,0 +1,76 @@
+#cap {
+  margin: 15px 0;
+}
+#plans button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-top: 5px;
+  border: 1px solid #cedcdd;
+  font-size: 13px;
+}
+#plans button[aria-pressed="true"] {
+  background: #ecf6f2;
+  color: #015c52;
+  border-color: #006653;
+}
+#plans button span {
+  color: #85421e;
+}
+#plans button.good span {
+  color: #006653;
+}
+#plans {
+  margin: 10px 0 16px;
+}
+#case,
+#sourceRef {
+  width: auto;
+  font-size: 13px;
+  padding: 7px;
+}
+aside > .row {
+  align-items: center;
+  margin: 12px 0 4px;
+}
+.row label,
+.row > span {
+  margin: 0;
+}
+#adjust {
+  padding: 12px;
+  background: #f3f5f3;
+  border-radius: 8px;
+}
+#turn,
+#spanNote,
+#limits,
+details p {
+  font-size: 13px;
+}
+details {
+  border-top: 1px solid #dce4e2;
+  padding: 10px 0;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+#file {
+  max-width: 100%;
+  padding: 10px 0;
+}
+#error {
+  color: #a7390e;
+}
+#limits {
+  margin: 15px 0;
+}
+#save {
+  width: 100%;
+  margin-top: 10px;
+}
