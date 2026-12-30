@@ -60,8 +60,10 @@ export function stations(site: PairSite, pins: Pin[], strict: boolean) {
   // Put the promising corners first, with interior choices to give the
   // user alternatives that are not sitting at the minimum branch grade.
   const levels = [0.5, 0.375, 0.4375, minGrade];
-  for (const ga of levels)
-    for (const gb of [...levels].reverse()) {
+  for (const ga of site.vents?.A == null ? levels : [site.vents.A])
+    for (const gb of site.vents?.B == null
+      ? [...levels].reverse()
+      : [site.vents.B]) {
       const row = balance(site, ga, gb, pins, strict);
       if (row) rows.push(row);
     }

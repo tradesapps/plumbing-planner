@@ -1,3 +1,4 @@
+import { ventAxis, validateTerminals, type Terminals } from "./terminal";
 import { replay } from "../study/replay";
 import { existing } from "../study/site";
 import type { Assembly, DirectId, ExtraId, Side, Pin } from "./assembly";
@@ -12,6 +13,7 @@ type Trial = {
   bores?: { A: number; B: number };
   cut?: number;
   offsetSide?: Side;
+  vents?: Terminals;
 };
 const length = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const ids = ["stub", "arm", "vent", "wall", "drop", "branch"] as const;
@@ -24,6 +26,7 @@ const toX = (p: P, d: number) => p.x + (d * 48) / Math.sqrt(2305);
 // verifying that each physical segment sits on the same directed axis.
 // Test both orders by locating each reducing wye from its branch's stop.
 export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
+  validateTerminals(t.vents);
   const errors: string[] = [];
   let residual = 0;
   function same(a: P, b: P, label: string) {
@@ -102,6 +105,13 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
         : undefined,
     );
     const { stub, arm, drop } = route;
+    const axis = ventAxis(route.vent, t.vents?.[side]);
+    if (
+      axis.residual > 1e-9 ||
+      (axis.required !== null && p.grade !== axis.required)
+    )
+      errors.push(side + " vent direction");
+    residual = Math.max(residual, axis.residual);
     if (
       (stub.z.z - stub.a.z) * (shifted ? -1 : 1) <= 0 ||
       Math.abs(length(stub.a, stub.z) - 7.6875) > 1e-8
@@ -124,9 +134,14 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
   });
   return { ok: errors.length === 0, errors, residual, gap, walls };
 }
-export function checkAssembly(r: Assembly, pins: Pin[] = []) {
+export function checkAssembly(
+  r: Assembly,
+  pins: Pin[] = [],
+  vents?: Terminals,
+) {
   return verifyCuts(
     {
+      vents,
       A: r.A.placement,
       B: r.B.placement,
       bDiameter: r.B.site.diameter,

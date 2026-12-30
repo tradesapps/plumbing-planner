@@ -29,6 +29,7 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
     rings = new T.Group();
   const { render, move, showTags, zoom, scene, renderer, clearTags, add } =
     workbench(el, pick, () => [pipes, wood]);
+  let focus: Side | null = null;
   let r: Assembly,
     mode: View = "both",
     layer: Layer = "cut";
@@ -39,6 +40,10 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
     pipes.traverse((o) => {
       if (o instanceof T.Mesh) {
         const id = o.userData.part.split(".")[1];
+        if (focus) {
+          o.visible = o.userData.part.startsWith(focus + ".");
+          return;
+        }
         o.visible = !(
           below && ["K", "T", "H", "stub", "arm", "wall", "vent"].includes(id)
         );
@@ -50,9 +55,34 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
     wood = new T.Group();
     rings = new T.Group();
     scene.add(wood, rings);
+    if (focus) {
+      const vent = r[focus].model.pipe.vent;
+      const plumb = vent.z.clone().setY(vent.a.y);
+      function line(from: V, to: V, dash: boolean) {
+        const mat = dash
+          ? new T.LineDashedMaterial({
+              color: 0xffbd62,
+              dashSize: 0.65,
+              gapSize: 0.45,
+              depthTest: false,
+            })
+          : new T.LineBasicMaterial({ color: 0x006e57, depthTest: false });
+        const item = new T.Line(
+          new T.BufferGeometry().setFromPoints([from, to]),
+          mat,
+        );
+        item.computeLineDistances();
+        item.renderOrder = 20;
+        rings.add(item);
+      }
+      line(vent.z, plumb, true);
+      line(vent.a, plumb, false);
+      line(vent.a, vent.z, false);
+    }
     if (layer === "off") return;
     const cropped = layer === "cut";
     for (const side of sides) {
+      if (focus && focus !== side) continue;
       const m = r[side].model;
       for (const item of m.job.site.members.slice(0, 5)) {
         const joist = item.kind === "joist";
@@ -98,6 +128,38 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
   }
   function tags() {
     clearTags();
+    if (focus) {
+      const side = focus,
+        vent = r[side].model.pipe.vent;
+      const plumb = vent.z.clone().setY(vent.a.y);
+      const pickVent = () => pick(`${side}.vent`);
+      const sign = side === "A" ? 1 : -1;
+      add(vent.z, "Vent " + side + " · 72″", sign * 48, 30, pickVent);
+      add(
+        plumb.clone().lerp(vent.z, 0.38),
+        "Plumb",
+        -sign * 68,
+        -22,
+        pickVent,
+        "warn",
+      );
+      add(
+        vent.a.clone().lerp(vent.z, 0.51),
+        "Pipe axis",
+        sign * 62,
+        -22,
+        pickVent,
+        "pass",
+      );
+      add(
+        vent.a,
+        plumb.distanceTo(vent.a).toFixed(4) + "″ off plumb",
+        sign * 38,
+        -32,
+        pickVent,
+      );
+      return;
+    }
     const conflict = r.main.gap < 0;
     const extra = r.A.model.offset ?? r.B.model.offset;
     if (extra && (mode === "detail" || mode === "main"))
@@ -174,10 +236,21 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
     });
     render();
   }
-  function view(next: View) {
+  function view(next: View, axis: Side | null = null) {
+    focus = axis;
     mode = next;
     frame();
     tags();
+    if (focus) {
+      const v = r[focus].model.pipe.vent;
+      move(
+        v.a.clone().lerp(v.z, 0.46),
+        new V(0, 0, focus === "A" ? -1 : 1),
+        36,
+        67,
+      );
+      return;
+    }
     switch (mode) {
       case "both":
         move(new V(24, 9, 30), new V(0.93, 0.43, 0.8), 77, 71);
@@ -231,7 +304,7 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
       pipes.add(p);
     }
     highlight(null, pins);
-    if (mode === "detail") view(mode);
+    if (mode === "detail" || focus) view(mode, focus);
     else {
       frame();
       tags();
@@ -244,6 +317,7 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
     zoom,
     showTags,
     highlight,
+    focused: () => focus !== null,
     showWood(l: Layer) {
       layer = l;
       frame();

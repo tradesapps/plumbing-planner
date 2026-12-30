@@ -1,3 +1,8 @@
+import {
+  validateTerminals,
+  terminalConflict,
+  type Terminals,
+} from "./terminal";
 import { stations } from "./slide";
 import { connectorWindow, downstreamWindow } from "./window";
 import { grades } from "../wall/model";
@@ -16,13 +21,13 @@ import { connectorCuts } from "./offset";
 import { checkAssembly, fixedBound } from "./verify";
 
 type Wall = { x: number; diameter: number };
-export type PairSite = { A: Wall; B: Wall };
+export type PairSite = { A: Wall; B: Wall; vents?: Terminals };
 export const original: PairSite = {
   A: { x: 24, diameter: 2.625 },
   B: { x: 30, diameter: 2.625 },
 };
 const patterns = [0, ...connectorCuts];
-function prepare(w: Wall, shift: number) {
+function prepare(w: Wall, shift: number, lean?: number | null) {
   // Local coordinates for the grade proof. The floor and the stack are
   // unchanged. The center is validated separately in world coordinates.
   if (
@@ -44,12 +49,22 @@ function prepare(w: Wall, shift: number) {
   if (proof && !verify(s, proof)) throw Error("Invalid grade certificate");
   // The old four grades stay first. If they miss an entire allowed band,
   // give that band an interior witness without a planted hint.
+  const conflict = terminalConflict(shift ? "B" : "A", lean, w.diameter);
+  if (lean != null) {
+    const values = conflict && conflict.cause !== "allowance" ? [] : [lean];
+    return {
+      values,
+      proof,
+      conflict,
+      strict: conflict ? null : { lo: lean, hi: lean },
+    };
+  }
   const values: number[] = [...grades];
   for (const range of [strict, air]) {
     if (range && !values.some((v) => v >= range.lo && v <= range.hi))
       values.push((range.lo + range.hi) / 2);
   }
-  return { values, proof, strict };
+  return { values, proof, strict, conflict };
 }
 export function margins(r: Assembly) {
   const clearance = Math.min(
@@ -123,8 +138,15 @@ export function findPair(
     throw Error("Unknown search policy");
   if (!Number.isSafeInteger(budget) || budget < 0 || budget > 1000)
     throw Error("Invalid pair budget");
-  const A = prepare(site.A, 0),
-    B = prepare(site.B, 6);
+  validateTerminals(site.vents);
+  const A = prepare(site.A, 0, site.vents?.A),
+    B = prepare(site.B, 6, site.vents?.B);
+  const terminalConflicts = [A.conflict, B.conflict]
+    .filter((q) => q !== null)
+    .sort(
+      (a, b) =>
+        Number(a.cause === "allowance") - Number(b.cause === "allowance"),
+    );
   const directBound =
     Number.isInteger(site.A.x) &&
     Number.isInteger(site.B.x) &&
@@ -177,7 +199,7 @@ export function findPair(
     }
     row[r.status]++;
     if (r.status !== "fit" && r.status !== "reserve") return;
-    const q = checkAssembly(r, pins);
+    const q = checkAssembly(r, pins, site.vents);
     if (
       q.errors.some((e) => !["A allowance", "B allowance"].includes(e)) ||
       q.ok !== (r.status === "fit")
@@ -256,7 +278,13 @@ export function findPair(
     }
   }
   const centeredProbes = tried;
-  if (policy === "slide" && !fit.length && tried === total) {
+  if (
+    policy === "slide" &&
+    A.values.length &&
+    B.values.length &&
+    !fit.length &&
+    tried === total
+  ) {
     for (const strict of [true, false]) {
       if (fit.length || tried < total) break;
       const candidates = stations(site, pins, strict);
@@ -271,20 +299,25 @@ export function findPair(
   }
   const cutoff = tried < total;
   const proofs = [A.proof, B.proof];
-  const answer = fit.length
-    ? "found"
-    : proofs.some((p) => p?.scope === "physical")
-      ? "openings-block-patterns"
-      : proofs.some((p) => p?.scope === "reserve")
-        ? "allowance-blocks-patterns"
-        : cutoff
-          ? "cutoff"
-          : "menu-miss";
+  const answer = terminalConflicts.some((q) => q.cause !== "allowance")
+    ? "terminal-conflict"
+    : terminalConflicts.length
+      ? "terminal-allowance"
+      : fit.length
+        ? "found"
+        : proofs.some((p) => p?.scope === "physical")
+          ? "openings-block-patterns"
+          : proofs.some((p) => p?.scope === "reserve")
+            ? "allowance-blocks-patterns"
+            : cutoff
+              ? "cutoff"
+              : "menu-miss";
   fit.sort(priority);
   near.sort((a, b) => b.clearance - a.clearance || priority(a, b));
   return {
     site,
     policy,
+    terminalConflicts,
     menuProbes,
     centeredProbes,
     answer,
@@ -299,6 +332,12 @@ export function findPair(
   };
 }
 export function reproduce(site: PairSite, q: Suggestion, pins: Pin[] = []) {
+  validateTerminals(site.vents);
+  for (const side of ["A", "B"] as const) {
+    const lean = site.vents?.[side];
+    if (lean != null && lean !== q[side].grade)
+      throw Error("Vent direction changed");
+  }
   const r = assemble(
     branch(
       "A",
@@ -317,7 +356,7 @@ export function reproduce(site: PairSite, q: Suggestion, pins: Pin[] = []) {
       site.B.x,
     ),
   );
-  const c = checkAssembly(r, pins);
+  const c = checkAssembly(r, pins, site.vents);
   if (
     !holds(r, pins) ||
     r.status !== q.status ||

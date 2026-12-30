@@ -1,3 +1,4 @@
+import { terminalInputs, terminalOutput } from "./terminal-panel";
 import { spacingPanel } from "./spacing-panel";
 import { radius } from "./slide";
 import { svg } from "../wall/icons";
@@ -85,6 +86,19 @@ function answer(row: Picked) {
   );
 }
 function noHit(t: Trial) {
+  const conflict = t.query.terminalConflicts[0];
+  if (conflict) {
+    const partial = conflict.cause === "allowance";
+    return status(
+      partial ? "warn" : "bad",
+      partial
+        ? "Allowance short"
+        : "Vent " + conflict.side + " restricts this connection",
+      partial
+        ? "No full allowance is possible at this lean. Other routes may still clear the wood."
+        : "A different connection or measured direction may change this result. Pins and vent positions have been kept.",
+    );
+  }
   if (
     t.s.policy !== "opposite" &&
     t.proof.physical.excluded &&
@@ -150,6 +164,7 @@ function form(t: Trial) {
  <details><summary>Opening measurements</summary>
  <form id="measure"><div><b>Wall</b><b>X (in)</b><b>Diameter (in)</b></div>${(["A", "B"] as const).map((side) => `<div><b>${side}</b><input required type="number" name="${side}x" aria-label="${side} center" min="${side === "A" ? 20 : 26}" max="${side === "A" ? 26 : 32}" step=".000001" value="${site[side].x}"/><input required type="number" aria-label="${side} diameter" name="${side}d" min="2.375" max="2.75" step=".000001" value="${site[side].diameter}"/></div>`).join("")}
  <p>Plate and deck are aligned on each wall. Other framing stays fixed.</p><button class="primary">Check these openings</button></form></details>
+ ${terminalInputs(t)}
  <div class="segments">${Object.entries(policies)
    .filter(([k]) => k !== "opposite")
    .map(
@@ -179,6 +194,7 @@ export function studyPanel(
    row && q
      ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
  ${q.offsetSide === "B" ? downstream(row) : ""}
+ ${terminalOutput(t, row.r)}
  ${row.r.status === "fit" ? pinShelf(row, t.s) : ""}${motion(row, t.s)}${graph(row)}${field(row, t.s)}
  <div class="now"><dl>
  <dt>Lowest branch fall</dt><dd>${inches(q.branchFall, 6)}/ft</dd><dt>Link gap</dt><dd>${inches(q.linkGap)}</dd>
@@ -195,23 +211,46 @@ export function studyPanel(
   const measure = el.querySelector<HTMLFormElement>("#measure")!;
   const refresh = (s: Partial<Settings>) => update(solve({ ...t.s, ...s }), 0);
   preset.onchange = () =>
-    refresh({ site: examples[preset.value as keyof typeof examples].site });
+    refresh({
+      site: {
+        ...examples[preset.value as keyof typeof examples].site,
+        vents: t.s.site.vents,
+      },
+    });
   budget.onchange = () => refresh({ budget: Number(budget.value) });
   measure.onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(measure);
     refresh({
       site: {
+        vents: t.s.site.vents,
         A: { x: Number(f.get("Ax")), diameter: Number(f.get("Ad")) },
         B: { x: Number(f.get("Bx")), diameter: Number(f.get("Bd")) },
       },
     });
+  };
+  const ventForm = el.querySelector<HTMLFormElement>(".axisInputs")!;
+  const set = (A: number | null, B: number | null) =>
+    refresh({
+      site: {
+        ...t.s.site,
+        vents: A === null && B === null ? undefined : { A, B },
+      },
+    });
+  ventForm.onsubmit = (e) => {
+    e.preventDefault();
+    const f = new FormData(ventForm);
+    const value = (k: string) => (f.get(k) === "" ? null : Number(f.get(k)));
+    set(value("A"), value("B"));
   };
   el.onclick = (e) => {
     const btn = (e.target as Element).closest("button");
     if (!btn) return;
     const d = btn.dataset;
     if (d.back !== undefined) back();
+    if (d.lean === "free") set(null, null);
+    if (d.lean === "plumb") set(0, t.s.site.vents?.B ?? null);
+    if (d.lean === "measured") set(0.39, 0.42);
     if (d.policy) refresh({ policy: d.policy as Policy });
     if (d.error) update({ ...t, s: { ...t.s, error: Number(d.error) } }, index);
     if (d.step) update(t, (index + n + Number(d.step)) % n);

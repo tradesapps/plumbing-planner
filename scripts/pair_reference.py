@@ -244,6 +244,17 @@ def exported(path):
     sel=row["selected"]
     gold=construct(site, {k:sel[k]["grade"] for k in "AB"},sel["cut"],
                    {k:sel[k]["x"] for k in "AB"},sel.get("offsetSide","A"))
+    for k,lean in site.get("vents",{}).items():
+        if lean is None:
+            continue
+        assert sel[k]["grade"] == lean
+        vent=row["ends"][k+".vent"]
+        a,b=vent["a"],vent["z"]
+        assert abs(b["z"]-a["z"])<1e-9
+        assert abs((b["x"]-a["x"])*12/(b["y"]-a["y"])-lean)<1e-9
+    for pin in row.get("settings",{}).get("pins",[]):
+        end=row["ends"][pin["id"]]
+        assert pin["size"]==end["size"] and all(distance(end[k],pin[k])<1e-9 for k in ("a","z"))
     assert set(gold["tubes"])==set(row["ends"])
     error=0
     for key,tube in gold["tubes"].items():

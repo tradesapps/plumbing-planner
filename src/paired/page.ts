@@ -83,7 +83,7 @@ let current: Assembly | null = null;
 function pick(id: PickId | null) {
   stage.highlight(id, labState?.t.s.pins ?? plan.pins);
   $("selected").hidden = !id;
-  $("sectionButton").hidden = !!id || mode === "detail";
+  $("sectionButton").hidden = !!id || mode === "detail" || stage.focused();
   if (!id) {
     $("selected").replaceChildren();
     return;
@@ -102,13 +102,13 @@ function pick(id: PickId | null) {
     `<div><strong>${title(id)}</strong><small>${summary}</small></div>${p ? (labState ? localButton : pinButton(plan, key)) : ""}<button id="clear" aria-label="Deselect">${svg("close")}</button>`;
   $("clear").onclick = () => pick(null);
 }
-function camera(v: View) {
+function camera(v: View, axis: "A" | "B" | null = null) {
   mode = v;
   if ((mode === "main" || mode === "detail") && layer.value === "full") {
     layer.value = "cut";
     stage.showWood("cut");
   }
-  stage.view(v);
+  stage.view(v, axis);
   pick(null);
   document
     .querySelectorAll<HTMLElement>("#views button")
@@ -231,6 +231,7 @@ function apply(next: Plan) {
   plan = next;
   $("message").hidden = true;
   stage.load(plan.chosen, plan.pins);
+  if (stage.focused()) camera(mode);
   pick(null);
   panel();
 }
@@ -250,6 +251,11 @@ $("app").addEventListener("click", (e) => {
     tab = d.tab;
     panel();
     document.querySelector("aside")!.scrollTop = 0;
+  }
+  if (d.axis === "A" || d.axis === "B") {
+    camera(d.axis, d.axis);
+    pick(`${d.axis}.vent`);
+    if (innerWidth < 760) $("world").scrollIntoView({ block: "center" });
   }
   if (d.inspect) {
     const id = d.inspect as TubeId;
@@ -339,7 +345,10 @@ file.onchange = async () => {
     const data = await f.text();
     if (ticket !== revision) return;
     const parsed = JSON.parse(data);
-    if (parsed?.schema === "reach-site-1") {
+    if (
+      parsed?.schema === "reach-site-1" ||
+      parsed?.schema === "reach-site-2"
+    ) {
       const restored = restore(parsed);
       if (
         (plan.pins.length || labState?.t.s.pins.length) &&
@@ -388,4 +397,15 @@ if (query === "proof" || query === "opposite") {
     }),
   );
   camera("detail");
+}
+
+if (query === "vents") {
+  showTest(
+    solve({
+      ...settings,
+      policy: "opposite",
+      site: { ...examples.tight.site, vents: { A: 0.39, B: 0.42 } },
+    }),
+  );
+  camera("A", "A");
 }

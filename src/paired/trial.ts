@@ -1,3 +1,4 @@
+import { terminalReport } from "./terminal";
 import { coverage, agrees } from "./spacing";
 import { compareStops } from "./datum";
 import {
@@ -171,7 +172,9 @@ export function sensitivity(
 export function serialize(t: Trial, index = 0) {
   const row = select(t, index);
   return {
-    schema: "reach-site-1",
+    schema: t.s.site.vents ? "reach-site-2" : "reach-site-1",
+    terminals: row ? terminalReport(row.r, t.s.site.vents) : null,
+    terminalConflicts: t.query.terminalConflicts,
     units: "in",
     settings: t.s,
     index,
@@ -193,12 +196,31 @@ export function serialize(t: Trial, index = 0) {
   };
 }
 export function restore(x: ReturnType<typeof serialize>) {
-  if (!x || x.schema !== "reach-site-1" || x.units !== "in")
+  if (
+    !x ||
+    x.schema !== (x.settings?.site?.vents ? "reach-site-2" : "reach-site-1") ||
+    x.units !== "in"
+  )
     throw Error("Expected a site study");
   const t = solve(x.settings);
   if (x.spacing !== undefined && !agrees(t.s.site, x.spacing))
     throw Error("Changed spacing calculation");
   const row = select(t, x.index);
+  if (t.s.site.vents) {
+    for (const side of ["A", "B"] as const)
+      if (t.s.site.vents[side] !== x.spacing?.site?.vents?.[side])
+        throw Error("Changed vent direction");
+    if (
+      x.terminalConflicts?.length !== t.query.terminalConflicts.length ||
+      t.query.terminalConflicts.some(({ side, lean, cause }, i) => {
+        const saved = x.terminalConflicts[i];
+        return (
+          saved.side !== side || saved.lean !== lean || saved.cause !== cause
+        );
+      })
+    )
+      throw Error("Changed vent verdict");
+  }
   if (
     !Number.isInteger(x.index) ||
     x.verdict !== t.query.answer ||

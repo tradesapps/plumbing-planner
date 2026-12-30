@@ -7,7 +7,7 @@ import { openPlan, pack, unpack } from "../src/paired/plan";
 
 const path = process.argv[2],
   params = path ? JSON.parse(readFileSync(path, "utf8")) : { site: original };
-if (params.schema === "reach-site-1") {
+if (params.schema === "reach-site-1" || params.schema === "reach-site-2") {
   const { t, index } = restore(params);
   console.log(JSON.stringify(serialize(t, index), null, 2));
 } else if (params.schema === "reach-pair-1") {
@@ -37,7 +37,7 @@ if (params.schema === "reach-site-1") {
       params.site[side].diameter === original[side].diameter,
   );
   const saved =
-    standard && choice && choice.offsetSide !== "B"
+    standard && !params.site.vents && choice && choice.offsetSide !== "B"
       ? pack(openPlan("fixed", [], choice, choice.cut))
       : undefined;
   console.log(
