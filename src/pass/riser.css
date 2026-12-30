@@ -74,3 +74,9 @@ summary {
   width: 100%;
   margin-top: 10px;
 }
+#gauge {
+  color: #006653;
+  font-weight: 600;
+  display: block;
+  margin-top: 14px;
+}

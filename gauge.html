@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Check a drilled opening</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Check a drilled opening</span
+      ><small>1½″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div class="board">
+          <div class="intro">
+            <b>SECTION &nbsp; / &nbsp; 01</b> Looking along the drill axis
+          </div>
+          <div id="faces"></div>
+          <div class="key">
+            <span>2⅛″ bore</span><span>1.9″ pipe</span
+            ><span>⅛″ extra diameter</span>
+          </div>
+          <div class="summary">
+            <div id="reading"></div>
+            <div id="range"></div>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Will it clear both faces?</h1>
+        <p>
+          The pipe stays fixed. Move the opening or change the drill angle
+          through the deck and plate.
+        </p>
+        <div id="choices" class="mode"></div>
+        <div id="result" aria-live="polite"></div>
+        <div id="controls"></div>
+        <div class="ledger" id="numbers"></div>
+        <h2>How precise is the reading?</h2>
+        <p>
+          Allow the same X and Z shift at both faces. The bore angle stays
+          fixed.
+        </p>
+        <div id="errors" class="mode"></div>
+        <p id="certainty"></p>
+        <details>
+          <summary>What the colors mean</summary>
+          <p>
+            The blue outline is the pipe section. The dashed line adds 1⁄16″ on
+            each side. If only the dashed outline leaves the opening, pipe still
+            clears. A negative physical margin means pipe intersects wood.
+          </p>
+          <p>
+            X runs along the wall. Z runs into its thickness. Skew adds half the
+            indicated X change at the top and subtracts half below. Both
+            readings are relative to the pipe at that face. The pipe comes from
+            the 39° Revit trial with an earlier 326 + 324 turn.
+          </p>
+          <p>
+            Checks assume one straight, round hole. The edge screen requires it
+            inside the wall footprint at both faces and clear of stud seats
+            above. The displayed error limit includes these boundaries. It
+            excludes angle error, part tolerances and structural limits. The
+            other assumptions in the upright demo still apply.
+          </p>
+        </details>
+        <details>
+          <summary>Local section</summary>
+          <p>
+            Load an ABS job to reconstruct the 39° trial in your browser. The
+            offsets are test readings. The file does not establish a measured
+            bore here.
+          </p>
+          <input type="file" id="file" accept=".json,application/json" />
+          <p id="error" role="alert"></p>
+        </details>
+        <button id="save">Download comparison for replay ↓</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/gauge-page.ts"></script>
+  </body>
+</html>
