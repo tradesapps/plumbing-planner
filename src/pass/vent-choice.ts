@@ -9,7 +9,7 @@ import { seatB } from "./seat-b";
 // Same A plumb riser, same B feed and diagonal, same circular stud holes.
 // The stack position is fixed. Its branch is free to change elevation.
 // Hold the middle of B over the same plate hole. Recompute its roll.
-function setup(extra: number) {
+export function ventSite(extra: number) {
   const main = solveHeldB({ a: 111, b: 115 });
   const base = main.result!;
   const seed = base.row.fixed;
@@ -46,7 +46,7 @@ function setup(extra: number) {
 export function ventChoice(extra: number, step: number, held: boolean) {
   if (!(extra >= 1.5 && extra <= 2) || ![16, 32, 64, 128, 512].includes(step))
     throw Error("Check site");
-  const { main, base, d, trial } = setup(extra);
+  const { main, base, d, trial } = ventSite(extra);
   const trials = [];
   const radius = held ? 0 : step / 4;
   for (let i = -radius; i <= radius; i++)
@@ -129,7 +129,7 @@ export function ventBetween(
   limit = 2048,
   reading = 0,
 ) {
-  const { main, base, trial } = setup(extra);
+  const { main, base, trial } = ventSite(extra);
   const range = postRange(0, 0, full, limit, reading, false, {
     depth: extra,
     accept(cut) {

@@ -433,3 +433,22 @@ The independent audit checks 40 combinations, including 60 reconstructed layouts
 node_modules/.bin/vite-node scripts/vent-survey.ts | python3 -B scripts/vent_survey_check.py
 python3 -B scripts/vent_survey_viewer_check.py http://localhost:3000/share.html
 ```
+
+### What changes when B is already glued?
+
+Open `/branch.html`. The installation reference has 1.573″ extra depth and was chosen for a 4.58203125″ connector on A. It fixes all ten stops of B’s upper offset in addition to the lower pins. Change A’s stack junction height while keeping the wye center fixed in plan. The wye can still turn on the vertical stack.
+
+At the original 35.437196″ junction elevation, the 1:48 vent and the fixed upright overlap by about 0.000142″. **B unbuilt** allows a new offset with roughly 0.000504″ between pipes at that same elevation. With **B glued**, **Nearest fit** lowers the proposed junction by 1/64″ and leaves about 0.000529″ at the crossing. This is the closest of 17 displayed marks. The original junction cannot move if already installed. The tiny differences test rigid geometry and give no assurance of real clearance.
+
+In this hand both diagonal contributions point the same way. Let U be the connector cut plus 2.26″ and 5.32″, H the distance to the stack in plan, c = √½, f = c(√2305 − 1)/48, and b² = ½ − f². Above the first bend the elevation gain is
+
+    c U + (√(H² − b² U²) − f U) / 48.
+
+The derivative stays above 0.68 on the supported cut range. Invert it by bisection and replay the wye center in all three coordinates. Test the finite middle upright against the projected vent station. Bound the other pieces using the largest change in vent elevation at either edge of the bay. Only the movable B example checks the staged B strokes. A’s installation sequence remains open.
+
+The independent check ran 129 heights under both pin states. It reconstructed angles and evaluated stud faces and the finite crossing. The 258 results include 44 conditional passes, 66 allowance-only, 60 wood conflicts and 88 pipe conflicts. A wood conflict is listed first when both conflicts occur.
+
+```sh
+node_modules/.bin/vite-node scripts/fixed-b.ts | python3 -B scripts/fixed_b_check.py
+python3 -B scripts/branch_viewer_check.py http://localhost:3000/branch.html
+```

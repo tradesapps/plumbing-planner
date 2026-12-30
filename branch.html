@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Stack height</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Stack height</span><small>ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-view="bridge">Crossing</button
+          ><button data-view="turn">Cut</button
+          ><button data-view="post">Stud</button
+          ><button data-view="end">Stack</button
+          ><button data-view="whole">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>Keep B in place</h1>
+          <p>
+            Fit vent A to a stack junction. Three stud holes and the riser stay
+            put. Compare before and after gluing B.
+          </p>
+        </div>
+        <div class="pair" id="cap">
+          <button id="fixed">B glued</button
+          ><button id="free">B unbuilt</button>
+        </div>
+        <div id="result" role="status"></div>
+        <div class="row">
+          <h2>Junction height</h2>
+          <output id="height"></output>
+        </div>
+        <p class="subtitle">Change from the original branch · 1/64″ steps</p>
+        <div id="bands"></div>
+        <div class="ruler">
+          <span>−⅛″</span><span>Original</span><span>+⅛″</span>
+        </div>
+        <div class="key">
+          <span>Fits</span><span>Allowance short</span><span>Overlap</span
+          ><span>Wood</span>
+        </div>
+        <div class="pair">
+          <button id="original">Original height</button
+          ><button id="nearest">Nearest fit</button>
+        </div>
+        <div id="inspect"></div>
+        <button id="save">Download this layout · JSON</button>
+        <details class="notes">
+          <summary>What is fixed?</summary>
+          <p>
+            The stack center is fixed in plan. Set its junction height above the
+            floor. Rotation about the stack is free. This compares one pair of
+            45s, one 323 street turn, 1:48 pitch and 1.573″ of additional depth.
+            A’s upright and B’s lower pipes remain fixed.
+          </p>
+          <p>
+            B glued keeps all ten stops of the upper offset. B unbuilt permits
+            recutting before installation. Nearest fit considers the 17
+            displayed marks. These are synthetic interference checks with trial
+            profiles. Verify direction, access, framing, dimensions and vent
+            use. Assembly with an installed B has not been tested.
+          </p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/branch-page.ts"></script>
+  </body>
+</html>

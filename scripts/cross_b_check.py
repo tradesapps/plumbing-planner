@@ -6,6 +6,9 @@ from drop_b_check import inspect as lower, pt, along
 def inspect(row, variable=None):
     errors=[lower(row)]
     t=row["crossingB"]
+    rigid=row.get("pins",{}).get("rigidOffset")
+    if rigid is not None:
+        assert row["branch"]["held"] and rigid==t["pipes"]
     assert t["number"]==324 and 1.5<=t["extra"]<=2
     a,b=map(pt,t["vent"])
     # Verified stops on A's existing vent, also checked in the lower replay.
@@ -71,7 +74,7 @@ def inspect(row, variable=None):
         if i:
             wall_gaps.extend([p[2]+t["extra"]-1.5,3.5-p[2]-1.5])
             stud_gaps.extend([p[0]-13.5,25-p[0]])
-            if not top or i<=2: assert abs(p[1]-a[1]-sy*(wall[0]-a[0]))>=5.999999
+            if rigid is None and (not top or i<=2): assert abs(p[1]-a[1]-sy*(wall[0]-a[0]))>=5.999999
             assert min(abs(p[1]-a[1]-sy*(x-a[0])) for x in [12,26.5])>1.25+1.5+.95
             p=along(p,ray,.5)
         errors.append(dist(pt(tube["a"]),p))
@@ -85,7 +88,7 @@ def inspect(row, variable=None):
             gap=hypot(x-p[0],z-p[2])-1.1875-.95
             assert gap>0
             errors.append(abs(p[0]-wall[0]-side))
-            if side>0 and not tape:
+            if side>0 and not tape and rigid is None:
                 # Extremal X and inset Z produce equal reserve.
                 errors.extend([abs(gap-(25-p[0])),abs(gap-(p[2]+t["extra"]-1.5))])
             errors.extend([abs(gap-t["clearance"]),abs(p[2]-wall[2]-t["offset"])])
