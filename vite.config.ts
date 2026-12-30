@@ -13,6 +13,7 @@ export default defineConfig({
         "crossing.html",
         "stack.html",
         "landing.html",
+        "return.html",
       ],
     },
   },

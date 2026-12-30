@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Offset study</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Offset study</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="room" aria-pressed="true">3D</button
+          ><button data-view="bay">Bends</button
+          ><button data-view="axis">End</button>
+          <button data-view="plan">Below</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <small>THREE BENDS · 2″ ABS</small><button id="reset">Reset</button>
+        </div>
+        <h1>Past the target</h1>
+        <p>
+          Keep the drop and the graded pipe fixed. Give the middle bend room to
+          turn back.
+        </p>
+        <div class="mode" id="choices">
+          <button data-preset="large">Big return</button
+          ><button data-preset="small">Near miss</button
+          ><button data-preset="direct">In bounds</button>
+        </div>
+        <div class="fields">
+          <div>
+            <label for="offset">Axis offset</label
+            ><select id="offset">
+              <option value="0">Aligned</option>
+              <option value="0.125">⅛″</option>
+              <option value="0.1875">3/16″</option>
+              <option value=".25">¼″</option>
+              <option value="0.375">⅜″</option>
+              <option value="0.5">½″</option>
+            </select>
+          </div>
+          <div>
+            <label for="depth">End depth</label
+            ><select id="depth">
+              <option value="8.75">8¾″</option>
+              <option value="7">7″</option>
+              <option value="6">6″</option>
+              <option value="5">5″</option>
+            </select>
+          </div>
+        </div>
+        <label for="set">Fittings, from top to bottom</label>
+        <select id="set">
+          <option value="single">60° → 45° → 45°</option>
+          <option value="large">45° and 60° · 8 orders</option>
+          <option value="all">Add 22½° · 27 orders</option>
+        </select>
+        <div class="row" id="rangeHead">
+          <label for="reach">Extra sideways room</label><b id="limit"></b>
+        </div>
+        <input type="range" id="reach" min="0" max="32" step="1" value="24" />
+        <div class="mode" id="caps">
+          <button data-space="0">None</button><button data-space="2">⅛″</button
+          ><button data-space="24">1½″</button
+          ><button data-space="32">2″</button>
+        </div>
+        <div id="proof" aria-live="polite"></div>
+        <div id="profile"></div>
+        <div id="status"></div>
+        <div id="recipe">
+          <div class="row" id="browse">
+            <button id="prev">← Previous</button><b id="counter"></b
+            ><button id="next">Next →</button>
+          </div>
+          <details>
+            <summary>Pipe cuts and rotations</summary>
+            <div id="cuts" class="ledger"></div>
+            <button id="download">Save this connection</button>
+          </details>
+        </div>
+        <section class="notes">
+          <h2>What the limit means</h2>
+          <p>
+            The slider limits the middle corner's center, measured past either
+            pipe axis. Bodies need additional room. The wood and floor stay
+            fixed. No joint play.
+          </p>
+          <p>
+            Each exclusion covers all cuts and rolls in the selected orders
+            only. A verified option passes a nominal body screen. Socket shape,
+            assembly access, code and local measurements still need checking.
+          </p>
+          <p>
+            Examples use catalog 319, 321 and 324 hub × hub elbows, with ¼″/ft
+            minimum fall. Street fittings and larger turns are separate cases.
+          </p>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/triple/return-page.ts"></script>
+  </body>
+</html>

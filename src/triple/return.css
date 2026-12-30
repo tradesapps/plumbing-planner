@@ -1,0 +1,47 @@
+#caps {
+  grid-template-columns: repeat(4, 1fr);
+}
+#reach {
+  width: 100%;
+  accent-color: var(--teal);
+}
+#rangeHead {
+  align-items: baseline;
+  font-size: 13px;
+}
+#profile {
+  padding: 12px;
+  background: #f6f9f8;
+  border: 1px solid #dae5e1;
+  border-radius: 9px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+#profile svg {
+  display: block;
+  width: 100%;
+  color: #294957;
+  margin: 9px 0;
+}
+#profile text {
+  text-anchor: middle;
+  fill: currentColor;
+  font-size: 12px;
+  font-weight: 650;
+}
+#status {
+  font-size: 13px;
+  line-height: 1.5;
+}
+#browse {
+  font-size: 13px;
+  margin-top: 10px;
+}
+#browse button,
+#reset {
+  color: var(--teal);
+  font-size: 13px;
+}
+[hidden] {
+  display: none !important;
+}

@@ -45,15 +45,21 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
     option?: Option3,
     direct?: Street,
     pair?: Duo,
+    emptyLabel?: string,
   ) {
     const f =
       pair && !pair.locked
         ? { ...k.f, axis: pair.axes[2], target: pair.end }
         : k.f;
     const pin = job.pin;
-    const valid = pair
-      ? !pair.locked
-      : !!direct || !!option || k.status === "fits" || k.status === "allowance";
+    const valid = emptyLabel
+      ? false
+      : pair
+        ? !pair.locked
+        : !!direct ||
+          !!option ||
+          k.status === "fits" ||
+          k.status === "allowance";
     const wall = { ...k.t, matches: k.fixed };
     stage.draw(
       wall,
@@ -323,7 +329,7 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
       else if (!valid)
         stage.add(
           new V(k.x, -0.75, 0),
-          "No connection",
+          emptyLabel ?? "No connection",
           -45,
           40,
           () => focus("bay"),

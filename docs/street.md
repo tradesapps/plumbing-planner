@@ -67,3 +67,24 @@ Changing the drop cut moves a corner up or down. Changing the floor cut moves th
 To vary bearing while keeping the endpoint, take a proposed center spacing D. Rotate the floor direction by atan2(⅜,32) − asin(D uₓ / hypot(⅜,32)). For these forward runs the other trigonometric branch would put the end behind the second bend. Compute the remaining floor length along the swung axis and solve the vertical cut. For a fixed bearing with a movable end, the lateral change is D uₓ − ⅜. Drawings show the closest direct pair or a selected exposed length for two hub elbows. Surface screens are the same provisional envelopes as above.
 
 Run `python3 scripts/duo_reference.py` to compare an independent construction that fixes the first bend in a plane, rolls the second and rotates the whole assembly to match the endpoint. The minimum spacings it prints for hub pairs are geometric bounds. The viewer starts with ¼″ of exposed intermediate pipe for those pairs and separates unresolved body clearance from a positive result. No statement about the frequency of two-bend solutions in real bathrooms follows from a single designed control.
+
+## When the middle bend has to go past the target
+
+Open `/return.html` and select **Near miss**. Leave the two pipe lines fixed. Use **None** and **⅛″** under extra sideways room, then **Next**. The two returns go in opposite directions. **In bounds** widens the offset without changing depth. **Big return** restricts the order to 60°, 45°, 45°. The sketch spreads out the sideways axis only. The 3D view keeps actual scale.
+
+This is a synthetic test of a reversal, inspired by a plumbing layout. No dimensions, fitting identities or material were inferred from an image. The plumb line is at X = 36″, the graded line parallel to the Z direction in plan. Its end is 32″ ahead at depth 8¾″. Minimum fall is ¼″/ft. Use exactly three of the printed hub × hub 319, 321 and 324, independently rolled with nonnegative exposures. Inlet depth and outlet axis stay fixed. Extra space is a limit on the virtual middle corner's X coordinate past either axis. It does not contain the full elbow body.
+
+Let u and v be the unit directions of the two links between elbow centers, with positive center distances d and e. The offset is d uₓ + e vₓ. No reversal means both terms are nonnegative. Add these inequalities to the outward interval test with the offset relaxed to the whole interval [0, 0.2299″]. It excludes all 27 orders. This does not locate an exact transition. With a particular offset and room R constrain d uₓ between −R and offset + R. The optimizer uses the same constraints to look for a witness. Replay checks the middle position again. Endpoint error, grade and the nominal body screen must also pass. Empty sample results remain open or budget-limited.
+
+| Offset | Order | Extra room on each side | Result |
+| --- | --- | --- | --- |
+| ⅛″ | All 27 | 0 or 0.074″ | All excluded by the dimensional bounds |
+| ⅛″ | All 27 | 0.0995″ | 25 excluded. The remaining two also fail if the modeled adjacent corner spheres must be 3″ apart. |
+| ⅛″ | All 27 | 0.105″ | Two verified examples at 0.01° sampling. Each needs less than 0.103″ beyond its nearer axis. |
+| ⅛″ | All 27 | ⅛″ | Two verified, 25 excluded |
+| ⅜″ | All 27 | None | Two verified without reversing |
+| ⅜″ | 60° → 45° → 45° | 1.4448″ then 1.45″ | Excluded then verified at about 1.4471″ outside |
+
+The nominal 1½″ corner radius is a modeling choice. Never promote that optional exclusion to one based on catalog takeoffs alone. These conclusions do not extend to street connections, other angles, sliding the lines, moving the framing or varying the termination direction.
+
+Run `node_modules/.bin/vite-node scripts/overshoot.ts` for the control table. Add `--json` for rolls, cuts and center projections. Use `python3 scripts/triple_replay.py FILE` on a downloaded connection for an independent forward check. Use `python3 scripts/return_viewer_check.py` for the built page on port 3000, or pass the absolute path to a standalone HTML copy.

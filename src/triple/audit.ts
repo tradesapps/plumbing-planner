@@ -70,7 +70,15 @@ export function checkFamily(
   xhi = xlo,
   limit = 10000,
   maxDepth = 22,
+  corridor?: {
+    left: number;
+    right: number;
+    shell?: boolean;
+    backtrack?: number;
+  },
 ) {
+  if (corridor && !(corridor.left <= corridor.right))
+    throw Error("Expected ordered limits");
   if (
     ![end.x, end.y, end.z, end.grade, xlo, xhi].every(Number.isFinite) ||
     end.grade < 0.25 ||
@@ -91,8 +99,12 @@ export function checkFamily(
   const head = sub(sub(deck, first), add(real(end.y), mul(real(end.z), grade)));
   const forward = sub(real(end.z), mul(last, wZ));
   const delta = sub(real(end.x), bound(real(xlo).lo, real(xhi).hi));
-  const len1 = neg(add(first, second)),
-    len2 = neg(add(second, last));
+  // An optional screen treats neighboring corner spheres as solid.
+  // It must never be used to exclude the parts from the catalog alone.
+  const spacing = (a: I, b: I) =>
+    corridor?.shell && add(a, b).hi < real(3).lo ? real(-3) : neg(add(a, b));
+  const len1 = spacing(first, second),
+    len2 = spacing(second, last);
   if (seq.length === 2) {
     // d is the only inner length. Resolve the exact two possible
     // lateral components, relaxing each necessary constraint outwards.
@@ -133,6 +145,18 @@ export function checkFamily(
       [u.z.lo, v.z.lo, forward.hi],
       [u.x.lo, v.x.lo, delta.hi],
       [-u.x.hi, -v.x.hi, -delta.lo],
+      ...(corridor?.backtrack !== undefined
+        ? ([
+            [-u.x.hi, 0n, real(corridor.backtrack).hi],
+            [-v.x.hi, 0n, real(corridor.backtrack).hi],
+          ] as Row[])
+        : []),
+      ...(corridor
+        ? ([
+            [u.x.lo, 0n, sub(real(corridor.right), real(xlo)).hi],
+            [-u.x.hi, 0n, sub(real(xhi), real(corridor.left)).hi],
+          ] as Row[])
+        : []),
     ]);
   };
   // For each half-circle, t = tan(theta/2) in [-1,1]. Reflect its

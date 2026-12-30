@@ -102,7 +102,8 @@ function grade(u: V) {
 // Impose X exactly by eliminating one distance. All remaining gate,
 // lip and profile conditions are affine in the other distance.
 // Optimize a common extra margin over that interval by bisection.
-export function best(s: Scheme, b: Branch) {
+export type Corridor = { left: number; right: number };
+export function best(s: Scheme, b: Branch, corridor?: Corridor) {
   const { u, v } = b;
   if (!grade(u) || !grade(v)) return null;
   const solveD = Math.abs(u.x) > Math.abs(v.x);
@@ -112,8 +113,19 @@ export function best(s: Scheme, b: Branch) {
     solveD
       ? picture(s, b, (delta - r * v.x) / u.x, r)
       : picture(s, b, r, (delta - r * u.x) / v.x);
-  const init = limits(get(0)),
-    other = limits(get(1));
+  const reserves = (p: Path) => {
+    const r = limits(p);
+    if (corridor)
+      r.push(
+        p.centers[1].x - corridor.left,
+        corridor.right - p.centers[1].x,
+        p.d - 2 * shell - 1e-6,
+        p.e - 2 * shell - 1e-6,
+      );
+    return r;
+  };
+  const init = reserves(get(0)),
+    other = reserves(get(1));
   const slopes = other.map((value, i) => value - init[i]);
   const clip = (margin: number) => {
     let low = 0,
@@ -142,16 +154,16 @@ export function best(s: Scheme, b: Branch) {
   }
   const band = clip(low)!;
   const path = get((band.low + band.high) / 2);
-  const margin = Math.min(...limits(path));
+  const margin = Math.min(...reserves(path));
   if (margin < -1e-8 || !Number.isFinite(margin)) return null;
   return { path, margin, full };
 }
-export function search(s: Scheme, step = 1) {
+export function search(s: Scheme, step = 1, corridor?: Corridor) {
   if (!(step >= 0.01 && step <= 90)) throw Error("Unsupported roll step");
   const results = [];
   for (let r = -180; r < 180; r += step) {
     for (const b of directions(s, r)) {
-      const t = best(s, b);
+      const t = best(s, b, corridor);
       if (t) results.push(t);
     }
   }
