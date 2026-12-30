@@ -38,4 +38,10 @@ At `/bay.html?case=offset`, the hole is 1/32″ off the centerline of the two cu
 
 For a given list of turns each span admits a continuous interval of lateral shifts. Add this to the previously reachable interval, then intersect with the usable part of the next hole. On the return pass choose a crossing consistent with the already chosen next station. The final witness comes from assembled cuts, with clearance recomputed at the resulting lateral positions.
 
-For inclined pipe OD plus allowance, its elliptical section lies between circles of the minor and major radii. Use the larger circle to construct placements and the smaller as a necessary test. A witness accepted under the conservative bound has at least the stated margin at both faces and throughout the joist. A gap between bounds is left unresolved. The off-center comparison uses the full allowance. It does not change fitting rolls or permit arbitrary crossing angles.
+The [original circle comparison](bay-circle-baseline.json) labeled one crossing unresolved where the independent reference found a solution. At 0.0577″ off axis the conservative enclosing circle touched wood before the actual ellipse. The refined test uses the ellipse directly. For the pipe section with semiaxes a and b and displacement (u,v), the squared distance to the farthest rim point is bounded above by
+
+    u² + v² + b² + t + (ua)² / (b² − a² + t) + (vb)² / t
+
+for every positive t. Complete the squares on the unit circle. Equality occurs when (ua / (b² − a² + t), vb / t) has norm one. Bisect on this monotone norm. Normalize the candidate to also get a lower bound. The maximum over the wood thickness occurs at a face by convexity. Use a guarded inner width to place the pipe. Keep a separate outer bound so near-tangencies can stay unresolved.
+
+Run `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B scripts/bay_slide_reference.py`. The reference maximizes distance over ellipse angles and solves all cuts and absolute crossing positions jointly in one linear program per arrangement. The 0.0577″ offset leaves about 0.000134″ after the allowance, a mathematical distinction far below construction precision. Keep checking actual clearance, access and uncertainty.

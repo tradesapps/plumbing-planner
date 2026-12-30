@@ -1,9 +1,6 @@
 import {
-  OD,
   allowance,
   doors,
-  halfWood,
-  scale,
   validate,
   type Hole,
   type Job,
@@ -19,23 +16,16 @@ import {
 } from "./search";
 import { replay } from "./replay";
 
+import { extent, extremum } from "./ellipse";
 type Range = { lo: number; hi: number };
 export type Slide = Plan & { offsets: number[]; floor: number };
 export function width(grade: number, hole: Hole, extra: number, outer = false) {
-  // The ellipse lies inside its major circle and contains its minor circle.
-  // In between these two bounds, withhold the answer.
-  const radius =
-    (hole.diameter - (OD + extra) * (outer ? 1 : scale(grade))) / 2;
-  const rise = (halfWood * grade) / 12;
-  return radius < rise ? -1 : Math.sqrt((radius - rise) * (radius + rise));
+  const w = extent(grade, hole, extra);
+  return outer ? w.outer : w.inner;
 }
 export function gap(grade: number, hole: Hole, offset: number, extra: number) {
-  return (
-    (hole.diameter - (OD + extra) * scale(grade)) / 2 -
-    Math.hypot((halfWood * grade) / 12, offset)
-  );
+  return hole.diameter / 2 - extremum(grade, offset, extra).upper;
 }
-
 function intersect(a: Range, b: Range): Range | undefined {
   const lo = Math.max(a.lo, b.lo),
     hi = Math.min(a.hi, b.hi);
@@ -49,6 +39,7 @@ export function travel(
   groups: Turn[][],
   extra = allowance,
   outer = false,
+  widths = job.holes.map((h) => extent(job.grade, h, extra)),
 ) {
   const pts = doors(job);
   const reached: Range[] = [{ lo: 0, hi: 0 }],
@@ -58,7 +49,7 @@ export function travel(
     if (s < 0) return;
     const d = { lo: base + s * lo, hi: base + s * hi };
     const flex =
-      i < job.holes.length ? width(job.grade, job.holes[i], extra, outer) : 0;
+      i < job.holes.length ? widths[i][outer ? "outer" : "inner"] : 0;
     if (flex < 0) return;
     const center = pts[i + 1].z;
     const r = intersect(
@@ -143,6 +134,7 @@ export function slide(
   )
     throw Error("Invalid search limits");
   const plans: Slide[] = [];
+  const widths = job.holes.map((h) => extent(job.grade, h, extra));
   let visited = 0,
     unresolved = 0,
     complete = true;
@@ -153,9 +145,9 @@ export function slide(
         break outer;
       }
       visited++;
-      const offsets = travel(job, groups, extra);
+      const offsets = travel(job, groups, extra, false, widths);
       if (!offsets) {
-        if (travel(job, groups, extra, true)) unresolved++;
+        if (travel(job, groups, extra, true, widths)) unresolved++;
         continue;
       }
       try {

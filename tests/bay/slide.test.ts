@@ -31,7 +31,7 @@ it("an entire return can be hidden beyond the centered limit", () => {
   expect(p.trace.error).toBeLessThan(1e-10);
   expect(slide(site(9.25), limit).plans).toHaveLength(0);
 });
-it("records the conservative strip as unknown", () => {
+it("withholds numerical tangency at the ellipse boundary", () => {
   const job = site(0.0577),
     h = job.holes[0];
   const lo = width(job.grade, h, 0.125),
@@ -54,4 +54,11 @@ it("keeps allowance exceptions and stopped searches distinct", () => {
     complete: false,
     plans: [],
   });
+});
+it("recovers the independent LP's previously unresolved 0.0577-inch crossing", () => {
+  const result = slide(site(0.0577), { elbows: 2 });
+  expect(result.plans).toHaveLength(1);
+  expect(result.plans[0].floor).toBeCloseTo(0.00013362716683, 10);
+  expect(result.unresolved).toBe(0);
+  expect(slide(site(0.058), { elbows: 2 }).plans).toHaveLength(0);
 });
