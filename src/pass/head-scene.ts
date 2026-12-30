@@ -6,9 +6,13 @@ import { pipeMesh } from "./pipe-mesh";
 import type { Head } from "./head";
 import { plumb } from "./riser";
 export type Lens = "wall" | "plan" | "turn" | "post" | "end";
-export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
+export function headScene(
+  el: HTMLElement,
+  focus: (p: Lens) => void,
+  shared?: ReturnType<typeof workbench>,
+) {
   let parts = new T.Group();
-  const stage = workbench<Lens>(el, focus, () => [parts]);
+  const stage = shared ?? workbench<Lens>(el, focus, () => [parts]);
   stage.renderer.domElement.setAttribute(
     "aria-label",
     "Orbit the upper vent. Select a turn, stud or terminal.",
@@ -37,6 +41,7 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
       low = Math.min(mark.x, start.x) - 8,
       high = Math.max(mark.x, start.x) + 8;
     const held = base.t.seat;
+    const sill = shared ? base.t.trial.slab : 8;
     const tag = (v: V, s: string, x: number, y: number, k: Lens, tone = "") =>
       stage.add(v, s, x, y, () => focus(k), tone);
     const color =
@@ -55,7 +60,7 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
             label: "Stud",
             kind: "stud",
             box: {
-              min: { x: 8, y: -w / 2, z: 0 },
+              min: { x: sill, y: -w / 2, z: 0 },
               max: { x: 43, y: w / 2, z: D },
             },
             depthIn: D,
@@ -78,7 +83,7 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
           false,
         );
         post.rotation.z = Math.PI / 2;
-        post.position.set(x, 25.5, D / 2);
+        post.position.set(x, (43 + sill) / 2, D / 2);
         post.userData.part = "post";
         parts.add(post);
       }
@@ -99,7 +104,7 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
           ring.rotation.y = Math.PI / 2;
         }
     }
-    tube(held, start, 0.95, 0x53baf1, "turn");
+    if (!shared) tube(held, start, 0.95, 0x53baf1, "turn");
     tube(held, held.clone().addScaledVector(plumb, 0.09), 1.06, gold, "turn");
     elbow(start, leave, plumb, mid, "turn", false, true);
     tube(leave, enter, 0.95, q.edge < 0 ? red : mint, "turn");
@@ -151,11 +156,12 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
     }
     for (const z of [0, D]) {
       const face = mesh(
-        new T.BoxGeometry(high - low, 35, 0.02),
+        new T.BoxGeometry(high - low, 43 - sill, 0.02),
         0x7baccd,
         "wall",
       );
-      face.position.set((high + low) / 2, 25.5, z);
+      if (shared) face.raycast = () => {};
+      face.position.set((high + low) / 2, (43 + sill) / 2, z);
       face.material.transparent = true;
       face.material.opacity = 0.055;
       face.material.depthWrite = false;
@@ -196,7 +202,14 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
     } else {
       tag(start, "Held riser", 12, 48, "turn");
       tag(mark, q.fitting ? "601 wye" : "Stack mark", -16, -48, "end", "warn");
-      if (hit) tag(hit.p, hits.length + " proposed", 0, -40, "post");
+      if (hit)
+        tag(
+          hit.p,
+          hits.length + (shared ? " fixed holes" : " proposed"),
+          0,
+          -40,
+          "post",
+        );
     }
     if (move) {
       const center = start.clone().lerp(mark, 0.5);
@@ -225,5 +238,5 @@ export function headScene(el: HTMLElement, focus: (p: Lens) => void) {
     stage.showTags(tags);
     stage.renderer.shadowMap.needsUpdate = true;
   }
-  return { draw, zoom: stage.zoom };
+  return { draw, groups: () => [parts], zoom: stage.zoom };
 }

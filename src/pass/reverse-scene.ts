@@ -20,6 +20,7 @@ function panel(
   height: number,
   width: number,
   depth: number,
+  right = width / 2,
 ) {
   const { h } = t;
   const q = t.entry === "angled" ? h.up : vertical;
@@ -29,8 +30,8 @@ function panel(
   const radius = h.low.hole / 2;
   const outline = new T.Shape();
   outline.moveTo(-width / 2, 0);
-  outline.lineTo(width / 2, 0);
-  outline.lineTo(width / 2, -depth);
+  outline.lineTo(right, 0);
+  outline.lineTo(right, -depth);
   outline.lineTo(-width / 2, -depth);
   outline.closePath();
   const bore = new T.Path();
@@ -60,11 +61,16 @@ function panel(
   geo.computeVertexNormals();
   return geo;
 }
-export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
+export function reverseScene(
+  el: HTMLElement,
+  focus: (l: ReverseLens) => void,
+  shared?: ReturnType<typeof workbench>,
+) {
   let frame = new T.Group(),
     route = new T.Group(),
     key = "";
-  const stage = workbench<ReverseLens>(el, focus, () => [route, frame]);
+  const stage =
+    shared ?? workbench<ReverseLens>(el, focus, () => [route, frame]);
   stage.renderer.domElement.setAttribute(
     "aria-label",
     "Orbit the shower branch. Select its trap, near turn, vent or main.",
@@ -191,30 +197,42 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
     if (wood) {
       const cutaway = lens === "bore" || lens === "edge";
       const height = rise ? 27 : 16;
-      for (const x of bay.studs) {
-        if (Math.abs(x - shower.x) > 18) continue;
-        box(
-          new V(bay.studWidth, height, wall.face),
-          new V(x, t.slab + height / 2, wall.face / 2),
-          (t.stud < 0 && Math.abs(x - h.tip.x) < 2) ||
-            (rise && rise.gap < 0 && Math.abs(x - rise.second.x) < 2)
-            ? 0xbd6952
-            : 0xce9e6d,
-          "bore",
-          cutaway ? 0.72 : 1,
-        );
-      }
+      if (!shared)
+        for (const x of bay.studs) {
+          if (Math.abs(x - shower.x) > 18) continue;
+          box(
+            new V(bay.studWidth, height, wall.face),
+            new V(x, t.slab + height / 2, wall.face / 2),
+            (t.stud < 0 && Math.abs(x - h.tip.x) < 2) ||
+              (rise && rise.gap < 0 && Math.abs(x - rise.second.x) < 2)
+              ? 0xbd6952
+              : 0xce9e6d,
+            "bore",
+            cutaway ? 0.72 : 1,
+          );
+        }
       for (const [y, d, z, tint] of [
         [0, settings.deck, wall.face + 2, 0xbd8f64],
         [settings.deck, bay.plate, wall.face, 0xe3b688],
       ]) {
-        const plate = mesh(panel(t, y, d, 48, z), tint, "bore");
+        const plate = mesh(
+          panel(
+            t,
+            y,
+            d,
+            shared ? 36 : 48,
+            z,
+            shared ? bay.studs[bay.studs.length - 1] + 4 - h.bore.x : 24,
+          ),
+          tint,
+          "bore",
+        );
         plate.position.set(h.bore.x, y, 0);
         plate.material.transparent = true;
         plate.material.opacity = cutaway ? 0.46 : 0.84;
         plate.material.depthWrite = false;
       }
-      if (lens === "plan" || lens === "far")
+      if (shared || lens === "plan" || lens === "far")
         box(
           new V(width, depth, r.extent),
           new V(bay.far, -depth / 2, r.extent / 2),
@@ -336,8 +354,8 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
         turn(second, e.mid, vertical, 0.5);
       } else turn(first, up, vertical, e.lead);
       tube(seat, end, 0.95, rise.pass ? blue : red, "bore");
-      tube(end, at(end, vertical, 0.01), 0.8, abs, "bore");
-      if (!rise.held && rise.original - rise.cut > 0.03) {
+      if (!shared) tube(end, at(end, vertical, 0.01), 0.8, abs, "bore");
+      if (!shared && !rise.held && rise.original - rise.cut > 0.03) {
         const ghost = start.h.tip;
         for (let d = rise.cut + 0.2; d < rise.original; d += 0.35)
           tube(
@@ -362,7 +380,7 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
           rise.gap < 0 ? "warn" : "pass",
         );
         tag(h.bore, "Plate", -34, 38, "bay");
-        if (!rise.held && rise.original - rise.cut > 0.1)
+        if (!shared && !rise.held && rise.original - rise.cut > 0.1)
           tag(start.h.tip, "Old end", -28, -38, "bore", "warn");
       }
     } else tube(tip, at(tip, up, 0.01), 0.8, abs, "bore");
@@ -488,5 +506,5 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
     stage.renderer.shadowMap.needsUpdate = true;
     stage.showTags(tags);
   };
-  return { draw, zoom: stage.zoom };
+  return { draw, groups: () => [route, frame], zoom: stage.zoom };
 }

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Shower section</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Shower section</span><small>ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="section">Room</button
+          ><button data-lens="whole">All</button
+          ><button data-lens="post">Stud</button
+          ><button data-lens="far">Main</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <small>CONTROL &nbsp; / &nbsp; PINNED RISER</small
+          ><button id="reset">Reset</button>
+        </div>
+        <h1>One shower, two paths</h1>
+        <p>
+          Follow the drain around the joists and the vent through three fixed
+          holes. Both ends of the blue upright stay put.
+        </p>
+        <label for="preset">Wall scenario</label
+        ><select id="preset"></select>
+        <div id="cap">
+          <button id="marks">Nine marks</button
+          ><button id="between">Between marks</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <label id="lintel"
+          ><input type="checkbox" id="header" /> Add a header at the near
+          end</label
+        >
+        <div id="guide"></div>
+        <div id="survey"></div>
+        <details class="notes">
+          <summary>What the model assumes</summary>
+          <p>
+            Synthetic layout with ¼″/ft fall. The shower outlet leans 1.19349°
+            to meet the trap. A square trap with plumb inlet cannot use this
+            direct drop. No joint play.
+          </p>
+          <p>
+            Proposed 2⅝″ shower bore and tilted 2⅛″ vent bore through plate and
+            deck. Three existing joist holes are bypassed. Three fixed 2⅛″
+            square-drilled stud holes. The extra target adds ⅛″ to pipe
+            diameter.
+          </p>
+          <p>
+            Stack wye height is free. Stack stubs end here. The 401 vent takeoff
+            is a geometry proxy. Verify fittings, space to assemble, actual
+            pitch, access beyond joists, vent rules and framing before relying
+            on a route. No permission to drill or install.
+          </p>
+        </details>
+        <button id="save">Save connected geometry · JSON</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/section-page.ts"></script>
+  </body>
+</html>
