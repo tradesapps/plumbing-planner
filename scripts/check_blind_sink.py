@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+from math import dist, isclose
 from fractions import Fraction as F
 from itertools import product
 from pathlib import Path
@@ -72,6 +73,57 @@ def arithmetic(result):
     print("Shared endpoints, plan angles and individual leg grades verified.")
 
 
+def grouping():
+    """Post-reveal stress test. Grade only. Verify every leg and aggregate independently."""
+    replay = subprocess.check_output(["node_modules/.bin/vite-node", "scripts/blind-sink-grade.ts"], cwd=ROOT)
+    *scenario_rows, turns = replay.splitlines()
+    grid = set(product(((0, 0), (3, 0), (3, 3)), (6, 12, 18, 24), (12, 24, 36),
+                       (F(1, 4), F(1, 2), 1, 2), range(4), (F(-1, 4), F(-1, 2), F(-3, 4))))
+    counts = {pair: [0] * 4 for pair in [(0, 0), (3, 0), (3, 3)]}
+    for line in scenario_rows:
+        r = json.loads(line, parse_float=F)
+        site = r["site"]
+        e, t = key = site["entry"], site["tee"]
+        a, b = site["arm"], site["left"]
+        slope, cost, outlet = site["old"], site["loss"], site["outlet"]
+        grid.remove((key, a, b, slope, cost, outlet))
+        x = outlet - cost + e
+        y = b * slope / F(12) + t - e
+        for result, length, drop in zip([*r["legs"], r["whole"]], [a, b, a+b], [x, y, x+y], strict=True):
+            margin = drop - F(length, 48)
+            assert (result["plan"], result["drop"], result["surplus"]) == (length, drop, margin)
+            assert result["rule"] == result["budget"] == ("pass" if margin >= 0 else "fail")
+        legs_ok = x >= F(a, 48) and y >= F(b, 48)
+        total_ok = x + y >= F(a + b, 48)
+        flags = (legs_ok, total_ok, total_ok and not legs_ok, total_ok and min(x, y) < 0)
+        for j, flag in enumerate(flags):
+            counts[key][j] += flag
+    assert not grid
+    assert list(counts.values()) == [[0, 156, 156, 156], [68, 156, 88, 60], [408, 500, 92, 74]]
+    print("Grade only, separate / combined / hidden shortfall / hidden uphill", counts)
+
+
+    result = json.loads(turns)
+    points = [[r[k] for k in "xyz"] for r in result["points"]]
+    assert points[0] == [0, -.5, 12] and points[-1] == [-24, -2, 0]
+    # Verify both angles via the cosine rule, independently of the roll calculation.
+    for a, b, c in zip(points, points[1:], points[2:]):
+        u, v = dist(a, b), dist(b, c)
+        assert isclose(dist(a, c)**2, u*u + v*v + math.sqrt(2)*u*v, abs_tol=1e-9)
+    projected = 0
+    for a, b, leg in zip(points[:-1], points[1:], result["legs"], strict=True):
+        length = math.hypot(b[0] - a[0], b[2] - a[2])
+        projected += length
+        assert isclose(a[1] - b[1] - length/48, leg["surplus"])
+    assert isclose(1.5 - projected/48, result["whole"]["surplus"])
+    assert result["legs"][-1]["rule"] == "fail" and result["legs"][-1]["drop"] < 0
+    assert result["checks"] == [["dwv.slope", "pass", None],
+                                ["dwv.fitting-direction", "pass", "eighth-bend"],
+                                ["dwv.fitting-direction", "pass", "eighth-bend"],
+                                ["dwv.fitting-direction", "pass", "san-tee-reducing"]]
+    print("Two exact 45s. Aggregate passes despite a final rise of", -result["legs"][-1]["drop"])
+
+
 def archived(folder):
     def record(file, key):
         match = b'<row Id="' + key.encode() + b'"'
@@ -115,6 +167,7 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     arithmetic(commitment())
+    grouping()
     if len(sys.argv) > 1:
         archived(Path(sys.argv[1]))
         apparent_width(Path(sys.argv[1]))
