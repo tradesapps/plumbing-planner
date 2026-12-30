@@ -1,0 +1,39 @@
+#rollValue,
+#behindValue {
+  color: var(--teal);
+  font-weight: 700;
+  margin-top: 10px;
+}
+#camera button {
+  padding-inline: 8px;
+}
+#metrics b[data-miss="true"],
+#extra b[data-miss="true"] {
+  color: #ad3923;
+}
+#result p + p {
+  font-size: 13px;
+}
+#metrics b,
+#extra b {
+  text-align: right;
+}
+#extra,
+#cuts {
+  margin-top: 12px;
+}
+@media (max-width: 460px) {
+  #camera button {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+  .tools button {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+}
+@media (max-width: 365px) {
+  .tools {
+    top: 54px;
+  }
+}

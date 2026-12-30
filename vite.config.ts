@@ -16,6 +16,7 @@ export default defineConfig({
         "ends.html",
         "vent.html",
         "low.html",
+        "reverse.html",
         "stack.html",
         "landing.html",
         "return.html",

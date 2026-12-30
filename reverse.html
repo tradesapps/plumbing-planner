@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Reverse the trap</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Reverse the trap</span
+      ><small>1½″ + 2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="bay">Turn</button
+          ><button data-lens="bore">Vent</button
+          ><button data-lens="trap">Trap</button
+          ><button data-lens="far">Main</button
+          ><button data-lens="plan">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Turn back at the wall</h1>
+        <p>
+          Follow the green drain from the shower. It turns around the first
+          joist here, then passes the others at the far end.
+        </p>
+        <div id="cap">
+          <button data-case="closed">Header</button
+          ><button data-case="vertical">Straight bore</button
+          ><button data-case="tilted">Tilted bore</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div class="row">
+          <label for="roll">Vent roll</label><b id="rollValue"></b>
+        </div>
+        <input id="roll" type="range" min="0" max="45" step=".125" value="39" />
+        <div class="pitchOptions">
+          <button data-roll="0">0°</button><button data-roll="39">39°</button
+          ><button data-roll="40">40°</button>
+        </div>
+        <div id="metrics" class="ledger"></div>
+        <p class="warning" id="limits"></p>
+        <div class="row">
+          <label for="behind">Space behind wall</label><b id="behindValue"></b>
+        </div>
+        <input
+          id="behind"
+          type="range"
+          min="0"
+          max="9"
+          step=".0625"
+          value="6"
+        />
+        <div class="row">
+          <label for="station">Main wye past joists</label
+          ><b id="stationValue"></b>
+        </div>
+        <input type="range" id="station" min="0" max="100" value="50" />
+        <div class="fields">
+          <div>
+            <label for="reference">Drain dimensions</label
+            ><select id="reference">
+              <option value="table">Revit</option>
+              <option value="print">Catalog</option>
+            </select>
+          </div>
+          <div>
+            <label for="hand">326 offset</label
+            ><select id="hand">
+              <option value="-1">Away</option>
+              <option value="1">Toward</option>
+            </select>
+          </div>
+        </div>
+        <section class="notes">
+          <details>
+            <summary>What changes on site?</summary>
+            <p>
+              Every control is a separate trial. A turned 706X, two 22½° bends
+              and two long 90° sweeps put the drain in the next bay. Both end
+              spaces must be clear. A solid header in the first bay blocks the
+              crossing. Nothing here authorizes cutting it.
+            </p>
+            <p>
+              The vent uses a 401 tee as a geometry proxy and rises at least one
+              unit per unit of plan travel in a passing trial. Rolling it moves
+              the proposed 2⅛″ opening. Check the stud seat, the remaining plate
+              width, framing permission, vent takeoff, actual pitch and pipe
+              support. The stub needs an onward connection.
+            </p>
+            <p>
+              The catalog and Revit settings change the drain reference. The tee
+              and the two 304 sweeps retain the printed dimensions. Body
+              clearances are estimates.
+            </p>
+            <div class="ledger" id="extra"></div>
+          </details>
+          <details>
+            <summary>Cut list · inches</summary>
+            <p>
+              Trial cuts between nominal stops, including seated lengths. Verify
+              against the actual parts before cutting.
+            </p>
+            <div id="cuts" class="ledger"></div>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Local only. Use a 2″ ABS shower with solid perpendicular joists, a
+              3″ main at ¼″/ft and aligned recorded bores. Proposed openings and
+              free space are assumptions.
+            </p>
+            <input type="file" id="file" accept=".json,application/json" />
+            <p role="alert" id="message"></p>
+            <button id="restore">Restore example</button>
+          </details>
+          <button id="save">Download trial for replay ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/reverse-page.ts"></script>
+  </body>
+</html>
