@@ -72,3 +72,18 @@ npx vite-node scripts/pair-challenge.ts /tmp/stations.json /tmp/centered.json ad
 npx vite-node scripts/pair-challenge.ts /tmp/stations.json /tmp/room.json slide
 python3 scripts/pair_reference.py --audit /tmp/room.json
 ```
+
+## Outlet challenge · fixed in-plane vent directions
+
+The generator in scripts/outlet_reference.py was frozen against e74d41f, before extending B to off-center positions. Seed 2321232 gives 128 synthetic cases near the finite downstream limit. Every A/B lean pair is prescribed, fixing the corresponding arm grades. All sites retain four openings and the fixed 52″ horizontal main. Direct branches and bends on A already fail the continuous spacing test even without the extra allowance. The input file SHA-256 under Python 3.12 is 798e5da731799b03538cafa3a4b73ec9951073cd70577a4d949cc8f648d23eac.
+
+32 ordinary fits, 32 tighter fits, 32 cases with a wood-clear reference that needs reduced allowance, 32 controls where the two wyes and last socket consume too much of the downstream main. The last claim concerns the three chosen shapes only. The generator works backwards from the finite end. Half the positives provide a held 3″ inlet, constraining the first wye. The solver receives only the site including both measured leans and any fixed inlet. The planted connector, pattern and drop axes are withheld. Independent Python reconstruction checks each selected route at the largest budget.
+
+Run from the repository root.
+
+```sh
+python3 -B scripts/outlet_reference.py >/tmp/outlet.json
+npx vite-node scripts/outlet-challenge.ts /tmp/outlet.json /tmp/prior.json prior
+```
+
+The [prior result](outlet-before.json) uses Use room followed by centered B with the same remaining budget. Limits of 0, 1, 5, 21 and 100 count candidate probes. Computation used to generate a candidate is separate. Search can leave probes unused. The control tests current capabilities with measurements supplied, not performance on random real sites.
