@@ -1,3 +1,4 @@
+import { reusePanel } from "./reuse-panel";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./join.css";
@@ -22,6 +23,7 @@ const press = (b: HTMLElement, active: boolean) =>
 const inch = (x: number, n = 4) => +x.toFixed(n) + "″";
 const direction = (x: number) =>
   Math.abs(x) < 1e-7 ? "—" : inch(Math.abs(x)) + (x < 0 ? " up" : " down");
+let extra = 0;
 let original = demo(),
   opts: Setting = { ...defaults },
   n = 0,
@@ -38,6 +40,10 @@ function render(move = false) {
   const q = connection(original, opts);
   const { site: r, plan: p, screen, reason } = q;
   const g = r.section.gates;
+  reusePanel(original, q, n, extra);
+  buttons("[data-extra]").forEach((b) =>
+    press(b, Number(b.dataset.extra) === extra),
+  );
   const title = el("result");
   const pinned = !!opts.hold;
   const base = original.section.gates;
@@ -180,7 +186,15 @@ el("tags").onclick = () => {
   press(el("tags"), tags);
   render();
 };
+buttons("[data-extra]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      extra = Number(b.dataset.extra);
+      render();
+    }),
+);
 function reset() {
+  extra = 0;
   opts = { ...defaults };
   n = 0;
   wood = true;

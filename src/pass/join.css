@@ -90,3 +90,32 @@ input[type="range"] {
     padding: 7px 4px;
   }
 }
+#rings {
+  background: #203c48;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+#rings svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#cap-reuse {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+}
+#cap-reuse button {
+  border: 1px solid var(--line);
+  flex: 1;
+}
+#cap-reuse button[aria-pressed="true"] {
+  background: #006653;
+  color: white;
+}
+#reuseNote {
+  color: #213c49;
+  background: #edf2f4;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
