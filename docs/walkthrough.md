@@ -1,0 +1,47 @@
+# Can an empty search rule out a route?
+
+Open `/tour.html`. The four chapters use the working 3D solvers. Each chapter
+starts with a repeatable setup. Switching chapters reloads the model. Download
+a clear layout before leaving if you want to reopen your pins later.
+
+1. **Find a route**. In A05 choose **1° steps**, then **Guided**. The
+   endpoints stay fixed. The second method splits the roll range and recovers
+   the connection. Try the other four examples. All five come from a set of
+   72 synthetic positive controls.
+2. **Check the limit**. A different elbow order in the same bay reaches
+   4,096 intervals. Choose **Same point · body check** to enforce the trial
+   elbow shoulders and exclude that order. Lower the receiver by 0.326″ to
+   reach a different end. Its nominal gap of about 0.00001″ is far too small
+   to rely on in a wall.
+3. **Pin the pipes**. Pin A and B. Select 1.571″ of extra depth. Release
+   only A. Compare 1/32″ marks with the finer search. A nominal choice with
+   inadequate stud allowance stays separate from a full choice. Use
+   **Download layout** and then **Open layout** to verify a saved selection.
+4. **Test the wall**. In P02-2 choose **Hold stack height**, then **Test
+   measurement error**. See the difference between one fit at nominal
+   readings and one arrangement that works throughout the stated error
+   range. Try the loose wye. Lowering it 1/64″ is the smallest successful
+   marked movement with the extra 1/16″ of space. It requires changing both
+   stack stops. This last calculation leaves the nominal drawing and download
+   alone.
+
+The two sections use synthetic geometry and rigid nominal fittings. They make
+no determination about approval, joint flexibility, actual access or
+unmodeled systems. The negative checks cover the named family and constraints
+only. See [the hidden returns](triple.md) and [the shared wall](tandem.md).
+
+## Package and verify
+
+Run from the project root. Use an output path where you want to keep the
+single standalone file. The document includes the application, local controls
+and license notices. No server or installation is needed to use it.
+
+```sh
+node scripts/package-tour.mjs /tmp/Reach-walkthrough.html
+python3 -B scripts/tour_viewer_check.py /tmp/Reach-walkthrough.html
+python3 -B scripts/tour_viewer_check.py http://localhost:3000/tour.html
+```
+
+The local browser check supplies the HTML from memory on each navigation
+with networking disconnected. It checks the route exports in Python and
+compares the pinned lower pipe before and after changing the vent.

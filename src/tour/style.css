@@ -1,0 +1,137 @@
+.guided header {
+  gap: 18px;
+}
+.guided .chapters {
+  display: flex;
+  gap: 8px;
+  margin: 0 auto;
+  align-items: center;
+}
+.guided header a,
+.guided .continue {
+  color: #254551;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.guided header span {
+  border: 0;
+  padding: 0;
+}
+.guided .chapters b {
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  height: 25px;
+  border: 1px solid #9cb4b5;
+  border-radius: 50%;
+  font-size: 12px;
+}
+.guided a:hover {
+  background: #e4efeb;
+}
+.guided .chapters a[aria-current] {
+  background: #e4f2ed;
+  color: #006453;
+}
+.guided .chapters a[aria-current] b {
+  background: #006453;
+  border-color: #006453;
+  color: white;
+}
+.guided #onward,
+.guided .continue {
+  background: #173e49;
+  color: white;
+  padding: 9px 14px;
+}
+.guided #onward:hover,
+.guided .continue:hover {
+  background: #006653;
+}
+.guided .continue {
+  margin-top: 20px;
+  justify-content: center;
+}
+.guided .stepTitle {
+  text-transform: uppercase;
+  font-weight: 720;
+  font-size: 11px;
+  letter-spacing: 1.3px;
+  color: #00765f;
+  margin-bottom: 5px;
+}
+.guided .intro h1 {
+  font-size: 23px;
+  line-height: 1.15;
+}
+.guided .scope {
+  font-size: 13px;
+  margin: 10px 0 15px;
+  color: #355664;
+}
+.guided .scope summary {
+  font-weight: 650;
+  color: #006653;
+  cursor: pointer;
+}
+.guided #starting {
+  position: fixed;
+  inset: 0;
+  background: #f9faf8;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  color: #183744;
+  font: 600 16px system-ui;
+}
+@media (max-width: 1000px) {
+  .guided header .chapters span {
+    display: none;
+  }
+  .guided .chapters a {
+    padding: 4px;
+  }
+  .guided .chapters b {
+    height: 30px;
+    min-width: 30px;
+  }
+}
+@media (max-width: 520px) {
+  .guided header {
+    padding: 0 10px;
+    gap: 4px;
+  }
+  .guided header strong {
+    gap: 3px;
+    font-size: 16px;
+  }
+  .guided .chapters {
+    gap: 2px;
+  }
+  .guided .chapters a {
+    padding: 2px;
+  }
+  .guided #onward {
+    padding: 7px 8px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .guided .intro h1 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 350px) {
+  .guided header strong svg {
+    display: none;
+  }
+  .guided #onward b {
+    display: none;
+  }
+}
