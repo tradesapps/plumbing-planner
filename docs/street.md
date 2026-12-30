@@ -1,5 +1,9 @@
 # The same five-inch space with street elbows
 
+Open `/landing.html?case=street`. Compare **ABS catalog** and **Revit table**. Keep the 5″ terminal, choose **Turn left first**, then set the shorter spacing to 5″. The catalog leaves the first hub slightly inside the deck. Turning right clears it by less than 0.001″. Open **Check the depth limit** to distinguish a failed construction from an excluded family. Set the terminal to 5⅛″ to make the two sources agree on a nominal fit. Both still need real installation checks.
+
+![Six turns from the same plumb drop](street.jpg)
+
 The [original negative](triple.md) depends on which joints the search allows. Keep the wall, plumb pipe at X = 36, hole, ¾″ deck, lower tee stop at Y = 3.9375, receiving point (36.375, −5, 32), downstream direction (0, −1, 48) normalized, and at least ¼″ of fall per horizontal foot. No play or slip. The three hub × hub parts alone require at least 5.2577″. Allowing a spigot directly into a hub changes that answer. Under the current printed dimensions, two opposite layouts reach the same end. Neither has even 1/128″ of deck reserve at the default setting.
 
 ## Published dimensions

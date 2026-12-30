@@ -1,3 +1,5 @@
+import { streetPanel } from "./street-panel";
+import type { Street } from "./street";
 import { orders } from "./orders";
 import { recut, rounded } from "./tape";
 import { control, catalog, type Option3 } from "./catalog";
@@ -29,9 +31,17 @@ export function panel(draw: () => void, back: () => void) {
     return cache.get(key)!;
   }
   let mode = "mix";
+  let direct: Street | undefined;
+  const street = streetPanel(render);
   let option: Option3 | undefined;
   function render() {
-    updateCoverage();
+    const useStreet = mode === "street";
+    direct = undefined;
+    el("orders").hidden = useStreet;
+    el("budgetBox").hidden = useStreet;
+    el("streetSource").hidden = !useStreet;
+    el("streetControls").hidden = !useStreet;
+    if (!useStreet) updateCoverage();
     option = undefined;
     const isMix = mode === "mix";
     el("mixControls").hidden = !isMix;
@@ -40,6 +50,11 @@ export function panel(draw: () => void, back: () => void) {
       .forEach((b) =>
         b.setAttribute("aria-pressed", String(mode === b.dataset.set)),
       );
+    if (useStreet) {
+      direct = street(-job.end.y, wall.t.c.cuts.link);
+      draw();
+      return;
+    }
     const read = el("proof"),
       hud = el("readout");
     read.className = isMix ? "yes" : "no";
@@ -241,12 +256,13 @@ export function panel(draw: () => void, back: () => void) {
       return wall;
     },
     option: () => option,
-    open() {
+    direct: () => direct,
+    open(streetMode = false) {
       field("precut").checked = false;
-      mode = "mix";
-      job.end = fixed;
+      mode = streetMode ? "street" : "mix";
+      job.end = streetMode ? { ...fixed, y: -5 } : fixed;
       wall = trial(job, 36);
-      field("depth").value = "8.75";
+      field("depth").value = String(-job.end.y);
       field("capChecks").value = "100000";
       loadRows();
       render();

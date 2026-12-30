@@ -84,7 +84,7 @@
   }
 }
 #sets {
-  grid-template-columns: 1fr 1fr 1.2fr;
+  grid-template-columns: 1fr 1.1fr 1.25fr 0.8fr;
 }
 #proof {
   padding: 13px 15px;
@@ -104,6 +104,7 @@
   font-size: 13px;
 }
 #try3,
+#streetDownload,
 #download {
   width: 100%;
   border: 1px solid var(--teal);
@@ -190,4 +191,69 @@
 #orderNote {
   color: #1d4857;
   font-weight: 600;
+}
+#proof.close {
+  background: #fff0cd;
+  color: #754514;
+}
+#compareParts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+#compareParts button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  color: #314852;
+}
+#compareParts [aria-pressed="true"] {
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+#compareParts b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+#compareParts small {
+  font-weight: 500;
+  font-size: 12px;
+}
+#streetControls #hand {
+  grid-template-columns: 1fr 1fr;
+}
+#streetControls .row {
+  align-items: baseline;
+  margin-top: 8px;
+  font-size: 13px;
+}
+#shortRun {
+  width: 100%;
+  accent-color: var(--teal);
+}
+#streetControls p,
+#schedule {
+  font-size: 13px;
+}
+#streetControls details {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+#limits p {
+  margin-top: 6px;
+}
+#compareParts .missing {
+  color: #a4331c;
+}
+#compareParts .close {
+  color: #905100;
+}
+#compareParts .clear {
+  color: var(--teal);
 }

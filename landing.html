@@ -130,7 +130,8 @@
         <div id="sets" class="mode">
           <button data-set="two">Two 45s</button
           ><button data-set="three">Three 45s</button
-          ><button data-set="mix">More bends</button>
+          ><button data-set="mix">More bends</button
+          ><button data-set="street">Street</button>
         </div>
         <div class="fields">
           <div>
@@ -139,10 +140,21 @@
               <option value="8.75">8¾″</option>
               <option value="7">7″</option>
               <option value="6">6″</option>
+              <option value="5.125">5⅛″</option>
+              <option value="5.0625">5 1/16″</option>
               <option value="5">5″</option>
+              <option value="4.99">4.99″</option>
+              <option value="4.9375">4 15/16″</option>
             </select>
           </div>
-          <div>
+          <div id="streetSource" hidden>
+            <label for="dimensionSet">Part dimensions</label>
+            <select id="dimensionSet">
+              <option value="print">ABS catalog</option>
+              <option value="table">Revit A &amp; B</option>
+            </select>
+          </div>
+          <div id="budgetBox">
             <label for="capChecks">Audit budget</label
             ><select id="capChecks">
               <option value="100000">Full check</option>
@@ -163,6 +175,40 @@
           <p id="longer"></p>
         </details>
         <section id="proof" aria-live="polite"></section>
+        <section id="streetControls" hidden>
+          <div id="compareParts" aria-label="Deck clearance by source"></div>
+          <div class="mode" id="hand">
+            <button data-hand="1">Turn right first</button
+            ><button data-hand="-1">Turn left first</button>
+          </div>
+          <div class="row">
+            <label for="shortRun">Shorter corner spacing</label
+            ><b id="spanValue"></b>
+          </div>
+          <input
+            id="shortRun"
+            type="range"
+            min="3.125"
+            max="7"
+            step="0.125"
+            value="3.25"
+          />
+          <p id="reserve"></p>
+          <details>
+            <summary>Check the depth limit</summary>
+            <div id="limits"></div>
+          </details>
+          <details>
+            <summary>Five cuts and two direct joints</summary>
+            <div id="schedule" class="ledger"></div>
+            <p>
+              Full cuts include insertion. Rolls turn from the previous bend
+              plane. The first roll starts toward the end of the bay. Shown
+              values are rounded.
+            </p>
+          </details>
+          <button id="streetDownload">Save geometry check</button>
+        </section>
         <section id="mixControls">
           <label for="sequence">Bends from the top down</label>
           <select id="sequence"></select>

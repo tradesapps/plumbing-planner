@@ -1,3 +1,4 @@
+import type { Street } from "../triple/street";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { timber } from "../wall/wood";
@@ -41,10 +42,12 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
     tags: boolean,
     chosen: Hold["id"],
     option?: Option3,
+    direct?: Street,
   ) {
     const f = k.f;
     const pin = job.pin;
-    const valid = !!option || k.status === "fits" || k.status === "allowance";
+    const valid =
+      !!direct || !!option || k.status === "fits" || k.status === "allowance";
     const wall = { ...k.t, matches: k.fixed };
     stage.draw(
       wall,
@@ -119,27 +122,63 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
           m.position.copy(a).lerp(b, 0.5);
           m.quaternion.setFromUnitVectors(Y, b.clone().sub(a).normalize());
         }
-        function socket(a: V, u: V) {
-          cylinder(point(a, u, -0.38), point(a, u, 0.75), 1.44, hub);
+        function socket(a: V, u: V, paint = hub) {
+          cylinder(point(a, u, -0.38), point(a, u, 0.75), 1.44, paint);
           for (const t of [-0.38, 0.65])
             cylinder(point(a, u, t), point(a, u, t + 0.1), 1.475, 0x4b5961);
         }
-        function elbow(center: V, start: V, end: V, from: V, to: V) {
+        function elbow(
+          center: V,
+          start: V,
+          end: V,
+          from: V,
+          to: V,
+          spigot = false,
+          blocked = false,
+        ) {
           add(
             new T.TubeGeometry(
-              new T.QuadraticBezierCurve3(start, center, end),
+              new T.QuadraticBezierCurve3(
+                spigot ? point(start, from, 0.75) : start,
+                center,
+                end,
+              ),
               36,
               1.24,
               40,
             ),
-            0x35434d,
+            blocked ? 0xe94c2f : spigot ? 0x138a7c : 0x35434d,
           );
-          socket(start, from.clone().negate());
-          socket(end, to);
+          if (spigot)
+            cylinder(start, point(start, from, 0.76), radius, 0x138a7c);
+          else socket(start, from.clone().negate(), blocked ? 0xe94c2f : hub);
+          socket(end, to, blocked ? 0xe94c2f : hub);
         }
         const paint = (id: Hold["id"]) =>
           pin?.id === id ? gold : id === chosen ? working : pipe;
-        if (option) {
+        if (direct) {
+          const { starts, ends, axes, centers, screened } = direct.check;
+          for (let i = 0; i <= 6; i++) {
+            if (direct.plan.cuts[i] !== null)
+              cylinder(
+                starts[i],
+                ends[i],
+                radius,
+                i > 0 && i < 6 ? working : pipe,
+                true,
+              );
+            if (i < 6)
+              elbow(
+                centers[i],
+                ends[i],
+                starts[i + 1],
+                axes[i],
+                axes[i + 1],
+                i === 1 || i === 2,
+                i === 0 && !screened,
+              );
+          }
+        } else if (option) {
           const { starts, ends, axes, centers } = option.check;
           for (let i = 0; i < 4; i++) {
             cylinder(
@@ -206,7 +245,26 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
           () => focus("bay"),
           pin?.id === "outlet" ? "warn" : "pass",
         );
-      if (valid && (v !== "room" || host.clientWidth > 540))
+      if (direct) {
+        const { centers, screened } = direct.check;
+        stage.add(
+          centers[1],
+          "Two street elbows",
+          -48,
+          55,
+          () => focus("bay"),
+          "pass",
+        );
+        if (v === "bay" || v === "axis")
+          stage.add(
+            centers[0],
+            screened ? "First hub" : "Deck conflict",
+            80,
+            -58,
+            () => focus("axis"),
+            "warn",
+          );
+      } else if (valid && (v !== "room" || host.clientWidth > 540))
         stage.add(
           option
             ? option.check.centers[1]
