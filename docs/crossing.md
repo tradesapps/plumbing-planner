@@ -49,3 +49,17 @@ Use the authored horizontal main from a saved job. Its starting elevation must u
 
 - Run `node_modules/.bin/vite-node scripts/receiver.ts` or supply a saved job path.
 - `python3 scripts/receiver_controls.py | node_modules/.bin/vite-node scripts/receiver.ts --controls` checks the independent controls frozen at 9115992. Of 384 cases, the bound retains all 128 known paths and 128 center contacts, and excludes 128 separated cases. These are tests of the necessary condition. They grant the most favorable crossing, independent of wood thickness or fitting access.
+
+## How much does a small difference matter?
+
+Open `/receiver.html`. Select the last opening. Compare **Start** and **End** to inspect two distances to the main. The upper table always gives the branch the most favorable tie-in along that main. The tie-in control changes the point comparison underneath. The dashed guide is a distance measurement. The actual pipe would have to cross the wood and change direction. The bore view shows a centered sample, with no claim of connection.
+
+For the example at the downstream tip, a plan run of 15.51 ft requires 3.877″ at ¼″/ft. With a generous allowance for the pipe's position in the hole, the most available fall is about 3.8125″. The center-only shortfall of 0.0645″ is about 1.64 mm. That small difference warrants checking elevations when the measurement precision is uncertain. It never changes the required grade.
+
+For a horizontal circular bore through a member of thickness w, allow the inlet center to be r above nominal. Crossing the member costs at least w in plan. Then give the exit a shift of up to r along the joist toward the selected station, independent of the favorable inlet shift. The remaining plan length is at least the hypotenuse of the distance across from that face and max(0, along-joist distance − r). This assumes plain pipe through the full bore and a tie-in on the far side of that member. The control now needs at least 0.094″ more fall. Other fitting arrangements through the same plain-pipe opening cannot circumvent this lower bound under the stated assumptions.
+
+Try an independent main height uncertainty of ⅛″. The single opening can no longer be ruled out by these tests. Across all three openings there is still a 0.5417″ conflict at the centers and a 0.5734″ conflict at the faces. Now also allow ⅛″ of independent error on each bore. The center conflict falls to 0.2917″. All of these are best cases for the drain, without assigning probabilities. A common change of datum leaves all relative heights the same.
+
+Before relying on the small number, check the main center height and pitch, heights at both faces of the opening, actual outside diameter and usable diameter, all referred to the same level plane. Verify the intended connection and whether the post-trap drain actually traverses those members. A nonpositive bound means this test is inconclusive. No structural or installation changes are implied.
+
+Run `python3 scripts/receiver_viewer_check.py http://localhost:3000/receiver.html` with an optional local job path. The job stays local and is omitted from exported calculations except for the input section. Plain pipe and the branch comparison use 2″ ABS. The main shown is 3″.

@@ -1,3 +1,4 @@
+import { field } from "../src/pass/field";
 import fs from "node:fs";
 import {
   exact,
@@ -34,6 +35,13 @@ if (arg === "--controls") {
     { ...exact, shift: 0.25 },
   ]) {
     const result = receiver(site, x);
+    const f = field(site, site.section.gates.length - 1, 0, x);
+    console.log({
+      nearestStart: f.at.gap,
+      nearestEnd: f.limit.gap,
+      nearestThroughWood: f.limit.through,
+      allRequired: f.multi.center.center.shortfall,
+    });
     console.log({
       x,
       blocked: result.blocked,

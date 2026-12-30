@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Drain fall</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Drain fall</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="orbit" aria-pressed="true">3D</button
+          ><button data-view="plan">Plan</button
+          ><button data-view="bore">Bore</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Joists</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+        <section id="plot" aria-label="Relative height checks"></section>
+      </section>
+      <aside>
+        <div id="source"></div>
+        <h1>Can it reach the main?</h1>
+        <p id="subtitle"></p>
+        <div id="result" aria-live="polite"></div>
+        <div class="row">
+          <h2>One opening</h2>
+          <button id="reset">Reset</button>
+        </div>
+        <div id="inspect"></div>
+        <div class="row">
+          <label for="station">Tie-in along the main</label><b id="pos"></b>
+        </div>
+        <input
+          id="station"
+          type="range"
+          min="0"
+          max="100"
+          value="100"
+          step="1"
+        />
+        <div id="cap">
+          <button data-stop="0">Start</button
+          ><button data-stop="50">Middle</button
+          ><button data-stop="100">End</button>
+        </div>
+        <div id="calculation"></div>
+        <p id="meaning"></p>
+        <section class="notes">
+          <h2>Check the measurements</h2>
+          <div class="fields">
+            <div>
+              <label for="center">Each bore height</label
+              ><select id="center"></select>
+            </div>
+            <div>
+              <label for="main">Main height</label
+              ><select id="main"></select>
+            </div>
+          </div>
+          <p id="change"></p>
+          <p>
+            Uncertainty lets the bore sit higher and the main lower for the best
+            case. It adds no joint play. The drawing keeps the entered heights.
+          </p>
+        </section>
+        <section class="notes">
+          <h2 id="together"></h2>
+          <p id="whole"></p>
+          <details>
+            <summary>What is still open?</summary>
+            <p id="under"></p>
+            <p>
+              The dashed line measures distance. It ignores the turns needed at
+              the hole and the main. The bore view shows a centered length of
+              plain pipe at the selected grade. No fitting is modeled inside the
+              wood.
+            </p>
+            <p>
+              These checks assume a gravity branch after the trap with a
+              centerline connection to this main, the same minimum grade along
+              the main and branch, and rigid pipe. No check of code, venting,
+              access or permission to alter the framing.
+            </p>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Choose a local file with one floor shower, a 3″ main running along
+              the bay and one aligned opening per crossed joist. The tool reads
+              the entered dimensions in your browser and ignores any saved
+              route.
+            </p>
+            <input id="file" type="file" accept="application/json,.json" />
+            <p id="errorMessage" role="alert"></p>
+            <button id="restore">Restore example</button>
+          </details>
+          <button id="save">Download calculation ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/receiver-page.ts"></script>
+  </body>
+</html>

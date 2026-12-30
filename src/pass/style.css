@@ -9,10 +9,10 @@
 #placement {
   grid-template-columns: 1fr 1fr;
 }
-#space {
+.stage #space {
   bottom: var(--chart);
 }
-.stage {
+main .stage {
   --chart: clamp(188px, 30vh, 260px);
 }
 #plot {
@@ -64,8 +64,8 @@
   justify-content: center;
   flex-wrap: wrap;
 }
-#readout,
-.zoom {
+.stage #readout,
+.stage .zoom {
   bottom: calc(var(--chart) + 12px);
 }
 #calculation > div {
@@ -81,7 +81,7 @@
   color: #982e13;
 }
 @media (max-width: 760px) {
-  .stage {
+  main .stage {
     height: 46dvh;
     min-height: 315px;
     --chart: clamp(124px, 17vh, 162px);
@@ -100,14 +100,14 @@
   #plot text {
     font-size: 19px;
   }
-  #readout,
-  .zoom {
+  .stage #readout,
+  .stage .zoom {
     bottom: calc(var(--chart) + 5px);
   }
-  .zoom button {
+  .stage .zoom button {
     padding: 3px 8px;
   }
-  #readout {
+  .stage #readout {
     font-size: 11px;
     padding: 5px 8px;
   }

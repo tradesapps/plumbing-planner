@@ -1,0 +1,72 @@
+#station {
+  display: block;
+  width: 100%;
+  accent-color: var(--teal);
+  margin: 12px 0;
+}
+#reset,
+#restore {
+  color: var(--teal);
+}
+#pos {
+  font-size: 13px;
+  margin-top: 10px;
+}
+#calculation {
+  margin-top: 13px;
+  font-size: 13px;
+}
+.notes h2 {
+  margin-top: 14px;
+}
+#inspect {
+  font-size: 12px;
+}
+#inspect .cut,
+#inspect .cuthead {
+  grid-template-columns: 0.8fr 2fr 2fr;
+  padding: 6px;
+}
+#cap button {
+  font-size: 13px;
+}
+#plot .bars {
+  display: grid;
+  flex: 1;
+  align-content: space-evenly;
+  width: 100%;
+  max-width: 790px;
+}
+.bars div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 115px 1fr 88px;
+  gap: 12px;
+  font-size: 14px;
+}
+.bars b {
+  text-align: right;
+}
+.bars i {
+  background: #eefcff14;
+  height: 10px;
+  border-radius: 4px;
+}
+.bars em {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .bars div {
+    grid-template-columns: 82px 1fr 63px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  .bars i {
+    height: 6px;
+  }
+  body main .stage {
+    --chart: clamp(112px, 15vh, 148px);
+  }
+}
