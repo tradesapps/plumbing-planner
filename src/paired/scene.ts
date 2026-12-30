@@ -10,7 +10,8 @@ import {
   type TubeId,
   type Pin,
 } from "./assembly";
-export type PickId = "A.turn1" | "A.turn2" | TubeId | `${Side}.${Fitting}`;
+export type PickId =
+  `${Side}.turn1` | `${Side}.turn2` | TubeId | `${Side}.${Fitting}`;
 export const views = {
   both: "Both",
   main: "Below floor",
@@ -98,14 +99,14 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
   function tags() {
     clearTags();
     const conflict = r.main.gap < 0;
-    const extra = r.A.model.offset;
+    const extra = r.A.model.offset ?? r.B.model.offset;
     if (extra && (mode === "detail" || mode === "main"))
       add(
         extra.middle.a.clone().lerp(extra.middle.z, 0.5),
         "Two 45° bends",
         -38,
         42,
-        () => pick("A.middle"),
+        () => pick(r.B.model.offset ? "B.middle" : "A.middle"),
         "pass",
       );
     if (mode !== "A" && mode !== "B") {
@@ -166,7 +167,7 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
         obj.material.color.lerp(new T.Color(0xf87751), 0.84);
       else if (active === key)
         obj.material.color.lerp(new T.Color(0x66bff4), 0.8);
-      else if (key === "A.turn1" || key === "A.turn2")
+      else if (key.endsWith(".turn1") || key.endsWith(".turn2"))
         obj.material.color.lerp(new T.Color(0x77cbc3), 0.7);
       else if (key === "bridge")
         obj.material.color.lerp(new T.Color(0xfac765), 0.92);
@@ -185,7 +186,12 @@ export function pairScene(el: HTMLElement, pick: (p: PickId) => void) {
         move(new V(26, -5, 30), new V(0.1, -1, 0.41), 66, 56);
         break;
       case "detail":
-        move(new V(36, -5, 30), new V(0.1, -1, 0.29), 42, 42);
+        move(
+          new V(r.B.model.offset ? 39 : 36, -5, 30),
+          new V(0.1, -1, 0.29),
+          42,
+          42,
+        );
         break;
       case "A":
         move(new V(17, 13, 14), new V(0.21, 0.06, -1), 42, 49);

@@ -37,7 +37,7 @@ if (params.schema === "reach-site-1") {
       params.site[side].diameter === original[side].diameter,
   );
   const saved =
-    standard && choice
+    standard && choice && choice.offsetSide !== "B"
       ? pack(openPlan("fixed", [], choice, choice.cut))
       : undefined;
   console.log(
@@ -58,7 +58,7 @@ if (params.schema === "reach-site-1") {
         check: checked?.c ?? null,
         viewerRecord: saved,
         scope:
-          "Listed centered direct and paired-elbow routes. An empty menu cannot rule out other routes.",
+          "Only the selected policy. Spacing bounds cover direct and bends on A. An empty menu cannot rule out other routes.",
       },
       null,
       2,

@@ -24,7 +24,7 @@ def distance(a, b):
     return math.dist([a[k] for k in "xyz"], [b[k] for k in "xyz"])
 
 
-def construct(site, grades, cut, stations=None):
+def construct(site, grades, cut, stations=None, bends="A"):
     tubes = {}
     joints = {}
     checks = []
@@ -66,15 +66,15 @@ def construct(site, grades, cut, stations=None):
         vz = 1 / math.sqrt(1 + ratio*ratio*(1 + g*g))
         vx = ratio * vz
         v = point(vx, -g*vx, hand*vz)
-        mid = 3 + cut if side == "A" and cut else 0
+        mid = 3 + cut if side == bends and cut else 0
         tilt = math.atan(1/32)
         grade_angle = math.asin(g*vx)
         delta = math.acos((math.cos(math.pi/4)-math.sin(tilt)*math.sin(grade_angle)) /
                           (math.cos(tilt)*math.cos(grade_angle)))
-        bearing = math.atan2(vz, vx) + delta
+        bearing = math.atan2(hand*vz, vx) + delta
         w = point(math.cos(bearing)*math.cos(tilt), -math.sin(tilt),
                   math.sin(bearing)*math.cos(tilt))
-        advance = ratio*(16-mid*w["z"])
+        advance = ratio*(16-hand*mid*w["z"])
         fall = g*advance - mid*w["y"]
         wx = (x + advance + mid*w["x"] + g*(fall-5.375)) / (1 + g/48)
         wy = -5-wx/48
@@ -90,10 +90,10 @@ def construct(site, grades, cut, stations=None):
             leg = (distance(initial_stop,step(final_stop,w,-mid))-3)/2
             p = step(initial_stop,v,leg)
             q = step(final_stop,v,-leg)
-            tube("A.before", 2, initial_stop,p,1.5)
-            tube("A.middle", 2, step(step(p,v,1.5),w,1.5),step(step(q,v,-1.5),w,-1.5),1.5)
-            assert abs(distance(tubes["A.middle"]["a"],tubes["A.middle"]["z"])-cut) < 1e-9
-            tube("A.branch",2,q,final_stop,1.5)
+            tube(side+".before", 2, initial_stop,p,1.5)
+            tube(side+".middle", 2, step(step(p,v,1.5),w,1.5),step(step(q,v,-1.5),w,-1.5),1.5)
+            assert abs(distance(tubes[side+".middle"]["a"],tubes[side+".middle"]["z"])-cut) < 1e-9
+            tube(side+".branch",2,q,final_stop,1.5)
         else:
             tube(side+".branch", 2, step(low,v,3.25),final_stop,1.5)
         checks.append({"side":side,"physical":(diameter-2.375*norm-2.25*g)/2 - abs(dx),
@@ -222,7 +222,7 @@ def audit(path):
         if not row["selected"]:
             continue
         sel = row["selected"]
-        gold=construct(example["site"],{s:sel[s]["grade"] for s in "AB"},sel["cut"],{s:sel[s]["x"] for s in "AB"})
+        gold=construct(example["site"],{s:sel[s]["grade"] for s in "AB"},sel["cut"],{s:sel[s]["x"] for s in "AB"},sel.get("offsetSide","A"))
         assert set(gold["tubes"])==set(row["tubes"])
         for key,p in gold["tubes"].items():
             got=row["tubes"][key]
@@ -236,8 +236,31 @@ def audit(path):
     print(json.dumps(dict(audited=replayed,maxEndpointError=error)))
 
 
+def exported(path):
+    """Regenerate the selected trial without any JS numerical geometry."""
+    with open(path, encoding="utf8") as f:
+        row=json.load(f)
+    site=row.get("settings",row)["site"]
+    sel=row["selected"]
+    gold=construct(site, {k:sel[k]["grade"] for k in "AB"},sel["cut"],
+                   {k:sel[k]["x"] for k in "AB"},sel.get("offsetSide","A"))
+    assert set(gold["tubes"])==set(row["ends"])
+    error=0
+    for key,tube in gold["tubes"].items():
+        got=row["ends"][key]
+        assert got["size"]==tube["size"]
+        error=max(error,*(distance(got[k],tube[k]) for k in ("a","z")))
+    assert error<1e-8
+    assert min(c["physical"] for c in gold["checks"])>=-1e-9
+    ok=min(c["allowance"] for c in gold["checks"])>=-1e-9
+    assert sel["status"]==("fit" if ok else "reserve")
+    print(json.dumps(dict(checked=len(gold["tubes"]),maxEndpointError=error,bores=gold["checks"])))
+
+
 if __name__=="__main__":
-    if len(sys.argv)==3 and sys.argv[1]=="--audit":
+    if len(sys.argv)==3 and sys.argv[1]=="--export":
+        exported(sys.argv[2])
+    elif len(sys.argv)==3 and sys.argv[1]=="--audit":
         audit(sys.argv[2])
     else:
         print(json.dumps(list(shifted() if "--shifted" in sys.argv else transition() if "--transition" in sys.argv else designs()),allow_nan=False))

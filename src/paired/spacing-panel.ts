@@ -10,7 +10,7 @@ const print = (n: number | null) =>
   n === null ? "No grade" : (Math.ceil(n / 100) / 1e4).toFixed(4) + "″";
 const blurb = (p: Coverage) =>
   p.physical.excluded
-    ? "Both patterns fail even without the extra ⅛″ of opening diameter. Other layouts remain open."
+    ? "Straight branches and bends on A fail even without the extra ⅛″ of opening diameter. Other layouts remain open."
     : p.reserve.excluded
       ? "No placement in these two patterns keeps the requested allowance. A wood-clear route would be an exception."
       : p.centered.excluded
@@ -20,18 +20,20 @@ const blurb = (p: Coverage) =>
 export function spacingPanel(t: Trial) {
   const p = t.proof;
   return `<details class="proofCard" ${!t.entries.length ? "open" : ""}>
- <summary>${p.physical.excluded ? "Both patterns ruled out" : p.reserve.excluded ? "Full allowance ruled out" : p.centered.excluded ? "Centered fit ruled out" : "What the spacing check covers"}</summary>
+ <summary>${t.s.policy === "opposite" ? "Compare straight and bends on A" : p.physical.excluded ? "Both patterns ruled out" : p.reserve.excluded ? "Full allowance ruled out" : p.centered.excluded ? "Centered fit ruled out" : "What the spacing check covers"}</summary>
  <p>${blurb(p)}</p>
  <table><caption>Upper bounds on wye spacing · need 8″</caption>
- <thead><tr><th>Drop position</th><th>Direct</th><th>Two bends</th></tr></thead>
+ <thead><tr><th>Drop position</th><th>Direct</th><th>Bends on A</th></tr></thead>
  <tbody>${rows.map(([key, name]) => `<tr><th>${name}</th>${(["direct", "jog"] as const).map((k) => `<td class="${p[key][k].excluded ? "excluded" : ""}">${print(p[key][k].upperMicros)}</td>`).join("")}</tr>`).join("")}</tbody></table>
  <p>Centered and Inside holes include the extra ⅛″ diameter. Wood only uses the pipe OD. Values below 8″ exclude the pattern. A larger bound cannot establish a fit. No grade means a drop cannot clear at the required fall.</p>
- <p>Continuous from ¼ to ½″/ft, both wye orders and all socket-compatible offset lengths. The connector runs at ⅜″/ft. Bounds ignore pins and use nominal catalog dimensions. Other fittings, grades and field conditions remain open.</p>
+ <p>This table excludes bends on B from its scope. Continuous from ¼ to ½″/ft, both wye orders and all socket-compatible offset lengths. The connector runs at ⅜″/ft. Bounds ignore pins and use nominal catalog dimensions. Other fittings, grades and field conditions remain open.</p>
  </details>`;
 }
 
 export function emptyChart(t: Trial) {
   const p = t.proof;
+  if (t.s.policy === "opposite")
+    return `<article><small>TWO BENDS ON B</small><strong>${t.query.cutoff ? "Search incomplete" : "No route to display"}</strong><p>No result for this selection of grades and cuts with centered drops. Other settings and layouts remain open.</p></article>`;
   const scope = p.physical.excluded
     ? "physical"
     : p.reserve.excluded
@@ -59,5 +61,6 @@ export function emptyChart(t: Trial) {
  <text x="414" y="167" fill="#a3f6e3" text-anchor="end">8″ required</text>
  </svg>
  <p>${blurb(p)}</p><span>Upper bounds over continuous grades · catalog geometry</span>
+ <button id="tryB">Try bends on B →</button>
  </article>`;
 }

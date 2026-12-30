@@ -174,7 +174,12 @@ function showTest(t: Trial, index = 0) {
     (r) => {
       current = r;
       $("empty").hidden = !!r;
-      if (!r) $("empty").innerHTML = emptyChart(t);
+      if (!r) {
+        $("empty").innerHTML = emptyChart(t);
+        const tryB = document.getElementById("tryB");
+        if (tryB)
+          tryB.onclick = () => showTest(solve({ ...t.s, policy: "opposite" }));
+      }
       $("world")
         .parentElement!.querySelectorAll<HTMLElement>(".top,.zoom,#views")
         .forEach((el) => {
@@ -374,7 +379,13 @@ if (query === "inside") {
   camera("detail");
 }
 
-if (query === "proof") {
-  showTest(solve({ ...settings, policy: "slide", site: examples.tight.site }));
+if (query === "proof" || query === "opposite") {
+  showTest(
+    solve({
+      ...settings,
+      policy: query === "proof" ? "slide" : "opposite",
+      site: examples.tight.site,
+    }),
+  );
   camera("detail");
 }

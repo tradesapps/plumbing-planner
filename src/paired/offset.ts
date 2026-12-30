@@ -12,7 +12,7 @@ export function offsetPose(p: Pose, cut: number, grade = offsetGrade): Pose {
   if (!(
     Number.isFinite(cut) &&
     cut >= 1.5 &&
-    cut <= 3.5 &&
+    cut <= (p.pipe.branch.axis.z > 0 ? 3.5 : 8) &&
     Number.isFinite(grade) &&
     grade >= 0.25 &&
     grade <= 0.5
@@ -28,7 +28,7 @@ export function offsetPose(p: Pose, cut: number, grade = offsetGrade): Pose {
   const t = (Math.SQRT1_2 + h * v.y) / horizontal;
   const a = Math.sqrt((1 - h * h) / horizontal - t * t);
   const w = new V(t * v.x - a * v.z, -h, t * v.z + a * v.x);
-  if (!(w.z > 0 && v.z > 0)) throw Error("Use the offset on wall A.");
+  if (!(v.z > 0 ? w.z > 0 : w.x > 0)) throw Error("Invalid connector bearing.");
   const middleLength = cut + 2 * take;
   const outerLength = (lead.a.z - D.z - middleLength * w.z) / v.z;
   const n = new V(-m.y, m.x, 0);

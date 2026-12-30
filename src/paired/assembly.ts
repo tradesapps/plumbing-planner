@@ -45,7 +45,8 @@ export const branchIds = [
   "branch",
 ] as const;
 export type BranchId = (typeof branchIds)[number];
-export type TubeId = DirectId | "A.before" | "A.middle";
+export type ExtraId = `${Side}.before` | `${Side}.middle`;
+export type TubeId = DirectId | ExtraId;
 export type DirectId = `${Side}.${BranchId}` | "inlet" | "bridge" | "outlet";
 export type Pin = { id: TubeId; size: number; a: V; z: V };
 const directions = [
@@ -120,7 +121,7 @@ export function branch(
     x,
     side === "A" ? -1 : 1,
   );
-  if (cut !== 0 && side === "B") throw Error("Offset belongs on A.");
+
   const model = assess<Pose>(cut === 0 ? pose : offsetPose(pose, cut));
   const hardware = fittingCheck(model);
   if (hardware.gap < 0) {
@@ -213,15 +214,17 @@ export function assemble(a: Branch, b: Branch) {
     throw Error("Expected one branch on each wall");
   const main = common(a, b);
   const cross = main.gap >= 0 ? crossChecks(a, b) : null;
-  const cuts = {} as Record<DirectId, Pipe> &
-    Partial<Record<"A.before" | "A.middle", Pipe>>;
+  const cuts = {} as Record<DirectId, Pipe> & Partial<Record<ExtraId, Pipe>>;
   for (const side of [a, b])
     for (const id of branchIds)
       cuts[`${side.side}.${id}`] = side.model.pipe[id];
-  if (a.model.offset) {
-    cuts["A.before"] = a.model.offset.before;
-    cuts["A.middle"] = a.model.offset.middle;
-  }
+  if (a.model.offset && b.model.offset)
+    throw Error("Only one pair of elbows supported");
+  for (const { side, model } of [a, b])
+    if (model.offset) {
+      cuts[`${side}.before`] = model.offset.before;
+      cuts[`${side}.middle`] = model.offset.middle;
+    }
   cuts.inlet = main.inlet;
   cuts.bridge = main.bridge;
   cuts.outlet = main.outlet;

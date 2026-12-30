@@ -492,3 +492,63 @@
     font-size: 11px;
   }
 }
+.reverseBends,
+#tryB {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 650;
+  border-radius: 7px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.reverseBends {
+  width: 100%;
+  margin-top: 7px;
+  color: #075e55;
+  border: 1px solid #98c6be;
+  background: #ebf8f5;
+}
+.reverseBends span {
+  font-size: 11px;
+  font-weight: 500;
+}
+.reverseBends[aria-pressed="true"],
+.reverseBends:hover {
+  background: #086a61;
+  color: white;
+}
+#tryB {
+  margin: 18px auto 0;
+  background: #9eead8;
+  color: #163c38;
+  padding: 12px 20px;
+}
+#tryB:hover {
+  background: #cbf9ee;
+}
+@media (max-height: 760px), (max-width: 650px) {
+  #empty article {
+    padding: 8px 14px;
+  }
+  #empty article svg {
+    max-height: 16vh;
+  }
+  #empty article strong {
+    margin: 4px 0;
+  }
+  #empty article p {
+    margin: 3px auto;
+  }
+  #empty article span {
+    display: none;
+  }
+  #tryB {
+    margin-top: 8px;
+    padding: 9px 14px;
+  }
+}
+#empty {
+  overflow: auto;
+  align-content: safe center;
+}

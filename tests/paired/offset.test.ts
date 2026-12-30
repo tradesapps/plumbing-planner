@@ -104,5 +104,5 @@ it("draws correctly oriented 45-degree arcs, checking directional support agains
         expect(limit - seen).toBeLessThan(1e-5);
       }
   }
-  expect(() => offsetPose(branch("B", select.B).model, 2)).toThrow();
+  expect(() => offsetPose(branch("B", select.B).model, 8.1)).toThrow();
 });

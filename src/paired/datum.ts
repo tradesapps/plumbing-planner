@@ -80,9 +80,9 @@ export function compareStops(r: Assembly, pins: Pin[] = []) {
         .clone()
         .addScaledVector(offset.middle.axis, 1.5);
       rows.push(
-        compare("A.before", sweep, first, S, E),
-        compare("A.middle", first, last, E, E),
-        compare("A.branch", last, J, E, wye.C),
+        compare(`${s}.before`, sweep, first, S, E),
+        compare(`${s}.middle`, first, last, E, E),
+        compare(`${s}.branch`, last, J, E, wye.C),
       );
     } else rows.push(compare(`${s}.branch`, sweep, J, S, wye.C));
   }

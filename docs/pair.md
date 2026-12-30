@@ -140,7 +140,7 @@ Open **[/pair.html?case=proof](../pair.html?case=proof)**. All three examples be
 |---|---:|---|---:|---:|
 | Room in the holes | 26.71875 | Centered with reserve | 1.784″ | 7.975″ |
 | Clear wood only | 26.5625 | Anywhere retaining reserve | 1.796″ | 7.988″ |
-| Too close for both patterns | 26.375 | Anywhere clearing physical OD | 1.734″ | 7.925″ |
+| Close wyes | 26.375 | Anywhere clearing physical OD | 1.734″ | 7.925″ |
 
 Two 601 wyes with their angled branches entering at 45° need at least 8″ of separation along the main. The first row rules out only centered placements. The second excludes even off-center placements at full allowance. In both rows the viewer has an actual route under the next weaker condition. In the third, neither pattern can work even at zero extra allowance. All three claims assume the catalog stop and socket dimensions. These conclusions say nothing about additional bends, other connector pitches, a different main, other fittings or alternate wall planes.
 
@@ -166,3 +166,22 @@ The browser and CLI recompute the coverage record on opening an exported test. T
 Run `npx vite-node scripts/check-paired-spacing.ts` to test the envelope against independently constructed positive or wood-clear routes. The 224 fixtures provide 532 applicable comparisons, since each witness can satisfy several nested conditions. The method is specific to the two declared shapes.
 
 ![Scoped spacing exclusion on the third site](reach/pair-bound.jpg)
+
+## A third arrangement on exactly the same site
+
+Open **[/pair.html?case=proof](../pair.html?case=proof)** and press **Try bends on B**. Or go directly to **[/pair.html?case=opposite](../pair.html?case=opposite)**. The earlier exclusions still stand. Their scope covers straight branches and a pair of elbows on A. With the pair on B instead, the second wye moves 7.0008″ downstream and both drops can stay centered. No change to the openings, fixture points, main or requested clearances.
+
+![Same four openings and the bends on B](reach/pair-b.jpg)
+
+| Quantity | Both arms ⅜″ per foot |
+|---|---:|
+| B connector cut | 4″ |
+| Wye separation | 8.375162″ |
+| Exposed space between wyes | 0.375162″ |
+| Exposed outlet to end of main | 0.437260″ |
+| Fall on parallel branch legs per foot | 0.265115″ |
+| Spare radial clearance at the drops with allowance | 0.089234″ |
+
+In the W formula above for B, the outer leg's Z component changes sign. The new heading of the middle leg rotates by the positive cone angle from that signed bearing. Each inch of connector adds roughly an inch to the link and consumes the same length at the far outlet. The allowable interval under socket constraints at this grade is 3.624879″ to 4.437213″ (lower end rounded up, upper end down). There are 13 sixteenth-inch marks in it. The app balances the exposed pipe between elbows, downstream outlet and link, preferring a mark when one exists. It replays the selected length for each grade pair. The other marks are **not** certified routes. Probe count excludes the calculations used to generate the length.
+
+Use the CLI with policy `opposite` or a saved trial. Run `python3 scripts/pair_reference.py --export file.json` on the exported test to reconstruct its cut ends independently. This script validates geometry, branch fall, and drop clearance. It does not independently measure molded shapes or validate fitting use. Grade sampling, limited branch shapes and free terminal directions still matter. A clearance flag in another pattern can disappear here without relaxing the target.

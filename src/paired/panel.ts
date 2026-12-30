@@ -216,7 +216,7 @@ export function datumTable(r: Assembly, pins: Pin[]) {
   const conflict = result.heldConflicts.map((id) => title(id)).join(", ");
   const rows = result.rows.filter((q) => q.moves || q.held);
   const parts = Object.entries(rowsBim).filter(
-    ([id]) => id !== "321" || r.A.model.offset,
+    ([id]) => id !== "321" || r.A.model.offset || r.B.model.offset,
   );
   return `<details class="datum"><summary>Catalog vs. Revit · ${result.changed} lengths differ</summary>
  <p>If Charlotte’s Revit tables use the drawing’s reference points, ${result.shifted} of ${result.rows.length} pipes would need an end moved at the same fitting centers. The 3D drawing keeps catalog cuts.</p>

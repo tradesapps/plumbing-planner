@@ -61,6 +61,7 @@ export function fitHeld(
   b: number,
   pins: Pin[],
 ) {
+  if (pins.some((p) => p.id === "B.before" || p.id === "B.middle")) return null;
   const { A, B } = site;
   // Every sampled assembly uses A's offset branch before B's wye.
   // The probe values need not individually be feasible. They yield the

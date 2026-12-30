@@ -27,7 +27,7 @@ export const examples = {
     },
   },
   tight: {
-    name: "Too close for both patterns",
+    name: "Close wyes",
     site: { A: { x: 25, diameter: 2.75 }, B: { x: 26.375, diameter: 2.75 } },
   },
   inside: {
@@ -81,6 +81,7 @@ export const policies = {
   adaptive: "Free cut",
   tape: "1/16″ cut",
   slide: "Use room",
+  opposite: "Bends on B",
 };
 export function solve(s: Settings) {
   if (
@@ -104,7 +105,7 @@ export function solve(s: Settings) {
     };
     if (
       typeof pin.id !== "string" ||
-      !/^([AB]\.(arm|stub|wall|vent|drop|branch)|A\.(before|middle)|inlet|bridge|outlet)$/.test(
+      !/^([AB]\.(arm|stub|wall|vent|drop|branch)|[AB]\.(before|middle)|inlet|bridge|outlet)$/.test(
         pin.id,
       ) ||
       ![1.5, 2, 3].includes(pin.size)
@@ -116,6 +117,7 @@ export function solve(s: Settings) {
   const entries = [...query.fit, ...query.near];
   const proof = coverage(s.site);
   for (const q of entries) {
+    if (q.offsetSide === "B") continue; // coverage only encloses direct and A-offset geometry
     const key = q.cut ? "jog" : "direct";
     const centered = q.A.x === s.site.A.x && q.B.x === s.site.B.x;
     const use =
@@ -225,6 +227,7 @@ export function restore(x: ReturnType<typeof serialize>) {
       throw Error("Changed cut");
     if (
       x.selected?.cut !== row.choice.cut ||
+      (x.selected.offsetSide ?? "A") !== row.choice.offsetSide ||
       x.selected.A.x !== row.choice.A.x ||
       x.selected.B.x !== row.choice.B.x ||
       Math.abs(x.selected.A.grade - row.choice.A.grade) > 1e-10 ||
