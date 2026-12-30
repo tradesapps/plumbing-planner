@@ -1,3 +1,4 @@
+import { quarters } from "../triple/quarter";
 import {
   add,
   sub,
@@ -27,9 +28,16 @@ const table: Part[] = [
   { name: "323", angle: 45, entry: 150, exit: -238 },
   { name: "326", angle: 22.5, entry: 69, exit: -150 },
 ];
+const quarterParts = quarters.map((p) => ({
+  name: String(p.n),
+  angle: p.angle,
+  entry: p.stop * 100,
+  exit: (p.tip ? -p.tip : p.stop) * 100,
+}));
+const all = [...table, ...quarterParts];
 const oriented = [
-  ...table,
-  ...table
+  ...all,
+  ...all
     .filter((p) => p.exit < 0)
     .map((p) => ({ ...p, name: p.name + "R", entry: p.exit, exit: p.entry })),
 ];
@@ -40,7 +48,7 @@ const half = real(0.5),
   cos22 = ray(1).x,
   cos45 = ray(2).x;
 const cos = (angle: number) =>
-  angle === 60 ? half : angle === 45 ? cos45 : cos22;
+  angle === 90 ? zero : angle === 60 ? half : angle === 45 ? cos45 : cos22;
 const g = div(one, real(48)),
   c = div(one, sqrt(add(one, square(g)))),
   s = mul(g, c);
@@ -67,8 +75,13 @@ function turn(v: Axis, y: I, angle: number, sign: number): Axis | null {
 }
 const sum = (a: I, b: I, h: I, k: I) => add(add(a, b), add(h, k));
 
-export function throughFive(depth: number, offset: number, budget = 6000) {
-  const early = throughFour(depth, offset);
+export function throughFive(
+  depth: number,
+  offset: number,
+  budget = 6000,
+  expand = false,
+) {
+  const early = throughFour(depth, offset, expand);
   if (!early?.excluded) return null;
   if (!Number.isSafeInteger(budget) || budget < 0)
     throw Error("Check proof budget");
@@ -84,8 +97,9 @@ export function throughFive(depth: number, offset: number, budget = 6000) {
   const pending: string[] = [];
   let cells = 0,
     orders = 0;
-  for (const a of oriented)
-    for (const b of oriented) {
+  const allowed = oriented.filter((p) => expand || p.angle !== 90);
+  for (const a of allowed)
+    for (const b of allowed) {
       if (b.exit < 0 || (a.exit < 0 && b.entry < 0)) continue;
       orders++;
       const d3 = minRun(69, a.entry),

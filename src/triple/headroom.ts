@@ -1,3 +1,4 @@
+import { quarters } from "./quarter";
 import {
   bound,
   add,
@@ -18,9 +19,10 @@ import type { Bend, Scheme } from "./mixed";
 // tangent plumb down, exact outlet grade 1/4 in/ft and downstream +Z.
 // Every straight (including axial takeoffs) obeys at least this fall.
 const grade = div(real(1), real(48));
-const cos = (a: Bend) => (a === 60 ? real(0.5) : ray(a === 45 ? 2 : 1).x);
-const sin = (a: Bend) =>
-  a === 60 ? sqrt(real(0.75)) : ray(a === 45 ? 2 : 1).z;
+const cos = (a: Bend | 90) =>
+  a === 90 ? zero : a === 60 ? real(0.5) : ray(a === 45 ? 2 : 1).x;
+const sin = (a: Bend | 90) =>
+  a === 90 ? real(1) : a === 60 ? sqrt(real(0.75)) : ray(a === 45 ? 2 : 1).z;
 const face = (a: Bend, v: Scheme["source"]) =>
   a === 60
     ? real(2)
@@ -88,9 +90,10 @@ export function streetBound(
   z: number,
   depth: number,
   source: DataSet = "print",
+  expand = false,
 ) {
   if (z < 0 || depth < 0) throw Error("Use positive distance and depth.");
-  type Part = [string, Bend, number, number];
+  type Part = [string, Bend | 90, number, number];
   const street: Part[] =
     source === "table"
       ? [
@@ -105,6 +108,7 @@ export function streetBound(
         ];
   const first = source === "table" ? 1.31 : 1.25,
     small = source === "table" ? 0.69 : 0.5;
+  if (expand) street.push(["302", 90, quarters[1].stop, -quarters[1].tip]);
   const bends: Part[] = [
     ["319", 60, first, first],
     ["321", 45, 1.5, 1.5],
@@ -112,11 +116,16 @@ export function streetBound(
     ...street,
     ...street.map(([name, t, a, b]): Part => [name + " reversed", t, b, a]),
   ];
+  if (expand)
+    for (const p of quarters)
+      if (!p.tip) bends.push([String(p.n), 90, p.stop, p.stop]);
   // A direct connection includes one hub stop and one spigot tip.
   // A pair of positive stops requires at least 1.5 inches of pipe.
-  // Use exact decimal hundredths for the table sensitivity check.
+  // Use exact ten-thousandths for the table sensitivity check.
   const length = (x: number) =>
-    source === "table" ? div(real(Math.round(100 * x)), real(100)) : real(x);
+    source === "table"
+      ? div(real(Math.round(10000 * x) / 100), real(100))
+      : real(x);
   function spacing(out: number, into: number) {
     return length(
       Math.abs(out) + Math.abs(into) + (out > 0 && into > 0 ? 1.5 : 0),
@@ -125,7 +134,7 @@ export function streetBound(
   const rows: { prefix: string[]; depth: number }[] = [];
   const base = add(real(1.5), mul(real(z), grade)); // 3/4 deck plus 3/4 first hub
   for (const [i, a, h, u] of bends) {
-    if (h < 0) continue; // first elbow must accept plain pipe
+    if (h < 0 || a === 90) continue; // plain pipe in, strictly downhill out
     for (const [j, b, v, w] of bends) {
       if (u < 0 && v < 0) continue;
       const first = add(

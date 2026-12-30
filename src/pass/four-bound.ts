@@ -20,9 +20,9 @@ const hundredths = (v: number) => div(real(v), real(100));
 // The axes need only satisfy the vertical depth budget and angle cones.
 // Do not constrain turn planes, rolls, overshoot, or extra straight cuts.
 // Return no bound outside the unique two-direct-spigot prefix regime.
-export function throughFour(depth: number, offset: number) {
+export function throughFour(depth: number, offset: number, expand = false) {
   if (!Number.isFinite(offset)) throw Error("Check wall offset");
-  const heads = streetBound(46.25, depth, "table");
+  const heads = streetBound(46.25, depth, "table", expand);
   if (
     heads.possible.length !== 1 ||
     heads.possible[0].prefix.join("/") !== "319/326 reversed/326 reversed"
@@ -43,9 +43,9 @@ export function throughFour(depth: number, offset: number) {
   const y2max = add(y2min, div(spare, d2));
   const y3max = add(g, div(spare, d2)); // all fourth inlets are >=2.19" away
   // The last intermediate axis makes at least 22.5° with the graded
-  // outlet. All listed turns are <=60°, so its forward component is positive.
+  // outlet. For 90° it points back by at most g*y, also inside ±zMax.
   const zMax = mul(cos, sqrt(add(one, square(g))));
-  const zMin = sub(half, mul(g, y2max));
+  const zMin = sub(expand ? zMax : half, mul(g, y2max));
   const x2sq = sub(sub(one, square(y2max)), square(zMax));
   const x3sq = sub(sub(one, square(y3max)), square(zMax));
   // In a four-bend path, x2*x3 must be positive. Reflect the horizontal

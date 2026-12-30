@@ -1,7 +1,7 @@
 """Recheck the unique B prefix using interval bearings rather than vector roots."""
 from itertools import product
 from three_bound_check import acos, m, iv, pitch, g
-from four_bound_check import stock, span, D, F
+from four_bound_check import stock, span, D, F, expanded
 
 def exact(f):
     return m(f.numerator)/f.denominator
@@ -62,13 +62,13 @@ def inspect(depth, budget=5000):
                 split[i]=part
                 stack.append((split,level+1))
     print(orders,"suffixes",cells,"cells",open_orders,"pending")
-    assert orders==45
+    assert orders==(101 if expanded else 45)
     return open_orders
 
 if __name__=="__main__":
     assert not inspect(D)
     assert not inspect(D+F('.00008'))
-    assert inspect(D+F('.00011'))==[(stock[1],stock[-1])]
+    assert inspect(D+F('.00011'))==[(stock[1],stock[8])]
 
     # Independent near-threshold check. Work from the +Z outlet toward
     # the first elbow, using plan angles and station differences.

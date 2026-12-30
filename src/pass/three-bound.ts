@@ -1,3 +1,4 @@
+import { quarters } from "../triple/quarter";
 import {
   add,
   sub,
@@ -20,16 +21,18 @@ import { parts } from "../triple/duo";
 
 // Exact binary inch fractions for the catalog rows. A negative leg is a spigot.
 type Leg = { angle: number; enter: number; exit: number; id: string };
-const stock: Leg[] = parts.flatMap(({ n, angle, stop, tip }) => [
-  { angle, enter: stop, exit: tip ? -tip : stop, id: String(n) },
-  ...(tip ? [{ angle, enter: -tip, exit: stop, id: n + "R" }] : []),
-]);
+const stock: Leg[] = [...parts, ...quarters].flatMap(
+  ({ n, angle, stop, tip }) => [
+    { angle, enter: stop, exit: tip ? -tip : stop, id: String(n) },
+    ...(tip ? [{ angle, enter: -tip, exit: stop, id: n + "R" }] : []),
+  ],
+);
 const compatible = (a: Leg, b: Leg) => a.exit > 0 || b.enter > 0;
 const fixed = (a: Leg, b: Leg) => a.exit < 0 || b.enter < 0;
 const gap = (a: Leg, b: Leg) =>
   real(Math.abs(a.exit) + Math.abs(b.enter) + (fixed(a, b) ? 0 : 1.5));
 const cos = (angle: number) =>
-  angle === 60 ? real(0.5) : ray(angle === 45 ? 2 : 1).x;
+  angle === 90 ? zero : angle === 60 ? real(0.5) : ray(angle === 45 ? 2 : 1).x;
 const positive = (a: I) => bound(higher(0n, a.lo), higher(0n, a.hi));
 const g = div(one, real(48)),
   c = div(one, sqrt(add(one, square(g)))),
@@ -37,7 +40,12 @@ const g = div(one, real(48)),
 
 // Relax downstream reach and all frame and profile restrictions except the
 // deck. Project the feasible length polygon onto X at each axis interval.
-export function throughThree(depth: number, offset: number, budget = 8192) {
+export function throughThree(
+  depth: number,
+  offset: number,
+  budget = 8192,
+  expand = false,
+) {
   if (!(
     depth > 0 &&
     depth <= 8 &&
@@ -51,22 +59,24 @@ export function throughThree(depth: number, offset: number, budget = 8192) {
   let boxes = 0;
   const open: string[] = [];
   const counts = [0, 0, 0];
-  for (const a of stock) {
+  const allowed = stock.filter((p) => expand || p.angle !== 90);
+  for (const a of allowed) {
     if (a.enter < 0) continue;
-    if (a.exit > 0) counts[0]++; // One listed bend cannot turn from down to grade.
+    if (a.exit > 0) counts[0]++; // No listed single bend turns from down to grade.
     const y1 = cos(a.angle),
       r1sq = sub(one, square(y1));
     const firstRate = sub(y1, mul(g, sqrt(r1sq)));
     const available = sub(room, real(a.enter));
-    for (const b of stock) {
+    for (const b of allowed) {
       if (!compatible(a, b)) continue;
       const d1 = gap(a, b);
       const left = sub(available, mul(d1, firstRate));
       const pairs: (Leg | null)[] = b.exit > 0 ? [null] : [];
-      for (const t of stock) if (t.exit > 0 && compatible(b, t)) pairs.push(t);
+      for (const t of allowed)
+        if (t.exit > 0 && compatible(b, t)) pairs.push(t);
       for (const t of pairs) {
         counts[t ? 2 : 1]++;
-        if (left.hi < 0n) continue;
+        if (a.angle === 90 || left.hi < 0n) continue;
         const d2 = t ? gap(b, t) : zero;
         const label = [a.id, b.id, ...(t ? [t.id] : [])].join("/");
         const upper = t ? add(g, div(left, d2)).hi : s.hi;

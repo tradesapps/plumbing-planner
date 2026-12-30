@@ -1,5 +1,6 @@
 """Catalog B wall. Independent pitch and bearing interval calculation (mpmath 1.3)."""
 from itertools import product
+import sys
 from mpmath import iv
 
 iv.dps=24
@@ -10,6 +11,9 @@ pitch=iv.atan2(1,48)
 stock=[(60,20,20),(45,24,24),(22.5,8,8),
        (60,21,-35),(45,23.5,-34),(22.5,11,-24)]
 stock.extend((angle,b,a) for angle,a,b in stock[3:])
+expanded="--quarters" in sys.argv
+if expanded:
+    stock.extend([(90,36,36),(90,37,-51),(90,-51,37),(90,52,52)])
 def length(a,b):
     return (abs(a)+abs(b)+(24 if min(a,b)>0 else 0))/16
 
@@ -21,7 +25,7 @@ def acos(x):
 
 
 def check(order,room):
-    if len(order)==1:
+    if len(order)==1 or order[0][0]==90:
         return True
     A,B=order[:2]
     C=order[2] if len(order)==3 else None
@@ -90,5 +94,5 @@ if __name__=="__main__":
                 if not check(seq,room):
                     pending.append(seq)
         print(delta,tested,"orders, unresolved",pending)
-        assert tested==246
+        assert tested==(835 if expanded else 246)
         assert pending==([] if delta!=".00945" else [(stock[0],stock[6],stock[2])])

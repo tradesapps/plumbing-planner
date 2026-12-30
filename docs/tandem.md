@@ -158,3 +158,17 @@ Try `/tandem.html?case=clean&pin=b&feed=held&drop=five`. The upstream 319 and tw
 4. Exclude only if every root misses the depth or lateral condition over its entire interval. Subdivide remaining boxes. Exhausting the budget, reaching the box width limit or leaving the range with one compulsory prefix gives no five-bend exclusion.
 
 The [integer interval calculation](../src/pass/five-bound.ts) dismissed all 45 suffixes in 129 boxes. The [Python check](../scripts/five_bound_check.py) starts with wider bounds, adds plan angles with interval trigonometry and uses each axis’s vertical projection to cap its length. It independently dismisses all 45 in 93 boxes. Use `python3 -B scripts/five_bound_check.py` with mpmath 1.3. Both exclusions still hold at 0.00008″ more depth. At 0.00011″ more, both leave only 321 → reversed 326 open, and a separate construction fits. Python independently bounds the depth cost of that witness. This brackets a transition without asserting where the optimum occurs. The hypothetical deeper landing changes none of the saved assembly or pin data.
+
+### Sensitivity to quarter bends
+
+The main viewer retains its six named elbow families. A separate wider trial adds [Charlotte DC-DWV pp. 27–29](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf#page=27) 2″ ABS 300 sanitary 90° (2¼″), 302 street (2 5/16″ stop, 3 3/16″ tip) and 304 long sweep (3¼″). Use these printed quarter-bend dimensions in both trials. Only the earlier six parts switch data sources.
+
+An exact 90° turn from plumb has a level outlet, which cannot make the required ¼″/ft descent on its next segment. Keep those orders in the audit count and reject them on grade. Allow all compatible interior and final quarter bends. A last 90° turn can even point its incoming leg slightly backward. Its absolute forward component is bounded by the grade times its down component, so the previous bound on lateral travel remains conservative.
+
+The results persist. All 835 compatible catalog orders through three are excluded. With table substitutions the independent check expands 9,740 orders through four. Only the same 319 and two reversed 326 prefix survives depth. All 101 compatible pairs of remaining fittings then fail at the fixed datum. At the deeper controls the same shorter examples remain open. Thus the narrower witnesses and the wider exclusions still bracket four and six respectively. This test treats a quarter bend as exactly 90°. It cannot exclude a molded pitch, another part, a relocated stop or a different connector convention. Actual suitability for drainage is a separate question.
+
+```sh
+npm test -- tests/pass/quarters.test.ts
+python3 -B scripts/three_bound_check.py --quarters
+python3 -B scripts/five_bound_check.py --quarters
+```

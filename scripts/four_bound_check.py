@@ -1,6 +1,7 @@
 """An independent rational certificate for B. No sampled rolls or geometry imports."""
 from fractions import Fraction as F
 from itertools import product
+import sys
 
 D=F('5.379156996358521')
 half=F(1,2)
@@ -17,6 +18,11 @@ sinhi={60:F('.866026'),45:F('.707107'),22:F('.382685')}
 stock=[(60,131,131),(45,150,150),(22,69,69),(60,131,-219),
        (45,150,-238),(22,69,-150)]
 stock.extend([(turn,b,a) for turn,a,b in stock[3:]])
+expanded="--quarters" in sys.argv
+if expanded:
+    stock.extend([(90,225,225),(90,F("231.25"),-F("318.75")),
+                  (90,-F("318.75"),F("231.25")),(90,325,325)])
+    sinhi[90],coslo[90]=F(1),F(0)
 def span(a,b):
     assert max(a,b)>0
     return F(abs(a)+abs(b)+(150 if min(a,b)>0 else 0),100)
@@ -31,6 +37,7 @@ for n in range(1,5):
         if chain[0][1]<0 or chain[-1][2]<0:continue
         if any(max(i[2],j[1])<0 for i,j in zip(chain,chain[1:])):continue
         count+=1
+        if chain[0][0]==90:continue
         if sum(45 if t==22 else 2*t for t,_,_ in chain)<176:continue
         (a,x,y),(b,h,k)=chain[:2]
         minimum=F(3,2)+F(185,192)+F(x,100)+span(y,h)*(coslo[a]-sinhi[a]/48)
@@ -45,7 +52,7 @@ for n in range(1,5):
             assert D+F('.00011')-minimum<F('.01121')
             if n==4:assert span(chain[2][2],chain[3][1])>=F('2.19')
     counts.append(count)
-assert survivors=={(stock[0],stock[-1],stock[-1])}
+assert survivors=={(stock[0],stock[8],stock[8])}
 # Deliberately looser decimal bounds suffice. Reserve can increase y2
 # by no more than spare / 2.19. y3 <= grade + spare / 2.19.
 C=coslo[22]
