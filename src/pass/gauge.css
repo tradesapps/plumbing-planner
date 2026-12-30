@@ -174,3 +174,44 @@ summary {
     font-size: 14px;
   }
 }
+#tryFit,
+#example {
+  padding: 8px 0;
+  color: #006653;
+  font-size: 13px;
+  text-align: left;
+}
+#aims {
+  grid-template-columns: 1fr 1.15fr 1fr;
+  margin: 5px 0 10px;
+}
+#compare .row {
+  align-items: center;
+  margin: 12px 0 0;
+}
+#newSource {
+  font-size: 13px;
+  padding: 6px 12px;
+  background: white;
+  border: 1px solid #cbdad9;
+  border-radius: 6px;
+}
+#compare p,
+#differences,
+#datum {
+  font-size: 13px;
+}
+#verdict {
+  background: #f2f5f6;
+  padding: 12px;
+  border-radius: 6px;
+  color: #1e4050;
+}
+#verdict b {
+  display: block;
+  font-size: 14px;
+}
+#datum {
+  margin-bottom: 10px;
+  font-weight: 600;
+}

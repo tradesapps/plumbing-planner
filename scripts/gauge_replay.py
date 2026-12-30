@@ -46,6 +46,8 @@ def audit(rec):
         pts=[along(end,up,(y-end[1])/up[1]) for y in (0,slab)]
         offsets=[m["bottom"],m["top"]]
         bore=[(p[0]+r["x"],p[1],p[2]+r["z"]) for p,r in zip(pts,offsets)]
+        for key,actual in zip(("bottom","top"),bore):
+            err=max(err,dist(actual,pt(q[key])))
         n=tuple(a/dist(*bore) for a in diff(bore[1],bore[0]))
         d=m["diameter"]
         edge=min(min(p[2],row["low"]["wall"]["face"]-p[2]) for p in bore)-d*.5*hypot(1,n[2]/n[1])

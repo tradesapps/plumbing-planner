@@ -29,3 +29,24 @@ python3 -B scripts/gauge_viewer_check.py http://localhost:3000/gauge.html
 Python independently rebuilds the route from its cuts, traces the true perimeter at each face and maximizes point-to-line distance in 3D by local numerical refinement. The eight offset trials × four takeoff rolls × two dimension sets are controls. The comparison download includes blocked cases. The enclosed reference route alone uses the ideal hole. Only the comparison checks the displayed measurement.
 
 The footprint check keeps the opening inside the wall depth at both faces and outside the stud seats at the plate top. It gives no edge-distance or structural approval. Assumptions include a single straight passage through both layers, an unobstructed drill path, rigid geometry and the limitations of the lower trial. An opening verdict alone says nothing about whether a different pipe arrangement would work.
+
+## Leave both faces fixed and move the pipe
+
+Try `/gauge.html?case=refit`. The same comparison starts in the standalone file with **Try a new route** and **Load ¼″ offset**. Use exact readings first.
+
+1. **Original** shows contact. The test moves the hole ¼″ toward the front of the wall, leaving the original pipe unchanged.
+2. **Center only** aims through the center of that opening. The lower drain now needs 0.005895″ more space than the 6″ provided behind the wall. The original remains on screen.
+3. **25 aims** samples a 5 × 5 square in the hole mid-plane, spaced 1⁄32″ apart. Aiming 1⁄32″ deeper than center at a roll of 39.02911° leaves 0.02537″ behind the wall. The extra pipe envelope has 0.01873″ clearance. The arm cut increases by about 0.2189″. Select ±1⁄32″ reading error and the same search no longer finds full margin. The interference-free nominal result remains visible.
+
+The tee must leave the drain at a right angle. Its center moves on an affine line as the arm cut varies, including the elevation needed by the graded downstream connection. Intersect that line with the plane through the target normal to the drain. Recover roll from the direction to the target and solve the wye fraction again at the **original** station. Rebuild the entire rigid lower path and both upright bend hands. Each upper option gets the same cut-selection policy as the riser. The upper terminal is free. The source switch changes the new assembly only, including catalog and lookup takeoffs at the wye. The wye center stays fixed even when socket stops differ.
+
+The two readings are converted to absolute hole centers once. Every placement is checked relative to those same centers. The display ranks by worst signed opening and frame margin over the reading range, then by upright clearance. The separate drain screens still apply. A very small rear or hub clearance is a warning even if the opening itself is generous. A missing alternative can reflect the tested points, part order, ideal coaxial framing precheck or fixed geometry. There is no claim of completeness.
+
+The command compares eight sets of readings, two errors and two new part references. Of the 32 comparisons, 16 have a placement meeting the allowance throughout the chosen error range, 12 of those improve on an original miss. Six have no surviving layout when centered. Python replays both assemblies, checks the series of cuts independently, and verifies the common shower, main, wye station and bore face centers. The independent checks cover the selected trials, not all discarded aims.
+
+```sh
+node_modules/.bin/vitest run tests/pass/refit.test.ts
+node_modules/.bin/vite-node scripts/refit.ts | python3 -B scripts/refit_replay.py
+python3 -B scripts/refit_replay.py Reach-refit.json
+python3 -B scripts/refit_viewer_check.py 'http://localhost:3000/gauge.html?case=refit'
+```

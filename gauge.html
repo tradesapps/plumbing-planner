@@ -45,13 +45,33 @@
           <div id="source"></div>
           <button id="reset">Reset</button>
         </div>
-        <h1>Will it clear both faces?</h1>
-        <p>
+        <h1 id="question">Will it clear both faces?</h1>
+        <p id="intro">
           The pipe stays fixed. Move the opening or change the drill angle
           through the deck and plate.
         </p>
+        <button id="tryFit">Try a new route in the same hole →</button>
+        <section id="compare" hidden>
+          <div id="aims" class="mode"></div>
+          <p id="verdict" aria-live="polite"></p>
+          <div id="differences" class="ledger"></div>
+          <div class="row">
+            <label for="newSource">New fittings</label
+            ><select id="newSource">
+              <option value="table">Revit</option>
+              <option value="print">Catalog</option>
+            </select>
+          </div>
+          <p>
+            Shower, main, wye center and both bore faces stay fixed between
+            attempts. The top of the vent is free. Changing the readings starts
+            a new comparison.
+          </p>
+          <button id="example">Load ¼″ offset · exact readings</button>
+        </section>
         <div id="choices" class="mode"></div>
         <div id="result" aria-live="polite"></div>
+        <p id="datum" hidden>Offsets from the original 39° trial</p>
         <div id="controls"></div>
         <div class="ledger" id="numbers"></div>
         <h2>How precise is the reading?</h2>

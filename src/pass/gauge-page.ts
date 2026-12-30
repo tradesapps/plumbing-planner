@@ -1,6 +1,7 @@
 import "../bay/style.css";
 import "./gauge.css";
 import { gaugeTrial, gaugePacket, readings, observation } from "./gauge-trial";
+import { refit, refitPacket } from "./refit";
 import type { Gauge } from "./gauge";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -83,8 +84,119 @@ function measure() {
   const [x, z, d] = names.map((name) => Number(input(name).value));
   return gaugePacket(trial, observation(x, z, d), error);
 }
+let compare = false;
+let budget = 0;
+const aims = [0, 1, 25].map((n, i) =>
+  add("aims", ["Original", "Center only", "25 aims"][i], () => {
+    budget = n;
+    paint();
+  }),
+);
+const hole = () =>
+  observation(+input("x").value, +input("z").value, +input("drift").value);
+function search() {
+  return refit(
+    trial,
+    hole(),
+    error,
+    input("newSource").value === "print" ? "print" : "table",
+    budget,
+  );
+}
+function comparePlan() {
+  el("compare").hidden = !compare;
+  el("datum").hidden = !compare;
+  el("tryFit").textContent = compare
+    ? "← Return to fixed pipe"
+    : "Try a new route in the same hole →";
+  el("question").textContent = compare
+    ? "Can we use this hole?"
+    : "Will it clear both faces?";
+  el("intro").textContent = compare
+    ? "Try the center first, then let the pipe pass off center. Every attempt uses the same opening."
+    : "The pipe stays fixed. Move the opening or change the drill angle through the deck and plate.";
+  if (!compare) return measure();
+  aims.forEach((b, i) =>
+    b.setAttribute("aria-pressed", String(budget === [0, 1, 25][i])),
+  );
+  const a = search();
+  const b = a.best;
+  const center = a.center;
+  const title = !budget
+    ? "Original pipe"
+    : !b
+      ? "No placement at these aims"
+      : a.clear
+        ? "Allowance recovered"
+        : "No full margin in this sample";
+  const why = !budget
+    ? "Choose Center only to solve for the new tap."
+    : !center
+      ? "Center aim unsupported."
+      : center.rear < 0
+        ? "Center needs " + mm(-center.rear) + " more rear space."
+        : center.hub < 0
+          ? "Center puts the tee " + mm(-center.hub) + " into the deck."
+          : !center.count
+            ? "Center fails the layout checks."
+            : "Center reaches the opening.";
+  const result = budget
+    ? " " +
+      a.tested +
+      " of " +
+      a.total +
+      " aims tried. " +
+      (b
+        ? a.clear +
+          " of " +
+          a.checked +
+          " layouts cover the allowance at this reading precision."
+        : "Original pipe still shown.")
+    : "";
+  el("verdict").innerHTML = "<b>" + title + "</b>" + why + result;
+  const rows: string[][] = [];
+  if (b) {
+    const h = b.trial.trial.h,
+      initial = trial.trial.h;
+    rows.push(
+      ["Takeoff roll", h.choice.roll.toFixed(5) + "°"],
+      ["Arm cut change", signed(h.arm - initial.arm)],
+      ["Lower vent cut", mm(b.trial.cut)],
+      [
+        "Upper turn",
+        b.trial.e.name +
+          " " +
+          (b.trial.e.hand === 1 ? "B" : b.trial.e.hand === -1 ? "A" : ""),
+      ],
+      ["Behind the wall", signed(b.trial.trial.rear)],
+      ["Tee below deck", signed(h.ventTop)],
+      ["Hole margin at ±" + mm(error), signed(b.margin)],
+    );
+  }
+  el("differences").innerHTML = rows
+    .map(([k, v]) => "<span>" + k + "</span><b>" + v + "</b>")
+    .join("");
+  return b ? gaugePacket(b.trial, b.reading, error) : measure();
+}
+function example() {
+  compare = true;
+  budget = 0;
+  error = 0;
+  input("newSource").value = "table";
+  input("x").value = input("drift").value = "0";
+  input("z").value = "-0.25";
+  paint();
+}
+el("example").onclick = example;
+el("tryFit").onclick = () => {
+  compare = !compare;
+  budget = 0;
+  paint();
+};
+input("newSource").onchange = paint;
+
 function paint() {
-  const { observed: q, worst, limits } = measure();
+  const { observed: q, worst, limits } = comparePlan();
   const [x, z, d] = names.map((name) => Number(input(name).value));
   names.forEach(
     (name) => (el("v" + name).textContent = mm(+input(name).value)),
@@ -157,16 +269,29 @@ function paint() {
 el("save").onclick = () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(measure(), null, 2)], {
-      type: "application/json",
-    }),
+    new Blob(
+      [
+        JSON.stringify(
+          compare && budget ? refitPacket(search()) : measure(),
+          null,
+          2,
+        ),
+      ],
+      {
+        type: "application/json",
+      },
+    ),
   );
-  link.download = "Reach-opening-check.json";
+  link.download =
+    compare && budget ? "Reach-refit.json" : "Reach-opening-check.json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 el("reset").onclick = () => {
   request++;
+  compare = false;
+  budget = 0;
+  input("newSource").value = "table";
   trial = gaugeTrial();
   input("file").value = "";
   el("error").textContent = "";
@@ -182,6 +307,7 @@ input("file").onchange = async () => {
     if (id !== request) return;
     if (!record?.job) throw Error();
     trial = gaugeTrial(record);
+    budget = 0;
     el("error").textContent = "";
     pick(0);
   } catch {
@@ -190,4 +316,5 @@ input("file").onchange = async () => {
         "No supported 39° trial for this file. Previous trial retained.";
   }
 };
-pick(0);
+if (new URLSearchParams(location.search).get("case") === "refit") example();
+else pick(0);
