@@ -384,3 +384,18 @@ The independent check walks the receiving main from its start and reconstructs b
 node_modules/.bin/vite-node scripts/wye-source.ts | python3 -B scripts/wye_source_check.py
 python3 -B scripts/wye_source_viewer_check.py http://localhost:3000/propose.html
 ```
+
+### Recut the vent without moving the riser
+
+Open `/share.html`. Both ends of the plumb riser stay put, as do the stack axis, the six faces of three stud holes and both ends of B’s feed and diagonal. A’s branch elevation is free. The upstream pipe on B is seated last with 13/16″ available overhead. The example uses the inclined shower, 323 stack turn, four lower bends and the rolled four-bend crossing above the plate.
+
+At 1.571″ added wall depth, **Hold** keeps A’s 4⅝″ connector. Its vent blocks B. Release it and select 1/16″ steps. Two cuts clear wood and B but lose part of the extra ⅛″ diameter at a stud. At 1/512″, seven samples clear both checks and 47 miss only the allowance. The best sampled cut of 4.580078125″ leaves just 0.00017558″ at the crossing. That precision is useful for challenging a search algorithm. It offers no practical construction reserve. At 1 19/32″ added depth the original vent can stay.
+
+The strip checks 4⅜″ through 4⅞″. Each sample recomputes the vent, its elliptical sections at both faces of each stud and B’s crossing. Best sample maximizes the smaller of the stud allowance and B’s crossing margin. Inspect a near miss to see the deficit. Only passing samples enable download. The export reconstructs the selection and includes the original pins. The extra space, access for assembly, envelope shapes and use as a vent remain assumptions.
+
+The independent replay checks 1,542 samples across six depths. It reconstructs all 350 physically clear examples including allowance exceptions, using the same frozen references throughout.
+
+```sh
+node_modules/.bin/vite-node scripts/vent-choice.ts | python3 -B scripts/vent_choice_check.py
+python3 -B scripts/share_viewer_check.py http://localhost:3000/share.html
+```

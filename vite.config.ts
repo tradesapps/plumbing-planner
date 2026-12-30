@@ -26,6 +26,7 @@ export default defineConfig({
         "section.html",
         "tandem.html",
         "propose.html",
+        "share.html",
         "stack.html",
         "landing.html",
         "return.html",

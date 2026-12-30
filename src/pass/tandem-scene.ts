@@ -35,6 +35,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     over?: CrossingB,
     stroke?: Stroke,
     split?: { fit: Insert; position: number },
+    ventLabel = "Fixed vent",
   ) {
     const { A, B, main, crossing, collision, kind } = q;
     const approach =
@@ -320,7 +321,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
         if (move) stage.move(p, new V(-0.73, 0.28, -1), 33, 31);
         stage.add(
           p.clone().addScaledVector(over.bay.u, -5),
-          "Fixed vent",
+          ventLabel,
           24,
           -56,
           () => focus("wall"),

@@ -3,16 +3,20 @@ import json, sys
 from math import dist, hypot, sin, cos, pi
 from drop_b_check import inspect as lower, pt, along
 
-def inspect(row):
+def inspect(row, variable=None):
     errors=[lower(row)]
     t=row["crossingB"]
     assert t["number"]==324 and 1.5<=t["extra"]<=2
     a,b=map(pt,t["vent"])
     # Verified stops on A's existing vent, also checked in the lower replay.
     assert row["upper"]["tie"]["stop"]==t["vent"][1]
-    errors.extend([abs(dist(a,b)-row["upper"]["run"]),
+    errors.append(abs(dist(a,b)-row["upper"]["run"]))
+    if variable is None:
+        errors.extend([
                    dist(a,(-11.05416574438096,30.771966747929852,1.3273065841911065)),
                    dist(b,(31.171436210212534,31.651851390860205,2.192403515432601))])
+    else:
+        assert (a,b)==tuple(map(pt,variable))
     assert a[0]<12 and b[0]>26.5
     sy=(b[1]-a[1])/(b[0]-a[0])
     sz=(b[2]-a[2])/(b[0]-a[0])
@@ -23,7 +27,7 @@ def inspect(row):
         z=a[2]+sz*(x-a[0])
         front.append(z+2.375+.95-3.5)
         back.append(2.375+.95-z)
-    assert min(front)>1.64895 and min(back)>1.25263
+    if variable is None:assert min(front)>1.64895 and min(back)>1.25263
     up=(0,1,0)
     wall=pt(row["wallB"]["wall"])
     assert wall[1:]==(4.6875,1.75) and wall[0] in (23.625,23.625-1/32,23.625-3/64)
@@ -32,7 +36,7 @@ def inspect(row):
     errors.append(dist(along(start,up,27/32),pt(t["connector"]["b"])))
     p=start
     assert len(t["pipes"])==5
-    assert 1.57198 < 3.6375 + 2.1375*(hypot(1,sz)-1) - (a[2]+sz*(25-a[0])) < 1.57199
+    if variable is None:assert 1.57198 < 3.6375 + 2.1375*(hypot(1,sz)-1) - (a[2]+sz*(25-a[0])) < 1.57199
     side=t["side"]
     radius=hypot(side,t["offset"])
     tape=t.get("tape")

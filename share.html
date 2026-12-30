@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Shared wall</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Shared wall</span><small>ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-view="bridge">Crossing</button
+          ><button data-view="turn">Cut</button
+          ><button data-view="post">Stud</button
+          ><button data-view="wall">Wall</button
+          ><button data-view="whole">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>Make room for B</h1>
+          <p>
+            Change A’s vent above the pinned riser. Keep all three stud holes,
+            B’s feed and its diagonal in place.
+          </p>
+        </div>
+        <div class="fields">
+          <div>
+            <label for="depth">Extra wall depth</label>
+            <select id="depth">
+              <option value="1.5625">1 9/16″</option>
+              <option>1.57</option>
+              <option>1.5707</option>
+              <option selected>1.571</option>
+              <option>1.572</option>
+              <option value="1.59375">1 19/32″</option>
+            </select>
+          </div>
+          <div>
+            <label for="step">Cut spacing</label>
+            <select id="step">
+              <option value="16">1/16″</option>
+              <option value="32">1/32″</option>
+              <option value="64">1/64″</option>
+              <option value="128">1/128″</option>
+              <option selected value="512">1/512″</option>
+            </select>
+          </div>
+        </div>
+        <label class="lock"
+          ><input type="checkbox" id="hold" /> Hold A’s original 4⅝″
+          connector</label
+        >
+        <div id="result" role="status"></div>
+        <div id="map">
+          <div class="row">
+            <h2>Connector cuts</h2>
+            <output id="cut"></output>
+          </div>
+          <div id="strip"></div>
+          <input
+            id="index"
+            type="range"
+            min="0"
+            max="256"
+            step="1"
+            aria-label="Connector cut index"
+          />
+          <div class="row">
+            <span>4⅜″</span><span>4⅝″</span><span>4⅞″</span>
+          </div>
+          <div id="legend"></div>
+          <div class="pair">
+            <button id="original">Original</button
+            ><button id="closest">Best sample</button
+            ><button id="allowance">Near miss</button>
+          </div>
+        </div>
+        <div id="inspect" aria-live="polite"></div>
+        <button id="save">Download this layout · JSON</button>
+        <details class="notes">
+          <summary>What stays fixed?</summary>
+          <p>
+            The riser stays pinned at both ends. The stack has fixed plan
+            coordinates. Its branch height can change. B uses four lower bends
+            and a rolled upper offset with the top pipe seated last. Both ends
+            of its feed and diagonal remain fixed.
+          </p>
+          <p>
+            These are samples from a synthetic wall. Fine steps expose narrow
+            gaps in the model. They do not imply field precision. The stud
+            allowance adds ⅛″ to pipe diameter. Shapes, pitched shower, framing,
+            occupancy, glue and access need site verification.
+          </p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/share-page.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,102 @@
+.lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+input {
+  accent-color: var(--teal);
+}
+.lock input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+#cut {
+  color: var(--teal);
+  font-weight: 650;
+}
+#strip {
+  display: flex;
+  gap: 0;
+  height: 21px;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 10px 0 0;
+  cursor: crosshair;
+}
+#strip i {
+  flex: 1;
+}
+#map input {
+  cursor: pointer;
+  width: 100%;
+  margin: 3px 0 0;
+}
+#map span {
+  margin: 0;
+  font-size: 12px;
+}
+#legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 10px 0;
+}
+#legend i {
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  display: inline-block;
+  border-radius: 2px;
+}
+.conditional {
+  background: #027966;
+}
+.allowance {
+  background: #eab34e;
+}
+.crossing {
+  background: #c85d43;
+}
+.blocked {
+  background: #6c7e8b;
+}
+.pair button {
+  font-size: 12px;
+  flex: 1;
+  min-height: 34px;
+  padding: 4px 0;
+}
+#inspect {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  padding-top: 14px;
+}
+#inspect .row {
+  margin-top: 4px;
+}
+#inspect span {
+  margin: 0;
+}
+#inspect strong {
+  font-size: 15px;
+}
+#inspect .low {
+  color: #973416;
+}
+#save:enabled {
+  background: var(--teal);
+  color: white;
+}
+@media (max-width: 1000px) {
+  .stage button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .tools {
+    top: 55px;
+  }
+}
