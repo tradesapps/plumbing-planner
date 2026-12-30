@@ -1,3 +1,4 @@
+import { drawVent, aimVent, type VentView } from "./vent-scene";
 import type { Plumb } from "./plumb";
 import * as T from "three";
 import { Vector3 as V } from "three";
@@ -5,7 +6,8 @@ import { dispose, workbench } from "../wall/workbench";
 import { timber } from "../wall/wood";
 import { pipeMesh } from "./pipe-mesh";
 import type { EndStudy } from "./bypass";
-export type Lens = "route" | "plan" | "end" | "trap" | "joint";
+export type Lens =
+  "route" | "plan" | "end" | "trap" | "joint" | "wall" | "rise" | "bore";
 const at = (p: V, u: V, d: number) => p.clone().addScaledVector(u, d);
 export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
   let frame = new T.Group(),
@@ -27,6 +29,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
     tags: boolean,
     move: boolean,
     inlet?: Plumb,
+    vent?: VentView,
   ) => {
     const { site: r, trial: a, state } = study;
     const { section: p, main: m } = r;
@@ -142,7 +145,12 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
       hub(upstream.b, v.clone().negate(), "joint", true);
       hub(downstream.a, v, "joint", true);
       hub(diagonal.b, b.clone().negate(), "joint");
-      tube(feed.a, feed.b, 1.1875, state === "hit" ? red : 0x289b92, "end");
+      if (vent) drawVent(stage, route, focus, vent, lens);
+      if (vent?.mode === "local") {
+        tube(feed.a, vent.trial.before, 1.1875, 0x289b92, "rise");
+        tube(vent.trial.after, feed.b, 1.1875, 0x289b92, "end");
+      } else
+        tube(feed.a, feed.b, 1.1875, state === "hit" ? red : 0x289b92, "end");
       tube(
         diagonal.a,
         diagonal.b,
@@ -290,7 +298,9 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
     if (move) {
       const side = -hand,
         view = new V(side, 1.38, sign * 0.37);
-      if (lens === "trap" && clear)
+      if (vent && ["rise", "bore", "wall"].includes(lens))
+        aimVent(stage, vent, lens, side);
+      else if (lens === "trap" && clear)
         stage.move(
           at(a.corner, u, 2.9),
           inlet

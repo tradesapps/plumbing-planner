@@ -14,6 +14,7 @@ export default defineConfig({
         "receiver.html",
         "join.html",
         "ends.html",
+        "vent.html",
         "stack.html",
         "landing.html",
         "return.html",

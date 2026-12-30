@@ -5,7 +5,7 @@ import sys
 from bay_return_controls import along, dot
 
 
-def replay(row):
+def replay(row, geometry=False):
     site = row["site"]
     p, m, a = site["section"], site["main"], row["settings"]
     assert row["exception"] == (not p["limits"]["smallBends"])
@@ -60,6 +60,8 @@ def replay(row):
     assert (turn[2]-edge)*sign >= 4-1e-9
     for gate in p["gates"]:
         assert min(abs(t[0]-gate["x"]) for t in [first,second,trap])-p["width"]/2 >= 1.5
+    if geometry:
+        return dict(trap=trap,feed=along(trap,axis,A),axis=axis,turn=turn)
     return error
 
 

@@ -1,0 +1,32 @@
+#stationLabel,
+#stationValue,
+#pitchValue {
+  font-weight: 700;
+  color: var(--teal);
+  margin-top: 12px;
+}
+#metrics,
+#pinNote {
+  background: #eef3f4;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+}
+#metrics b {
+  color: #214355;
+}
+#explain,
+#lock,
+#span {
+  font-size: 13px;
+}
+#pinNote,
+#metrics {
+  margin-top: 11px;
+}
+#localOnly {
+  margin-top: 12px;
+}
+#arm {
+  margin-bottom: 0;
+}

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Vent reach</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Vent reach</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="route">3D</button
+          ><button data-lens="wall">Wall</button
+          ><button data-lens="rise">Vent</button
+          ><button data-lens="bore">Hole</button
+          ><button data-lens="plan">Plan</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Where can air get in?</h1>
+        <p>
+          The plumb shower drains away from the wall. Test where a dry vent
+          could rise from its arm.
+        </p>
+        <div id="cap">
+          <button data-mode="wall">Wall</button
+          ><button data-mode="low">Low return</button
+          ><button data-mode="local">New riser</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div class="row">
+          <label for="arm">Tap from trap outlet stop</label
+          ><b id="stationLabel"></b>
+        </div>
+        <input id="arm" type="range" min="4" max="60" value="24" step=".125" />
+        <div class="extent"><span>4″</span><span>60″</span></div>
+        <p id="span"></p>
+        <div id="localOnly">
+          <div class="pitchOptions">
+            <button data-lock="hole">Hold opening</button
+            ><button data-lock="pipe">Hold vent</button
+            ><button data-lock="none">Release</button>
+          </div>
+          <p id="lock"></p>
+          <div id="pinNote"></div>
+        </div>
+        <div id="diagnostic">
+          <div id="metrics" class="ledger"></div>
+          <p id="explain"></p>
+        </div>
+        <div class="row">
+          <label for="station">Wye past joists</label><b id="stationValue"></b>
+        </div>
+        <input
+          id="station"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value="50"
+        />
+        <div class="row">
+          <label for="pitch">Diagonal fall</label><b id="pitchValue"></b>
+        </div>
+        <input
+          id="pitch"
+          type="range"
+          min=".45"
+          max=".575"
+          step=".005"
+          value=".5"
+        />
+        <div class="fields">
+          <div>
+            <label for="hand">326 offset</label
+            ><select id="hand">
+              <option value="1">Toward</option>
+              <option value="-1">Away</option>
+            </select>
+          </div>
+          <div>
+            <label for="reference">706X &amp; 601</label
+            ><select id="reference">
+              <option value="table">Revit</option>
+              <option value="print">Catalog</option>
+            </select>
+          </div>
+        </div>
+        <p class="warning" id="limits"></p>
+        <section class="notes">
+          <details>
+            <summary>How the wall test works</summary>
+            <p>
+              Give the tap the whole straight feed, starting at the trap outlet
+              stop. Each inch downstream adds one inch to the wall distance and
+              just 1/48″ to the rise available. The strict trial requires at
+              least as much rise as horizontal travel until 6″ above a 6″ shower
+              rim. It gives the pipe the full wall width, ignores wood and uses
+              zero pipe radius. The blue line represents maximum reach toward
+              the wall. Red marks the missing distance.
+            </p>
+            <p>
+              The low return trial instead allows the vent to climb at the drain
+              grade. A 2″ 300 elbow needs a 2¼″ stop and a ¾″ hub. Its tilted
+              upward leg must clear the deck with only pipe through the opening.
+              This test does not address smaller parts, large penetrations,
+              other offsets or permission for a low vent.
+            </p>
+          </details>
+          <details>
+            <summary>What does the new riser need?</summary>
+            <p>
+              Assume space for a new dry riser above the shower bay. The trial
+              uses a 401 reducing tee as a geometric proxy with catalog stops
+              and an upright 1½″ branch square to the graded arm. The vent ends
+              open 12″ above the floor. It still needs a continuation, a usable
+              wall or chase and confirmation of the fitting and vent
+              arrangement.
+            </p>
+            <p>
+              The test below uses 4–60″ as the arm band, with a projected weir
+              anywhere between trap corner and outlet stop. The rim is a
+              default. A hold preserves the hole at both slab faces. Hold vent
+              also fixes the two original pipe ends. Dimensions refer to an
+              illustrative body envelope. No drilling, compliance or
+              installation decision follows.
+            </p>
+            <div class="ledger" id="cuts"></div>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Local only. Use the plumb trial’s ABS shower, ¼″/ft feed heading
+              away from a 2×4 or 2×6 wall, parallel 3″ main and 2–8 separating
+              joists with aligned bores. Both openings are hypothetical.
+            </p>
+            <input type="file" id="file" accept=".json,application/json" />
+            <p role="alert" id="message"></p>
+            <button id="restore">Restore example</button>
+          </details>
+          <button id="save">Download trial for replay ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/vent-page.ts"></script>
+  </body>
+</html>
