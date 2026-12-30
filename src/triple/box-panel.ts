@@ -1,3 +1,4 @@
+import { headingBound } from "./heading-bound";
 import { surveyBands } from "./survey-band";
 import { heldDepth } from "./held-depth";
 import { flexFour } from "./flex-four";
@@ -44,7 +45,7 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="tryBands">Choose elbows after measuring</button><div id="surveyBands"></div><div id="wholeSurvey"><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="tryBands">Choose elbows after measuring</button><div id="surveyBands"></div><div id="wholeSurvey"><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button></div><div id="headingLimit" hidden></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const window = windowBound(q);
   if (window) {
     const { deck, profile, width } = window;
@@ -282,33 +283,74 @@ export function boxPanel(
       (q.gate.left <= 36 && q.gate.right >= 36) ||
       p !== original ||
       depth?.status !== "open";
-    const title = pick
-      ? plan
-        ? "Height range verified"
-        : "Height range open"
-      : blocked
+    const proof =
+      depth?.excess && fixed !== undefined && ref === "family"
+        ? headingBound(q, fixed)
+        : null;
+    const high =
+      !!proof?.excluded && d[1] === 1 / 16 && d[2] === 1 / 16 && !plan;
+    const reason = el("headingLimit");
+    reason.hidden = !proof?.excluded || (!!pick && !high);
+    reason.replaceChildren();
+    if (!reason.hidden && proof) {
+      const gap =
+        Math.floor(((2 * Math.asin(proof.gap / 2) * 180) / Math.PI) * 100) /
+        100;
+      const drift =
+        Math.ceil(((2 * Math.asin(proof.reach / 2) * 180) / Math.PI) * 100) /
+        100;
+      reason.innerHTML =
+        "<b>One reading fails even with new rolls</b><p>At +1/16″ in Y and Z the first two bends leave a heading at least " +
+        gap +
+        "° away from the nearest multiple of 7.5°. The remaining depth permits at most " +
+        proof.cap +
+        " more turns. Tilting them can correct at most " +
+        drift +
+        "° in total.</p><p>Applies only to this pinned drop, center window, ¼″ gap and Revit 319, 321 and 324 hubs.</p>";
+      if (!high) {
+        const inspect = document.createElement("button");
+        inspect.id = "highFar";
+        inspect.textContent = "Inspect high and far outlet";
+        inspect.onclick = () => {
+          set([0, 1 / 16, 1 / 16]);
+          show();
+        };
+        reason.append(inspect);
+      }
+    }
+    const title = high
+      ? "Reading excluded"
+      : pick
         ? plan
-          ? "This reading fits"
-          : "Reading unresolved"
-        : "Full range covered";
-    el("result").dataset.state = (pick ? !!plan : !blocked)
-      ? "witness"
-      : "budget";
+          ? "Height range verified"
+          : "Height range open"
+        : blocked
+          ? plan
+            ? "This reading fits"
+            : "Reading unresolved"
+          : "Full range covered";
+    el("result").dataset.state = high
+      ? "excluded"
+      : (pick ? !!plan : !blocked)
+        ? "witness"
+        : "budget";
     el("result").innerHTML =
       "<strong>" +
       title +
       "</strong>" +
-      (pick
-        ? (ref === "family" ? "Revit" : "Catalog") +
-          " only · Y " +
-          signed(pick.band.low) +
-          "″ to " +
-          signed(pick.band.high) +
-          "″. " +
-          (plan ? "Recut for each reading." : "Other arrangements may work.")
-        : blocked
-          ? "The current rolls leave some readings open. Other arrangements may work."
-          : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
+      (high
+        ? "Fixed drop · ¼″ gaps · Revit 319, 321 and 324 only. See the heading limit below."
+        : pick
+          ? (ref === "family" ? "Revit" : "Catalog") +
+            " only · Y " +
+            signed(pick.band.low) +
+            "″ to " +
+            signed(pick.band.high) +
+            "″. " +
+            (plan ? "Recut for each reading." : "Other arrangements may work.")
+          : blocked
+            ? "The current rolls leave some readings open. Other arrangements may work."
+            : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
     el("readout").textContent = q.id + " · " + title;
     el("target").innerHTML =
       "<b>" +
@@ -388,7 +430,9 @@ export function boxPanel(
           ? " Second center X " + f(plan.check.centers[1].x) + "″."
           : "") +
         " Confirm the measured parts and access.</p>"
-      : "<p>No verified placement at this reading. Try releasing the drop or changing the offsets.</p>";
+      : high
+        ? "<p>Release the drop only if it can be recut. Try four elbows with the second center on its mark.</p>"
+        : "<p>No verified placement at this reading. Try releasing the drop or changing the offsets.</p>";
     const save = btn("saveBox");
     save.disabled = !plan;
     save.onclick = () => {

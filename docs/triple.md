@@ -679,3 +679,48 @@ ranges have a replay. Select the highest one, then switch to the printed
 catalog and repeat. The height slider stays inside the selected range.
 Changing reference or releasing the pin leaves that comparison. A saved
 reading includes its reference, band limits and pinned endpoints.
+
+### A single outlet reading that fails after measuring
+
+On A17, pin the original Revit drop at zero offsets with ¼″ between
+hubs. Choose **Inspect high and far outlet**. At +1/16″ in both Y and
+Z the original drop prevents an exact assembly even after measuring.
+Release the drop and try four elbows with the second center on its mark.
+The recut restores that reading. Other fittings, a change to the center
+constraint, a different preference or a different reference need a new
+calculation.
+
+The first pair can only be two sixties by the depth test. Orient local
+X toward the second center. The first run must point forward and its
+sideways travel lies in the center window. Its minimum length is 4.37″.
+Bound its maximum length by charging the fall beyond Z/48, then tighten
+that upper bound using its minimum sideways component. This bounds its
+horizontal heading. The small remaining excess fall bounds the downward
+component of each subsequent unit axis between 1/√2305 and 0.025046.
+This follows by dividing the excess by the 3.13″ minimum later spacing
+and allowing forward component up to one. The last axis is known.
+
+For adjacent axes whose downward components are a and b, a bend of
+angle T makes a horizontal turn with cosine
+
+    (cos T − a b) / (sqrt(1 − a²) sqrt(1 − b²)).
+
+Check both hands of the second 60° turn. One cannot make enough forward
+progress. The remaining depth allows at most seven more turns. If those
+turns were planar their total would be a multiple of 7½°. Bound each
+turn's change from that planar value using outward-rounded intervals
+on the horizontal unit circle. Rotation preserves distances, so the
+chord errors add by the triangle inequality. The nearest of the 48
+planar directions is at least 0.00857 away. The combined chord change
+is at most 0.00415. Even allowing all sequences, the missing rotation
+cannot be recovered within this library and pin.
+
+```sh
+node_modules/.bin/vite-node scripts/heading-bound.ts | python3 -B scripts/heading_bound_check.py /tmp/anchored.ndjson
+```
+
+The independent calculation brackets the first length with high-precision
+bisection and works in degrees. It puts the second heading between
+20.989° and 21.958°, at least 0.542° from the grid. All later rotations
+can drift by at most 0.232° together. The viewer shows the more
+conservative interval bounds.

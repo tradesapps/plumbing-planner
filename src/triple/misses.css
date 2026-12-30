@@ -286,3 +286,9 @@
   background: #116452;
   color: white;
 }
+#headingLimit:not([hidden]) {
+  background: #fff3df;
+  border-left: 3px solid #b95721;
+  padding: 12px;
+  margin-top: 8px;
+}
