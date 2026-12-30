@@ -68,3 +68,42 @@ it("keeps eligibility separate from ranking and recomputes each upper offset", (
   expect(x.solutions[0].d.parts.length).toBe(3);
   expect(proposeB({ ...start, loose: false }).solutions).toHaveLength(3);
 });
+
+it("pins the actual top cut while centering B through the same hole", () => {
+  const first = proposalPacket(start, 8);
+  const p = first.crossingB.pipes[4];
+  const top = { installed: false, x: p.a.x, bottom: p.a.y };
+  const next = { ...start, top, loose: false };
+  const refit = proposalPacket(next, 4);
+  expect(refit.pins.fixedTop).toEqual(p);
+  expect(refit.pins.fixedFeed).toEqual(first.pins.fixedFeed);
+  expect(refit.crossingB.vent).toEqual(first.crossingB.vent);
+  expect(refit.crossingB.pipes[0].a.x - p.a.x).toBe(3 / 64);
+  expect(refit.crossingB.pipes[1].length).toBeCloseTo(4.97082067813, 9);
+  expect(refit.crossingB.pipes[3].length).toBeCloseTo(5.04475262386, 9);
+  expect(refit.crossingB.pipes[2].length).toBeCloseTo(10.99902323257, 9);
+  expect(proposalPacket({ ...next, extra: 2 }, 2).pins.fixedTop).toEqual(p);
+});
+it("keeps static closure separate from a rigid stroke between installed pipes", () => {
+  const p = proposalPacket(start, 8).crossingB.pipes[4];
+  const request = {
+    ...start,
+    top: { installed: true, x: p.a.x, bottom: p.a.y },
+    headroom: 2,
+  };
+  const x = proposeB(request);
+  if (x.status !== "menu") throw Error(x.status);
+  expect(x.solutions).toHaveLength(0);
+  expect(x.total).toBe(10);
+  expect(x.rows.filter((t) => t.closure)).toHaveLength(5);
+  for (const row of x.rows) {
+    expect(row.seating).toBeNull();
+    if (row.over.pass)
+      expect(row.closure).toEqual({
+        minLift: 27 / 32,
+        maxLift: -0.75,
+        shortfall: 51 / 32,
+      });
+  }
+  expect(() => proposalPacket(request, 8)).toThrow();
+});

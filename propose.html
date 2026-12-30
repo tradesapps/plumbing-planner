@@ -27,6 +27,7 @@
         <div id="space"></div>
         <nav id="camera" aria-label="Camera">
           <button data-view="bridge">Vent</button
+          ><button data-view="top">Top</button
           ><button data-view="drop">Drop</button
           ><button data-view="joints">Main</button
           ><button data-view="whole">All</button>
@@ -56,6 +57,16 @@
           <div id="choice"></div>
           <button id="save">Download selected route · JSON</button>
         </div>
+        <div id="pinRow">
+          <button id="pinTop">Pin top pipe</button
+          ><label id="installedLabel" hidden
+            ><input type="checkbox" id="installed" /> Already installed</label
+          >
+        </div>
+        <p id="pinNote">
+          Pin the final position of both top pipe ends, then try centering B at
+          the hole.
+        </p>
         <h2>Site &amp; search</h2>
         <div class="fields">
           <div>
@@ -116,7 +127,10 @@
             Synthetic example. B has three centered lower shapes and two more if
             loose. Each gets two upper offsets with four 22½° bends and two
             final seating orders. A’s drain station can move. A’s shower is
-            inclined. The top of B follows its plumb axis.
+            inclined. The top of B follows its plumb axis unless pinned. A
+            design pin fixes the finished position and allows movement during
+            assembly. With the top already installed, only a single rigid middle
+            group moving along the joint axes is tested.
           </p>
           <p>
             Rank by fewest lower bends, then by selected modeled gaps. Only the

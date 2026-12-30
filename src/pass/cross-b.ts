@@ -81,12 +81,16 @@ export function chaseLimit(
   const offset = body - extra + reserve - d.inlet.z;
   return { minimum, room, reserve, side, offset, turned };
 }
+// The top always ends at Y=54.75 on Z=1.75. Keep the exact start of
+// its vertical pipe as well. The upper return may have its own roll and cut.
+export type TopB = { x: number; bottom: number; installed: boolean };
 export function crossB(
   q: Tandem,
   d: DropB,
   offset: number,
   extra: number,
   solve?: "straight" | "rolled" | TapeSetting,
+  top?: TopB,
 ) {
   const pinned = typeof solve === "object";
   const bay = crossingBay(q);
@@ -117,6 +121,16 @@ export function crossB(
     throw Error("Check B input");
   const start = along(d.inlet, up, 0.125);
   const end = start.clone().setY(54.75);
+  if (top) {
+    if (
+      !limit ||
+      ![23.625, 23.625 - 1 / 32, 23.625 - 3 / 64].includes(top.x) ||
+      !(top.bottom >= 41 && top.bottom <= 45) ||
+      typeof top.installed !== "boolean"
+    )
+      throw Error("Check top pin");
+    end.set(top.x, 54.75, 1.75);
+  }
   const ventPoint = bay.at(start.x);
   if (start.y >= ventPoint.y || end.y <= ventPoint.y)
     throw Error("Check crossing heights");
@@ -134,6 +148,15 @@ export function crossB(
           point(mid + 6, offset),
           point(mid + 6 + tilted),
         ];
+  if (top) {
+    const last = end.clone().setY(top.bottom - 0.5);
+    const rise =
+      Math.hypot(last.x - corners[1].x, last.z - corners[1].z) /
+      Math.tan(angle);
+    corners[3] = last;
+    corners[2] = corners[1].clone().setY(last.y - rise);
+    if (corners[2].y <= mid) throw Error("Return below crossing");
+  }
   const points = [start, ...corners, end];
   const planes = [-extra, bay.face] as const;
   let wall = Infinity,
@@ -215,6 +238,14 @@ export function crossB(
       );
     return { a, b, length };
   });
+  if (
+    top &&
+    (pipes[4].a.y !== top.bottom ||
+      pipes[4].a.x !== top.x ||
+      pipes[4].a.z !== 1.75 ||
+      !pipes[4].b.equals(end))
+  )
+    throw Error("Top pipe moved");
   const normal = up.clone().cross(bay.u).normalize();
   const distance = Math.abs(
     ventPoint.clone().sub(point(mid, offset)).dot(normal),
@@ -230,6 +261,7 @@ export function crossB(
   return {
     start,
     end,
+    top,
     bay,
     offset,
     side,
@@ -313,9 +345,11 @@ export function crossingRecord(
     throw Error("No screened crossing");
   return {
     scope:
-      "B upper stop open. Existing vent, changed space behind the bay, added ABS 100 and four 324s. Check actual wall, fittings, supports, slope, usage and access. No fixture or approval claim.",
+      (v.top ? "Both top stops fixed in the design. " : "B upper stop open. ") +
+      "Existing vent, changed space behind the bay, added ABS 100 and four 324s. Check actual wall, fittings, supports, slope, usage and access. No fixture or approval claim.",
     crossingB: {
       upper: v.end,
+      top: v.top,
       seating,
       vent: [v.bay.a, v.bay.b],
       connector: v.connector,

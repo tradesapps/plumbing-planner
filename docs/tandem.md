@@ -298,3 +298,17 @@ The separate Python calculation predicts each trial using projected rear-wall di
 node_modules/.bin/vite-node scripts/propose.ts | python3 -B scripts/propose_check.py
 python3 -B scripts/propose_viewer_check.py http://localhost:3000/propose.html
 ```
+
+### Keep both ends of the upper B pipe
+
+In the starting proposal, pin option 8’s top pipe, then set **B at the hole** to **Centered**. Top shows the retained pipe in blue. It spans heights 43.57825″ through 54.75″. A straight copy of the original mirrored offset would end 3/64″ sideways from that pin. In the centered menu, option 4 holds the feed, diagonal, vent and both upper stops. Its offset cuts are 4.97082″ and 5.04475″ with 10.99902″ between them. The nominal lengths used internally are unrounded.
+
+Retain the first two corners. Set the fourth ½″ below the pinned pipe start. Use the difference in plan from the central upright to that fourth corner to get the new upper roll. Its vertical rise is the plan distance divided by tan(22½°). Subtract the rise to locate the third corner, then recheck all four turns, cuts, clearances and seating.
+
+**Already installed** keeps the top pipe in place during assembly too. For one rigid section between a fixed lower sleeve and the fixed pipe, an aligned start outside both sockets requires a displacement of at least +27/32″ and at most −¾″ at the same time. Those constraints disagree by 1 19/32″. The three centered shapes still fit in place. The axial movement fails in this order. That says nothing about a split assembly or a different connection.
+
+The Python check walks forward from the lower sleeve and back from the original top stop. It compares each answer with the exact top pipe and feed from its source option. These are synthetic position and stroke checks only.
+
+```sh
+node_modules/.bin/vite-node scripts/pin-top.ts | python3 -B scripts/pin_top_check.py
+```

@@ -8,7 +8,8 @@ import { dispose, workbench } from "../wall/workbench";
 import { sectionScene, type View } from "./section-scene";
 import { pipeMesh } from "./pipe-mesh";
 import { port, type Tandem } from "./tandem";
-export type Camera = View | "bridge" | "drop" | "joints" | "conflict" | "b";
+export type Camera =
+  View | "top" | "bridge" | "drop" | "joints" | "conflict" | "b";
 export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
   let parts = new T.Group();
   const stage: ReturnType<typeof workbench> = workbench<Camera>(
@@ -35,6 +36,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
   ) {
     const { A, B, main, crossing, collision, kind } = q;
     const approach =
+      view === "top" ||
       view === "bridge" ||
       view === "drop" ||
       view === "far" ||
@@ -88,8 +90,12 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
             at(p.a, lift),
             at(p.b, lift),
             1.1875,
-            over.clearance < 0 && i === over.corners.length / 2 ? red : gold,
-            "bridge",
+            over.clearance < 0 && i === over.corners.length / 2
+              ? red
+              : over.top && i === 4
+                ? 0x82c8ff
+                : gold,
+            over.top && i === 4 ? "top" : "bridge",
           );
         if (i > 0)
           elbow(
@@ -195,7 +201,24 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           : collision
             ? crossing
             : center;
-      if (view === "bridge" && over && stroke) {
+      if (view === "top" && over && over.pipes.length === 5) {
+        const last = over.pipes[4];
+        if (move)
+          stage.move(over.end.clone().setY(43), new V(-0.67, 0.14, -1), 29, 29);
+        stage.add(
+          last.b,
+          over.top
+            ? over.top.installed
+              ? "Installed end"
+              : "Pinned end"
+            : "Free end",
+          54,
+          30,
+          () => focus("top"),
+        );
+        stage.add(last.a, "Socket stop", -45, -44, () => focus("top"));
+        stage.add(over.pipes[3].a, "Return", 52, 42, () => focus("bridge"));
+      } else if (view === "bridge" && over && stroke) {
         if (move)
           stage.move(over.end.clone().setY(48), new V(-0.6, 0.1, -1), 23, 23);
         stage.add(

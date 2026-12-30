@@ -44,15 +44,30 @@ def inspect(row):
         assert tape["open"] and tape["min"]<=tape["angle"]<=tape["max"]
         if tape["step"]:
             assert tape["angle"]%tape["step"]==0
+    top=t.get("top")
+    tx=wall[0] if not top else top["x"]
+    if top:
+        assert not top["installed"] and tx in (23.625,23.625-1/32,23.625-3/64)
+        assert row["pins"]["fixedTop"]==t["pipes"][4]
+        assert pt(t["pipes"][4]["a"])==(tx,top["bottom"],1.75)
+        assert row["proposal"]["request"]["top"]==top
     wall_gaps=[.25]
     stud_gaps=[]
     for i,(tube,sign) in enumerate(zip(t["pipes"],(0,-1,0,1,0))):
         sine=-sin(sign*pi/8)
-        ray=(sine*side/radius,cos(sign*pi/8),sine*t["offset"]/radius)
+        if i==3 and top:
+            # The fourth corner must lie half an inch below the pinned start.
+            # Reconstruct this leg independently from the far vertical.
+            dx,dz=tx-p[0],1.75-p[2]
+            length=hypot(dx,dz)/sin(pi/8)
+            errors.extend([abs(length-1-tube["length"]),abs(p[1]+length*cos(pi/8)+.5-top["bottom"])])
+            ray=(dx/length,cos(pi/8),dz/length)
+        else:
+            ray=(sine*side/radius,cos(sign*pi/8),sine*t["offset"]/radius)
         if i:
             wall_gaps.extend([p[2]+t["extra"]-1.5,3.5-p[2]-1.5])
             stud_gaps.extend([p[0]-13.5,25-p[0]])
-            assert abs(p[1]-a[1]-sy*(wall[0]-a[0]))>=5.999999
+            if not top or i<=2: assert abs(p[1]-a[1]-sy*(wall[0]-a[0]))>=5.999999
             assert min(abs(p[1]-a[1]-sy*(x-a[0])) for x in [12,26.5])>1.25+1.5+.95
             p=along(p,ray,.5)
         errors.append(dist(pt(tube["a"]),p))
@@ -74,7 +89,7 @@ def inspect(row):
         errors.append(dist(pt(tube["b"]),p))
         if i<4:
             p=along(p,ray,.5)
-    errors.extend([abs(t["wall"]-min(wall_gaps)),dist(p,pt(t["upper"])),dist(p,(wall[0],54.75,wall[2]))])
+    errors.extend([abs(t["wall"]-min(wall_gaps)),dist(p,pt(t["upper"])),dist(p,(tx,54.75,1.75))])
     errors.append(abs(t["studGap"]-min(stud_gaps)))
     assert min(stud_gaps)>0 and min(wall_gaps)>0 and max(errors)<1e-8
     return max(errors)

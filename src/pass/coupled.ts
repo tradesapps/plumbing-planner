@@ -1,11 +1,12 @@
 import { solveTandem, type Positions } from "./tandem";
 import { dropB, wallPacket } from "./drop-b";
-import { crossB, crossingBay, crossingRecord } from "./cross-b";
-import { seatB } from "./seat-b";
+import { crossB, crossingBay, crossingRecord, type TopB } from "./cross-b";
+import { seatB, opposedSeats } from "./seat-b";
 
 export type RequestB = {
   positions: Positions;
   loose: boolean;
+  top?: TopB;
   extra: number;
   headroom: number;
   budget: number;
@@ -44,6 +45,9 @@ export function proposeB(request: RequestB) {
   )
     throw Error("Pin moved");
   const choices = loose ? [...shifts, ...centered] : [...centered];
+  const orders = request.top?.installed
+    ? (["opposed"] as const)
+    : (["whole", "staged"] as const);
   const rows = [];
   let checked = 0;
   loop: for (const choice of choices) {
@@ -51,11 +55,16 @@ export function proposeB(request: RequestB) {
     const d = dropB(q, undefined, true, "print", choice);
     if (!d.pass) throw Error("Recheck lower controls");
     for (const turn of ["straight", "rolled"] as const) {
-      const over = crossB(q, d, 0, extra, turn);
-      for (const order of ["whole", "staged"] as const) {
+      const over = crossB(q, d, 0, extra, turn, request.top);
+      for (const order of orders) {
         if (checked >= budget) break loop;
         checked++;
-        const seating = over.pass ? seatB(over, headroom, order) : null;
+        const closure =
+          over.pass && order === "opposed" ? opposedSeats(over) : null;
+        const seating =
+          over.pass && order !== "opposed"
+            ? seatB(over, headroom, order)
+            : null;
         const margin = Math.min(
           d.check.bay,
           d.check.pairs.margin,
@@ -73,13 +82,14 @@ export function proposeB(request: RequestB) {
           over,
           order,
           seating,
+          closure,
           margin,
           pass: !!seating?.pass,
         });
       }
     }
   }
-  const total = choices.length * 4,
+  const total = choices.length * 2 * orders.length,
     complete = checked === total;
   const solutions = rows
     .filter((x) => x.pass)
@@ -127,7 +137,12 @@ export function proposalPacket(request: RequestB, id: number) {
       feedEnd: initial.B.pipes.feed.b,
       vent: [initial.row.fixed.seat, initial.row.fixed.end],
       margin: row.margin,
-      note: "One screened synthetic option. The vent, B feed and B diagonal stay fixed. The free upper B endpoint follows its selected plumb axis. Only final seating strokes from staged positions were checked. No field or code verdict.",
+      note:
+        "One screened synthetic option. The vent, B feed and B diagonal stay fixed. " +
+        (request.top
+          ? "The design fixes both top pipe ends. "
+          : "The free upper B endpoint follows its selected plumb axis. ") +
+        "Only final seating strokes from staged positions were checked. No field or code verdict.",
     },
     pins: {
       hold: "b",
@@ -135,6 +150,7 @@ export function proposalPacket(request: RequestB, id: number) {
       initialA: initial.A.pipes.diagonal,
       initialB: initial.B.pipes.diagonal,
       fixedFeed: initial.B.pipes.feed,
+      fixedTop: request.top ? row.over.pipes[4] : undefined,
     },
   };
 }

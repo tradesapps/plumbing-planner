@@ -74,3 +74,15 @@ export function seatPanel({ seat: q, fraction }: Stroke) {
  <p>${p.second ? "Top pipe alone" : q.plan === "whole" ? "Entire upper section" : "First drop without top pipe"} · ${+(p.second ? p.top! : p.group).toFixed(4)}″ to seat.</p>
  <p>Only from the aligned start. No test of staging, assembly access or glue. The lower sleeve and shower vent stay fixed.</p>`;
 }
+
+// One rigid middle group, both outer ends installed. At an aligned
+// start outside the lower sleeve it must be lifted by at least lower.
+// At the other end its top socket face must lie below the fixed pipe.
+export function opposedSeats(q: CrossingB) {
+  if (!q.top?.installed || !q.pass || q.corners.length !== 4)
+    throw Error("Check fixed stops");
+  const minLift = q.connector.b.y - q.pipes[0].a.y;
+  const maxLift = q.pipes[4].a.y - (q.corners[3].y + 1.25);
+  if (!(minLift > 0 && maxLift < 0)) throw Error("Check socket orientations");
+  return { minLift, maxLift, shortfall: minLift - maxLift };
+}

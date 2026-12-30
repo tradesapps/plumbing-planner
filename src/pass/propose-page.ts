@@ -12,8 +12,10 @@ import { dropB } from "./drop-b";
 import { tandemScene, type Camera } from "./tandem-scene";
 const e = (id: string) => document.getElementById(id) as HTMLInputElement;
 const fmt = (n: number) => +n.toFixed(5) + "″";
+let top: RequestB["top"];
 const read = (): RequestB => ({
   positions: { a: 111, b: +e("station").value },
+  top,
   loose: e("inlet").value === "free",
   extra: +e("depth").value,
   headroom: +e("capRoom").value,
@@ -33,14 +35,17 @@ function focus(next: Camera) {
 function render(move: boolean) {
   const q = result.status === "menu" ? result.q : result.main.initial;
   const drop =
-    result.status === "bay"
+    result.status === "bay" && !top
       ? dropB(q, undefined, true, "print", "right")
       : chosen?.d;
   const over =
     result.status === "bay" && drop ? crossB(q, drop, 0, 0) : chosen?.over;
   view.draw(q, camera, wood, tags, move, undefined, drop, over);
-  for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-view]"))) {
+  for (const b of Array.from(
+    document.querySelectorAll<HTMLElement>("[data-view]"),
+  )) {
     b.setAttribute("aria-pressed", String(b.dataset.view === camera));
+    if (b.dataset.view === "top") (b as HTMLButtonElement).disabled = !chosen;
     if (b.dataset.view === "drop" || b.dataset.view === "bridge")
       (b as HTMLButtonElement).disabled = !drop;
   }
@@ -58,7 +63,7 @@ function label(r: TrialB) {
           : r.choice === "right"
             ? "right"
             : "center";
-  return `${r.d.parts.length} lower (${name}) · ${r.turn === "rolled" ? "roll" : "back"} · ${r.order === "whole" ? "whole" : "top last"}`;
+  return `${r.d.parts.length} lower (${name}) · ${r.turn === "rolled" ? "roll" : "back"} · ${r.order === "opposed" ? "fixed" : r.order === "whole" ? "whole" : "top last"}`;
 }
 function choose(id: number) {
   if (result.status !== "menu") return;
@@ -67,17 +72,25 @@ function choose(id: number) {
   if (!r) throw Error("Unknown trial");
   const { over: o, seating: s } = r;
   e("save").disabled = !r.pass;
-  const info = r.pass
-    ? `${fmt(r.margin)} smallest selected gap`
-    : !s
-      ? `Vent overlap of ${fmt(-o.clearance)}`
-      : `Overhead short by ${fmt(-s.margin)}`;
+  e("pinTop").disabled = !top && !r.pass;
+  const info = r.closure
+    ? "Fits in place · blocked stroke"
+    : r.pass
+      ? `${fmt(r.margin)} smallest selected gap`
+      : !s
+        ? `Vent overlap of ${fmt(-o.clearance)}`
+        : `Overhead short by ${fmt(-s.margin)}`;
   e("readout").textContent = `${r.pass ? "Option" : "Miss"} ${id} · ${info}`;
   e("choice").innerHTML =
     `<strong class="${r.pass ? "" : "warn"}">${info}</strong>
  <p>A station ${req.positions.a === result.q.a ? "stays at 111″" : "111″ → " + fmt(result.q.a)} · B held at ${fmt(result.q.b)}.</p>
  <p>${r.d.shift ? "Move B left " + fmt(-r.d.shift) + " in the same hole" : "B stays centered"}. ${fmt(r.d.allowanceGap)} above bore allowance.</p>
- <p>${!s ? "Upper offset hits the fixed vent. Seating untested." : `${fmt(o.clearance)} at vent. ${r.order === "whole" ? "Lift together" : "Seat top pipe last"}. ${r.pass ? fmt(s.margin) + " left overhead." : "Finished shape fits, final lift does not."}`}</p>`;
+ <p>${r.closure ? `The middle group must lift ${fmt(r.closure.minLift)} to clear the lower sleeve and drop ${fmt(-r.closure.maxLift)} to clear the top. No aligned start in one piece.` : !s ? "Upper offset hits the fixed vent. Seating untested." : `${fmt(o.clearance)} at vent. ${r.order === "whole" ? "Lift together" : "Seat top pipe last"}. ${r.pass ? fmt(s.margin) + " left overhead." : "Finished shape fits, final lift does not."}`}</p>`;
+  if (top) {
+    const dx = Math.abs(o.start.x - top.x);
+    e("choice").innerHTML +=
+      `<p>${dx ? `A mirrored return would miss by ${fmt(dx)} sideways.` : "Lower and upper axes align in plan."} Offset cuts ${fmt(o.pipes[1].length)} and ${fmt(o.pipes[3].length)}. Middle cut ${fmt(o.pipes[2].length)}.</p>`;
+  }
   render(true);
 }
 function update() {
@@ -85,6 +98,16 @@ function update() {
   const options = e("option") as unknown as HTMLSelectElement;
   options.replaceChildren();
   chosen = undefined;
+  e("pinTop").disabled = !top;
+  e("pinTop").setAttribute("aria-pressed", String(!!top));
+  e("pinTop").textContent = top ? "Release top pipe" : "Pin top pipe";
+  e("installedLabel").hidden = !top;
+  e("installed").checked = !!top?.installed;
+  e("capRoom").disabled = !!top?.installed;
+  e("pinNote").textContent = top
+    ? `${top.installed ? "Installed" : "Design pin"} · X ${fmt(top.x)} · height ${fmt(top.bottom)} to 54.75″. ${top.installed ? "Only a rigid middle section moving axially is tested." : "The pipe may move during assembly."}`
+    : "Pin the final position of both top pipe ends, then try centering B at the hole.";
+
   e("options").hidden = true;
   e("save").disabled = true;
   const panel = e("result");
@@ -99,7 +122,7 @@ function update() {
       "Blocked inside this bay",
       `Even a separate 2⅜″ swept pipe needs at least ${fmt(x.bay.back)} extra behind the fixed vent or ${fmt(x.bay.front)} in front. Leaving this bay is untested.`,
     );
-    focus("bridge");
+    focus(top ? "joints" : "bridge");
     return;
   }
   if (x.status === "main") {
@@ -120,9 +143,11 @@ function update() {
     `${n} screened · ${x.checked} of ${x.total} tried`,
     !x.complete
       ? "Search unfinished. More trials remain."
-      : n
-        ? "Fewest lower bends first. Compare with misses below."
-        : "Listed trials exhausted. Other shapes or assembly orders may work.",
+      : top?.installed
+        ? `${x.rows.filter((r) => r.over.pass).length} finished shapes fit. Neither installed end can move. Other assembly sequences remain open.`
+        : n
+          ? "Fewest lower bends first. Compare with misses below."
+          : "Listed trials exhausted. Other shapes or assembly orders may work.",
   );
   const misses = x.rows
     .filter((r) => !r.pass)
@@ -165,11 +190,26 @@ function run() {
       : camera;
   update();
 }
-const controls = Array.from(document.querySelectorAll<HTMLSelectElement>(
-  "select:not(#option)",
-));
+const controls = Array.from(
+  document.querySelectorAll<HTMLSelectElement>("select:not(#option)"),
+);
 for (const c of controls) c.onchange = run;
+e("pinTop").onclick = () => {
+  if (!top) {
+    if (!chosen?.pass) return;
+    const p = chosen.over.pipes[4];
+    top = { x: p.a.x, bottom: p.a.y, installed: false };
+    camera = "top";
+  } else top = undefined;
+  run();
+};
+e("installed").onchange = () => {
+  if (!top) return;
+  top = { ...top, installed: e("installed").checked };
+  run();
+};
 e("reset").onclick = () => {
+  top = undefined;
   for (const c of controls)
     c.selectedIndex = Math.max(
       0,
@@ -179,7 +219,9 @@ e("reset").onclick = () => {
   run();
 };
 e("option").onchange = () => choose(+e("option").value);
-for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-view]")))
+for (const b of Array.from(
+  document.querySelectorAll<HTMLElement>("[data-view]"),
+))
   b.onclick = () => focus(b.dataset.view as Camera);
 e("wood").onclick = () => {
   wood = !wood;

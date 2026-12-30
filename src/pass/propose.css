@@ -47,3 +47,37 @@ select {
     display: none;
   }
 }
+
+#pinRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+#pinRow label {
+  margin: 0;
+}
+#installedLabel[hidden] {
+  display: none;
+}
+#pinTop {
+  border: 1px solid #93baba;
+  color: #265165;
+}
+#pinTop[aria-pressed="true"] {
+  background: #e2f2ff;
+}
+#pinNote {
+  font-size: 13px;
+}
+@media (max-width: 990px) and (min-width: 761px), (max-width: 420px) {
+  .stage button {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 352px) {
+  .tools {
+    top: 52px;
+  }
+}

@@ -32,6 +32,26 @@ with sync_playwright() as pw:
         p.screenshot(path=f"/tmp/propose-{w}.png")
         start=export()
         assert start["proposal"]["id"]==8
+        p.click("#pinTop")
+        expect("pinNote","Design pin")
+        change("inlet","fixed")
+        expect("choice","0.04688″ sideways")
+        pinned=export()
+        assert pinned["pins"]["fixedTop"]==start["crossingB"]["pipes"][4]
+        assert pinned["pins"]["fixedFeed"]==start["pins"]["fixedFeed"]
+        assert pinned["wallB"]["wall"]!=start["wallB"]["wall"]
+        assert pinned["crossingB"]["pipes"][1]["length"]!=pinned["crossingB"]["pipes"][3]["length"]
+        p.screenshot(path=f"/tmp/propose-pin-{w}.png")
+        p.check("#installed")
+        expect("result","3 finished shapes fit")
+        expect("choice","No aligned start")
+        assert p.is_disabled("#save")
+        p.uncheck("#installed")
+        change("depth","1.75")
+        assert export()["pins"]["fixedTop"]==pinned["pins"]["fixedTop"]
+        p.click("#pinTop")
+        expect("pinNote","Pin the final")
+        p.click("#reset")
         for key in ("drop","joints","whole","bridge"):
             p.click(f'[data-view="{key}"]')
         change("option","7")
