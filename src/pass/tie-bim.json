@@ -1,0 +1,46 @@
+{
+  "601": {
+    "file": "Pipe-Fitting_Wye-Reducing_ABS-DWV_601_Charlotte_2017.rfa",
+    "sha256": "945ca99d3349ab84024b4e13ba39303e012e571f0f8450ae0b284af30cc2450b",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "updated": "2019-08-26T17:20:05Z",
+    "table": "ABS-601",
+    "size": "2x2x1.5",
+    "row": {
+      "ND1": 2.0,
+      "ND2": 2.0,
+      "ND3": 1.5,
+      "POD1": 2.49,
+      "PID1": 2.37,
+      "POD2": 2.49,
+      "PID2": 2.37,
+      "POD3": 1.92,
+      "PID3": 1.8,
+      "A": 4.38,
+      "B": 1.06,
+      "HL": 0.75,
+      "HL1": 0.75,
+      "HL2": 0.687,
+      "C": 3.44
+    }
+  },
+  "323": {
+    "url": "https://charlottepipe.archbase.io/products/57c36662-5e99-44a2-ad7f-c915857fd885",
+    "sha256": "2ba4ea966bae5b1fb9b3db24b19648c584f18c93b0752dba7e3afaff16083941",
+    "file": "Pipe-Fitting_Eighth-Bend-Street_ABS-DWV_323_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:21:00Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "1.5",
+    "row": {
+      "ND": 1.5,
+      "POD": 1.92,
+      "PID": 1.895,
+      "A": 1.13,
+      "HL": 0.687,
+      "B": 1.88
+    }
+  }
+}

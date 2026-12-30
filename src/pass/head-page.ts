@@ -30,7 +30,20 @@ function section(data?: { job: Record<string, unknown> }) {
         if (!q.hits.length || Math.abs(q.out.x) < 0.6 || q.run > 170)
           throw Error();
       }
-  return { base, station, allow, middle, local: !!data };
+  const enabled = !data || Number(data.job.ventSize) === 2;
+  if (enabled)
+    for (const z of [station, 0, middle, 1.515625, 1.984375])
+      for (const hand of [-1, 1] as const)
+        for (const rear of [-1, 1] as const)
+          for (const link of [1.5, 6]) {
+            const q = head(base, z, hand, link, 2.125, allow, {
+              part: "321",
+              hand: rear,
+              cut: 1.5,
+            });
+            if (!q.hits.length || Math.abs(q.out.x) < 0.6) throw Error();
+          }
+  return { base, station, allow, middle, local: !!data, enabled };
 }
 let current = section(),
   hand: Hand = -1,
@@ -42,11 +55,15 @@ let current = section(),
 function trial(sign = hand) {
   const { base, station, middle, allow } = current;
   const z =
-    e("stationZ").value === "center"
-      ? middle
-      : e("stationZ").value === "face"
-        ? 0
-        : station;
+    e("stationZ").value === "in"
+      ? 1.515625
+      : e("stationZ").value === "out"
+        ? 1.984375
+        : e("stationZ").value === "center"
+          ? middle
+          : e("stationZ").value === "face"
+            ? 0
+            : station;
   return head(
     base,
     z,
@@ -54,6 +71,13 @@ function trial(sign = hand) {
     +e("link").value,
     +e("hole").value,
     allow && e("drill").checked,
+    e("finish").value === "open"
+      ? undefined
+      : {
+          hand: e("rear").value === "1" ? 1 : -1,
+          part: e("finish").value === "321" ? "321" : "323",
+          cut: 1.5,
+        },
   );
 }
 function focus(v: Lens) {
@@ -70,14 +94,28 @@ function draw(move = false) {
     : short
       ? "Extra space short"
       : "Conditional path";
-  const diff = Math.abs(q.end.z - current.station);
+  const t = q.fitting,
+    mark = t?.join ?? q.end;
+  e("rearChoice").hidden = !t;
+  const diff = Math.abs(mark.z - current.station);
   const sub = bad
-    ? q.issues.slice(1).join(" · ")
+    ? [
+        t && t.bend < 0
+          ? "Branch envelope exceeds wall by " + inches(-t.bend) + "."
+          : "",
+        ...q.issues.slice(1),
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : short
       ? "Pipe clears. Add " +
         inches(-2 * q.reserve) +
         " of diameter to meet the extra ⅛″ target."
-      : "Pipe and extra diameter clear the proposed holes. The stack connection is still open.";
+      : t
+        ? "Nominal closure only. Smallest stack margin " +
+          inches(Math.min(t.bend, t.barrel, t.passStud)) +
+          ". Verify the actual shells."
+        : "Pipe and extra diameter clear the proposed holes. The stack connection is still open.";
   const alternate =
     other.status === "blocked"
       ? other.issues[0]
@@ -108,8 +146,15 @@ function draw(move = false) {
     ["Bend to stud", gap(q.studGap), q.studGap < 0],
     ["Pipe to wall limit", gap(q.wallGap), q.wallGap < 0],
     ["Side step", inches(q.offset), false],
-    ["Run to mark", inches(q.run), false],
-    ["Open end height", inches(q.end.y - q.base.h.settings.deck), false],
+    [t ? "Straight cut" : "Run to mark", inches(q.run), false],
+    ...(t
+      ? [
+          ["Branch to wall", gap(t.bend), t.bend < 0],
+          ["601 barrel to wall", gap(t.barrel), t.barrel < 0],
+          ["Stack turn to stud", gap(t.passStud), t.passStud < 0],
+          ["Wye height", inches(mark.y - q.base.h.settings.deck), false],
+        ]
+      : [["Open end height", inches(q.end.y - q.base.h.settings.deck), false]]),
   ]
     .map(
       ([k, v, m]) =>
@@ -117,6 +162,7 @@ function draw(move = false) {
     )
     .join("");
   const h = q.hits[0];
+  if (!h) throw Error("No crossed stud in this trial");
   text(
     "posts",
     inches(h.physical) +
@@ -139,6 +185,11 @@ function draw(move = false) {
   for (const b of lenses) pressed(b, b.dataset.lens === lens);
   scene.draw(q, lens, index, wood, tags, move);
 }
+e("finish").onchange = () => {
+  index = 0;
+  focus("end");
+};
+e("rear").onchange = () => draw();
 e("marks").onclick = (ev) => {
   const b = (ev.target as HTMLElement).closest("button");
   if (b) {
@@ -185,7 +236,11 @@ function init(name: string | null = null) {
   index = 0;
   wood = tags = true;
   hand = name === "turn" ? 1 : -1;
-  e("stationZ").value = name === "face" ? "face" : "asIs";
+  e("finish").disabled = !current.enabled;
+  e("finish").value = name === "wye" || name === "street" ? "323" : "open";
+  e("rear").value = "-1";
+  e("stationZ").value =
+    name === "street" ? "in" : name === "face" ? "face" : "asIs";
   const options = (e("stationZ") as unknown as HTMLSelectElement).options;
   options[0].text = "As entered · " + inches(current.station);
   options[2].text = "Wall center · " + inches(current.middle);
@@ -194,13 +249,15 @@ function init(name: string | null = null) {
   e("link").value = "1.5";
   e("hole").value = name === "close" ? "2" : "2.125";
   focus(
-    name === "turn"
-      ? "turn"
-      : name === "face"
-        ? "end"
-        : name === "close"
-          ? "post"
-          : "wall",
+    name === "street" || name === "wye"
+      ? "end"
+      : name === "turn"
+        ? "turn"
+        : name === "face"
+          ? "end"
+          : name === "close"
+            ? "post"
+            : "wall",
   );
 }
 e("reset").onclick = () => {

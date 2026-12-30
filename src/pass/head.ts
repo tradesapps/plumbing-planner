@@ -1,3 +1,4 @@
+import { endTurn, terminalParts, type Tie } from "./tie";
 import { Vector3 as V } from "three";
 import { direct, directPacket, directSite } from "./direct";
 import { insert, shell, plumb } from "./riser";
@@ -27,6 +28,7 @@ export function rollPair(
   z: number,
   hand: Hand,
   spacing: number,
+  tail?: { spacing: number; hand: Hand },
 ) {
   const span = new V(x - origin.x, 0, z - origin.z);
   const L = span.length();
@@ -35,7 +37,9 @@ export function rollPair(
     k = Math.cos(slope);
   const forward = (c * (1 - s)) / k;
   const lateral = hand * Math.sqrt(0.5 - forward * forward);
-  const offset = spacing * lateral;
+  const rear = (tail?.hand ?? 1) * Math.abs(lateral);
+  const extra = tail?.spacing ?? 0;
+  const offset = spacing * lateral + extra * rear;
   if (
     ![L, spacing].every(Number.isFinite) ||
     !(spacing > 0 && L > Math.abs(offset) && Math.abs(hand) === 1)
@@ -53,9 +57,22 @@ export function rollPair(
     .addScaledVector(turn(d), lateral)
     .setY(c);
   const out = d.clone().multiplyScalar(k).setY(s);
-  const reach = (along - spacing * forward) / k;
+  const reach = (along - (spacing + extra) * forward) / k;
+  const branch = d
+    .clone()
+    .multiplyScalar(forward)
+    .addScaledVector(turn(d), rear)
+    .setY(c);
   const corner = at(origin, mid, spacing);
-  return { corner, mid, out, reach, offset, end: at(corner, out, reach) };
+  return {
+    corner,
+    mid,
+    out,
+    reach,
+    offset,
+    branch,
+    end: at(corner, out, reach),
+  };
 }
 export function head(
   base: Base,
@@ -64,6 +81,7 @@ export function head(
   link = 1.5,
   diameter = 2.125,
   allowed = true,
+  tie?: Tie,
 ) {
   const { h, t } = base;
   const { bay, wall } = h.low;
@@ -78,19 +96,28 @@ export function head(
   const start = t.end.clone(),
     a = h.settings.source === "print" ? 1.125 : 1.13;
   const first = at(start, plumb, a);
-  const { mid, out, corner, reach, end, offset } = rollPair(
-    first,
-    x,
-    z,
-    hand,
-    link + 2 * a,
-  );
+  const parts = tie ? terminalParts(h.settings.source, tie) : null;
+  const {
+    mid,
+    out,
+    corner,
+    reach,
+    end: third,
+    offset,
+    branch,
+  } = rollPair(first, x, z, hand, link + 2 * a, parts ?? undefined);
+  const fitting = parts ? endTurn(parts, h.low, third, out, branch) : null;
+  const end = fitting?.stop ?? third;
   const leave = at(first, mid, a),
     enter = at(corner, mid, -a),
     seat = at(corner, out, a);
   const lip = at(seat, out, insert);
-  const run = reach - a;
-  if (run < insert || Math.abs(out.x) < 0.01 || out.x * (x - start.x) <= 0)
+  const run = reach - a - (parts?.inlet ?? 0);
+  if (
+    run < (tie ? 2 * insert : insert) ||
+    Math.abs(out.x) < 0.01 ||
+    out.x * (x - start.x) <= 0
+  )
     throw Error("No supported remaining run");
   const dir = Math.sign(out.x);
   const cols = [...bay.studs].sort((a, b) => dir * (a - b));
@@ -117,7 +144,7 @@ export function head(
   );
   const deck = h.settings.deck;
   const hits = cols
-    .filter((n) => dir * (n - start.x) > 0 && dir * (x - n) > 0)
+    .filter((n) => dir * (n - start.x) > 0 && dir * (end.x - n) > 0)
     .map((n) => {
       const p = at(corner, out, (n - corner.x) / out.x);
       const swap = (v: V) => new V(v.y, v.x, v.z);
@@ -143,6 +170,12 @@ export function head(
   const issues: string[] = [];
   if (edge < -1e-9) issues.push("Bend outside wall");
   if (planeClear < -1e-9) issues.push("Bend reaches stud");
+  if (fitting) {
+    if (fitting.pipe < -1e-9) issues.push("Stack pipe outside wall");
+    if (fitting.barrel < -1e-9) issues.push("Wye barrel outside wall");
+    if (fitting.bend < -1e-9) issues.push("Branch bend outside wall");
+    if (fitting.passStud < -1e-9) issues.push("Stack turn reaches stud");
+  }
   if (farGap < -1e-9) issues.push("Terminal at stud");
   if (wallGap < -1e-9) issues.push("Pipe outside wall");
   if (hits.some((b) => b.wood < -1e-9)) issues.push("Opening breaks edge");
@@ -156,6 +189,7 @@ export function head(
       : "conditional";
   return {
     base,
+    fitting,
     first,
     start,
     leave,
@@ -187,14 +221,16 @@ export function headPacket(q: Head) {
   if (q.status === "blocked") throw Error("Upper route blocked");
   return {
     ...directPacket(q.base),
-    scope:
-      "Proposed square stud openings. Geometric extension to a plan coordinate only. No stack fitting, structural permission, flood rim or vent approval. All lower assumptions remain.",
+    scope: q.fitting
+      ? "Trial downward 601 branch into 2 inch vertical barrel. Stud openings proposed. Check framing, molded profiles, connections, height and vent use. All lower assumptions remain."
+      : "Proposed square stud openings. Geometric extension to a plan coordinate only. No stack fitting, structural permission, flood rim or vent approval. All lower assumptions remain.",
     upper: {
       fixed: [q.base.t.seat, q.start],
       hand: q.hand,
       link: q.link,
       run: q.run,
-      station: q.end,
+      station: q.fitting?.join ?? q.end,
+      ...(q.fitting ? { tie: q.fitting } : {}),
       diameter: q.diameter,
       status: q.status,
       holes: q.hits,

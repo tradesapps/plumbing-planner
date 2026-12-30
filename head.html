@@ -55,12 +55,31 @@
         <div id="cap">
           <button id="left">Roll A</button><button id="right">Roll B</button>
         </div>
+        <div class="fields">
+          <div>
+            <label for="finish">Stack end</label
+            ><select id="finish">
+              <option value="open">Open mark</option>
+              <option value="321">321 + pipe + 601</option>
+              <option value="323">323 into 601</option>
+            </select>
+          </div>
+          <div id="rearChoice" hidden>
+            <label for="rear">Final roll</label
+            ><select id="rear">
+              <option value="-1">A</option>
+              <option value="1">B</option>
+            </select>
+          </div>
+        </div>
         <div id="result" aria-live="polite"></div>
         <label for="stationZ">Stack mark · depth into wall</label>
         <select id="stationZ">
           <option value="asIs">As entered</option>
           <option value="face">Wall face · 0″</option>
           <option value="center">Wall center</option>
+          <option value="in">Near side · 1.515625″</option>
+          <option value="out">Far side · 1.984375″</option>
         </select>
         <div class="fields">
           <div>
@@ -90,8 +109,8 @@
         <p id="posts"></p>
         <div id="marks"></div>
         <p class="warning">
-          An open pipe ends at the mark. No stack fitting, drilling approval or
-          flood-level check. Confirm support, vent use and fitting shapes.
+          Trial geometry only. No drilling approval or flood-level check.
+          Confirm support, vent use and fitting shapes.
         </p>
         <button id="save">Save conditional trial ↓</button>
         <details>
@@ -107,6 +126,13 @@
             the pipe at mid-thickness. Choose a stud to inspect it. A ring at an
             open edge marks a conflict. End view hides framing beyond the mark.
             Height is from deck, depth from wall face.
+          </p>
+          <p>
+            Both 601 options add a 2″ vertical barrel with the 1½″ branch facing
+            down. The 321 needs a separate 1½″ cut. The 323 spigot seats
+            directly. Bend and barrel radii are 1¼″ and 1½″ proxies. A small
+            clearance needs verification. No second fixture or existing pipe is
+            connected here.
           </p>
           <a href="./direct.html">Inspect the shower assumptions</a>
         </details>

@@ -26,14 +26,48 @@ def check(row):
         return dot(vector(yaw,pi/4),vector(0,slope))-cos(pi/4)
     turn=upper["hand"]*root(miss,0,pi)
     first=along(start,(0,1,0),a)
-    temp=along(along(first,vector(turn,pi/4),d),vector(0,slope),run+a)
+    tie=upper.get("tie")
+    entry=0
+    if tie:
+        printed=row["settings"]["source"]=="print"
+        assert tie["part"] in ("321","323") and tie["hand"] in (-1,1)
+        street=tie["part"]=="323"
+        A,B,C=(4.25,1.03125,3.375) if printed else (4.38,1.06,3.44)
+        entry=(1.0625 if printed else 1.13) if street else a
+        exit_length=(1.875 if printed else 1.88) if street else a
+        assert tie["cut"]==0 if street else tie["cut"]>=1.374
+        rear=exit_length+tie["cut"]+C
+        bank=tie["hand"]*abs(turn)
+        assert run>=1.374
+    temp=along(along(first,vector(turn,pi/4),d),vector(0,slope),run+a+entry)
+    if tie:
+        temp=along(temp,vector(bank,pi/4),rear)
     bearing=lambda p:atan2(p[2]-first[2],p[0]-first[0])
     phi=bearing(xyz)-bearing(temp)
     second=along(first,vector(turn+phi,pi/4),d)
     out=vector(phi,slope)
     seat=along(second,out,a)
     end=along(seat,out,run)
-    err=max(err,dist(end,xyz),abs(end[0]-row["low"]["wall"]["stackX"]))
+    join=end
+    if tie:
+        third=along(end,out,entry)
+        diag=vector(phi+bank,pi/4)
+        join=along(third,diag,rear)
+        assert abs(dot(diag,out)-cos(pi/4))<1e-12
+        checks={"below":along(join,(0,1,0),B-A),"above":along(join,(0,1,0),B),
+                "branchStop":along(join,diag,-C),"socket":along(join,diag,-C-.687),
+                "third":third,"spigot":along(third,diag,exit_length),"join":join,"stop":end,"branch":diag}
+        for name,point in checks.items():
+            err=max(err,dist(pt(tie[name]),point))
+        frame=row["low"]["bay"]
+        pts=[along(end,out,-.687),end,third,join,checks["socket"],checks["spigot"],checks["branchStop"]]
+        face=row["low"]["wall"]["face"]
+        assert 1.5-1e-9<=join[2]<=face-1.5+1e-9
+        assert all(1.25-1e-9<=p[2]<=face-1.25+1e-9 for p in pts)
+        lo=min(join[0]-1.5,min(p[0] for p in pts)-1.25)
+        hi=max(join[0]+1.5,max(p[0] for p in pts)+1.25)
+        assert all(x+frame["studWidth"]/2<=lo+1e-9 or x-frame["studWidth"]/2>=hi-1e-9 for x in frame["studs"])
+    err=max(err,dist(join,xyz),abs(join[0]-row["low"]["wall"]["stackX"]))
     data=row["low"]
     frame=data["bay"]
     depth=data["wall"]["face"]

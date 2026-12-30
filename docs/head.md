@@ -28,3 +28,26 @@ python3 -B scripts/head_viewer_check.py http://localhost:3000/head.html
 ```
 
 The independent script bisects for the turn in plan, rebuilds from cuts, rotates the construction onto the requested bearing and checks the bores with the formula above. It also replays the lower route. The control crosses two lower shower hypotheses, two dimensional references, two hands, four cuts and three hole sizes. At the centered mark 12 of 96 trials retain the extra allowance and 12 more clear only the pipe. At the face none pass. These are related, synthetic challenges in a small family. This test does not cover pre-existing stud openings, structural or vent rules, other objects in the bay, installation, or the final fitting at the stack. An actual fitting might stop the branch short of the axis. A failed open-end trial cannot exclude that arrangement.
+
+## Put the stack fitting back
+
+Open `/head.html?case=wye`. Keep the original example and select **Open mark**. The straight pipe clears. Select **323 into 601**. The last bend envelope exceeds the wall by about 0.200″. Changing the final roll alone does not solve it.
+
+Now try `/head.html?case=street`. The stack center moves 15/64″ toward the near face. The 323 street spigot seats directly in the 601. About 0.018″ remains at the end bend and 0.016″ at the barrel. A hub 321 with a 1½″ cut exceeds the available depth there. These are proxy results. The change in position is deliberate, and the proposed stud centers have also changed. The original upright pipe keeps its exact endpoints.
+
+The terminal trial uses an upward 2″ barrel with the branch facing down toward the riser. The angle of its branch to plumb is 45°. Another 45° turn meets it from the graded straight. There are two independent choices of roll at each end. For the far assembly repeat the cone construction above with its own sign and spacing. Sum the two signed lateral offsets before rotating the plan bearing. Subtract both forward components before calculating the center-to-center run. Subtract the two elbow takeoffs for the actual cut. All four headings are checked against the same plan coordinates.
+
+| Charlotte ABS part | DC-DWV April 2026 | SmartBIM lookup |
+| --- | --- | --- |
+| [323, 1½″ street](https://charlottepipe.archbase.io/products/57c36662-5e99-44a2-ad7f-c915857fd885) | [p. 32](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf#page=32), A 1 1/16, B 1⅞ | A 1.13, B 1.88 |
+| [601, 2″ × 2″ × 1½″](https://charlottepipe.archbase.io/products/0c705438-6ce9-4e73-84bc-c4dc5756c4ea) | [p. 52](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf#page=52), A 4¼, B 1 1/32, C 3⅜ | A 4.38, B 1.06, C 3.44 |
+
+The hub cut trial adds 321 A + cut + 601 C. The street trial adds 323 B + 601 C. The intersection of the barrel and branch axes is B below the upper stop, A − B above the lower one. The illustrated vertical stubs indicate continuation, without an assumed existing stack cut. The screen uses 1¼″ around the bend path and 1½″ for the barrel. Pipe OD is 2⅜″ on the stack. Actual fittings, assembly order, intervening obstructions and vent design require separate checks.
+
+The control at each depth runs two dimension sources, four first connector lengths, two hands at each end, two terminal fitting arrangements and two proposed diameters. Of 128 trials at center, none passed. At 1.515625″ and 1.984375″, 12 and 6 respectively cleared physically. Half of those met the extra hole target. Only the street trial yielded candidates. The depths were selected after inspecting the margins. This comparison is exploratory. No untested depth or part sequence is excluded by these counts.
+
+```sh
+python3 -B scripts/read-tie-bim.py DIRECTORY_WITH_ZIPS | diff - src/pass/tie-bim.json
+node_modules/.bin/vitest run tests/pass/tie.test.ts
+node_modules/.bin/vite-node scripts/tie.ts | python3 -B scripts/head_replay.py
+```
