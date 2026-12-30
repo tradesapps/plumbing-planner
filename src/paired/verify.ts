@@ -9,6 +9,7 @@ type Trial = {
   A: { x: number; grade: number };
   B: { x: number; grade: number };
   bDiameter: number;
+  aDiameter?: number;
   cut?: number;
 };
 const length = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -81,7 +82,11 @@ export function verifyCuts(t: Trial, c: Ends, pins: Pin[] = []) {
     const route = { lead, tail } as Parameters<typeof replay>[1];
     for (const id of ids) route[id] = c[`${side}.${id}`];
     const check = replay(
-      { ...existing, center: p.x, diameter: shifted ? t.bDiameter : 2.625 },
+      {
+        ...existing,
+        center: p.x,
+        diameter: shifted ? t.bDiameter : (t.aDiameter ?? 2.625),
+      },
       route,
       [],
       shifted ? { shift: 6, wallZ: 46 } : { shift: 0, wallZ: 14 },
@@ -116,6 +121,7 @@ export function checkAssembly(r: Assembly, pins: Pin[] = []) {
       A: r.A.placement,
       B: r.B.placement,
       bDiameter: r.B.site.diameter,
+      aDiameter: r.A.site.diameter,
       cut: r.A.model.offset?.middle.cut,
     },
     r.cuts,

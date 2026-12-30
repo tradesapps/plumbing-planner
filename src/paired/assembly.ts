@@ -90,7 +90,10 @@ export function branch(
   // Both rough-ins share world coordinates. Only the terminal and its
   // wall move. The joist and the graded main are not translated.
   const site = { ...existing, center: x, diameter };
-  const job = jobFor({ ...site, center: x - terminal.shift });
+  const job = jobFor({
+    ...site,
+    center: Math.round((x - terminal.shift) * 1e6) / 1e6,
+  });
   job.site.members.splice(1, 3, ...framing(side));
   for (const w of framing(side === "A" ? "B" : "A"))
     job.site.members.push({ ...w, id: "opposite-" + w.id });

@@ -59,3 +59,15 @@ W = (X − 5.375g + u(1 + g²)) / (1 + g/48)
 Bounding the denominator inside the square root between 2302 and 2311 gives 15.9 < u < 16.1. Over X from 19 to 33, substitution gives 15.6 < W − X < 16.1. The two wyes can therefore be at most (6 + 0.25 + 0.5) × √2305/48 = 6.751465″ apart along the main. This necessary condition excludes that connection pattern. Adding more elbows changes the equation and requires a separate test.
 
 Run `npx vitest run tests/paired tests/study tests/wall.test.ts`. Neither the finite counts nor this continuous bound applies to all possible ways of plumbing the room.
+
+## Ask without a fitting hint
+
+Start with **Fixed openings** and select **Show this route**. The app checks the unchanged site across both patterns before suggesting new holes. Pins are part of the query. Pattern buttons preserve both current grades. The suggestion button can also change grades, as printed on the button panel. A green selection is still a nominal model result.
+
+For other sites run `npx vite-node scripts/pair.ts site.json`. The file describes the two pairs of coaxial openings in inches. Omit the file for the example site. The optional budget limits assembly probes. Each X lies in 20–26 (A) or 26–32 (B). The allowed opening diameter is 2.375–2.75. Use six decimal places or fewer. Other fixture, framing and main dimensions remain fixed.
+
+```json
+{"site":{"A":{"x":24,"diameter":2.625},"B":{"x":30,"diameter":2.625}},"budget":100}
+```
+
+The query checks the simple connection and three offset cuts in turn for each grade pair. Where the regular four grades miss the entire opening interval, it also asks for its midpoint. There are 64 probes on the original site. The first 21 miss and probe 22 fits. Ranking considers inspection gaps under ⅛″, number of bends, spare opening allowance, hardware and socket room, branch grade and link room, in order. **menu-miss** leaves other fittings, off-center drops, continuous cut lengths and grades unresolved. The straight-pattern exclusion is reported separately. The output includes the first candidate's cut ends and independent replay. Only the original site receives a viewer record, matching the set of explicitly supported sites. The same command accepts a saved viewer record to check the chosen geometry and pins.

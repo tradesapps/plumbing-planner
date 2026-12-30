@@ -1,4 +1,5 @@
 import { connectorCuts } from "./offset";
+import type { findPair } from "./search";
 import { svg } from "../wall/icons";
 import { names } from "../wall/model";
 import { fittingLabels } from "../wall/bodies";
@@ -105,7 +106,20 @@ function bar(r: Assembly) {
  <text x="168" y="73" fill="${g < 0 ? "#ac391f" : "#284d57"}">${size(Math.abs(g))} ${g < 0 ? "overlap" : "exposed"} · ${size(2.375)} + ${size(5.625)} occupied</text></svg>`;
 }
 const cell = (r: Assembly) => `${r.A.placement.x} / ${r.B.placement.x}`;
-export function explore(p: Plan) {
+type Query = ReturnType<typeof findPair>;
+function suggestionBox(query: Query, p: Plan) {
+  const best = query.fit[0];
+  if (!best)
+    return '<p class="message">No listed combination passes with these pins. Other patterns remain open.</p>';
+  const selected =
+    p.chosen.A.placement.grade === best.A.grade &&
+    p.chosen.B.placement.grade === best.B.grade &&
+    p.cut === best.cut;
+  return `<div class="same"><b>${query.fit.length} ${query.fit.length === 1 ? "fit" : "fits"} with these openings</b>
+ <p>${selected ? "Showing the first suggestion." : "First suggestion uses two 45° bends on A."} A ${best.A.grade}″/ft · B ${best.B.grade}″/ft · ${best.cut}″ cut</p>
+ ${selected ? "" : `<button class="primary" data-find>Show this route ${svg("go")}</button>`}</div>`;
+}
+export function explore(p: Plan, query?: Query) {
   const layout = layouts[p.site],
     r = p.chosen;
   const grid = layout.a
@@ -129,7 +143,7 @@ export function explore(p: Plan) {
   const passing = trial.filter((q) =>
     ["fit", "reserve"].includes(q.status),
   ).length;
-  return `${verdict(p)}${bar(r)}
+  return `${verdict(p)}${query ? suggestionBox(query, p) : ""}${bar(r)}
  ${
    p.cut
      ? `<div class="offsetLine"><h2>Offset on A <small>Connector cut</small></h2>
@@ -137,9 +151,9 @@ export function explore(p: Plan) {
  <p>A’s wye moves ${size(r.A.model.offset!.original.distanceTo(r.A.model.centers.J))} upstream. Same wall grades and openings. B stays put.</p></div>`
      : ""
  }
- <h2>Opening centers <small>${p.verified.length} ${p.verified.length === 1 ? "fit" : "fits"} / ${p.rows.length} ${p.rows.length === 1 ? "pair" : "pairs"}</small></h2>
+ <h2>${query ? "This setting" : "Opening centers"} <small>${p.verified.length} ${p.verified.length === 1 ? "fit" : "fits"} / ${p.rows.length} ${p.rows.length === 1 ? "pair" : "pairs"}</small></h2>
  <div class="matrix" style="--n:${layout.b.length}"><b>A ↓ B →</b>${layout.b.map((b) => `<b>${b}″</b>`).join("")}${grid}</div>
- <p class="legend">${p.site === "reserve" ? "* Allowance misses only. No full fit." : "Numbers count passing grade pairs."} ${p.pins.length ? "Dashes would move a pin." : "Four grades per wall."}</p>
+ <p class="legend">${p.site === "reserve" ? "* Allowance misses only. No full fit." : "Passing grade pairs for this setting."} ${p.pins.length ? "Dashes would move a pin." : "Four grades per wall."}</p>
  <h2>Selected grades <small>inches of fall per foot</small></h2>
  <div class="pairrow"><span>A · X ${r.A.placement.x}″ <b>${r.A.placement.grade}″</b></span><span>B · X ${r.B.placement.x}″ <b>${r.B.placement.grade}″</b></span></div>
  <div class="cycle"><button data-cycle="-1" aria-label="Previous pair">‹</button><span>Pair ${trial.indexOf(r) + 1} of ${trial.length} · ${passing} ${p.site === "reserve" ? "near" : "fit"}</span><button data-cycle="1" aria-label="Next pair">›</button></div>
@@ -167,7 +181,7 @@ export function cuts(p: Plan) {
  <p>${r.status === "reserve" ? "Diagnostic lengths only. The opening allowance fails." : "Pin a pipe to keep both endpoints exact. Pick another opening pair in Options."}</p>
  <div class="partbook">${rows}</div><button class="primary" data-tab="explore">Back to options</button>`;
 }
-export function evidence(p: Plan) {
+export function evidence(p: Plan, query?: Query) {
   const r = p.chosen,
     bound = fixedBound(r.A.placement.x, r.B.placement.x);
   const valid = ["fit", "reserve"].includes(r.status);
@@ -177,6 +191,13 @@ export function evidence(p: Plan) {
   return `${verdict(p)}
  <h2>Can another grade help?</h2>
  <p>${p.cut ? `The 6.752″ spacing bound applies to the straight pattern. Two PVC 321 elbows change the path. The ends of the new connector seat ¾″ each. Its fall is ⅜″/ft. Closest modeled separation between A’s independent fittings and unrelated pipes is ${size(r.A.hardware.gap)}. The original bores remain fixed.` : bound.excluded ? `At these two centers even the generous spacing bound is under ${(Math.ceil(bound.upperAlongMain * 1000) / 1000).toFixed(3)}″. The wyes need 8″. This rules out this pattern even with off-center drops, all wall grades from ¼ to ½″/ft and no extra allowance.` : "The conservative spacing limit does not exclude these centers. Counts cover only the four centered grades and listed opening locations."}</p>
+ ${
+   query
+     ? `<h2>Same-site search <small>${query.tried} of ${query.total} checked</small></h2>
+ <p>${query.counts.map((c) => (c.cut ? c.cut + "″ connector" : "Straight branch") + " · " + c.fit + " of " + c.tried).join("<br>")}</p>
+ <p>Only options that respect every pin count. Ranking flags gaps below ⅛″ first, then favors fewer bends, bore clearance and space at the sockets. These counts cover two patterns, three connector cuts and four grades per wall.</p>`
+     : ""
+ }
  <h2>Where did the options go?</h2>
  <p>Before pins, A alone passes ${a}/${p.batch.A.length} and B passes ${b}/${p.batch.B.length}. Of ${a * b} combinations passing both walls, ${p.batch.rows.filter((x) => x.A.ok && x.B.ok && x.status === "overlap").length} overlap at the sockets.</p>
  <p>${p.verified.length} full fits and ${p.near.length} allowance-only misses remain in ${p.rows.length} listed pairs after pins.</p>

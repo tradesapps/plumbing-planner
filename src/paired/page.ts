@@ -1,6 +1,7 @@
 import "../wall/style.css";
 import "../study/style.css";
 import "./style.css";
+import { findPair, original } from "./search";
 import { svg } from "../wall/icons";
 import { downloadJSON } from "../reach/outlet-handoff";
 import { pairScene, views, type PickId, type View, type Layer } from "./scene";
@@ -94,15 +95,25 @@ function camera(v: View) {
       b.setAttribute("aria-pressed", String(b.dataset.view === mode)),
     );
 }
+let results: ReturnType<typeof findPair> | undefined,
+  cacheKey = "";
+function alternatives() {
+  const key = JSON.stringify(plan.pins);
+  if (!results || cacheKey !== key) {
+    results = findPair(original, 100, plan.pins);
+    cacheKey = key;
+  }
+  return results;
+}
 function panel() {
   selector.value = plan.site;
   $("info").innerHTML = heading(plan);
   $("details").innerHTML =
     tab === "explore"
-      ? explore(plan)
+      ? explore(plan, plan.site === "fixed" ? alternatives() : undefined)
       : tab === "cuts"
         ? cuts(plan)
-        : evidence(plan);
+        : evidence(plan, plan.site === "fixed" ? alternatives() : undefined);
   document
     .querySelectorAll<HTMLElement>("#tabs button")
     .forEach((b) =>
@@ -145,6 +156,13 @@ $("app").addEventListener("click", (e) => {
   if (d.pin) apply(changePin(plan, d.pin as TubeId));
   if (d.row) apply(selectRow(plan, plan.rows[Number(d.row)]));
   if (d.cycle) apply(selectRow(plan, cycle(plan, Number(d.cycle))));
+  if (d.find !== undefined && plan.site === "fixed") {
+    const best = alternatives().fit[0];
+    if (best) {
+      apply(openPlan(plan.site, plan.pins, best, best.cut));
+      camera("detail");
+    }
+  }
   if (d.cut !== undefined) {
     const r = plan.chosen;
     try {

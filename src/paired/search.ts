@@ -1,0 +1,216 @@
+import { grades } from "../wall/model";
+import { gradeWindow } from "../study/search";
+import { existing, validate } from "../study/site";
+import { exclude, verify } from "../study/proof";
+import {
+  assemble,
+  branch,
+  holds,
+  type Assembly,
+  type Pin,
+  type Branch,
+} from "./assembly";
+import { connectorCuts } from "./offset";
+import { checkAssembly, fixedBound } from "./verify";
+
+type Wall = { x: number; diameter: number };
+export type PairSite = { A: Wall; B: Wall };
+export const original: PairSite = {
+  A: { x: 24, diameter: 2.625 },
+  B: { x: 30, diameter: 2.625 },
+};
+const patterns = [0, ...connectorCuts];
+function prepare(w: Wall, shift: number) {
+  // Local coordinates for the grade proof. The floor and the stack are
+  // unchanged. The center is validated separately in world coordinates.
+  if (
+    !Number.isFinite(w.x) ||
+    w.x < 20 + shift ||
+    w.x > 26 + shift ||
+    Math.round(w.x * 1e6) / 1e6 !== w.x
+  )
+    throw Error("Center outside paired trial");
+  const s = {
+    ...existing,
+    center: Math.round((w.x - shift) * 1e6) / 1e6,
+    diameter: w.diameter,
+  };
+  validate(s);
+  const strict = gradeWindow(s),
+    air = gradeWindow(s, false);
+  const proof = exclude(s, true) ?? exclude(s, false);
+  if (proof && !verify(s, proof)) throw Error("Invalid grade certificate");
+  // The old four grades stay first. If they miss an entire allowed band,
+  // give that band an interior witness without a planted hint.
+  const values: number[] = [...grades];
+  for (const range of [strict, air]) {
+    if (range && !values.some((v) => v >= range.lo && v <= range.hi))
+      values.push((range.lo + range.hi) / 2);
+  }
+  return { values, proof };
+}
+export function margins(r: Assembly) {
+  const clearance = Math.min(
+    ...r.A.independent.reserve,
+    ...r.B.independent.reserve,
+  );
+  const body = Math.min(
+    r.A.hardware.gap,
+    r.B.hardware.gap,
+    r.A.model.profile.gap,
+    r.B.model.profile.gap,
+    r.cross?.profile ?? Infinity,
+  );
+  const gap = Math.min(...Object.values(r.cuts).map((p) => p.gap));
+  const branchFall = Math.min(
+    r.A.model.pipe.branch.fall,
+    r.B.model.pipe.branch.fall,
+  );
+  return { clearance, body, gap, branchFall };
+}
+export function suggestion(r: Assembly) {
+  const { clearance, body, gap, branchFall } = margins(r);
+  return {
+    A: r.A.placement,
+    B: r.B.placement,
+    cut: r.A.model.offset
+      ? Math.round(r.A.model.offset.middle.cut * 1e6) / 1e6
+      : 0,
+    clearance,
+    body,
+    gap,
+    branchFall,
+    linkGap: r.main.gap,
+    status: r.status,
+  };
+}
+type Suggestion = ReturnType<typeof suggestion>;
+function priority(a: Suggestion, b: Suggestion) {
+  // Compare the worst physical space to the 1/8-inch inspection flag.
+  // Within equivalent classes favor simpler assemblies and more leeway.
+  const tight = (q: Suggestion) => Number(Math.min(q.body, q.gap) < 0.125);
+  return (
+    tight(a) - tight(b) ||
+    Number(!!a.cut) - Number(!!b.cut) ||
+    b.clearance - a.clearance ||
+    Math.min(b.body, b.gap) - Math.min(a.body, a.gap) ||
+    b.branchFall - a.branchFall ||
+    b.linkGap - a.linkGap
+  );
+}
+
+export function findPair(site: PairSite, budget = 100, pins: Pin[] = []) {
+  if (!Number.isSafeInteger(budget) || budget < 0 || budget > 1000)
+    throw Error("Invalid pair budget");
+  const A = prepare(site.A, 0),
+    B = prepare(site.B, 6);
+  const directBound =
+    Number.isInteger(site.A.x) &&
+    Number.isInteger(site.B.x) &&
+    Math.max(site.A.diameter, site.B.diameter) <= 2.625
+      ? fixedBound(site.A.x, site.B.x)
+      : null;
+  const cache = new Map<string, Branch>();
+  const at = (side: "A" | "B", grade: number, cut: number) => {
+    const key = side + "/" + grade + "/" + cut;
+    let q = cache.get(key);
+    if (!q) {
+      const { x, diameter } = site[side];
+      q = branch(side, { x, grade }, diameter, false, cut);
+      cache.set(key, q);
+    }
+    return q;
+  };
+  const fit: Suggestion[] = [],
+    near: Suggestion[] = [];
+  const counts = patterns.map((cut) => ({
+    cut,
+    tried: 0,
+    pinnedOut: 0,
+    branch: 0,
+    overlap: 0,
+    unresolved: 0,
+    fit: 0,
+    reserve: 0,
+  }));
+  const total = A.values.length * B.values.length * patterns.length;
+  let tried = 0;
+  // Interleave fitting patterns to avoid exhausting a small budget on the
+  // simple one first. Check a menu, never assume it covers a whole site.
+  outer: for (const ga of A.values)
+    for (const gb of B.values)
+      for (const row of counts) {
+        if (tried >= budget) break outer;
+        tried++;
+        row.tried++;
+        const r = assemble(at("A", ga, row.cut), at("B", gb, 0));
+        if (!holds(r, pins)) {
+          row.pinnedOut++;
+          continue;
+        }
+        row[r.status]++;
+        if (r.status !== "fit" && r.status !== "reserve") continue;
+        const q = checkAssembly(r, pins);
+        if (
+          q.errors.some((e) => !["A allowance", "B allowance"].includes(e)) ||
+          q.ok !== (r.status === "fit")
+        )
+          throw Error("Disagreement in pair replay");
+        if (!row.cut && directBound?.excluded)
+          throw Error("Counterexample to spacing certificate");
+        if (
+          [A, B].some(
+            (w) =>
+              w.proof && (r.status === "fit" || w.proof.scope === "physical"),
+          )
+        )
+          throw Error("Counterexample to opening certificate");
+        (r.status === "fit" ? fit : near).push(suggestion(r));
+      }
+  const cutoff = tried < total;
+  const proofs = [A.proof, B.proof];
+  const answer = fit.length
+    ? "found"
+    : proofs.some((p) => p?.scope === "physical")
+      ? "openings-block-patterns"
+      : proofs.some((p) => p?.scope === "reserve")
+        ? "allowance-blocks-patterns"
+        : cutoff
+          ? "cutoff"
+          : "menu-miss";
+  fit.sort(priority);
+  near.sort((a, b) => b.clearance - a.clearance || priority(a, b));
+  return {
+    site,
+    answer,
+    counts,
+    tried,
+    total,
+    cutoff,
+    fit,
+    near,
+    directBound,
+    proofs,
+  };
+}
+export function reproduce(site: PairSite, q: Suggestion, pins: Pin[] = []) {
+  const r = assemble(
+    branch(
+      "A",
+      { x: site.A.x, grade: q.A.grade },
+      site.A.diameter,
+      false,
+      q.cut,
+    ),
+    branch("B", { x: site.B.x, grade: q.B.grade }, site.B.diameter),
+  );
+  const c = checkAssembly(r, pins);
+  if (
+    !holds(r, pins) ||
+    r.status !== q.status ||
+    (r.status !== "fit" && r.status !== "reserve") ||
+    c.errors.some((e) => !["A allowance", "B allowance"].includes(e))
+  )
+    throw Error("Cannot reproduce the reported pair");
+  return { r, c };
+}

@@ -1,0 +1,56 @@
+import { readFileSync } from "node:fs";
+import { findPair, original, reproduce } from "../src/paired/search";
+import { openPlan, pack, unpack } from "../src/paired/plan";
+
+const path = process.argv[2],
+  params = path ? JSON.parse(readFileSync(path, "utf8")) : { site: original };
+if (params.schema === "reach-pair-1") {
+  const p = unpack(params);
+  console.log(
+    JSON.stringify(
+      {
+        status: p.chosen.status,
+        remaining: p.verified.length,
+        pins: p.pins.length,
+        cut: p.cut,
+      },
+      null,
+      2,
+    ),
+  );
+} else {
+  const data = findPair(params.site, params.budget);
+  const choice = data.fit[0] ?? data.near[0];
+  const checked = choice ? reproduce(params.site, choice) : null;
+  const standard = (["A", "B"] as const).every(
+    (side) =>
+      params.site[side].x === original[side].x &&
+      params.site[side].diameter === original[side].diameter,
+  );
+  const saved =
+    standard && choice
+      ? pack(openPlan("fixed", [], choice, choice.cut))
+      : undefined;
+  console.log(
+    JSON.stringify(
+      {
+        ...data,
+        selected: choice,
+        ends: checked
+          ? Object.fromEntries(
+              Object.entries(checked.r.cuts).map(([id, p]) => [
+                id,
+                { a: p.a, z: p.z, size: p.size },
+              ]),
+            )
+          : null,
+        check: checked?.c ?? null,
+        viewerRecord: saved,
+        scope:
+          "Listed centered direct and paired-elbow routes. An empty menu cannot rule out other routes.",
+      },
+      null,
+      2,
+    ),
+  );
+}
