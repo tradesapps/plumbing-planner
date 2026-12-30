@@ -1,0 +1,20 @@
+{
+  "jobs": 24,
+  "partitions": 8946,
+  "found": 22,
+  "empty": 11,
+  "maxEndError": 7.17448075233818e-15,
+  "unknowns": 1,
+  "misses": [
+    {
+      "case": "straight-0.0577",
+      "missing": [
+        [
+          [],
+          []
+        ]
+      ],
+      "unknowns": 1
+    }
+  ]
+}

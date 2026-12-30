@@ -1,13 +1,26 @@
-// Batch adapter. Input is an array of {job,elbows,budget?}. The reference
+// Batch adapter. Input is an array of {job,elbows,budget?,lateral?}. The reference
 // program owns its expected answers separately.
 import fs from "node:fs";
 import { search, type Limit } from "../src/bay/search";
+import { slide } from "../src/bay/slide";
 import type { Job } from "../src/bay/model";
 
-const inputs: (Limit & { job: Job })[] = JSON.parse(
+const inputs: (Limit & { job: Job; lateral?: boolean })[] = JSON.parse(
   fs.readFileSync(process.argv[2], "utf8"),
 );
-const out = inputs.map(({ job, ...limit }) => {
+const out = inputs.map(({ job, lateral, ...limit }) => {
+  if (lateral) {
+    const { plans, ...counts } = slide(job, limit);
+    return {
+      ...counts,
+      paths: plans.map(({ groups, cuts, offsets, floor }) => ({
+        groups,
+        cuts,
+        offsets,
+        floor,
+      })),
+    };
+  }
   const { plans, ...counts } = search(job, limit);
   return {
     ...counts,
