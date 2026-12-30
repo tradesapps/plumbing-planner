@@ -1,3 +1,4 @@
+import { windowBound } from "./window-bound";
 import { reorient } from "./reorient";
 import { dropChoice } from "./drop-choice";
 import { dropPanel } from "./drop-panel";
@@ -39,7 +40,32 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+  const window = windowBound(q);
+  if (window) {
+    const { deck, profile, width } = window;
+    const lower = (x: number) => Math.floor(x * 1e6) / 1e6;
+    const decisive = deck.excluded ? deck : profile;
+    const subject = deck.excluded
+      ? "Even with only the deck limit"
+      : "With a 1½″ first corner radius";
+    el("windowTest").innerHTML =
+      "<p><b>Can any three elbows cover all readings?</b><br>The second bend center can move " +
+      width +
+      "″ sideways. This limits its position, not the pipe diameter.</p>" +
+      (decisive.excluded
+        ? "<p>" +
+          subject +
+          ", it needs at least " +
+          lower(decisive.needed) +
+          "″ of travel. No single drop length and set of three rolls covers the entire range. A single reading or a fourth elbow can still work.</p>"
+        : "<p>The width test leaves three elbows open. A search miss here says nothing conclusive about other angles.</p>") +
+      "<details><summary>Why does the width matter?</summary><p>Keep the drop and rolls fixed. Changing the outlet shifts the middle center. Compare two readings on opposite sides of the nominal position. Even the most favorable first center below the deck needs at least " +
+      lower(deck.needed) +
+      "″ of freedom. Including the trial corner radius raises that lower bound to " +
+      lower(profile.needed) +
+      "″.</p></details>";
+  }
   const source = el("reference") as HTMLSelectElement;
   const sliders = [0, 1, 2].map((i) => el("offset" + i) as HTMLInputElement);
   const set = (d: Delta) =>

@@ -504,3 +504,53 @@ outlet before cutting the other pipes. It does not test one precut kit.
 node_modules/.bin/vite-node scripts/drop-choice.ts > /tmp/drop-baseline.ndjson
 node_modules/.bin/vite-node scripts/outlet-box.ts --reorient | python3 -B scripts/outlet_box_check.py /tmp/drop-baseline.ndjson
 ```
+
+### When no three fixed rolls can cover the readings
+
+The window constrains the **center** of the second elbow. It is a
+synthetic placement limit. It says nothing about the diameter of a hole.
+
+Open A14 and test all three axes. The 1/32″ interval is too narrow even
+if the first center can be anywhere below the deck. It would need at
+least 0.039173″ total travel, or 0.052780″ under the trial 1½″ first
+corner radius. These are necessary widths. A wider interval alone
+does not demonstrate a solution.
+
+For any fixed plumb drop and three fixed turns let the first center be
+at height F. Project away the final straight of grade g inches per inch.
+Use X for the receiver offset in X and Y,Z for its height and forward
+position. The two middle runs d and e with unit axes u and v must solve
+
+    X           = u.x d + v.x e
+    H=F−Y−g Z   = (−u.y−g u.z)d + (−v.y−g v.z)e
+
+A singular system cannot cover independent X and Y variations. Otherwise
+the second-center offset m = u.x d is a linear function of (X,H).
+The readings cover X ± r and H ± (1+g)r independently for r = 1/16″.
+Gravity and the first corner put F between Y and −0.75−R at nominal,
+using R=0 for the deck alone and R=1.5 for the trial corner.
+
+Take M to be the maximum of |X| and |H|/(1+g) at those two limits.
+For the synthetic trials M > r. Points (1 ± r/M)(X,H) are both allowed
+readings for any chosen F. Their middle offsets are (1 ± r/M)m.
+To stay in a window of full width W centered C inches from the plumb
+line requires W/2 ≥ |m−C| + |m| r/M ≥ |C| r/M. This uses no angle
+grid, elbow catalog or assumptions about which cuts to adjust.
+
+Across the 48 constrained cases the deck alone rules out 21 shared
+three-elbow recipes. The corner radius rules out five more. Of these
+five, A35 and B26 already have a verified fourth-elbow solution. That
+extra link makes the two equations underdetermined. Of the 31 cases
+left open by the alternative-order search, 21 fail the deck test, three
+more fail the trial radius test, and seven remain undecided here.
+This is a limit on reusing **one setup for every reading**. A particular
+reading, re-rolling after survey, or using more elbows is a separate test.
+
+```sh
+node_modules/.bin/vite-node scripts/outlet-box.ts --reorient > /tmp/alternatives.ndjson
+node_modules/.bin/vite-node scripts/window-bound.ts | python3 -B scripts/window_bound_check.py /tmp/alternatives.ndjson
+```
+
+The independent rational test bounds the possible coefficients of the
+linear function using the opposite extremes of the measurement box.
+It checks consistency with each successful three-elbow replay.
