@@ -1,3 +1,6 @@
+import { throughThree } from "./three-bound";
+import { overshootPlot } from "./overshoot-plot";
+import { throughFour } from "./four-bound";
 import { dropB, wallPacket } from "./drop-b";
 import { barrierPanel } from "./barrier-panel";
 import { combine, combinedPacket, type Combined } from "./combine";
@@ -42,8 +45,18 @@ function focus(v: Camera) {
 const dropSettings = () =>
   [
     e("keep").checked,
-    e("drop").value === "print" ? "print" : "table",
-    e("drop").value === "street" ? +e("rollB").value : undefined,
+    ["near", "print", "left", "right"].includes(e("drop").value)
+      ? "print"
+      : "table",
+    e("drop").value === "near"
+      ? "near"
+      : e("drop").value === "street"
+        ? +e("rollB").value
+        : e("drop").value === "left"
+          ? "left"
+          : ["four", "right"].includes(e("drop").value)
+            ? "right"
+            : undefined,
   ] as const;
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
@@ -160,8 +173,29 @@ function paint(move = false) {
     e("fitB").innerHTML = `<strong>${title}</strong>
     <p>${fmt(Math.abs(check.deckGap))} ${check.deckGap < 0 ? "overlap" : "under deck"} · ${fmt(check.pairs.margin)} between trial shells.</p>
     <p>${end}. ${!d.pass ? "Compare the other arrangements." : check.deckGap < 1 / 64 ? "Too close to rely on in the field." : "Check actual fittings."}</p>`;
+    const bound = throughFour(0.75 - q.B.inlet.y, 0.375);
+    e("boundB").textContent = bound?.excluded
+      ? `Use only 319, 320, 321, 323, 324 and 326, in either compatible orientation, at ¼″/ft or steeper. With Revit takeoffs, only one prefix has enough depth. Even with continuous rolls its sideways travel is at least ${Math.floor(bound.three * 1000) / 1000}″ for three bends or ${Math.floor(bound.four * 1000) / 1000}″ for four. We need ⅜″. Five remains open.`
+      : "No short-chain conclusion.";
+    if (
+      d.source === "print" &&
+      d.parts.length <= 4 &&
+      throughThree(0.75 - q.B.inlet.y, 0.375).excluded
+    ) {
+      e("fitB").innerHTML +=
+        d.parts.length === 3
+          ? "<p>319 → 320 → 324. All 246 catalog orders through three bends are excluded here. Compare four bends.</p>"
+          : "<p>Four is the catalog minimum for this wall and the six listed elbows.</p>";
+    }
+    if (d.parts.length === 4) {
+      e("fitB").innerHTML += overshootPlot(d);
+      e("fitB").innerHTML +=
+        d.source === "print"
+          ? "<p>319 → 323 → 324 → 324. Overshoot returns to the original line.</p>"
+          : "<p>Revit takeoffs rule out up to four of the six listed bends. Try six with the last street elbow.</p>";
+    }
     e("singleB").textContent =
-      `A square bend misses grade by ${d.squareMiss.toFixed(5)}°. Even a matching molded angle leaves a ${fmt(d.sideMiss)} sideways deficit after pipe clearance. The listed hub-only bends need at least ${fmt(limits.hubs.minimum)} depth from the deck top. We have ${fmt(0.75 - q.B.inlet.y)}. Testing six bends does not establish the minimum.`;
+      `A square bend misses grade by ${d.squareMiss.toFixed(5)}°. Even a matching molded angle leaves a ${fmt(d.sideMiss)} sideways deficit after pipe clearance. The listed hub-only bends need at least ${fmt(limits.hubs.minimum)} depth from the deck top. We have ${fmt(0.75 - q.B.inlet.y)}. The two sources give different results.`;
     if (camera === "drop" || camera === "b")
       e("readout").textContent =
         camera === "drop" ? `${fmt(check.deckGap)} deck gap · cutaway` : end;
@@ -178,7 +212,7 @@ function paint(move = false) {
     if (tie) data.splice(1, 1);
     data.unshift(
       ...d.plan.cuts
-        .slice(0, 6)
+        .slice(0, -1)
         .flatMap((x, i) =>
           x === null
             ? []
@@ -321,7 +355,10 @@ if (params.get("join") === "600" && other.proposal) {
 }
 
 const mode = params.get("drop");
-if (mode && ["print", "table", "street"].includes(mode)) {
+if (
+  mode &&
+  ["near", "left", "right", "four", "print", "table", "street"].includes(mode)
+) {
   e("drop").value = mode;
   focus("drop");
 }

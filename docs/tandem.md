@@ -106,3 +106,42 @@ python3 -B scripts/drop_b_viewer_check.py http://localhost:3000/tandem.html
 ```
 
 Python reconstructs the six bends by transporting a frame from the wall. It checks seating, grade, face and center envelopes, the datum, the coupling if present and the full feed. For the downstream checks it measures a temporary subsegment from the datum. The saved geometry contains no splice there unless the coupling is present. All 162 generated packets replayed, 54 each for an unbroken longer feed, a held feed and a 600 tie. These are variations on one synthetic section.
+
+## Does B need all six bends?
+
+Try `/tandem.html?case=clean&pin=b&feed=held&drop=near`. Keep the same wall, feed and opening. Switch to either **4 bends · catalog** option, then compare **4 bends · Revit**. The plan inset shows the two horizontal coordinates on the same scale. The gold dots are the intersections of the extended pipe axes.
+
+| Dimensions for the bends in B | Up to 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- |
+| Printed 2″ ABS | Excluded | Two witnesses | Unexamined | Witness |
+| Revit substitutions | Excluded | Excluded | Open | Witness |
+
+Count only elbows from the wall stop to the graded line. The 100 coupling on a held feed and downstream fittings are common to the alternatives. Use 319, 320, 321, 323, 324 and 326, the [specified stops, tips and angles](street.md), simple unbent pipe, full insertion, plain pipe at both ends, no two facing spigots, and no intervening adapter. Require the first hub entirely below the deck and fall of at least ¼″/ft for every segment. Permit every rigid roll and length. These conclusions do not apply to other fittings, different axes, use of the hole by the first hub, socket play, or unmeasured parts.
+
+**Four is the minimum for the printed control.** The near miss uses 319 → 320 reversed → 324. Its first lip overlaps the underside by 0.009442655″. The same terminal is reached with 319 → 323 reversed → 324 → 324. The intermediate 4″ center spacing runs parallel to the feed. In plan the first turn sends the route beyond one of the terminal lines. Returning to the original axis gives a lip gap of 0.021473″ or 0.018364″ according to which side we used. The two cuts joining the last three fittings and the other straight cuts include their sockets. The first joint has direct spigot engagement.
+
+### Exhausting the shorter printed chains
+
+There are 3, 27 and 216 compatible oriented orders at lengths one through three. Let (x,y,z) denote lateral, **down** and forward direction cosines and g = 1/48. Every inch of developed length consumes y − gz of extra depth above straight grade. This is nonnegative even for backwards travel. Start with 5.379156996358521″ and deduct 46.25g, the ¾″ deck, the ¾″ first socket and the first setback. Ignore downstream length limits, wood and bodies for the negative test. This only enlarges the set being excluded.
+
+One bend has insufficient turn. For the others the first down component is fixed. For three bends, split the second down component over its allowed interval. The dot product with the outlet determines the second forward component and its lateral magnitude follows from unit length. Reflect the two intermediate axes together to cover both signs of the wall offset. In the horizontal plane the first axis has a known magnitude and a known dot product with the second, giving at most two roots. For two bends use the outlet directly as the second direction.
+
+Charge each required straight spacing before distributing spare depth. A direct mating has fixed length. Otherwise allow all the spare depth independently on each variable leg. Reject an interval only if it misses the angle, depth or lateral target even with this relaxation. [The TypeScript calculation](../src/pass/three-bound.ts) uses outward-rounded integer intervals and returns any unfinished orders explicitly. [Independent Python](../scripts/three_bound_check.py) uses intervals of pitch and relative heading, then projects the remaining depth to both lateral extremes.
+
+Both methods still exclude all 246 at an extra 0.00944″ depth. At 0.00945″ both leave exactly the near-miss order open, and its replay clears the trial screen. This is a sensitivity check on a separate wall landing. No change to the held assembly is implied.
+
+### Excluding four under the Revit substitutions
+
+[The prefix calculation](../src/triple/headroom.ts) leaves only 319 → 326 reversed → 326 reversed. The two direct spacings are 2.81″ and 2.19″. At most 0.010697″ excess depth remains. The second intermediate down component is at least sin(7½°) and at most that value plus the remaining depth divided by 2.19. A fourth elbow would be at least 2.19″ farther, so the third down component is at most g plus the same increment.
+
+The last intermediate axis must turn at least 22½° to the outlet. Its forward component is positive and at most cos(22½°) × √(1+g²). This forces sideways travel. For four bends, the dot product of intermediate axes two and three requires x₂x₃ > 0.00422, so those two legs cannot cancel each other. If the first leg opposes the second, their forward components must supply their horizontal dot product by themselves or better. Hence |x₁| ≤ 0.06528 in opposition. The resulting lower bounds on absolute lateral displacement exceed 0.599″ at three and 0.651″ at four. Only 0.375″ is required. The contradiction persists even allowing the entire ⅛″ radial hole space for shifting the inlet axis horizontally at the same Z.
+
+[The independent rational check](../scripts/four_bound_check.py) enumerates all 1,947 compatible orders through four and establishes the weaker sufficient bound of more than ½″. The example four-bend assembly overlaps the deck by 0.19213″ using table substitutions. That one overlap alone would not establish the exclusion.
+
+```sh
+python3 -B scripts/three_bound_check.py  # mpmath 1.3
+python3 -B scripts/four_bound_check.py
+node_modules/.bin/vite-node scripts/drop-b.ts | python3 -B scripts/drop_b_check.py
+```
+
+The expanded replay includes 54 four-bend packets in addition to the original 162. It checks both handed layouts through the same downstream alternatives. All lengths are nominal. A claimed minimum in this experiment is conditional on the selected dimensions and part list.

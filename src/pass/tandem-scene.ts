@@ -72,12 +72,12 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
         coupling,
         feedCut,
       } = drop;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < drop.parts.length; i++) {
         const u = axes[i],
           v = axes[i + 1],
           a = ends[i],
           b = starts[i + 1];
-        if (drop.parts[i] === 326) {
+        if (drop.plan.cuts[i] === null) {
           // The upstream spigot seats in the previous hub. Match its
           // tangent by continuing straight to the shorter arc setback.
           const tangent = centers[i]
@@ -98,7 +98,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
         }
       }
       if (coupling) {
-        tube(starts[6], coupling.before, 1.1875, gold, "drop");
+        tube(starts[drop.parts.length], coupling.before, 1.1875, gold, "drop");
         tube(
           coupling.start.clone().addScaledVector(B.v, 0.05),
           coupling.end.clone().addScaledVector(B.v, -0.05),
@@ -160,7 +160,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           drop.check.deckGap < 0 ? "warn" : "",
         );
         stage.add(
-          drop.centers[5],
+          drop.centers[drop.parts.length - 1],
           drop.compact ? "326 · direct" : "324 · hub",
           25,
           52,

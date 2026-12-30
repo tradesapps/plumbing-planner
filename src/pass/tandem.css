@@ -148,3 +148,23 @@ output {
   background: #20434c;
   color: white;
 }
+.pathPlan {
+  margin: 10px 0 0;
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px;
+}
+.pathPlan figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 5px;
+}
+.pathPlan b {
+  color: #934715;
+}
+.pathPlan svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
