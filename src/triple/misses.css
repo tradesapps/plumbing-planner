@@ -176,3 +176,31 @@
 #save[hidden] {
   display: none;
 }
+
+#heightStudy {
+  padding-top: 10px;
+  border-top: 1px solid #c7d6d9;
+  margin-top: 12px;
+}
+#heightStudy button,
+#heightStudy select {
+  width: 100%;
+}
+#heightStudy button {
+  border: 1px solid #79a99b;
+  background: #fff;
+  color: #165445;
+}
+#heightStudy #saveRise {
+  background: #006753;
+  color: white;
+}
+#heightStudy .row {
+  font-variant-numeric: tabular-nums;
+}
+#cuts[hidden],
+#heightStudy[hidden],
+#fourth[hidden],
+#gapLimit[hidden] {
+  display: none;
+}

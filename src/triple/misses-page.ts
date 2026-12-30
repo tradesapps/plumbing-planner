@@ -1,3 +1,4 @@
+import { heightPanel } from "./height-panel";
 import { fourthPanel } from "./four-panel";
 import type { PlacedElbows } from "../landing/view";
 import { gapPanel } from "./gap-panel";
@@ -69,6 +70,8 @@ function show(id: string, requested = 0) {
     lower: string = "",
     study?: ReturnType<typeof room> | ReturnType<typeof referenceFit>,
   ) {
+    reference.onchange = () => compare(Number(gap.value));
+    for (const key of ["transfer", "pipeFaces", "cuts"]) e(key).hidden = false;
     gap.value = String(study ? requested : 0);
     const alt = study && "held" in study ? study : null;
     reference.value = alt ? "family" : "print";
@@ -309,6 +312,27 @@ function show(id: string, requested = 0) {
       draw();
     });
     e("save").hidden = false;
+    heightPanel(
+      q,
+      !!study && requested === 0.25,
+      (site, frame, option) => {
+        draw = () =>
+          stage.draw(
+            site,
+            frame,
+            view,
+            wood,
+            tags,
+            "outlet",
+            option ?? undefined,
+            undefined,
+            undefined,
+            option ? undefined : "Range unavailable",
+          );
+        draw();
+      },
+      () => compare(0.25),
+    );
     draw = () =>
       stage.draw(
         job,

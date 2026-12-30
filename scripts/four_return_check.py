@@ -10,13 +10,17 @@ cases={q["id"]:q for q in json.load(open("tests/triple/returns/B-inputs.json"))}
 
 def check(row):
     q=cases[row["id"]]
+    assert len(row["s"]["turns"])==4
+    return replay_chain(row,q,"family",A)
+
+def replay_chain(row,q,source,stops):
     s=row["s"]
     turns=s["turns"]
-    assert s==q["s"]|{"turns":turns,"source":"family"}
+    assert s==q["s"]|{"turns":turns,"source":source}
     assert all(x in A for x in turns)
     if "gate" in row:assert q["gate"]==row["gate"]
     cuts,rolls=row["build"]["cuts"],row["build"]["rolls"]
-    assert len(turns)==len(rolls)==4 and len(cuts)==5
+    assert len(turns)==len(rolls)==len(cuts)-1 and len(turns) in (3,4)
     assert min(cuts[1:-1])>=1.5+row.get("minimumExposed",.25) and cuts[0]>=1.5 and cuts[-1]>=.75
     p,f,r,n=P,D,(0,0,1),(-1,0,0)
     centers=[]
@@ -28,21 +32,21 @@ def check(row):
         a,b=(radius*sqrt(max(0,1-t*t)) for t in u[:2])
         frame.extend([point[0]-28.75-a,43.25-point[0]-a,-.75-point[1]-b,point[1]+12-b])
         return point,u,radius
-    for i in range(5):
+    for i in range(len(cuts)):
         end=add(p,f,cuts[i])
         bodies.append([(p,f,1.1875),(end,f,1.1875)])
         if i:
             hull(p,f,1.1875)
             hull(end,f,1.1875)
-        if i==4:break
-        c=add(end,f,A[turns[i]])
+        if i==len(turns):break
+        c=add(end,f,stops[turns[i]])
         centers.append(c)
         h=hull(add(end,f,-.75),f,1.5)
         roll,bend=map(radians,(rolls[i],turns[i]))
         r,n=angle(r,n,roll),angle(n,r,-roll)
         f,r=angle(f,r,bend),angle(r,f,-bend)
         axes.append(f)
-        p=add(c,f,A[turns[i]])
+        p=add(c,f,stops[turns[i]])
         bodies.append([h,hull(c,(0,0,0),1.5),hull(add(p,f,.75),f,1.5)])
     T=s["end"]
     assert dist(end,tuple(T[k] for k in "xyz"))<1e-8

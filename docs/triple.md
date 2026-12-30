@@ -322,3 +322,42 @@ to the synthetic case and the stated menu and seating assumptions.
 ```sh
 node_modules/.bin/vite-node scripts/eighth-return.ts | python3 -B scripts/eighth_return_check.py
 ```
+
+## What if the reported outlet height is off?
+
+Choose A35 and **At least ¼″**, then **Test ±1/16″ outlet height**.
+One nominal three-bend answer loses clearance at the high reading.
+The new four-elbow layout spans both extremes. Compare outlet heights.
+Cut 1 changes by ⅛″ between extremes. The other cuts and all rolls stay
+fixed at a given reference. Switch between the catalog and Revit tables
+and the cuts are recalculated at the corresponding stops. The original
+hole and any specified second-center X window stay fixed. Download a
+plan for one reading only.
+
+For each trial use the original X, Z, outlet bearing and grade. Start
+with the nominal table placement including the fourth elbow when needed.
+Convert each of its four or five cuts to the other reference by changing
+the adjacent takeoffs. Adjust the top length for height. If either
+extreme fails, solve first at the high reading and test the whole range
+again. No drop is assumed glued. The end frames are fixed separately
+for each reading.
+
+This covers a continuous height interval at each of the two references.
+The lower assembly translates vertically. The framing planes are linear
+in that translation. Relative clearances below the first center do not
+change. In the frame of the assembly the inlet pipe at any reading is a
+subset of the longest tested one. The drop remains centered through the
+plate. These checks do not certify arbitrary combinations of table rows
+or errors in X, Z, direction, the cut itself or the actual fittings.
+
+Across 72 synthetic positives, 59 keep their nominal table poses, ten
+move bends in the same order, B25 changes order and A35 uses four.
+B05 fails the table depth requirement at the high end. A successful
+height range requires measuring and recutting before assembly.
+Independent reconstruction at five heights under each reference checks
+710 examples. The smallest observed framing or part clearance is just
+.000154″. No installation allowance is inferred.
+
+```sh
+node_modules/.bin/vite-node scripts/height-range.ts | python3 -B scripts/height_range_check.py
+```
