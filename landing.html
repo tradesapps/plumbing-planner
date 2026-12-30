@@ -123,14 +123,19 @@
           ><button id="return">Back to pair</button>
         </div>
         <h1>Keep the hole</h1>
-        <p>
+        <p id="lead">
           Same stack, opening and graded pipe end. Change only the fittings and
           cuts below the wall.
         </p>
+        <p id="duoLead" hidden>
+          Spin and trim both pipes. Try one change to the floor pipe and keep
+          the drop still.
+        </p>
         <div id="sets" class="mode">
+          <button data-set="duo">2 rolls</button>
           <button data-set="two">Two 45s</button
           ><button data-set="three">Three 45s</button
-          ><button data-set="mix">More bends</button
+          ><button data-set="mix">Mixed</button
           ><button data-set="street">Street</button>
         </div>
         <div class="fields">
@@ -146,6 +151,10 @@
               <option value="4.99">4.99″</option>
               <option value="4.9375">4 15/16″</option>
             </select>
+          </div>
+          <div id="duoSource" hidden>
+            <label for="duoList">Elbows · top down</label
+            ><select id="duoList"></select>
           </div>
           <div id="streetSource" hidden>
             <label for="dimensionSet">Part dimensions</label>
@@ -174,7 +183,37 @@
           <p id="scopeNote"></p>
           <p id="longer"></p>
         </details>
+        <section id="duoModes" hidden>
+          <div id="lineMoves" class="mode">
+            <button data-move="locked">Fixed axes</button
+            ><button data-move="swing">Swing</button
+            ><button data-move="slide">Shift</button>
+          </div>
+          <p id="duoSummary"></p>
+        </section>
         <section id="proof" aria-live="polite"></section>
+        <section id="duoControls" hidden>
+          <div class="row">
+            <button id="flipPair">Try left roll</button
+            ><button id="lowPair">Shallow pair</button>
+          </div>
+          <div id="expose" hidden>
+            <div class="row">
+              <label for="exposure">Visible pipe</label><b id="extraIn"></b>
+            </div>
+            <input
+              type="range"
+              id="exposure"
+              min="0"
+              max="3"
+              step="0.125"
+              value="0.25"
+            />
+          </div>
+          <div id="duoInfo" class="ledger"></div>
+          <p id="duoCuts"></p>
+          <button id="saveDuo">Save two-elbow replay</button>
+        </section>
         <section id="streetControls" hidden>
           <div id="compareParts" aria-label="Deck clearance by source"></div>
           <div class="mode" id="hand">

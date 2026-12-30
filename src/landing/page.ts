@@ -49,13 +49,13 @@ const mixed = panel(draw, () => {
   show();
   camera("room");
 });
-function expand(streetMode = false) {
+function expand(streetMode = false, duoMode = false) {
   if (job.pin) return;
   expanded = true;
   el("pairPanel").hidden = true;
   el("multi").hidden = false;
   el("multi").scrollTop = 0;
-  mixed.open(streetMode);
+  mixed.open(streetMode, duoMode);
   camera("bay");
   window.scrollTo(0, 0);
 }
@@ -71,6 +71,7 @@ function draw() {
       "outlet",
       mixed.option(),
       mixed.direct(),
+      mixed.pair(),
     );
     return;
   }
@@ -298,3 +299,6 @@ init(new URLSearchParams(location.search).get("case") === "grid");
 if (new URLSearchParams(location.search).get("case") === "fixed") expand();
 
 if (new URLSearchParams(location.search).get("case") === "street") expand(true);
+
+if (new URLSearchParams(location.search).get("case") === "two")
+  expand(false, true);

@@ -43,3 +43,27 @@ Use bearings α, 0, −α, 0 or their reflection. Match the first of these to th
 ¹ Positive first bearing, sufficient depth rounded upward. There is an unresolved band narrower than 0.012″ between the lower bound and this nominal construction for each set. No such bracket has been established for a real job. Passing the calculation does not make a 0.006″ margin a practical allowance.
 
 Run `node_modules/.bin/vite-node scripts/street.ts | python3 scripts/street_replay.py`. Python uses the five full pipe cuts and six relative rolls to rebuild all axes with a local moving frame, checks the two direct insertions, endpoint, orientation, minimum fall and first-hub height. All 1,024 examples close mathematically. 608 clear the inlet. These are deliberate variations of two constructions. They are not a field success rate. The TypeScript screen separately checks the bay, 1½″ spherical corners and sleeve radii, 2⅜″ OD pipe and non-neighbor pairs. Mating neighbors intentionally overlap. Actual spigot shoulder clearance, sweep profiles, exact fitting angles, access, joint assembly order, venting and allowed changes of direction still require confirmation. No joist or deck alteration is proposed.
+
+## Start with two elbows
+
+Open `/landing.html?case=two`. Use **Fixed axes** to keep both pipe lines through the same locations and allow both pipes to spin and be trimmed. Use **Swing** to keep the endpoint but change the floor pipe bearing, or **Shift** to keep its bearing and move the entire floor run sideways. The vertical pipe keeps the same hole. Every trial keeps ¼″/ft floor fall and exact fitting angles. The receiver is a free trial endpoint in Swing mode. It cannot represent the tangent of an already glued pipe.
+
+![Two bends with a slight change of floor bearing](duo.jpg)
+
+At 8¾″, one 321 with a 323 spigot seated straight into it connects by changing the bearing −0.255694° around the far end. An alternative is to move the line right by 0.142802″. Required full cuts for the swing are 8.0099″ vertical and 28.0252″ floor, with no connector between the fittings. The two free spin angles are −11.3988° and −11.6545°. Measure each looking from the corresponding free pipe into its elbow, positive by the right-hand rule about that axis. Zero vertical spin points forward along the bay and zero floor spin aims toward the projection of up. The solver reconstructs each half independently from the requested cuts and spins and compares both the intermediate axes and mating points.
+
+At 5″ choose **Shallow pair**. The 319 and 323 with the second spigot seated into the first allow a minimum depth of about 5.054235″ when the bearing can swing. Try 5 1/16″. A nominal fit leaves just 0.00827″ below the deck. This is a separate hypothesis about the terminal. Requiring the original pipe lines makes both examples miss. There has been no change to the holes, angle tolerances or fitting setbacks.
+
+### Why the two spins do not cover all offsets
+
+Take the six printed elbows with hubs facing both outer pipe ends, no couplings, either direct insertion or an intermediate pipe. Of 36 ordered pairs, nine would meet spigot to spigot. Of 27 compatible pairs, 15 lack enough total turn. The other 12 each admit two intermediate directions. With plumb down and a fixed outlet axis (0, −sin g, cos g), g = atan(1/48), solve both dot products for the intermediate unit tangent u.
+
+    −uᵧ = cos A
+    u𝓏 = (cos B − sin g cos A) / cos g
+    uₓ = ±√(1 − uᵧ² − u𝓏²)
+
+Changing the drop cut moves a corner up or down. Changing the floor cut moves the other corner along the floor pipe. Neither changes the transverse spacing between the two lines. The available distance between virtual corners is therefore ⅜ / |uₓ|. For two 45s it is 2.62528″. A hub pair consumes 4½″ even if the hub lips touch. One street fitting brings that to 3⅝″. Its required offset of 0.517802″ is the smallest of all 12 pairs. Even letting the vertical pipe slide the entire ⅛″ radial slack in the opening leaves a shortfall.
+
+To vary bearing while keeping the endpoint, take a proposed center spacing D. Rotate the floor direction by atan2(⅜,32) − asin(D uₓ / hypot(⅜,32)). For these forward runs the other trigonometric branch would put the end behind the second bend. Compute the remaining floor length along the swung axis and solve the vertical cut. For a fixed bearing with a movable end, the lateral change is D uₓ − ⅜. Drawings show the closest direct pair or a selected exposed length for two hub elbows. Surface screens are the same provisional envelopes as above.
+
+Run `python3 scripts/duo_reference.py` to compare an independent construction that fixes the first bend in a plane, rolls the second and rotates the whole assembly to match the endpoint. The minimum spacings it prints for hub pairs are geometric bounds. The viewer starts with ¼″ of exposed intermediate pipe for those pairs and separates unresolved body clearance from a positive result. No statement about the frequency of two-bend solutions in real bathrooms follows from a single designed control.

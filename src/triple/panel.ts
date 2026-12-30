@@ -1,3 +1,5 @@
+import { duoPanel } from "./duo-panel";
+import type { Duo } from "./duo";
 import { streetPanel } from "./street-panel";
 import type { Street } from "./street";
 import { orders } from "./orders";
@@ -33,15 +35,24 @@ export function panel(draw: () => void, back: () => void) {
   let mode = "mix";
   let direct: Street | undefined;
   const street = streetPanel(render);
+  const duo = duoPanel(render);
+  let pair: Duo | undefined;
   let option: Option3 | undefined;
   function render() {
     const useStreet = mode === "street";
+    const useDuo = mode === "duo";
+    pair = undefined;
+    el("duoModes").hidden = !useDuo;
+    el("duoControls").hidden = !useDuo;
+    el("duoSource").hidden = !useDuo;
+    el("duoLead").hidden = !useDuo;
+    el("lead").hidden = useDuo;
     direct = undefined;
-    el("orders").hidden = useStreet;
-    el("budgetBox").hidden = useStreet;
+    el("orders").hidden = useStreet || useDuo;
+    el("budgetBox").hidden = useStreet || useDuo;
     el("streetSource").hidden = !useStreet;
     el("streetControls").hidden = !useStreet;
-    if (!useStreet) updateCoverage();
+    if (!useStreet && !useDuo) updateCoverage();
     option = undefined;
     const isMix = mode === "mix";
     el("mixControls").hidden = !isMix;
@@ -50,6 +61,11 @@ export function panel(draw: () => void, back: () => void) {
       .forEach((b) =>
         b.setAttribute("aria-pressed", String(mode === b.dataset.set)),
       );
+    if (useDuo) {
+      pair = duo(-job.end.y);
+      draw();
+      return;
+    }
     if (useStreet) {
       direct = street(-job.end.y, wall.t.c.cuts.link);
       draw();
@@ -257,9 +273,10 @@ export function panel(draw: () => void, back: () => void) {
     },
     option: () => option,
     direct: () => direct,
-    open(streetMode = false) {
+    pair: () => pair,
+    open(streetMode = false, duoMode = false) {
       field("precut").checked = false;
-      mode = streetMode ? "street" : "mix";
+      mode = duoMode ? "duo" : streetMode ? "street" : "mix";
       job.end = streetMode ? { ...fixed, y: -5 } : fixed;
       wall = trial(job, 36);
       field("depth").value = String(-job.end.y);

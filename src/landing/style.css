@@ -84,7 +84,7 @@
   }
 }
 #sets {
-  grid-template-columns: 1fr 1.1fr 1.25fr 0.8fr;
+  grid-template-columns: 1fr 1fr 1.16fr 0.9fr 0.85fr;
 }
 #proof {
   padding: 13px 15px;
@@ -104,6 +104,7 @@
   font-size: 13px;
 }
 #try3,
+#saveDuo,
 #streetDownload,
 #download {
   width: 100%;
@@ -256,4 +257,47 @@
 }
 #compareParts .clear {
   color: var(--teal);
+}
+
+#lineMoves {
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+#duoSummary,
+#duoControls {
+  font-size: 13px;
+}
+#duoControls .row {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 12px;
+}
+#duoControls .row button {
+  border: 1px solid var(--line);
+  padding: 9px;
+  color: var(--teal);
+  flex: 1;
+}
+#duoInfo {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+#exposure {
+  width: 100%;
+  accent-color: var(--teal);
+}
+#duoList {
+  font-size: 13px;
+}
+#duoCuts {
+  font-size: 13px;
+}
+@media (max-width: 440px) {
+  #sets {
+    font-size: 12px;
+  }
+  #duoList {
+    font-size: 11px;
+    padding-left: 5px;
+  }
 }

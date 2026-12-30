@@ -1,3 +1,4 @@
+import type { Duo } from "../triple/duo";
 import type { Street } from "../triple/street";
 import * as T from "three";
 import { Vector3 as V } from "three";
@@ -43,11 +44,16 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
     chosen: Hold["id"],
     option?: Option3,
     direct?: Street,
+    pair?: Duo,
   ) {
-    const f = k.f;
+    const f =
+      pair && !pair.locked
+        ? { ...k.f, axis: pair.axes[2], target: pair.end }
+        : k.f;
     const pin = job.pin;
-    const valid =
-      !!direct || !!option || k.status === "fits" || k.status === "allowance";
+    const valid = pair
+      ? !pair.locked
+      : !!direct || !!option || k.status === "fits" || k.status === "allowance";
     const wall = { ...k.t, matches: k.fixed };
     stage.draw(
       wall,
@@ -135,13 +141,14 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
           to: V,
           spigot = false,
           blocked = false,
+          outTip = false,
         ) {
           add(
             new T.TubeGeometry(
               new T.QuadraticBezierCurve3(
                 spigot ? point(start, from, 0.75) : start,
                 center,
-                end,
+                outTip ? point(end, to, -0.75) : end,
               ),
               36,
               1.24,
@@ -152,11 +159,28 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
           if (spigot)
             cylinder(start, point(start, from, 0.76), radius, 0x138a7c);
           else socket(start, from.clone().negate(), blocked ? 0xe94c2f : hub);
-          socket(end, to, blocked ? 0xe94c2f : hub);
+          if (outTip) cylinder(point(end, to, -0.76), end, radius, 0x138a7c);
+          else socket(end, to, blocked ? 0xe94c2f : hub);
         }
         const paint = (id: Hold["id"]) =>
           pin?.id === id ? gold : id === chosen ? working : pipe;
-        if (direct) {
+        if (pair && !pair.locked) {
+          const { starts, ends, centers, axes, r } = pair;
+          cylinder(starts[0], ends[0], radius, pipe);
+          elbow(
+            centers[0],
+            ends[0],
+            starts[1],
+            axes[0],
+            axes[1],
+            false,
+            pair.deckGap < 0,
+            !!r.a.tip,
+          );
+          if (!r.direct) cylinder(starts[1], ends[1], radius, working, true);
+          elbow(centers[1], ends[1], starts[2], axes[1], axes[2], !!r.b.tip);
+          cylinder(starts[2], ends[2], radius, pipe, true);
+        } else if (direct) {
           const { starts, ends, axes, centers, screened } = direct.check;
           for (let i = 0; i <= 6; i++) {
             if (direct.plan.cuts[i] !== null)
@@ -239,13 +263,34 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
       if (v === "room" || v === "plan")
         stage.add(
           f.target,
-          pin?.id === "outlet" ? "Held outlet" : "Fixed end",
+          pair?.shift
+            ? "Shifted end"
+            : pin?.id === "outlet"
+              ? "Held outlet"
+              : "Fixed end",
           40,
           -30,
           () => focus("bay"),
           pin?.id === "outlet" ? "warn" : "pass",
         );
-      if (direct) {
+      if (pair && !pair.locked) {
+        stage.add(
+          pair.centers[0],
+          pair.deckGap < 0 ? "Deck conflict" : "Drop · " + pair.r.a.n,
+          55,
+          -54,
+          () => focus("axis"),
+          pair.deckGap < 0 ? "warn" : "pass",
+        );
+        stage.add(
+          pair.centers[1],
+          "Floor · " + pair.r.b.n,
+          -52,
+          48,
+          () => focus("bay"),
+          "pass",
+        );
+      } else if (direct) {
         const { centers, screened } = direct.check;
         stage.add(
           centers[1],
