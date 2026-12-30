@@ -1,0 +1,82 @@
+{
+  "0": {
+    "wood": {
+      "overlap": 1152,
+      "uncertain": 0,
+      "clear": 0,
+      "full": 0
+    },
+    "reserve": {
+      "overlap": 0,
+      "uncertain": 0,
+      "clear": 1536,
+      "full": 0
+    },
+    "fit": {
+      "overlap": 0,
+      "uncertain": 0,
+      "clear": 0,
+      "full": 576
+    }
+  },
+  "0.015625": {
+    "wood": {
+      "overlap": 768,
+      "uncertain": 384,
+      "clear": 0,
+      "full": 0
+    },
+    "reserve": {
+      "overlap": 0,
+      "uncertain": 384,
+      "clear": 1152,
+      "full": 0
+    },
+    "fit": {
+      "overlap": 0,
+      "uncertain": 0,
+      "clear": 384,
+      "full": 192
+    }
+  },
+  "0.03125": {
+    "wood": {
+      "overlap": 384,
+      "uncertain": 768,
+      "clear": 0,
+      "full": 0
+    },
+    "reserve": {
+      "overlap": 0,
+      "uncertain": 768,
+      "clear": 768,
+      "full": 0
+    },
+    "fit": {
+      "overlap": 0,
+      "uncertain": 0,
+      "clear": 576,
+      "full": 0
+    }
+  },
+  "0.0625": {
+    "wood": {
+      "overlap": 0,
+      "uncertain": 1152,
+      "clear": 0,
+      "full": 0
+    },
+    "reserve": {
+      "overlap": 0,
+      "uncertain": 1536,
+      "clear": 0,
+      "full": 0
+    },
+    "fit": {
+      "overlap": 0,
+      "uncertain": 0,
+      "clear": 576,
+      "full": 0
+    }
+  }
+}

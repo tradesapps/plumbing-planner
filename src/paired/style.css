@@ -705,3 +705,94 @@
   stroke: none;
   margin-top: 10px;
 }
+.fixedDrop {
+  padding: 10px 12px;
+  margin: 10px 0;
+  background: #f6faf9;
+  border: 1px solid #bed4d2;
+  border-radius: 10px;
+}
+#lab .fixedDrop h2 {
+  margin: 0;
+}
+.fixedDrop p {
+  font-size: 13px;
+  color: #324f5c;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.fixedDrop .interval {
+  display: block;
+  margin: 10px 0 0;
+  width: 100%;
+  height: auto;
+}
+#lab .fixedDrop details {
+  margin-bottom: 0;
+}
+#guideBtn {
+  border: 1px solid var(--hair);
+  color: var(--green);
+  font-size: 13px;
+}
+.guide {
+  padding: 16px 20px;
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 24px 64px #12283250;
+}
+.guide::backdrop {
+  background: #10202e88;
+}
+.guide form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.guide h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.guide button {
+  font-size: 22px;
+}
+.guide p,
+.guide span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide p {
+  margin: 6px 0 12px;
+}
+.guide a {
+  display: block;
+  text-decoration: none;
+  border-top: 1px solid var(--hair);
+  padding: 10px 5px;
+}
+.guide a:hover,
+.guide a:focus-visible {
+  background: #edf8f4;
+}
+.guide strong::after {
+  content: "";
+  display: inline-block;
+  width: 0.78em;
+  height: 0.78em;
+  margin-left: 6px;
+  background: center / contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 12 12 2M3 2h9v9' fill='none' stroke='%23006c60' stroke-width='2'/%3E%3C/svg%3E");
+}
+@media (max-width: 370px) {
+  #guideBtn {
+    padding: 4px;
+  }
+  #guideBtn span {
+    display: none;
+  }
+}

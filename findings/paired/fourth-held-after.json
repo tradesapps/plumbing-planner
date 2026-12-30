@@ -1,0 +1,31 @@
+{
+  "seed": 2321237,
+  "layouts": 192,
+  "groups": {
+    "measured-fit": {
+      "tests": 192,
+      "excluded": 192,
+      "hit": 192,
+      "cutoff": 0
+    },
+    "free-fit": {
+      "tests": 192,
+      "excluded": 192,
+      "hit": 192,
+      "cutoff": 0
+    },
+    "measured-reserve": {
+      "tests": 192,
+      "excluded": 192,
+      "hit": 192,
+      "cutoff": 0
+    },
+    "free-reserve": {
+      "tests": 192,
+      "excluded": 192,
+      "hit": 192,
+      "cutoff": 0
+    }
+  },
+  "maxError": 3.553823728406967e-14
+}

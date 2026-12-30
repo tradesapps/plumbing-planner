@@ -219,3 +219,36 @@ Seed 2321237 generated 192 synthetic layouts without rejection sampling. Each ha
 | 2½″ | Withheld | 192 | 192 with clearance shortfall |
 
 [Results](fourth.json) · No cutoff. Maximum independent endpoint error under 3.56 × 10⁻¹⁴″. These 768 trials reuse the same 192 layouts. The first three exclusions are compatible with all these successes because both branches bend on the fourth layout. No inference about reversing the wye order for that fourth pattern, installation order or field fit follows.
+
+### A glued drop can be off center
+
+Use fresh output paths. The input uses the same 192 fourth-layout routes. For both diameters, shift B’s plate and deck bores together by 1/64″, alternating directions. On odd rows also shift A’s bores the other way. Keep the original link, B drop and any shifted A drop at both of their real endpoints.
+
+```sh
+python3 -B scripts/four_reference.py --hold-drop > /tmp/held.json
+npx vite-node scripts/four-challenge.ts /tmp/held.json /tmp/held-out.jsonl
+python3 -B scripts/four_reference.py --hold-drop /tmp/held-out.jsonl
+```
+
+[Before](fourth-held-before.json) at 245365a with the updated test harness, the fourth pattern centered each drop and missed 768/768. [After](fourth-held-after.json) the search uses the actual axis of a held drop. It found 384 full fits and 384 exceptions for the specified opening allowance. All match the expected class. Python replay checked the complete set of 19 cuts. These are regression and sensitivity checks, with no independent field sample.
+
+### Contact controls with known obstructions
+
+```sh
+python3 -B scripts/drop_reference.py > /tmp/faces.jsonl
+npx vite-node scripts/drop-challenge.ts /tmp/faces.jsonl /tmp/face-results.jsonl
+python3 -B scripts/drop_reference.py /tmp/face-results.jsonl
+python3 -B scripts/drop_reference.py --sensitivity
+```
+
+Fix the bridge and B’s drop in the 192 standard-bore layouts. A stays centered. Move both B hole centers together, with the diameter unchanged. Tape cases use 17 positions from −⅛″ to +⅛″ in 1/64″ steps. Edge cases use positions 0.000002″ to either side of each physical and allowance boundary in each direction, rounded to 0.000001″. Repeat with both vent axes supplied and again with both withheld. Python projects the actual held pipe onto Y = 1.5″ and −0.75″ and compares the outer edge on each face to the opening. The application uses the common midplane. Python reconstructs each successful route including each flagged allowance shortfall.
+
+| Design | Full allowance | Clears wood only | Hits wood | Trials |
+|---|---:|---:|---:|---:|
+| Tape, both direction settings | 1,152 | 3,072 | 2,304 | 6,528 |
+| Edge, both direction settings | 768 | 1,536 | 768 | 3,072 |
+| Total | 1,920 | 4,608 | 3,072 | 9,600 |
+
+[Results](drop-boundaries.json) · Zero class mismatches or cutoffs. Peak difference in radial margin below 3.5 × 10⁻¹⁵″. Peak endpoint discrepancy below 3 × 10⁻¹⁴″. Solver run 346.9 seconds on the shared test machine. These tiny numbers check agreement of calculations using the same dimensional assumptions. They say nothing about the precision of a real hole.
+
+[Measurement sensitivity](drop-uncertainty.json) · Count each tape position once, without doubling for vent settings. At ±1/32″ uncertainty in the common X center, only 384 of the 1,152 nominal collisions persist throughout the measurement interval. The other 768 need a better reading. A further 768 positions that nominally clear wood could overlap. Of all 576 nominal full fits, every one remains clear of wood, and none is guaranteed the entire extra allowance. The 3,264 positions reuse just 192 pipes and are deliberately close to the transition. These fractions must not be read as field probabilities.

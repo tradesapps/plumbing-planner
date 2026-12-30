@@ -4,6 +4,9 @@ Run `npm ci` and `npm run dev`. The root page is the 3D assembly lab. Try these 
 
 | Start with | Open | What to try |
 | --- | --- | --- |
+| Three exclusions and a fourth solution | `/pair.html?case=scope` | [Keep the same main segment, holes and vent axes. Try bends on both sides.](docs/pair.md) |
+| A glued drop | `/pair.html?case=glued` | [Compare fit, shortfall and contact with measurement uncertainty.](docs/pair.md#one-held-drop-three-hole-centers) |
+| A missed grade | `/study.html` | [Find a fit between four presets and check the limits of a negative.](docs/study.md) |
 | Wall lavatory | `/wall.html` | [Trace the drain, inspect the openings and hold an arm while the wye moves](docs/wall.md). |
 | Floor shower | `/?demo=shower` | [Inspect the original holes, then hold all three fitting angles rigid](docs/shower.md). |
 | Hold a vent stack | `/?demo=shower&vent=return` | [Keep a stack pipe fixed and try two vent paths](docs/shower.md#hold-the-stack-pipe). |

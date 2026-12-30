@@ -2,6 +2,14 @@
 
 Open **[/pair.html](../pair.html)**. This synthetic site has two facing-away lavatory rough-ins, an open service space and a common 3″ main. It tests the coupling between two otherwise independent [wall](wall.md) assemblies. The single joist and the free space in the model describe a cropped trial. No site survey is inferred from a photo.
 
+## When can I trust an empty result?
+
+* **[Three exclusions and a fourth solution](../pair.html?case=scope)**. Press **Try bends on both sides**. The fourth arrangement works with the same pins and site. Each of the other patterns needs a straight branch, and neither held wye can accept one in the modeled range.
+* **[Glued drop](../pair.html?case=glued)**. Try all three hole centers. A physical collision at a fixed pipe cannot be solved by working farther downstream. A small change in what you know about the hole can still change the answer.
+* **[Held link](../pair.html?case=link)**. Derive wall slopes from the actual wye stations instead of relying on the menu of grades. **[Tape readings](../pair.html?case=tape)** shows why a rounded dimension can hide multiple alternatives. **[Swap bend sides](../pair.html?case=trade)** compares two verified options for working room.
+
+Use **Examples** to open a comparison in its own tab. The original tab retains your pins. See [challenge inputs, misses and recovery counts](../findings/paired/README.md). All numerical results depend on nominal parts and the declared framing. There is no measured field success rate.
+
 ## Try this sequence
 
 1. Start with **Fixed openings** and press **Inspect wyes**. The two red fittings overlap. The viewer draws both in their required positions and omits the impossible connector. **Evidence** shows why a finer grade search alone cannot fix the collision.
@@ -287,7 +295,7 @@ This inverse supplies candidates. It cannot exclude every bend arrangement, alte
 
 ![Outer bounds for the three earlier layouts](reach/pair-scope.jpg)
 
-[Show the fourth layout](../pair.html?case=four). Each wall gets two 45° fittings. Both drops are centered. The solver determines each connector cut from a pair of station calculations one inch apart. That is enough because, with grade and drop fixed, moving the two elbows changes the wye station linearly. The fourth search tries only A upstream with centered drops. The endpoints, fall, sockets, holes, fitting envelopes, neighboring branch and held pipe have to pass again.
+[Show the fourth layout](../pair.html?case=four). Each wall gets two 45° fittings. Both drops are centered. The solver determines each connector cut from a pair of station calculations one inch apart. That is enough because, with grade and drop fixed, moving the two elbows changes the wye station linearly. The fourth search tries only A upstream. Free drops are centered. A held drop uses its actual pipe line. The endpoints, fall, sockets, holes, fitting envelopes, neighboring branch and held pipe have to pass again.
 
 ![Recovered fourth layout on both sides of the held pipe](reach/pair-four.jpg)
 
@@ -304,3 +312,33 @@ The recovered connector cuts are 2¼″ and 3⅝″ including insertion. The ass
 **How the scope is checked.** The enclosure uses the same outward interval arithmetic as the spacing study. Cover the continuous ¼–½″ per foot grade domain in 64 bands. Drop only bands that cannot possibly satisfy branch fall or pass the bore. Expand each center by the upper bound on possible axial movement inside the bore. Bound each direct wye independently, ignoring vent and other positional restrictions. Compute both fixed wye positions from the link endpoints and the asymmetric catalog stops. Round every bound outward. Only exclude the three arrangements if each wye is outside the entire enclosure for both walls. Overlap is inconclusive.
 
 The fourth result assumes the catalog dimensions and fitting envelope model. Confirm real connector directions, dry access, the actual vent system, both fittings’ reference dimensions, hole locations and structural limits. The example does not prove installation or compliance.
+
+## One held drop, three hole centers
+
+[Keep B and the link](../pair.html?case=glued). The green 2″ floor drop is already fixed. The green 3″ link fixes both wye stations. The buttons represent different measurements of a pair of aligned Ø2⅝″ holes in the plate and deck. Each change is explicit. All endpoints of the two pinned pipes stay fixed. No joint play or automatic drilling is allowed.
+
+| Common bore center to the right of B | Pipe to wood | Spare after extra ⅛″ of diameter | Result at the entered dimensions |
+|---|---:|---:|---|
+| 1/64″ | +0.06927″ | +0.00673″ | Meets the allowance |
+| 1/32″ | +0.05365″ | −0.00889″ | Clears wood, allowance short |
+| 3/32″ | −0.00885″ | −0.07139″ | Enters wood at the underside of the deck |
+
+![Allowance short with the same held floor drop](reach/pair-glued.jpg)
+
+The steel-blue marker shows pipe position halfway through the combined thickness. The colored bands include its lean and outside radius. A negative spare in the middle row is an exception to the requested opening allowance only. It gives no permission to modify framing or waive required fall, venting or other rules.
+
+![A small modeled overlap and why the reading matters](reach/pair-contact.jpg)
+
+**Test the measurement.** Try 3/32″, then change **Center error** between **None** and **±1/32″**. With zero error the held pipe occupies wood. With uncertainty in the common center along X, the worst position overlaps by 0.04010″ and the best clears by 0.02240″. The nominal collision and the pins stay in the file in both cases. The enlarged diagram uses different horizontal and vertical scales to show the edge.
+
+The solver intersects the held cut with Y = 0.375″, midway between the top of the plate and the underside of the deck. Let the signed offset from the bore center there be d and the pipe's change in X per inch up be g. The smallest signed gap is the bore radius minus 1.1875√(1+g²) minus 1.125|g| minus |d|. Substitute 1.25 for 1.1875 for the enlarged diameter. For a center error e use |d|+e at worst and max(0, |d|−e) at best. The check assumes coaxial cylindrical holes and a rigid pipe in the wall plane. It covers one axis of measurement error. Actual holes, OD, pitch, endpoint depth and positions in other axes need their own evidence.
+
+## Verify both examples in the built viewer
+
+After `npm run build`, run `npm run preview -- --port 4173` and use the actual preview origin. With Python Playwright and Chromium available, run the following in a second terminal.
+
+```sh
+python3 -B scripts/paired_viewer_check.py http://localhost:4173
+```
+
+This covers desktop and emulated phone controls, save and replay, opening the second example without losing the first, all three contact states and changing measurement error while keeping every pin. The [reference suite](../findings/paired/README.md#contact-controls-with-known-obstructions) checks the numerical classifications independently.

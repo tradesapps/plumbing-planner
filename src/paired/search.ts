@@ -267,16 +267,7 @@ export function findPair(
         if (tried >= budget) break;
         const row = counter(o.A.cut);
         counts.push(row);
-        probe(
-          o.A.grade,
-          o.B.grade,
-          row,
-          site.A.x,
-          site.B.x,
-          false,
-          false,
-          o.B.cut,
-        );
+        probe(o.A.grade, o.B.grade, row, o.A.x, o.B.x, false, false, o.B.cut);
       }
     }
   } else if (opposite) {

@@ -23,6 +23,27 @@ export const examples = {
       B: { x: 29.258091, diameter: 2.701078 },
     },
   },
+  glued: {
+    name: "Glued B · 1/64″ off center",
+    site: {
+      A: { x: 24, diameter: 2.625 },
+      B: { x: 26.390625, diameter: 2.625 },
+    },
+  },
+  shifted: {
+    name: "Glued B · 1/32″ off center",
+    site: {
+      A: { x: 24, diameter: 2.625 },
+      B: { x: 26.40625, diameter: 2.625 },
+    },
+  },
+  contact: {
+    name: "Glued B · 3/32″ off center",
+    site: {
+      A: { x: 24, diameter: 2.625 },
+      B: { x: 26.46875, diameter: 2.625 },
+    },
+  },
   fourth: {
     name: "Both branches offset",
     site: { A: { x: 24, diameter: 2.625 }, B: { x: 26.375, diameter: 2.625 } },

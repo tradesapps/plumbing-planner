@@ -1,3 +1,4 @@
+import { dropStatus } from "./drop-panel";
 import { exclusionCard } from "./link-panel";
 import { outletTable, combinedEmpty } from "./outlet-panel";
 import { blockedVent } from "./terminal-panel";
@@ -37,8 +38,10 @@ export function spacingPanel(t: Trial) {
 }
 
 export function emptyChart(t: Trial) {
+  const conflict = dropStatus(t);
+  if (conflict) return conflict;
   if (t.s.policy === "both")
-    return "<article><small>FOURTH LAYOUT</small><strong>No checked route here</strong><p>Only the chosen grades and centered drops with A upstream were considered.</p></article>";
+    return "<article><small>FOURTH LAYOUT</small><strong>No checked route here</strong><p>Only the chosen grades and centered free drops with A upstream were considered.</p></article>";
   if (t.link?.excluded) return exclusionCard(t, true);
   const p = t.proof;
   if (t.survey && !t.survey.band)

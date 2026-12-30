@@ -1,0 +1,30 @@
+{
+  "seed": 2321237,
+  "layouts": 192,
+  "counts": {
+    "tape-measured": {
+      "fit": 576,
+      "reserve": 1536,
+      "wood": 1152
+    },
+    "tape-free": {
+      "fit": 576,
+      "reserve": 1536,
+      "wood": 1152
+    },
+    "edge-measured": {
+      "fit": 384,
+      "reserve": 768,
+      "wood": 384
+    },
+    "edge-free": {
+      "fit": 384,
+      "reserve": 768,
+      "wood": 384
+    }
+  },
+  "mismatches": 0,
+  "cutoffs": 0,
+  "maxMarginError": 3.4833247397614286e-15,
+  "maxEndpointError": 2.930988785010413e-14
+}

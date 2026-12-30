@@ -16,18 +16,19 @@ if (mode === "check-cover") {
   console.log(cases.length, "positives with a straight leg retained");
 } else {
   const start = performance.now();
-  for (const { site, pin, known, expected } of cases) {
+  for (const { site, pin, known, expected, axes, fixed = [] } of cases) {
     const replay = verifyCuts(
       {
-        A: { x: site.A.x, grade: known.grades.A },
-        B: { x: site.B.x, grade: known.grades.B },
+        A: { x: axes?.A ?? site.A.x, grade: known.grades.A },
+        B: { x: axes?.B ?? site.B.x, grade: known.grades.B },
+        bores: { A: site.A.x, B: site.B.x },
         aDiameter: site.A.diameter,
         bDiameter: site.B.diameter,
         vents: known.grades,
         dualCuts: known.cuts,
       },
       known.ends,
-      [pin],
+      [pin, ...fixed],
     );
     assert.deepEqual(
       replay.errors,
@@ -36,12 +37,12 @@ if (mode === "check-cover") {
   }
   writeFileSync(out, "", { flag: "wx" });
   let i = 0;
-  for (const { site, pin, id, known } of cases) {
+  for (const { site, pin, id, known, fixed = [] } of cases) {
     for (const locked of [true, false]) {
       const t = solve({
         ...settings,
         site: locked ? { ...site, vents: known.grades } : site,
-        pins: [pin],
+        pins: [pin, ...fixed],
         policy: "both",
       });
       const { selected, ends } = serialize(t);

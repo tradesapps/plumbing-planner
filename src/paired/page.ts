@@ -1,4 +1,5 @@
-import { doubleExample } from "./double";
+import { installGuide } from "./guide";
+import { installedDrop, doubleExample } from "./double";
 import { exampleLink } from "./bridge";
 import { sample } from "./survey";
 import { exampleConnector } from "./pin-panel";
@@ -55,7 +56,7 @@ let plan = offsetDemo
 let mode: View = offsetDemo ? "detail" : "both",
   tab = "explore";
 $("app").innerHTML = `<header>
- <div class="brand"><span>${svg("logo")}</span>Reach</div><div class="crumb">Shared drain</div>
+ <div class="brand"><span>${svg("logo")}</span>Reach</div><button id="guideBtn" aria-haspopup="dialog">Examples <span aria-hidden="true">⌄</span></button>
  <div class="tools"><button id="reset" aria-label="Reset">${svg("reset")}<span>Reset</span></button>
  <button id="open" aria-label="Open trial">${svg("open")}<span>Open</span></button><input id="file" type="file" accept=".json,application/json" hidden>
  <button id="save" aria-label="Export">${svg("export")}<span>Export</span></button></div></header>
@@ -78,6 +79,7 @@ $("app").innerHTML = `<header>
  <nav id="tabs"><button data-tab="explore">Options</button><button data-tab="cuts">Cut list</button><button data-tab="evidence">Evidence</button><button id="study">Test site</button></nav>
  <div id="details"></div>
  <footer>Nominal geometry on a synthetic site. Confirm structure, venting and actual parts before use.</footer></aside><aside id="lab" hidden></aside></main>`;
+installGuide($("guideBtn"));
 const selector = $("demo") as HTMLSelectElement,
   layer = $("layer") as HTMLSelectElement,
   file = $("file") as HTMLInputElement;
@@ -492,4 +494,17 @@ if (query === "four" || query === "scope") {
     }),
   );
   camera("main");
+}
+
+if (query === "glued") {
+  showTest(
+    solve({
+      ...settings,
+      policy: "both",
+      site: { ...examples.glued.site, vents: { A: 0.39, B: 0.42 } },
+      pins: [doubleExample(), installedDrop()],
+      useLink: true,
+    }),
+  );
+  camera("B");
 }
