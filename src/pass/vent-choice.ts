@@ -128,12 +128,14 @@ export function ventBetween(
   full: boolean,
   limit = 2048,
   reading = 0,
+  pitch = 0.25,
 ) {
   const { main, base, trial } = ventSite(extra);
   const range = postRange(0, 0, full, limit, reading, false, {
     depth: extra,
+    pitch,
     accept(cut) {
-      const q = trial(cut, 0);
+      const q = trial(cut, 0, pitch);
       return (
         (q.status === "conditional" || (!full && q.status === "allowance")) &&
         q.floor < extra - 1e-11 &&
@@ -141,7 +143,7 @@ export function ventBetween(
       );
     },
   });
-  const t = range.witness ? trial(range.witness.cut, 0) : null;
+  const t = range.witness ? trial(range.witness.cut, 0, pitch) : null;
   if (
     t &&
     (!t.q.row.fixed.start.equals(range.witness!.fixed.start) ||

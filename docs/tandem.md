@@ -598,3 +598,32 @@ anything. Files from other demos or with changed values, including possible
 floating point differences on another runtime, may be rejected. This checks
 agreement with the model, not provenance. An exception or conflict cannot
 be saved as a clear layout.
+
+### What changes when A can rise more steeply?
+
+Start at `/locked.html?case=P01-4`. The ¼″/ft comparison stays blocked even
+with A released. Keep B pinned. Select the finer search and then 0.26″/ft
+under **Vent rise per foot**. The route now clears. Pinning this vent also
+locks its grade. Changing a grade rotates the rigid assembly and can require
+a different wye position. The viewer reports the stack movement relative
+to the same connector cut at ¼″/ft. It never bends a socket.
+
+An independent replay found all 125 synthetic walls pass in the wider family
+with one marked connector length (4 19/32″) at 0.26″/ft, including the 25
+previously blocked and the 36 previously short on allowance. At this cut,
+the wye center rises 0.03722″ compared with ¼″/ft. The smallest B-to-vent
+gap across those replays is 0.000499″ rounded. These wall depths deliberately
+cluster around the original limit. The result does not transfer to a glued
+stack, a measured job or a construction tolerance. The original ¼″/ft score
+remains in tests/pass/pins.
+
+```
+node_modules/.bin/vite-node scripts/pin-trials.ts > /tmp/held.ndjson
+node_modules/.bin/vite-node scripts/grade-pins.ts | python3 -B scripts/grade_pins_check.py /tmp/held.ndjson
+python3 -B scripts/grade_pins_viewer_check.py http://localhost:3000/locked.html
+```
+
+For each selected grade, interval bounds use rise divided by the length of
+the hypotenuse of the 12″ run and that rise. Projection into the horizontal
+plane uses the run divided by the same length. Subdivision varies the cut at
+the chosen grade. A failed setting leaves other slopes open.

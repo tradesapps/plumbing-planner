@@ -14,12 +14,18 @@ import {
 import { fixedPosts, startMark, template, faces } from "./fixed-posts";
 import { direct } from "./direct";
 import { headerSite } from "./head";
-const c = sqrt(R(0.5)),
-  hyp = sqrt(add(square(R(48)), one)),
-  s = div(one, hyp),
-  k = div(R(48), hyp);
-const f = div(mul(c, sub(one, s)), k),
-  b = sqrt(sub(R(0.5), square(f)));
+const c = sqrt(R(0.5));
+function gradeTerms(pitch: number) {
+  if (!(pitch >= 0.25 && pitch <= 0.26)) throw Error("Check upper grade");
+  const adjacent = R(12),
+    rise = R(pitch);
+  const hyp = sqrt(add(square(adjacent), square(rise)));
+  const s = div(rise, hyp),
+    k = div(adjacent, hyp);
+  const f = div(mul(c, sub(one, s)), k),
+    b = sqrt(sub(R(0.5), square(f)));
+  return { s, k, f, b };
+}
 const n = (v: bigint) => Number(v) / Number(unit);
 // Fixed A/A 323 control. Outward enclosures of the center of the pipe
 // at both faces of each drilled hole. Any point in the oblique section
@@ -33,6 +39,7 @@ export function postRange(
   favorable = false,
   shared?: {
     depth: number;
+    pitch?: number;
     extraDiameter?: number;
     accept: (cut: number) => boolean;
   },
@@ -56,6 +63,8 @@ export function postRange(
       !(shared.depth >= 1.5 && shared.depth <= 2))
   )
     throw Error("Shared wall only");
+  const pitch = shared?.pitch ?? 0.25;
+  const { s, k, f, b } = gradeTerms(pitch);
   const custom = shared?.extraDiameter;
   if (
     custom !== undefined &&
@@ -155,7 +164,7 @@ export function postRange(
       continue;
     }
     const half = (box.lo + box.hi) / 2n;
-    const row = fixedPosts(seed, shift, n(half), lastError);
+    const row = fixedPosts(seed, shift, n(half), lastError, pitch);
     const room = extra ? row.extra.reserve : row.physical.gap;
     if (favorable && room >= -reading) {
       possible = true;

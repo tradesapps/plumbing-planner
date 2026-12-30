@@ -4,7 +4,12 @@ import { ventSite } from "./vent-choice";
 // The allowance enlarges the pipe at the three bores only. The actual
 // OD is unchanged at the crossing. Each lower drop rechecks its own
 // crossing and final seat against the resulting candidate in locked().
-export function keepDiameter(depth: number, limit = 2048, steps = 14) {
+export function keepDiameter(
+  depth: number,
+  limit = 2048,
+  steps = 14,
+  pitch = 0.25,
+) {
   if (!(
     depth >= 1.55 &&
     depth <= 1.75 &&
@@ -19,9 +24,10 @@ export function keepDiameter(depth: number, limit = 2048, steps = 14) {
   function check(extra: number) {
     const result = postRange(0, 0, false, limit, 0, false, {
       depth,
+      pitch,
       extraDiameter: extra,
       accept(cut) {
-        const t = site.trial(cut, 0);
+        const t = site.trial(cut, 0, pitch);
         return (
           (t.status === "conditional" || t.status === "allowance") &&
           t.floor < depth - 1e-11

@@ -1,3 +1,4 @@
+import { ventSite } from "./vent-choice";
 import { challenges, comparePins, reopenLocked } from "./locked-replay";
 import "../bay/style.css";
 import "../bay/tags.css";
@@ -58,6 +59,25 @@ function choose(r: LockRow) {
   e("readout").textContent = msg + " · " + names[r.index];
   e("save").disabled = !ok;
   e("method").disabled = !!s.locks.vent;
+  e("grade").disabled = !!s.locks.vent;
+  const head = r.q.row.fixed;
+  const change = e("shift");
+  change.hidden = head.pitch === 0.25;
+  if (!change.hidden) {
+    const reference = ventSite(s.depth).trial(r.cut, 0).q.row.fixed.fitting!;
+    const next = head.fitting!;
+    const rise = next.join.y - reference.join.y;
+    const move = next.branchStop.distanceTo(reference.branchStop);
+    const rotate = (next.branch.angleTo(reference.branch) * 180) / Math.PI;
+    change.textContent =
+      "At the same cut, compared with ¼″/ft, the stack wye rises " +
+      fmt(rise) +
+      " and the side stop moves " +
+      fmt(move) +
+      ". Branch turns " +
+      rotate.toFixed(4) +
+      "°. Requires a loose connection.";
+  }
   cards.forEach((button, row) =>
     button.setAttribute("aria-pressed", String(r === row)),
   );
@@ -91,6 +111,7 @@ function choose(r: LockRow) {
     "</strong><p>" +
     info +
     "</p>" +
+    line("A rise per foot", head.pitch) +
     line("A connector cut", r.cut) +
     line("B plumb cut", r.d.starts[0].distanceTo(r.d.ends[0])) +
     line("Pipe to wood", r.q.row.physical.gap) +
@@ -222,6 +243,9 @@ function refresh(same = false) {
   e("opened").hidden = true;
   markStep(-1);
   s.depth = +e("depth").value;
+  const pitch = +e("grade").value;
+  if (pitch === 0.25) delete s.pitch;
+  else s.pitch = pitch;
   s.between = e("method").value === "solve";
   m = locked(s);
   const prior =
@@ -251,7 +275,10 @@ e("lossButton").onclick = () => {
   );
   display(improved ?? m.pick);
 };
-e("depth").onchange = e("method").onchange = () => refresh();
+e("grade").onchange =
+  e("depth").onchange =
+  e("method").onchange =
+    () => refresh();
 document
   .querySelectorAll<HTMLElement>("[data-view]")
   .forEach((b) => (b.onclick = () => focus(b.dataset.view as Camera)));
@@ -301,6 +328,9 @@ function markStep(i: number) {
 }
 function restore(setup: Setup, result: ReturnType<typeof locked>, r: LockRow) {
   s.depth = setup.depth;
+  if (setup.pitch === undefined) delete s.pitch;
+  else s.pitch = setup.pitch;
+  e("grade").value = String(s.pitch ?? 0.25);
   s.between = setup.between;
   s.locks = structuredClone(setup.locks);
   m = result;
@@ -330,7 +360,7 @@ function challenge() {
   e("note").textContent =
     "Same drop B at " +
     fmt(rows[0].s.depth) +
-    " extra depth. Each step reloads that wall.";
+    " extra depth. Each step reloads that wall at ¼″/ft.";
   rows.forEach(({ s: setup, result }, i) => {
     const b = document.createElement("button");
     b.dataset.step = String(i);

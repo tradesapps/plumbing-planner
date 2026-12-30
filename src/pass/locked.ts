@@ -8,7 +8,12 @@ import { startLink } from "./fixed-posts";
 
 type Ends = [number[], number[]];
 export type Locks = { vent?: { cut: number; ends: Ends }; drop?: Ends };
-export type Setup = { depth: number; locks: Locks; between: boolean };
+export type Setup = {
+  pitch?: number;
+  depth: number;
+  locks: Locks;
+  between: boolean;
+};
 const layouts = [
   { bends: 3, shift: -3 / 64 },
   { bends: 3, shift: -1 / 32 },
@@ -23,7 +28,9 @@ const matches = (pair: Ends, ref: Ends) =>
   ) && ref.length === 2;
 export function locked(s: Setup, estimate = false) {
   let allowance: ReturnType<typeof keepDiameter> | undefined;
-  const { depth, locks, between } = s;
+  const { depth, locks, between, pitch = 0.25 } = s;
+  if (!Number.isFinite(pitch) || pitch < 0.25 || pitch > 0.26)
+    throw Error("Check upper grade");
   if (!(depth >= 1.55 && depth <= 1.75) || typeof between !== "boolean")
     throw Error("Check chase settings");
   const { main, base, trial } = ventSite(depth);
@@ -42,23 +49,23 @@ export function locked(s: Setup, estimate = false) {
   let coverage = "marks";
   if (locks.vent) coverage = "pinned";
   else if (between) {
-    const x = ventBetween(depth, true);
+    const x = ventBetween(depth, true, 2048, 0, pitch);
     coverage = x.range.status;
     if (x.t && !cuts.includes(x.t.cut)) cuts.push(x.t.cut);
     if (!x.t && estimate && coverage === "excluded") {
-      allowance = keepDiameter(depth);
+      allowance = keepDiameter(depth, 2048, 14, pitch);
       if (allowance.cut !== null && !cuts.includes(allowance.cut))
         cuts.push(allowance.cut);
     }
     if (!x.t) {
-      const near = ventBetween(depth, false);
+      const near = ventBetween(depth, false, 2048, 0, pitch);
       if (near.t && !cuts.includes(near.t.cut)) cuts.push(near.t.cut);
     }
   }
   function assess(cut: number) {
     if (!Number.isFinite(cut) || Math.abs(cut - startLink) > 0.25)
       throw Error("Check vent pin");
-    const t = trial(cut, 0);
+    const t = trial(cut, 0, pitch);
     const { q } = t;
     const vent = stops(q.row.fixed.seat, q.row.fixed.end);
     if (locks.vent && !matches(vent, locks.vent.ends))

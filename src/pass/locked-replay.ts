@@ -75,6 +75,10 @@ export function reopenLocked(text: string) {
     return v as [number[], number[]];
   };
   const s: Setup = { depth: setup.depth, between: setup.between, locks: {} };
+  if (setup.pitch !== undefined) {
+    if (![0.255, 0.26].includes(setup.pitch)) throw Error("Grade unavailable");
+    s.pitch = setup.pitch;
+  }
   if (pins.vent)
     s.locks.vent = { cut: pins.vent.cut, ends: pair(pins.vent.ends) };
   if (pins.drop) s.locks.drop = pair(pins.drop);
