@@ -21,7 +21,7 @@ bank=iv.atan2(iv.sqrt(1-co**2),co)
 X=36-x
 Z=N('1.53125')-z
 bearing=iv.atan2(Z,X)
-def lost(lo,hi,full,depth):
+def lost(lo,hi,full,depth,radius=0):
     length=N([lo,hi])+N('2.26')
     lateral=(length+N('5.32'))*c*iv.sin(bank)
     angle=bearing+iv.atan2(lateral,iv.sqrt(X**2+Z**2-lateral**2))
@@ -44,33 +44,34 @@ def lost(lo,hi,full,depth):
             u=cy+(hx+side-cx)*dy-pin(hy)
             v=cz+(hx+side-cx)*dz-pin(hz)
             d=iv.sqrt(u**2+v**2)
-            if d>0 and d+r*iv.sqrt(1+((u*dy+v*dz)/d)**2)>N('1.0625'):
+            if d>0 and d+r*iv.sqrt(1+((u*dy+v*dz)/d)**2)>N('1.0625')-radius:
                 return True
     return False
-boxes=positive=negative=0
-for row in map(json.loads,sys.stdin):
-    full=row["full"]
-    extra=row["extra"]
-    p=row["packet"]
-    if p:
-        assert row["status"]=="found" and inspect(p,p["crossingB"]["vent"])<1e-8
-        assert pt(p["upper"]["fixed"][1])==start
-        a,b=map(pt,p["crossingB"]["vent"])
-        axis=tuple((j-i)/p["upper"]["run"] for i,j in zip(a,b))
-        assert max(radial((h+s,k,l),a,axis,2.025 if full else 1.9)
-            for h,k,l in holes for s in [-.75,.75])<1.0625
-        positive+=1
-        continue
-    assert row["status"]=="excluded"
-    todo=[(4.375,4.875)]
-    while todo:
-        a,b=todo.pop()
-        boxes+=1
-        if lost(a,b,full,pin(extra)):
+if __name__=="__main__":
+    boxes=positive=negative=0
+    for row in map(json.loads,sys.stdin):
+        full=row["full"]
+        extra=row["extra"]
+        p=row["packet"]
+        if p:
+            assert row["status"]=="found" and inspect(p,p["crossingB"]["vent"])<1e-8
+            assert pt(p["upper"]["fixed"][1])==start
+            a,b=map(pt,p["crossingB"]["vent"])
+            axis=tuple((j-i)/p["upper"]["run"] for i,j in zip(a,b))
+            assert max(radial((h+s,k,l),a,axis,2.025 if full else 1.9)
+                for h,k,l in holes for s in [-.75,.75])<1.0625
+            positive+=1
             continue
-        assert b-a>1e-9 and boxes<10000
-        m=(a+b)/2
-        todo.extend([(a,m),(m,b)])
-    negative+=1
-assert positive+negative==20 and negative and positive
-print(positive,"replays",negative,"exclusions",boxes,"independent boxes")
+        assert row["status"]=="excluded"
+        todo=[(4.375,4.875)]
+        while todo:
+            a,b=todo.pop()
+            boxes+=1
+            if lost(a,b,full,pin(extra)):
+                continue
+            assert b-a>1e-9 and boxes<10000
+            m=(a+b)/2
+            todo.extend([(a,m),(m,b)])
+        negative+=1
+    assert positive+negative==20 and negative and positive
+    print(positive,"replays",negative,"exclusions",boxes,"independent boxes")

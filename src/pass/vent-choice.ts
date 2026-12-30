@@ -100,7 +100,11 @@ export function ventPacket(
   };
 }
 
-function ventRecord(main: VentChoices["main"], t: VentTrial, held: boolean) {
+export function ventRecord(
+  main: VentChoices["main"],
+  t: VentTrial,
+  held: boolean,
+) {
   const { initial } = main;
   if (!t.seat?.pass) throw Error("Incomplete crossing");
   return {
@@ -119,16 +123,21 @@ function ventRecord(main: VentChoices["main"], t: VentTrial, held: boolean) {
   };
 }
 
-export function ventBetween(extra: number, full: boolean, limit = 2048) {
+export function ventBetween(
+  extra: number,
+  full: boolean,
+  limit = 2048,
+  reading = 0,
+) {
   const { main, base, trial } = setup(extra);
-  const range = postRange(0, 0, full, limit, 0, false, {
+  const range = postRange(0, 0, full, limit, reading, false, {
     depth: extra,
     accept(cut) {
       const q = trial(cut, 0);
       return (
         (q.status === "conditional" || (!full && q.status === "allowance")) &&
         q.floor < extra - 1e-11 &&
-        (full ? q.q.row.extra.reserve : q.q.row.physical.gap) > 1e-11
+        (full ? q.q.row.extra.reserve : q.q.row.physical.gap) > reading + 1e-11
       );
     },
   });

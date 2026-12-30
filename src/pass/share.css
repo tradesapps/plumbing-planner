@@ -124,3 +124,25 @@ input {
 #map.recovered #index {
   opacity: 0.35;
 }
+
+.reading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.reading select {
+  width: 48%;
+  margin: 0;
+}
+#survey p {
+  font-size: 13px;
+  margin-top: 12px;
+}
+#survey button {
+  font-size: 13px;
+}
+#survey button[aria-pressed="true"] {
+  color: white;
+  background: var(--teal);
+}

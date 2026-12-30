@@ -47,7 +47,7 @@ export function postRange(
     shared &&
     (shift !== 0 ||
       lastError !== 0 ||
-      reading !== 0 ||
+      reading > 1 / 16 ||
       favorable ||
       !(shared.depth >= 1.5 && shared.depth <= 2))
   )

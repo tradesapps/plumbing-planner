@@ -418,3 +418,18 @@ The separate Python check uses angles to enclose the vent axis and recomputes ex
 ```sh
 node_modules/.bin/vite-node scripts/vent-between.ts | python3 -B scripts/vent_between_check.py
 ```
+
+### Commit once despite uncertain site readings
+
+Open `/share.html?depth=1.59375&reading=64&hold=1`. **Nominal layout** chooses the rolled offset for the center reading. At the shallowest permitted depth that assembly would hit the rear plane by about 0.00485″. **Plan for error** keeps A’s original vent, chooses B for the shallowest plane before assembly and leaves about 0.00304″ there. The plate, riser and both ends of the B feed and diagonal stay put. The export records the nominal depth and the depth actually used to lay out the pipes.
+
+The error value is an input to a synthetic test. It bounds each hole’s center movement in a disk in the face plane. A shift translates both faces together. It also bounds an independent error in rear wall depth. There is no socket play. A single fixed geometry must work for **every** permitted reading. For a circular opening, translating the center by up to r can increase the greatest distance to the tilted pipe by exactly r. The upper bound is the triangle inequality. Moving the center directly away from a farthest point attains it. Reduce the bore radius by r and test B at the shallowest rear plane. Any deeper plane adds space.
+
+At 1⅝″ extra depth and 1/32″ reading error, one layout keeps the wood clear but cannot guarantee the extra diameter. At 1.571″ and 1/64″, no common layout clears the wood and rear plane in this family even though the center readings alone admit a route. A precise survey could still allow one. Assembly sequence, other dimensions and the fitting envelopes are unchanged assumptions.
+
+The independent audit checks 40 combinations, including 60 reconstructed layouts and 40 excluded targets. Both selections at 1 19/32″ and 1/64″ recover the full target by planning for the shallow wall. The two selections use the same site with and without the vent pin.
+
+```sh
+node_modules/.bin/vite-node scripts/vent-survey.ts | python3 -B scripts/vent_survey_check.py
+python3 -B scripts/vent_survey_viewer_check.py http://localhost:3000/share.html
+```

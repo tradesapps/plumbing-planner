@@ -64,6 +64,9 @@
               <option selected>1.571</option>
               <option>1.572</option>
               <option value="1.59375">1 19/32″</option>
+              <option value="1.609375">1 39/64″</option>
+              <option value="1.625">1 ⅝″</option>
+              <option value="1.75">1 ¾″</option>
             </select>
           </div>
           <div>
@@ -81,7 +84,28 @@
           ><input type="checkbox" id="hold" /> Hold A’s original 4⅝″
           connector</label
         >
+        <label class="reading" for="reading"
+          >Site reading error
+          <select id="reading">
+            <option selected value="0">Exact inputs</option>
+            <option value="128">±1/128″</option>
+            <option value="64">±1/64″</option>
+            <option value="32">±1/32″</option>
+            <option value="16">±1/16″</option>
+          </select></label
+        >
         <div id="result" role="status"></div>
+        <div hidden id="survey">
+          <p>
+            The box shows the shallowest rear plane. Each hole can shift in any
+            direction by the selected distance, with both faces moving together.
+            One layout must work throughout.
+          </p>
+          <div class="pair">
+            <button id="drawn">Nominal layout</button
+            ><button id="robust">Plan for error</button>
+          </div>
+        </div>
         <div id="map">
           <div class="row">
             <h2>Connector cuts</h2>
