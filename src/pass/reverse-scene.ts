@@ -87,6 +87,7 @@ export function reverseScene(
     rise?: Riser,
     plumbConflict = false,
     mainCuts?: { a: V; b: V }[],
+    alternateStop?: V,
   ) => {
     const h = t.h,
       {
@@ -403,14 +404,22 @@ export function reverseScene(
     const { feed, diagonal, upstream, downstream } = q.pipes;
     tube(u4, feed.b, 1.1875, t.checks.next ? teal : red, "far");
     elbow(feed.b, diagonal.a, v, q.b, "far");
-    tube(diagonal.a, diagonal.b, 1.1875, q.valid ? mint : red, "far");
+    tube(
+      diagonal.a,
+      alternateStop ?? diagonal.b,
+      1.1875,
+      q.valid ? mint : red,
+      "far",
+    );
     for (const p of mainCuts ?? [upstream, downstream])
       tube(p.a, p.b, 1.75, abs, "far");
-    tube(upstream.b, downstream.a, 1.805, fitting, "far");
-    tube(q.join, diagonal.b, 1.25, fitting, "far");
-    hub(upstream.b, neg(v), "far", true);
-    hub(downstream.a, v, "far", true);
-    hub(diagonal.b, neg(q.b), "far");
+    if (!alternateStop) {
+      tube(upstream.b, downstream.a, 1.805, fitting, "far");
+      tube(q.join, diagonal.b, 1.25, fitting, "far");
+      hub(upstream.b, neg(v), "far", true);
+      hub(downstream.a, v, "far", true);
+      hub(diagonal.b, neg(q.b), "far");
+    }
     if (rise && (lens === "bore" || lens === "edge")) {
       /* tags above */
     } else if (lens === "bore") {

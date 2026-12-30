@@ -25,3 +25,18 @@ python3 -B scripts/tandem_viewer_check.py http://localhost:3000/tandem.html
 ```
 
 The checker walks the three main pieces, reconstructs the turns from the stops, verifies both directions and pins, and independently reconnects the shower and wall. A grid of 84 starting pairs with four pin policies gave 242 joint witnesses, 67 scoped exclusions and 27 unresolved. These synthetic variations are not a recovery rate on field bathrooms.
+
+## A third fitting arrangement
+
+Try `/tandem.html?pin=b`. The separate 3″ ties run out of space with B held at 134″. Choose **Try a 600 wye**. The pipe axes that collided now have an intentional 45° junction. The 2″ feed into B's turn must be cut into two. Pin that feed too, or hold A's diagonal, to rule out this change. `/tandem.html?pin=b&join=600` opens the comparison directly.
+
+The [600 reference](stack.md) gives 5″ total barrel, 1.38″ downstream, 3.63″ side and ¾″ insertion. At A=120 and B=134, the crossing at Z = 178.00503″ is the new junction. The shower diagonal is 23.69249″ instead of 42.49222″. The 11.12304″ link to B's elbow has 9.62304″ exposed. The former wye on A never appears in the combined cut list. B’s held diagonal, its 601, the vent riser and the main ends remain in place. This is a conditional alternative. A shared 2″ section changes capacity, vent and access questions. No fixtures or discharge loads have been assigned to B.
+
+Keep A’s elbow placement window from the separate trial. Moving its virtual station slides the elbow and the intersection the same amount in plan. The virtual station is just a coordinate. The physical link length is (b−a)/c minus the 1.38″ stop and 1.5″ elbow setback. Require two ¾″ sockets. Take the original elbow if possible, otherwise the middle of the permitted interval. The result must also clear the framing end screen. No attempt to move an already held diagonal.
+
+```sh
+node_modules/.bin/vite-node scripts/combine.ts | python3 -B scripts/combine_check.py
+python3 -B scripts/combine_check.py reach-shared-main.json
+```
+
+The independent reconstruction walks the actual main and the feed from B’s upstream end, then reconstructs A backwards through the new wye. It extends the diagonal mathematically to use the separate shower checker. This extension is absent from the physical cuts. Across the same 336 controls there were 126 combined witnesses, including 14 of 67 exclusions for separate wyes and 21 of 27 unresolved cases. A was held in 168 of the 336 trials. The remaining 42 lacked space in the specified elbow window. Cases reuse the same fixture geometry, so these counts measure a change of arrangement on the controls, not independent field performance.

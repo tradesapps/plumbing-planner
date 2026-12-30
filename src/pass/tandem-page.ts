@@ -1,3 +1,4 @@
+import { combine, combinedPacket, type Combined } from "./combine";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./section.css";
@@ -21,22 +22,28 @@ let camera: Camera = "joints",
   applied = false,
   wood = true,
   tags = true;
+// Holding B's long feed also fixes the 321 and its diagonal.
+const effectiveHold = (): Held =>
+  e("keep").checked ? (hold === "a" || hold === "both" ? "both" : "b") : hold;
 const calculate = () =>
-  solveTandem({ a: +e("a").value, b: +e("b").value }, hold);
+  solveTandem({ a: +e("a").value, b: +e("b").value }, effectiveHold());
 let t = calculate();
+let tie: Combined | undefined;
+const option = () => combine(t.initial, hold, e("keep").checked);
+let other = option();
 function focus(v: Camera) {
   camera = v;
   paint(true);
 }
 function paint(move = false) {
-  const q = applied && t.result ? t.result : t.initial;
+  const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
   const { A, B, main, kind } = q;
-  const both = hold === "both",
+  const both = t.hold === "both",
     held = both
       ? "Both diagonals"
-      : hold === "free"
+      : t.hold === "free"
         ? "Neither diagonal"
-        : hold === "a"
+        : t.hold === "a"
           ? "Shower A"
           : "Branch B";
   const tone = main ? "clear" : kind === "unresolved" ? "allowance" : "wood";
@@ -57,7 +64,7 @@ function paint(move = false) {
   e("result").className = tone;
   e("result").innerHTML = `<h2>${label}</h2><p>${reason}</p>`;
   e("readout").textContent =
-    `A ${fmt(q.a)} · B ${fmt(q.b)} · ${hold === "free" ? "Free" : both ? "Both pinned" : hold.toUpperCase() + " pinned"}`;
+    `A ${fmt(q.a)} · B ${fmt(q.b)} · ${t.hold === "free" ? "Free" : both ? "Both pinned" : t.hold.toUpperCase() + " pinned"}`;
   e("A").textContent = fmt(t.initial.a);
   e("B").textContent = fmt(t.initial.b);
   const action = e("solve");
@@ -71,7 +78,7 @@ function paint(move = false) {
         : "No screened placement";
   const note =
     t.state === "excluded"
-      ? `B must enter first. Even the best ordered spacing is ${fmt(t.shortage)} short of ${minimum}″ within this family.${hold === "b" ? " Try pinning A instead." : ""}`
+      ? `B must enter first. Even the best ordered spacing is ${fmt(t.shortage)} short of ${minimum}″ within this family.${hold === "b" && other.proposal ? " Try joining before the main." : ""}`
       : t.state === "unresolved"
         ? `Best ordered spacing ${fmt(t.best)}. The sockets need ${minimum}″. The screen asks for ${fmt(screened)}. Keep this case open.`
         : applied
@@ -89,6 +96,33 @@ function paint(move = false) {
       ? main.map((p, i) => [["Main in", "Shared cut", "Main out"][i], p.length])
       : []),
   ];
+  e("combine").disabled = !other.proposal;
+  e("combine").textContent = tie
+    ? "Show original"
+    : other.why || "Try a 600 wye";
+  if (tie) {
+    const { diagonal, link, feed } = tie;
+    e("save").hidden = false;
+    e("result").className = "allowance";
+    e("result").innerHTML =
+      `<h2>One main tie · conditional fit</h2><p>A and B meet before B’s elbow. ${fmt(tie.exposed)} between hubs. Verify shared 2″ capacity and venting.</p>`;
+    e("readout").textContent = "600 wye · B diagonal unchanged";
+    e("progress").innerHTML =
+      `<strong>${held} pinned</strong><p>The shower diagonal shortens by ${fmt(t.initial.A.pipes.diagonal.length - diagonal.length)}. B’s feed becomes two cuts. Its main connection stays fixed.</p>`;
+    e("progress").dataset.verdict = "combined";
+    action.textContent = "Back to two main ties";
+    action.disabled = false;
+    data.splice(
+      0,
+      data.length,
+      ["Shower diagonal", diagonal.length],
+      ["B feed", feed.length],
+      ["B to 321", link.length],
+      ["B diagonal", B.pipes.diagonal.length],
+      ["Main in", B.pipes.upstream.length],
+      ["Main out", B.pipes.downstream.length],
+    );
+  }
   e("cuts").innerHTML = data
     .map(([s, x]) => `<div><span>${s}</span><b>${fmt(+x)}</b></div>`)
     .join("");
@@ -105,13 +139,17 @@ function paint(move = false) {
       update();
     };
   });
+  if (e("keep").checked)
+    e("progress").innerHTML += "<p>B’s feed fixes both B stops.</p>";
   press(e("wood"), wood);
   press(e("tags"), tags);
-  view.draw(q, camera, wood, tags, move);
+  view.draw(q, camera, wood, tags, move, tie);
 }
 function update() {
   applied = false;
   t = calculate();
+  tie = undefined;
+  other = option();
   paint(true);
 }
 const choices: Record<string, [number, number]> = {
@@ -138,11 +176,23 @@ for (const id of ["a", "b"])
 e("reset").onclick = () => {
   wood = tags = true;
   hold = "a";
+  e("keep").checked = false;
   preset("cross");
 };
 e("solve").onclick = () => {
-  applied = !applied;
+  if (tie) {
+    tie = undefined;
+    applied = false;
+  } else applied = !applied;
   paint(true);
+};
+e("combine").onclick = () => {
+  applied = false;
+  tie = tie ? undefined : (other.proposal ?? undefined);
+  focus("joints");
+};
+e("keep").onchange = () => {
+  update();
 };
 e("wood").onclick = () => {
   wood = !wood;
@@ -155,16 +205,18 @@ e("tags").onclick = () => {
 e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 e("save").onclick = () => {
-  const q = applied && t.result ? t.result : t.initial;
+  const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob(
       [
         JSON.stringify(
           {
-            ...tandemPacket(q),
+            ...(tie ? combinedPacket(tie) : tandemPacket(q)),
             pins: {
-              hold,
+              hold: t.hold,
+              fixedFeed: e("keep").checked ? t.initial.B.pipes.feed : null,
+              start: { a: t.initial.a, b: t.initial.b },
               initialA: t.initial.A.pipes.diagonal,
               initialB: t.initial.B.pipes.diagonal,
             },
@@ -176,8 +228,12 @@ e("save").onclick = () => {
       { type: "application/json" },
     ),
   );
-  a.download = "reach-shared-main.json";
+  a.download = tie ? "reach-combined.json" : "reach-shared-main.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 };
 preset(params.get("case") ?? "cross");
+if (params.get("join") === "600" && other.proposal) {
+  tie = other.proposal;
+  paint(true);
+}

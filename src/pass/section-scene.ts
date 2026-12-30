@@ -25,6 +25,7 @@ export function sectionScene(
     tags: boolean,
     move: boolean,
     mainCuts?: { a: V; b: V }[],
+    redirect?: { stop: V; main: V },
   ) {
     const q = s.row.fixed,
       t = q.base.t;
@@ -43,6 +44,7 @@ export function sectionScene(
         t,
         false,
         mainCuts,
+        redirect?.stop,
       );
     };
     const custom = lens === "section" || lens === "whole";
@@ -89,7 +91,7 @@ export function sectionScene(
       } else {
         if (move)
           stage.move(new V(10, 8, 104), new V(-1, 0.82, 0.28), 258, 150);
-        tag(h.q.join, "3″ main", -29, -49, "far");
+        tag(redirect?.main ?? h.q.join, "3″ main", -29, -49, "far");
         tag(q.start, "Wall", 31, -28, "section");
         tag(h.shower, "Shower", 34, 51, "trap");
       }

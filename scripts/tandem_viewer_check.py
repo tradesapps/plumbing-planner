@@ -40,6 +40,22 @@ with sync_playwright() as pw:
         page.click('[data-pin="b"]')
         assert "0.37783" in page.inner_text("#progress") and not page.is_visible("#save")
         assert page.is_disabled("#solve")
+        page.click("#combine")
+        assert "One main tie" in page.inner_text("#result")
+        shot("joined")
+        with page.expect_download() as save:
+            page.click("#save")
+        combo=json.load(open(save.value.path()))
+        assert combo["pins"]["initialB"]==combo["combined"]["b"]["diagonal"]
+        with open(f"/tmp/combined-{w}.json","w") as out:
+            json.dump(combo,out)
+        page.check("#keep")
+        assert page.is_disabled("#combine") and not page.is_visible("#save")
+        page.click('[data-pin="a"]')
+        assert page.is_disabled("#combine") and page.is_disabled("#solve")
+        page.uncheck("#keep")
+        assert page.is_disabled("#combine") and page.is_enabled("#solve")
+        page.click('[data-pin="b"]')
         page.select_option("#preset","edge")
         assert "open" in page.inner_text("#progress")
         assert page.is_disabled("#solve")

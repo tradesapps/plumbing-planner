@@ -1,3 +1,4 @@
+import type { Combined } from "./combine";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { dispose, workbench } from "../wall/workbench";
@@ -24,9 +25,14 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     wood: boolean,
     tags: boolean,
     move: boolean,
+    tie?: Combined,
   ) {
     const { A, B, main, crossing, collision, kind } = q;
-    const approach = view === "joints" || view === "conflict" || view === "b";
+    const approach =
+      view === "far" ||
+      view === "joints" ||
+      view === "conflict" ||
+      view === "b";
     // In the overlap example draw proposals at both stations. Only a
     // connected proposal supplies a cut list for the shared receiver.
     const cold = A.t < B.t ? A : B,
@@ -44,13 +50,22 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
       wood,
       tags,
       move && !approach,
-      cuts,
+      tie ? [B.pipes.upstream, B.pipes.downstream] : cuts,
+      tie ? { stop: tie.diagonal.b, main: B.join } : undefined,
     );
     dispose(parts);
     parts = new T.Group();
     stage.scene.add(parts);
     const { feed, diagonal, upstream, downstream } = B.pipes;
-    tube(port, feed.b, 1.1875, gold, "b");
+    if (tie) {
+      tube(port, tie.feed.b, 1.1875, gold, "b");
+      tube(tie.feed.b, tie.link.a, 1.28, fitting, "conflict");
+      tube(tie.link.a, tie.link.b, 1.1875, gold, "conflict");
+      tube(tie.diagonal.b, tie.join, 1.28, fitting, "conflict");
+      hub(tie.diagonal.b, A.b.clone().negate(), "conflict");
+      hub(tie.feed.b, B.v.clone().negate(), "conflict");
+      hub(tie.link.a, B.v, "conflict");
+    } else tube(port, feed.b, 1.1875, gold, "b");
     elbow(feed.b, diagonal.a, B.v, B.b, "b");
     tube(diagonal.a, diagonal.b, 1.1875, gold, "joints");
     tube(upstream.b, downstream.a, 1.805, fitting, "joints");
@@ -59,7 +74,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     hub(downstream.a, B.v, "joints", true);
     hub(diagonal.b, B.b.clone().negate(), "joints");
     const center = A.join.clone().lerp(B.join, 0.5);
-    if (!main) {
+    if (!main && !tie) {
       const ring = mesh(
         new T.TorusGeometry(collision ? 2.6 : 3.5, 0.13, 12, 60),
         kind === "unresolved" ? gold : red,
@@ -71,17 +86,19 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     }
     if (approach) {
       stage.clearTags();
-      const midpoint = main
-        ? main[1].a.clone().lerp(main[1].b, 0.5)
-        : collision
-          ? crossing
-          : center;
+      const midpoint = tie
+        ? tie.join
+        : main
+          ? main[1].a.clone().lerp(main[1].b, 0.5)
+          : collision
+            ? crossing
+            : center;
       if (view === "b") {
         if (move) stage.move(port, new V(-0.48, 1, 0.73), 42, 35);
         stage.add(port, "Fixed 2″ end", 34, -48, () => focus("whole"));
       } else {
         if (move) {
-          if (view === "joints") {
+          if (view === "joints" || view === "far") {
             const low = Math.min(A.turn.z, B.turn.z),
               high = Math.max(A.join.z, B.join.z);
             stage.move(
@@ -94,24 +111,26 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
             stage.move(
               midpoint,
               new V(-0.73, 0.66, 0.4),
-              Math.max(26, collision ? 26 : Math.abs(q.delta) + 14),
+              Math.max(26, tie || collision ? 26 : Math.abs(q.delta) + 14),
               27,
             );
         }
         if (view === "conflict")
           stage.add(
             midpoint,
-            main
-              ? "Shared cut"
-              : collision
-                ? "Pipes cross"
-                : kind === "short"
-                  ? "Short link"
-                  : "Check profile",
+            tie
+              ? "600 wye"
+              : main
+                ? "Shared cut"
+                : collision
+                  ? "Pipes cross"
+                  : kind === "short"
+                    ? "Short link"
+                    : "Check profile",
             28,
             -54,
             () => focus("joints"),
-            main ? "pass" : "warn",
+            tie || main ? "pass" : "warn",
           );
         else {
           stage.add(
@@ -125,17 +144,19 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           stage.add(B.pipes.feed.b, "Branch B", -28, 48, () => focus("b"));
           stage.add(
             midpoint,
-            main
-              ? "Shared cut"
-              : collision
-                ? "Crossing"
-                : kind === "short"
-                  ? "Spacing"
-                  : "Check profile",
+            tie
+              ? "600 wye"
+              : main
+                ? "Shared cut"
+                : collision
+                  ? "Crossing"
+                  : kind === "short"
+                    ? "Spacing"
+                    : "Check profile",
             24,
             -48,
             () => focus("conflict"),
-            main ? "pass" : "warn",
+            tie || main ? "pass" : "warn",
           );
         }
       }
