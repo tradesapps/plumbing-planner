@@ -670,3 +670,46 @@ node_modules/.bin/vite-node scripts/pin-trials.ts > /tmp/held.ndjson
 node_modules/.bin/vite-node scripts/run-stops.ts | python3 -B scripts/run_stops_check.py /tmp/held.ndjson
 python3 -B scripts/run_stops_viewer_check.py http://localhost:3000/locked.html
 ```
+
+### One layout across uncertain readings
+
+Choose `/locked.html?case=P03-4` then **Hold stack height · allow rotation**
+and **Test measurement error**. The nominal 3D selection and export stay
+unchanged. Each comparison row can choose a different cut, grade and offset.
+Within a row the *same* rigid parts must work for every allowed reading.
+
+Here the back wall can be 1/32″ closer than the stated depth. Each stud
+bore center can be displaced radially up to 1/64″ in its face plane, with
+the same displacement at both faces of a hole. These are synthetic stress
+values. No socket movement, adverse bearing change, diameter tolerance or
+framing permission is assumed. All other geometry stays nominal.
+
+The rear clearance is worst with the nearest wall, so construct the offset
+in that contracted bay. At each face the maximum distance to a bore center
+can increase by exactly 1/64″ by shifting the center directly away from the
+farthest point of the projected pipe. A pass must therefore keep this much
+extra radial margin at every face. The same bound must hold for wood at
+the bore edges. Recheck both stack run stops, B's selected lower pipe and
+the final strokes.
+
+| Proposed extra space above each trial | Full allowance | Bare clearance only | No single physical layout across readings |
+| --- | ---: | ---: | ---: |
+| None | 0 | 0 | 125 |
+| 1/32″ | 35 | 90 | 0 |
+| 1/16″ | 45 | 80 | 0 |
+
+In all 80 remaining exceptions the full-allowance interval exclusion
+succeeds even with the rear crossing test omitted. Extra depth alone cannot
+fix those at the original stack height with this fitting order. A failed
+guarantee allows some individual measurements to work. It does not establish
+a field obstruction. P02-2 illustrates the depth-independent limit.
+
+Independent projection and angular checks covered 3,858 intervals and
+replayed 250 placements against the contracted walls. The largest geometric
+residual was below 3e-13″. No budget stops occurred.
+
+```
+node_modules/.bin/vite-node scripts/pin-trials.ts > /tmp/held.ndjson
+node_modules/.bin/vite-node scripts/run-survey.ts | python3 -B scripts/run_survey_check.py /tmp/held.ndjson
+python3 -B scripts/run_survey_viewer_check.py http://localhost:3000/locked.html
+```

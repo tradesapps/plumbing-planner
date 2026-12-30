@@ -201,3 +201,36 @@
   line-height: 1.45;
   margin: 5px 0;
 }
+#checkReading {
+  border: 1px solid #779994;
+  padding: 8px;
+  margin-top: 4px;
+  width: 100%;
+  font-size: 13px;
+  background: #fff;
+}
+#errors {
+  padding: 10px;
+  background: white;
+  margin-top: 10px;
+  border-radius: 6px;
+}
+.stress {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #dce6e5;
+  margin-top: 8px;
+}
+.stress strong {
+  font-size: 12px;
+  color: #9e3925;
+}
+.stress[data-status="pass"] strong {
+  color: #017563;
+}
+.stress[data-status="allowance"] strong {
+  color: #8d5012;
+}

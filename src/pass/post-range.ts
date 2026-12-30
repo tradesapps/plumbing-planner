@@ -70,7 +70,6 @@ export function postRange(
     height !== undefined &&
     (!(height > 35.3 && height < 35.55) ||
       shared?.pitch !== undefined ||
-      reading !== 0 ||
       shared?.extraDiameter !== undefined)
   )
     throw Error("Check stack height study");

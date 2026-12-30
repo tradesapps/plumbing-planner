@@ -1,3 +1,4 @@
+import { surveyRun } from "./run-survey";
 import { comparisonPacket } from "./locked-replay";
 import { stayLevel } from "./run-stops";
 import { ventSite } from "./vent-choice";
@@ -96,6 +97,58 @@ function choose(r: LockRow) {
       ". Rise " +
       fmt(t.config.pitch ?? 0.25) +
       " per foot. B stays pinned.</p><p>Only the original fitting order and ¼″–0.26″/ft. A turn requires a loose wye. Changing settings leaves this comparison.</p>";
+  }
+  if (sameHeight) {
+    const original = sameHeight.level.s;
+    const btn = document.createElement("button");
+    btn.id = "checkReading";
+    btn.textContent = "Test measurement error";
+    pane.append(btn);
+    btn.onclick = () => {
+      const table = document.createElement("div");
+      table.id = "errors";
+      table.setAttribute("role", "status");
+      const answers = [0, 1 / 32, 1 / 16].map((gain) =>
+        surveyRun(original, gain),
+      );
+      table.innerHTML =
+        "<strong>One layout for all readings</strong><p>Allow 1/32″ less rear space and up to 1/64″ radial error at each stud hole. Keep the same stack height and drop B.</p>" +
+        answers
+          .map((a, i) => {
+            const label = {
+              pass: "Full allowance",
+              allowance: "Wood clears only",
+              excluded: "No guarantee",
+              unfinished: "Unfinished",
+            }[a.status];
+            const proof = a.proof;
+            const evidence = proof
+              ? "A cut " +
+                fmt(proof.cut) +
+                " · " +
+                fmt(proof.pitch) +
+                " per foot. Worst wood gap " +
+                fmt(proof.gap) +
+                "."
+              : "";
+            return (
+              '<div class="stress" data-status="' +
+              a.status +
+              '"><b>' +
+              ["As drawn", "+ 1/32″ depth", "+ 1/16″ depth"][i] +
+              "</b><strong>" +
+              label +
+              "</strong></div>" +
+              (proof ? "<p>" + evidence + "</p>" : "")
+            );
+          })
+          .join("") +
+        (answers[2].shapeOnly
+          ? "<p>Extra depth alone cannot restore full allowance through these stud holes at this stack height.</p>"
+          : "") +
+        "<p>Each row can use a different vent and offset. No guarantee means this family cannot cover every reading with one layout. The 3D view and download still show the nominal selection.</p>";
+      btn.replaceWith(table);
+    };
   }
   if (!change.hidden) {
     const reference = ventSite(s.depth).trial(r.cut, 0).q.row.fixed.fitting!;
@@ -345,6 +398,7 @@ const examples = e("challenge") as unknown as HTMLSelectElement;
 const depth = e("depth") as unknown as HTMLSelectElement;
 const picks: Record<string, string> = {
   "P02-2": "Between marks",
+  "P03-4": "Survey error",
   "P10-3": "Wood only",
   "P01-4": "Blocked",
   "P02-1": "Both held",
