@@ -47,9 +47,20 @@ export function fixedPosts(
   shift: number,
   cut = startLink,
   lastError = 0,
+  pitch = 0.25,
 ) {
   const depth = startMark + shift;
-  const q = head(seed.base, depth, -1, cut, seed.diameter, true, shank);
+  const q = head(
+    seed.base,
+    depth,
+    -1,
+    cut,
+    seed.diameter,
+    true,
+    shank,
+    undefined,
+    pitch,
+  );
   const n = seed.hits.length;
   if (
     q.hits.length !== n ||

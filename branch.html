@@ -54,6 +54,25 @@
           <button id="fixed">B glued</button
           ><button id="free">B unbuilt</button>
         </div>
+        <div class="rise">
+          <div class="row">
+            <label for="pitch">Vent rise per foot</label
+            ><output id="grade"></output>
+          </div>
+          <input
+            type="range"
+            id="pitch"
+            min="500"
+            max="520"
+            step="1"
+            value="500"
+          />
+          <div class="pair">
+            <button id="flat">Reset to ¼″</button
+            ><button id="solve">Try best rise</button>
+          </div>
+          <p id="matches"></p>
+        </div>
         <div id="result" role="status"></div>
         <div class="row">
           <h2>Junction height</h2>
@@ -79,15 +98,18 @@
           <p>
             The stack center is fixed in plan. Set its junction height above the
             floor. Rotation about the stack is free. This compares one pair of
-            45s, one 323 street turn, 1:48 pitch and 1.573″ of additional depth.
-            A’s upright and B’s lower pipes remain fixed.
+            45s, one 323 street turn, 0.25–0.26″ per foot and 1.573″ of
+            additional depth. A’s upright and B’s lower pipes remain fixed.
           </p>
           <p>
             B glued keeps all ten stops of the upper offset. B unbuilt permits
             recutting before installation. Nearest fit considers the 17
-            displayed marks. These are synthetic interference checks with trial
-            profiles. Verify direction, access, framing, dimensions and vent
-            use. Assembly with an installed B has not been tested.
+            displayed marks at the selected rise. Try best rise keeps the
+            junction in place and maximizes the smaller of the stud reserve and
+            crossing clearance among 21 samples. The comparison leaves any gaps
+            between samples open. These are synthetic interference checks with
+            trial profiles. Verify direction, access, framing, dimensions and
+            vent use. Assembly with an installed B has not been tested.
           </p>
         </details>
       </aside>

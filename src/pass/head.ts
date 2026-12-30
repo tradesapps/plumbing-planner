@@ -29,10 +29,12 @@ export function rollPair(
   hand: Hand,
   spacing: number,
   tail?: { spacing: number; hand: Hand },
+  pitch = 0.25,
 ) {
   const span = new V(x - origin.x, 0, z - origin.z);
   const L = span.length();
-  const slope = Math.atan(1 / 48),
+  if (!(pitch >= 0.25 && pitch <= 0.26)) throw Error("Check upper grade");
+  const slope = Math.atan(pitch / 12),
     s = Math.sin(slope),
     k = Math.cos(slope);
   const forward = (c * (1 - s)) / k;
@@ -83,6 +85,7 @@ export function head(
   allowed = true,
   tie?: Tie,
   upperSource: Base["h"]["settings"]["source"] = base.h.settings.source,
+  pitch = 0.25,
 ) {
   const { h, t } = base;
   const { bay, wall } = h.low;
@@ -106,7 +109,7 @@ export function head(
     end: third,
     offset,
     branch,
-  } = rollPair(first, x, z, hand, link + 2 * a, parts ?? undefined);
+  } = rollPair(first, x, z, hand, link + 2 * a, parts ?? undefined, pitch);
   const fitting = parts ? endTurn(parts, h.low, third, out, branch) : null;
   const end = fitting?.stop ?? third;
   const leave = at(first, mid, a),
@@ -191,6 +194,7 @@ export function head(
   return {
     base,
     upperSource,
+    pitch,
     fitting,
     first,
     start,
@@ -228,6 +232,7 @@ export function headPacket(q: Head) {
       : "Proposed square stud openings. Geometric extension to a plan coordinate only. No stack fitting, structural permission, flood rim or vent approval. All lower assumptions remain.",
     upper: {
       source: q.upperSource,
+      ...(q.pitch === 0.25 ? {} : { pitch: q.pitch }),
       fixed: [q.base.t.seat, q.start],
       hand: q.hand,
       link: q.link,

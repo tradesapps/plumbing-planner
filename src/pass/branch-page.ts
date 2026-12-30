@@ -4,7 +4,7 @@ import "./share.css";
 import "./branch.css";
 import { branchPacket, branchStudy, type BranchRow } from "./fixed-b";
 import { tandemScene, type Camera } from "./tandem-scene";
-const study = branchStudy();
+let study = branchStudy();
 const e = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const fmt = (v: number) => +v.toFixed(7) + "″";
 const view = tandemScene(e("space"), focus);
@@ -53,30 +53,54 @@ const labels = {
   unresolved: "Unresolved",
 };
 const buttons = new Map<BranchRow, HTMLButtonElement>();
-for (const key of ["fixed", "free"] as const) {
-  const line = document.createElement("div");
-  line.innerHTML = `<b>${key === "fixed" ? "Glued" : "Free"}</b>`;
-  for (const pair of study.marks) {
-    const row = pair[key];
-    const b = document.createElement("button");
-    b.className = row.status;
-    b.title = `B ${key} · ${fmt(row.shift)} · ${labels[row.status]}`;
-    b.setAttribute("aria-label", b.title);
-    b.dataset.tick = String(row.shift * 64);
-    b.dataset.mode = key;
-    b.onclick = () => choose(row);
-    line.appendChild(b);
-    buttons.set(row, b);
+function bands() {
+  e("bands").replaceChildren();
+  buttons.clear();
+  for (const key of ["fixed", "free"] as const) {
+    const line = document.createElement("div");
+    line.innerHTML = `<b>${key === "fixed" ? "Glued" : "Free"}</b>`;
+    for (const pair of study.marks) {
+      const row = pair[key];
+      const b = document.createElement("button");
+      b.className = row.status;
+      b.title = `B ${key} · ${fmt(row.shift)} · ${labels[row.status]}`;
+      b.setAttribute("aria-label", b.title);
+      b.dataset.tick = String(row.shift * 64);
+      b.dataset.mode = key;
+      b.onclick = () => choose(row);
+      line.appendChild(b);
+      buttons.set(row, b);
+    }
+    e("bands").appendChild(line);
+    e(key).onclick = () => choose(study.marks[8 + selected.shift * 64][key]);
   }
-  e("bands").appendChild(line);
-  e(key).onclick = () => choose(study.marks[8 + selected.shift * 64][key]);
 }
+const slider = document.getElementById("pitch") as HTMLInputElement;
+function setGrade(p: number) {
+  study = branchStudy(p);
+  bands();
+  choose(
+    study.marks[8 + selected.shift * 64][selected.held ? "fixed" : "free"],
+  );
+}
+slider.oninput = () => setGrade(+slider.value / 2000);
+e("flat").onclick = () => setGrade(0.25);
 function choose(row: BranchRow) {
   selected = row;
   const { held, station, shift, cut, t, over, status } = row;
   const other = study.marks[8 + shift * 64][held ? "free" : "fixed"];
   const nearest = study.nearest(shift, held);
   const pass = status === "conditional";
+  const grades = study.pitches(shift, held);
+  slider.value = String(Math.round(row.pitch * 2000));
+  e("grade").textContent = fmt(row.pitch);
+  e("matches").textContent =
+    grades.passing.length + " of 21 rises pass here · 0.0005″ steps";
+  e("solve").disabled = !grades.best;
+  e("solve").onclick = () => {
+    if (grades.best) setGrade(grades.best.pitch);
+  };
+
   buttons.forEach((b, r) => b.setAttribute("aria-pressed", String(r === row)));
   e("height").textContent = fmt(station.y);
   e("nearest").disabled = !nearest || pass;
@@ -111,7 +135,13 @@ e("save").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob(
-      [JSON.stringify(branchPacket(selected.shift, selected.held), null, 2)],
+      [
+        JSON.stringify(
+          branchPacket(selected.shift, selected.held, selected.pitch),
+          null,
+          2,
+        ),
+      ],
       { type: "application/json" },
     ),
   );
@@ -134,5 +164,7 @@ e("tags").onclick = () => {
 };
 e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
+bands();
 choose(selected);
+if (params.get("case") === "rise") e("solve").click();
 focus(camera);

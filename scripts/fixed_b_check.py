@@ -18,7 +18,7 @@ for row in map(json.loads,sys.stdin):
     start,turn,end=[pt(row[k]) for k in ("first","corner","third")]
     error.append(dist(start,(-16.970888731445122,25.88,2.1897610220809973)))
     out=pt(row["out"])
-    error.extend([abs(dot(out,out)-1),abs(out[1]*48-hypot(out[0],out[2]))])
+    error.extend([abs(dot(out,out)-1),abs(out[1]*12-row["pitch"]*hypot(out[0],out[2]))])
     for a,b,length in ((start,turn,2.26+row["cut"]),(end,mark,5.32)):
         v=vector(a,b)
         error.extend([abs(dist(a,b)-length),abs(v[1]-length/sqrt(2)),abs(dot(v,out)-length/sqrt(2))])
@@ -56,5 +56,5 @@ for row in map(json.loads,sys.stdin):
         assert p["crossingB"]["pipes"]==pipes and p["pins"]["holes"]==holes
         error.append(inspect(p,row["vent"]))
     worst=max(*error,worst)
-assert sum(tests.values())==258 and worst<1e-8
+assert sum(tests.values())==(714 if "--rise" in sys.argv else 258) and worst<1e-8
 print(dict(tests),worst)

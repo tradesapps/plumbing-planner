@@ -452,3 +452,16 @@ The independent check ran 129 heights under both pin states. It reconstructed an
 node_modules/.bin/vite-node scripts/fixed-b.ts | python3 -B scripts/fixed_b_check.py
 python3 -B scripts/branch_viewer_check.py http://localhost:3000/branch.html
 ```
+
+### Keep the original junction, change the grade
+
+Open `/branch.html?case=rise` and compare **Reset to ¼″** with **Try best rise**. At the original junction with B glued, 18 of 21 sampled vent rises from 0.250″ through 0.260″ per foot work. At 0.257″ per foot the vent clears B by 0.00639058″ and keeps 0.00718836″ beyond its stud allowance. The unchanged B to rear plane gap is still only 0.00113662″. The connector cut becomes 4.58737467″. Both ends of the riser, all six bore faces, the stack center in XYZ and all ten B stops stay put.
+
+The score compares the smaller of the vent crossing and remaining stud allowance among the 21 samples. It ignores the constant B to rear plane gap. A's end fitting is free to turn around the vertical stack before installation. The winning sample changes the wye bearing by about 0.141°, moving its side stop 0.00599″. This is a different part pose, with no joint flex or socket play.
+
+For pitch p in inches per foot substitute r = p/12 for 1/48 in the height equation and use f = c(√(1+r²) − r). Verify the direction, both diagonal dot products, six faces and new stack center. Independent replay over 714 mark and pin combinations found 130 full passes, 302 allowance-only, 224 wood and 58 crossing conflicts. No sampling failure is an exclusion over all pitches.
+
+```sh
+node_modules/.bin/vite-node scripts/fixed-b.ts --rise | python3 -B scripts/fixed_b_check.py --rise
+python3 -B scripts/branch_viewer_check.py http://localhost:3000/branch.html
+```

@@ -14,8 +14,8 @@ export function ventSite(extra: number) {
   const base = main.result!;
   const seed = base.row.fixed;
   const d = dropB(base, undefined, true, "print", "left");
-  function trial(cut: number, i: number) {
-    const row = fixedPosts(seed, 0, cut);
+  function trial(cut: number, i: number, pitch = 0.25) {
+    const row = fixedPosts(seed, 0, cut, 0, pitch);
     const q = { ...base, row };
     const a = row.fixed;
     seam(a, seed);

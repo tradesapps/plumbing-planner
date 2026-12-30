@@ -47,7 +47,9 @@ def check(row):
     assert upper["link"]>=1.374 and run>=.687 and riser["upperCut"]>=1.374
     xyz=pt(upper["station"])
     start=pt(riser["terminal"])
-    slope=atan(1/48)
+    pitch=upper.get("pitch",.25)
+    assert .25<=pitch<=.26
+    slope=atan(pitch/12)
     # Solve the horizontal angle between the two pipe vectors
     # independently, then rotate this entire construction onto the mark.
     def vector(yaw,pitch):

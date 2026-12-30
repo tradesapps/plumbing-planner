@@ -29,6 +29,17 @@ with sync_playwright() as pw:
         expect("inspect","-0.000142")
         assert p.is_disabled("#save")
         p.screenshot(path=f"/tmp/branch-{w}.png")
+        expect("matches","18 of 21")
+        p.click("#solve")
+        expect("result","Both clear")
+        expect("grade","0.257")
+        expect("inspect","0.0063906")
+        p.screenshot(path=f"/tmp/pitched-{w}.png")
+        g=export()
+        assert g["branch"]["pitch"]==g["upper"]["pitch"]==.257
+        assert abs(g["branch"]["shift"])<1e-10 and g["pins"]["rigidOffset"]==g["crossingB"]["pipes"]
+        p.click("#flat")
+        expect("result","Pipes overlap")
         p.click("#free")
         expect("result","Both clear")
         a=export()
@@ -42,7 +53,7 @@ with sync_playwright() as pw:
         assert a["pins"]["riser"]==b["pins"]["riser"]
         p.click('[data-mode="fixed"][data-tick="-2"]')
         c=export()
-        assert c["pins"]==b["pins"] and c["upper"]["link"]!=b["upper"]["link"]
+        assert g["pins"]==b["pins"] and c["pins"]==b["pins"] and c["upper"]["link"]!=b["upper"]["link"]
         p.click('[data-mode="fixed"][data-tick="-4"]')
         expect("result","Allowance short")
         assert p.is_disabled("#save")
