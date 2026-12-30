@@ -25,3 +25,13 @@ Before implementing the inverse solve, [40 controls](../tests/landing/frozen.jso
 - `node_modules/.bin/vite-node scripts/landing.ts` recovered 5 of 40 using the five stations and 40 of 40 with continuous placement. The largest midpoint discrepancy across reconstructed lengths, positions (inches) and unit directions was below 4 × 10⁻¹⁴.
 - `npx vitest run tests/landing tests/stack` checks the known locations only after discovery, including both band edges, held cuts, allowance versus interference, and moving just outside each reference band.
 - The controls were constructed to have solutions in this exact family. The sample says nothing about the probability that a random bathroom is routable. It establishes one reason a plausible search can miss real geometry.
+
+## Interactive test
+
+Open `/landing.html?case=grid`. The five markers all miss. Switch to **Continuous**. On the left band, hold the floor pipe and switch to the right. The far terminal and the whole gold pipe remain fixed while the drop changes position. **Bends** looks into the joist bay with the near board removed, **End** looks down the pipe and **Below** shows both joists. Switching cameras does not change the solution.
+
+![Wall, two bends and fixed floor pipe](landing.jpg)
+
+Release the hold, choose **Fixed at 35½″** for the plate and deck, then change to 35¼″. The remaining strip of physically clear pipe misses part of the requested allowance. Fixed at 36″, neither side fits through those coaxial holes, even before the extra allowance. This conclusion concerns only the exact 45° pair. The saved trial contains the assumed opening, any held endpoints, both physical and allowance intervals, and only a replayed connected result has a cut list.
+
+The two roll angles use the Reach dry-fitting coordinate frame. The first roll is measured from the forward horizontal direction towards increasing X around the plumb leg. The second is measured from a turn back towards the original inlet direction. See `src/landing/replay.ts` for the rotations.

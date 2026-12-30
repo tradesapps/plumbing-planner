@@ -1,0 +1,85 @@
+.mode {
+  grid-template-columns: 1fr 1fr;
+}
+#chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#chart {
+  margin-bottom: 10px;
+}
+#choices {
+  display: flex;
+  gap: 6px;
+}
+#choices button {
+  flex: 1;
+  line-height: 1.35;
+  font-size: 13px;
+  border: 1px solid #ccd9d6;
+  min-height: 43px;
+  padding: 6px 3px;
+}
+#choices button[aria-pressed="true"] {
+  color: #fff;
+  background: #176853;
+  border-color: #176853;
+}
+#choices span {
+  display: block;
+  font-weight: 450;
+  font-size: 12px;
+}
+#station {
+  margin-top: 12px;
+}
+#result {
+  margin-top: 12px;
+}
+#picked {
+  padding: 10px;
+  gap: 10px;
+}
+#picked select {
+  flex: 1;
+  min-width: 0;
+}
+#picked button {
+  font-size: 13px;
+}
+#holdNote,
+#replay {
+  font-size: 13px;
+}
+#cuts {
+  font-size: 13px;
+}
+#readout b {
+  font-size: 13px;
+}
+#readout p {
+  color: #d7e9f0;
+  margin-top: 3px;
+  font-size: 12px;
+}
+#readout {
+  max-width: min(390px, calc(100% - 82px));
+}
+#readout[data-state="blocked"] {
+  border-color: #ff8e76;
+}
+#readout[data-state="allowance"] {
+  border-color: #ffc267;
+}
+@media (max-width: 760px) {
+  #readout p {
+    display: none;
+  }
+  #readout b {
+    font-size: 11px;
+  }
+  #readout {
+    max-width: calc(100% - 70px);
+  }
+}

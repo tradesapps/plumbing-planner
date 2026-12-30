@@ -29,6 +29,7 @@ export function scene(host: HTMLElement, pick: (p: Piece) => void) {
     pin: Pin | undefined,
     wood: boolean,
     labels: boolean,
+    extension?: (group: T.Group) => void,
   ) {
     dispose(parts);
     parts = new T.Group();
@@ -106,6 +107,7 @@ export function scene(host: HTMLElement, pick: (p: Piece) => void) {
     }
     const vertical = (a: V, b: V, id: Piece) => tube(a, b, 1.23, fitting, id);
     for (const id of Object.keys(names) as Piece[]) {
+      if (extension && id === "bottom") continue;
       const cut = pipe(c, r, id),
         u = unit(cut.a, cut.b);
       const mismatch = pin?.id === id && !t.matches;
@@ -203,7 +205,7 @@ export function scene(host: HTMLElement, pick: (p: Piece) => void) {
             label: "Stud",
             kind: "stud",
             box: {
-              min: { x: 0, y: -0.75, z: -2.75 },
+              min: { x: extension ? 1.5 : 0, y: -0.75, z: -2.75 },
               max: { x: 64, y: 0.75, z: 2.75 },
             },
             depthIn: 5.5,
@@ -224,7 +226,7 @@ export function scene(host: HTMLElement, pick: (p: Piece) => void) {
           false,
         );
         m.rotation.z = Math.PI / 2;
-        m.position.set(h.x, 32, 0);
+        m.position.set(h.x, extension ? 32.75 : 32, 0);
         parts.add(m);
       }
       const a = h.i < 2 ? u : c.axes.right;
@@ -263,6 +265,7 @@ export function scene(host: HTMLElement, pick: (p: Piece) => void) {
       -46,
       "vanity",
     );
+    extension?.(parts);
     stage.showTags(labels);
     stage.renderer.shadowMap.needsUpdate = true;
   }
@@ -279,5 +282,5 @@ export function scene(host: HTMLElement, pick: (p: Piece) => void) {
         53,
       );
   }
-  return { draw, frame, zoom: stage.zoom };
+  return { draw, frame, zoom: stage.zoom, move: stage.move, add: stage.add };
 }

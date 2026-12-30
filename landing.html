@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Wall to floor</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Wall to floor</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="room" aria-pressed="true">3D</button
+          ><button data-view="bay">Bends</button
+          ><button data-view="axis">End</button>
+          <button data-view="plan">Below</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <small>TWO RIGID 45° BENDS</small><button id="reset">Reset</button>
+        </div>
+        <h1>Find the missing drop</h1>
+        <p>
+          The wall can shift. The far end of the floor pipe and its ¼″ per foot
+          fall are fixed.
+        </p>
+        <div class="mode">
+          <button id="five">Five positions</button>
+          <button id="every">Continuous</button>
+        </div>
+        <div class="row">
+          <label for="station">Stack center</label><output id="x"></output>
+        </div>
+        <div id="chart"></div>
+        <div id="choices"></div>
+        <input type="range" id="station" min="0" max="1000" value="500" />
+        <section id="result" aria-live="polite"></section>
+        <div id="picked">
+          <select id="piece" aria-label="Pipe to hold">
+            <option value="outlet">Floor pipe</option>
+            <option value="drop">Vertical drop</option>
+            <option value="link">Stack link</option></select
+          ><button id="pin">Hold pipe</button>
+        </div>
+        <p id="holdNote"></p>
+        <label for="deck">Plate &amp; subfloor openings · Ø2⅝″</label>
+        <select id="deck">
+          <option value="free">Propose at stack center</option>
+          <option value="35.5">Fixed at 35½″</option>
+          <option value="35.25">Fixed at 35¼″</option>
+          <option value="36">Fixed at 36″</option>
+        </select>
+        <div class="notes">
+          <h2>Cut &amp; roll check</h2>
+          <div class="ledger" id="cuts"></div>
+          <p id="replay"></p>
+        </div>
+        <details class="notes">
+          <summary>How the two bands work</summary>
+          <p>
+            Two exact 45° elbows must roll sideways to finish slightly below
+            horizontal. Too little sideways travel makes the two hubs overlap.
+            Too much lifts the first hub into the floor. A fixed hole can remove
+            one or both choices.
+          </p>
+          <p>
+            With a free opening, hold the floor pipe and swap sides. Both ends
+            stay fixed. Holding the vertical drop fixes the stack center
+            instead.
+          </p>
+          <p>
+            Positions run from 32″ to 40″ along the wall. The floor terminal is
+            at (36⅜, −8¾, 32) inches. The bars on the chart show the limits of
+            each continuous band. The studs and joists below share 16″ centers.
+          </p>
+        </details>
+        <section class="notes">
+          <h2>Scope of this trial</h2>
+          <p>
+            Constructed wall and floor. Two ABS 321 elbows, catalog cuts,
+            matching tee and trap pitches assumed. The deck is cut away past the
+            plate. Use Below to show both joists. Verify actual shells,
+            supports, vents, access and drilling permissions.
+          </p>
+          <p>
+            Nominal contact at a band edge leaves no reserve there. This test
+            keeps the upper stack laterally free and the washer and vanity
+            inlets fixed.
+          </p>
+        </section>
+        <button id="save">Save trial JSON</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/landing/page.ts"></script>
+  </body>
+</html>
