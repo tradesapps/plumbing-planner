@@ -112,3 +112,61 @@
   font-weight: 600;
   color: #993b24;
 }
+#orders {
+  font-size: 13px;
+}
+#orderStatus {
+  display: block;
+  margin: 10px 0 6px;
+}
+#firstPart {
+  margin: 10px 0;
+}
+#firstPart button {
+  display: grid;
+  grid-template-columns: 90px 1fr 72px;
+  width: 100%;
+  padding: 5px 4px;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  border: 0;
+  text-align: left;
+}
+#firstPart button[aria-pressed="true"] {
+  background: #e1edea;
+  color: #164435;
+}
+#firstPart b {
+  text-align: right;
+}
+.track {
+  background: #e8e7e3;
+  position: relative;
+  height: 8px;
+  border-radius: 3px;
+}
+.track span {
+  display: block;
+  height: 8px;
+  border-radius: 3px;
+}
+.track i {
+  position: absolute;
+  width: 2px;
+  height: 18px;
+  top: -5px;
+  background: #173240;
+}
+#partWhy {
+  background: #f1f5f6;
+  padding: 8px;
+  border-radius: 7px;
+}
+#moreTurns {
+  margin: 10px 0;
+}
+#moreTurns ul {
+  margin: 6px 0;
+  padding-left: 17px;
+}

@@ -510,3 +510,21 @@ Outward interval checks cover both headings and the full stated grade range. The
 node_modules/.bin/vite-node scripts/tail-block.ts | python3 -B scripts/tail_block_check.py
 python3 -B scripts/tail_block_viewer_check.py http://localhost:3000/branch.html
 ```
+
+### Can a different order of elbows get through?
+
+Open `/branch.html?case=orders`. Select a row to see the minimum rise each first fitting consumes, working back from the installed 601 socket. The black line is the most rise available, allowing the center to touch the bottom of the last opening after subtracting the pipe radius.
+
+This comparison keeps the preceding straight-through-stud and trial profile assumptions. It requires at least ¼″ per horizontal foot of rise toward the stack along every leg and full seats. Only 1½″ 321, 323, 324 and 326 elbows and straight pipe are in scope. Either street orientation can be used. Two hubs need at least 2 × 0.687″ of cut pipe, unlike ends seat directly, and two spigots cannot meet. The study uses Revit table lengths.
+
+- The wye branch alone is too steep. A 45° hub connection uses at least 2.504″ along that branch. A 22½° turn still needs another bend to head through the hole. Even the direct 326 uses at least 1.25 sin 45° + 1.75 sin 22½° of rise. That exceeds the available 1.54712″ upper bound by over 0.00646″.
+- Only a direct 323 survives. A straight from there is covered above. Any intervening turn in the stack bay must have its center at X ≥ 28 + √(1.25² − 1.0625²). Allowing the spherical cap inside the bore favors a path. After reserving rise from the center plane to that X, the next leg has vertical component below 0.07917 because its minimum length is 2.38″.
+- The 45° cone gives two bearings. One puts the next center past the allowed wall depth. The other points nearly along X. At the two stud faces a center can move at most 0.1125″ each way over 1.5″ of wood. Even with that tilt, the angle between the leg and the bore passage is less than 21.39°. A single intervening elbow needs at least 22½°.
+- With two or more intervening elbows, the first two legs cannot reverse X. The second is at least 1.75″ long. Its centers differ by at most 1″ in depth and 0.21776″ in height. These two legs together need over 3.739″ along X, with less than 3.643″ available. More upstream turns cannot change that requirement.
+
+This excludes this fitting set in this synthetic bay at the original pin. The rotated installation checks the opposite outcome with the same stack center. No assumptions about unmeasured molded profiles, other ports or field suitability follow from either result.
+
+```sh
+node_modules/.bin/vite-node scripts/order-block.ts | python3 -B scripts/order_block_check.py
+python3 -B scripts/order_block_viewer_check.py http://localhost:3000/branch.html
+```
