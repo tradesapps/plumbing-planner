@@ -48,3 +48,17 @@ python3 scripts/triple_viewer_check.py http://localhost:3000/landing.html
 The Python check starts at (36, 3.9375, 0) with forward direction down and the first zero-roll bend towards +Z. It carries a local orthonormal basis through each turn. The remaining roll values are relative to the previous bend plane. Across both sets it reproduced every retained position within 5 × 10⁻¹⁴″, checking direction, exposure, grade and first hub height independently. It does not recheck every body clearance.
 
 For the first 60°–45°–45° recipe the nominal cuts are about 5.72563″, 2.01585″, 1.78813″ and 23.37826″. Independent rounding to 1/16″ and 1° misses by 0.09168″ and 0.25966°. The final grade drops to 0.22613″/ft, below the ¼″/ft trial minimum. The full-precision witness does not establish tolerance to field rounding.
+
+## Two already-cut connectors
+
+At `/landing.html?case=fixed` choose **Use two pre-cut connectors**. Default values come from rounding only the two inner pipe lengths to the nearest sixteenth. Try 2″ and 1 13/16″. The control admits two different arrangements. The first solves with a 5.71354″ vertical cut and a 23.37730″ floor cut. The second needs 5.46913″ and 23.55946″. These displayed numbers are rounded for reading. The export retains full precision. A pair of 2″ pieces also works in one screened arrangement.
+
+Keep the stack, floor pipe terminal, direction and fitting sequence. Assign the two connector cuts, add each adjacent takeoff and call the resulting distances d and e. On each cone branch solve
+
+    d uₓ(θ) + e vₓ(θ) = 0.375
+
+where θ is the first roll. Bracket every observed sign change at ½° spacing, bisect and check both endpoints. Then calculate the other two cuts and relative rotations, replay without the generated centers and repeat the interference screen. Less than 1½″ cannot cover both socket depths. A search miss at any usable length remains unresolved, since a narrow root or tangency could evade the sampling.
+
+On the first screened example of each of the 15 catalog orders, rounding both connectors to 1/16″ and recalculating recovered 15 orders, 13 with multiple placements. Rounding them to ¼″ recovered 12. This is a check on a selected set of easy-to-verify witnesses. No general recovery rate follows. A retained length alone is different from a held pipe whose two ends are immovable. The outer cuts and angles still require a precision check. In particular, the first sixteenth example misses by about 0.152″ if the other lengths and rolls are then rounded independently to sixteenths and whole degrees.
+
+Replay all recovered tape variants independently with `node_modules/.bin/vite-node scripts/triple_tape.ts | python3 scripts/triple_replay.py`. It checks 28, 24, 23 and 22 candidates respectively at 1/16″, ⅛″, ¼″ and ½″ increments. These sets overlap.

@@ -1,3 +1,4 @@
+import { recut, rounded } from "./tape";
 import { control, catalog, type Option3 } from "./catalog";
 import { audit45 } from "./audit";
 import { baseline, trial } from "../landing/join";
@@ -53,19 +54,53 @@ export function panel(draw: () => void, back: () => void) {
         (k) => k.s.turns.join() === field("sequence").value,
       )!;
       const slider = field("alternative");
-      slider.max = String(row.passes.length);
-      slider.disabled = row.passes.length < 2;
-      option = row.passes[Number(slider.value) - 1];
-      const { s, check, clearance, build } = option;
-      const used = s.turns.includes(22.5);
+      const precut = field("precut").checked;
+      el("preFields").hidden = !precut;
+      const L = field("L").valueAsNumber,
+        M = field("M").valueAsNumber;
+      const invalid = ![L, M].every((n) => n >= 0 && n <= 36);
+      const found = precut && !invalid ? recut(row.s, L, M) : null;
+      const plans = precut ? (found?.plans ?? []) : row.passes;
+      el("solution").hidden = plans.length === 0;
+      const used = row.s.turns.includes(22.5);
       field("version").disabled = !used;
+      el("family").textContent = precut
+        ? "With both connector lengths given, vary the first roll in half-degree steps. Refine sign changes on both directional branches. A tangency or a very narrow roll range may escape this search."
+        : "";
+      if (plans.length === 0) {
+        const title = invalid
+          ? "Check both lengths"
+          : found?.status === "short"
+            ? "Too short for two sockets"
+            : "No verified placement found";
+        const note = invalid
+          ? "Use lengths from 0 to 36 inches."
+          : found?.status === "short"
+            ? "Each pipe needs at least 1½″ for the two socket insertions."
+            : "No result from the sampled rolls survived replay and clearance. Other settings remain possible.";
+        read.className = "no";
+        read.innerHTML = `<h2>${title}</h2><p>${note}</p>`;
+        hud.dataset.state = "blocked";
+        hud.innerHTML = `<b>${title}</b>`;
+        draw();
+        return;
+      }
+      slider.max = String(plans.length);
+      slider.disabled = plans.length < 2;
+      option = plans[Number(slider.value) - 1];
+      const { s, check, clearance, build } = option;
+      const q = rounded(s, build, 1 / 16, 1);
+      el("round").innerHTML =
+        `<span>Endpoint miss</span><b>${inch(q.error)}</b><span>Axis error</span><b>${q.angle.toFixed(3)}°</b><span>Outlet fall</span><b>${q.grade.toFixed(4)}″/ft</b><span>All legs meet grade</span><b>${q.passesFall ? "Yes" : "No"}</b>`;
       const other = reconstruct(
         { ...s, source: s.source === "print" ? "revit324" : "print" },
         build,
       );
-      heading = "Same hole · nominal connection";
+      heading = precut
+        ? "Both connector cuts held"
+        : "Same hole · nominal connection";
       detail = `${s.turns.join("° → ")}°. Minimum exposed connector ${inch(Math.min(check.exposures[1], check.exposures[2]))}. No change to the upper stack link.`;
-      el("number").textContent = slider.value + " of " + row.passes.length;
+      el("number").textContent = slider.value + " of " + plans.length;
       el("stats").textContent =
         `The closest pair of modeled parts has at least ${inch(clearance.margin)} between ${clearance.pair.join(" and ")}. ${used ? "Using the other setback without recutting misses by " + inch(other.error) + "." : "This set avoids the disputed 22½° part."}`;
       const label = [
@@ -83,8 +118,9 @@ export function panel(draw: () => void, back: () => void) {
           .join("");
       el("accuracy").textContent =
         "Replayed from full-precision cuts and rotations. Endpoint error under 0.000001″. Rolls use the forward bend plane as zero.";
-      el("family").textContent =
-        `${all.filter((a) => a.best).length} of 27 ordered triples returned screened examples. We sampled the first roll every degree and solved the cuts continuously for each compatible direction. Unlisted sequences can still work. Only three 45s receive a separate exclusion test here.`;
+      if (!precut)
+        el("family").textContent =
+          `${all.filter((a) => a.best).length} of 27 ordered triples returned screened examples. We sampled the first roll every degree and solved the cuts continuously for each compatible direction. Unlisted sequences can still work. Only three 45s receive a separate exclusion test here.`;
     }
     read.innerHTML = `<h2>${heading}</h2><p>${detail}</p>`;
     hud.innerHTML = `<b>${isMix ? option!.s.turns.join("° · ") + "°" : heading}</b><p>Stack and deck opening hold at 36″.</p>`;
@@ -121,6 +157,19 @@ export function panel(draw: () => void, back: () => void) {
     render();
   };
   field("alternative").oninput = render;
+  for (const name of ["L", "M"])
+    field(name).oninput = () => {
+      field("alternative").value = "1";
+      render();
+    };
+  field("precut").onchange = () => {
+    if (field("precut").checked && option) {
+      field("L").value = String(Math.round(option.build.cuts[1] * 16) / 16);
+      field("M").value = String(Math.round(option.build.cuts[2] * 16) / 16);
+    }
+    field("alternative").value = "1";
+    render();
+  };
   el("download").onclick = () => {
     if (!option) return;
     const a = document.createElement("a");
@@ -133,6 +182,8 @@ export function panel(draw: () => void, back: () => void) {
                 "Nominal 2-inch ABS. Assumed fitting profiles. No construction clearance.",
               job,
               wallLink: wall.t.c.cuts.link,
+              preCut: field("precut").checked,
+              roundedTrial: rounded(option.s, option.build, 1 / 16, 1),
               ...option,
             },
             null,
@@ -152,6 +203,7 @@ export function panel(draw: () => void, back: () => void) {
     wall,
     option: () => option,
     open() {
+      field("precut").checked = false;
       mode = "mix";
       loadRows();
       render();

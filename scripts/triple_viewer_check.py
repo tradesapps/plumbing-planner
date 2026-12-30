@@ -32,6 +32,21 @@ with sync_playwright() as pw:
         shot("default")
         saved=export()
         assert saved["check"]["agrees"] and saved["clearance"]["separate"]
+        assert "0.0917" in page.inner_text("#round")
+        click("#precut")
+        check("Both connector cuts held")
+        assert "1 of 2" in page.inner_text("#number")
+        assert export()["build"]["cuts"][1:3]==[2,1.8125]
+        shot("tape")
+        page.fill("#M","1.375")
+        check("Too short")
+        assert not page.is_visible("#download")
+        page.fill("#M","")
+        check("Check both lengths")
+        page.fill("#M","2")
+        check("Both connector cuts held")
+        assert export()["build"]["cuts"][1:3]==[2,2]
+        click("#precut")
         click("[data-set=two]")
         check("hubs overlap")
         click("[data-set=three]")

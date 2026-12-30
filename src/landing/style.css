@@ -131,3 +131,23 @@
   color: #627880;
   opacity: 0.8;
 }
+#preFields {
+  background: #f1f6f3;
+  border-radius: 9px;
+  padding: 4px 14px 12px;
+  margin: 12px 0;
+}
+#preFields input {
+  padding: 7px 9px;
+  border-radius: 6px;
+  width: 100%;
+  font: inherit;
+  background: #fff;
+  border: 1px solid #b3c6c0;
+}
+#preFields p {
+  font-size: 13px;
+}
+#preFields label {
+  margin-top: 6px;
+}
