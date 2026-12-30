@@ -302,9 +302,16 @@ export function bridgePacket(
       ? seatB(v, access.headroom, access.plan)
       : undefined;
   if (key === "seat" && !seating?.pass) throw Error("No screened final stroke");
-  if (!v.pass) throw Error("No screened crossing");
+  return { ...wallPacket(...args), ...crossingRecord(v, seating) };
+}
+
+export function crossingRecord(
+  v: CrossingB,
+  seating?: ReturnType<typeof seatB>,
+) {
+  if (!v.pass || (seating && !seating.pass))
+    throw Error("No screened crossing");
   return {
-    ...wallPacket(...args),
     scope:
       "B upper stop open. Existing vent, changed space behind the bay, added ABS 100 and four 324s. Check actual wall, fittings, supports, slope, usage and access. No fixture or approval claim.",
     crossingB: {

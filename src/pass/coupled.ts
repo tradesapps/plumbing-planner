@@ -1,0 +1,140 @@
+import { solveTandem, type Positions } from "./tandem";
+import { dropB, wallPacket } from "./drop-b";
+import { crossB, crossingBay, crossingRecord } from "./cross-b";
+import { seatB } from "./seat-b";
+
+export type RequestB = {
+  positions: Positions;
+  loose: boolean;
+  extra: number;
+  headroom: number;
+  budget: number;
+};
+const centered = ["left", "right", undefined] as const;
+const shifts = [-1 / 32, -3 / 64].map((shift) => ({
+  bends: 3 as const,
+  shift,
+}));
+export function proposeB(request: RequestB) {
+  const { positions, loose, extra, headroom, budget } = request;
+  if (
+    typeof loose !== "boolean" ||
+    !Number.isSafeInteger(budget) ||
+    budget < 0 ||
+    !(
+      (extra === 0 || extra >= 1.5) &&
+      extra <= 2 &&
+      headroom >= 0 &&
+      headroom <= 2
+    )
+  )
+    throw Error("Check joint limits");
+  const main = solveTandem(positions, "b");
+  const bay = crossingBay(main.initial);
+  if (extra < bay.back - 1e-9)
+    return { status: "bay" as const, bay, main, checked: 0 };
+  const q = main.result;
+  if (!q) return { status: "main" as const, bay, main, checked: 0 };
+  const pin = main.initial.B.pipes.feed;
+  if (
+    !pin.a.equals(q.B.pipes.feed.a) ||
+    !pin.b.equals(q.B.pipes.feed.b) ||
+    !bay.a.equals(q.row.fixed.seat) ||
+    !bay.b.equals(q.row.fixed.end)
+  )
+    throw Error("Pin moved");
+  const choices = loose ? [...shifts, ...centered] : [...centered];
+  const rows = [];
+  let checked = 0;
+  loop: for (const choice of choices) {
+    if (checked >= budget) break;
+    const d = dropB(q, undefined, true, "print", choice);
+    if (!d.pass) throw Error("Recheck lower controls");
+    for (const turn of ["straight", "rolled"] as const) {
+      const over = crossB(q, d, 0, extra, turn);
+      for (const order of ["whole", "staged"] as const) {
+        if (checked >= budget) break loop;
+        checked++;
+        const seating = over.pass ? seatB(over, headroom, order) : null;
+        const margin = Math.min(
+          d.check.bay,
+          d.check.pairs.margin,
+          d.allowanceGap,
+          over.clearance,
+          over.wall,
+          over.edge,
+          seating?.margin ?? Infinity,
+        );
+        rows.push({
+          id: checked,
+          choice,
+          d,
+          turn,
+          over,
+          order,
+          seating,
+          margin,
+          pass: !!seating?.pass,
+        });
+      }
+    }
+  }
+  const total = choices.length * 4,
+    complete = checked === total;
+  const solutions = rows
+    .filter((x) => x.pass)
+    .sort((a, b) => a.d.parts.length - b.d.parts.length || b.margin - a.margin);
+  return {
+    status: "menu" as const,
+    bay,
+    main,
+    q,
+    rows,
+    solutions,
+    complete,
+    checked,
+    total,
+  };
+}
+
+export type MenuB = Extract<ReturnType<typeof proposeB>, { status: "menu" }>;
+export type TrialB = MenuB["rows"][number];
+
+// Recompute from the displayed request and stable enumeration index.
+// No stale geometry or caller-supplied status can reach this export.
+export function proposalPacket(request: RequestB, id: number) {
+  const found = proposeB(request);
+  if (found.status !== "menu") throw Error("No proposal for this site");
+  const row = found.solutions.find((x) => x.id === id);
+  if (!row?.seating?.pass)
+    throw Error("No screened proposal for this selection");
+  const { main, q, checked, total, complete } = found;
+  const { initial } = main;
+  return {
+    ...wallPacket(q, undefined, true, "print", row.choice),
+    ...crossingRecord(row.over, row.seating),
+    proposal: {
+      request,
+      id,
+      checked,
+      total,
+      complete,
+      turn: row.turn,
+      plan: row.order,
+      stationA: q.a,
+      stationB: q.b,
+      feedStart: initial.B.pipes.feed.a,
+      feedEnd: initial.B.pipes.feed.b,
+      vent: [initial.row.fixed.seat, initial.row.fixed.end],
+      margin: row.margin,
+      note: "One screened synthetic option. The vent, B feed and B diagonal stay fixed. The free upper B endpoint follows its selected plumb axis. Only final seating strokes from staged positions were checked. No field or code verdict.",
+    },
+    pins: {
+      hold: "b",
+      start: request.positions,
+      initialA: initial.A.pipes.diagonal,
+      initialB: initial.B.pipes.diagonal,
+      fixedFeed: initial.B.pipes.feed,
+    },
+  };
+}

@@ -281,3 +281,20 @@ This starts with parts already aligned. The top pipe appears in its starting pos
 node_modules/.bin/vite-node scripts/seat-b.ts | python3 -B scripts/seat_b_check.py
 python3 -B scripts/seat_b_viewer_check.py http://localhost:3000/tandem.html
 ```
+
+### Find a route across both branches
+
+Use [the proposal viewer](../propose.html) at `/propose.html`. Compare Vent, Drop, Main and All on the same selection. The B station is a site input. Within that site both ends of B’s feed and diagonal remain fixed. A’s upper vent stays put while A can change its drain cuts and station. The original example uses an inclined shower, trial wall depth, printed B bends and two separate 601s.
+
+At B station 115″ the first suggested option moves A from 111″ to 125.37775″. B moves left 3/64″ inside the same hole, leaving 1/64″ above the extra radial allowance. Five of twenty listed combinations pass with 1 19/32″ added behind the wall and 13/16″ overhead. They all roll the offset toward the stud and seat the top pipe last. Option 7 has the same finished shape as 8 but runs out of overhead by 1/32″. Option 6 misses the vent clearance. A centered inlet keeps three of twelve combinations. These are counts of geometry and seating choices. The same final shape can appear under two orders.
+
+The search enumerates the centered pair of four-bend overshoots and the six-bend lower route. A loose inlet also permits printed three-bend routes shifted left 1/32″ or 3/64″. Each has a straight-back or rolled four-bend upper offset recalculated from the selected inlet. The free top follows its axis. A blocked offset skips the stroke test. Passing choices rank by lower bend count, then the smallest of selected modeled gaps. This score is for comparing options only. It omits fitting profile uncertainty and does not establish field tolerance. Final seating assumes parts are already staged.
+
+Set the budget to one to see a stopped search. Try 1½″ rear space for a complete miss within this menu. No extra space gives a separate swept-pipe obstruction inside this bay. At station 132″ the join is undecided, while 134″ rules out the specified two-wye arrangement by length. None of these conclusions rules out other bays, joins, or fitting arrangements. Export rebuilds only a passing selection and records the search limits.
+
+The separate Python calculation predicts each trial using projected rear-wall distance, overhead lift and available main length. It then reconstructs both branches and checks the held endpoints on every positive export. The 204 synthetic requests include repeated shapes and different budgets.
+
+```sh
+node_modules/.bin/vite-node scripts/propose.ts | python3 -B scripts/propose_check.py
+python3 -B scripts/propose_viewer_check.py http://localhost:3000/propose.html
+```

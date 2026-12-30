@@ -6,7 +6,7 @@ from drop_b_check import inspect as lower, pt, along
 def inspect(row):
     errors=[lower(row)]
     t=row["crossingB"]
-    assert t["number"]==324 and t["extra"] in (2,1.59375,1.75)
+    assert t["number"]==324 and 1.5<=t["extra"]<=2
     a,b=map(pt,t["vent"])
     # Verified stops on A's existing vent, also checked in the lower replay.
     assert row["upper"]["tie"]["stop"]==t["vent"][1]
@@ -26,7 +26,7 @@ def inspect(row):
     assert min(front)>1.64895 and min(back)>1.25263
     up=(0,1,0)
     wall=pt(row["wallB"]["wall"])
-    assert wall==(23.625-3/64,4.6875,1.75)
+    assert wall[1:]==(4.6875,1.75) and wall[0] in (23.625,23.625-1/32,23.625-3/64)
     start=along(wall,up,1/8)
     errors.append(dist(along(wall,up,-27/32),pt(t["connector"]["a"])))
     errors.append(dist(along(start,up,27/32),pt(t["connector"]["b"])))

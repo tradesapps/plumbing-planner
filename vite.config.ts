@@ -25,6 +25,7 @@ export default defineConfig({
         "studs.html",
         "section.html",
         "tandem.html",
+        "propose.html",
         "stack.html",
         "landing.html",
         "return.html",

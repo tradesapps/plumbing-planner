@@ -1,0 +1,49 @@
+aside > h2 {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 20px;
+}
+#choice {
+  font-size: 13px;
+  line-height: 1.45;
+}
+#choice strong {
+  display: block;
+  margin: 12px 0 2px;
+}
+#choice .warn {
+  color: #903b19;
+}
+#save {
+  margin-top: 11px;
+}
+#save:enabled {
+  background: var(--teal);
+  color: white;
+}
+.fields > div {
+  min-width: 0;
+}
+.fields button {
+  width: 100%;
+  margin-top: 36px;
+  background: #edf2ef;
+}
+select {
+  font-size: 14px;
+  padding-inline: 8px;
+}
+@media (max-width: 910px) {
+  .stage button {
+    padding: 6px;
+  }
+}
+@media (max-width: 370px) {
+  .stage button {
+    font-size: 11px;
+    padding: 6px 4px;
+  }
+  header small {
+    display: none;
+  }
+}

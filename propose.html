@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Route options</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Route options</span><small>ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-view="bridge">Vent</button
+          ><button data-view="drop">Drop</button
+          ><button data-view="joints">Main</button
+          ><button data-view="whole">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>Two drains, one main</h1>
+          <p>
+            Hold B’s feed and diagonal plus A’s vent. Refit A at the main and
+            take B past the vent.
+          </p>
+        </div>
+        <div id="result" role="status"></div>
+        <div id="options">
+          <label for="option">Compare routes</label
+          ><select id="option"></select>
+          <div id="choice"></div>
+          <button id="save">Download selected route · JSON</button>
+        </div>
+        <h2>Site &amp; search</h2>
+        <div class="fields">
+          <div>
+            <label for="inlet">B at the hole</label
+            ><select id="inlet">
+              <option value="free">Loose</option>
+              <option value="fixed">Centered</option>
+            </select>
+          </div>
+          <div>
+            <label for="station">B station</label
+            ><select id="station">
+              <option>100</option>
+              <option selected>115</option>
+              <option>126</option>
+              <option>132</option>
+              <option>134</option>
+            </select>
+          </div>
+        </div>
+        <div class="fields">
+          <div>
+            <label for="depth">Extra rear space</label
+            ><select id="depth">
+              <option value="0">None</option>
+              <option value="1.5">1½″</option>
+              <option value="1.59375" selected>1 19/32″</option>
+              <option value="1.75">1¾″</option>
+              <option value="2">2″</option>
+            </select>
+          </div>
+          <div>
+            <label for="capRoom">Overhead</label
+            ><select id="capRoom">
+              <option value=".6875">11/16″</option>
+              <option value=".75">¾″</option>
+              <option value=".8125" selected>13/16″</option>
+              <option value=".875">⅞″</option>
+            </select>
+          </div>
+        </div>
+        <div class="fields">
+          <div>
+            <label for="limit">Search budget</label
+            ><select id="limit">
+              <option value="20">All listed trials</option>
+              <option>8</option>
+              <option>4</option>
+              <option>1</option>
+              <option>0</option>
+            </select>
+          </div>
+          <div><button id="reset">Reset example</button></div>
+        </div>
+        <details class="notes">
+          <summary>What counts as a route?</summary>
+          <p>
+            Synthetic example. B has three centered lower shapes and two more if
+            loose. Each gets two upper offsets with four 22½° bends and two
+            final seating orders. A’s drain station can move. A’s shower is
+            inclined. The top of B follows its plumb axis.
+          </p>
+          <p>
+            Rank by fewest lower bends, then by selected modeled gaps. Only the
+            last axial strokes from aligned positions are checked. Nominal
+            dimensions and proxy envelopes leave actual profiles, staging,
+            slope, code and site permission unverified.
+          </p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/propose-page.ts"></script>
+  </body>
+</html>
