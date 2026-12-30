@@ -1,3 +1,4 @@
+import { emptyChart } from "./spacing-panel";
 import "../wall/style.css";
 import "../study/style.css";
 import "./style.css";
@@ -173,6 +174,7 @@ function showTest(t: Trial, index = 0) {
     (r) => {
       current = r;
       $("empty").hidden = !!r;
+      if (!r) $("empty").innerHTML = emptyChart(t);
       $("world")
         .parentElement!.querySelectorAll<HTMLElement>(".top,.zoom,#views")
         .forEach((el) => {
@@ -369,5 +371,10 @@ if (query === "challenge") {
 
 if (query === "inside") {
   showTest(solve({ ...settings, policy: "slide", site: examples.inside.site }));
+  camera("detail");
+}
+
+if (query === "proof") {
+  showTest(solve({ ...settings, policy: "slide", site: examples.tight.site }));
   camera("detail");
 }

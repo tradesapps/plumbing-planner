@@ -131,3 +131,38 @@ Try **Drop A → Pin & solve** and change only B's measured center to 26.725. Th
 A simple check at the original two openings holds the grades at ½ and ⅜ inch per foot and the offset cut at 3 3/16″. Centering gives a 0.04432″ overlap at the wyes. Moving A left and B right by 1/32″ each gives 0.01815″ of space. This is a geometric witness with only 0.004625″ of exposed pipe elsewhere. The search also adjusts cut length and positions, so its first result leaves more room. **Clear wood only** shows how an allowance miss looks. The site is synthetic. No drilling authorization, molded fitting verification or joint play is implied.
 
 For the CLI use `"policy":"slide"`. The solver runs the centered control first, then tries lateral room at four grades per wall for the two-bend offset. It tests clearance-only positions separately after strict search misses. With pins, both XYZ coordinates at both ends constrain a small linear program for each grade pair. The budget counts candidate probes, excluding the computations used to generate them. Pins are checked again during replay with a numerical tolerance of 10⁻⁹″. A failed search still leaves untested settings.
+
+## Which negative results can we defend?
+
+Open **[/pair.html?case=proof](../pair.html?case=proof)**. All three examples below fix A at X25, both opening diameters at 2¾″ and the measured main. Switch the dropdown to compare. The chart gives upper bounds rounded **up**, even if that last digit makes a narrow case look unresolved.
+
+| Example | B center | Additional condition | Direct, at most | Two bends on A, at most |
+|---|---:|---|---:|---:|
+| Room in the holes | 26.71875 | Centered with reserve | 1.784″ | 7.975″ |
+| Clear wood only | 26.5625 | Anywhere retaining reserve | 1.796″ | 7.988″ |
+| Too close for both patterns | 26.375 | Anywhere clearing physical OD | 1.734″ | 7.925″ |
+
+Two 601 wyes with their angled branches entering at 45° need at least 8″ of separation along the main. The first row rules out only centered placements. The second excludes even off-center placements at full allowance. In both rows the viewer has an actual route under the next weaker condition. In the third, neither pattern can work even at zero extra allowance. All three claims assume the catalog stop and socket dimensions. These conclusions say nothing about additional bends, other connector pitches, a different main, other fittings or alternate wall planes.
+
+### Coverage argument
+
+Take both wall grades independently over [¼, ½] inches per foot. Partition each axis into contiguous closed bands. All quantities below are intervals over a whole band including its ends. Distance is in inches. For wall grade G put g = G / 12. The direct outer branch has unit components (v, −gv, ±z), where v = √(2305/2)/(48+g) and z = √(1−v²(1+g²)). If even the upper end of gv√2305 is less than 1, branch fall is too low. Otherwise the lateral range at Y = ⅜ lies within X ± R, with R = (bore diameter − D√(1+g²))/2 − 1.125g. D is 2.5 with allowance, 2.375 without. Reject a band only when even the upper bound R is negative. Set the permitted displacement to zero for the centered control.
+
+Given actual drop station x and K = 1+g², the main intersection expressed as distance along the main from its start is
+
+```text
+W = (√2305 / 48) (x + K·16·v/z − 5.375g − M·gain) / (1 + g/48)
+gain = K·(v/z)·wz − wx − g·h
+```
+
+For direct connections M = 0. For the A-side offset, (wx, −h, wz) is the unit direction across the bay with h = 1/√1025. The two outer legs are parallel. The middle leg forms 45° with each, following the across-bay root. Their total outer length must accommodate at least 13.875″ of fittings and sockets. Thus the middle leg's center distance M lies in [4.5, (16 − 13.875z)/wz], regardless of how the spare length is divided between the outer legs. The first limit is two 1.5″ takeoffs and two ¾″ sockets. Considering all such lengths enlarges the set over what the search may actually use.
+
+The checker uses integer intervals scaled by 10¹² and outward rounding on products, quotients and square roots. It takes the union hull of station bounds on each wall before testing both wye orders. Upper separation is max(A high − B low, B high − A low). Ignoring pins, access, other clashes and body constraints can only broaden this bound. An upper bound below 8 excludes the pattern. An upper bound of 8 or more establishes nothing. Exclusions do not depend on a successful candidate search.
+
+### Independent checks
+
+The browser and CLI recompute the coverage record on opening an exported test. To audit the three cases by a separate calculation, install mpmath 1.3.0 and run `python3 scripts/paired_spacing_audit.py 128`. This version uses interval bearings and spherical angles in Python instead of projecting Cartesian unit vectors in TypeScript. It bounds the two-bend paths respectively by 7.972372″, 7.984645″ and 7.922235″ at 128 bands. Bounds can differ with band count.
+
+Run `npx vite-node scripts/check-paired-spacing.ts` to test the envelope against independently constructed positive or wood-clear routes. The 224 fixtures provide 532 applicable comparisons, since each witness can satisfy several nested conditions. The method is specific to the two declared shapes.
+
+![Scoped spacing exclusion on the third site](reach/pair-bound.jpg)

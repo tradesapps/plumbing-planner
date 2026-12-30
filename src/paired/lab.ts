@@ -1,3 +1,4 @@
+import { spacingPanel } from "./spacing-panel";
 import { radius } from "./slide";
 import { svg } from "../wall/icons";
 import {
@@ -84,6 +85,12 @@ function answer(row: Picked) {
   );
 }
 function noHit(t: Trial) {
+  if (t.proof.physical.excluded && t.proof.physical.jog.reason === "spacing")
+    return status(
+      "bad",
+      "Wyes too close in both patterns",
+      "Under the stated assumptions these two layouts cannot fit. Even the best possible spacing falls short of 8″. Other arrangements are still open.",
+    );
   switch (t.query.answer) {
     case "cutoff":
       return status(
@@ -161,7 +168,7 @@ export function studyPanel(
   el.innerHTML =
     form(t) +
     `<div class="labBody">${row ? answer(row) : noHit(t)}
- ${!row && t.query.answer === "menu-miss" && t.s.policy !== "slide" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
+ ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
  ${
    row && q
      ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
@@ -171,6 +178,7 @@ export function studyPanel(
  <dt>Least exposed pipe</dt><dd>${inches(q.gap)}</dd><dt>Radial spare at bores</dt><dd>${inches(q.clearance)}</dd></dl></div>${datumTable(row.r, t.s.pins)}`
      : ""
  }
+ ${spacingPanel(t)}
  <details><summary>What did search cover?</summary><p>Two patterns with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Only Use room can move a pipe sideways inside a fixed opening. All four options use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
  <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
  </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;

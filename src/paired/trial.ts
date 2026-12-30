@@ -1,3 +1,4 @@
+import { coverage, agrees } from "./spacing";
 import { compareStops } from "./datum";
 import {
   findPair,
@@ -24,6 +25,10 @@ export const examples = {
       A: { x: 24.790802, diameter: 2.625 },
       B: { x: 26.553093, diameter: 2.625 },
     },
+  },
+  tight: {
+    name: "Too close for both patterns",
+    site: { A: { x: 25, diameter: 2.75 }, B: { x: 26.375, diameter: 2.75 } },
   },
   inside: {
     name: "Room in the holes",
@@ -109,7 +114,23 @@ export function solve(s: Settings) {
   });
   const query = findPair(s.site, s.budget, pins, s.policy);
   const entries = [...query.fit, ...query.near];
-  return { s: { ...s, pins }, query, entries };
+  const proof = coverage(s.site);
+  for (const q of entries) {
+    const key = q.cut ? "jog" : "direct";
+    const centered = q.A.x === s.site.A.x && q.B.x === s.site.B.x;
+    const use =
+      q.status === "fit"
+        ? centered
+          ? proof.centered
+          : proof.reserve
+        : proof.physical;
+    if (
+      use[key].excluded ||
+      q.linkGap + 8 > (use[key].upperMicros ?? 0) / 1e6 + 1e-9
+    )
+      throw Error("Witness contradicts the spacing bound");
+  }
+  return { s: { ...s, pins }, query, entries, proof };
 }
 export type Trial = ReturnType<typeof solve>;
 export function select(t: Trial, index = 0) {
@@ -154,6 +175,7 @@ export function serialize(t: Trial, index = 0) {
     index,
     verdict: t.query.answer,
     probes: t.query.tried,
+    spacing: t.proof,
     selected: row?.choice ?? null,
     comparison: row ? compareStops(row.r, t.s.pins) : null,
     ends: row
@@ -172,6 +194,8 @@ export function restore(x: ReturnType<typeof serialize>) {
   if (!x || x.schema !== "reach-site-1" || x.units !== "in")
     throw Error("Expected a site study");
   const t = solve(x.settings);
+  if (x.spacing !== undefined && !agrees(t.s.site, x.spacing))
+    throw Error("Changed spacing calculation");
   const row = select(t, x.index);
   if (
     !Number.isInteger(x.index) ||

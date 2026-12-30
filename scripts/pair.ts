@@ -1,3 +1,4 @@
+import { coverage } from "../src/paired/spacing";
 import { compareStops } from "../src/paired/datum";
 import { restore, serialize } from "../src/paired/trial";
 import { readFileSync } from "node:fs";
@@ -43,6 +44,7 @@ if (params.schema === "reach-site-1") {
     JSON.stringify(
       {
         ...data,
+        spacing: coverage(params.site),
         selected: choice,
         comparison: checked ? compareStops(checked.r) : null,
         ends: checked
