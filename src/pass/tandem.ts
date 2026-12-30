@@ -220,6 +220,32 @@ export function solveHeldB(p: Positions, flat = false) {
   }
   return { ...original, result, state: "found" as const };
 }
+// Preview only. Neither main.result nor the passing cut list is modified.
+export function closeMain(b: number, tail: number) {
+  if (!Number.isFinite(tail) || tail < 0 || tail > 0.25)
+    throw Error("Check tail reserve");
+  const q = tandem({ a: windows.a[1] - tail * c, b }, true);
+  const space = q.exposed;
+  const shell = q.extent!;
+  if (
+    q.main ||
+    space >= 0.25 ||
+    Math.abs(q.A.pipes.downstream.length - 1.5 - tail) > eps
+  )
+    throw Error("Outside near case");
+  const contact = Math.min(...Object.values(shell.gaps));
+  const deficit = 0.25 - contact;
+  // Plan distance times slope factor gives pipe-axis travel.
+  return {
+    q,
+    tail,
+    space,
+    contact,
+    deficit,
+    planChange: deficit * c,
+    clear: contact > eps,
+  };
+}
 export function tandemPacket(t: Tandem) {
   if (!t.main) throw Error("No combined cut list");
   const h = fixedPacket(t.row);

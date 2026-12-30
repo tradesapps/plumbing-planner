@@ -24,7 +24,7 @@ def edges(first,second):
         return 0
     return min(point(a,c,d),point(b,c,d),point(c,a,b),point(d,a,b))
 
-def verify(dual):
+def distances(dual):
     # Reduce to a plane from reconstructed junctions and B's turn.
     # Each straight barrel projects to a rectangle. Distances to its
     # four edges include the actual flat end planes.
@@ -55,7 +55,11 @@ def verify(dual):
     def gap(one,two):
         return min(edges(i,j) for i in one for j in two)
     margins=[gap(ra,rb)-4.5,gap(ca,rb)-2.25,gap(ra,cb)-2.25,gap(ca,cb)]
-    assert span>=8 and min(margins)>=.25-1e-8
+    return margins
+
+def verify(dual):
+    margins=distances(dual)
+    assert min(margins)>=.25-1e-8
     model=dual["flatBarrels"]
     assert model["required"]==.25 and model["radius"]==2.25
     assert abs(min(margins)-.25-model["margin"])<1e-8

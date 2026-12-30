@@ -1,4 +1,4 @@
-import { solveHeldB, type Positions } from "./tandem";
+import { closeMain, solveHeldB, type Positions } from "./tandem";
 import { dropB, wallPacket } from "./drop-b";
 import { crossB, crossingBay, crossingRecord, type TopB } from "./cross-b";
 import { seatB, opposedSeats } from "./seat-b";
@@ -7,6 +7,7 @@ export type RequestB = {
   positions: Positions;
   loose: boolean;
   flat?: boolean;
+  near?: number;
   top?: TopB;
   extra: number;
   headroom: number;
@@ -35,8 +36,15 @@ export function proposeB(request: RequestB) {
   const bay = crossingBay(main.initial);
   if (extra < bay.back - 1e-9)
     return { status: "bay" as const, bay, main, checked: 0 };
-  const q = main.result;
-  if (!q) return { status: "main" as const, bay, main, checked: 0 };
+  const near =
+    request.flat &&
+    request.near !== undefined &&
+    main.state === "unresolved" &&
+    main.best < 8.25
+      ? closeMain(positions.b, request.near)
+      : undefined;
+  const q = main.result ?? (near?.clear ? near.q : null);
+  if (!q) return { status: "main" as const, bay, main, checked: 0, near };
   const pin = main.initial.B.pipes.feed;
   if (
     !pin.a.equals(q.B.pipes.feed.a) ||
@@ -85,7 +93,8 @@ export function proposeB(request: RequestB) {
           seating,
           closure,
           margin,
-          pass: !!seating?.pass,
+          exception: !!near && !!seating?.pass,
+          pass: !near && !!seating?.pass,
         });
       }
     }
@@ -100,6 +109,7 @@ export function proposeB(request: RequestB) {
     bay,
     main,
     q,
+    near,
     rows,
     solutions,
     complete,

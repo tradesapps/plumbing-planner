@@ -354,3 +354,18 @@ On 97 positions spaced 1/32″ from 131″ to 134″, the first test found 9. Th
 node_modules/.bin/vite-node scripts/flat-main.ts | python3 -B scripts/flat_main_check.py
 python3 -B scripts/flat_viewer_check.py http://localhost:3000/propose.html
 ```
+
+### What if the missing clearance is tiny?
+
+Open `/propose.html?case=reserve`. This uses both 601s, exact seats, a held feed and diagonal, and a flat-ended trial barrel on each wye. The displayed ¼″ is a chosen spacing target between trial envelopes. It is not a determination about code or workmanship.
+
+At B = 133⅜″, place A at its downstream limit. The final cut is 1½″, leaving no spare length at that end. There is 0.24730552″ between the two lip faces. Five options pass the other modeled screens, but each misses the chosen gap by 0.00269448″. They appear separately and cannot be exported as solutions. Adding 1/32″ to the tail increases the deficit to 0.03394448″.
+
+At B = 133½″ the same initial gap falls to 0.12227840″. Reserving ⅛″ for the tail would now leave the hub spacing **0.00272160″ short of the seated lengths themselves**. Changing the spacing preference cannot create the missing length. The visible correction is a counterfactual change along the main and its plan projection. No pinned pipe is shifted.
+
+At fixed B, every additional inch of tail costs exactly an inch of inter-wye length. The largest gap occurs at minimum tail. All five projection bounds increase monotonically with station spacing. In the 8″ to 8¼″ region the barrel gap is the smallest. Inspecting any such exception requires a positive modeled gap. Touching or short seats stop this inspection. With 17 tail choices per unresolved station, the independent check found 72 positive gaps below target and 64 insufficient seated lengths in 136 cases. No measured accuracy or general absence of routes follows.
+
+```sh
+node_modules/.bin/vite-node scripts/reserve.ts | python3 -B scripts/reserve_check.py
+python3 -B scripts/reserve_viewer_check.py http://localhost:3000/propose.html
+```

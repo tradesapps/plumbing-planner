@@ -16,6 +16,7 @@ const fmt = (n: number) => +n.toFixed(5) + "″";
 let top: RequestB["top"];
 const read = (): RequestB => ({
   flat: e("flat").checked,
+  near: e("tailSpace").value === "off" ? undefined : +e("tailSpace").value,
   positions: { a: 111, b: +e("station").value },
   top,
   loose: e("inlet").value === "free",
@@ -118,19 +119,23 @@ function choose(id: number) {
   e("stroke").value = "100";
   if (r.closure) camera = "splice";
   e("pinTop").disabled = !top && !r.pass;
-  const info = r.closure
-    ? "Fits in place · blocked stroke"
-    : r.pass
-      ? `${fmt(r.margin)} smallest selected gap`
-      : !s
-        ? `Vent overlap of ${fmt(-o.clearance)}`
-        : `Overhead short by ${fmt(-s.margin)}`;
-  e("readout").textContent = `${r.pass ? "Option" : "Miss"} ${id} · ${info}`;
+  const info =
+    r.exception && result.near
+      ? `Main reserve short by ${fmt(result.near.deficit)}`
+      : r.closure
+        ? "Fits in place · blocked stroke"
+        : r.pass
+          ? `${fmt(r.margin)} smallest selected gap`
+          : !s
+            ? `Vent overlap of ${fmt(-o.clearance)}`
+            : `Overhead short by ${fmt(-s.margin)}`;
+  e("readout").textContent =
+    `${r.pass ? "Option" : r.exception ? "Exception" : "Miss"} ${id} · ${info}`;
   e("choice").innerHTML =
     `<strong class="${r.pass ? "" : "warn"}">${info}</strong>
  <p>A station ${req.positions.a === result.q.a ? "stays at 111″" : "111″ → " + fmt(result.q.a)} · B held at ${fmt(result.q.b)}.</p>
  <p>${r.d.shift ? "Move B left " + fmt(-r.d.shift) + " in the same hole" : "B stays centered"}. ${fmt(r.d.allowanceGap)} above bore allowance.</p>
- <p>${r.closure ? `The middle group must lift ${fmt(r.closure.minLift)} to clear the lower sleeve and drop ${fmt(-r.closure.maxLift)} to clear the top. No aligned start in one piece.` : !s ? "Upper offset hits the fixed vent. Seating untested." : `${fmt(o.clearance)} at vent. ${r.order === "whole" ? "Lift together" : "Seat top pipe last"}. ${r.pass ? fmt(s.margin) + " left overhead." : "Finished shape fits, final lift does not."}`}</p>`;
+ <p>${r.closure ? `The middle group must lift ${fmt(r.closure.minLift)} to clear the lower sleeve and drop ${fmt(-r.closure.maxLift)} to clear the top. No aligned start in one piece.` : !s ? "Upper offset hits the fixed vent. Seating untested." : `${fmt(o.clearance)} at vent. ${r.order === "whole" ? "Lift together" : "Seat top pipe last"}. ${r.seating?.pass ? fmt(s.margin) + " left overhead." : "Finished shape fits, final lift does not."}`}</p>`;
   if (top) {
     const dx = Math.abs(o.start.x - top.x);
     e("choice").innerHTML +=
@@ -164,7 +169,13 @@ function update() {
   const trial = x.main.result?.extent;
   const inconclusive = x.main.state === "unresolved";
   e("mainTrial").hidden = x.status === "bay" || !(trial || inconclusive);
-  e("lipView").hidden = !trial;
+  const near = x.status === "bay" ? undefined : x.near;
+  e("lipView").hidden = !trial && !near?.clear;
+  e("shortList").hidden = !(inconclusive && req.flat && x.main.best < 8.25);
+  e("exceptionNote").textContent = near
+    ? `${near.space < 0 ? fmt(-near.space) + " short of seating" : fmt(near.space) + " between lips"}. Reaching ¼″ with this tail would take ${fmt(near.deficit)} more along the main (${fmt(near.planChange)} in plan). The pins have not moved.`
+    : "";
+
   e("spacing").textContent = trial
     ? `Flat ends leave ${fmt(trial.gaps.lips)} between faces and ${fmt(trial.margin)} above the tightest reserve. The earlier screen left this open.`
     : `At most ${fmt(x.main.best)} center spacing. The seats take 8″. ${req.flat ? "The trial needs at least 8¼″ including reserve." : "The initial screen asks for 10.37″. Try flat ends."}`;
@@ -181,10 +192,16 @@ function update() {
     const blocked = x.main.state === "excluded";
     panel.className = blocked ? "wood" : "allowance";
     summary(
-      blocked ? "Two wyes ruled out" : "Main spacing undecided",
-      blocked
-        ? `${fmt(x.main.shortage)} short with two separate 601s. A different join is outside this search.`
-        : "Enough length for seats, but the envelope check is inconclusive. No wall options tried.",
+      near
+        ? "No clear seat gap"
+        : blocked
+          ? "Two wyes ruled out"
+          : "Main spacing undecided",
+      near
+        ? "This tail setting uses all available spacing or more. No wall options tried."
+        : blocked
+          ? `${fmt(x.main.shortage)} short with two separate 601s. A different join is outside this search.`
+          : "Enough length for seats, but the envelope check is inconclusive. No wall options tried.",
     );
     focus("joints");
     return;
@@ -201,11 +218,21 @@ function update() {
           ? "Fewest lower bends first. Compare with misses below."
           : "Listed trials exhausted. Other shapes or assembly orders may work.",
   );
+  const exceptions = x.rows
+    .filter((r) => r.exception)
+    .sort((a, b) => a.d.parts.length - b.d.parts.length || b.margin - a.margin);
+  if (x.near) {
+    summary(
+      `${n} strict · ${exceptions.length} allowance only`,
+      `${x.checked} of ${x.total} tried. ${x.complete ? "" : "Search unfinished. "}Each exception clears the trial shapes but misses the ¼″ gap. Inspection only.`,
+    );
+  }
   const misses = x.rows
-    .filter((r) => !r.pass)
+    .filter((r) => !r.pass && !r.exception)
     .sort((a, b) => b.margin - a.margin);
   for (const [title, rows] of [
     ["Screened", x.solutions],
+    ["Reserve short · inspect only", exceptions],
     ["Misses · inspect only", misses],
   ] as const) {
     if (!rows.length) continue;
@@ -248,6 +275,10 @@ const controls = Array.from(
   ),
 );
 for (const c of controls) c.onchange = run;
+e("tailSpace").onchange = () => {
+  run();
+  if (result.status === "menu" && result.near) focus("conflict");
+};
 e("pinTop").onclick = () => {
   if (!top) {
     if (!chosen?.pass) return;
@@ -311,6 +342,13 @@ e("tags").onclick = () => {
 e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 update();
+if (new URLSearchParams(location.search).get("case") === "reserve") {
+  e("station").value = "133.375";
+  e("flat").checked = true;
+  e("tailSpace").value = "0";
+  run();
+  focus("conflict");
+}
 if (new URLSearchParams(location.search).get("case") === "barrels") {
   e("station").value = "132";
   e("flat").checked = true;

@@ -62,3 +62,48 @@ it("retains the profile hypothesis on a full export", () => {
   expect(x.pins.fixedFeed).toEqual(x.shared.b.feed);
   expect(() => proposalPacket(r, 8)).toThrow();
 });
+
+it("keeps allowance-only alternatives out of passing packets", () => {
+  const r = {
+    positions: { a: 111, b: 133.375 },
+    extra: 1.59375,
+    headroom: 0.8125,
+    budget: 20,
+    loose: true,
+    flat: true,
+    near: 0,
+  };
+  const x = proposeB(r);
+  if (x.status !== "menu" || !x.near) throw Error(x.status);
+  expect(x.near.deficit).toBeCloseTo(0.00269447756862, 10);
+  expect(x.main.result).toBeNull();
+  expect(x.q.main).toBeNull();
+  expect(x.q.A.pipes.downstream.length).toBeCloseTo(1.5, 10);
+  expect(x.rows.filter((t) => t.exception)).toHaveLength(5);
+  expect(x.solutions).toHaveLength(0);
+  expect(x.q.B.pipes.feed).toEqual(x.main.initial.B.pipes.feed);
+  expect(x.q.row.fixed.end).toEqual(x.main.initial.row.fixed.end);
+  expect(() => proposalPacket(r, 8)).toThrow();
+  expect(proposeB({ ...r, near: undefined }).status).toBe("main");
+  expect(proposeB({ ...r, flat: false }).status).toBe("main");
+});
+it("charges the tail directly against the space between lips", () => {
+  const r = {
+    positions: { a: 111, b: 133.5 },
+    extra: 1.59375,
+    headroom: 0.8125,
+    budget: 20,
+    loose: true,
+    flat: true,
+    near: 0.125,
+  };
+  const x = proposeB(r);
+  if (x.status !== "main" || !x.near) throw Error("Must stop before placement");
+  expect(x.near.space).toBeCloseTo(-0.00272160136, 9);
+  expect(x.checked).toBe(0);
+  const y = proposeB({ ...r, near: 0, budget: 1 });
+  if (y.status !== "menu" || !y.near) throw Error(y.status);
+  expect(y.complete).toBe(false);
+  expect(y.near.space - x.near.space).toBeCloseTo(0.125, 10);
+  expect(y.near.deficit).toBeCloseTo(0.12772160136, 9);
+});
