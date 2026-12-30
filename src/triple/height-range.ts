@@ -28,8 +28,10 @@ export function measure(
   rise: number,
   source: "print" | "family",
   heldDrop?: number,
+  exposure = gap,
 ) {
   if (
+    !(exposure >= 0 && exposure <= gap) ||
     !Number.isFinite(rise) ||
     Math.abs(rise) > uncertainty ||
     plan.s.source !== "family" ||
@@ -70,7 +72,7 @@ export function measure(
   const exposed = Math.min(...cuts.slice(1, -1)) - 1.5;
   const ok =
     check.screened &&
-    exposed >= gap &&
+    exposed >= exposure &&
     (!q.gate || (q.gate.left <= center && center <= q.gate.right));
   return {
     s: { ...q.s, source, end: { x, z, y, grade }, turns },

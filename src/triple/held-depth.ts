@@ -69,7 +69,7 @@ function twoSixties(q: Challenge, drop: number) {
     excluded: spare.hi < 0n || lower(change) > available + 1e-8,
   };
 }
-export function heldDepth(q: Challenge, drop: number) {
+export function heldDepth(q: Challenge, drop: number, exposure = 0.25) {
   const s = q.s,
     t = s.end;
   if (
@@ -86,7 +86,7 @@ export function heldDepth(q: Challenge, drop: number) {
       source: "family",
       end: { ...t, y: t.y + uncertainty, z: t.z + uncertainty },
     },
-    0.25,
+    exposure,
   );
   const rows = high.rows.map((row) => ({
     ...row,
@@ -94,7 +94,10 @@ export function heldDepth(q: Challenge, drop: number) {
   }));
   const possible = rows.filter((row) => row.short <= 1e-8);
   const excess =
-    possible.length === 1 && possible[0].a === 60 && possible[0].b === 60
+    exposure === 0.25 &&
+    possible.length === 1 &&
+    possible[0].a === 60 &&
+    possible[0].b === 60
       ? twoSixties(q, drop)
       : null;
   return {

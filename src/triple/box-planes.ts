@@ -15,7 +15,7 @@ function project(a: Point, d: V) {
 function extent(points: Point[], n: V) {
   return Math.max(...points.map((a) => project(a, n)));
 }
-export function planes(q: Challenge, base: Base) {
+export function planes(q: Challenge, base: Base, exposure = 0.25) {
   const { starts, ends, axes, centers } = base.check;
   const count = axes.length;
   const limits: Limit[] = [],
@@ -35,7 +35,8 @@ export function planes(q: Challenge, base: Base) {
     limits.push({
       name: "cut " + (i + 1),
       slack:
-        base.build.cuts[i] - (i === 0 ? 1.5 : i === count - 1 ? 0.75 : 1.75),
+        base.build.cuts[i] -
+        (i === 0 ? 1.5 : i === count - 1 ? 0.75 : 1.5 + exposure),
       gradient: axes.map((_, j) => Number(j === i)),
     });
     pieces.push([

@@ -292,3 +292,13 @@
   padding: 12px;
   margin-top: 8px;
 }
+#nearStatus:not(:empty) {
+  border-left: 3px solid #b6740b;
+  background: #fff5df;
+  padding: 12px;
+  line-height: 1.45;
+  margin: 6px 0;
+}
+#heightStudy #tryNear {
+  margin: 6px 0;
+}

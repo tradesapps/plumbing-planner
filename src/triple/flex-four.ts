@@ -18,6 +18,7 @@ function trial(
   v: V,
   h: V,
   w: V,
+  exposure: number,
 ) {
   const { s, gate } = q,
     t = s.end,
@@ -36,7 +37,7 @@ function trial(
   for (const ref of sources) {
     const [A, B, C, D] = turns.map((k) => stop(k, ref));
     for (const [dx, dy, dz] of corners) {
-      let lo = Math.max(Math.min(...span), A + B + 1.75),
+      let lo = Math.max(Math.min(...span), A + B + (1.5 + exposure)),
         hi = Math.max(...span);
       if (lo >= hi) return null;
       function clip(value: number, rate: number) {
@@ -49,8 +50,8 @@ function trial(
       const e = ((side + dx) * b - h.x * depth) / det,
         f = (v.x * depth - a * (side + dx)) / det;
       if (
-        !clip(e - B - C - 1.75, de) ||
-        !clip(f - C - D - 1.75, df) ||
+        !clip(e - B - C - (1.5 + exposure), de) ||
+        !clip(f - C - D - (1.5 + exposure), df) ||
         !clip(
           t.z + dz - v.z * e - h.z * f - w.z * (D + 0.75),
           -u.z - v.z * de - h.z * df,
@@ -73,19 +74,20 @@ function trial(
   };
 }
 
-export function flexFour(q: Challenge, held: number) {
+export function flexFour(q: Challenge, held: number, exposure = 0.25) {
   const { s, gate } = q;
   if (!gate || (gate.left <= s.x && gate.right >= s.x))
     throw Error("Need an offset window");
   const w = new V(0, -s.end.grade, 12).normalize();
-  const { possible, status } = heldDepth(q, held);
+  const { possible, status } = heldDepth(q, held, exposure);
   let checked = 0,
     tried = 0;
   const open = () => ({ p: null, box: null, tried, checked, status });
   if (status !== "open") return open();
   for (const extra of [0, 0.03125, 0.0625, 0.125, 0.25, 0.5]) {
     for (const { a, b } of possible) {
-      const d = stop(a, "family") + stop(b, "family") + 1.75 + extra;
+      const d =
+        stop(a, "family") + stop(b, "family") + (1.5 + exposure) + extra;
       const ux = ((gate.left + gate.right) / 2 - s.x) / d,
         uy = -Math.cos(a * radians);
       if (ux * ux + uy * uy >= 1) continue;
@@ -111,10 +113,18 @@ export function flexFour(q: Challenge, held: number) {
               for (const v of between(u, h, b, c)) {
                 tried++;
                 if (-v.y < 1 / Math.sqrt(2305)) continue;
-                const p = trial(q, held, turns, u, v, h, w);
+                const p = trial(q, held, turns, u, v, h, w, exposure);
                 if (!p) continue;
                 checked++;
-                const box = outletBox(q, p, true, held);
+                const box = outletBox(
+                  q,
+                  p,
+                  true,
+                  held,
+                  false,
+                  undefined,
+                  exposure,
+                );
                 if (box.status === "pinned")
                   return { tried, checked, p, box, status };
                 if (checked >= 12) return open();

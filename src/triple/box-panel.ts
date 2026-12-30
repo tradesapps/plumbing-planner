@@ -1,3 +1,4 @@
+import { compareGap } from "./near-gap";
 import { headingBound } from "./heading-bound";
 import { surveyBands } from "./survey-band";
 import { heldDepth } from "./held-depth";
@@ -45,7 +46,7 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="tryBands">Choose elbows after measuring</button><div id="surveyBands"></div><div id="wholeSurvey"><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button></div><div id="headingLimit" hidden></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="tryBands">Choose elbows after measuring</button><div id="surveyBands"></div><button id="tryNear">Preview 11/64″ between hubs</button><div id="nearStatus" role="status"></div><div id="wholeSurvey"><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button></div><div id="headingLimit" hidden></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const window = windowBound(q);
   if (window) {
     const { deck, profile, width } = window;
@@ -87,6 +88,7 @@ export function boxPanel(
   };
   const summary = el("retrySummary");
   function resetOrder(next: HeightPlan) {
+    clearNear();
     p = next;
     proposal = null;
     btn("planDrop").textContent = "Find one drop cut for all readings";
@@ -154,6 +156,28 @@ export function boxPanel(
   }
   let bands: ReturnType<typeof surveyBands> | undefined;
   let selected = 0;
+  let near: ReturnType<typeof compareGap> = null;
+  const nearText = el("nearStatus");
+  function clearNear() {
+    near = null;
+    nearText.replaceChildren();
+  }
+  btn("tryNear").onclick = () => {
+    if (near) {
+      clearNear();
+      show();
+      return;
+    }
+    if (fixed === undefined) return;
+    near = compareGap(q, fixed, 11);
+    if (near) {
+      source.value = near.worst.source;
+      set(near.worst.d);
+    } else
+      nearText.textContent =
+        "No setup found at 11/64″ in this sample. Other arrangements remain open.";
+    show();
+  };
   const bandPanel = el("surveyBands");
   function closeBands() {
     bands = undefined;
@@ -175,6 +199,7 @@ export function boxPanel(
     show();
   }
   btn("tryBands").onclick = () => {
+    clearNear();
     if (bands) {
       closeBands();
       show();
@@ -244,7 +269,11 @@ export function boxPanel(
     d.forEach((v, i) => (el("amount" + i).textContent = signed(v) + "″"));
     const ref = source.value === "family" ? "family" : "print";
     const pick = bands?.[selected];
-    const plan = pick ? (pick.box?.at(d, ref) ?? null) : range.reading(d, ref);
+    const plan = near
+      ? near.box.at(d, ref)
+      : pick
+        ? (pick.box?.at(d, ref) ?? null)
+        : range.reading(d, ref);
     btn("tryBands").hidden = !(
       q.gate &&
       fixed !== undefined &&
@@ -254,7 +283,26 @@ export function boxPanel(
     btn("tryBands").textContent = pick
       ? "Return to one setup"
       : "Choose elbows after measuring";
-    el("wholeSurvey").hidden = !!pick;
+    btn("tryNear").hidden =
+      !!pick ||
+      btn("tryBands").hidden ||
+      !q.gate ||
+      (q.gate.left <= 36 && q.gate.right >= 36);
+    btn("tryNear").textContent = near
+      ? "Restore ¼″ preference"
+      : "Preview 11/64″ between hubs";
+    if (near && plan) {
+      btn("tryBands").hidden = true;
+      nearText.textContent =
+        "Range minimum " +
+        f(near.worst.visible) +
+        "″ visible. Up to " +
+        f(near.shortfall) +
+        "″ short of ¼″. At this reading " +
+        f(plan.exposed) +
+        "″ is visible. Both ends stay pinned. Full seating, fall and trial clearance checks still apply. Preview only.";
+    }
+    el("wholeSurvey").hidden = !!pick || !!near;
     btn("origin").disabled = !!pick;
     const t = q.s.end;
     const end = { ...t, x: t.x + d[0], y: t.y + d[1], z: t.z + d[2] };
@@ -262,7 +310,8 @@ export function boxPanel(
     const placed = plan ? { ...plan, held: fixed !== undefined } : null;
     display(site, trial(site, 36), placed);
     const blocked = range.failure[0];
-    const depth = blocked && fixed !== undefined ? heldDepth(q, fixed) : null;
+    const depth =
+      !near && blocked && fixed !== undefined ? heldDepth(q, fixed) : null;
     const text = el("pinDepth");
     text.hidden = !depth;
     if (depth?.excess?.excluded) {
@@ -318,17 +367,19 @@ export function boxPanel(
         reason.append(inspect);
       }
     }
-    const title = high
-      ? "Reading excluded"
-      : pick
-        ? plan
-          ? "Height range verified"
-          : "Height range open"
-        : blocked
+    const title = near
+      ? "Gap comparison"
+      : high
+        ? "Reading excluded"
+        : pick
           ? plan
-            ? "This reading fits"
-            : "Reading unresolved"
-          : "Full range covered";
+            ? "Height range verified"
+            : "Height range open"
+          : blocked
+            ? plan
+              ? "This reading fits"
+              : "Reading unresolved"
+            : "Full range covered";
     el("result").dataset.state = high
       ? "excluded"
       : (pick ? !!plan : !blocked)
@@ -338,19 +389,23 @@ export function boxPanel(
       "<strong>" +
       title +
       "</strong>" +
-      (high
-        ? "Fixed drop · ¼″ gaps · Revit 319, 321 and 324 only. See the heading limit below."
-        : pick
-          ? (ref === "family" ? "Revit" : "Catalog") +
-            " only · Y " +
-            signed(pick.band.low) +
-            "″ to " +
-            signed(pick.band.high) +
-            "″. " +
-            (plan ? "Recut for each reading." : "Other arrangements may work.")
-          : blocked
-            ? "The current rolls leave some readings open. Other arrangements may work."
-            : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
+      (near
+        ? "11/64″ trial. The original ¼″ preference is missed in part of the range."
+        : high
+          ? "Fixed drop · ¼″ gaps · Revit 319, 321 and 324 only. See the heading limit below."
+          : pick
+            ? (ref === "family" ? "Revit" : "Catalog") +
+              " only · Y " +
+              signed(pick.band.low) +
+              "″ to " +
+              signed(pick.band.high) +
+              "″. " +
+              (plan
+                ? "Recut for each reading."
+                : "Other arrangements may work.")
+            : blocked
+              ? "The current rolls leave some readings open. Other arrangements may work."
+              : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
     el("readout").textContent = q.id + " · " + title;
     el("target").innerHTML =
       "<b>" +
@@ -368,6 +423,7 @@ export function boxPanel(
     btn("holdTop").setAttribute("aria-pressed", String(fixed !== undefined));
     btn("holdTop").onclick = () => {
       summary.replaceChildren();
+      clearNear();
       closeBands();
       fixed = fixed === undefined ? plan?.build.cuts[0] : undefined;
       range = outletBox(q, p, fixed !== undefined, fixed);
@@ -379,22 +435,24 @@ export function boxPanel(
         : "Both ends of the " + f(fixed) + "″ drop stay fixed. ";
     el("boxStatus").textContent =
       pin +
-      (pick
-        ? plan
-          ? "This setup covers only the selected reference and height range."
-          : "This search left the selected height range unresolved."
-        : blocked
-          ? range.failure.length +
-            " of 16 corner checks unresolved. First check stopped at " +
-            blocked.reason +
-            " (" +
-            (blocked.source === "print" ? "catalog" : "Revit") +
-            ")."
-          : range.link
-            ? "Adjust inner cut " +
-              (range.link + 1) +
-              " for sideways movement and recut the ends."
-            : "Use coordinated cuts. The rolls stay fixed.");
+      (near
+        ? "The remaining cuts change with the reading."
+        : pick
+          ? plan
+            ? "This setup covers only the selected reference and height range."
+            : "This search left the selected height range unresolved."
+          : blocked
+            ? range.failure.length +
+              " of 16 corner checks unresolved. First check stopped at " +
+              blocked.reason +
+              " (" +
+              (blocked.source === "print" ? "catalog" : "Revit") +
+              ")."
+            : range.link
+              ? "Adjust inner cut " +
+                (range.link + 1) +
+                " for sideways movement and recut the ends."
+              : "Use coordinated cuts. The rolls stay fixed.");
     btn("showFailed").hidden = !blocked;
     btn("showFailed").onclick = () => {
       if (blocked) {
@@ -434,9 +492,12 @@ export function boxPanel(
         ? "<p>Release the drop only if it can be recut. Try four elbows with the second center on its mark.</p>"
         : "<p>No verified placement at this reading. Try releasing the drop or changing the offsets.</p>";
     const save = btn("saveBox");
-    save.disabled = !plan;
+    save.disabled = !plan || !!near;
+    save.textContent = near
+      ? "Preview only · export disabled"
+      : "Download this reading";
     save.onclick = () => {
-      if (!plan) return;
+      if (!plan || near) return;
       const a = document.createElement("a");
       a.download = "outlet-" + q.id + "-" + ref + ".json";
       a.href = URL.createObjectURL(

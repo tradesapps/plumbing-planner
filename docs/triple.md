@@ -724,3 +724,29 @@ bisection and works in degrees. It puts the second heading between
 20.989° and 21.958°, at least 0.542° from the grid. All later rotations
 can drift by at most 0.232° together. The viewer shows the more
 conservative interval bounds.
+
+### A preference exception with the original B26 pin
+
+Open B26, test all three axes and pin the nominal Revit drop with a
+¼″ target. If starting from the walkthrough shortcut, choose **Return
+to one setup**. Select **Preview 11/64″ between hubs**. The viewer goes
+to the smallest visible gap in that arrangement. Release nothing.
+
+The shortest exposed section is 0.175903″ at the Revit reading with
+X −1/16″, Y +1/16″ and Z +1/16″. It misses the original preference by
+0.074097″. The upper drop stays at 5.515185″. The elbow order is
+60°, 22½°, 60°, 45°. Full ¾″ seats, grade, framing limits, trial
+profiles and the second-center window still apply at both references.
+The preview blocks downloads even on an individual reading with
+enough gap. Restore the preference to return to the original controls.
+
+The grid run steps down from 15/64″ in 1/64″ increments. At each step
+it tries the center mark, then allows the center to move inside the
+window. B26 first succeeds at 11/64″. This is a demonstrated option,
+not an optimum. The same search on A17 remains open down to zero.
+Opening a preference cannot authorize changes to physical, structural
+or regulatory requirements.
+
+```sh
+node_modules/.bin/vite-node scripts/near-gap.ts | python3 -B scripts/near_gap_check.py /tmp/anchored.ndjson
+```

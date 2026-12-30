@@ -23,6 +23,7 @@ function screen(
   seed: Seed,
   held: number | undefined,
   targets: Delta[],
+  exposure: number,
   band?: Band,
 ) {
   const { s } = q,
@@ -56,8 +57,8 @@ function screen(
       const e = ((x + dx) * b - h.x * y) / det,
         f = (v.x * y - a * (x + dx)) / det;
       if (
-        !clip(e - B - C - 1.75, de) ||
-        !clip(f - C - D - 1.75, df) ||
+        !clip(e - B - C - 1.5 - exposure, de) ||
+        !clip(f - C - D - 1.5 - exposure, df) ||
         !clip(
           z + dz - e * v.z - f * h.z - w.z * (0.75 + D),
           -de * v.z - df * h.z,
@@ -82,9 +83,15 @@ function screen(
   };
 }
 
-export function anchoredFour(q: Challenge, held?: number, band?: Band) {
+export function anchoredFour(
+  q: Challenge,
+  held?: number,
+  band?: Band,
+  exposure = 0.25,
+) {
   const { s, gate } = q;
   if (
+    !(exposure >= 0 && exposure <= 0.25) ||
     !gate ||
     s.x !== 36 ||
     s.startY !== 3.9375 ||
@@ -97,12 +104,15 @@ export function anchoredFour(q: Challenge, held?: number, band?: Band) {
   let tried = 0,
     checked = 0;
   const open = () => ({ tried, checked, p: null, box: null });
-  for (const spare of band
-    ? [0.0001, 0.005, 0.03125, 0.0625, 0.125, 0.25]
-    : [0.0625, 0.25, 0.005, 0.75, 1.5, 3]) {
-    for (const a of band ? [60 as Bend] : bends)
+  for (const spare of exposure < 0.25
+    ? [0.0001, 0.005, 0.03125, 0.0625]
+    : band
+      ? [0.0001, 0.005, 0.03125, 0.0625, 0.125, 0.25]
+      : [0.0625, 0.25, 0.005, 0.75, 1.5, 3]) {
+    for (const a of band || exposure < 0.25 ? [60 as Bend] : bends)
       for (const b of bends) {
-        const d = stop(a, "family") + stop(b, "family") + 1.75 + spare,
+        const d =
+            stop(a, "family") + stop(b, "family") + 1.5 + exposure + spare,
           ux = x / d,
           uy = -cos(a);
         if (ux * ux + uy * uy >= 1) continue;
@@ -110,7 +120,11 @@ export function anchoredFour(q: Challenge, held?: number, band?: Band) {
         for (const c of bends)
           for (const t of bends) {
             const turns = [a, b, c, t];
-            for (let i = 90; i >= (band ? 75 : 0); i -= band ? 0.125 : 1)
+            for (
+              let i = 90;
+              i >= (band || exposure < 0.25 ? 75 : 0);
+              i -= band || exposure < 0.25 ? 0.125 : 1
+            )
               for (const sign of [-1, 1]) {
                 const h = new V(
                   sign * Math.sin(i * radians),
@@ -130,11 +144,12 @@ export function anchoredFour(q: Challenge, held?: number, band?: Band) {
                     { turns, u, v, h, w, d },
                     held,
                     targets,
+                    exposure,
                     band,
                   );
                   if (!p) continue;
                   checked++;
-                  const box = outletBox(q, p, true, held, true, band);
+                  const box = outletBox(q, p, true, held, true, band, exposure);
                   if (box.status === "pinned")
                     return { tried, checked, p, box };
                   if (checked >= 32) return open();

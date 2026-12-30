@@ -38,6 +38,7 @@ function replay(
   change: number[],
   source: Reference,
   hold: number | undefined,
+  exposure: number,
 ) {
   const [dx, dy, dz] = d,
     t = q.s.end;
@@ -47,7 +48,7 @@ function replay(
     s: { ...nominal.s, end },
     build: { rolls: nominal.build.rolls, cuts },
   };
-  return measure({ ...q, s: { ...q.s, end } }, plan, 0, source, hold);
+  return measure({ ...q, s: { ...q.s, end } }, plan, 0, source, hold, exposure);
 }
 function single(axes: V[], [x, y, z]: Delta, link: number) {
   const u = axes[link],
@@ -69,12 +70,14 @@ export function outletBox(
   heldLength?: number,
   fixedFirstLink = false,
   band?: Band,
+  exposure = 0.25,
 ) {
+  if (!(exposure >= 0 && exposure <= 0.25)) throw Error("Check exposure");
   const nominal = measure(q, p, 0, "family");
   const targets = bandCorners(band);
   const inputs = (band ? [band.source] : sources).map((source) => {
     const base = measure(q, p, 0, source);
-    return { source, base, ...planes(q, base) };
+    return { source, base, ...planes(q, base, exposure) };
   });
   const axes = nominal.check.axes;
   if (fixedFirstLink && (!pinned || axes.length !== 5))
@@ -113,7 +116,7 @@ export function outletBox(
       if (!candidate.change) return { d, failed: candidate.failed };
       const change = candidate.change;
       const { margin, name } = clearance(limits, change);
-      const e = replay(q, nominal, d, change, source, hold);
+      const e = replay(q, nominal, d, change, source, hold, exposure);
       if (
         !e.ok ||
         margin <= 1e-8 ||
@@ -157,7 +160,7 @@ export function outletBox(
       }, 1);
       move.forEach((_, i) => (move[i] += weight * t.change![i]));
     }
-    const e = replay(q, nominal, d, move, source, hold);
+    const e = replay(q, nominal, d, move, source, hold, exposure);
     if (!e.ok || (pinned && Math.abs(e.build.cuts[0] - fixed) > 1e-10))
       throw Error("Check interpolated cut list");
     return e;
@@ -177,7 +180,7 @@ export function outletBox(
           pinned ? fixed - k.base.build.cuts[0] : null,
         );
     if (!v.change) return null;
-    const result = replay(q, nominal, d, v.change, source, hold);
+    const result = replay(q, nominal, d, v.change, source, hold, exposure);
     return result.ok ? result : null;
   }
   return { status, link, failure, margin, fixed, responses, at, reading };
