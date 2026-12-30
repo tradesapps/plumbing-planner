@@ -109,3 +109,41 @@ All five were recovered at ¼° and by subdivision. The guided search
 visited up to 52 intervals in C and 56 in D. These figures describe
 one generator and the declared envelope model. They give no estimate
 of coverage across installations or other part families.
+
+## Remove the elbow order
+
+The second run sends only positions, outlet grade, center window and
+dimension source to discovery. It strips the case name, group, expected
+order and answer. Every site gets the same 27 orders and the same
+4,096-interval limit for each order. The separate checker restores the
+labels afterwards. This tests **three** catalog hub bends below the deck,
+with full sockets, no extra gap requirement and the original trial profiles.
+
+| Available angles | Targets recovered | All allowed triples excluded | Targets left open |
+| --- | ---: | ---: | ---: |
+| 45° | 27 | 81 | 0 |
+| 22½° and 45° | 49 | 59 | 0 |
+| 45° and 60° | 86 | 22 | 0 |
+| 22½°, 45° and 60° | 108 | 0 | 0 |
+
+At 95 positive sites at least one *other* order worked. On 87 the first
+successful order in ascending lexicographic order differed from the planted
+one. These are synthetic targets constructed from the full library. Results
+cannot be used to estimate the fraction of installations needing a 60° bend
+or to infer permitted applications for the fitting.
+
+Of the 2,916 positive-site order tests, Python reconstructed all 896
+witnesses and checked the center window and separate profile screen.
+The solver excluded 1,968 orders. 52 orders on 28 sites reached the work
+limit. Each of those sites had another successful order. The other 648
+tests are 24 shallow terminals × 27 orders, all excluded. The reported
+budget count includes A05 even though a later, different profile check
+can exclude one of its orders. No result rules out other parts, additional
+turns, different framing or a different site model.
+
+```sh
+python3 -B scripts/hidden_orders_check.py --inputs > /tmp/placements.json
+node_modules/.bin/vite-node scripts/hidden-orders.ts < /tmp/placements.json > /tmp/orders.ndjson
+python3 -B scripts/hidden_orders_check.py < /tmp/orders.ndjson
+cmp /tmp/orders.ndjson tests/triple/returns/hidden-orders.ndjson
+```
