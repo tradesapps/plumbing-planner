@@ -10,7 +10,11 @@ with sync_playwright() as pw:
         page=browser.new_page(viewport=dict(width=w,height=h),is_mobile=w<800,has_touch=w<800)
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.set_default_timeout(15000)
-        page.goto(sys.argv[1] if len(sys.argv)>1 else "http://localhost:3000/bay.html")
+        if len(sys.argv)>1 and sys.argv[1].endswith(".html") and sys.argv[1].startswith("/"):
+            page.context.set_offline(True)
+            page.set_content(open(sys.argv[1]).read())
+        else:
+            page.goto(sys.argv[1] if len(sys.argv)>1 else "http://localhost:3000/bay.html")
         page.wait_for_selector("canvas")
         click=page.tap if w<800 else page.click
         def check(text):

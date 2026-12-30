@@ -10,6 +10,7 @@ export default defineConfig({
         "study.html",
         "pair.html",
         "bay.html",
+        "crossing.html",
       ],
     },
   },

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Opening heights</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Opening heights</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="orbit" aria-pressed="true">3D</button
+          ><button data-view="side">Side</button
+          ><button data-view="face">Bore</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Joists</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+        <section
+          id="plot"
+          aria-label="Centerline versus opening centers"
+        ></section>
+      </section>
+      <aside>
+        <div id="source"></div>
+        <h1>Will the pipe fall?</h1>
+        <p id="subtitle"></p>
+        <div class="mode" id="placement">
+          <button id="given">Recorded heights</button
+          ><button id="pitched">What if graded?</button>
+        </div>
+        <div class="fields">
+          <div>
+            <label for="grade">Minimum fall / ft</label
+            ><select id="grade">
+              <option value="0.25">¼″</option>
+              <option value="0.375">⅜″</option>
+              <option value="0.5">½″</option>
+            </select>
+          </div>
+          <div>
+            <label for="extra">Check against</label
+            ><select id="extra">
+              <option value="0">Pipe only</option>
+              <option value="0.125">Add ⅛″ to OD</option>
+            </select>
+          </div>
+        </div>
+        <section id="result" aria-live="polite"></section>
+        <div id="calculation"></div>
+        <section class="notes">
+          <label for="error">If each center height is uncertain</label>
+          <select id="error">
+            <option value="0">Use entered heights</option>
+            <option value="0.0625">± 1/16″ per opening</option>
+            <option value="0.125">± ⅛″ per opening</option>
+            <option value="0.25">± ¼″ per opening</option>
+            <option value="0.3125">± 5/16″ per opening</option>
+            <option value="0.375">± ⅜″ per opening</option>
+          </select>
+          <p id="sensitivity"></p>
+          <details open>
+            <summary>Where does the pipe touch?</summary>
+            <div id="inspect"></div>
+          </details>
+          <details>
+            <summary>Limits of this check</summary>
+            <p>
+              The pipe must use each selected circular opening in order,
+              descending at the minimum grade or steeper throughout. No valves,
+              traps or fittings inside the bores. Horizontal bores, solid
+              framing and straight pipe through the wood are assumed.
+            </p>
+            <p>
+              The red comparison pipe splits the worst misses evenly. It shows a
+              conflict. An orange line may still pass physically. A green line
+              checks only the openings. Both ends are free in elevation. Nothing
+              here checks connection to a fixture, code, drilling permission,
+              framing strength or room to assemble.
+            </p>
+            <p>
+              Uncertainty is an independent height range at each hole. The
+              picture keeps the entered heights. Moving every hole up or down
+              together cannot correct the relative fall.
+            </p>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Read the authored shower-to-main crossing from a local file. The
+              saved route is ignored. Supports a horizontal main parallel to
+              solid joists with one aligned opening per crossed joist. Loading
+              stays in your browser.
+            </p>
+            <input id="file" type="file" accept="application/json,.json" />
+            <p id="errorMessage" role="alert"></p>
+            <button id="reset">Restore example</button>
+          </details>
+          <button id="save">Download calculation ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/page.ts"></script>
+  </body>
+</html>

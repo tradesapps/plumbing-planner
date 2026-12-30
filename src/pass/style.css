@@ -1,0 +1,114 @@
+#source {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--teal);
+  letter-spacing: 1.2px;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+#placement {
+  grid-template-columns: 1fr 1fr;
+}
+#space {
+  bottom: var(--chart);
+}
+.stage {
+  --chart: clamp(188px, 30vh, 260px);
+}
+#plot {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 12px 18px;
+  height: var(--chart);
+  background: #102833da;
+  color: white;
+  border-top: 1px solid #ffffff24;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#plot svg {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  color: white;
+  max-width: 860px;
+}
+#plot g {
+  cursor: pointer;
+}
+#plot text {
+  fill: #e4ecec;
+  text-anchor: middle;
+  font-weight: 600;
+  font-size: 14px;
+}
+#plot .key,
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 14px;
+  color: #c5d8de;
+}
+.key {
+  width: 100%;
+  max-width: 790px;
+}
+.key b {
+  font-size: 14px;
+  color: white;
+}
+.legend {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#readout,
+.zoom {
+  bottom: calc(var(--chart) + 12px);
+}
+#calculation > div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+}
+#file {
+  margin-top: 12px;
+  max-width: 100%;
+}
+#errorMessage {
+  color: #982e13;
+}
+@media (max-width: 760px) {
+  .stage {
+    height: 46dvh;
+    min-height: 315px;
+    --chart: clamp(124px, 17vh, 162px);
+  }
+  #plot {
+    padding: 5px 10px;
+  }
+  #plot .key,
+  .legend {
+    font-size: 10px;
+    gap: 6px;
+  }
+  .key b {
+    font-size: 12px;
+  }
+  #plot text {
+    font-size: 19px;
+  }
+  #readout,
+  .zoom {
+    bottom: calc(var(--chart) + 5px);
+  }
+  .zoom button {
+    padding: 3px 8px;
+  }
+  #readout {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+}
