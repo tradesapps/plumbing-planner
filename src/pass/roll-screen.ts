@@ -34,6 +34,7 @@ export function armFrame(
   span: I = R(h.choice.span),
   tail: I = R(h.choice.tail),
 ) {
+  if (h.mode !== "pair") throw Error("Bounds require the 326 inlet pair");
   const { settings: a, r } = h,
     { section: p, main: m } = r;
   const hand = R(Math.sign(m.x - p.extent.shower)),

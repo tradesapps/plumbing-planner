@@ -13,12 +13,14 @@ const at = (p: V, u: V, d: number) => p.clone().addScaledVector(u, d);
 const sweep = 3.25;
 export type ReverseSettings = { span: number; tail: number; roll: number };
 export const baseReverse = { span: 11, tail: 1.625, roll: 0 };
+export type InletMode = "pair" | "inclined" | "pitched";
 export function reverse(
   r: Receiver,
   settings: InletSetting,
   low: LowSettings,
   choice: ReverseSettings,
   lock?: { arm: number; shoulder: V; root: V; tip: V },
+  mode: InletMode = "pair",
 ) {
   const { section: p, main: m } = r;
   const { pitch, deck, required, side, source, fraction } = settings;
@@ -53,10 +55,14 @@ export function reverse(
     (2 * crossZ * crossZ) / (c * c) - 1,
   );
   const w = heading.clone().multiplyScalar(c).setY(-s);
-  const k = heading.clone().multiplyScalar(-s).setY(-c);
+  const normal = heading.clone().multiplyScalar(-s).setY(-c);
   const away = new V(hand * heading.z, 0, -hand * heading.x);
   const turn = (roll * Math.PI) / 180;
-  const up = k
+  const direct = mode !== "pair";
+  if (direct && lock)
+    throw Error("A held 326 pair requires its original inlet");
+  const k = mode === "pitched" ? new V(0, -1, 0) : normal;
+  const up = normal
     .clone()
     .multiplyScalar(-Math.cos(turn))
     .addScaledVector(away, Math.sin(turn));
@@ -75,7 +81,7 @@ export function reverse(
     .clone()
     .multiplyScalar(stop326 + 1.5)
     .addScaledVector(k, 1.5 - 2.5);
-  const ref = at(shower.clone().add(offset), w, reach);
+  const ref = at(direct ? shower : shower.clone().add(offset), w, reach);
   const run = tee.outlet + tail + sweep;
   const after = at(at(ref, w, run), b, span);
   const atX = (x: number) => ({
@@ -83,10 +89,10 @@ export function reverse(
     section: { ...p, extent: { ...p.extent, shower: x } },
   });
   const grade = { vary: "diagonal", inPerFt: pitch } as const;
-  const d = (l: number) =>
+  const d = (l: number, leg = 0) =>
     farTurn(
-      atX(after.x + w.x * l),
-      { z: after.z + w.z * l, depth: 0, reach: 0 },
+      atX(after.x + w.x * l + k.x * leg),
+      { z: after.z + w.z * l + k.z * leg, depth: 0, reach: 0 },
       source,
       undefined,
       grade,
@@ -99,15 +105,33 @@ export function reverse(
   // as the return stays on the same side of the main.
   const zRate = up.z / up.y;
   const tap0 = depth - s * (run + span);
-  const arm =
+  let arm =
     lock?.arm ??
     (low.z - ref.z - zRate * (height + tap0)) / (w.z + zRate * rate);
-  const outletDepth = lock ? -lock.shoulder.y : tap0 + arm * (rate - s);
-  const shoulder = ref.clone().setY(-outletDepth);
+  let leg = 0;
+  const delta = direct ? d(0, 1) - depth : 0;
+  if (direct) {
+    // The shower center at the deck and the main determine two linear
+    // equations for the drop to the virtual trap corner and the arm cut.
+    const drop = (l: number) =>
+      (tap0 + deck - s * reach + (rate - s) * l) / (-k.y - delta);
+    const miss = (l: number) =>
+      ref.z +
+      w.z * l +
+      k.z * drop(l) +
+      zRate * (height + tap0 + rate * l + delta * drop(l)) -
+      low.z;
+    arm = -miss(0) / (miss(1) - miss(0));
+    leg = drop(arm);
+  }
+  const outletDepth = lock
+    ? -lock.shoulder.y
+    : tap0 + arm * (rate - s) + delta * leg;
+  const shoulder = at(ref, k, leg).setY(-outletDepth);
   const corner = at(shoulder, w, -reach);
   const inlet = at(corner, k, 2.5);
-  const second = at(inlet, k, -1.5);
-  const first = at(second, middle, -(stop326 + 1.5));
+  const second = direct ? inlet.clone() : at(inlet, k, -1.5);
+  const first = direct ? inlet.clone() : at(second, middle, -(stop326 + 1.5));
   const tap = at(shoulder, w, arm);
   const root = at(tap, up, tee.branch);
   const face = at(root, up, tee.insert);
@@ -127,10 +151,15 @@ export function reverse(
     refQ.lower + fraction * (refQ.upper - refQ.lower),
     grade,
   );
-  const body = seat(r, source, corner, c, s, required);
+  const body = seat(r, source, corner, -k.y, s, required);
   const feed = q.pipes.feed.length - sweep;
   const outside = 1.25 * Math.hypot(up.x, up.z);
-  const lip = -first.y - stop326 - 0.75;
+  const lip = direct
+    ? -inlet.y + k.y * 0.75 - 1.5 * Math.hypot(k.x, k.z)
+    : -first.y - stop326 - 0.75;
+  const showerNeed = (od: number) =>
+    direct ? (od + 2 * deck * Math.hypot(k.x, k.z)) / -k.y : od;
+  const drop = direct ? leg + 2.5 : deck - first.y - stop326;
   const ventTop = -face.y - outside;
 
   const residual = Math.max(
@@ -138,7 +167,9 @@ export function reverse(
     Math.abs(b.dot(v)),
     Math.abs(w.dot(up)),
     q.inlet.distanceTo(far),
-    Math.hypot(shower.x - first.x, shower.z - first.z),
+    direct
+      ? at(shower, k, drop).distanceTo(inlet)
+      : Math.hypot(shower.x - first.x, shower.z - first.z),
     Math.abs(bore.z - low.z),
     q.terminalError,
   );
@@ -146,6 +177,10 @@ export function reverse(
     r,
     settings,
     low,
+    mode,
+    drop,
+    physicalHole: showerNeed(2.375),
+    targetHole: showerNeed(2.5),
     choice,
     arm,
     run,
@@ -195,7 +230,6 @@ export function checkReverse(
     b,
     v,
     q,
-    first,
     near,
     far,
     ventTop,
@@ -324,7 +358,7 @@ export function checkReverse(
       r.main.depth + ((r.extent - r.main.z) * p.grade) / 12 + 1.75 / q.c,
     );
   const lengths = [
-    settings.deck - first.y - (settings.source === "print" ? 11 / 16 : 0.69),
+    h.drop,
     arm - tee.inlet,
     choice.tail,
     choice.span - 2 * sweep,
@@ -360,7 +394,7 @@ export function checkReverse(
     turns: crossRoom >= 0,
     deck: depthRoom >= 0,
     ceiling: ceiling >= 0,
-    shower: settings.hole >= 2.375,
+    shower: settings.hole >= h.physicalHole && h.drop >= 0.75,
     header: !settings.header,
     rear: rear >= 0,
   };
@@ -369,7 +403,7 @@ export function checkReverse(
   );
   const status = fails.length
     ? "miss"
-    : extra < 0 || settings.hole < 2.5
+    : extra < 0 || settings.hole < h.targetHole
       ? "allowance"
       : "conditional";
   return {
@@ -421,6 +455,13 @@ export function reversePacket(t: ReturnType<typeof checkReverse>) {
     scope:
       "Geometric test only. Requires open space past both ends, trial 401 takeoff, plate and deck opening, and onward vent. Check molded pitch, framing, permission and installation.",
     r: h.r,
+    ...(h.mode === "pair"
+      ? {}
+      : {
+          inletMode: h.mode,
+          physicalHole: h.physicalHole,
+          targetHole: h.targetHole,
+        }),
     settings: h.settings,
     low: h.low,
     choice: h.choice,

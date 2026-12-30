@@ -47,11 +47,28 @@ def replay(row,reserve=0,continuation=None):
         return tuple(-a["side"]*sin(pi/8)*cos(roll)*v-cos(pi/8)*w+sin(pi/8)*sin(roll)*z
                      for v,w,z in zip(away,(0,1,0),(hand*sin(yaw),0,cos(yaw))))
     mid=middle(root(lambda t: dot(middle(t),into)-cos(pi/8),-.5,.5))
+    mode=row.get("inletMode","pair")
     first=(x,a["deck"]-drop-hub,r["fixtureZ"])
     second=along(first,mid,hub+1.5)
     trap=along(second,into,-1)
+    if mode!="pair":
+        assert mode in ("pitched","inclined")
+        port=(0,-1,0) if mode=="pitched" else into
+        assert drop>.75
+        first=second=along((x,a["deck"],r["fixtureZ"]),port,drop)
+        trap=along(first,port,-2.5)
+        lip=-first[1]+port[1]*.75-1.5*hypot(port[0],port[2])
+        assert lip>=0 and abs(lip-row["lip"])<1e-8
+        # Deck hole centered at the shower top. Check the farthest
+        # point of the oblique section at the lower face of the deck.
+        for name,diameter in [("physicalHole",2.375),("targetHole",2.5)]:
+            rad=diameter/2 / (-port[1])
+            shift=a["deck"]*hypot(port[0],port[2])/(-port[1])
+            assert abs(2*(rad+shift)-row[name])<1e-8
+        assert a["hole"]>=row["physicalHole"]
+        assert abs(dot(port,axis)-(s if mode=="pitched" else 0))<1e-10
     shoulder=along(trap,axis,A)
-    assert -shoulder[1]+B*c+1.25+a["required"]<=p["joistDepth"]+1e-8
+    assert -shoulder[1]+B*(1 if mode=="pitched" else c)+1.25+a["required"]<=p["joistDepth"]+1e-8
     tap=along(shoulder,axis,arm+1.0625)
     near=along(tap,axis,1.9375+tail+3.25)
     far=along(near,cross,bridge+6.5)
@@ -80,7 +97,8 @@ def replay(row,reserve=0,continuation=None):
     assert abs(tail-row["choice"]["tail"])<1e-8
     assert 4<=arm+1.0625 and arm+1.0625+A<=60
     assert a["hole"]>=2.375
-    assert abs(row["lip"]+first[1]+hub+.75)<1e-8
+    if mode=="pair":
+        assert abs(row["lip"]+first[1]+hub+.75)<1e-8
     assert abs(row["behindNeed"]-(1.5-min(near[2],far[2])))<1e-8
     bay=u["bay"]
     gate=[v["x"] for v in p["gates"]]

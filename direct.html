@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Check the shower outlet</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Check the shower outlet</span
+      ><small>1½″ + 2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="bay">Drain</button
+          ><button data-lens="bore">Vent</button
+          ><button data-lens="far">Main</button
+          ><button data-lens="trap">Trap</button
+          ><button data-lens="plan">All</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Can we skip the two bends?</h1>
+        <p>
+          Keep ¼″ per foot. Compare rigid shower and trap ports with no play at
+          the sockets.
+        </p>
+        <div id="pairs">
+          <button data-mode="square">Plumb + square trap</button>
+          <button data-mode="inclined">Inclined shower outlet</button>
+          <button data-mode="pitched">Pitch built into trap</button>
+          <button data-mode="pair">Two 22½° bends</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <div id="angleCard">
+          <svg viewBox="0 0 110 90" aria-hidden="true">
+            <path
+              d="M12 15H98M53 15V79"
+              stroke="#97a8ae"
+              stroke-width="1.4"
+              stroke-dasharray="4 3"
+            />
+            <path
+              id="line"
+              stroke="#236f8e"
+              stroke-width="5"
+              fill="none"
+              stroke-linejoin="round"
+            />
+            <path
+              id="socket"
+              stroke="#143d46"
+              stroke-width="7"
+              fill="none"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <div>
+            <strong id="angle"></strong>
+            <p id="description"></p>
+            <small>Angle exaggerated</small>
+          </div>
+        </div>
+        <div class="row">
+          <label for="size">Shower opening</label
+          ><select id="size">
+            <option value="2.375">2⅜″</option>
+            <option value="2.5" selected>2½″</option>
+            <option value="2.625">2⅝″</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="sourceRef">Stop dimensions</label
+          ><select id="sourceRef">
+            <option value="table">Revit</option>
+            <option value="print">Catalog</option>
+          </select>
+        </div>
+        <div class="ledger" id="metrics"></div>
+        <p id="warning">
+          Proposed openings. Assumes open joist ends, a rolled tee and one 45°
+          above the plate. Vent ends open at 24″. Check actual port angles,
+          envelopes and framing.
+        </p>
+        <details>
+          <summary>What changes?</summary>
+          <p>
+            Each choice recalculates the pipe cuts, vent opening and wye station
+            on the same shower and main. The square trap turns the flow 90°. The
+            pitched alternative would turn it about 88.8065°. Neither the
+            catalog nor the lookup rows establish a molded pitch.
+          </p>
+          <p>
+            The deck hole is plumb, centered on the shower at the top surface.
+            The extra target adds ⅛″ to pipe diameter. Pipe overlap blocks the
+            trial. A lost allowance remains visible. Installed socket clearances
+            and assembly access need separate checks.
+          </p>
+        </details>
+        <details>
+          <summary>Local section</summary>
+          <p>
+            Import an ABS job locally. Unsupported jobs keep the previous
+            section. The two-bend option requires 22½° parts even if disabled in
+            a job.
+          </p>
+          <input type="file" id="file" accept=".json,application/json" />
+          <p id="error"></p>
+        </details>
+        <button id="save">Download conditional trial ↓</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/direct-page.ts"></script>
+  </body>
+</html>

@@ -79,6 +79,7 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
     tags: boolean,
     move: boolean,
     rise?: Riser,
+    plumbConflict = false,
   ) => {
     const h = t.h,
       {
@@ -249,15 +250,26 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
     // Plumb pair, upright trap turned toward the wall and reducing branch.
     const stop = settings.source === "print" ? 11 / 16 : 0.69,
       down = neg(vertical);
-    const firstStop = at(first, vertical, stop),
-      a1 = at(first, middle, stop),
-      a2 = at(second, middle, -stop),
-      last = at(second, k, stop);
-    tube(shower, firstStop, 1.1875, h.lip < 0 ? red : gold, "trap");
-    elbow(firstStop, a1, down, middle, "trap", true);
-    tube(a1, a2, 1.1875, band, "trap");
-    elbow(a2, last, middle, k, "trap", true);
-    tube(last, inlet, 1.1875, band, "trap");
+    if (h.mode !== "pair") {
+      const end = plumbConflict ? shower.clone().setY(inlet.y) : inlet;
+      tube(
+        shower,
+        end,
+        1.1875,
+        t.checks.shower && !plumbConflict ? gold : red,
+        "trap",
+      );
+    } else {
+      const firstStop = at(first, vertical, stop),
+        a1 = at(first, middle, stop),
+        a2 = at(second, middle, -stop),
+        last = at(second, k, stop);
+      tube(shower, firstStop, 1.1875, h.lip < 0 ? red : gold, "trap");
+      elbow(firstStop, a1, down, middle, "trap", true);
+      tube(a1, a2, 1.1875, band, "trap");
+      elbow(a2, last, middle, k, "trap", true);
+      tube(last, inlet, 1.1875, band, "trap");
+    }
     const ring = mesh(
       new T.RingGeometry(settings.hole / 2, 2.65, 64),
       0xd6e3e7,
@@ -401,7 +413,20 @@ export function reverseScene(el: HTMLElement, focus: (l: ReverseLens) => void) {
       );
       tag(tip, "Open end", -30, -38, "bay");
     } else if (lens === "trap") {
-      tag(first, "Two 326 bends", 36, -36, "bay", "warn");
+      tag(
+        first,
+        plumbConflict
+          ? "Axes miss"
+          : h.mode === "pair"
+            ? "Two 326 bends"
+            : h.mode === "pitched"
+              ? "Pitch assumed"
+              : "Tilted outlet",
+        36,
+        -36,
+        "bay",
+        "warn",
+      );
       tag(shoulder, "Toward wall", 26, 46, "bay");
     } else if (lens === "far") {
       tag(q.join, "601 · main", 30, -40, "plan");

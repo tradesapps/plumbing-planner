@@ -19,6 +19,7 @@ export default defineConfig({
         "reverse.html",
         "riser.html",
         "gauge.html",
+        "direct.html",
         "stack.html",
         "landing.html",
         "return.html",

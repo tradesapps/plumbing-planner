@@ -1,0 +1,50 @@
+#pairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 16px 0;
+}
+#pairs button {
+  border: 1px solid #c8d4da;
+  font-size: 13px;
+  padding: 10px 5px;
+}
+#pairs [aria-pressed="true"] {
+  background: #006653;
+  color: #fff;
+  border-color: #006653;
+}
+#angleCard {
+  background: #f0f5f5;
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#angleCard svg {
+  width: 32%;
+  height: auto;
+  flex-shrink: 0;
+}
+#angleCard p,
+#warning {
+  font-size: 13px;
+  margin-top: 3px;
+}
+#angleCard small {
+  font-size: 11px;
+  letter-spacing: 0.25px;
+  color: #657781;
+}
+#size {
+  width: auto;
+  padding: 7px;
+  font-size: 13px;
+}
+#metrics {
+  margin: 16px 0;
+}
+#warning {
+  margin-bottom: 14px;
+}
