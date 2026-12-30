@@ -4,6 +4,7 @@ import { timber } from "../wall/wood";
 import { scene } from "../stack/scene";
 import { point } from "../stack/section";
 import { radius } from "../stack/studs";
+import type { Option3 } from "../triple/catalog";
 import type { Result, Job, Hold } from "./join";
 export type View = "room" | "bay" | "axis" | "plan";
 const Y = new V(0, 1, 0),
@@ -20,7 +21,11 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
       "aria-label",
       "Rotate the wall and floor section, or select a pipe to inspect the floor connection.",
     );
-  function frame(v: View) {
+  function frame(v: View, mixed = false) {
+    if (v === "bay" && mixed) {
+      stage.move(new V(36, -4.75, 4.25), new V(1.5, 0.14, 0.42), 24, 22);
+      return;
+    }
     if (v === "bay")
       stage.move(new V(36, -4.6, 3.4), new V(0.92, 0.03, 1.28), 25, 22);
     else if (v === "axis") stage.move(new V(36, -3, 0), new V(0, 0, 1), 21, 26);
@@ -35,10 +40,11 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
     wood: boolean,
     tags: boolean,
     chosen: Hold["id"],
+    option?: Option3,
   ) {
     const f = k.f;
     const pin = job.pin;
-    const valid = k.status === "fits" || k.status === "allowance";
+    const valid = !!option || k.status === "fits" || k.status === "allowance";
     const wall = { ...k.t, matches: k.fixed };
     stage.draw(
       wall,
@@ -133,7 +139,20 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
         }
         const paint = (id: Hold["id"]) =>
           pin?.id === id ? gold : id === chosen ? working : pipe;
-        if (valid) {
+        if (option) {
+          const { starts, ends, axes, centers } = option.check;
+          for (let i = 0; i < 4; i++) {
+            cylinder(
+              starts[i],
+              ends[i],
+              radius,
+              i === 1 || i === 2 ? working : pipe,
+              true,
+            );
+            if (i < 3)
+              elbow(centers[i], ends[i], starts[i + 1], axes[i], axes[i + 1]);
+          }
+        } else if (valid) {
           cylinder(f.drop.a, f.drop.b, radius, paint("drop"));
           cylinder(f.link.a, f.link.b, radius, working);
           cylinder(f.outlet.a, f.outlet.b, radius, paint("outlet"), true);
@@ -189,8 +208,10 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
         );
       if (valid && (v !== "room" || host.clientWidth > 540))
         stage.add(
-          f.link.a.clone().lerp(f.link.b, 0.5),
-          "2 × 45°",
+          option
+            ? option.check.centers[1]
+            : f.link.a.clone().lerp(f.link.b, 0.5),
+          option ? option.s.turns.join("° · ") + "°" : "2 × 45°",
           -45,
           45,
           () => focus("bay"),

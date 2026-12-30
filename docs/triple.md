@@ -17,3 +17,34 @@ Retain both signs. Near an uncertain denominator split further or report open. E
 The test reuses outward-rounded integer intervals for all arithmetic including square roots. It covers the fixed position and the whole bare-pipe range in 22 boxes (12 terminal exclusions, maximum depth 5). Incomplete coverage returns open or budget, never an exclusion. No classification extends to a different fitting, a different first hub position relative to the deck or an alternative receiving point.
 
 Run `npx vitest run tests/triple`. A separate construction rotates the three joints and then turns the final heading into the bay. The test retained all 380 boundary examples including their reflections. Those are mathematical controls for the necessary conditions only. Some can still fail other site checks.
+
+## Same stack, same hole, different fittings
+
+Open `/landing.html?case=fixed`. Switch between **Two 45s**, **Three 45s** and **More bends**. A 60° then two 45° bends close the original fixed terminal and keep X = 36. The entire catalog stack above the lower tee outlet is unchanged. The floor cut itself can change. This is a rigid control, separate from a claim that this routing would pass inspection.
+
+![A mixed three-bend route under the plate](triple.jpg)
+
+Takeoffs for 2″ hub × hub ABS from [Charlotte Pipe DC-DWV, April 2026](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf) use p. 31 part 319 (60°, A = 1¼″), p. 32 part 321 (45°, A = 1½″) and p. 33 part 324 (22½°, A = ½″). Each socket adds ¾″ from stop to face. The alternate 324 setting uses [the Revit A value](reach/bim.md) of 0.69″, changing this setback alone. A 60° fitting appearing in the catalog does not establish permission for any particular application. This experiment does not change the saved job or its part list.
+
+The first roll is sampled every degree. For each choice solve two cone intersections for the other intermediate axis. Eliminate one center-to-center distance using the lateral endpoint. Each lip, straight pipe and frame limit is affine in the remaining distance. Clip the one-dimensional range and maximize a common reserve in the tested range. The construction does not enumerate all feasible lengths or unsampled rolls. Singular, tangency and failed profile checks can leave options undiscovered.
+
+Recover each pose from just the four pipe cuts and three relative turns. Each pipe has radius 1.1875″. Each fitting screen combines a 1.5″ sphere at the virtual corner and two coaxial 1.5″ radius cylinders through its mouths. Bound supports against both joists, deck and bottom of bay. Check separating planes for all pairs of solids except neighboring pipe-to-fitting connections with intentional socket engagement. Failing to find a plane leaves clearance unknown. Changing the assumed profiles changes this screen. Artwork is illustrative.
+
+| Data | Cuts reconstructed | Separated | Distinct bend orders retained |
+| --- | ---: | ---: | ---: |
+| Catalog | 374 | 313 | 15 of 27 |
+| Only 324 setback changed | 341 | 329 | 16 of 27 |
+
+These are selected witnesses on a roll grid. A larger count under the second setting says nothing about which dimension is correct. The screen can reject physically valid configurations or admit ones outside the assumed profile.
+
+## Independent replay
+
+```sh
+node_modules/.bin/vite-node scripts/triple.ts | python3 scripts/triple_replay.py
+python3 scripts/triple_replay.py /path/to/fixed-drop.json
+python3 scripts/triple_viewer_check.py http://localhost:3000/landing.html
+```
+
+The Python check starts at (36, 3.9375, 0) with forward direction down and the first zero-roll bend towards +Z. It carries a local orthonormal basis through each turn. The remaining roll values are relative to the previous bend plane. Across both sets it reproduced every retained position within 5 × 10⁻¹⁴″, checking direction, exposure, grade and first hub height independently. It does not recheck every body clearance.
+
+For the first 60°–45°–45° recipe the nominal cuts are about 5.72563″, 2.01585″, 1.78813″ and 23.37826″. Independent rounding to 1/16″ and 1° misses by 0.09168″ and 0.25966°. The final grade drops to 0.22613″/ft, below the ¼″/ft trial minimum. The full-precision witness does not establish tolerance to field rounding.

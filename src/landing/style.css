@@ -83,3 +83,51 @@
     max-width: calc(100% - 70px);
   }
 }
+#sets {
+  grid-template-columns: 1fr 1fr 1.2fr;
+}
+#proof {
+  padding: 13px 15px;
+  border-radius: 9px;
+  margin-top: 14px;
+}
+#proof.yes {
+  background: #d9f5ed;
+  color: #005646;
+}
+#proof.no {
+  background: #fde6de;
+  color: #8d3124;
+}
+#proof p {
+  color: inherit;
+  font-size: 13px;
+}
+#try3,
+#download {
+  width: 100%;
+  border: 1px solid var(--teal);
+  color: var(--teal);
+  padding: 10px 6px;
+  margin-top: 14px;
+}
+#multi #return {
+  color: var(--teal);
+  font-size: 13px;
+}
+#alternative {
+  accent-color: var(--teal);
+  width: 100%;
+}
+#stats,
+#accuracy {
+  font-size: 13px;
+  color: #425c67;
+}
+#stats {
+  margin-top: 9px;
+}
+#version:disabled {
+  color: #627880;
+  opacity: 0.8;
+}

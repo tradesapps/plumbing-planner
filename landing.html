@@ -41,7 +41,7 @@
         </div>
         <div id="readout"></div>
       </section>
-      <aside>
+      <aside id="pairPanel">
         <div class="row">
           <small>TWO RIGID 45° BENDS</small><button id="reset">Reset</button>
         </div>
@@ -61,6 +61,7 @@
         <div id="choices"></div>
         <input type="range" id="station" min="0" max="1000" value="500" />
         <section id="result" aria-live="polite"></section>
+        <button id="try3">Test other bends at 36″ →</button>
         <div id="picked">
           <select id="piece" aria-label="Pipe to hold">
             <option value="outlet">Floor pipe</option>
@@ -115,6 +116,53 @@
           </p>
         </section>
         <button id="save">Save trial JSON</button>
+      </aside>
+      <aside id="multi" hidden>
+        <div class="row">
+          <small>FIXED HOLE · 36″</small
+          ><button id="return">Back to pair</button>
+        </div>
+        <h1>Keep the hole</h1>
+        <p>
+          Same stack, opening and graded pipe end. Change only the fittings and
+          cuts below the wall.
+        </p>
+        <div id="sets" class="mode">
+          <button data-set="two">Two 45s</button
+          ><button data-set="three">Three 45s</button
+          ><button data-set="mix">More bends</button>
+        </div>
+        <section id="proof" aria-live="polite"></section>
+        <section id="mixControls">
+          <label for="sequence">Bends from the top down</label>
+          <select id="sequence"></select>
+          <label for="version">22½° setback, if used</label>
+          <select id="version">
+            <option value="print">Catalog · 0.50″</option>
+            <option value="revit324">Revit table · 0.69″</option>
+          </select>
+          <div class="row">
+            <label for="alternative">Replayed alternative</label
+            ><span id="number"></span>
+          </div>
+          <input id="alternative" min="1" value="1" type="range" />
+          <div id="stats"></div>
+          <section class="notes">
+            <h2>Cut list &amp; relative turns</h2>
+            <div class="ledger" id="geometry"></div>
+            <p id="accuracy"></p>
+          </section>
+          <button id="download">Save replay JSON</button>
+        </section>
+        <div class="notes">
+          <h2>What was covered</h2>
+          <p id="family"></p>
+          <p>
+            The support checks assume 1½″ fitting radii. Joint pitch, physical
+            shells, installation access, venting and local rules need
+            confirmation. A nominal fit is a model result.
+          </p>
+        </div>
       </aside>
     </main>
     <script type="module" src="/src/landing/page.ts"></script>

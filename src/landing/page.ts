@@ -1,3 +1,4 @@
+import { panel } from "../triple/panel";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "../stack/style.css";
@@ -36,10 +37,42 @@ function camera(v: View) {
     document.querySelectorAll<HTMLButtonElement>("[data-view]"),
   ))
     b.setAttribute("aria-pressed", String(v === b.dataset.view));
-  scene.frame(v);
+  scene.frame(v, expanded);
   draw();
 }
+let expanded = false;
+const mixed = panel(draw, () => {
+  expanded = false;
+  el("pairPanel").hidden = false;
+  window.scrollTo(0, 0);
+  el("multi").hidden = true;
+  show();
+  camera("room");
+});
+function expand() {
+  if (job.pin) return;
+  expanded = true;
+  el("pairPanel").hidden = true;
+  el("multi").hidden = false;
+  el("multi").scrollTop = 0;
+  mixed.open();
+  camera("bay");
+  window.scrollTo(0, 0);
+}
+el("try3").onclick = expand;
 function draw() {
+  if (expanded) {
+    scene.draw(
+      mixed.job,
+      mixed.wall,
+      view,
+      wood,
+      tags,
+      "outlet",
+      mixed.option(),
+    );
+    return;
+  }
   scene.draw(job, choice, view, wood, tags, piece());
 }
 function plot(bands: Band[], reserve: boolean) {
@@ -125,6 +158,7 @@ function report(r: Result, empty: boolean) {
     : "No connected cut list for this choice.";
 }
 function show() {
+  el("try3").hidden = !!job.pin;
   const strict = placements(job),
     physical = placements(job, false);
   const reserve = strict.choices.length > 0;
@@ -259,3 +293,5 @@ function init(grid = false) {
 }
 el("reset").onclick = () => init();
 init(new URLSearchParams(location.search).get("case") === "grid");
+
+if (new URLSearchParams(location.search).get("case") === "fixed") expand();
