@@ -265,3 +265,19 @@ A span of length L between two 324s has center distance L + 1″. Its plan radiu
 Intersect the three closed angle intervals first. If one common interval exists, the nearest tick to its midpoint is sufficient to test for a tick inside. Every displayed choice goes through the full check. A representative miss with an empty intersection is illustrative only. Rejection applies to these matched pieces, pinned lines, offset plane convention and trial profiles. The end-to-end vertical equation contains the term 2(L + 1) cos(22½°), so the approach lengths cannot generally be rounded to binary fractions while preserving exact endpoints.
 
 For cuts from 3⅞″ to 5⅛″ in sixteenths, 19 of the 21 matched pairs have a working continuous angle, 17 keep a half-degree mark, and 12 keep a whole degree. The [independent check](../scripts/tape_b_check.py) intersects the plan circle with lines, scans every permitted tick and replays each exported witness. Run `node_modules/.bin/vite-node scripts/tape-b.ts | python3 -B scripts/tape_b_check.py`.
+
+### Does the last stroke fit?
+
+Open `/tandem.html?case=clean&pin=b&feed=held&drop=bridge&space=seat`. Keep the 2″ extra space and 2″ offset. The lower 100 sleeve is already fixed and the upper pipe end remains open. The colored plate represents a hypothetical overhead obstruction. Adjust **Start → seated** to inspect movement. Export requires a successful stroke and the final position.
+
+- At 13/16″ above the finished end, lowering one preassembled unit requires a 27/32″ stroke and misses by 1/32″. Its final static layout still fits.
+- Choose **Top pipe last**. First seat the lower group, then start the top pipe at its socket face. This final ¾″ stroke leaves 1/16″ of headroom. At 11/16″ both orders miss. At ⅞″ either works.
+
+The aligned group translates vertically. Its distance to either stud face, wall planes and all internal pairs is unchanged. The central upright still spans the vent and retains its common-normal clearance. Every other part can lose at most the stroke from its conservative height clearance. When the top pipe is absent the last corner envelope is the highest moving part. For the second movement only the vertical pipe translates, away from all earlier pieces except its intentional socket engagement. The greatest height is at the start of each stroke, so a sampled animation cannot miss an intermediate overhead conflict.
+
+This starts with parts already aligned. The top pipe appears in its starting position halfway through the two-step playback. Neither access to those positions nor how to join, glue, support or inspect the assembly has been verified. This does not exclude other sequences.
+
+```sh
+node_modules/.bin/vite-node scripts/seat-b.ts | python3 -B scripts/seat_b_check.py
+python3 -B scripts/seat_b_viewer_check.py http://localhost:3000/tandem.html
+```

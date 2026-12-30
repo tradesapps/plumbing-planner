@@ -77,6 +77,7 @@
                 <option value="thin">Add 1½″ · offset 2″</option>
                 <option value="short">Add 2″ · offset 1¾″</option>
                 <option value="tight">Add 2″ · offset 1⅞″</option>
+                <option value="seat">Add 2″ · seat the last joint</option>
                 <option value="tape">Add 1 19/32″ · two pre-cut pipes</option>
                 <option value="flat">Add 1 19/32″ · straight back</option>
                 <option value="rolled">Add 1 19/32″ · roll to fit</option>
@@ -84,6 +85,29 @@
                 <option value="roomy">Add 1¾″ · roll to fit</option>
                 <option value="chase">Add 2″ · offset 2″</option>
               </select>
+              <div id="seatControl" hidden>
+                <label for="seatOrder">Lower into fixed sleeve</label>
+                <select id="seatOrder">
+                  <option value="whole">One preassembled unit</option>
+                  <option value="staged">Top pipe last</option>
+                </select>
+                <label for="ceiling">Space above finished end</label>
+                <select id="ceiling">
+                  <option value=".75">¾″</option>
+                  <option value=".8125" selected>13/16″</option>
+                  <option value=".875">⅞″</option>
+                  <option value=".6875">11/16″</option>
+                </select>
+                <label for="stroke">Start → seated</label>
+                <input
+                  type="range"
+                  id="stroke"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="0"
+                />
+              </div>
               <div id="offsetControl" hidden>
                 <label for="offsetCut"
                   >Equal cuts <output id="offsetValue"></output

@@ -1,3 +1,4 @@
+import { seatB, seatPanel, type SeatPlan } from "./seat-b";
 import type { TapeSetting } from "./cross-tape";
 import { bridge, bridgePacket, lowerStop } from "./cross-b";
 import { crossingPanel, crossingTitle } from "./cross-panel";
@@ -50,6 +51,10 @@ function focus(v: Camera) {
   camera = v;
   paint(true);
 }
+const accessSetting = () => ({
+  plan: e("seatOrder").value as SeatPlan,
+  headroom: +e("ceiling").value,
+});
 const tapeSetting = (): TapeSetting => ({
   ticks: +e("offsetCut").value,
   mark: e("offsetMark").value as TapeSetting["mark"],
@@ -177,6 +182,15 @@ function paint(move = false) {
     e("drop").value === "bridge" && d
       ? bridge(q, d, e("bridge").value, tapeSetting())
       : undefined;
+  const access = accessSetting();
+  const stroke =
+    over && e("bridge").value === "seat"
+      ? {
+          seat: seatB(over, access.headroom, access.plan),
+          fraction: +e("stroke").value / 100,
+        }
+      : undefined;
+  e("seatControl").hidden = !stroke;
   e("bridgeControl").hidden = !over;
   e("landing").hidden = !d;
   if (d) {
@@ -315,13 +329,23 @@ function paint(move = false) {
   if (over) {
     e("offsetControl").hidden = !over.tape;
     e("offsetValue").textContent = fmt(+e("offsetCut").value / 16);
-    e("bridgeMap").innerHTML = crossingPanel(over);
+    e("bridgeMap").innerHTML = stroke ? seatPanel(stroke) : crossingPanel(over);
     e("boundB").textContent =
       "A separate 2⅜″ swept diameter staying inside this bay has to pass the 1.9″ vent somewhere. Even the most favorable location needs at least 1.2526″ behind the wall or 1.6489″ in front. Leaving the bay, changing the vent or joining it requires another analysis.";
     if (over.limit)
       e("boundB").textContent +=
         " With 1½″ balls at all corners, the best possible vent crossing needs at least 1.572″ extra behind the bay. Keeping the original X needs 1.6011″. These are envelope limits. The vent slopes slightly toward the front as it travels right.";
     if (camera === "bridge") e("readout").textContent = crossingTitle(over);
+    if (stroke) {
+      if (camera === "bridge")
+        e("readout").textContent = stroke.seat.pass
+          ? "Final stroke clear"
+          : "Insufficient headroom";
+      if (!stroke.seat.pass || stroke.fraction !== 1) e("save").hidden = true;
+      if (!stroke.seat.pass)
+        e("result").innerHTML =
+          "<h2>Insufficient headroom</h2><p>Change order or available space.</p>";
+    }
     if (!over.pass) {
       e("save").hidden = true;
       e("result").innerHTML =
@@ -354,7 +378,7 @@ function paint(move = false) {
     e("progress").innerHTML += "<p>B’s feed fixes both B stops.</p>";
   press(e("wood"), wood);
   press(e("tags"), tags);
-  view.draw(q, camera, wood, tags, move, tie, d, over);
+  view.draw(q, camera, wood, tags, move, tie, d, over, stroke);
 }
 function update() {
   applied = false;
@@ -395,6 +419,12 @@ e("drop").onchange = () =>
 e("offsetCut").oninput = () =>
   camera === "bridge" ? paint() : focus("bridge");
 e("offsetMark").onchange = () => focus("bridge");
+e("stroke").oninput = () => (camera === "bridge" ? paint() : focus("bridge"));
+for (const key of ["seatOrder", "ceiling"])
+  e(key).onchange = () => {
+    e("stroke").value = "0";
+    focus("bridge");
+  };
 e("bridge").onchange = () => focus("bridge");
 e("disk").onchange = () => focus("drop");
 e("travel").onchange = () => focus("drop");
@@ -408,6 +438,9 @@ e("reset").onclick = () => {
   e("travel").value = "3";
   e("disk").value = "forward";
   e("bridge").value = "straight";
+  e("seatOrder").value = "whole";
+  e("ceiling").value = ".8125";
+  e("stroke").value = "0";
   e("offsetCut").value = "76";
   e("offsetMark").value = "degrees";
   wood = tags = true;
@@ -455,6 +488,7 @@ e("save").onclick = () => {
                   e("keep").checked,
                   e("bridge").value,
                   tapeSetting(),
+                  accessSetting(),
                 )
               : e("drop").value !== "none"
                 ? wallPacket(q, tie, ...dropSettings())
@@ -515,7 +549,7 @@ if (
     e("bridge").value = "chase";
   if (
     mode === "bridge" &&
-    ["tape", "flat", "rolled", "roomy", "shallow"].includes(
+    ["seat", "tape", "flat", "rolled", "roomy", "shallow"].includes(
       params.get("space") || "",
     )
   )

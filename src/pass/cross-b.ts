@@ -1,3 +1,4 @@
+import { seatB, type SeatPlan } from "./seat-b";
 import { tapeRoll, type TapeSetting } from "./cross-tape";
 import { Vector3 as V } from "three";
 import { separateNonNeighbors, type Solid } from "../triple/interference";
@@ -266,6 +267,7 @@ export function bridge(
   key: string,
   setting?: TapeSetting,
 ) {
+  if (key === "seat") return crossB(q, d, -2, 2);
   if (key === "tape" && setting) return crossB(q, d, 0, 1.59375, setting);
   if (
     key === "rolled" ||
@@ -290,10 +292,16 @@ export function bridgePacket(
   held: boolean,
   key: string,
   setting?: TapeSetting,
+  access?: { plan: SeatPlan; headroom: number },
 ) {
   const args = [q, tie, held, "print", lowerStop] as const;
   const d = dropB(...args),
     v = bridge(q, d, key, setting);
+  const seating =
+    key === "seat" && access
+      ? seatB(v, access.headroom, access.plan)
+      : undefined;
+  if (key === "seat" && !seating?.pass) throw Error("No screened final stroke");
   if (!v.pass) throw Error("No screened crossing");
   return {
     ...wallPacket(...args),
@@ -301,6 +309,7 @@ export function bridgePacket(
       "B upper stop open. Existing vent, changed space behind the bay, added ABS 100 and four 324s. Check actual wall, fittings, supports, slope, usage and access. No fixture or approval claim.",
     crossingB: {
       upper: v.end,
+      seating,
       vent: [v.bay.a, v.bay.b],
       connector: v.connector,
       number: 324,

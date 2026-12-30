@@ -1,3 +1,4 @@
+import { stagePose, type Stroke } from "./seat-b";
 import type { CrossingB } from "./cross-b";
 import { dropWall, boreRadius, type DropB } from "./drop-b";
 import type { Combined } from "./combine";
@@ -30,6 +31,7 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     tie?: Combined,
     drop?: DropB,
     over?: CrossingB,
+    stroke?: Stroke,
   ) {
     const { A, B, main, crossing, collision, kind } = q;
     const approach =
@@ -67,20 +69,32 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     stage.scene.add(parts);
     const { feed, diagonal, upstream, downstream } = B.pipes;
     if (over) {
+      const pose = stroke ? stagePose(stroke.seat, stroke.fraction) : undefined;
+      const at = (p: V, lift = pose?.group ?? 0) => p.clone().setY(p.y + lift);
+      if (stroke) {
+        const cap = mesh(
+          new T.BoxGeometry(9, 0.45, 5.5),
+          stroke.seat.pass ? 0x527c83 : red,
+          "bridge",
+        );
+        cap.position.set(over.end.x, stroke.seat.ceiling + 0.225, 0.75);
+      }
       const c = over.connector;
       tube(c.a, c.b, 1.46, fitting, "bridge");
       for (const [i, p] of over.pipes.entries()) {
-        tube(
-          p.a,
-          p.b,
-          1.1875,
-          over.clearance < 0 && i === over.corners.length / 2 ? red : gold,
-          "bridge",
-        );
+        const lift = i === 4 ? pose?.top : pose?.group;
+        if (lift !== null)
+          tube(
+            at(p.a, lift),
+            at(p.b, lift),
+            1.1875,
+            over.clearance < 0 && i === over.corners.length / 2 ? red : gold,
+            "bridge",
+          );
         if (i > 0)
           elbow(
-            over.pipes[i - 1].b,
-            p.a,
+            at(over.pipes[i - 1].b),
+            at(p.a),
             over.axes[i - 1],
             over.axes[i],
             "bridge",
@@ -181,7 +195,21 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           : collision
             ? crossing
             : center;
-      if (view === "bridge" && over) {
+      if (view === "bridge" && over && stroke) {
+        if (move)
+          stage.move(over.end.clone().setY(48), new V(-0.6, 0.1, -1), 23, 23);
+        stage.add(
+          over.end,
+          "Overhead limit",
+          58,
+          -34,
+          () => focus("bridge"),
+          stroke.seat.pass ? "pass" : "warn",
+        );
+        stage.add(over.corners[3], "Last socket", -52, 38, () =>
+          focus("bridge"),
+        );
+      } else if (view === "bridge" && over) {
         const p = over.ventPoint;
         if (move) stage.move(p, new V(-0.73, 0.28, -1), 33, 31);
         stage.add(
