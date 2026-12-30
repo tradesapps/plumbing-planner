@@ -136,6 +136,7 @@ export function findPair(
   budget = 100,
   pins: Pin[] = [],
   policy: Policy = "adaptive",
+  useLink = false,
 ) {
   if (
     ![
@@ -320,10 +321,16 @@ export function findPair(
   if (joint && A.values.length && B.values.length) {
     for (const strict of [true, false]) {
       if (fit.length || tried < total) break;
-      const proposals = arrangements(site, pins, strict, {
-        A: A.values,
-        B: B.values,
-      });
+      const proposals = arrangements(
+        site,
+        pins,
+        strict,
+        {
+          A: A.values,
+          B: B.values,
+        },
+        useLink,
+      );
       total += proposals.length;
       for (const q of proposals) {
         if (tried >= budget) break;

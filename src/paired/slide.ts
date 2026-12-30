@@ -1,3 +1,4 @@
+import { suggestedGrade } from "./bridge";
 import { fromHeld } from "./infer";
 import { fitHeld } from "./held-space";
 import type { Pin } from "./assembly";
@@ -78,6 +79,7 @@ export function arrangements(
   pins: Pin[],
   strict: boolean,
   values: { A: number[]; B: number[] },
+  useLink = false,
 ) {
   const proposals = [];
   const candidates = (wall: "A" | "B") => {
@@ -85,9 +87,11 @@ export function arrangements(
     if (lean != null) return [lean];
     const held = fromHeld(wall, pins);
     if (held.length) return held;
-    return [...new Set([...values[wall], minGrade])].filter(
-      (v) => v >= minGrade,
-    );
+    const root = useLink ? suggestedGrade(pins, wall, site[wall].x) : null;
+    const all = [...values[wall], minGrade];
+    if (root !== null && !all.some((g) => Math.abs(g - root) < 1e-11))
+      all.unshift(root);
+    return [...new Set(all)].filter((v) => v >= minGrade);
   };
   for (const ga of candidates("A"))
     for (const gb of candidates("B")) {

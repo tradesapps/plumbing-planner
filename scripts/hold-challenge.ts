@@ -114,6 +114,7 @@ for (const { id, site, shape, reference: g } of cases) {
         100,
         pins,
         policy as "combined" | "roomier",
+        process.argv.includes("--infer-link"),
       );
       const selected = result.fit[0] ?? result.near[0];
       const r = selected ? reproduce(site, selected, pins).r : null;
@@ -175,6 +176,7 @@ console.log(
       cases: cases.length,
       seed: bridge ? (fresh ? 2321236 : 2321235) : fresh ? 2321234 : 2321233,
       policy,
+      inferLink: process.argv.includes("--infer-link"),
       trials: step,
       referenceMaxError: error,
       ...audit,

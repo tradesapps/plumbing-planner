@@ -259,3 +259,24 @@ The high case still has 0.061828″ between pipe and wood. No pivot or joint fle
 For slope g in inches per inch the horizontal run is (6 − 48g)/(1 + g²) − (35/32)/√(1 + g²), from projecting the vent point onto the arm and subtracting the tee stop. Vertical drop is g times the run. Run decreases and drop increases over the allowed interval. Bisect each reading at both rounding edges and intersect the grade intervals, including ties. The radial spare at the centered holes decreases with grade as D/2 − 1.25√(1 + g²) − 1.125g. The physical limit substitutes the pipe radius 1.1875″ for 1.25″. These are floating point diagnostics.
 
 Pinning a verified arm locks both modeled endpoints at full precision. Clicking another interpretation cannot move it. Releasing the pin makes the selected interpretation active again. An exact vent lean can also determine the grade. A tape study is saved separately as reach-site-3 with the readings and the scenario. Older site exports still replay without a tape assumption.
+
+## The fixed link test
+
+Open **[/pair.html?case=link](../pair.html?case=link)** and choose **Solve from both wyes**. Compare the result with **Compare sampled grades**. Both tests keep the same openings, 3″ link endpoints and nominal fitting stops. In this synthetic test the green link is already in place.
+
+* With sampled wall slopes, the first suggestion falls short by about 0.01726″ of opening diameter. That would be a poor reason to enlarge a hole.
+* Accounting for the two wye positions gives a nominal fit. Its slopes are about 0.467727 and 0.395125″ per foot, with about 0.001″ spare radius. Field precision is an open question.
+* In **[/pair.html?case=edge](../pair.html?case=edge)**, the same pin is used with much smaller holes. Sampled grades show nothing. Solving from the two wyes recovers a wood-clear alternative with insufficient allowance. The solver never changes a hole to promote the result.
+
+![Both wyes and their fixed green link in the viewer](reach/pair-link.jpg)
+
+For the modeled A-before-B order, take the X positions of the two main wyes from the held link. Subtract (7/8)(48/√2305) from the upstream pipe end. Add (33/8)(48/√2305) to the downstream end. For a straight branch the required drop position X at the common midplane follows from the wye projection W and slope g in inches per inch.
+
+```
+u = 16 √(2305 / (2303 + 192g − 2303g²))
+X = W(1 + g/48) + 5.375g − (1 + g²)u
+```
+
+The denominator under the radical is increasing up to g = 1/24. Over the permitted range, u decreases and is less than 16.1. Thus dX/dg is greater than 5.375 − 2(1/24)16.1 for nonnegative W. Bisect to propose the grade that centers the straight drop at the measured hole. A prescribed vent direction or a held branch still has priority. Try these grades alongside the original samples, including on layouts with a bend pair on the other side. Only actual assemblies matching both held endpoints and independent replay can be displayed.
+
+This inverse supplies candidates. It cannot exclude every bend arrangement, alternate takeoff, reversed wye order or non-centered solution. Example measurements are synthetic and deliberately close to a limit. These tiny positive clearances are not a recommendation to drill.

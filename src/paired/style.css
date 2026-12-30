@@ -665,3 +665,19 @@
   color: var(--ink);
   border-radius: 4px;
 }
+.fixedLink table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  text-align: right;
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+.fixedLink th:first-child {
+  text-align: left;
+}
+.fixedLink td,
+.fixedLink th {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hair);
+}

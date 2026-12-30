@@ -22,6 +22,20 @@ export const examples = {
       B: { x: 29.258091, diameter: 2.701078 },
     },
   },
+  bridge: {
+    name: "Held link · tight allowance",
+    site: {
+      A: { x: 20.835463, diameter: 2.591598 },
+      B: { x: 30.643146, diameter: 2.577441 },
+    },
+  },
+  edgeLink: {
+    name: "Held link · close to wood",
+    site: {
+      A: { x: 20.835463, diameter: 2.466503 },
+      B: { x: 30.643146, diameter: 2.452373 },
+    },
+  },
   survey: {
     name: "Tape readings",
     site: { A: { x: 24, diameter: 2.579 }, B: { x: 30, diameter: 2.625 } },
@@ -94,6 +108,7 @@ export type Settings = {
   error: number;
   pins: Pin[];
   reading?: Reading;
+  useLink?: boolean;
 };
 export const settings: Settings = {
   site: examples.sliver.site,
@@ -154,7 +169,9 @@ export function solve(s: Settings) {
   const survey =
     reading && interpretation(reading, s.site.vents?.A ?? heldGrade);
   const constraints = survey ? [...pins, survey.target] : pins;
-  const query = findPair(s.site, s.budget, constraints, s.policy);
+  if (s.useLink !== undefined && typeof s.useLink !== "boolean")
+    throw Error("Invalid held link option");
+  const query = findPair(s.site, s.budget, constraints, s.policy, s.useLink);
   const entries = [...query.fit, ...query.near];
   const proof = coverage(s.site);
   const outlet = outletCover(s.site, proof);
@@ -370,7 +387,11 @@ export function pinInTrial(t: Trial, index: number, id: TubeId) {
   const pins = release
     ? t.s.pins.filter((p) => p.id !== id)
     : [...t.s.pins, pin(row!.r, id)];
-  const next = solve({ ...t.s, pins });
+  const next = solve({
+    ...t.s,
+    pins,
+    ...(id === "bridge" ? { useLink: !release } : {}),
+  });
   // Releasing a pin may activate a different tape hypothesis, for which
   // the old slope is no longer the one being tested.
   const differentReading =

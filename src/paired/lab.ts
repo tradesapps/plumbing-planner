@@ -1,3 +1,4 @@
+import { linkPanel } from "./link-panel";
 import { surveyPanel, surveyHandler } from "./survey-panel";
 import { roomComparison, otherPlacement } from "./room-panel";
 import { pinEvidence } from "./pin-panel";
@@ -217,6 +218,7 @@ export function studyPanel(
   el.innerHTML =
     form(t) +
     `<div class="labBody">${row ? answer(row) : noHit(t)}
+ ${linkPanel(t)}
  ${otherPlacement(t, index)} ${roomComparison(t, index)}
  ${pinEvidence(t, row?.r)}
  ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && !["combined", "roomier"].includes(t.s.policy) ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
@@ -283,6 +285,7 @@ export function studyPanel(
     if (d.lean === "free") set(null, null);
     if (d.lean === "plumb") set(0, t.s.site.vents?.B ?? null);
     if (d.lean === "measured") set(0.39, 0.42);
+    if (d.link) refresh({ useLink: d.link === "on", policy: "roomier" });
     if (d.balance)
       update(solve({ ...t.s, policy: d.balance as Policy }), index);
     if (d.policy) refresh({ policy: d.policy as Policy });

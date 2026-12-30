@@ -1,3 +1,4 @@
+import { exampleLink } from "./bridge";
 import { sample } from "./survey";
 import { exampleConnector } from "./pin-panel";
 import { emptyChart } from "./spacing-panel";
@@ -459,4 +460,17 @@ if (query === "tape") {
     }),
   );
   camera("both");
+}
+
+if (query === "link" || query === "edge") {
+  showTest(
+    solve({
+      ...settings,
+      site: (query === "link" ? examples.bridge : examples.edgeLink).site,
+      pins: [exampleLink()],
+      useLink: false,
+      policy: "roomier",
+    }),
+  );
+  camera("detail");
 }
