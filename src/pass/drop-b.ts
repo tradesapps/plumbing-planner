@@ -1,3 +1,4 @@
+import { fourB, nearThree } from "./four-b";
 import { Vector3 as V } from "three";
 import { streetBound, headroom, type DataSet } from "../triple/headroom";
 import { streetPlan, streetReplay } from "../triple/street";
@@ -29,7 +30,7 @@ export function dropB(
   tie: Combined | undefined,
   held: boolean,
   source: DataSet,
-  secondRoll?: number,
+  choice?: number | "near" | "left" | "right",
 ) {
   if (tie && (held || q !== tie.layout))
     throw Error("Cannot split or substitute the pinned feed");
@@ -74,24 +75,36 @@ export function dropB(
   const z = terminal.z - offset.z;
   const depth = deck - terminal.y;
   const input = { source, side: 1 as const, short: 3.125, depth };
-  const plan = streetPlan(
-    { ...input, depth: depth - (z - 32) / 48 },
-    secondRoll,
-  );
-  plan.cuts[6] = plan.cuts[6]! + (z - 32) / v.z;
-  const compact = secondRoll !== undefined;
-  const check = streetReplay(input, plan, compact, {
+  const frame = {
     left: left - offset.x,
     right: right - offset.x,
     bottom: -joistDepth - offset.y,
     z,
-  });
+  };
+  const compact = typeof choice === "number";
+  const four = choice === "left" || choice === "right";
+  if (choice === "near" && source !== "print")
+    throw Error("Use the catalog for this trial");
+  const { plan, check } =
+    choice === "near"
+      ? nearThree(depth, frame)
+      : four
+        ? fourB(depth, source, frame, choice === "left" ? 1 : -1)
+        : (() => {
+            const plan = streetPlan(
+              { ...input, depth: depth - (z - 32) / 48 },
+              choice,
+            );
+            plan.cuts[6] = plan.cuts[6]! + (z - 32) / v.z;
+            return { plan, check: streetReplay(input, plan, compact, frame) };
+          })();
+  const n = plan.rolls.length;
   const starts = check.starts.map(world),
     ends = check.ends.map(world),
     centers = check.centers.map(world);
-  const residual = ends[6].distanceTo(terminal);
-  const feedCut = coupling ? feed : cut(starts[6], feed.b);
-  const tail = coupling ? cut(starts[6], terminal) : null;
+  const residual = ends[n].distanceTo(terminal);
+  const feedCut = coupling ? feed : cut(starts[n], feed.b);
+  const tail = coupling ? cut(starts[n], terminal) : null;
   const step = coupling ? socket : 0.75;
   const engagement = Math.min(
     feedCut.length - step - 0.75,
@@ -111,19 +124,24 @@ export function dropB(
     : null;
   if (
     residual > 1e-8 ||
-    check.axes[6].distanceTo(v) > 1e-9 ||
+    check.axes[n].distanceTo(v) > 1e-9 ||
     feed.a.distanceTo(port) > 1e-8 ||
     feed.b.distanceTo(port.clone().addScaledVector(v, feed.length)) > 1e-8 ||
     (held && feedCut !== q.B.pipes.feed) ||
-    starts[6].z >= port.z - 2
+    starts[n].z >= port.z - 2
   )
     throw Error("Check the B feed, direction and seated ends");
   const pass =
     check.screened &&
     Math.min(wallGap, studGap, sleeveGap ?? Infinity, engagement) >= 0;
-  const parts = compact
-    ? [319, 326, 326, 324, 324, 326]
-    : [319, 326, 326, 324, 324, 324];
+  const parts =
+    choice === "near"
+      ? [319, 320, 324]
+      : four
+        ? [319, 323, 324, 324]
+        : compact
+          ? [319, 326, 326, 324, 324, 326]
+          : [319, 326, 326, 324, 324, 324];
   const squareMiss = 90 - (Math.acos(down.dot(v)) * 180) / Math.PI;
   const sideMiss = Math.abs(dropWall.x - port.x) - (boreRadius - 1.1875);
   return {
@@ -156,9 +174,9 @@ export function wallPacket(
   tie: Combined | undefined,
   held: boolean,
   source: DataSet,
-  roll?: number,
+  choice?: number | "near" | "left" | "right",
 ) {
-  const d = dropB(q, tie, held, source, roll);
+  const d = dropB(q, tie, held, source, choice);
   if (!d.pass) throw Error("No screened wall connection");
   const base = tie ? combinedPacket(tie) : tandemPacket(q);
   const b = "combined" in base ? base.combined.b : base.shared.b;
@@ -173,7 +191,7 @@ export function wallPacket(
       wall: dropWall,
       boreDiameter: 2 * boreRadius,
       rolls: d.plan.rolls,
-      beforeBends: d.plan.cuts.slice(0, 6),
+      beforeBends: d.plan.cuts.slice(0, -1),
       deckGap: d.check.deckGap,
       tail: d.tail,
       coupling: d.coupling,

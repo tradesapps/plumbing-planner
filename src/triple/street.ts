@@ -95,6 +95,9 @@ export function streetPlan(input: StreetInput, lastStreetRoll?: number) {
     lastStreetRoll === undefined ? distances[5] - 2 * small : null,
     final - (lastStreetRoll === undefined ? small : street),
   ];
+  return { cuts, rolls: relativeRolls(axes) };
+}
+export function relativeRolls(axes: V[]) {
   const normals = axes
     .slice(1)
     .map((a, i) => axes[i].clone().cross(a).normalize());
@@ -105,7 +108,7 @@ export function streetPlan(input: StreetInput, lastStreetRoll?: number) {
       Math.PI
     );
   });
-  return { cuts, rolls };
+  return rolls;
 }
 
 // Rebuild the mating faces from the five full cuts and six relative
@@ -116,21 +119,34 @@ export function streetReplay(
   lastStreet = false,
   frame = { left: 28.75, right: 43.25, bottom: -12, z: 32 },
 ) {
-  const spigot = (i: number) => i === 1 || i === 2 || (lastStreet && i === 5);
-  const { depth, source } = input,
-    { cuts, rolls } = plan;
-  if (
-    cuts.length !== 7 ||
-    rolls.length !== 6 ||
-    !rolls.every(Number.isFinite) ||
-    cuts.some((x, i) => (spigot(i) ? x !== null : !Number.isFinite(x)))
-  )
-    throw Error("Check six rolls, pipe lengths and direct insertions");
   const A =
-    source === "print"
+    input.source === "print"
       ? [1.25, 0.6875, 0.6875, 0.5, 0.5, 0.5]
       : [1.31, 0.69, 0.69, 0.69, 0.69, 0.69];
   if (lastStreet) A[5] = A[1];
+  const parts = A.map((outlet, i) => ({
+    angle: i === 0 ? 60 : 22.5,
+    outlet,
+    tip: i === 1 || i === 2 || (lastStreet && i === 5) ? 1.5 : 0,
+  }));
+  return replayChain(input.depth, plan, parts, frame);
+}
+
+export function replayChain(
+  depth: number,
+  plan: Assembly,
+  parts: { angle: number; outlet: number; tip: number }[],
+  frame: { left: number; right: number; bottom: number; z: number },
+) {
+  const { cuts, rolls } = plan;
+  const count = parts.length;
+  if (
+    cuts.length !== count + 1 ||
+    rolls.length !== count ||
+    !rolls.every(Number.isFinite) ||
+    cuts.some((x, i) => (parts[i]?.tip ? x !== null : !Number.isFinite(x)))
+  )
+    throw Error("Check rolls, pipe lengths and direct insertions");
   const axes = [new V(0, -1, 0)],
     starts: V[] = [],
     ends: V[] = [],
@@ -152,12 +168,12 @@ export function streetReplay(
       -0.75 - vertex.y - y,
     );
   };
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i <= count; i++) {
     const u = axes[i];
     starts.push(p);
     const length = cuts[i];
     if (length !== null) {
-      cutMargin = Math.min(cutMargin, length - (i === 6 ? 0.75 : 1.5));
+      cutMargin = Math.min(cutMargin, length - (i === count ? 0.75 : 1.5));
       const end = p.clone().addScaledVector(u, length);
       shapes.push([{ a: p, b: end, axis: u, r: 1.1875 }]);
       names.push("Pipe " + i);
@@ -168,17 +184,15 @@ export function streetReplay(
       p = end;
     }
     ends.push(p);
-    if (i === 6) break;
-    const direct = spigot(i);
-    const o = p.clone().addScaledVector(u, direct ? 1.5 : A[i]);
+    if (i === count) break;
+    const { tip: direct, angle, outlet } = parts[i];
+    const o = p.clone().addScaledVector(u, direct || outlet);
     centers.push(o);
     normal.applyAxisAngle(u, (rolls[i] * Math.PI) / 180);
-    const v = u
-      .clone()
-      .applyAxisAngle(normal, i === 0 ? Math.PI / 3 : Math.PI / 8);
+    const v = u.clone().applyAxisAngle(normal, (angle * Math.PI) / 180);
     axes.push(v);
     const left = p.clone().addScaledVector(u, direct ? 0 : -0.75);
-    p = o.clone().addScaledVector(v, A[i]);
+    p = o.clone().addScaledVector(v, outlet);
     const right = p.clone().addScaledVector(v, 0.75);
     deck(o);
     deck(left, u);
@@ -192,7 +206,7 @@ export function streetReplay(
   }
   const pairs = separateNonNeighbors(shapes, names, axes);
   const error = p.distanceTo(new V(36.375, -depth, frame.z));
-  const direction = axes[6].distanceTo(new V(0, -1, 48).normalize());
+  const direction = axes[count].distanceTo(new V(0, -1, 48).normalize());
   const grade = axes.every((u) => -48 * u.y + 1e-10 >= Math.hypot(u.x, u.z));
   const deckGap = -0.75 - (ends[0].y + 0.75);
   const closes = error < 1e-8 && direction < 1e-9 && grade && cutMargin >= 0;

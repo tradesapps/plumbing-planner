@@ -21,8 +21,12 @@ def inspect(row):
     assert 1.3125 < p[2] < 3.5-1.3125
     assert r["source"] in ("print","table")
     a,b,c = (1.25, .6875, .5) if r["source"]=="print" else (1.31,.69,.69)
-    assert r["parts"][:5] == [319,326,326,324,324] and r["parts"][5] in (324,326)
-    assert len(r["parts"]) == len(r["rolls"]) == len(r["beforeBends"]) == 6
+    if len(r["parts"]) == 4:
+        assert r["source"]=="print" and r["parts"]==[319,323,324,324]
+    else:
+        assert r["parts"][:5] == [319,326,326,324,324] and r["parts"][5] in (324,326)
+        assert len(r["parts"])==6
+    assert len(r["parts"]) == len(r["rolls"]) == len(r["beforeBends"])
     f,right,normal = (0,-1,0),(0,0,1),(-1,0,0)
     margins = []
     errors = []
@@ -31,7 +35,7 @@ def inspect(row):
         dx,dy = (radius*sqrt(1-axis[i]**2) for i in range(2)) if axis else (radius,radius)
         margins.extend((x-dx-16.75,31.25-x-dx,y-dy+9.25,-y-dy))
     for i,(part,angle,length) in enumerate(zip(r["parts"],r["rolls"],r["beforeBends"])):
-        if part == 326:
+        if part in (323,326):
             assert length is None
             ring(p,f)
         else:
@@ -44,12 +48,12 @@ def inspect(row):
             else:
                 errors.append(abs(r["deckGap"] + p[1]+.75))
             ring(along(p,f,-.75),f)
-        p=along(p,f,{319:a,326:1.5,324:c}[part])
+        p=along(p,f,{319:a,323:2.125,326:1.5,324:c}[part])
         ring(p)
         right,normal=spin(right,normal,angle)
-        f,right=spin(f,right,60 if i==0 else 22.5)
+        f,right=spin(f,right,60 if i==0 else 45 if part==323 else 22.5)
         assert -48*f[1] >= hypot(f[0],f[2])-1e-10
-        p=along(p,f,{319:a,326:b,324:c}[part])
+        p=along(p,f,{319:a,323:1.46875,326:b,324:c}[part])
         ring(along(p,f,.75),f)
     errors.append(dist(f,u))
     combined="combined" in row
