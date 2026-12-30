@@ -87,7 +87,14 @@ export function preserve(p: Pipe): Hold {
   return { id: p.id, a: p.a.clone(), z: p.z.clone(), size: p.size };
 }
 export function pose(c: Choice) {
-  const job = input(c);
+  return construct(c, input(c));
+}
+export type Setting = { trial: Trial; grade: number; station: number };
+export function construct<C extends Setting>(
+  c: C,
+  job: ReturnType<typeof input>,
+  midX = job.site.openings[0].center.x,
+) {
   const A = vec(job.fixtures[0].drainOutlet),
     Vt = vec(job.ventStackTerminal),
     start = vec(job.mainDrainStart),
@@ -98,9 +105,9 @@ export function pose(c: Choice) {
     k = new V(-g, -1, 0).normalize();
   // Aim through the middle of the two coaxial holes taken together.
   const [deck, plate] = job.site.members;
-  const D = vec(job.site.openings[0].center).setY(
-    (deck.box.min.y + plate.box.max.y) / 2,
-  );
+  const D = vec(job.site.openings[0].center)
+    .setX(midX)
+    .setY((deck.box.min.y + plate.box.max.y) / 2);
   const T = at(A, b, delta(A, Vt).dot(b)),
     H = at(A, b, delta(A, D).dot(b));
   // k·v=0 and v·m=cos(45°). Positive z is the side with the main.
@@ -132,7 +139,7 @@ export function pose(c: Choice) {
   >;
   return { job, parts, pipe, centers: { K, T, H, S, J }, choice: c };
 }
-export type Pose = ReturnType<typeof pose>;
+export type Pose = ReturnType<typeof construct>;
 function openings({ job, pipe }: Pose) {
   return job.site.openings.map((o) => {
     const p = o.axis === "y" ? pipe.drop : pipe.lead;
@@ -188,8 +195,10 @@ function frameChecks({ job, parts }: Pose) {
     .sort((a, b) => a.gap - b.gap);
 }
 export function evaluate(c: Choice, held: Hold[] = []) {
-  const frame = pose(c),
-    { parts, pipe, job } = frame;
+  return assess(pose(c), held);
+}
+export function assess<P extends Pose>(frame: P, held: Hold[] = []) {
+  const { parts, pipe, job } = frame;
   const bores = openings(frame);
   const pairs = parts
     .flatMap((p, i) => parts.slice(i + 1).map((q) => separate(p, q)))
@@ -234,6 +243,7 @@ export function evaluate(c: Choice, held: Hold[] = []) {
     ok: issues.length === 0,
   };
 }
+export type Analysis = ReturnType<typeof assess>;
 export type Result = ReturnType<typeof evaluate>;
 export function options(trial: Trial, held: Hold[] = []) {
   const rows = trial === "layout" ? stations : ([24] as const);

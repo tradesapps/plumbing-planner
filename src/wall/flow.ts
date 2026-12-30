@@ -1,6 +1,6 @@
 import * as T from "three";
 import { Vector3 as V } from "three";
-import type { Result } from "./model";
+import type { Analysis as Result } from "./model";
 
 // A schematic, constant-speed tracer. The circular arcs use the same stops
 // as the visible elbows. The path through the wye is illustrative.

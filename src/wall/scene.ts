@@ -2,7 +2,7 @@ import { tracer, originalGuide } from "./flow";
 import * as T from "three";
 import { Vector3 as V } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { at, type Id, type Result } from "./model";
+import { at, type Id, type Analysis as Result } from "./model";
 import { plumbing, type Part } from "./pvc";
 import { timber } from "./wood";
 

@@ -1,4 +1,4 @@
-import type { Result } from "./model";
+import type { Analysis as Result } from "./model";
 import { crossing } from "../shower/opening";
 
 // Exact axial slice through z = 14 (wall) or 30 (main). Convert both

@@ -1,7 +1,7 @@
 import { bodies, type Fitting } from "./bodies";
 import * as T from "three";
 import { Vector3 as V } from "three";
-import { at, type Result, type Id, type Pipe } from "./model";
+import { at, type Analysis as Result, type Id, type Pipe } from "./model";
 
 const up = new V(0, 1, 0);
 const white = 0xf5f4ec,
