@@ -24,7 +24,7 @@ def edges(first,second):
         return 0
     return min(point(a,c,d),point(b,c,d),point(c,a,b),point(d,a,b))
 
-def distances(dual):
+def distances(dual,stops=(.88,.88)):
     # Reduce to a plane from reconstructed junctions and B's turn.
     # Each straight barrel projects to a rectangle. Distances to its
     # four edges include the actual flat end planes.
@@ -41,17 +41,17 @@ def distances(dual):
         x,y=dot(v,u),dot(v,lateral)
         assert abs(hypot(x,y)-hypot(*v))<1e-8
         return (x,y)
-    def parts(piece):
+    def parts(piece,stop):
         j=plane(piece["join"])
         t=plane(piece["turn"])
         rays=[((-250,t[1]),t),(t,j)]
         # Distances in inches from projected pipe stops and hub depths.
         x=j[0]
         r=2.25
-        rect=[(x-5.62,-r),(x+2.38,-r),(x+2.38,r),(x-5.62,r)]
+        rect=[(x+stop-6.5,-r),(x+stop+1.5,-r),(x+stop+1.5,r),(x+stop-6.5,r)]
         return rays,list(zip(rect,rect[1:]+rect[:1]))
-    ra,ca=parts(a)
-    rb,cb=parts(b)
+    ra,ca=parts(a,stops[1])
+    rb,cb=parts(b,stops[0])
     def gap(one,two):
         return min(edges(i,j) for i in one for j in two)
     margins=[gap(ra,rb)-4.5,gap(ca,rb)-2.25,gap(ra,cb)-2.25,gap(ca,cb)]

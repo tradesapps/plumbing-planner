@@ -1,3 +1,4 @@
+import { sourcePanel, wyeSource } from "./wye-source";
 import { fitInsert, infillMotion, type Parking } from "./infill";
 import "../bay/style.css";
 import "../bay/tags.css";
@@ -143,7 +144,25 @@ function choose(id: number) {
   }
   render(true);
 }
+function refs() {
+  const x = result;
+  const enabled = req.positions.b >= 132 && x.status !== "bay";
+  const box = document.getElementById("refs") as HTMLDetailsElement;
+  box.hidden = !enabled;
+  if (!enabled) {
+    box.open = false;
+    e("recutB").checked = false;
+  }
+  e("sourceResult").innerHTML = enabled
+    ? sourcePanel(
+        wyeSource(x.main.initial, x.near?.tail ?? 0),
+        e("recutB").checked,
+      )
+    : "";
+}
+e("recutB").onchange = refs;
 function update() {
+  refs();
   const x = result;
   const options = e("option") as unknown as HTMLSelectElement;
   options.replaceChildren();
@@ -342,12 +361,18 @@ e("tags").onclick = () => {
 e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 update();
-if (new URLSearchParams(location.search).get("case") === "reserve") {
+if (
+  ["reserve", "source"].includes(
+    new URLSearchParams(location.search).get("case") ?? "",
+  )
+) {
   e("station").value = "133.375";
   e("flat").checked = true;
   e("tailSpace").value = "0";
   run();
   focus("conflict");
+  if (new URLSearchParams(location.search).get("case") === "source")
+    (document.getElementById("refs") as HTMLDetailsElement).open = true;
 }
 if (new URLSearchParams(location.search).get("case") === "barrels") {
   e("station").value = "132";

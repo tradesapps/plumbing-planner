@@ -369,3 +369,18 @@ At fixed B, every additional inch of tail costs exactly an inch of inter-wye len
 node_modules/.bin/vite-node scripts/reserve.ts | python3 -B scripts/reserve_check.py
 python3 -B scripts/reserve_viewer_check.py http://localhost:3000/propose.html
 ```
+
+### Does the 601 reference change the answer?
+
+Open `/propose.html?case=source`. This is a separate main calculation. The scene and export still use the original lookup. [Both Charlotte references](stack.md) give 5″ along the 3 × 3 × 2 ABS barrel. The April 2026 drawing on p. 52 gives 13/16″ downstream and 4 21/32″ to the side stop. The 2019 SmartBIM lookup gives 0.88″ and 4.63″. The two values from each source stay paired.
+
+At B = 133⅜″ with the shortest tail, copying the printed wye into the pinned design would shift the B diagonal stop by 0.02625″. There is no angular or axial joint play. Selecting **Compare new diagonal cuts** keeps B’s incoming feed fixed but explicitly allows both diagonals and A’s feed to change. B’s diagonal changes from 13.66973″ to 13.64348″. The printed main then exceeds the ¼″ trial target by 0.06480552″ where the lookup missed it by 0.00269448″. This says nothing about which installed fitting is present.
+
+Let S be the developed main length downstream of the first wye center. Deduct the first downstream setback, 3″ of inter-wye seating, the second 5″ barrel, and 1½″ plus any extra tail. That leaves the face gap. The second downstream setback cancels because the other end of the barrel moves with it. Here S allows at most 0.87730552″ for the first downstream setback if the face target must hold. At B = 134″ both sources still fall short even without the extra gap.
+
+The independent check walks the receiving main from its start and reconstructs both incoming cuts and turns. Of 585 station and tail variants, changing the reference with new cuts moved 27 across the seat threshold and 27 across the reserve threshold. These controls compare dimensional hypotheses. Field tolerances remain unknown.
+
+```sh
+node_modules/.bin/vite-node scripts/wye-source.ts | python3 -B scripts/wye_source_check.py
+python3 -B scripts/wye_source_viewer_check.py http://localhost:3000/propose.html
+```
