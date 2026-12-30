@@ -399,3 +399,22 @@ The independent replay checks 1,542 samples across six depths. It reconstructs a
 node_modules/.bin/vite-node scripts/vent-choice.ts | python3 -B scripts/vent_choice_check.py
 python3 -B scripts/share_viewer_check.py http://localhost:3000/share.html
 ```
+
+### Between marks in the shared wall
+
+Try `/share.html?depth=1.570609`. Even 257 marks fail the full allowance check. The continuous search finds 4.578857421875″ between marks. **Limit to 1 per check** leaves an open calculation. Resume, compare Original to Show recovered cut, then download the recovered assembly. With the vent held, there is a single permitted cut.
+
+The thresholds below concern two synthetic envelopes. They describe additional wall depth, in inches. The final digits challenge the algorithm, far beyond field precision.
+
+| Test | All cuts excluded here | First nearby replay | First depth required by any 1/512″ mark |
+|---|---:|---:|---:|
+| Wood clearance only | 1.567856 | 1.567857 | 1.56791302 |
+| Extra ⅛″ diameter | 1.570608 | 1.570609 | 1.57064523 |
+
+The check covers every connector length from 4⅜″ to 4⅞″ for this fixed upper hand and terminal assembly. The 1½″ corner balls limit the crossing upright to X between 13½″ and 25″. The vent spans the bay with positive plan slope k. Its nearest point in plan falls within the straight run. The maximum rear separation perpendicular to it is (Z at 25″ + added depth − 1½″) / √(1 + k²). The front side is too shallow even at X = 13½″. The upright and vent radii sum to 2.1375″. The test rejects intervals whose outward-rounded maximum separation cannot reach that distance, or whose tilted pipe at a stud necessarily violates the selected target. A passing midpoint must also reproduce the whole selected crossing and seating sequence. A surviving interval without a replay at the size or effort limit stays unfinished.
+
+The separate Python check uses angles to enclose the vent axis and recomputes exclusions with mpmath 1.3.0. Across ten depths and two targets it replayed twelve solutions and independently covered all eight exclusions in 384 intervals. Other stack turns, profiles, vent paths and placement sequences remain outside this comparison.
+
+```sh
+node_modules/.bin/vite-node scripts/vent-between.ts | python3 -B scripts/vent_between_check.py
+```

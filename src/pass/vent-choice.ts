@@ -1,4 +1,5 @@
 import { fixedPosts, startLink } from "./fixed-posts";
+import { postRange } from "./post-range";
 import { seam } from "./section";
 import { solveHeldB } from "./tandem";
 import { dropB, wallPacket } from "./drop-b";
@@ -8,17 +9,12 @@ import { seatB } from "./seat-b";
 // Same A plumb riser, same B feed and diagonal, same circular stud holes.
 // The stack position is fixed. Its branch is free to change elevation.
 // Hold the middle of B over the same plate hole. Recompute its roll.
-export function ventChoice(extra: number, step: number, held: boolean) {
-  if (!(extra >= 1.5 && extra <= 2) || ![16, 32, 64, 128, 512].includes(step))
-    throw Error("Check site");
+function setup(extra: number) {
   const main = solveHeldB({ a: 111, b: 115 });
   const base = main.result!;
   const seed = base.row.fixed;
   const d = dropB(base, undefined, true, "print", "left");
-  const trials = [];
-  const radius = held ? 0 : step / 4;
-  for (let i = -radius; i <= radius; i++) {
-    const cut = startLink + i / step;
+  function trial(cut: number, i: number) {
     const row = fixedPosts(seed, 0, cut);
     const q = { ...base, row };
     const a = row.fixed;
@@ -43,8 +39,18 @@ export function ventChoice(extra: number, step: number, held: boolean) {
           ? "allowance"
           : "conditional";
     const score = Math.min(row.extra.reserve, over.limit!.reserve);
-    trials.push({ i, cut, floor, q, over, seat, status, score } as const);
+    return { i, cut, floor, q, over, seat, status, score } as const;
   }
+  return { main, base, d, trial };
+}
+export function ventChoice(extra: number, step: number, held: boolean) {
+  if (!(extra >= 1.5 && extra <= 2) || ![16, 32, 64, 128, 512].includes(step))
+    throw Error("Check site");
+  const { main, base, d, trial } = setup(extra);
+  const trials = [];
+  const radius = held ? 0 : step / 4;
+  for (let i = -radius; i <= radius; i++)
+    trials.push(trial(startLink + i / step, i));
   const best = trials
     .filter((t) => t.status === "conditional")
     .sort((a, b) => b.score - a.score);
@@ -79,13 +85,8 @@ export function ventPacket(
   const x = ventChoice(extra, step, held);
   const t = x.best.find((t) => t.i === i);
   if (!t?.seat?.pass) throw Error("No screened joint choice");
-  const { initial } = x.main;
-  const f = t.q.row.fixed;
   return {
-    ...wallPacket(t.q, undefined, true, "print", "left"),
-    ...crossingRecord(t.over, t.seat),
-    scope:
-      "Synthetic shared wall. A riser, three holes, B feed and diagonal fixed. A upper assembly may be recut if released. B top free. Nominal geometry only. Check actual profiles, access, vent use and framing.",
+    ...ventRecord(x.main, t, held),
     samples: {
       extra,
       step,
@@ -94,8 +95,19 @@ export function ventPacket(
       count: x.trials.length,
       passing: x.best.length,
       cut: t.cut,
-      station: f.fitting!.join,
+      station: t.q.row.fixed.fitting!.join,
     },
+  };
+}
+
+function ventRecord(main: VentChoices["main"], t: VentTrial, held: boolean) {
+  const { initial } = main;
+  if (!t.seat?.pass) throw Error("Incomplete crossing");
+  return {
+    ...wallPacket(t.q, undefined, true, "print", "left"),
+    ...crossingRecord(t.over, t.seat),
+    scope:
+      "Synthetic shared wall. A riser, three holes, B feed and diagonal fixed. A upper assembly may be recut if released. B top free. Nominal geometry only. Check actual profiles, access, vent use and framing.",
     pins: {
       hold: "b",
       fixedFeed: initial.B.pipes.feed,
@@ -103,6 +115,44 @@ export function ventPacket(
       riser: [initial.row.fixed.base.t.seat, initial.row.fixed.start],
       holes: initial.row.posts.map((h) => h.p),
       vent: held ? [initial.row.fixed.seat, initial.row.fixed.end] : undefined,
+    },
+  };
+}
+
+export function ventBetween(extra: number, full: boolean, limit = 2048) {
+  const { main, base, trial } = setup(extra);
+  const range = postRange(0, 0, full, limit, 0, false, {
+    depth: extra,
+    accept(cut) {
+      const q = trial(cut, 0);
+      return (
+        (q.status === "conditional" || (!full && q.status === "allowance")) &&
+        q.floor < extra - 1e-11 &&
+        (full ? q.q.row.extra.reserve : q.q.row.physical.gap) > 1e-11
+      );
+    },
+  });
+  const t = range.witness ? trial(range.witness.cut, 0) : null;
+  if (
+    t &&
+    (!t.q.row.fixed.start.equals(range.witness!.fixed.start) ||
+      !t.q.row.posts.every((p, j) => p.p.equals(range.witness!.posts[j].p)))
+  )
+    throw Error("Different pins");
+  return { main, base, extra, full, range, t };
+}
+
+export function betweenPacket(extra: number, cut: number) {
+  const { main, range, t } = ventBetween(extra, true);
+  if (!t || t.cut !== cut || t.status !== "conditional")
+    throw Error("No matching recovered cut");
+  return {
+    ...ventRecord(main, t, false),
+    continuous: {
+      cut,
+      extra,
+      checked: range.checked,
+      station: t.q.row.fixed.fitting!.join,
     },
   };
 }

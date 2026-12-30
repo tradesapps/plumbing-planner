@@ -1,10 +1,18 @@
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./share.css";
-import { ventChoice, ventPacket, type VentTrial } from "./vent-choice";
+import {
+  ventChoice,
+  ventPacket,
+  ventBetween,
+  betweenPacket,
+  type VentTrial,
+} from "./vent-choice";
 import { tandemScene, type Camera } from "./tandem-scene";
 const e = (s: string) => document.getElementById(s) as HTMLInputElement;
-const fmt = (n: number) => +n.toFixed(7) + "″";
+const fmt = (n: number) =>
+  (Math.abs(n) > 0 && Math.abs(n) < 1e-6 ? n.toExponential(2) : +n.toFixed(9)) +
+  "″";
 const view = tandemScene(e("space"), focus);
 let camera: Camera = "bridge",
   wood = true,
@@ -70,8 +78,11 @@ function choose(trial: VentTrial) {
             ? "Below 0.001″ of modeled margin. Verify dimensions before relying on this."
             : "The listed clearances pass under the trial dimensions.";
   e("cut").textContent = fmt(cut);
-  e("index").value = String(x.trials.indexOf(t));
-  e("inspect").innerHTML = `<strong>${names[status]} · ${fmt(cut)} cut</strong>
+  const offGrid = !x.trials.includes(t);
+  e("map").classList.toggle("recovered", offGrid);
+  if (!offGrid) e("index").value = String(x.trials.indexOf(t));
+  e("inspect").innerHTML =
+    `<strong>${offGrid ? "Between marks · " : ""}${names[status]} · ${fmt(cut)} cut</strong>
  ${row("Clear of wood", physical.gap)}
  ${row("Beyond stud allowance", extra.reserve)}
  ${row("B to vent", over.clearance)}
@@ -82,7 +93,48 @@ function choose(trial: VentTrial) {
   e("readout").textContent = `${names[status]} · ${fmt(cut)} cut`;
   draw(false);
 }
-function refresh() {
+let early = false;
+function coverage() {
+  e("between").hidden = x.held || !!x.best.length;
+  if (e("between").hidden) return;
+  const limit = early ? 1 : 2048;
+  const full = ventBetween(x.extra, true, limit);
+  const physical =
+    full.t || x.close.length ? null : ventBetween(x.extra, false, limit);
+  const hit = full.t ?? physical?.t;
+  const report = (s: typeof full) =>
+    s.t
+      ? "cut found"
+      : s.range.status === "excluded"
+        ? "excluded over 4⅜–4⅞″"
+        : "unfinished";
+  e("coverage").textContent =
+    "Allowance target · " +
+    report(full) +
+    ". Physical clearance · " +
+    (physical ? report(physical) : "cut found") +
+    ". " +
+    (full.range.checked + (physical?.range.checked ?? 0)) +
+    " intervals checked in this family.";
+  e("recover").disabled = !hit;
+  e("recover").onclick = () => {
+    if (hit) choose(hit);
+  };
+  e("pause").textContent = early ? "Resume search" : "Limit to 1 per check";
+  if (hit) {
+    e("result").innerHTML +=
+      hit.status === "conditional"
+        ? "<p><b>Found between marks · both clear</b></p>"
+        : "<p>Between marks · allowance short</p>";
+    if (hit.status === "conditional") e("result").className = "clear";
+    choose(hit);
+  }
+}
+e("pause").onclick = () => {
+  early = !early;
+  refresh(false);
+};
+function refresh(reset = true) {
   const { held, trials, best, close } = x;
   e("map").hidden = held;
   e("step").disabled = held;
@@ -91,9 +143,9 @@ function refresh() {
     ? best.length
       ? "Original vent clears"
       : "Original vent blocks B"
-    : `${best.length} clear · ${close.length} allowance only`;
+    : `On grid · ${best.length} clear · ${close.length} allowance only`;
   e("result").innerHTML =
-    `<h2>${title}</h2><p>${held ? "Release the connector to compare new cuts." : `${trials.length} samples. ${best.length ? "Check the smallest gap below." : "Cuts between marks remain open."}`}</p>`;
+    `<h2>${title}</h2><p>${held ? "Release the connector to compare new cuts." : `${trials.length} samples. ${best.length ? "Check the smallest gap below." : "See the continuous check below."}`}</p>`;
   e("strip").innerHTML = trials
     .map(
       (a) =>
@@ -110,6 +162,8 @@ function refresh() {
   e("closest").disabled = !best.length;
   e("allowance").disabled = !close.length;
   choose(x.selected);
+  if (reset) early = false;
+  coverage();
 }
 for (const k of ["step", "hold", "depth"])
   e(k).onchange = () => {
@@ -149,7 +203,9 @@ e("plus").onclick = () => view.zoom(1.25);
 e("minus").onclick = () => view.zoom(0.8);
 e("save").onclick = () => {
   if (t.status !== "conditional") return;
-  const packet = ventPacket(x.extra, x.step, x.held, t.i);
+  const packet = x.trials.includes(t)
+    ? ventPacket(x.extra, x.step, x.held, t.i)
+    : betweenPacket(x.extra, t.cut);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" }),

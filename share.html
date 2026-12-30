@@ -55,7 +55,11 @@
             <label for="depth">Extra wall depth</label>
             <select id="depth">
               <option value="1.5625">1 9/16″</option>
+              <option>1.567856</option>
+              <option>1.567857</option>
               <option>1.57</option>
+              <option>1.570608</option>
+              <option>1.570609</option>
               <option>1.5707</option>
               <option selected>1.571</option>
               <option>1.572</option>
@@ -102,6 +106,14 @@
             ><button id="allowance">Near miss</button>
           </div>
         </div>
+        <div id="between" hidden>
+          <h2>Between marks</h2>
+          <p id="coverage" role="status"></p>
+          <div class="pair">
+            <button id="recover">Show recovered cut</button
+            ><button id="pause">Stop after one box</button>
+          </div>
+        </div>
         <div id="inspect" aria-live="polite"></div>
         <button id="save">Download this layout · JSON</button>
         <details class="notes">
@@ -113,10 +125,13 @@
             of its feed and diagonal remain fixed.
           </p>
           <p>
-            These are samples from a synthetic wall. Fine steps expose narrow
-            gaps in the model. They do not imply field precision. The stud
-            allowance adds ⅛″ to pipe diameter. Shapes, pitched shower, framing,
-            occupancy, glue and access need site verification.
+            The sample strip shows one synthetic wall. If no mark passes, the
+            second search checks the cut range continuously for this pair of 45s
+            and the same rear crossing. It can reject whole intervals or replay
+            a cut. Other fittings and paths remain open. Fine steps expose
+            narrow gaps in the model. They do not imply field precision. The
+            stud allowance adds ⅛″ to pipe diameter. Shapes, pitched shower,
+            framing, occupancy, glue and access need site verification.
           </p>
         </details>
       </aside>

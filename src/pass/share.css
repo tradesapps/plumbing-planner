@@ -100,3 +100,27 @@ input {
     top: 55px;
   }
 }
+
+#between {
+  margin-top: 12px;
+  padding: 12px;
+  background: #eef4f6;
+  border-radius: 8px;
+}
+#between p {
+  margin: 5px 0 10px;
+  font-size: 13px;
+}
+#between h2 {
+  font-size: 15px;
+}
+#between .pair button {
+  font-size: 13px;
+  padding-inline: 5px;
+}
+#map .pair button {
+  font-size: 14px;
+}
+#map.recovered #index {
+  opacity: 0.35;
+}

@@ -31,6 +31,7 @@ export function postRange(
   limit = 2048,
   reading = 0,
   favorable = false,
+  shared?: { depth: number; accept: (cut: number) => boolean },
 ) {
   if (
     Math.abs(shift) > 0.05 ||
@@ -42,6 +43,16 @@ export function postRange(
     limit < 0
   )
     throw Error("Outside control range");
+  if (
+    shared &&
+    (shift !== 0 ||
+      lastError !== 0 ||
+      reading !== 0 ||
+      favorable ||
+      !(shared.depth >= 1.5 && shared.depth <= 2))
+  )
+    throw Error("Shared wall only");
+  let blockedByVent = 0;
   const seed = template(
     direct(headerSite().site, "inclined", "table", 1, 2.625),
   );
@@ -73,6 +84,31 @@ export function postRange(
     const xx = add(R(start.x), mul(span, mx)),
       yy = add(add(R(start.y), R(1.13)), mul(span, c)),
       zz = add(R(start.z), mul(span, mz));
+    if (shared) {
+      // B crosses A at the vertical middle pipe. In plan all eligible
+      // centers are inside [13.5,25] x [1.5-depth,2]. The normal foot
+      // lies within the straight vent and the front side is too shallow.
+      const slope = div(outZ, outX);
+      const ventZ = (at: number) => add(zz, mul(slope, sub(R(at), xx)));
+      const reach = mul(R(2.1375), sqrt(add(one, square(slope))));
+      const seatX = add(xx, mul(outX, R(1.13)));
+      const endX = sub(sub(R(36), mul(rear, mx)), mul(outX, R(1.13)));
+      if (
+        slope.lo < 0n ||
+        slope.hi > R(0.03).lo ||
+        seatX.hi > R(11).lo ||
+        endX.lo < R(27.5).hi ||
+        ventZ(13.5).lo < R(0).lo ||
+        ventZ(25).hi > R(3.5).hi
+      )
+        throw Error("Check straight vent coverage");
+      const front = sub(R(2), ventZ(13.5));
+      const back = sub(add(ventZ(25), R(shared.depth)), R(1.5));
+      if (front.hi < reach.lo && back.hi < reach.lo) {
+        blockedByVent++;
+        return true;
+      }
+    }
     for (const [i, h] of seed.hits.entries())
       for (const face of [-0.75, 0.75]) {
         const along = div(sub(add(R(h.p.x), R(face)), xx), outX);
@@ -112,6 +148,7 @@ export function postRange(
     }
     if (
       !favorable &&
+      (!shared || shared.accept(row.cut)) &&
       (row.fixed.status === "conditional" ||
         (!extra && row.fixed.status === "allowance")) &&
       (reading === 0 ||
@@ -120,7 +157,7 @@ export function postRange(
       witness = row;
       break;
     }
-    if (n(box.hi - box.lo) < 1e-7) {
+    if (n(box.hi - box.lo) < (shared ? 1e-9 : 1e-7)) {
       unresolved++;
       continue;
     }
@@ -130,6 +167,7 @@ export function postRange(
   return {
     checked,
     removed,
+    blockedByVent,
     open,
     witness,
     status: witness
