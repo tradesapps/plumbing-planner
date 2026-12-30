@@ -260,8 +260,10 @@ export function checkReverse(
       ].map((x) => inBay(x.x)),
     ) - 1.5;
   const nextRoom = next(far.x) - 1.5;
-  const ventRoom =
-    Math.min(inBay(tap.x), inBay(h.face.x), inBay(lower.x)) - 1.25;
+  const ventRoom = Math.min(
+    Math.min(inBay(tap.x), inBay(h.face.x), inBay(lower.x)) - 1.25,
+    inBay(lower.x) - 0.95 * fx,
+  );
   // A circular sweep is contained by the triangle of tangent points
   // and virtual corner. Split it at 11.25 degrees: each subarc lies in
   // the triangle given by its endpoints and line intersection.

@@ -65,10 +65,50 @@ with sync_playwright() as pw:
         click('[data-lens="plan"]')
         shot('plan')
         click("#reset")
+        assert page.locator("#choices button").count()==2
+        page.select_option("#layout","narrow")
+        assert "0/19" in page.inner_text("#count")
+        assert page.locator("#choices button").count()==1
+        assert not page.is_visible("#save")
+        page.locator("#scan").scroll_into_view_if_needed()
+        shot("narrow")
+        click("#choices button")
+        check("Conditional fit")
+        click("#hold")
+        assert "both ends" in page.inner_text("#pinState")
+        assert all(page.is_disabled(sel) for sel in ("#reference","#roll","#hand","#layout","#choices button"))
+        original=export()
+        assert 37.50<original["choice"]["roll"]<37.52
+        slider("station",100)
+        altered=export()
+        assert original["station"]<altered["station"]
+        for k in ("bore","tip","choice"):
+            assert original[k]==altered[k]
+        assert original["cuts"][-1]==altered["cuts"][-1]
+        click("[data-case=closed]")
+        check("Header blocks")
+        assert not page.is_visible("#save")
+        click("[data-case=tilted]")
+        check("Conditional fit")
+        click("#hold")
+        assert page.is_enabled("#layout")
+        page.select_option("#layout","blocked")
+        assert "Every roll fails" in page.inner_text("#count")
+        assert not page.locator("#choices button").count() and not page.is_visible("#save")
+        click("#reset")
+        click("#choices button:first-child")
+        check("Conditional fit")
+        assert export()["choice"]["roll"]<0
+        click("#reset")
         if len(sys.argv)>2:
             page.get_by_text("Load a saved job",exact=True).click()
             page.set_input_files("#file",sys.argv[2])
             page.wait_for_function("document.querySelector('#source').textContent.includes('Local job')")
+            check("Conditional fit")
+            export()
+            assert not page.is_visible("#layout")
+            page.select_option("#hand","1")
+            click("#choices button:first-child")
             check("Conditional fit")
             export()
             click("#restore")

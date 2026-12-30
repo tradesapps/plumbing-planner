@@ -15,6 +15,7 @@ import {
   nearTurn,
   reversePacket,
 } from "./reverse";
+import { rollPanel } from "./roll-panel";
 import { reverseScene, type ReverseLens } from "./reverse-scene";
 const get = (id: string) => document.getElementById(id)!;
 const f = (id: string) => get(id) as HTMLInputElement;
@@ -47,6 +48,16 @@ let mode = "tilted",
   token = 0;
 let lens: ReverseLens = "bay";
 const viewer = reverseScene(get("space"), focus);
+let precise: number | undefined;
+const panel = rollPanel(
+  (angle) => {
+    precise = angle;
+    f("roll").value = String(angle);
+    focus("bore");
+  },
+  () => render(),
+);
+f("layout").onchange = () => focus("bore");
 function solve() {
   const settings = {
     ...initial,
@@ -61,9 +72,21 @@ function solve() {
     side: f("hand").value === "1" ? (1 as const) : (-1 as const),
     fraction: +f("station").value / 100,
   };
-  const result = reverse(r, settings, low, {
+  const layout = f("layout").value,
+    x = r.section.extent.shower;
+  const framing =
+    r.section.source === "job" || layout === "site"
+      ? low
+      : {
+          ...low,
+          bay: {
+            ...low.bay,
+            studs: [x - (layout === "blocked" ? 14.8 : 15), x, x + 12.75],
+          },
+        };
+  const result = reverse(r, settings, framing, {
     ...nearTurn,
-    roll: +f("roll").value,
+    roll: precise ?? +f("roll").value,
   });
   return checkReverse(
     result,
@@ -78,6 +101,8 @@ function focus(l: ReverseLens) {
 function render(move = false) {
   const t = solve(),
     { h } = t;
+  get("frames").hidden = r.section.source === "job";
+  const fixed = panel.draw(t);
   const msgs: Record<keyof typeof t.checks, [string, string]> = {
     header: [
       "Header blocks the turn",
@@ -193,7 +218,7 @@ function render(move = false) {
     "source",
     (r.section.source === "job" ? "Local job" : "Example") + " · ¼″ per foot",
   );
-  write("rollValue", h.choice.roll + "°");
+  write("rollValue", +h.choice.roll.toFixed(4) + "°");
   write("behindValue", inch(t.behind, 4));
   write("stationValue", inch(h.q.pastEnd));
   ledger("metrics", [
@@ -244,7 +269,11 @@ function render(move = false) {
   );
   press(get("wood"), wood);
   press(get("tags"), tags);
-  get("save").hidden = !!t.fails.length;
+  get("save").hidden = !!t.fails.length || !fixed;
+  if (!fixed) {
+    write("readout", "Held vent moved");
+    write("result", "No trial under this pin.");
+  }
   viewer.draw(t, lens, wood, tags, move);
 }
 buttons("[data-lens]").forEach(
@@ -260,6 +289,7 @@ buttons("[data-case]").forEach(
 buttons("[data-roll]").forEach(
   (el) =>
     (el.onclick = () => {
+      precise = undefined;
       f("roll").value = el.dataset.roll!;
       focus("bore");
     }),
@@ -280,13 +310,14 @@ for (const [id, key] of [
   ["roll", "bore"],
 ] as const)
   f(id).oninput = () => {
+    if (id === "roll") precise = undefined;
     if (lens !== key || key === "far") focus(key);
     else render();
   };
 for (const id of ["reference", "hand"]) f(id).onchange = () => render(true);
 get("save").onclick = () => {
   const t = solve();
-  if (t.fails.length) return;
+  if (t.fails.length || get("save").hidden) return;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(reversePacket(t), null, 2)], {
@@ -298,6 +329,9 @@ get("save").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 function reset() {
+  panel.clear();
+  precise = undefined;
+  f("layout").value = "site";
   token++;
   mode = "tilted";
   f("roll").value = "39";
@@ -308,7 +342,12 @@ function reset() {
   wood = tags = true;
   f("file").value = "";
   write("message", "");
-  focus("bay");
+  const demo = new URLSearchParams(location.search).get("case");
+  if (demo === "narrow" && r.section.source === "control") {
+    f("layout").value = "narrow";
+    f("roll").value = "40";
+    focus("bore");
+  } else focus("bay");
 }
 get("reset").onclick = reset;
 get("restore").onclick = () => {

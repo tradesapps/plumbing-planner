@@ -62,11 +62,54 @@
         <div class="row">
           <label for="roll">Vent roll</label><b id="rollValue"></b>
         </div>
-        <input id="roll" type="range" min="0" max="45" step=".125" value="39" />
+        <input
+          id="roll"
+          type="range"
+          min="-45"
+          max="45"
+          step=".125"
+          value="39"
+        />
         <div class="pitchOptions">
           <button data-roll="0">0°</button><button data-roll="39">39°</button
           ><button data-roll="40">40°</button>
         </div>
+        <section id="scan">
+          <div class="row">
+            <strong>Find a vent angle</strong
+            ><button id="hold">Hold vent</button>
+          </div>
+          <div class="row" id="frames">
+            <label for="layout">Stud spacing</label>
+            <select id="layout">
+              <option value="site">Original</option>
+              <option value="narrow">Tight · 15″</option>
+              <option value="blocked">Tighter · 14.8″</option>
+            </select>
+          </div>
+          <div id="rollBar" aria-label="Vent roll from −45° to +45°"></div>
+          <div class="angles">
+            <span>−45°</span><span>0°</span><span>+45°</span>
+          </div>
+          <div id="count"></div>
+          <div id="choices"></div>
+          <div id="pinState"></div>
+          <details>
+            <summary>What did the scan cover?</summary>
+            <p>
+              Both rolls, this 326 offset and these parts. Fixed 8.4″ between
+              turn centers and 1½″ tee cut. Each angle proposes its own opening
+              at the same depth in the wall. Teal marks the vent checks alone.
+              Choose a center to see the whole route.
+            </p>
+            <p id="coverage"></p>
+            <div id="gaps"></div>
+            <p>
+              These are model limits. The vent is open above the rim and the tee
+              is a proxy. Other parts, hole positions or routes could work.
+            </p>
+          </details>
+        </section>
         <div id="metrics" class="ledger"></div>
         <p class="warning" id="limits"></p>
         <div class="row">
