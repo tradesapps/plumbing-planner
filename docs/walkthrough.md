@@ -71,3 +71,33 @@ python3 -B scripts/examples_viewer_check.py http://localhost:3000/tour.html
 The local browser check supplies the HTML from memory on each navigation
 with networking disconnected. It checks the route exports in Python and
 compares the pinned lower pipe before and after changing the vent.
+
+## From a solved drawing to two short cuts
+
+Open `/transfer.html` or the standalone **Reach-two-cuts.html**. Compare
+the original full-precision drawing with the nearest 1/16″ marks on only
+the two short connectors. The two outer pieces may be cut to length.
+The receiving point and direction stay fixed. Tap **Fixed ends and
+placement limits** to inspect the actual target and any second-center
+constraint. A placement interval constrains the center of a bend. It
+does not represent a slot wide enough for the fitting itself.
+
+| Case | What to compare |
+| --- | --- |
+| A05 | **Hold cuts** puts the hub faces in contact. Each 1½″ pipe fills two ¾″ seats. Open the limits to see how another order would overlap the assumed shoulders. |
+| A22 | The endpoint miss is only 0.013456″. No listed triple closes it with both short pieces held in order. **Original** restores the working route. |
+| A20 | **Hold cuts** changes the elbow order. **Next marks** changes a connector instead and keeps the original order. |
+| C15 | The modeled corner balls touch even with exposed pipe. Verify the molded profile. Compare **Next marks**. |
+| C18 | The larger miss of 0.052871″ is recoverable before cutting. **Next marks** shortens the second connector by 1/16″. |
+
+The page replays saved cuts and rolls. It checks the two ends, center
+window, fall and assumed clearances before drawing each route. An exclusion
+shows the two ends unconnected. Contact is displayed for diagnosis only.
+Values in the panel are rounded for reading. The solver uses the full stored
+values. See [the recorded inputs, outputs and independent checks](../tests/triple/returns/README.md).
+
+```sh
+node scripts/package-transfer.mjs /tmp/Reach-two-cuts.html
+python3 -B scripts/transfer_viewer_check.py /tmp/Reach-two-cuts.html
+python3 -B scripts/transfer_viewer_check.py http://localhost:3000/transfer.html
+```

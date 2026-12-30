@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Two cuts on a tape</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Two cuts on a tape</span
+      ><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="room">3D</button
+          ><button data-view="bay">Bends</button
+          ><button data-view="axis">End</button>
+          <button data-view="plan">Plan</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>How small is the miss?</h1>
+          <p>
+            Round only the two short connectors to 1/16″. Can the same ends
+            still meet?
+          </p>
+        </div>
+        <div class="cases" id="cases" role="group" aria-label="Examples"></div>
+        <label for="site">All 108 synthetic layouts</label>
+        <select id="site"></select>
+        <div id="target"></div>
+        <div
+          class="methods"
+          id="methods"
+          role="group"
+          aria-label="Compare cuts"
+        ></div>
+        <div id="result" role="status"></div>
+        <div id="cuts"></div>
+        <details id="limits">
+          <summary>Fixed ends and placement limits</summary>
+          <p id="measurements"></p>
+          <p id="evidence"></p>
+        </details>
+        <div id="summary">
+          <strong>With both lengths held in order</strong>
+          <div class="bar"><i></i><i></i><i></i></div>
+          <p>69 clear · 28 contact only · 11 excluded</p>
+          <p>
+            Three catalog hub bends, 22½°, 45° or 60°. Rigid ¾″ sockets, trial
+            1½″ corner radii, minimum ¼″ fall per foot. No added gap
+            requirement.
+          </p>
+          <p>
+            The pipe lengths are held. Loose pieces may rotate and move. Real
+            shapes, assembly access and permitted use remain unverified.
+          </p>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="/src/triple/transfer-page.ts"></script>
+  </body>
+</html>

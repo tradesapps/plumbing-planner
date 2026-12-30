@@ -33,6 +33,7 @@ export default defineConfig({
         "landing.html",
         "return.html",
         "misses.html",
+        "transfer.html",
         "tour.html",
       ],
     },
