@@ -147,3 +147,61 @@ node_modules/.bin/vite-node scripts/hidden-orders.ts < /tmp/placements.json > /t
 python3 -B scripts/hidden_orders_check.py < /tmp/orders.ndjson
 cmp /tmp/orders.ndjson tests/triple/returns/hidden-orders.ndjson
 ```
+
+## Transfer the two internal cuts to a tape
+
+Keep the 108 exact guided triples in their specified order. Round just the
+two short pieces to the nearest 1/16″ (half up). Preserve the original
+direction, endpoint, middle-center limits and nominal envelope assumptions.
+
+* Without changing the rolls or outer cuts, all 108 miss the point. Median
+  error is 0.023794″, from 0.002759″ (B19) to 0.052871″ (C18). None of
+  those distances is treated as permissible socket movement.
+* Holding those two pieces to their new lengths, solve both outer lengths
+  and re-roll. 67 meet the original order. Two more work with different
+  elbows (A20 and C20), giving 69 with both connectors held. This does
+  not fix the connectors in space.
+* Before cutting, try either adjacent tape mark on each piece in the
+  original order. This adds 15 to the original 67. A20 is common to this
+  group and the two recovered by changing fittings. Altogether 83 have at
+  least one demonstrated choice in these searches. The other 25 remain
+  unresolved by this step.
+
+The solver scans both roll branches in half degrees and refines sign
+changes. It can miss tangencies and narrow cells. Recheck the placement
+window after solving and independently replay all 84 recovered choices.
+
+### What the fixed lengths can rule out
+
+For the 39 terminals without a positive-clearance result on the nearest
+pair, test all 27 triples independently. Let d and e be the two fixed
+center distances. Let u and v be those directions in flow order and g
+the terminal grade per inch. Sweep uₓ from −1 to 1, across every roll.
+The first bend fixes uᵧ. Retain both square roots for u_z. Since the
+receiving line has no X component, vₓ = (Δx − d uₓ) / e. Its other
+components lie on the cone of the last bend. With last angle c, they
+equal (−g cos c + h, cos c + g h) / √(1 + g²) for both signs of
+h = √(sin² c − vₓ²).
+
+Require the dot product for the middle turn, space for the first inlet
+under the deck and last outlet before the target, downhill grade and the
+placement interval. Interval arithmetic widens the input measurements
+by 10⁻¹²″ for calculation. No assumed bulb radius is needed here.
+A surviving box at a precision or work limit stays open.
+
+All 192 positive controls survived. 996 of 1,053 orders were excluded
+in 9,821 interval boxes. At 11 sites all 27 were excluded with these
+two lengths in this order, even allowing real-valued outer cuts and rolls.
+A22 has a miss of just 0.013456″ after rounding, yet no triple works with
+those pieces. C18 has the largest miss but works with adjacent marks if
+the internal pieces are still uncut. This is why size alone cannot
+classify a residual. The remaining 57 orders on 28 sites need separate
+checks. Swapping cuts, other lengths and other parts are outside this test.
+
+```sh
+node_modules/.bin/vite-node scripts/return-marks.ts > /tmp/marks.ndjson
+python3 -B scripts/return_marks_check.py < /tmp/marks.ndjson
+python3 -B scripts/held_marks_check.py < /tmp/marks.ndjson > /tmp/held.ndjson
+cmp /tmp/marks.ndjson tests/triple/returns/marks.ndjson
+cmp /tmp/held.ndjson tests/triple/returns/held.ndjson
+```
