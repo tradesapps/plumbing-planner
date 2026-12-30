@@ -1,5 +1,12 @@
 import { checkFamily } from "./audit";
-import { search, type Corridor, type Scheme, type Path } from "./mixed";
+import {
+  best,
+  directions,
+  search,
+  type Corridor,
+  type Scheme,
+  type Path,
+} from "./mixed";
 import { instructions, reconstruct } from "./check";
 import { separation } from "./interference";
 import type { Option3 } from "./catalog";
@@ -47,4 +54,45 @@ export function gradeReturn(q: Challenge, budget = 5000) {
     24,
     gate ?? undefined,
   );
+}
+
+export function recoverReturn(q: Challenge, limit = 4096) {
+  if (!Number.isSafeInteger(limit) || limit < 0 || limit > 4096)
+    throw Error("Invalid work limit");
+  let probes = 0,
+    screened = 0;
+  const options: Option3[] = [];
+  const { s, gate } = q;
+  const proof = checkFamily(
+    s.turns,
+    s.source,
+    s.end,
+    s.x,
+    s.x,
+    limit,
+    24,
+    gate ?? undefined,
+    (roll) => {
+      probes++;
+      for (const b of directions(s, roll)) {
+        const fit = best(s, b, gate ?? undefined);
+        if (!fit) continue;
+        screened++;
+        const p = verifyReturn(fit.path, gate);
+        if (p) {
+          options.push(p);
+          return true;
+        }
+      }
+      return false;
+    },
+  );
+  const p = options[0] ?? null;
+  return {
+    proof,
+    probes,
+    screened,
+    p,
+    status: p ? ("witness" as const) : proof.status,
+  };
 }

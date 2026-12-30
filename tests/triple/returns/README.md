@@ -23,3 +23,13 @@ python3 -B scripts/score_returns.py A < /tmp/baseline.ndjson
 ```
 
 The recorded output is in A-baseline.ndjson. With the specified bend order, 33 of 36 positive targets were recovered on a 1° grid. A05, A21 and A27 were missed. The ¼° grid recovered 35 of 36 but still missed A05. All 68 recovered routes replay independently and pass the Python separation check. All eight shallow controls were excluded. No known positive was classified as excluded. These cases do not establish a rate for unmeasured jobs.
+
+## Guided search · limits before B
+
+For a **given** order, test both halves of the full roll circle by subdivision in the tangent of the half-angle. Traverse surviving intervals breadth first. Reject an interval only using the existing necessary conditions. On each surviving interval try its midpoint, both cone intersections and the same clipped-length candidate as the grid. Require independent reconstruction, framing, the middle placement interval if present, and the same separation screen. Stop at the first passing witness or 4,096 intervals, at most 24 subdivisions deep. Preserve any surviving unsolved leaf. Budget exhaustion and unresolved leaves never certify an exclusion.
+
+On A, all 36 verified and the eight shallow controls were excluded. A05 took 30 intervals including 15 midpoint trials. A21 took 32 intervals and A27 took 23. The observed first roll in the construction instructions uses the local axial sign convention. It can have the opposite sign from the world heading. See A-guided.ndjson.
+
+```sh
+node_modules/.bin/vite-node scripts/recover-return.ts A | python3 -B scripts/score_returns.py A
+```

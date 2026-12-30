@@ -76,6 +76,7 @@ export function checkFamily(
     shell?: boolean;
     backtrack?: number;
   },
+  probe?: (degrees: number) => boolean,
 ) {
   if (corridor && !(corridor.left <= corridor.right))
     throw Error("Expected ordered limits");
@@ -203,6 +204,45 @@ export function checkFamily(
   let boxes = 0,
     rejected = 0,
     depth = 0;
+  // Optional breadth-first discovery. Reject only by the same interval
+  // inequalities as the audit. A failed midpoint is never an exclusion.
+  if (probe) {
+    const todo = [one, minusOne].map((sign) => ({
+      t: bound(-one.hi, one.hi),
+      sign,
+      level: 0,
+    }));
+    let open = false;
+    for (let i = 0; i < todo.length; i++) {
+      if (boxes >= limit)
+        return { status: "budget" as const, boxes, rejected, depth };
+      const { t, sign, level } = todo[i];
+      boxes++;
+      depth = Math.max(depth, level);
+      if (excludes(t, sign)) {
+        rejected++;
+        continue;
+      }
+      const mid = (t.lo + t.hi) >> 1n;
+      const r = (2 * Math.atan(Number(mid) / Number(one.hi)) * 180) / Math.PI;
+      if (probe(sign.lo > 0n ? r : r >= 0 ? 180 - r : -180 - r))
+        return { status: "open" as const, boxes, rejected, depth };
+      if (level >= maxDepth || mid <= t.lo || mid >= t.hi) {
+        open = true;
+        continue;
+      }
+      todo.push(
+        { t: bound(t.lo, mid), sign, level: level + 1 },
+        { t: bound(mid, t.hi), sign, level: level + 1 },
+      );
+    }
+    return {
+      status: open ? ("open" as const) : ("excluded" as const),
+      boxes,
+      rejected,
+      depth,
+    };
+  }
   const visit = (t: I, s: I, level: number): "excluded" | "budget" | "open" => {
     if (boxes >= limit) return "budget";
     boxes++;
