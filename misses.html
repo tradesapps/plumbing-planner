@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Recovered routes</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Recovered routes</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="room" aria-pressed="true">3D</button
+          ><button data-view="bay">Bends</button
+          ><button data-view="axis">End</button>
+          <button data-view="plan">Plan</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>Five missed routes</h1>
+          <p>
+            Each target has a known solution. A 1° search missed all five.
+            Switch methods without moving either end.
+          </p>
+        </div>
+        <div class="cases" role="group" aria-label="Challenge" id="cases"></div>
+        <div id="target"></div>
+        <div class="methods" role="group" aria-label="Search method">
+          <button data-mode="1">1° steps</button>
+          <button data-mode="0.25">¼° steps</button>
+          <button data-mode="guide">Guided</button>
+        </div>
+        <div id="result" role="status"></div>
+        <div id="cuts"></div>
+        <button id="save">Download cuts and rolls</button>
+        <h2>Change the fitting order</h2>
+        <p id="counts"></p>
+        <div id="orders"></div>
+        <button id="reset">Restore the original order</button>
+        <details class="notes">
+          <summary>What does an empty result mean?</summary>
+          <p>
+            Each square represents three elbows chosen from 22½°, 45° and 60°.
+            The square counts use guided search. Select an order to see it in
+            the bay. A check mark means reconstructed. A cross excludes that
+            order under the listed assumptions. A question mark means
+            unfinished.
+          </p>
+          <p>
+            The guided method skips angles that cannot work, tries the middle of
+            each remaining interval and splits it again. It stops at the first
+            verified route or 4,096 intervals. A missed sample alone cannot rule
+            out the route.
+          </p>
+          <p>
+            These tests use printed ABS takeoffs, nominal profiles and a minimum
+            fall of ¼″ per foot. The middle bend may have a required center
+            position along X. The reference cuts are withheld from search. Field
+            use, support, venting and access are unverified.
+          </p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/triple/misses-page.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,93 @@
+.cases,
+.methods {
+  display: flex;
+  gap: 5px;
+  margin: 14px 0;
+}
+.cases button,
+.methods button {
+  flex: 1;
+  padding: 8px 3px;
+  min-height: 37px;
+}
+#target,
+#counts,
+#result,
+#cuts {
+  font-size: 13px;
+  line-height: 1.5;
+}
+#target b,
+#result strong {
+  display: block;
+  color: #183744;
+  font-size: 16px;
+}
+#result {
+  padding: 12px;
+  border-radius: 8px;
+  background: #faf0d9;
+}
+#result[data-state="witness"] {
+  background: #e0efeb;
+}
+#result[data-state="excluded"] {
+  background: #f4e8e4;
+}
+#cuts .row {
+  font-variant-numeric: tabular-nums;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+#save,
+#reset {
+  width: 100%;
+  margin: 12px 0;
+}
+#save:enabled {
+  background: var(--teal);
+  color: #fff;
+}
+#orders {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+#orders button {
+  padding: 5px 0;
+  min-height: 34px;
+  border: none;
+  background: #e9edee;
+}
+#orders .witness {
+  background: #c4e6da;
+  color: #145448;
+}
+#orders .budget,
+#orders .open {
+  background: #ffdf94;
+  color: #784414;
+}
+#orders [aria-pressed="true"] {
+  outline: 2px solid #153841;
+  outline-offset: 1px;
+}
+.cases button,
+.methods button,
+#reset {
+  border: 1px solid #c5d5d3;
+  background: #f9fbfa;
+}
+.cases [aria-pressed="true"],
+.methods [aria-pressed="true"] {
+  color: #fff;
+  border-color: #123f48;
+  background: #123f48;
+}
+#orders button {
+  text-align: center;
+}
+#cases button {
+  min-width: 0;
+}

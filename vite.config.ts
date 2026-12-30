@@ -32,6 +32,7 @@ export default defineConfig({
         "stack.html",
         "landing.html",
         "return.html",
+        "misses.html",
       ],
     },
   },

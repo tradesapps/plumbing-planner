@@ -98,3 +98,11 @@ If A+B < 90°, the maximum possible such sum is 82½°. Thus another hub is comp
 Taking the smallest of these nine outward-rounded lower bounds requires at least 5.2577″ with catalog setbacks (60°, 22½°), or 5.3444″ using the alternate 324 table (60°, 60°). A depth above that limit is undecided. The [test](../tests/triple/headroom.test.ts) cross-checks the arithmetic over 29,515 orders per set through nine bends after dropping five pairs that cannot reach the direction. The proof covers longer orders by nonnegative excess cost. Neither the arithmetic nor the proof applies to street fittings, an inlet above the underside of the deck, another port direction, other part sizes or reduced fall.
 
 [Try the same five-inch test with direct street elbows.](street.md)
+
+## Five cases the grid missed
+
+Open `/misses.html`. On A05 keep 60°, 45°, 45° in that order and switch from Guided to 1° steps, then ¼° steps. Both grids miss. Guided search recovers a route after 15 angle probes. Try A21, A27, B18 or B31 for cases where switching to ¼° also succeeds.
+
+Every option uses the selected terminal and an unchanged deck hole. If present, the X interval constrains the center of the middle elbow. The green squares each stand for one verified order of three hub elbows. A cross rules out an order by the relaxed geometric inequalities. The question mark records a work stop. Select the square to see the order and click **Restore the original order** to return. Changing orders switches to guided search. Only a verified route enables the export.
+
+Use `python3 -B scripts/triple_replay.py return-A05.json` to rebuild a download. The [frozen checks](../tests/triple/returns/README.md) record the misses, settings and limitations separately. Reproduce the browser checks with `python3 -B scripts/misses_viewer_check.py http://localhost:3000/misses.html`. The same check accepts an absolute path to the standalone HTML.
