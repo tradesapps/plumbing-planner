@@ -1,3 +1,4 @@
+import { facePanel } from "./face-panel";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./join.css";
@@ -36,6 +37,7 @@ let margin = 0,
   wood = true,
   tags = true,
   token = 0;
+const faces = facePanel();
 const stage = endScene(get("space"), focus);
 const prepare = () => {
   const low = { ...base, cut: +f("cut").value };
@@ -62,6 +64,7 @@ function render(move = false) {
     d = depthTrade(b),
     best = trade(),
     w = best.window;
+  faces.update(b, margin);
   const ok =
     b.balance >= margin - 1e-9 && ["exception", "allowance"].includes(b.status);
   const invalid = {
@@ -255,6 +258,7 @@ get("save").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 function reset() {
+  faces.reset();
   token++;
   lens = "wall";
   wood = tags = true;
@@ -309,3 +313,7 @@ f("file").onchange = async () => {
   }
 };
 reset();
+if (new URLSearchParams(location.search).get("case") === "height") {
+  (get("faces") as HTMLDetailsElement).open = true;
+  focus("bore");
+}

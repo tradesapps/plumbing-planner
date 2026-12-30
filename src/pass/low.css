@@ -82,3 +82,75 @@
 #camera button {
   padding-inline: 9px;
 }
+#faces {
+  border: 1px solid #cadbdc;
+  padding: 12px;
+  border-radius: 10px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+#faces summary {
+  font-weight: 700;
+  color: var(--teal);
+  cursor: pointer;
+}
+#faces p {
+  font-size: 13px;
+  margin: 0.6em 0;
+}
+#faces svg {
+  width: 100%;
+  background: #f2f7f7;
+  border-radius: 8px;
+  margin-bottom: 9px;
+}
+.face-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 7px;
+  align-items: center;
+}
+.face-grid b {
+  font-size: 12px;
+}
+.face-grid input {
+  min-width: 0;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid #ccd6db;
+  padding: 7px 4px;
+  color: #163747;
+  background: white;
+  font-family: inherit;
+  font-size: 16px;
+}
+.face-grid label {
+  margin: 0;
+  font-size: 13px;
+}
+.face-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.face-buttons button {
+  font-size: 13px;
+  flex: 1;
+}
+#faceResult {
+  padding: 12px;
+  background: #eaf3f4;
+  color: #143747;
+  line-height: 1.5;
+  border-radius: 6px;
+}
+#faceResult strong {
+  display: block;
+  margin-bottom: 6px;
+}
+#faceResult[data-kind="some"] {
+  background: #fff0d4;
+}
+#faceResult[data-kind="none"] {
+  background: #fbe7dc;
+}

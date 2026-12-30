@@ -34,6 +34,27 @@ with sync_playwright() as pw:
         assert "+0.0122" in page.inner_text("#atTrap")
         shot("bay")
         trial=export()
+        if not page.locator("#faces").evaluate("el=>el.open"):
+            click("#faces summary")
+        def readings(phrase):
+            page.wait_for_function("text=>document.querySelector('#faceResult').innerText.includes(text)",arg=phrase)
+            assert phrase in page.inner_text("#faceResult"),page.inner_text("#faceResult")
+        readings("6.0078")
+        click("#uncertain")
+        readings("Depends on the reading")
+        shot("height")
+        click("[data-source=table]")
+        readings("No reading fits")
+        readings("6.0033")
+        page.fill("#trapSpan","")
+        readings("Enter both")
+        page.fill("#trapSpan","5.900")
+        readings("With pitch adjustment · Every reading fits")
+        click("[data-source=print]")
+        assert float(page.input_value("#trapSpan"))==5.9
+        click("#nominal")
+        assert abs(float(page.input_value("#trapSpan"))-5.983348)<1e-6
+        click("#faces summary")
         click("#atWall")
         shot("lip")
         click("#more")

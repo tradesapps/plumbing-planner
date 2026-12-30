@@ -58,6 +58,93 @@
           ><button id="reserve" aria-pressed="false">Add 1/32″</button>
         </div>
         <div id="result" aria-live="polite"></div>
+        <details id="faces">
+          <summary>What would change the answer?</summary>
+          <p>
+            Check the two outside heights at ¼″/ft. Use the center of each
+            socket face. The shaded lines show where to measure vertically.
+          </p>
+          <svg
+            viewBox="0 0 320 117"
+            role="img"
+            aria-label="Measure down from the trap outlet face center to the lowest point and up from the wall elbow inlet face center to its highest point."
+          >
+            <g stroke="#315160" fill="none" stroke-width="20">
+              <path d="M18 46V66 Q18 91 43 91 T68 66 V42 Q68 25 85 25 H106" />
+              <path d="M220 22V43 Q220 72 248 72 H272" />
+            </g>
+            <path
+              stroke="#315160"
+              stroke-width="25"
+              d="M18 50V38 M93 25 H106 M220 34V22 M259 72 H272"
+            />
+            <path
+              stroke="#14a88d"
+              stroke-dasharray="3 2"
+              d="M106 25H159 M43 101H159 M220 22H314 M272 72H314"
+            />
+            <g fill="#f6aa40" stroke="#143546">
+              <circle cx="106" cy="25" r="3.7" />
+              <circle cx="272" cy="72" r="3.7" />
+            </g>
+            <g stroke="#027661" stroke-width="1.6" fill="none">
+              <path
+                d="M132 27 V99 M128 32L132 27L136 32 M128 94L132 99L136 94"
+              />
+              <path
+                d="M295 24 V70 M291 29L295 24L299 29 M291 65L295 70L299 65"
+              />
+            </g>
+            <g font-weight="700" font-size="14" fill="#006657">
+              <text x="140" y="66">A</text>
+              <text x="303" y="52">B</text>
+            </g>
+          </svg>
+          <div class="face-grid">
+            <b>Vertical inches</b><b>Reading</b><b>± Error</b>
+            <label for="trapSpan">A · Trap</label
+            ><input
+              id="trapSpan"
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+            /><input
+              aria-label="Trap error"
+              id="trapError"
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+            />
+            <label for="turnSpan">B · Turn</label
+            ><input
+              id="turnSpan"
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+            /><input
+              aria-label="Turn error"
+              id="turnError"
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+            />
+          </div>
+          <div class="face-buttons">
+            <button id="nominal">Use model</button
+            ><button id="uncertain">± 1/32″</button>
+          </div>
+          <p id="basis"></p>
+          <div id="faceResult" aria-live="polite"></div>
+          <p>
+            Height check only. The drawing, original gaps and saved geometry
+            keep their nominal dimensions. This check does not change the vent
+            exception.
+          </p>
+        </details>
         <div class="twins">
           <button id="atTrap">Trap bottom<strong></strong></button>
           <button id="atWall">Hub lip<strong></strong></button>

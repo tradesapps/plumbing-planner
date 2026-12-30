@@ -75,3 +75,22 @@ python3 -B scripts/low_replay.py Reach-low-return.json
 ```
 
 The CLI and browser checks accept a final optional local job path. The Python check starts independently at the shower and main, rebuilds the 601 takeoff from both ends, bisects the angle on a cone for the vent link, walks the cuts to the stub and measures the hub and trap limits. Controls span two inlet hands, four vent cuts, three tap locations, three downstream wye positions and five pitches inside each nonempty height band. This is a constructive check on emitted trials.
+
+## Two outside readings that can change the height decision
+
+Open `/low.html?case=height`. Use a vertical section in the installed orientation, with the outlet and return graded at ¼″/ft. The drawing explains the datums schematically. No values here came from a field inspection. Use the same nominal stops, seated lengths and pitch as the trial. If the actual part changes the axis or a takeoff distance, regenerate the route first.
+
+* A is the vertical distance **down** from the center of the 2″ trap outlet socket face to the lowest outside point anywhere on the trap.
+* B is the vertical distance **up** from the center of the 1½″ wall turn's incoming socket face to its highest outside point.
+
+The labels refer to the two readings in the viewer, independently of catalog lettering. The socket face centers are observable even when the internal stops are hidden. Measure in the direction of gravity. Include ribs and hub edges. On a fitted assembly extrapolate the pipe centerline to the face. The 2″ ABS 706X drawing on page 57 shows the centerline depth. The manufacturer's [lookup table](shower.md) supplies different centerline dimensions. Neither establishes A. The RFA's Always vertical flag controls family placement. It does not measure the angle between the two connectors. The 710 low-profile trap on page 59 is a PVC item. It is not a replacement in this ABS calculation.
+
+Let K be the **cost** subtracted from c²D in the preceding elbow-depth equation. Let H now denote the allowed depth below the deck underside, after subtracting any bottom clearance. Let m be the extra reserve at each end. The two readings require
+
+    (K + B − 2.437s + m) / c² ≤ D ≤ H − A − 0.75s − m.
+
+The lip offsets account for the 0.75″ outlet socket and the 1.75 + 0.687″ distance back along the return to the other reference. Clip D to the actually attainable range as the downstream diagonal varies between ¼ and 1″/ft. Compare the selected pitch separately. Both limits get harder when their respective readings increase. The two largest readings therefore determine a band common to the entire entered rectangle of uncertainty. The two smallest determine whether any point of that rectangle could work. The result concerns **only these two height limits**. The nominal gap cards, geometry and export keep the original dimensions.
+
+At the example's default link and B = 2.513267″ the largest possible A is about 6.00782″ with the printed drain geometry and 6.00331″ with the Revit drain geometry. The printed exterior proxy gives 5.98335″. Allowing ±1/32″ independently in both readings makes the height decision uncertain. With fixed custom readings, switching references preserves both inputs. The editor does not treat uncertainty as extra joint movement.
+
+Run `node_modules/.bin/vitest run tests/pass/face-height.test.ts`. The test independently visits both actual face centers in 3D and compares nine reading combinations at each of 81 grades. The mobile and desktop checks also exercise source changes, invalid input, model reset and retained custom readings.
