@@ -70,3 +70,30 @@ output {
   color: #5d6b70;
   cursor: default;
 }
+#barrier {
+  margin: 15px -4px;
+  background: white;
+  padding: 12px;
+  border-radius: 8px;
+}
+#barrier select {
+  font-size: 13px;
+}
+#proof h2 {
+  font-size: 14px;
+  line-height: 1.25;
+  margin-top: 12px;
+}
+#proof[data-bound="closed"] h2 {
+  color: #96371d;
+}
+#proof svg {
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+}
+#proof text {
+  font-size: 12px;
+  fill: #36535c;
+  font-weight: 600;
+}

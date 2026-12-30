@@ -40,3 +40,23 @@ python3 -B scripts/combine_check.py reach-shared-main.json
 ```
 
 The independent reconstruction walks the actual main and the feed from B’s upstream end, then reconstructs A backwards through the new wye. It extends the diagonal mathematically to use the separate shower checker. This extension is absent from the physical cuts. Across the same 336 controls there were 126 combined witnesses, including 14 of 67 exclusions for separate wyes and 21 of 27 unresolved cases. A was held in 168 of the 336 trials. The remaining 42 lacked space in the specified elbow window. Cases reuse the same fixture geometry, so these counts measure a change of arrangement on the controls, not independent field performance.
+
+## Does another bend help if B is glued?
+
+Open `/tandem.html?pin=b&feed=held`. The panel asks a different question from the two-elbow comparison. Keep the continuous B route from its inlet through its 601 intact. Keep both main ends fixed. Start A at the far joist end, X ≈ 3.62018, depth ≈ 6.45325, Z = 144. Allow any continuous A path, with arbitrary turns and overshoot. Require these conditions throughout the trial.
+
+- Both paths gain at least 1″ depth per 48″ of plan travel on every subpath, including through the nominal fitting centerlines. The paths can turn in plan. The through main has exactly that grade.
+- B is a continuous graph in plan, moving forward in Z from (24, 48) to (38, 72 + b), with X between those values and strictly less than 38 until the junction. Demand at least 1″ between the two axes at a plan overlap. This deliberately permissive separation is an assumption about the model. A different centerline definition or clearance needs a new bound.
+- A has to enter this main by a second 601. No tapping B, changing bodies, changing the receiving segment, alternate waste lines or pumped flow. The sockets require 8″ developed junction spacing. A downstream tie also needs 0.88″ to its outlet stop and 1½″ for the last seated end.
+
+Take depth positive down. Write c = cos(atan(1/48)). A downstream tie needs 10.38″ on the main after B. At b = 134″ it is 0.37783″ short. For upstream ties, extend any earlier path along the main to the latest possible center, Z = 72 + b − 8c. This favors success and still stops before B.
+
+Let H be the difference between the main and starting values of depth − Z/48, D the plan advance in Z to that latest point and X the transverse distance. The length available in plan is at most L = D + 48H. Shorter than the direct distance excludes by grade. Otherwise fold every reversal into positive Z travel. The triangle inequality gives total absolute travel in Z at most √(L² − X²). Any overshoot beyond either endpoint must therefore be at most
+
+    (√(L² − X²) − D) / 2.
+
+This permits reversing as often as desired. At the original setting even the most favorable overshoot is only 2.476″. Both ends of B remain out of reach. In plan A starts to the left of B and finishes to the right. By continuity it crosses B’s plan graph, even if A doubles back. Along either path depth − Z/48 cannot decrease. At equal Z the greatest possible difference in depth is at most the main offset minus the smaller starting offset. That is just 0.29676″ rounded up here. This excludes the crossing with 1″ separation. Together the two tests exclude a separate tie under these assumptions.
+
+Raising the starting end ⅛″ allows 5.90236″ overshoot. The longitudinal budget alone would allow over 8″. Raising it ¼″ leaves the upstream case open by this test. The height control changes the calculation only. A field measurement or another inlet path would need a new layout.
+
+Run `node_modules/.bin/vite-node scripts/barrier.ts | python3 -B scripts/barrier_check.py`. The checker reflects the target across a hypothetical extreme Z plane, bisects the furthest reachable plane at 48 decimal digits and compares the labels and bounds over 2,870 synthetic variations. The TypeScript calculation uses outward intervals around the supplied nominal data. No rounding of a displayed margin enters an exclusion. The nominal part centers, grade assumption through fittings, unknown construction and physical packing still limit transfer to real work.

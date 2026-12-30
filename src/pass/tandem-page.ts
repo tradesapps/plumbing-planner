@@ -1,3 +1,4 @@
+import { barrierPanel } from "./barrier-panel";
 import { combine, combinedPacket, type Combined } from "./combine";
 import "../bay/style.css";
 import "../bay/tags.css";
@@ -17,6 +18,8 @@ const press = (b: Element, value: boolean) =>
 const fmt = (v: number) => +v.toFixed(5) + "″";
 const view = tandemScene(e("space"), focus);
 const params = new URLSearchParams(location.search);
+const bounds = barrierPanel();
+if (params.get("feed") === "held") e("keep").checked = true;
 let camera: Camera = "joints",
   hold: Held = params.get("pin") === "b" ? "b" : "a",
   applied = false,
@@ -37,6 +40,7 @@ function focus(v: Camera) {
 }
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
+  bounds(e("keep").checked, t.initial.b);
   const { A, B, main, kind } = q;
   const both = t.hold === "both",
     held = both
