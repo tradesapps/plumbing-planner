@@ -63,6 +63,56 @@ with sync_playwright() as pw:
         p.click('[data-view="drop"]')
         p.locator('[data-state="pass"]').last.click()
         assert p.is_enabled("#save") and not errors,errors
+        def trial(id):
+            p.select_option("#challenge",id)
+            assert p.locator("#steps button").count()==3
+        trial("P02-2")
+        expect("readout","Crossing blocked")
+        expect("outcome","Drop B held")
+        assert p.is_disabled("#save")
+        def drop():
+            return p.locator("#endpoints").text_content().split("Pinned drop")[1]
+        keep=drop()
+        p.click('[data-step="1"]')
+        expect("readout","Allowance short")
+        assert p.is_disabled("#save") and drop()==keep
+        p.click('[data-step="2"]')
+        expect("readout","Both clear")
+        assert keep==drop()
+        p.screenshot(path=f"/tmp/pinch-{w}.png")
+        fine=download()
+        assert fine["selection"]["cut"]==4.5859375
+        trial("P10-3")
+        p.click('[data-step="1"]')
+        expect("readout","Crossing blocked")
+        p.click('[data-step="2"]')
+        expect("readout","Allowance short")
+        assert p.is_disabled("#save")
+        trial("P02-1")
+        saved=download()
+        assert "vent" in saved["pins"] and "drop" in saved["pins"]
+        if sys.argv[1].startswith("/"):
+            p.goto("about:blank")
+            p.set_content(open(sys.argv[1]).read())
+        else:
+            p.reload()
+        def open_layout(data):
+            p.set_input_files("#input",dict(name="saved.json",mimeType="application/json",buffer=json.dumps(data).encode()))
+        open_layout(saved)
+        expect("opened","Layout verified")
+        assert download()==saved and p.is_disabled("#method")
+        damaged=json.loads(json.dumps(saved))
+        damaged["pins"]["drop"][0][0]+=0.00001
+        open_layout(damaged)
+        expect("opened","Current selection kept")
+        assert download()==saved
+        open_layout(fine)
+        expect("opened","Layout verified")
+        assert download()==fine and not p.is_disabled("#method")
+        p.select_option("#method","marks")
+        expect("readout","Allowance short")
+        p.select_option("#method","solve")
+        assert download()==fine and not errors,errors
         p.close()
         print(w,"both pins, re-cut, near miss and crossing checked")
     browser.close()

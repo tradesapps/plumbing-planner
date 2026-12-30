@@ -573,3 +573,28 @@ For each proposed diameter, the interval calculation filters cuts against the mo
 ```sh
 node_modules/.bin/vite-node scripts/extra-diameter.ts | python3 -B scripts/extra_diameter_check.py
 ```
+
+### Replay the coupled pin trials
+
+In `/locked.html?case=P02-2` look at the crossing, then the stud and drop
+views. The three comparison buttons reset to the same measured depth and
+the same pipe through the deck. Both pins block the crossing. Free only
+the vent at marked cuts and the pipe clears but loses stud allowance.
+The finer search can meet it at 4.5859375″. The model keeps the same holes,
+shower riser, lower B stops, feed and diagonal. The wye can move vertically
+and rotate at fixed stack X/Z. No socket play.
+
+P10-3 finds only an allowance exception after going between marks.
+P01-4 remains blocked in this family. P02-1 permits holding both pieces.
+Use the selector to replay any of the [125 frozen inputs](../tests/pass/pins).
+Cases are synthetic and share one site. The on-screen depth readout rounds
+to eight decimal places. Every search keeps the original input value.
+
+**Download layout** saves a full choice. In a fresh copy of the same viewer,
+**Open layout** restores the selection, depth, search mode and both stops
+of each pinned piece. Files are read locally. The viewer regenerates every
+field of the packet and checks the JSON values exactly before replacing
+anything. Files from other demos or with changed values, including possible
+floating point differences on another runtime, may be rejected. This checks
+agreement with the model, not provenance. An exception or conflict cannot
+be saved as a clear layout.

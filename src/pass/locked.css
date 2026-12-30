@@ -97,3 +97,61 @@
 #loss meter::-webkit-meter-optimum-value {
   background: #bf7416;
 }
+.replayBar {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+.replayBar select {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+}
+.replayBar button {
+  border: 1px solid #bfcece;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+#opened,
+#compare {
+  padding: 10px;
+  background: #f0f6f4;
+  border-radius: 9px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+#opened[data-state="error"] {
+  background: #faede9;
+}
+#compare p {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+#steps {
+  display: grid;
+  gap: 4px;
+}
+#steps button {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  font-size: 12px;
+  border: 1px solid #dbe5e2;
+  background: white;
+}
+#steps b {
+  color: #017563;
+}
+#steps [data-state="clash"] b {
+  color: #9e3925;
+}
+#steps [data-state="allowance"] b {
+  color: #8d5012;
+}
+#steps button[aria-pressed="true"] {
+  border-color: #096d64;
+  box-shadow: inset 3px 0 #096d64;
+}
+.fields > div {
+  min-width: 0;
+}

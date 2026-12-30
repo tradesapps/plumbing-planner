@@ -1,3 +1,4 @@
+import { challenges, comparePins, reopenLocked } from "./locked-replay";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "./share.css";
@@ -218,6 +219,8 @@ function display(r: LockRow) {
   choose(r);
 }
 function refresh(same = false) {
+  e("opened").hidden = true;
+  markStep(-1);
   s.depth = +e("depth").value;
   s.between = e("method").value === "solve";
   m = locked(s);
@@ -273,5 +276,115 @@ e("save").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-display(chosen);
+const examples = e("challenge") as unknown as HTMLSelectElement;
+const depth = e("depth") as unknown as HTMLSelectElement;
+const picks: Record<string, string> = {
+  "P02-2": "Between marks",
+  "P10-3": "Wood only",
+  "P01-4": "Blocked",
+  "P02-1": "Both held",
+};
+const group = document.createElement("optgroup");
+group.label = "Try a comparison";
+for (const [id, title] of Object.entries(picks))
+  group.append(new Option(title + " · " + id, id));
+examples.append(group);
+const rest = document.createElement("optgroup");
+rest.label = "Other frozen cases";
+for (const p of challenges)
+  if (!picks[p.id]) rest.append(new Option(p.id + " · " + fmt(p.depth), p.id));
+examples.append(rest);
+function markStep(i: number) {
+  e("steps")
+    .querySelectorAll("button")
+    .forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+}
+function restore(setup: Setup, result: ReturnType<typeof locked>, r: LockRow) {
+  s.depth = setup.depth;
+  s.between = setup.between;
+  s.locks = structuredClone(setup.locks);
+  m = result;
+  depth.querySelector("[data-trial]")?.remove();
+  if (!Array.from(depth.options).some((o) => +o.value === s.depth)) {
+    const opt = new Option(fmt(s.depth), String(s.depth));
+    opt.dataset.trial = "";
+    depth.append(opt);
+  }
+  depth.value = String(s.depth);
+  e("method").value = s.between ? "solve" : "marks";
+  display(r);
+}
+function challenge() {
+  const id = examples.value;
+  examples.querySelector("[data-opened]")?.remove();
+  e("opened").hidden = true;
+  e("compare").hidden = !id;
+  e("steps").replaceChildren();
+  if (!id) {
+    const setup = { depth: 1.625, between: true, locks: {} };
+    const result = locked(setup);
+    restore(setup, result, result.original!);
+    return;
+  }
+  const rows = comparePins(id);
+  e("note").textContent =
+    "Same drop B at " +
+    fmt(rows[0].s.depth) +
+    " extra depth. Each step reloads that wall.";
+  rows.forEach(({ s: setup, result }, i) => {
+    const b = document.createElement("button");
+    b.dataset.step = String(i);
+    b.dataset.state = result.pick.status;
+    b.textContent = ["Both held", "Free A · 17 marks", "Free A · finer"][i];
+    const label = document.createElement("b");
+    label.textContent = {
+      pass: "Clear",
+      allowance: "Allowance short",
+      clash: "Blocked",
+    }[result.pick.status];
+    b.append(label);
+    b.onclick = () => {
+      restore(setup, result, result.pick);
+      markStep(i);
+      e("opened").hidden = true;
+    };
+    e("steps").append(b);
+  });
+  e("steps").querySelector("button")!.click();
+}
+examples.onchange = challenge;
+const input = e("input");
+e("open").onclick = () => input.click();
+input.onchange = async () => {
+  const file = input.files?.[0];
+  if (!file) return;
+  input.value = "";
+  const notice = e("opened");
+  try {
+    if (file.size > 262144) throw Error("File too large");
+    const saved = reopenLocked(await file.text());
+    examples.querySelector("[data-opened]")?.remove();
+    const opened = new Option("Reopened layout", "saved");
+    opened.dataset.opened = "";
+    opened.disabled = true;
+    examples.prepend(opened);
+    examples.value = "saved";
+    e("steps").replaceChildren();
+    e("compare").hidden = true;
+    restore(saved.s, saved.result, saved.chosen);
+    notice.textContent =
+      "Layout verified. The selected route and its pins match.";
+    notice.dataset.state = "ok";
+  } catch {
+    notice.textContent =
+      "This file does not match a clear layout from this viewer. Current selection kept.";
+    notice.dataset.state = "error";
+  }
+  notice.hidden = false;
+};
+const query = new URLSearchParams(location.search).get("case");
+if (query && challenges.some((c) => c.id === query)) {
+  examples.value = query;
+  challenge();
+} else display(chosen);
 focus(camera);

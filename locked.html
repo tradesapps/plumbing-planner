@@ -50,6 +50,23 @@
             look for a way through the same holes.
           </p>
         </div>
+        <div class="replayBar">
+          <select id="challenge" aria-label="Replay a frozen wall case">
+            <option value="">Start wall</option>
+          </select>
+          <button id="open">Open layout</button>
+          <input
+            id="input"
+            type="file"
+            accept=".json,application/json"
+            hidden
+          />
+        </div>
+        <p id="opened" role="status" hidden></p>
+        <div id="compare" hidden>
+          <p id="note"></p>
+          <div id="steps"></div>
+        </div>
         <div class="pair">
           <button id="vent" aria-pressed="false">Pin vent A</button>
           <button id="drop" aria-pressed="false">Pin drop B</button>
@@ -85,7 +102,9 @@
           <p>
             The shower riser, B feed and diagonal stay put. A vent pin holds the
             straight through the three studs. A drop pin holds B through the
-            plate and deck. Each pin stores both pipe ends for this session.
+            plate and deck. Download a clear layout to keep both stops and the
+            selected option. Open layout checks it locally against this model
+            before restoring your pins.
           </p>
         </details>
         <details class="notes">
