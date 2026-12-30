@@ -10,12 +10,12 @@ from pipe_room_check import pin,N
 
 FAMILY={60:1.31,45:1.5,22.5:.69}
 
-def replay(row,q,stops):
+def replay(row,q,stops,gap=.25):
     s=row["s"]
     assert q["s"]|{"turns":s["turns"],"source":"print" if stops==A else "family"}==s
     centers=report(row)["positions"]
     if q["gate"]:assert q["gate"]["left"]<=centers[1][0]<=q["gate"]["right"]
-    assert min(row["build"]["cuts"][1:3])>=1.75
+    assert min(row["build"]["cuts"][1:3])>=1.5+gap
     T=tuple(s["end"][k] for k in "xyz")
     pts=[P]+centers+[T]
     axes=[unit(add(b,a,-1)) for a,b in zip(pts,pts[1:])]
@@ -41,7 +41,7 @@ def compare(row,q):
         assert row["build"]["rolls"]==r["build"]["rolls"]
     return hypot(*error)
 
-def rejects(theta,q,order,gap):
+def rejects(theta,q,order,gap,stops):
     end=q["s"]["end"]
     slope=pin(end["grade"])/12
     normal=iv.sqrt(1+slope**2)
@@ -58,7 +58,7 @@ def rejects(theta,q,order,gap):
     rad=iv.sin(a)**2*h2-along**2
     if rad<0:return True
     root=iv.sqrt(N([0,rad.b]) if rad.a<0 else rad)
-    faces=[pin(FAMILY[t])+.75 for t in order]
+    faces=[pin(stops[t])+.75 for t in order]
     d=faces[0]+faces[1]+gap
     e=faces[1]+faces[2]+gap
     depth=-pin(end["y"])-pin(end["z"])*slope-.75-faces[0]
@@ -92,13 +92,13 @@ def rejects(theta,q,order,gap):
         if poly:return False
     return True
 
-def exclude(q,order,gap=.25):
+def exclude(q,order,gap=.25,stops=FAMILY):
     todo=[(-1,1)]
     boxes=0
     while todo:
         lo,hi=todo.pop()
         boxes+=1
-        if rejects(N([lo,hi])*iv.pi,q,order,gap):continue
+        if rejects(N([lo,hi])*iv.pi,q,order,gap,stops):continue
         assert hi-lo>1e-10 and boxes<40000,(q['id'],order,lo,hi)
         mid=(lo+hi)/2
         todo.extend([(lo,mid),(mid,hi)])

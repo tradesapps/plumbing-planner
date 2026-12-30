@@ -1,3 +1,4 @@
+import { gapPanel } from "./gap-panel";
 import { referenceFit } from "./reference-fit";
 import { room, visible } from "./exposed";
 import "../bay/style.css";
@@ -252,6 +253,34 @@ function show(id: string, requested = 0) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
+    const normal = e("readout").textContent;
+    const label = e("target").innerHTML;
+    const message = e("pipeFaces").textContent;
+    let shown = p;
+    gapPanel(
+      { ...q, s: { ...q.s, source: alt ? "family" : "print" } },
+      study?.kind === "excluded" ? requested : 0,
+      (preview) => {
+        shown = preview ?? p;
+        e("readout").textContent = preview
+          ? id + " · Smaller gap only"
+          : normal;
+        e("target").innerHTML = label;
+        if (preview)
+          e("target").querySelector("b")!.textContent =
+            "Preview · " + title(preview.s.turns);
+        e("pipeFaces").textContent = preview
+          ? "Preview only. Exposed " +
+            f(preview.build.cuts[1] - 1.5) +
+            "″ and " +
+            f(preview.build.cuts[2] - 1.5) +
+            "″. The " +
+            requested +
+            "″ request still fails."
+          : message;
+        draw();
+      },
+    );
     draw = () =>
       stage.draw(
         job,
@@ -260,10 +289,10 @@ function show(id: string, requested = 0) {
         wood,
         tags,
         "outlet",
-        p ?? undefined,
+        shown ?? undefined,
         undefined,
         undefined,
-        p ? undefined : outcome,
+        shown ? undefined : outcome,
       );
     buttons("[data-mode]").forEach((b) => {
       press(b, !study && !changed && b.dataset.mode === mode);

@@ -140,3 +140,14 @@
 #transfer {
   color: #285466;
 }
+
+#gapLimit button {
+  width: 100%;
+  margin-top: 4px;
+  background: #fff;
+  border: 1px solid #83aba6;
+  color: #115749;
+}
+#gapLimit p {
+  font-variant-numeric: tabular-nums;
+}

@@ -208,3 +208,34 @@ node_modules/.bin/vite-node scripts/reference-fit.ts | python3 -B scripts/refere
 These are two dimensional assumptions with the same ¾″ seats and trial
 shells. Neither provides an as-built measurement or installation approval.
 No movement in a socket is assumed. The requested gap is optional.
+
+### How close is the nearest exception?
+
+With ¼″ requested, choose B05 in the Revit comparison and click **How close
+can we get?** The smaller gap is an opt-in 3D preview. The requested result
+stays excluded. Download remains disabled for the preview. Change to B26
+or B29 to see how removing this preference can still leave a seating problem.
+
+| Synthetic case | Printed gap, inches | Table gap, inches |
+| --- | --- | --- |
+| B05 | 0.35879 to below 0.35950 | 0.11554 to below 0.11620 |
+| B26 | 0.03655 to below 0.03733 | Excluded even at zero |
+| B29 | 0.03943 to below 0.04014 | Excluded even at zero |
+
+Each interval brackets the largest common visible length between the hub
+faces. Its lower value comes from an actual reconstructed plan. Every one
+of the 27 orders fails the upper value. Numbers here round outward. The
+algorithm probes eight times after it has a pair of bounds. An unresolved
+probe leaves the earlier bounds intact. This precision distinguishes
+search effects in a nominal model. It says nothing about tape precision
+or clearance during assembly. No route with an undersized cut, changed
+grade or new opening is counted.
+
+```sh
+node_modules/.bin/vite-node scripts/gap-limit.ts | python3 -B scripts/gap_limit_check.py
+```
+
+The separate backward sweep covers 2,070 intervals for the six upper
+tests and reconstructs all four lower placements. The last two cases
+retain their 1/32″ placement windows on the second elbow. These windows
+constrain centers only.
