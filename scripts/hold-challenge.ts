@@ -166,6 +166,7 @@ const audit = JSON.parse(
       "--audit",
       path,
       ...(fresh ? ["--fresh"] : []),
+      ...(process.argv.includes("--grid") ? ["--grid"] : []),
     ],
     { encoding: "utf8" },
   ),

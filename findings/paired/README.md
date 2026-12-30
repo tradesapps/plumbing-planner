@@ -181,3 +181,41 @@ Close and edge deliberately exercise a boundary. The decimals control a numerica
 python3 -B scripts/bridge_reference.py > /tmp/bridge.json
 npx vite-node scripts/hold-challenge.ts /tmp/bridge.json /tmp/bridge.jsonl run roomier --bridge
 ```
+
+To compare, use a second output path and add `--infer-link` at the end of the last command. For the fresh seed 2321236 add `--fresh` to both generator and runner.
+
+| Test | [Sampled grades](link-before.json) | [Add inferred grades](link-after.json) | [Inferred, fresh seed](link-fresh.json) |
+|---|---|---|---|
+| Ordinary | 384 standard | 384 standard | 384 standard |
+| Close | 16 standard, 368 exception only | 384 standard | 384 standard |
+| Small | 384 exception only | 384 exception only | 384 exception only |
+| Edge | 16 exception only, 368 missed | 384 exception only | 384 exception only |
+| Seconds | 464 | 455 | 414 |
+
+The 368 allowance-only witnesses on close holes did clear wood. The error was failing to find a better solution on the same site, so relying on those first suggestions could lead someone to make an unnecessary change. There was no cutoff. Every returned witness was rechecked against the original link in Python. Maximum difference between reconstructed and reported endpoints was under 3 × 10⁻¹⁴″. The search never received the planted grades. Centering the holes to six decimal places does favor the extra grade proposal.
+
+For the eccentricity control, add `--grid` to both fresh invocations. Round each center to the nearest 1/32″ instead of six decimal places. For close and edge cases only, add twice the absolute X error before rounding up the diameter. This preserves the planted route's tiny spare. These inputs form a separate test, never a silent relaxation of an existing layout.
+
+[1/32″ grid](link-grid.json) · Recovered the correct class in 1,536/1,536 trials, 491 seconds. On 178 selected routes at least one drop differs from the hole center by more than 10⁻⁸″. The solver can adapt a grade to recenter a pipe when no held branch prevents that change. The paired inputs share the fresh routes. Across both seeds and the grid variant there are 768 distinct underlying layouts.
+
+### A fourth arrangement on the same openings
+
+```sh
+python3 -B scripts/four_reference.py > /tmp/four.json
+npx vite-node scripts/four-challenge.ts /tmp/four.json /tmp/four.jsonl
+python3 -B scripts/four_reference.py /tmp/four.jsonl
+npx vite-node scripts/four-challenge.ts /tmp/bridge.json - check-cover
+```
+
+The first three arrangements all need at least one straight branch. On each of the three earlier held-link inputs above, the interval exclusion retained every one of the 1,536 known positives. The fourth arrangement has a pair of elbows at each wall, centered drops and A upstream. That pattern was withheld from the earlier search.
+
+Seed 2321237 generated 192 synthetic layouts without rejection sampling. Each has two hole diameters and two direction cases. The reference creates 19 cuts, passes only the bores and the link to the free-direction search, and supplies vent directions for a separate run. It independently regenerates all returned endpoints and, when vent directions are fixed, compares every endpoint to the withheld solution.
+
+| Bore size | Vent axes | First three excluded | Fourth recovered |
+|---|---|---:|---:|
+| 2⅝″ | Given | 192 | 192 full |
+| 2⅝″ | Withheld | 192 | 192 full |
+| 2½″ | Given | 192 | 192 with clearance shortfall |
+| 2½″ | Withheld | 192 | 192 with clearance shortfall |
+
+[Results](fourth.json) · No cutoff. Maximum independent endpoint error under 3.56 × 10⁻¹⁴″. These 768 trials reuse the same 192 layouts. The first three exclusions are compatible with all these successes because both branches bend on the fourth layout. No inference about reversing the wye order for that fourth pattern, installation order or field fit follows.

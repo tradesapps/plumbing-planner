@@ -7,6 +7,7 @@ from collections import Counter
 from hold_reference import samples
 from pair_reference import construct, distance
 
+grid = "--grid" in sys.argv
 seed = 2321236 if "--fresh" in sys.argv else 2321235
 
 
@@ -19,9 +20,12 @@ def cases():
             for side in "AB":
                 lean = g["grades"][side] / 12
                 d = (2.5 if full else 2.375) * math.hypot(1, lean) + 2.25 * lean
-                precise = math.ceil((d + .002) * 1e6) / 1e6
+                x = g["axes"][side]
+                center = round(x * 32)/32 if grid else round(x,6)
+                extra = 2*abs(x-center) if grid else 0
+                precise = math.ceil((d + .002 + extra) * 1e6) / 1e6
                 diameter = {"ordinary":2.625, "small":2.5}.get(key, precise)
-                site[side] = dict(x=round(g["axes"][side],6), diameter=diameter)
+                site[side] = dict(x=center, diameter=diameter)
             witness = construct(site,g["grades"],g["cut"],g["axes"],g["bends"])
             assert min(c["physical"] for c in witness["checks"]) > 0
             assert (min(c["allowance"] for c in witness["checks"]) > 0) == full
@@ -60,7 +64,7 @@ def audit(f):
         count += 1
     assert not f.read().strip()
     assert high < 1e-8
-    print(json.dumps(dict(seed=seed, replayed=count, maxError=high, groups=stats),indent=2))
+    print(json.dumps(dict(seed=seed, grid=grid, replayed=count, maxError=high, groups=stats),indent=2))
 
 
 if __name__=="__main__":

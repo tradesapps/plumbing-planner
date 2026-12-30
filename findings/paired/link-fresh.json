@@ -1,0 +1,73 @@
+{
+  "cases": 1536,
+  "seed": 2321236,
+  "policy": "roomier",
+  "inferLink": true,
+  "trials": 1536,
+  "referenceMaxError": 2.1482170038296686e-14,
+  "grid": false,
+  "replayed": 1536,
+  "maxError": 2.262677015149172e-14,
+  "groups": {
+    "ordinary": {
+      "fit": 384,
+      "cutoff": 0,
+      "probes": 7047
+    },
+    "close": {
+      "fit": 384,
+      "cutoff": 0,
+      "probes": 1533
+    },
+    "small": {
+      "reserve": 384,
+      "cutoff": 0,
+      "probes": 7055
+    },
+    "edge": {
+      "reserve": 384,
+      "cutoff": 0,
+      "probes": 1533
+    }
+  },
+  "seconds": 413.70070895899994,
+  "resumedAt": 0,
+  "counts": {
+    "ordinary": {
+      "n": 384,
+      "fit": 384,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 7047
+    },
+    "close": {
+      "n": 384,
+      "fit": 384,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 1533
+    },
+    "small": {
+      "n": 384,
+      "fit": 0,
+      "reserve": 384,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 7055
+    },
+    "edge": {
+      "n": 384,
+      "fit": 0,
+      "reserve": 384,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 1533
+    }
+  }
+}
