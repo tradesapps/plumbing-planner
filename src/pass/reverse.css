@@ -159,3 +159,71 @@
 #scan strong {
   font-size: 14px;
 }
+#reservePanel {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #ccdcdb;
+  border-radius: 10px;
+}
+#reservePanel summary {
+  font-size: 14px;
+}
+#minGap {
+  display: block;
+  color: #6d4a17;
+  margin-top: 3px;
+  font-weight: 500;
+  font-size: 13px;
+}
+#reservePanel p {
+  font-size: 13px;
+}
+#reservePanel select {
+  width: auto;
+  font-size: 13px;
+  padding: 4px 10px;
+}
+#reservePanel .row {
+  margin-top: 10px;
+}
+#reservePanel label {
+  margin: 0;
+}
+#marginNote {
+  background: #e0f5eb;
+  color: #085341;
+  padding: 9px;
+  border-radius: 6px;
+}
+#marginNote[data-short="true"] {
+  background: #fff1d9;
+  color: #803809;
+}
+#reserves button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  gap: 3px;
+  border: 1px solid #cddee1;
+  font-size: 13px;
+  margin-top: 6px;
+  padding: 7px 9px;
+}
+#reserves small {
+  grid-column: 1/-1;
+  font-weight: 400;
+  font-size: 12px;
+}
+#reserves button:disabled {
+  opacity: 1;
+  background: #f1f5f6;
+  color: #536970;
+}
+#reserves button[aria-pressed="true"] {
+  border-color: #00745d;
+  background: #dbf5eb;
+}
+#reserves b {
+  color: #03614c;
+}

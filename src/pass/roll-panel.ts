@@ -12,6 +12,7 @@ const title: Record<Reason, string> = {
   edge: "Plate edge",
   bore: "Bore clearance",
   hub: "Tee to deck",
+  lip: "First bend to deck",
   bay: "Bay envelope",
   deck: "Pipe at deck",
 };
@@ -75,7 +76,7 @@ export function rollPanel(
       scan;
     const unknown = bands.filter((b) => b.state === "unknown");
     const label = excluded
-      ? "Every roll fails a vent check for this offset."
+      ? "Every roll fails a check for this offset."
       : witnesses.length
         ? `${coarse.length}/19 at 5° steps · ${witnesses.length} verified center${witnesses.length === 1 ? "" : "s"}`
         : "No center passed all checks. Other angles unresolved.";
@@ -152,5 +153,5 @@ export function rollPanel(
       .join("");
     return valid;
   };
-  return { clear, draw };
+  return { clear, draw, held: () => !!pin };
 }

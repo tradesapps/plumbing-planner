@@ -141,6 +141,12 @@ export function armBounds(h: Reverse, entry: WallEntry) {
           ? sub(inWall(z(zero), z(slab)), mul(hole, fz))
           : sub(inWall(R(low.z), R(low.z)), hole),
       bore: sub(hole, boreRadius),
+      // Backtrack to the trap corner, then one inch down its pitched
+      // inlet, and up the shared 326 axis to the first virtual corner.
+      lip: sub(
+        add(depth, c),
+        sum(mul(s, add(arm, reach)), mul(ct, add(hub, R(1.5))), hub, R(0.75)),
+      ),
       hub: sub(depth, sum(mul(asc, branch), mul(R(1.25), runPlan))),
       bay: sub(min(inBay(x), min(inBay(endX), inBay(f))), R(1.25)),
       // At the deck the tilted vent projects a larger half-width than
@@ -164,6 +170,7 @@ export function rollScreen(
   entry: WallEntry,
   budget = 4096,
   depth = 18,
+  reserve = 0,
 ) {
   if (
     !Number.isInteger(depth) ||
@@ -174,6 +181,8 @@ export function rollScreen(
     budget > 65536
   )
     throw Error("Invalid screen budget");
+  if (!(reserve >= 0 && reserve <= 1)) throw Error("Invalid clearance reserve");
+  const threshold = R(reserve);
   const test = armBounds(h, entry);
   const cells: Slice[] = [];
   let visits = 0,
@@ -186,6 +195,7 @@ export function rollScreen(
     }
     visits++;
     const gaps = test(bound(a, b));
+    for (const k of marginKeys) gaps[k] = sub(gaps[k], threshold);
     const reason = (Object.keys(gaps) as Reason[]).find((k) => gaps[k].hi < 0n);
     if (reason) cells.push({ a, b, state: "blocked", reason });
     else if (Object.values(gaps).every((x) => x.lo >= 0n))
@@ -207,13 +217,28 @@ export function rollScreen(
   }
   return { bands, cells, visits, stopped };
 }
+export const marginKeys = ["lip", "hub", "stud", "seat", "edge"] as const;
+export type MarginKey = (typeof marginKeys)[number];
+export function margins(t: ReturnType<typeof checkReverse>) {
+  const gap = {
+    lip: t.h.lip,
+    hub: t.h.ventTop,
+    stud: t.stud,
+    seat: t.studSeat,
+    edge: t.edge,
+  };
+  const limiting = marginKeys.reduce((a, b) => (gap[a] <= gap[b] ? a : b));
+  return { gap, limiting, min: gap[limiting] };
+}
+
 export function discoverRoll(
   h: Reverse,
   entry: WallEntry,
   behind: number,
   budget = 4096,
+  reserve = 0,
 ) {
-  const screen = rollScreen(h, entry, budget);
+  const screen = rollScreen(h, entry, budget, 18, reserve);
   function trial(roll: number) {
     return checkReverse(
       reverse(h.r, h.settings, h.low, { ...h.choice, roll }),
@@ -222,7 +247,9 @@ export function discoverRoll(
     );
   }
   const marks = Array.from({ length: 19 }, (_, i) => -45 + 5 * i);
-  const coarse = marks.filter((a) => !trial(a).fails.length);
+  const meets = (t: ReturnType<typeof checkReverse>) =>
+    !t.fails.length && margins(t).min >= reserve;
+  const coarse = marks.filter((a) => meets(trial(a)));
   const options = screen.bands
     .filter((b) => b.state === "clear")
     .map((b) => {
@@ -231,8 +258,30 @@ export function discoverRoll(
       const result = trial(center);
       return { lo, hi, center, result };
     });
-  const witnesses = options.filter((o) => !o.result.fails.length);
+  const witnesses = options.filter((o) => meets(o.result));
   const excluded = screen.bands.every((b) => b.state === "blocked");
   if (excluded && coarse.length) throw Error("Roll bounds contradict replay");
   return { ...screen, options, witnesses, coarse, excluded };
+}
+
+// A comparison is a new dry assembly. Recompute every cut from the
+// same job with only the side, dimensional reference and angle varied.
+export function compareMargin(
+  t: ReturnType<typeof checkReverse>,
+  reserve: number,
+) {
+  const { h, entry, behind } = t;
+  return (["table", "print"] as const).flatMap((source) =>
+    ([-1, 1] as const).map((side) => {
+      const base = reverse(h.r, { ...h.settings, source, side }, h.low, {
+        ...h.choice,
+        roll: 0,
+      });
+      const screen = discoverRoll(base, entry, behind, 4096, reserve);
+      const pick = screen.witnesses
+        .slice()
+        .sort((a, b) => b.hi - b.lo - (a.hi - a.lo))[0];
+      return { side, source, pick, screen, reserve };
+    }),
+  );
 }

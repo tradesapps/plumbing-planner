@@ -58,3 +58,35 @@ node_modules/.bin/vitest run tests/pass/roll-screen.test.ts
 ```
 
 In the 24 designed variants, 14 exclude this roll family and 10 have replayed centers. The 12 selected centers include alternatives in two layouts. Two variants of the same tight example had empty 5° grids. These counts do not estimate the chance of missing a real route.
+
+## What should I measure first?
+
+Open `/reverse.html?case=reserve` or select **Tight**, 37.5° and **Compare clearance**. The tight example's tee passes nominally with less than 0.002″ to the deck. Keep the same framing. Try the opposite inlet offset with the 1/32″ reserve, then choose 1/16″. Each row gives the center of a continuous vent band whose center also passed the other modeled checks. Selecting a row replaces the proposed assembly. Comparing rows alone leaves it untouched. Hold the vent and the rows cannot be applied.
+
+Check these five gaps, in inches, on each proposed assembly.
+
+1. From the first 326 lip to the underside of the deck.
+2. From the highest edge of the 401 branch lip to the same underside.
+3. From the vent's projected outside surface to the nearest stud along the rise.
+4. From the plate opening to the nearest stud footprint.
+5. From the opening to the closer plate edge, taking both faces into account.
+
+The selected reserve is an optional minimum on **each** of these gaps. For a fixed pose it bounds how much closer a stud face could be along X, how far one plate edge could move inward along Z, or how much taller the lip envelopes could be in Y. It is a separate sensitivity test. It does not change the rigid slope, allow wood overlap, or cover movement of the tap axis, variable insertion, hole misalignment, other obstacles or installation access. Confirm actual part dimensions before treating a small positive gap as useful. Inspect the stud seat and remaining plate material separately for structural limits.
+
+| Designed layouts | No extra reserve | 1/64″ | 1/32″ | 1/16″ |
+| --- | ---: | ---: | ---: | ---: |
+| At least one replayed center | 10 | 8 | 8 | 2 |
+| All rolls excluded for that reserve | 14 | 16 | 16 | 22 |
+| Empty 5° lists with a recovered center | 2 | 0 | 0 | 2 |
+
+The same 24 variants appear in each column. On **Tight**, Revit and catalog both clear 1/32″ on the Toward side. At 1/16″ only the catalog trial survives. In the Revit trial the first lip has about 0.0614″. The references imply different cuts and are alternatives to verify against the intended parts. This experiment fixes the distance between sweep centers at 8.4″. Any other distance calls for another check.
+
+```sh
+for reserve in 0 0.015625 0.03125 0.0625
+do
+  RESERVE="$reserve" node_modules/.bin/vite-node scripts/roll_screen.ts | python3 -B scripts/roll_audit.py
+done
+python3 -B scripts/margin_viewer_check.py 'http://localhost:3000/reverse.html?case=reserve'
+```
+
+The audit independently checks every blocked cell, including the clearance requirement, and remeasures all five gaps from reconstructed pipe endpoints and axes on each witness.

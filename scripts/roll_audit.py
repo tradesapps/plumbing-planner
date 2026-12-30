@@ -14,6 +14,7 @@ I = iv.mpf
 
 def frame(row):
     a, p, m = row["settings"], row["r"]["section"], row["r"]["main"]
+    reserve = I(row.get("reserve",0))
     x = I(p["extent"]["shower"])
     hand = 1 if m["x"] > x else -1
     assert m["sign"] == 1 and p["grade"] == a["pitch"] == .25
@@ -74,16 +75,27 @@ def frame(row):
         factor = iv.sqrt(1+xrate**2)
         tilt = iv.sqrt(xrate**2+zrate**2)
         reason = cell["reason"]
+        if reason == "lip":
+            lip_depth = depth-(L+reach)*s+c-(inset+1.5)*iv.sqrt((1+1/iv.sqrt(2))/2)-inset-.75
+            return lip_depth < reserve
+        if reason == "edge":
+            if row["entry"]=="angled":
+                shift=abs(zrate)*thickness/2
+                width=bore*iv.sqrt(1+zrate**2)
+            else:
+                shift,width=I(0),bore
+            gap=shift+width+reserve
+            return I(low["z"])<gap or I(low["wall"]["face"])-I(low["z"])<gap
         if reason == "hub":
-            return (depth*norm < I(2.1875)+I(.687)+I(1.25)*tilt)
+            return ((depth-reserve)*norm < I(2.1875)+I(.687)+I(1.25)*tilt)
         if reason == "stud":
-            limit = I(.95)*factor+post
+            limit = I(.95)*factor+post+reserve
             return any((start < n+limit or end < n+limit) and
                        (start > n-limit or end > n-limit) for n in studs)
         if reason == "seat":
             angled = row["entry"] == "angled"
             target = start if angled else at(thickness/2)
-            limit = post+(factor*bore if angled else bore)
+            limit = post+reserve+(factor*bore if angled else bore)
             return any(abs(n-target)<limit for n in studs)
         if reason == "bore":
             assert row["entry"] == "square"
@@ -132,7 +144,7 @@ def audit(rows):
             assert packet["entry"] == row["entry"] and packet["settings"] == row["settings"]
             for k in ["span","tail"]:
                 assert row["choice"][k] == packet["choice"][k]
-            replay(packet)
+            replay(packet,row.get("reserve",0))
             hits += 1
         if row["witnesses"] and not row["coarse"]:
             coarse_misses += 1

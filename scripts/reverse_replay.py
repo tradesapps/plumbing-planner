@@ -20,12 +20,12 @@ def root(func,lo,hi):
     return (lo+hi)/2
 
 
-def replay(row):
+def replay(row,reserve=0):
     a,r,u=row["settings"],row["r"],row["low"]
     p,m=r["section"],r["main"]
     drop,arm,tail,bridge,feed,diag,front,back,stub=row["cuts"]
     assert min(bridge,arm,tail,feed,diag,front,back)>=1.5-1e-8
-    assert drop>=a["deck"]+.75 and not a["header"]
+    assert drop>=a["deck"]+.75+reserve and not a["header"]
     assert p["grade"]==a["pitch"]==.25 and m["sign"]==1
     if a["source"]=="print":
         hub,A,B,C,J=.6875,6.59375,4.75,4.65625,.8125
@@ -67,7 +67,7 @@ def replay(row):
     rot=row["choice"]["roll"]*pi/180
     up=tuple(-cos(rot)*t+sin(rot)*d for t,d in zip(into,away))
     assert up[1]>=sqrt(.5) and abs(dot(up,axis))<1e-8
-    assert along(tap,up,2.1875+.687)[1]+1.25*hypot(up[0],up[2])<=1e-8
+    assert along(tap,up,2.1875+.687)[1]+1.25*hypot(up[0],up[2])+reserve<=1e-8
     end=along(tap,up,2.1875+stub)
     slab=a["deck"]+u["bay"]["plate"]
     center=along(tap,up,(slab*.5-tap[1])/up[1])
@@ -119,19 +119,19 @@ def replay(row):
         cut=at_height(j)
         assert min(cut[2],wall-cut[2])>=half(2,.95)
         if row["entry"]=="angled":
-            assert radius>=.95 and min(cut[2],wall-cut[2])>=half(2,radius)
+            assert radius>=.95 and min(cut[2],wall-cut[2])>=half(2,radius)+reserve
         else:
             assert row["entry"]=="square"
-            assert min(center[2],wall-center[2])>=radius
+            assert min(center[2],wall-center[2])>=radius+reserve
             assert hypot(cut[0]-center[0],cut[2]-center[2])+.95/up[1]<=radius
     assert min(end[2],wall-end[2])>=half(2,.95)
     for post in bay["studs"]:
         a0,a1=sorted((plate[0],end[0]))
-        assert post<a0-bay["studWidth"]/2-half(0,.95) or post>a1+bay["studWidth"]/2+half(0,.95)
+        assert post<a0-bay["studWidth"]/2-half(0,.95)-reserve or post>a1+bay["studWidth"]/2+half(0,.95)+reserve
         if row["entry"]=="angled":
-            assert abs(plate[0]-post)>=bay["studWidth"]/2+half(0,radius)
+            assert abs(plate[0]-post)>=bay["studWidth"]/2+half(0,radius)+reserve
         else:
-            assert abs(center[0]-post)>=bay["studWidth"]/2+radius
+            assert abs(center[0]-post)>=bay["studWidth"]/2+radius+reserve
     return err
 
 

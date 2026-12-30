@@ -87,6 +87,7 @@ it("contains independently recomputed full-precision gap values", () => {
           const t = checkReverse(a, mode, 6);
           const x = test(real(Math.tan((roll * Math.PI) / 180)));
           const gaps = {
+            lip: a.lip,
             direction: r.main.x - a.far.x,
             stud: t.stud,
             seat: t.studSeat,
@@ -135,4 +136,47 @@ it("replays every raw exclusion with an outward negative bound even when mirrore
   for (const c of screen.cells)
     if (c.reason) expect(test(bound(c.a, c.b))[c.reason].hi).toBeLessThan(0n);
   expect(screen.bands).toEqual(rollScreen(h, "angled").bands);
+});
+
+import { compareMargin, margins } from "../../src/pass/roll-screen";
+it("keeps the limited fit and ranks the two hands without changing the source drawing", () => {
+  const h = arm(15);
+  const t = checkReverse(
+    reverse(h.r, h.settings, h.low, { ...nearTurn, roll: 37.5 }),
+    "angled",
+    6,
+  );
+  const original = JSON.stringify(t);
+  expect(t.fails).toEqual([]);
+  expect(margins(t).limiting).toBe("hub");
+  expect(margins(t).min).toBeLessThan(1 / 64);
+  for (const reserve of [1 / 32, 1 / 16]) {
+    const rows = compareMargin(t, reserve);
+    for (const row of rows) {
+      const ok =
+        row.side === 1 && (row.source === "print" || reserve === 1 / 32);
+      expect(row.screen.excluded).toBe(!ok);
+      expect(!!row.pick).toBe(ok);
+      if (row.pick) {
+        expect(row.pick.result.h.settings.source).toBe(row.source);
+        expect(row.pick.result.h.settings.side).toBe(row.side);
+        expect(margins(row.pick.result).min).toBeGreaterThanOrEqual(reserve);
+        expect(row.pick.result.h.q.terminalError).toBeLessThan(1e-8);
+      }
+    }
+  }
+  expect(JSON.stringify(t)).toBe(original);
+});
+it("reserve cannot supply missing turn space or change the vent bore", () => {
+  const h = arm(15);
+  for (const trial of [
+    checkReverse(h, "angled", 5),
+    checkReverse(h, "square", 6),
+  ]) {
+    const rows = compareMargin(trial, 1 / 32);
+    expect(rows.every((r) => !r.pick)).toBe(true);
+    if (trial.entry === "angled")
+      expect(rows.some((r) => !r.screen.excluded)).toBe(true);
+  }
+  expect(() => discoverRoll(h, "angled", 6, 4096, -0.1)).toThrow();
 });

@@ -15,6 +15,7 @@ import {
   nearTurn,
   reversePacket,
 } from "./reverse";
+import { marginPanel } from "./margin-panel";
 import { rollPanel } from "./roll-panel";
 import { reverseScene, type ReverseLens } from "./reverse-scene";
 const get = (id: string) => document.getElementById(id)!;
@@ -57,6 +58,15 @@ const panel = rollPanel(
   },
   () => render(),
 );
+const comparison = marginPanel((t) => {
+  if (panel.held()) return;
+  const { settings, choice } = t.h;
+  f("reference").value = settings.source;
+  f("hand").value = String(settings.side);
+  precise = choice.roll;
+  f("roll").value = String(precise);
+  focus("bore");
+});
 f("layout").onchange = () => focus("bore");
 function solve() {
   const settings = {
@@ -103,6 +113,7 @@ function render(move = false) {
     { h } = t;
   get("frames").hidden = r.section.source === "job";
   const fixed = panel.draw(t);
+  comparison.draw(t, panel.held());
   const msgs: Record<keyof typeof t.checks, [string, string]> = {
     header: [
       "Header blocks the turn",
@@ -330,6 +341,7 @@ get("save").onclick = () => {
 };
 function reset() {
   panel.clear();
+  comparison.reset();
   precise = undefined;
   f("layout").value = "site";
   token++;
@@ -343,9 +355,14 @@ function reset() {
   f("file").value = "";
   write("message", "");
   const demo = new URLSearchParams(location.search).get("case");
-  if (demo === "narrow" && r.section.source === "control") {
+  if (
+    (demo === "narrow" || demo === "reserve") &&
+    r.section.source === "control"
+  ) {
     f("layout").value = "narrow";
-    f("roll").value = "40";
+    f("roll").value = demo === "reserve" ? "37.5" : "40";
+    if (demo === "reserve")
+      (get("reservePanel") as HTMLDetailsElement).open = true;
     focus("bore");
   } else focus("bay");
 }

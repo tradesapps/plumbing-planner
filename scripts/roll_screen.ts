@@ -22,6 +22,7 @@ const base = reverseInput(
   data?.job,
 );
 const rows = [];
+const reserve = Number(process.env.RESERVE ?? 0);
 for (const source of ["print", "table"] as const)
   for (const side of [-1, 1] as const)
     for (const spacing of data ? [0] : [0, 15, 14.8])
@@ -43,8 +44,15 @@ for (const source of ["print", "table"] as const)
           required: Number(data?.job.constraints?.trapBottomClearanceIn ?? 0),
         };
         const choice = { ...nearTurn, roll: 0 };
-        const q = discoverRoll(reverse(r, settings, low, choice), entry, 6);
+        const q = discoverRoll(
+          reverse(r, settings, low, choice),
+          entry,
+          6,
+          4096,
+          reserve,
+        );
         rows.push({
+          reserve,
           r,
           settings,
           choice,

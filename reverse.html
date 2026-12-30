@@ -99,8 +99,8 @@
             <p>
               Both rolls, this 326 offset and these parts. Fixed 8.4″ between
               turn centers and 1½″ tee cut. Each angle proposes its own opening
-              at the same depth in the wall. Teal marks the vent checks alone.
-              Choose a center to see the whole route.
+              at the same depth in the wall. Teal marks the vent and inlet lip
+              checks alone. Choose a center to see the whole route.
             </p>
             <p id="coverage"></p>
             <div id="gaps"></div>
@@ -110,6 +110,31 @@
             </p>
           </details>
         </section>
+        <details id="reservePanel">
+          <summary>Compare clearance <span id="minGap"></span></summary>
+          <div class="row">
+            <label for="reserve">Extra space</label>
+            <select id="reserve">
+              <option value="0.015625">1/64″</option>
+              <option value="0.03125" selected>1/32″</option>
+              <option value="0.0625">1/16″</option>
+            </select>
+          </div>
+          <p id="marginNote" aria-live="polite"></p>
+          <div id="reserves"></div>
+          <p id="heldNote"></p>
+          <p>
+            Reserve room for a closer stud at the vent and the hole, a closer
+            plate edge, and a taller tee or first bend under the deck. These are
+            optional gaps. Pitch, part dimensions and hole alignment stay fixed
+            in each trial.
+          </p>
+          <p>
+            Rows show the center of the widest vent band whose center passes the
+            route checks. A failed reserve can still allow a nominal fit.
+            Confirm which reference describes your parts.
+          </p>
+        </details>
         <div id="metrics" class="ledger"></div>
         <p class="warning" id="limits"></p>
         <div class="row">
