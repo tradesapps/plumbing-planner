@@ -82,6 +82,7 @@ export function head(
   diameter = 2.125,
   allowed = true,
   tie?: Tie,
+  upperSource: Base["h"]["settings"]["source"] = base.h.settings.source,
 ) {
   const { h, t } = base;
   const { bay, wall } = h.low;
@@ -94,9 +95,9 @@ export function head(
   )
     throw Error("Check riser, link or opening");
   const start = t.end.clone(),
-    a = h.settings.source === "print" ? 1.125 : 1.13;
+    a = upperSource === "print" ? 1.125 : 1.13;
   const first = at(start, plumb, a);
-  const parts = tie ? terminalParts(h.settings.source, tie) : null;
+  const parts = tie ? terminalParts(upperSource, tie) : null;
   const {
     mid,
     out,
@@ -189,6 +190,7 @@ export function head(
       : "conditional";
   return {
     base,
+    upperSource,
     fitting,
     first,
     start,
@@ -225,6 +227,7 @@ export function headPacket(q: Head) {
       ? "Trial downward 601 branch into 2 inch vertical barrel. Stud openings proposed. Check framing, molded profiles, connections, height and vent use. All lower assumptions remain."
       : "Proposed square stud openings. Geometric extension to a plan coordinate only. No stack fitting, structural permission, flood rim or vent approval. All lower assumptions remain.",
     upper: {
+      source: q.upperSource,
       fixed: [q.base.t.seat, q.start],
       hand: q.hand,
       link: q.link,

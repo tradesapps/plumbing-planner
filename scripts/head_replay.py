@@ -11,7 +11,9 @@ def check(row):
     upper=row["upper"]
     riser=row["extension"]
     assert upper["fixed"]==[riser["plumbStop"],riser["terminal"]]
-    a=1.13 if row["settings"]["source"]=="table" else 1.125
+    source=upper.get("source",row["settings"]["source"])
+    assert source in ("table","print")
+    a=1.13 if source=="table" else 1.125
     d=upper["link"]+2*a
     run=upper["run"]
     assert upper["link"]>=1.374 and run>=.687 and riser["upperCut"]>=1.374
@@ -29,7 +31,7 @@ def check(row):
     tie=upper.get("tie")
     entry=0
     if tie:
-        printed=row["settings"]["source"]=="print"
+        printed=source=="print"
         assert tie["part"] in ("321","323") and tie["hand"] in (-1,1)
         street=tie["part"]=="323"
         A,B,C=(4.25,1.03125,3.375) if printed else (4.38,1.06,3.44)

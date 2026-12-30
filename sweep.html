@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Stack clearance</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Stack clearance</span><small>1½″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="wall">Wall</button
+          ><button data-lens="turn">Turn</button
+          ><button data-lens="post">Stud</button
+          ><button data-lens="end">End</button
+          ><button data-lens="plan">Top</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Is there another cut?</h1>
+        <p>
+          Keep both ends of the blue riser. Search both rolls at each end,
+          including cuts between tape marks. Only the upper dimensions change.
+        </p>
+        <div id="cap">
+          <button id="fixed">Entered stack</button
+          ><button id="free">Explore depth</button>
+        </div>
+        <p id="domain"></p>
+        <div class="fields">
+          <div>
+            <label for="minimum">Minimum cut</label
+            ><select id="minimum">
+              <option value="1.374">1.374″ · seated</option>
+              <option value="1.5">1½″</option>
+            </select>
+          </div>
+          <div>
+            <label for="reserve">Stack margin</label
+            ><select id="reserve">
+              <option value="0">None added</option>
+              <option value="0.03125">1/32″</option>
+              <option value="0.0625">1/16″</option>
+            </select>
+          </div>
+        </div>
+        <div id="choices" aria-label="Upper part comparisons"></div>
+        <div id="result" aria-live="polite"></div>
+        <div id="metrics" class="ledger"></div>
+        <button id="save">Save conditional trial ↓</button>
+        <p class="warning">
+          Tests 1¼″ bend and 1½″ barrel envelopes. Confirm the actual profiles
+          and stud permissions. No installation or vent approval.
+        </p>
+        <details>
+          <summary>What is covered?</summary>
+          <p>
+            Two hub 321 elbows at the riser. Then one 321 plus a cut, or one
+            street 323 seated directly into the 601. Each cut between elbows or
+            into the wye can vary up to 24″. The straight run follows from the
+            selected angles and plan coordinates.
+          </p>
+          <p>
+            The extra margin applies to the receiving bend and wye at the wall
+            faces. The riser turn has its own clearance check without added
+            reserve. All stud holes are proposed anew at 2⅛″. The lower section
+            uses the inclined shower and Revit stops.
+          </p>
+          <p>
+            Excluded means these upper assemblies violate a necessary geometric
+            condition throughout the range. Unresolved means live intervals
+            remain. A candidate is a single nominal example. No claim covers
+            different parts or walls.
+          </p>
+          <label for="limit">Interval checks per row</label>
+          <select id="limit">
+            <option value="2048">2,048</option>
+            <option value="4">4 · stop early</option>
+          </select>
+          <a href="./head.html">Explore individual rolls</a>
+        </details>
+        <details>
+          <summary>Local section</summary>
+          <p>
+            Requires the inclined trial, a 2″ vent mark and proposed stud holes.
+            Files stay local.
+          </p>
+          <input type="file" id="file" accept=".json,application/json" />
+          <p id="error"></p>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/sweep-page.ts"></script>
+  </body>
+</html>

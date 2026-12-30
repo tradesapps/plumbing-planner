@@ -21,6 +21,7 @@ export default defineConfig({
         "gauge.html",
         "direct.html",
         "head.html",
+        "sweep.html",
         "stack.html",
         "landing.html",
         "return.html",

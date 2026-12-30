@@ -1,0 +1,31 @@
+#choices {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#choices button {
+  text-align: left;
+  border: 1px solid #dee7e6;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+#choices span {
+  display: block;
+  font-size: 12px;
+  color: #8b432d;
+}
+#choices [data-status="witness"] span {
+  color: #006653;
+}
+#choices [data-status="unresolved"] span {
+  color: #885407;
+}
+#choices [aria-pressed="true"] {
+  background: #edf7f6;
+  border-color: #057866;
+  box-shadow: 0 0 0 1px inset #057866;
+}
+#domain {
+  font-size: 13px;
+}
