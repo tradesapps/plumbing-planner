@@ -1,3 +1,4 @@
+import { orders } from "./orders";
 import { recut, rounded } from "./tape";
 import { control, catalog, type Option3 } from "./catalog";
 import { audit45 } from "./audit";
@@ -10,17 +11,27 @@ const inch = (n: number) => n.toFixed(4) + "″";
 
 export function panel(draw: () => void, back: () => void) {
   const job = { ...baseline(fixed), deck: { x: 36, diameter: 2.625 } };
-  const wall = trial(job, 36);
-  const checked = audit45(fixed, 35.875, 36.125);
+  let wall = trial(job, 36);
+  const updateCoverage = orders((order) => {
+    mode = "mix";
+    field("sequence").value = order;
+    field("precut").checked = false;
+    field("alternative").value = "1";
+    render();
+  });
+
   const cache = new Map<string, ReturnType<typeof catalog>>();
   function rows() {
     const source = field("version").value === "print" ? "print" : "revit324";
-    if (!cache.has(source)) cache.set(source, catalog({ ...control, source }));
-    return cache.get(source)!;
+    const key = source + "/" + job.end.y;
+    if (!cache.has(key))
+      cache.set(key, catalog({ ...control, end: job.end, source }));
+    return cache.get(key)!;
   }
   let mode = "mix";
   let option: Option3 | undefined;
   function render() {
+    updateCoverage();
     option = undefined;
     const isMix = mode === "mix";
     el("mixControls").hidden = !isMix;
@@ -37,6 +48,7 @@ export function panel(draw: () => void, back: () => void) {
       detail = "";
     if (!isMix) {
       const two = mode === "two";
+      const checked = audit45(job.end, 35.875, 36.125);
       heading = two
         ? "The hubs overlap"
         : checked.status === "excluded"
@@ -46,10 +58,25 @@ export function panel(draw: () => void, back: () => void) {
         ? `At 36″ the two elbows lack ${inch(-wall.f.link.exposed)} between their lips. The bore permits ±⅛″ of lateral shift. Neither band reaches it.`
         : `Checked ${checked.boxes} roll intervals. No two inner lengths satisfy all four needs together — fall, lateral travel, fitting room and an upper hub below the deck.`;
       el("family").textContent = two
-        ? `${bands(fixed, job.deck, false).list.length} of 2 branches intersect the bore, even using the bare pipe radius. A third bend or different angles change the search.`
+        ? `${bands(job.end, job.deck, false).list.length} of 2 branches intersect the bore, even using the bare pipe radius. A third bend or different angles change the search.`
         : "This exclusion covers three rigid 45° elbows, all rolls, all admissible lengths and the full bore width. The outward calculation gives extra space to uncertain cases.";
     } else {
       const all = rows();
+      if (!all.some((k) => k.best)) {
+        el("mixControls").hidden = true;
+        hud.dataset.state = "blocked";
+        read.className = "no";
+        read.innerHTML =
+          "<h2>No verified connection</h2><p>See the 36 fitting orders above for the coverage and any unfinished checks.</p>";
+        hud.innerHTML =
+          "<b>Fixed end · " +
+          inch(-job.end.y) +
+          " deep</b><p>No fitting shown.</p>";
+        el("family").textContent =
+          "No mixed triple was recovered in this trial. Other families and parts require their own checks.";
+        draw();
+        return;
+      }
       const row = all.find(
         (k) => k.s.turns.join() === field("sequence").value,
       )!;
@@ -120,7 +147,7 @@ export function panel(draw: () => void, back: () => void) {
         "Replayed from full-precision cuts and rotations. Endpoint error under 0.000001″. Rolls use the forward bend plane as zero.";
       if (!precut)
         el("family").textContent =
-          `${all.filter((a) => a.best).length} of 27 ordered triples returned screened examples. We sampled the first roll every degree and solved the cuts continuously for each compatible direction. Unlisted sequences can still work. Only three 45s receive a separate exclusion test here.`;
+          `${all.filter((a) => a.best).length} of 27 ordered triples returned screened examples. We sampled the first roll every degree and solved the cuts continuously for each compatible direction. Unlisted sequences can still work. Open the coverage table to see the separate exclusion tests.`;
     }
     read.innerHTML = `<h2>${heading}</h2><p>${detail}</p>`;
     hud.innerHTML = `<b>${isMix ? option!.s.turns.join("° · ") + "°" : heading}</b><p>Stack and deck opening hold at 36″.</p>`;
@@ -138,7 +165,11 @@ export function panel(draw: () => void, back: () => void) {
       .join("");
     input.value = rows().some((k) => k.best && k.s.turns.join() === selected)
       ? selected
-      : "60,45,45";
+      : rows().some((k) => k.best && k.s.turns.join() === "60,45,45")
+        ? "60,45,45"
+        : (rows()
+            .find((k) => k.best)
+            ?.s.turns.join() ?? "");
     field("alternative").value = "1";
   }
   document.querySelectorAll<HTMLButtonElement>("[data-set]").forEach(
@@ -150,6 +181,12 @@ export function panel(draw: () => void, back: () => void) {
   );
   field("sequence").onchange = () => {
     field("alternative").value = "1";
+    render();
+  };
+  field("depth").onchange = () => {
+    job.end = { ...fixed, y: -Number(field("depth").value) };
+    wall = trial(job, 36);
+    loadRows();
     render();
   };
   field("version").onchange = () => {
@@ -200,11 +237,17 @@ export function panel(draw: () => void, back: () => void) {
   el("return").onclick = back;
   return {
     job,
-    wall,
+    get wall() {
+      return wall;
+    },
     option: () => option,
     open() {
       field("precut").checked = false;
       mode = "mix";
+      job.end = fixed;
+      wall = trial(job, 36);
+      field("depth").value = "8.75";
+      field("capChecks").value = "100000";
       loadRows();
       render();
     },

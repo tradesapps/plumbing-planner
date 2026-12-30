@@ -132,6 +132,35 @@
           ><button data-set="three">Three 45s</button
           ><button data-set="mix">More bends</button>
         </div>
+        <div class="fields">
+          <div>
+            <label for="depth">End depth</label
+            ><select id="depth">
+              <option value="8.75">8¾″</option>
+              <option value="7">7″</option>
+              <option value="6">6″</option>
+              <option value="5">5″</option>
+            </select>
+          </div>
+          <div>
+            <label for="capChecks">Audit budget</label
+            ><select id="capChecks">
+              <option value="100000">Full check</option>
+              <option value="6">Stop at six</option>
+            </select>
+          </div>
+        </div>
+        <details id="orders">
+          <summary>Check all 36 fitting orders</summary>
+          <p>
+            Depth is measured below the top of the floor. Change it to update
+            the terminal in 3D and recalculate.
+          </p>
+          <div id="totals" aria-live="polite"></div>
+          <div id="orderPlot"></div>
+          <p id="orderNote"></p>
+          <p id="scopeNote"></p>
+        </details>
         <section id="proof" aria-live="polite"></section>
         <section id="mixControls">
           <label for="sequence">Bends from the top down</label>

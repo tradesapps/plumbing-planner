@@ -79,3 +79,5 @@ Run `node_modules/.bin/vite-node scripts/coverage.ts`. Each entry gives orders w
 | −5″ | 0 / 36 / 0 | 0 / 36 / 0 |
 
 At −5″ the full family fails even without using the assumed outer shell radius. A six-box interruption leaves unexamined cases and cannot give the same verdict. The 120 controls in commit a97a01a were frozen before extending the all-45° audit. They use four independent forward rolls and cuts per angularly eligible order for this grade range. The test reconstructs each target and checks that none was excluded. The controls test the underlying necessary conditions. The generator does not establish envelope clearance or field success.
+
+Try **More bends → Check all 36 fitting orders** in the fixed-hole view. Select a ✓ to see a screened example. Select other cells to inspect the reason without replacing a displayed route. Change the end depth to 5″ to see the empty case in the same wall. Compare the full check with the small budget. The audit limit affects exclusion only. A new depth invalidates the previous cuts and redraws the floor terminal.

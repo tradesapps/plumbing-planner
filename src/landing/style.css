@@ -151,3 +151,43 @@
 #preFields label {
   margin-top: 6px;
 }
+#orders {
+  font-size: 13px;
+}
+#orderPlot {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 3px;
+  margin: 10px 0;
+}
+#orderPlot button {
+  height: 30px;
+  line-height: 1;
+  padding: 0;
+  font-size: 14px;
+}
+#orderPlot button[aria-pressed="true"] {
+  outline: 2px solid #0b3342;
+}
+#orderPlot .excluded {
+  color: #7e2e23;
+  background: #fbe3d8;
+}
+#orderPlot .open {
+  color: #894718;
+  background: #ffedc3;
+}
+#orderPlot .witness {
+  color: #016251;
+  background: #bef4e3;
+}
+#orderPlot .budget {
+  background: #e9ecee;
+}
+#totals {
+  margin-top: 12px;
+}
+#orderNote {
+  color: #1d4857;
+  font-weight: 600;
+}
