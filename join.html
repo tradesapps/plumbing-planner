@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Bay return</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Bay return</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-lens="route">3D</button
+          ><button data-lens="plan">Plan</button
+          ><button data-lens="turn">Turn</button
+          ><button data-lens="joint">Wye</button
+          ><button data-lens="bore">Bore</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <div id="source"></div>
+          <button id="reset">Reset</button>
+        </div>
+        <h1>Past the main</h1>
+        <p>
+          Run through the joists, turn along the bay and come back into the wye.
+        </p>
+        <div class="mode" id="scenario">
+          <button data-scenario="entered">Original</button
+          ><button data-scenario="centers">Graded</button
+          ><button data-scenario="wider">+ 1/16″</button>
+        </div>
+        <p id="hypothesis"></p>
+        <div id="result" aria-live="polite"></div>
+        <div id="cap">
+          <button data-side="-1">Near side</button
+          ><button data-side="1">Return</button>
+        </div>
+        <div class="row">
+          <label for="station">Tie-in from main start</label
+          ><b id="distance"></b>
+        </div>
+        <input id="station" type="range" min="0" max="144" step="1" />
+        <div class="row">
+          <label for="cut">Short connector cut</label><b id="length"></b>
+        </div>
+        <input id="cut" type="range" min="1.5" max="12" step="0.0625" />
+        <p id="range"></p>
+        <button id="hold"></button>
+        <label for="reference">2″ ABS · 304 → 321 → 3 × 2″ 601</label>
+        <select id="reference">
+          <option value="print">Catalog</option>
+          <option value="table">Revit lookup</option>
+        </select>
+        <p id="held"></p>
+        <section class="notes">
+          <h2>Across the openings</h2>
+          <div id="inspect"></div>
+          <p id="clearance"></p>
+          <details>
+            <summary>Lengths between stops</summary>
+            <div class="ledger" id="cuts"></div>
+          </details>
+          <details>
+            <summary>Assumptions and limits</summary>
+            <p>
+              Only horizontal bores through solid joists and a parallel main.
+              The inlet starts free 3″ ahead of the first joist center. Every
+              pipe uses the main's grade. No joint play. A hold fixes both inlet
+              ends. The white ring in Bore view marks the original opening.
+            </p>
+            <p>
+              The graded example sets new heights for a 2″ cut. Selecting +
+              1/16″ keeps those heights and increases diameters. Existing holes
+              cannot simply be moved. These are hypothetical layouts only.
+            </p>
+            <p>
+              This checks openings, end positions and socket lengths. Fitting
+              shapes are illustrative. Adjacent members, other collisions,
+              framing permission, actual slopes, traps, venting and assembly
+              access need separate checks.
+            </p>
+          </details>
+          <details>
+            <summary>Load a saved job</summary>
+            <p>
+              Read a local job with a 3″ main and a floor shower. Only the
+              selected section enters the calculation. It stays in your browser.
+            </p>
+            <input id="file" type="file" accept=".json,application/json" />
+            <p role="alert" id="message"></p>
+            <button id="restore">Restore example</button>
+          </details>
+          <button id="save">Download connection ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/join-page.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,92 @@
+#reset,
+#restore {
+  color: var(--teal);
+  font-size: 13px;
+}
+#source {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--teal);
+  font-weight: 700;
+}
+#scenario {
+  margin-top: 13px;
+}
+#hypothesis,
+#range,
+#held,
+#clearance {
+  font-size: 13px;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--teal);
+  margin: 0 0 4px;
+}
+#station + #cut {
+  margin-top: 0;
+}
+#length,
+#distance {
+  margin-top: 10px;
+  font-size: 13px;
+}
+#hold {
+  color: white;
+  background: var(--teal);
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+}
+#hold[aria-pressed="true"] {
+  background: #654410;
+}
+#inspect button[aria-pressed="true"] {
+  color: var(--teal);
+  background: #d2eee8;
+}
+#file {
+  max-width: 100%;
+  margin-top: 10px;
+}
+#message {
+  color: #9a301b;
+}
+.notes h2 {
+  margin: 14px 0 5px;
+}
+#readout[data-tone="warn"] {
+  border-color: #ffb847;
+}
+#readout[data-tone="bad"] {
+  border-color: #ff785e;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  main .stage {
+    height: 42dvh;
+    min-height: 299px;
+  }
+  .stage #camera button,
+  .stage .tools button {
+    font-size: 11px;
+    padding: 7px 6px;
+  }
+  .stage #camera {
+    left: 6px;
+    top: 8px;
+  }
+  .stage .tools {
+    right: 6px;
+    top: 8px;
+  }
+}
+@media (max-width: 345px) {
+  .stage #camera button,
+  .stage .tools button {
+    padding: 7px 4px;
+  }
+}
