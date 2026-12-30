@@ -408,3 +408,20 @@ summary {
     font-size: 11px;
   }
 }
+.mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 14px;
+  background: #eaf0ee;
+  border-radius: 8px;
+  padding: 3px;
+  font-size: 13px;
+}
+.mode button {
+  padding: 8px 2px;
+}
+.mode [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 3px #12373130;
+  color: var(--teal);
+}

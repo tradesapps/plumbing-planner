@@ -55,6 +55,26 @@ with sync_playwright() as pw:
         shot("six")
         click("#wood")
         click("#tags")
+        click("#tags")
+        click("#wood")
+        page.select_option("#case","offset")
+        click("#cap button:text-is('2')")
+        check("straight pipe fits off center")
+        click("#within")
+        check("Straight pipe fits")
+        direct=save()
+        assert direct['selected']['turns']==[]
+        assert direct['selected']['offsets']==[-.03125]
+        click("#cap button:text-is('4')")
+        page.select_option("#case","edge")
+        check("Fits within the bores")
+        edge=save()
+        assert edge['selected']['floor']>0
+        click("#center")
+        check("off-center route fits")
+        assert save()['job']==edge['job']
+        click("#within")
+        shot("edge")
         assert not errors,errors
         print(w,four["assessment"]["plans"],six["assessment"]["plans"],"PASS",flush=True)
         page.close()

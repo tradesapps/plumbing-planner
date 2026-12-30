@@ -51,13 +51,13 @@ export function* arrangements(
   yield* visit([], [], 0, count);
 }
 
-export function span(job: Job, index: number, turns: Turn[]) {
+export function cone(job: Job, index: number, turns: Turn[]) {
   const stations = doors(job),
     a = stations[index],
     b = stations[index + 1];
   let angle = 0,
     s = (b.x - a.x) * scale(job.grade),
-    z = b.z - a.z;
+    base = 0;
   const rays = Array.from({ length: turns.length + 1 }, (_, i) => {
     const start = turns[i - 1],
       end = turns[i];
@@ -70,11 +70,19 @@ export function span(job: Job, index: number, turns: Turn[]) {
       (i === 0 && index > 0 ? reserve : 0) +
       (i === turns.length && index < job.holes.length ? reserve : 0);
     s -= u * m;
-    z -= v * m;
+    base += v * m;
     return { u, v, t: v / u, m };
   });
   const lo = Math.min(...rays.map((r) => r.t)),
     hi = Math.max(...rays.map((r) => r.t));
+  return { s, base, lo, hi, rays };
+}
+
+export function span(job: Job, index: number, turns: Turn[]) {
+  const pts = doors(job),
+    { base, lo, hi, rays, s: available } = cone(job, index, turns);
+  let z = pts[index + 1].z - pts[index].z - base,
+    s = available;
   // Free runs span a cone. The two extreme slopes suffice. Maximize
   // the shortest extra length first so the witness avoids abutting hubs.
   const U = rays.reduce((sum, r) => sum + r.u, 0),
@@ -99,7 +107,7 @@ export function span(job: Job, index: number, turns: Turn[]) {
   );
 }
 
-function assemble(groups: Turn[][], lengths: number[][]): Recipe {
+export function assemble(groups: Turn[][], lengths: number[][]): Recipe {
   const turns = groups.flat(),
     centers: number[] = [];
   for (const [first, ...others] of lengths) {

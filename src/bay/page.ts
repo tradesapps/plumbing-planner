@@ -2,6 +2,7 @@ import "./style.css";
 import "./tags.css";
 import { scene, type Camera } from "./scene";
 import { search } from "./search";
+import { slide } from "./slide";
 import type { Job } from "./model";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -17,20 +18,33 @@ function read(): Job {
           { x: 16, z: 3.5, diameter },
           { x: 32, z: -2, diameter },
         ]
-      : [{ x: 16, z: 4.25, diameter }],
+      : [
+          {
+            x: 16,
+            z:
+              input("case").value === "offset"
+                ? 1 / 32
+                : input("case").value === "edge"
+                  ? 9 + 1 / 32
+                  : 4.25,
+            diameter,
+          },
+        ],
     end: { x: two ? 48 : 32, z: 0 },
   };
 }
+let flexible = false;
 let job = read(),
   elbows = 4,
   result = search(job, { elbows }),
+  movable = slide(job, { elbows }),
   index = 0,
   selected = "p2",
   wood = true,
   tags = true;
 const view = scene(el("space"), select);
 function select(id: string) {
-  if (!result.plans[index] && !id.startsWith("b")) return;
+  if (!paths()[index] && !id.startsWith("b")) return;
   selected = id;
   paint();
 }
@@ -47,7 +61,7 @@ function camera(mode: Camera) {
   );
 }
 function paint() {
-  const plan = result.plans[index];
+  const plan = paths()[index];
   view.redraw(job, plan, selected, wood, tags);
   const b = Number(selected.slice(1)),
     r = plan?.trace.runs[b];
@@ -63,14 +77,18 @@ function paint() {
       btn.setAttribute("aria-pressed", String(btn.dataset.id === selected)),
     );
 }
+function paths() {
+  return flexible ? movable.plans : result.plans;
+}
 function render() {
-  const { plans, kind, minimum, visited, margins } = result;
+  const { kind, minimum, visited, margins } = result;
+  const plans = paths();
   const plan = plans[index],
     margin = margins[0];
   const excluded = result.status === "count-excluded";
   const title = !plan
     ? excluded
-      ? `At least ${minimum} elbows needed`
+      ? `At least ${minimum} elbows if centered`
       : "No path found in this plane"
     : kind === "clear"
       ? "Bore allowance met"
@@ -93,6 +111,28 @@ function render() {
   if (expand) expand.onclick = () => solve(minimum);
   el("counts").textContent =
     `Checked ${visited} signed sequences. ${plans.length} reached B through the bore centers before the diameter check.${result.uncertain ? " Some numerical cases remain unresolved." : ""}`;
+  el("center").setAttribute("aria-pressed", String(!flexible));
+  el("within").setAttribute("aria-pressed", String(flexible));
+  if (flexible) {
+    const path = movable.plans[index];
+    const label = path
+      ? path.turns.length
+        ? "Fits within the bores"
+        : "Straight pipe fits"
+      : "No allowance fit found";
+    const note = path
+      ? `${path.offsets.map((a, i) => "J" + (i + 1) + " offset " + fmt(a)).join(" · ")}. At least ${fmt(path.floor)} radial room left after the allowance.`
+      : "Try the centered view for shortfalls. Other crossing directions remain open.";
+    el("result").className = path ? "clear" : "neutral";
+    el("result").innerHTML = `<h2>${label}</h2><p>${note}</p>`;
+    el("counts").textContent =
+      `${movable.visited} signed sequences. ${movable.plans.length} examples within the allowance. ${movable.unresolved} unresolved at the bounds. The centered comparison reached the outlet with ${result.plans.length} before the diameter check. Lateral motion uses available space, without joint play.`;
+  } else if (movable.plans.length && !result.plans.length) {
+    el("result").insertAdjacentHTML(
+      "beforeend",
+      `<p><b>${movable.plans[0].turns.length ? "An off-center route fits." : "A straight pipe fits off center."}</b> Select Use bore space.</p>`,
+    );
+  }
   el("inspect").innerHTML = plan
     ? `<div class="row"><h2>${kind === "wood" ? "Conflict" : "Path"} ${index + 1} of ${plans.length}</h2><div class="pair"><button id="prev" aria-label="Previous path" ${index === 0 ? "disabled" : ""}>←</button><button id="next" aria-label="Next path" ${index === plans.length - 1 ? "disabled" : ""}>→</button></div></div>
  <div class="turns">${plan.turns.map((a, i) => `<button data-id="e${i}">${a > 0 ? "+" : ""}${a}°</button>`).join("")}</div>
@@ -110,17 +150,16 @@ function render() {
 }
 function change(step: number) {
   index += step;
-  selected = "p" + (result.plans[index]?.trace.crossings[0].run ?? 0);
+  selected = "p" + (paths()[index]?.trace.crossings[0].run ?? 0);
   render();
 }
 function solve(cap: number, frame = false) {
   elbows = cap;
   job = read();
   result = search(job, { elbows });
+  movable = slide(job, { elbows });
   index = 0;
-  selected = result.plans.length
-    ? "p" + result.plans[0].trace.crossings[0].run
-    : "b0";
+  selected = paths().length ? "p" + paths()[0].trace.crossings[0].run : "b0";
   el("cap")
     .querySelectorAll("button")
     .forEach((btn) =>
@@ -149,12 +188,14 @@ el("tags").onclick = () => {
 };
 el("save").onclick = () => {
   const output = {
-    scope:
-      "Graded plane, forward only, centered crossings. Nominal ABS faces and bore check only.",
+    scope: "Graded plane, forward only. Nominal ABS faces and bore check only.",
+    mode: flexible ? "lateral with allowance" : "centered",
     job,
     elbows,
-    assessment: { ...result, plans: result.plans.length },
-    selected: result.plans[index] ?? null,
+    assessment: flexible
+      ? { ...movable, plans: paths().length }
+      : { ...result, plans: paths().length },
+    selected: paths()[index] ?? null,
   };
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(output, null, 2)], { type: "application/json" }),
@@ -165,4 +206,15 @@ el("save").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-solve(4, true);
+el("center").onclick = () => {
+  flexible = false;
+  solve(elbows);
+};
+el("within").onclick = () => {
+  flexible = true;
+  solve(elbows);
+};
+const initial = new URL(location.href).searchParams.get("case");
+if (["offset", "edge", "two"].includes(initial ?? ""))
+  input("case").value = initial!;
+solve(initial === "offset" ? 2 : 4, true);
