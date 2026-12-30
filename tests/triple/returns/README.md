@@ -205,3 +205,37 @@ python3 -B scripts/held_marks_check.py < /tmp/marks.ndjson > /tmp/held.ndjson
 cmp /tmp/marks.ndjson tests/triple/returns/marks.ndjson
 cmp /tmp/held.ndjson tests/triple/returns/held.ndjson
 ```
+
+### Are the open orders actually blocked?
+
+Keep contact outside the positive-clearance result. Each bend occupies
+the axis of the joining pipe as far as its mouth or the edge of its 1½″
+trial ball, whichever reaches farther. Subtract those two extents from the
+center distance. This is necessary for separation of the assumed solids
+and does not establish their actual molded dimensions.
+
+The 57 open orders include 14 with a strictly negative axial gap for the
+assumed solids. The other 43 have zero gap. Reconstruct all 43 from
+the nominal lengths and rolls. They reach the exact outlet within the
+numerical replay thresholds. Check a common supporting plane normal to
+the connector at each contact and strictly positive separation everywhere
+else. There are 42 examples of abutting faces with a 1½″ insert and one
+(C15) where only the two modeled corner balls touch. All 28 sites have
+at least one contact example. The strict planner therefore distinguishes
+69 with positive separation, 28 at contact only, and 11 excluded by
+necessary conditions even without the bulb assumption. These 108 sites
+use **both internal lengths held in order**. A different pair can change
+the answer.
+
+In A05, the two internal cuts round to 1½″ each. At 60°–45°–45° the
+two ¾″ seats at either end use up each connector. Both pairs of mouths
+touch. At 60°–22½°–45° the same cuts would overlap the two trial
+shoulders by ¼″ each. Neither is a positive-clearance construction.
+Obtain actual dimensions and check assembly access before treating
+contact as a useful option.
+
+```sh
+node_modules/.bin/vite-node scripts/contact-marks.ts > /tmp/contact.ndjson
+python3 -B scripts/contact_marks_check.py < /tmp/contact.ndjson
+cmp /tmp/contact.ndjson tests/triple/returns/contact.ndjson
+```
