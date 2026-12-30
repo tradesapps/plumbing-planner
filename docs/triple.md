@@ -239,3 +239,49 @@ The separate backward sweep covers 2,070 intervals for the six upper
 tests and reconstructs all four lower placements. The last two cases
 retain their 1/32″ placement windows on the second elbow. These windows
 constrain centers only.
+
+### Keep the full preference and add one elbow
+
+Choose **At least ¼″**, **Charlotte Revit tables** and **B26** in
+`/tour.html`. Try a fourth elbow. Switch to B29 and repeat. The three-bend
+search excludes both jobs even with no visible pipe required. A fourth
+elbow changes the result on exactly the same terminals. In both cases
+the second bend still has to pass the original 1/32″ center window. All
+three inner cuts must leave at least ¼″ between the mouths. The viewer
+offers a separate download for this arrangement.
+
+| Case | Turns in degrees | Second X, inches | Least visible, inches | Framing reserve, inches |
+| --- | --- | ---: | ---: | ---: |
+| B26 | 60, 22½, 60, 45 | 36.86493 | 0.28125 | 0.07768 |
+| B29 | 60, 60, 60, 22½ | 36.87001 | 0.28125 | 0.28303 |
+
+The search places the second center at the specified midpoint. A first
+spacing gives its forward heading. Sample the last upstream ray around
+the outlet axis and intersect cones to recover both possible remaining
+directions. Use either adjustable link to close X and the two end cuts
+to close depth and forward reach. Reconstruct from cuts and rolls. This
+samples placements and can miss other four-bend answers.
+
+B05 has a different obstruction. An arbitrary number of these three hub
+types cannot meet the ¼″ gap on the stated table geometry. The first
+hub must start below the ¾″ deck. Its first center must be at least
+1.5″ plus its stop distance down. Every leg must fall by at least 1/48
+of forward progress, including on a detour. Account for the full Z reach
+at that rate. After a bend of angle a from plumb, charge the extra drop
+of at least cos(a) − sin(a)/48 per inch to the next center. Where the
+first two turns sum to less than the outlet inclination, a third turn is
+necessary. The second leg pays at least the corresponding excess for the
+sum of angles. Further legs cannot give back that spent depth.
+
+Of the nine first pairs, the most favorable lower bound comes from two
+60° fittings. The depth must be at least 5.63144″ against 5.60272″
+available. Adding depth equal to that difference would only remove this
+specific obstruction. It would not establish a route. Other fitting
+types, a relaxed gap, another source or allowing a hub in the deck would
+change the question. This is a result about rigid, fully seated,
+piecewise straight centerlines in the stated model.
+
+```sh
+node_modules/.bin/vite-node scripts/four-return.ts | python3 -B scripts/four_return_check.py
+python3 -B scripts/four_return_check.py four-B26.json
+```

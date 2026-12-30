@@ -151,3 +151,28 @@
 #gapLimit p {
   font-variant-numeric: tabular-nums;
 }
+
+#fourth {
+  border-top: 1px solid #c7d6d9;
+  padding: 10px 0 0;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+#fourth button {
+  width: 100%;
+  color: #fff;
+  background: #0a695d;
+  border: 0;
+  margin: 4px 0 10px;
+}
+#fourth #saveFour {
+  margin: 12px 0 2px;
+}
+#fourth .row {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#fourth button[hidden],
+#save[hidden] {
+  display: none;
+}

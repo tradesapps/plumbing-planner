@@ -6,7 +6,10 @@ import { timber } from "../wall/wood";
 import { scene } from "../stack/scene";
 import { point } from "../stack/section";
 import { radius } from "../stack/studs";
-import type { Option3 } from "../triple/catalog";
+export type PlacedElbows = {
+  check: { starts: V[]; ends: V[]; axes: V[]; centers: V[] };
+  s: { turns: number[] };
+};
 import type { Result, Job, Hold } from "./join";
 export type View = "room" | "bay" | "axis" | "plan";
 const Y = new V(0, 1, 0),
@@ -42,7 +45,7 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
     wood: boolean,
     tags: boolean,
     chosen: Hold["id"],
-    option?: Option3,
+    option?: PlacedElbows,
     direct?: Street,
     pair?: Duo,
     emptyLabel?: string,
@@ -210,15 +213,15 @@ export function viewer(host: HTMLElement, focus: (v: View) => void) {
           }
         } else if (option) {
           const { starts, ends, axes, centers } = option.check;
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < starts.length; i++) {
             cylinder(
               starts[i],
               ends[i],
               radius,
-              i === 1 || i === 2 ? working : pipe,
+              i > 0 && i < centers.length ? working : pipe,
               true,
             );
-            if (i < 3)
+            if (i < centers.length)
               elbow(centers[i], ends[i], starts[i + 1], axes[i], axes[i + 1]);
           }
         } else if (valid) {

@@ -1,3 +1,5 @@
+import { fourthPanel } from "./four-panel";
+import type { PlacedElbows } from "../landing/view";
 import { gapPanel } from "./gap-panel";
 import { referenceFit } from "./reference-fit";
 import { room, visible } from "./exposed";
@@ -256,7 +258,12 @@ function show(id: string, requested = 0) {
     const normal = e("readout").textContent;
     const label = e("target").innerHTML;
     const message = e("pipeFaces").textContent;
-    let shown = p;
+    let shown: PlacedElbows | null = p;
+    const selection: Challenge = {
+      ...q,
+      s: { ...q.s, source: alt ? "family" : "print" },
+    };
+    const targetGap = study?.kind === "excluded" ? requested : 0;
     gapPanel(
       { ...q, s: { ...q.s, source: alt ? "family" : "print" } },
       study?.kind === "excluded" ? requested : 0,
@@ -281,6 +288,26 @@ function show(id: string, requested = 0) {
         draw();
       },
     );
+    const baseResult = e("result").innerHTML,
+      baseState = e("result").dataset.state;
+    fourthPanel(selection, targetGap, (option) => {
+      shown = option ?? p;
+      e("target").innerHTML = label;
+      e("readout").textContent = option ? id + " · Four elbows fit" : normal;
+      e("pipeFaces").textContent = option
+        ? "Full ¼″ request. Same second-center window."
+        : message;
+      e("result").innerHTML = option
+        ? "<strong>Four elbows fit</strong>All 27 three-elbow orders remain excluded."
+        : baseResult;
+      e("result").dataset.state = option ? "witness" : baseState;
+      e("save").hidden = !!option;
+      if (option)
+        e("target").querySelector("b")!.textContent =
+          "Revit · " + title(option.s.turns);
+      draw();
+    });
+    e("save").hidden = false;
     draw = () =>
       stage.draw(
         job,

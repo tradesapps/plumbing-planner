@@ -1,7 +1,8 @@
 """Walk from a 1/4-inch request to a smaller placement, then restore pins."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import sys
+import sys,json
+from four_return_check import check as replay
 
 source=sys.argv[1]
 offline=source.startswith("/")
@@ -26,6 +27,8 @@ with sync_playwright() as pw:
         page.select_option("#reference","family")
         page.select_option("#spaceCase","B05")
         check("#result","Gap excluded")
+        page.click("#addBend")
+        check("#fourth","0.02872")
         page.click("#checkGap")
         check("#gapLimit","0.11554")
         assert page.is_disabled("#save")
@@ -45,6 +48,22 @@ with sync_playwright() as pw:
         page.click("#checkGap")
         check("#gapLimit","Removing the preference alone")
         assert page.is_hidden("#checkGap")
+        for key in ["B26","B29"]:
+            if key=="B29":page.select_option("#spaceCase",key)
+            page.click("#addBend")
+            check("#readout","Four elbows fit")
+            check("#pipeFaces","Full ¼″ request")
+            assert page.is_hidden("#save")
+            with page.expect_download() as download:page.click("#saveFour")
+            row=json.load(open(download.value.path()))
+            assert row["id"]==key and row["minimumExposed"]==.25
+            replay(row)
+            if key=="B26":
+                page.screenshot(path=f"/tmp/four-{w}.png")
+                page.click("#addBend")
+                check("#readout","Gap excluded")
+                assert page.is_disabled("#save") and not page.locator("#saveFour").count()
+        page.select_option("#spaceCase","B26")
         page.select_option("#reference","print")
         page.click("#checkGap")
         check("#gapLimit","0.03655")

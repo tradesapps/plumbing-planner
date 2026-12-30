@@ -142,6 +142,7 @@ export function replayChain(
     bottom: number;
     z: number;
     offsetX?: number;
+    outletGrade?: number;
   },
 ) {
   const { cuts, rolls } = plan;
@@ -214,7 +215,7 @@ export function replayChain(
   const error = p.distanceTo(
     new V(36 + (frame.offsetX ?? 0.375), -depth, frame.z),
   );
-  const direction = axes[count].distanceTo(new V(0, -1, 48).normalize());
+  const direction = axes[count].distanceTo(new V(0, -(frame.outletGrade ?? .25), 12).normalize());
   const grade = axes.every((u) => -48 * u.y + 1e-10 >= Math.hypot(u.x, u.z));
   const deckGap = -0.75 - (ends[0].y + 0.75);
   const closes = error < 1e-8 && direction < 1e-9 && grade && cutMargin >= 0;
