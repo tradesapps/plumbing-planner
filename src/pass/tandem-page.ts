@@ -1,3 +1,5 @@
+import { bridge, bridgePacket, lowerStop } from "./cross-b";
+import { crossingPanel, crossingTitle } from "./cross-panel";
 import { diskChoice, diskPlot } from "./disk-plot";
 import { travelPlot } from "./travel-plot";
 import { throughFive } from "./five-bound";
@@ -50,26 +52,30 @@ function focus(v: Camera) {
 const dropSettings = () =>
   [
     e("keep").checked,
-    ["shift", "near", "print", "left", "right"].includes(e("drop").value)
+    ["bridge", "shift", "near", "print", "left", "right"].includes(
+      e("drop").value,
+    )
       ? "print"
       : "table",
-    e("drop").value === "disk"
-      ? diskChoice(e("disk").value)
-      : e("drop").value === "shift"
-        ? { bends: 3 as const, shift: -Number(e("travel").value) / 64 }
-        : e("drop").value === "slide"
-          ? { bends: 5 as const, shift: Number(e("travel").value) / 64 }
-          : e("drop").value === "five"
-            ? "five"
-            : e("drop").value === "near"
-              ? "near"
-              : e("drop").value === "street"
-                ? +e("rollB").value
-                : e("drop").value === "left"
-                  ? "left"
-                  : ["four", "right"].includes(e("drop").value)
-                    ? "right"
-                    : undefined,
+    e("drop").value === "bridge"
+      ? lowerStop
+      : e("drop").value === "disk"
+        ? diskChoice(e("disk").value)
+        : e("drop").value === "shift"
+          ? { bends: 3 as const, shift: -Number(e("travel").value) / 64 }
+          : e("drop").value === "slide"
+            ? { bends: 5 as const, shift: Number(e("travel").value) / 64 }
+            : e("drop").value === "five"
+              ? "five"
+              : e("drop").value === "near"
+                ? "near"
+                : e("drop").value === "street"
+                  ? +e("rollB").value
+                  : e("drop").value === "left"
+                    ? "left"
+                    : ["four", "right"].includes(e("drop").value)
+                      ? "right"
+                      : undefined,
   ] as const;
 function paint(move = false) {
   const q = tie?.layout ?? (applied && t.result ? t.result : t.initial);
@@ -162,6 +168,11 @@ function paint(move = false) {
   }
   const d =
     e("drop").value === "none" ? undefined : dropB(q, tie, ...dropSettings());
+  const over =
+    e("drop").value === "bridge" && d
+      ? bridge(q, d, e("bridge").value)
+      : undefined;
+  e("bridgeControl").hidden = !over;
   e("landing").hidden = !d;
   if (d) {
     const disk = e("drop").value === "disk";
@@ -241,6 +252,7 @@ function paint(move = false) {
       }
     }
     if (
+      !over &&
       !moving &&
       d.source === "print" &&
       d.parts.length <= 4 &&
@@ -293,6 +305,23 @@ function paint(move = false) {
       [d.coupling ? "B held feed" : "B full feed", d.feedCut.length],
     );
   }
+  if (over) {
+    e("bridgeMap").innerHTML = crossingPanel(over);
+    e("boundB").textContent =
+      "A separate 2⅜″ swept diameter staying inside this bay has to pass the 1.9″ vent somewhere. Even the most favorable location needs at least 1.2526″ behind the wall or 1.6489″ in front. Leaving the bay, changing the vent or joining it requires another analysis.";
+    if (camera === "bridge") e("readout").textContent = crossingTitle(over);
+    if (!over.pass) {
+      e("save").hidden = true;
+      e("result").innerHTML =
+        "<h2>" +
+        crossingTitle(over) +
+        "</h2><p>Check the upper crossing before saving.</p>";
+      e("result").className = over.clearance < 0 ? "wood" : "allowance";
+    }
+    data.unshift(
+      ...over.pipes.map((p, i) => ["Upper B · " + (i + 1), p.length]),
+    );
+  }
   e("cuts").innerHTML = data
     .map(([s, x]) => `<div><span>${s}</span><b>${fmt(+x)}</b></div>`)
     .join("");
@@ -313,7 +342,7 @@ function paint(move = false) {
     e("progress").innerHTML += "<p>B’s feed fixes both B stops.</p>";
   press(e("wood"), wood);
   press(e("tags"), tags);
-  view.draw(q, camera, wood, tags, move, tie, d);
+  view.draw(q, camera, wood, tags, move, tie, d, over);
 }
 function update() {
   applied = false;
@@ -344,7 +373,14 @@ for (const id of ["a", "b"])
     update();
   };
 e("drop").onchange = () =>
-  focus(e("drop").value === "none" ? "joints" : "drop");
+  focus(
+    e("drop").value === "none"
+      ? "joints"
+      : e("drop").value === "bridge"
+        ? "bridge"
+        : "drop",
+  );
+e("bridge").onchange = () => focus("bridge");
 e("disk").onchange = () => focus("drop");
 e("travel").onchange = () => focus("drop");
 e("rollB").oninput = () => {
@@ -356,6 +392,7 @@ e("reset").onclick = () => {
   e("rollB").value = "-2";
   e("travel").value = "3";
   e("disk").value = "forward";
+  e("bridge").value = "straight";
   wood = tags = true;
   hold = "a";
   e("keep").checked = false;
@@ -394,11 +431,13 @@ e("save").onclick = () => {
       [
         JSON.stringify(
           {
-            ...(e("drop").value !== "none"
-              ? wallPacket(q, tie, ...dropSettings())
-              : tie
-                ? combinedPacket(tie)
-                : tandemPacket(q)),
+            ...(e("drop").value === "bridge"
+              ? bridgePacket(q, tie, e("keep").checked, e("bridge").value)
+              : e("drop").value !== "none"
+                ? wallPacket(q, tie, ...dropSettings())
+                : tie
+                  ? combinedPacket(tie)
+                  : tandemPacket(q)),
             pins: {
               hold: t.hold,
               fixedFeed: e("keep").checked ? t.initial.B.pipes.feed : null,
@@ -433,6 +472,7 @@ const mode = params.get("drop");
 if (
   mode &&
   [
+    "bridge",
     "disk",
     "shift",
     "slide",
@@ -448,5 +488,7 @@ if (
 ) {
   e("drop").value = mode;
   if (mode === "slide") e("travel").value = "2";
-  focus("drop");
+  if (mode === "bridge" && params.get("space") === "extra")
+    e("bridge").value = "chase";
+  focus(mode === "bridge" ? "bridge" : "drop");
 }

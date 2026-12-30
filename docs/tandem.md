@@ -210,3 +210,25 @@ In the plan view the black dot is the checked inlet center. The outer circle rep
 - At X +0.00091″, Z +0.00461″ and a 0.282° second roll, the five bends seat with 0.04045″ between the nearest trial shells and just 0.000000664″ below the deck. Both ends of the held feed remain fixed. That margin is useful for detecting software errors only. The larger 1/32″ forward trial is still too close to rely on without verifying the parts and site.
 
 Use `python3 -B scripts/disk_check.py --quarters` for the independent exclusion and `npm test -- tests/pass/travel-disk.test.ts` for the two radii and interrupted calculation. The wall export records the fixed axis, actual stop, both movements, cuts, coupling, rolls and remaining reserve.
+
+### Test the next crossing, above the plate
+
+Open `/tandem.html?case=clean&pin=b&feed=held&drop=bridge`. This control continues the three-bend layout at −3/64″. Add a second ABS 100 coupling at the wall stop, with the same ⅛″ stop gap and 27/32″ sockets. The upper open end sits at Y = 54.75″ on that same plumb line. The viewer crops the studs at 43″. Assume the same clear bay continues above the crop. The shower vent stays exactly on its three-stud crossing.
+
+**Why a separate B cannot pass in this bay.** Assume a continuous path for B with a swept ball of radius 1.1875″ throughout, distinct from A's 0.95″ radius vent. Constrain the complete path between the inside stud faces X = 12 and 26.5″ and between Z = 0 and 3.5″. For each X the vent has a definite height and depth. Along B, height relative to the vent at that X goes from negative to positive. Somewhere both centers share X and Y. Their Z separation there must be at least 2.1375″. Evaluate the most favorable vent depths over X from 13.1875″ to 25.3125″. B would require at least 1.25263″ behind the back plane or 1.64895″ beyond the front. Both are impossible in the original space. These are necessary amounts of added space, not sufficient allowances. The conclusion covers any bend count under the stated swept-radius condition. It does not cover a path outside the bay, a different diameter, a movable vent, arbitrary fitting bodies or a shared junction.
+
+**Check an alternative.** Select **Add 2″ · offset 2″** or append `&space=extra`. The assumed opening behind the wall affects B only. Keep all lower cuts, the upper endpoint and both vent stops. A pair of 324 elbows steps B back, an upright passes the vent, then a second pair restores the original line. Each 22½° offset leg rises by the offset divided by tan(22½°). Keep its inner corners 6″ below and above the initial vent height. Subtract ½″ per elbow stop and check the two ¾″ seat lengths. The unconnected top cut terminates at the stated point.
+
+| Extra depth | Offset | Result in the trial |
+| ---: | ---: | --- |
+| 1½″ | 2″ | Corner extends ¼″ outside |
+| 2″ | 1¾″ | Pipes intersect by 0.10109″ |
+| 2″ | 1⅞″ | 0.02388″ between pipes |
+| 2″ | 2″ | 0.14886″ between pipes and ¼″ wall margin |
+
+The gap uses the common normal of both axes. The independent replay instead minimizes distance to the projected vent and checks that the closest points are inside both pipes. Every other upper pipe and fitting is separated from the vent by height. The remaining fittings on A are outside this bay. The overlap of mating parts is intentional. Retain the lower checks and verify non-mating separation, cuts, adjacent angles, wall and stud limits. The additional space is hypothetical. No assumption of approved wall changes, a fixture, vent use, installation access or field fit.
+
+```sh
+node_modules/.bin/vite-node scripts/cross-b.ts | python3 -B scripts/cross_b_check.py
+python3 -B scripts/cross_b_viewer_check.py http://localhost:3000/tandem.html
+```

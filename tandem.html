@@ -55,6 +55,7 @@
           <label for="drop">Where does B start?</label>
           <select id="drop">
             <option value="none">Graded pipe in the bay</option>
+            <option value="bridge">B above the plate · cross the vent</option>
             <option value="shift">3 bends · catalog · loose inlet</option>
             <option value="near">3 bends · catalog · near miss</option>
             <option value="right">4 bends · catalog · right first</option>
@@ -68,6 +69,26 @@
             <option value="street">6 bends · Revit · last street</option>
           </select>
           <div id="landing" hidden>
+            <div id="bridgeControl" hidden>
+              <label for="bridge">Wall depth and pipe offset</label>
+              <select id="bridge">
+                <option value="straight">As drawn · straight up</option>
+                <option value="inside">As drawn · offset 2″</option>
+                <option value="thin">Add 1½″ · offset 2″</option>
+                <option value="short">Add 2″ · offset 1¾″</option>
+                <option value="tight">Add 2″ · offset 1⅞″</option>
+                <option value="chase">Add 2″ · offset 2″</option>
+              </select>
+              <div id="bridgeMap" aria-live="polite"></div>
+              <div class="dropActions">
+                <button data-view="bridge">Crossing</button
+                ><button data-view="whole">Both paths</button>
+              </div>
+              <p>
+                Open upper end. The lower three bends stay 3/64″ left of center.
+                The vent and both ends of the drop stay fixed.
+              </p>
+            </div>
             <div id="diskControl" hidden>
               <label for="disk">Move the loose inlet</label>
               <select id="disk">

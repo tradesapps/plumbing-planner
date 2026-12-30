@@ -1,3 +1,4 @@
+import type { CrossingB } from "./cross-b";
 import { dropWall, boreRadius, type DropB } from "./drop-b";
 import type { Combined } from "./combine";
 import * as T from "three";
@@ -6,7 +7,7 @@ import { dispose, workbench } from "../wall/workbench";
 import { sectionScene, type View } from "./section-scene";
 import { pipeMesh } from "./pipe-mesh";
 import { port, type Tandem } from "./tandem";
-export type Camera = View | "drop" | "joints" | "conflict" | "b";
+export type Camera = View | "bridge" | "drop" | "joints" | "conflict" | "b";
 export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
   let parts = new T.Group();
   const stage: ReturnType<typeof workbench> = workbench<Camera>(
@@ -28,9 +29,11 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     move: boolean,
     tie?: Combined,
     drop?: DropB,
+    over?: CrossingB,
   ) {
     const { A, B, main, crossing, collision, kind } = q;
     const approach =
+      view === "bridge" ||
       view === "drop" ||
       view === "far" ||
       view === "joints" ||
@@ -63,6 +66,35 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
     parts = new T.Group();
     stage.scene.add(parts);
     const { feed, diagonal, upstream, downstream } = B.pipes;
+    if (over) {
+      const c = over.connector;
+      tube(c.a, c.b, 1.46, fitting, "bridge");
+      for (const [i, p] of over.pipes.entries()) {
+        tube(
+          p.a,
+          p.b,
+          1.1875,
+          over.clearance < 0 && i === over.corners.length / 2 ? red : gold,
+          "bridge",
+        );
+        if (i > 0)
+          elbow(
+            over.pipes[i - 1].b,
+            p.a,
+            over.axes[i - 1],
+            over.axes[i],
+            "bridge",
+          );
+      }
+      if (view === "bridge" && wood) {
+        const outline = new T.LineSegments(
+          new T.EdgesGeometry(new T.BoxGeometry(14.5, 29, 3.5 + over.extra)),
+          new T.LineBasicMaterial({ color: 0x93c8df }),
+        );
+        outline.position.set(19.25, over.ventPoint.y, (3.5 - over.extra) / 2);
+        parts.add(outline);
+      }
+    }
     if (drop) {
       const {
         check: { axes },
@@ -149,7 +181,31 @@ export function tandemScene(el: HTMLElement, focus: (v: Camera) => void) {
           : collision
             ? crossing
             : center;
-      if (view === "drop" && drop) {
+      if (view === "bridge" && over) {
+        const p = over.ventPoint;
+        if (move) stage.move(p, new V(-0.73, 0.28, -1), 33, 31);
+        stage.add(
+          p.clone().addScaledVector(over.bay.u, -5),
+          "Fixed vent",
+          24,
+          -56,
+          () => focus("wall"),
+        );
+        stage.add(
+          over.pipes[Math.floor(over.pipes.length / 2)].b
+            .clone()
+            .lerp(over.pipes[Math.floor(over.pipes.length / 2)].a, 0.5),
+          over.clearance < 0
+            ? "Overlap"
+            : over.wall < 0
+              ? "Beyond wall"
+              : "B · offset",
+          -52,
+          46,
+          () => focus("bridge"),
+          over.pass ? "pass" : "warn",
+        );
+      } else if (view === "drop" && drop) {
         if (move) stage.move(new V(24, -1.5, 9), new V(1, -0.21, 0.85), 27, 23);
         stage.add(
           drop.ends[0],
