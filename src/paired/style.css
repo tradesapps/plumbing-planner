@@ -626,3 +626,42 @@
   line-height: 1.45;
   margin: 4px 0;
 }
+.surveyBox {
+  padding: 10px 12px;
+  border: 1px solid #bed4d2;
+  border-radius: 10px;
+  background: #f6faf9;
+}
+#lab .surveyBox h2 {
+  margin: 0;
+}
+#lab .surveyBox p {
+  margin: 7px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #38535b;
+}
+#lab .surveyBox details {
+  margin-bottom: 0;
+}
+.surveyBox .interval {
+  margin: 9px auto 2px;
+  display: block;
+  width: 100%;
+}
+#tape > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+#tape input,
+#tape select {
+  width: 100%;
+  background: white;
+  font-size: 15px;
+  border: 1px solid #b7cecb;
+  padding: 7px 4px;
+  color: var(--ink);
+  border-radius: 4px;
+}

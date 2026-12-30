@@ -37,6 +37,10 @@ export function spacingPanel(t: Trial) {
 
 export function emptyChart(t: Trial) {
   const p = t.proof;
+  if (t.survey && !t.survey.band)
+    return "<article><small>ARM A</small><strong>Recheck the reading</strong><p>No grade matches both readings at these marks with the assumed start and tee.</p></article>";
+  if (t.s.reading?.mode === "literal" && !t.query.cutoff)
+    return "<article><small>ARM A · EXACT PROJECTIONS</small><strong>No exact match found</strong><p>Try Middle to include rounding. The current search leaves other fitting arrangements open.</p></article>";
   if (t.query.terminalConflicts.length) return blockedVent(t);
   if (["combined", "roomier"].includes(t.s.policy)) return combinedEmpty(t);
   if (t.s.policy === "opposite")

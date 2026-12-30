@@ -1,3 +1,5 @@
+import { interpretation, compatible, type Reading } from "./survey";
+import { fromHeld } from "./infer";
 import { outletCover } from "./outlet";
 import { terminalReport } from "./terminal";
 import { coverage, agrees } from "./spacing";
@@ -19,6 +21,10 @@ export const examples = {
       A: { x: 23.584538, diameter: 2.67717 },
       B: { x: 29.258091, diameter: 2.701078 },
     },
+  },
+  survey: {
+    name: "Tape readings",
+    site: { A: { x: 24, diameter: 2.579 }, B: { x: 30, diameter: 2.625 } },
   },
   original: { name: "Shared drain", site: original },
   outlet: {
@@ -87,6 +93,7 @@ export type Settings = {
   policy: Policy;
   error: number;
   pins: Pin[];
+  reading?: Reading;
 };
 export const settings: Settings = {
   site: examples.sliver.site,
@@ -136,11 +143,24 @@ export function solve(s: Settings) {
       throw Error("Invalid cut");
     return { ...pin, a: vec(pin.a), z: vec(pin.z) };
   });
-  const query = findPair(s.site, s.budget, pins, s.policy);
+  const reading = s.reading;
+  if (
+    reading !== undefined &&
+    (!reading || !["roomier", "combined"].includes(s.policy))
+  )
+    throw Error("Tape readings require the joint search.");
+  const heldGrade =
+    reading && fromHeld("A", pins).find((g) => compatible(reading, g));
+  const survey =
+    reading && interpretation(reading, s.site.vents?.A ?? heldGrade);
+  const constraints = survey ? [...pins, survey.target] : pins;
+  const query = findPair(s.site, s.budget, constraints, s.policy);
   const entries = [...query.fit, ...query.near];
   const proof = coverage(s.site);
   const outlet = outletCover(s.site, proof);
   for (const q of entries) {
+    if (reading && (!survey?.band || !compatible(reading, q.A.grade)))
+      throw Error("Result outside tape reading");
     if (q.offsetSide === "B") {
       const mode =
         q.status === "fit"
@@ -166,7 +186,7 @@ export function solve(s: Settings) {
     )
       throw Error("Witness contradicts the spacing bound");
   }
-  return { s: { ...s, pins }, query, entries, proof, outlet };
+  return { s: { ...s, pins }, query, entries, proof, outlet, survey };
 }
 export type Trial = ReturnType<typeof solve>;
 export function select(t: Trial, index = 0) {
@@ -179,6 +199,8 @@ export function select(t: Trial, index = 0) {
   const choice = t.entries[index];
   if (!choice) return null;
   const { r, c } = reproduce(t.s.site, choice, t.s.pins);
+  if (t.survey && !holds(r, [t.survey.target]))
+    throw Error("Recovered cut disagrees with tape scenario");
   return { r, c, choice, index };
 }
 export function sensitivity(
@@ -205,7 +227,12 @@ export function sensitivity(
 export function serialize(t: Trial, index = 0) {
   const row = select(t, index);
   return {
-    schema: t.s.site.vents ? "reach-site-2" : "reach-site-1",
+    survey: t.survey,
+    schema: t.s.reading
+      ? "reach-site-3"
+      : t.s.site.vents
+        ? "reach-site-2"
+        : "reach-site-1",
     terminals: row ? terminalReport(row.r, t.s.site.vents) : null,
     terminalConflicts: t.query.terminalConflicts,
     units: "in",
@@ -233,11 +260,30 @@ export function serialize(t: Trial, index = 0) {
 export function restore(x: ReturnType<typeof serialize>) {
   if (
     !x ||
-    x.schema !== (x.settings?.site?.vents ? "reach-site-2" : "reach-site-1") ||
+    x.schema !==
+      (x.settings?.reading
+        ? "reach-site-3"
+        : x.settings?.site?.vents
+          ? "reach-site-2"
+          : "reach-site-1") ||
     x.units !== "in"
   )
     throw Error("Expected a site study");
   const t = solve(x.settings);
+  if (t.survey) {
+    const a = x.survey,
+      b = t.survey;
+    if (
+      !a ||
+      a.grade !== b.grade ||
+      a.literal !== b.literal ||
+      a.run !== b.run ||
+      a.drop !== b.drop ||
+      a.band?.lo !== b.band?.lo ||
+      a.band?.hi !== b.band?.hi
+    )
+      throw Error("Changed tape interpretation");
+  }
   if (x.spacing !== undefined && !agrees(t.s.site, x.spacing))
     throw Error("Changed spacing calculation");
   if (x.outlet !== undefined) {
@@ -325,7 +371,14 @@ export function pinInTrial(t: Trial, index: number, id: TubeId) {
     ? t.s.pins.filter((p) => p.id !== id)
     : [...t.s.pins, pin(row!.r, id)];
   const next = solve({ ...t.s, pins });
-  if (row?.r.status === "fit" && !next.query.fit.length)
+  // Releasing a pin may activate a different tape hypothesis, for which
+  // the old slope is no longer the one being tested.
+  const differentReading =
+    release &&
+    next.survey &&
+    t.survey &&
+    next.survey.target.z.distanceTo(t.survey.target.z) > 1e-9;
+  if (!differentReading && row?.r.status === "fit" && !next.query.fit.length)
     throw Error(
       "Search missed the known route with these pins. Current trial retained. Try a higher probe limit or Use room.",
     );

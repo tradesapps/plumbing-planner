@@ -238,3 +238,24 @@ Open **[/pair.html?case=space](../pair.html?case=space)**. Compare the cuts usin
 The solver checks the length that maximizes the smallest modeled free section in the connector window. Each additional check consumes a probe. It keeps the original if a pin would move, a physical check fails, the bore or body gap gets worse, the exposed length does not improve or the budget runs out. This does not guarantee a particular installation sequence, clearance to rotate a fitting, or room for a tool.
 
 Try **[/pair.html?case=trade](../pair.html?case=trade)**. The first option has less than 1/16″ of exposed pipe. **See roomier option** shows another already verified choice. In this case the bends move to A and both wall grades change. **Return to first choice** reverses the comparison. The shortcut looks for a nominal fit with both body separation and exposed pipe at least ⅛″ and no reduction in either or the minimum bore allowance. The two fractions are display thresholds. They have no code or manufacturer authority.
+
+## When a tape reading changes the answer
+
+Try **[/pair.html?case=tape](../pair.html?case=tape)**. Start with **Exact**, then compare **Low**, **Middle** and **High**. These are hypotheses about the same arm. The chart shows the range of slopes allowed by the readings and the spare radius in the centered plate and subfloor holes on wall A. Teal meets the extra clearance, gold clears wood only and red intersects wood. This range only describes that bore question. The rest of the assembly is rebuilt and checked at the selected slope.
+
+![Run and fall readings on a two-wall cutaway](reach/pair-tape.jpg)
+
+The start of the arm at (10, 24, 14), the vent endpoint and the fitting stops are assumed exact. Run and vertical drop to the pipe end inside the tee are rounded separately to the nearest mark. Hidden insertion depths would have to be established to infer these from exposed pipe. The modeled dimensions are a controlled experiment. The precision of the numbers below is computational.
+
+| Reading 3¼″ across, ⅛″ down to nearest 1/16″ | Grade in inches per foot | A spare radius, inches |
+|---|---:|---:|
+| Both treated as exact | ratio 0.461538 | No matching tee stop |
+| Low end | 0.405159 | +0.000804 |
+| Midpoint | 0.412938 | +0.000047 |
+| High end | 0.420718 | −0.000710 |
+
+The high case still has 0.061828″ between pipe and wood. No pivot or joint flexibility has been added. The small differences mean that the assumed hole size and stop dimensions also need verification. A displayed fit here is too sensitive to use as a cutting instruction.
+
+For slope g in inches per inch the horizontal run is (6 − 48g)/(1 + g²) − (35/32)/√(1 + g²), from projecting the vent point onto the arm and subtracting the tee stop. Vertical drop is g times the run. Run decreases and drop increases over the allowed interval. Bisect each reading at both rounding edges and intersect the grade intervals, including ties. The radial spare at the centered holes decreases with grade as D/2 − 1.25√(1 + g²) − 1.125g. The physical limit substitutes the pipe radius 1.1875″ for 1.25″. These are floating point diagnostics.
+
+Pinning a verified arm locks both modeled endpoints at full precision. Clicking another interpretation cannot move it. Releasing the pin makes the selected interpretation active again. An exact vent lean can also determine the grade. A tape study is saved separately as reach-site-3 with the readings and the scenario. Older site exports still replay without a tape assumption.

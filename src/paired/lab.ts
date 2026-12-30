@@ -1,3 +1,4 @@
+import { surveyPanel, surveyHandler } from "./survey-panel";
 import { roomComparison, otherPlacement } from "./room-panel";
 import { pinEvidence } from "./pin-panel";
 import { terminalInputs, terminalOutput } from "./terminal-panel";
@@ -88,6 +89,18 @@ function answer(row: Picked) {
   );
 }
 function noHit(t: Trial) {
+  if (t.survey && !t.survey.band)
+    return status(
+      "warn",
+      "Check the reading",
+      "No compatible grade in the assumed tee geometry. Recheck the two readings and the terminal.",
+    );
+  if (t.s.reading?.mode === "literal" && !t.query.cutoff)
+    return status(
+      "warn",
+      "No exact match found",
+      "The two exact projections do not yield a route here. Try Middle to account for rounding at the stated tape mark.",
+    );
   const conflict = t.query.terminalConflicts[0];
   if (conflict) {
     const partial = conflict.cause === "allowance";
@@ -177,14 +190,17 @@ function form(t: Trial) {
  <form id="measure"><div><b>Wall</b><b>X (in)</b><b>Diameter (in)</b></div>${(["A", "B"] as const).map((side) => `<div><b>${side}</b><input required type="number" name="${side}x" aria-label="${side} center" min="${side === "A" ? 20 : 26}" max="${side === "A" ? 26 : 32}" step=".000001" value="${site[side].x}"/><input required type="number" aria-label="${side} diameter" name="${side}d" min="2.375" max="2.75" step=".000001" value="${site[side].diameter}"/></div>`).join("")}
  <p>Plate and deck are aligned on each wall. Other framing stays fixed.</p><button class="primary">Check these openings</button></form></details>
  ${terminalInputs(t)}
- <div class="segments">${Object.entries(policies)
+ ${surveyPanel(t)}
+ <div class="segments" ${s.reading ? 'hidden style="display:none"' : ""}>${Object.entries(
+   policies,
+ )
    .filter(([k]) => k !== "opposite" && k !== "combined" && k !== "roomier")
    .map(
      ([k, v]) =>
        `<button data-policy="${k}" aria-pressed="${k === s.policy}">${v}</button>`,
    )
    .join("")}</div>
- <div class="patternButtons"><button class="reverseBends" data-policy="opposite" aria-pressed="${s.policy === "opposite"}">${s.policy === "opposite" ? "Testing bends on B" : "Try bends on B"}</button><button class="reverseBends" data-policy="combined" aria-pressed="${["combined", "roomier"].includes(s.policy)}">Try all three</button></div>
+ <div class="patternButtons" ${s.reading ? 'hidden style="display:none"' : ""}><button class="reverseBends" data-policy="opposite" aria-pressed="${s.policy === "opposite"}">${s.policy === "opposite" ? "Testing bends on B" : "Try bends on B"}</button><button class="reverseBends" data-policy="combined" aria-pressed="${["combined", "roomier"].includes(s.policy)}">Try all three</button></div>
  <div class="usage"><label>Probe limit <select id="budget">${budgets.map((k) => `<option ${k === s.budget ? "selected" : ""}>${k}</option>`).join("")}</select></label><span>${t.query.tried} tried · ${t.query.fit.length} fit · ${t.query.near.length} near${t.query.cutoff ? " · incomplete" : ""}</span></div></div>`;
 }
 export function studyPanel(
@@ -216,6 +232,7 @@ export function studyPanel(
      : ""
  }
  ${spacingPanel(t)}
+ ${!t.s.reading ? '<details><summary>Try a tape reading</summary><p>Apply the example A arm readings to these openings. Keeps pins and uses all three layouts.</p><button data-measure="add" class="primary">Test 3¼″ run and ⅛″ drop</button></details>' : ""}
  <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Try all three solves for pipe positions and connector lengths together in each layout. It chooses one balanced trial per layout and grade pair. It can still miss a cut. Balance socket gaps checks one extra connector length per eligible placement, using the same probe limit. The order stays fixed for comparison. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
  <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
  </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;
@@ -224,6 +241,7 @@ export function studyPanel(
   const budget = el.querySelector<HTMLSelectElement>("#budget")!;
   const measure = el.querySelector<HTMLFormElement>("#measure")!;
   const refresh = (s: Partial<Settings>) => update(solve({ ...t.s, ...s }), 0);
+  surveyHandler(el, t, (reading) => refresh({ reading, policy: "roomier" }));
   preset.onchange = () =>
     refresh({
       site: {

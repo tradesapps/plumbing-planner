@@ -252,6 +252,12 @@ def exported(path):
         a,b=vent["a"],vent["z"]
         assert abs(b["z"]-a["z"])<1e-9
         assert abs((b["x"]-a["x"])*12/(b["y"]-a["y"])-lean)<1e-9
+    reading = row.get("settings",{}).get("reading")
+    if reading:
+        p = gold["tubes"]["A.arm"]["z"]
+        tol = 0 if reading["mode"] == "literal" else reading["step"]/2
+        assert abs((p["x"]-10)-reading["run"]) <= tol+1e-9
+        assert abs((24-p["y"])-reading["drop"]) <= tol+1e-9
     for pin in row.get("settings",{}).get("pins",[]):
         end=row["ends"][pin["id"]]
         assert pin["size"]==end["size"] and all(distance(end[k],pin[k])<1e-9 for k in ("a","z"))

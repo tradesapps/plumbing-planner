@@ -1,3 +1,4 @@
+import { sample } from "./survey";
 import { exampleConnector } from "./pin-panel";
 import { emptyChart } from "./spacing-panel";
 import "../wall/style.css";
@@ -348,7 +349,8 @@ file.onchange = async () => {
     const parsed = JSON.parse(data);
     if (
       parsed?.schema === "reach-site-1" ||
-      parsed?.schema === "reach-site-2"
+      parsed?.schema === "reach-site-2" ||
+      parsed?.schema === "reach-site-3"
     ) {
       const restored = restore(parsed);
       if (
@@ -445,4 +447,16 @@ if (query === "trade") {
     solve({ ...settings, site: examples.trade.site, policy: "roomier" }),
   );
   camera("detail");
+}
+
+if (query === "tape") {
+  showTest(
+    solve({
+      ...settings,
+      site: examples.survey.site,
+      reading: sample,
+      policy: "roomier",
+    }),
+  );
+  camera("both");
 }
