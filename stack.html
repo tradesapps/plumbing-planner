@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Shared stack</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Shared stack</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="orbit" aria-pressed="true">3D</button
+          ><button data-view="front">Front</button
+          ><button data-view="close">Detail</button>
+          <button data-view="full">Full</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Studs</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <small>FRAMED WALL · CONTROL</small><button id="reset">Reset</button>
+        </div>
+        <h1>Two arms, one stack</h1>
+        <p>
+          Hold a pipe, then slide the cleanout or switch fitting dimensions.
+          Gold marks the held pipe.
+        </p>
+        <div id="picked">
+          <div>
+            <strong id="piece"></strong>
+            <div id="length"></div>
+          </div>
+          <button id="pin">Hold pipe</button>
+        </div>
+        <div id="held"></div>
+        <div class="fields">
+          <div>
+            <label for="source">Fitting dimensions</label
+            ><select id="source">
+              <option value="print">Catalog</option>
+              <option value="revit">Revit table</option>
+            </select>
+          </div>
+          <div>
+            <label for="bridge">Cleanout bridge</label
+            ><select id="bridge">
+              <option value="1.5">1½″</option>
+              <option value="2" selected>2″</option>
+              <option value="3">3″</option>
+              <option value="5">5″</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <label>Stack position</label><span id="summary"></span>
+        </div>
+        <div id="cap"></div>
+        <section id="result" aria-live="polite"></section>
+        <div class="row">
+          <label for="station">Wye position</label><output id="mark"></output>
+        </div>
+        <input type="range" id="station" min="0" max="1000" value="500" />
+        <p id="range"></p>
+        <div class="fields">
+          <div>
+            <label for="shift">Stud 2 hole lift</label
+            ><select id="shift">
+              <option value="0">None</option>
+              <option value="0.0625">+1/16″</option>
+              <option value="0.125">+⅛″</option>
+            </select>
+          </div>
+          <div>
+            <label for="pitch">Rigid pitch / ft</label
+            ><select id="pitch">
+              <option value="0.25">¼″ both</option>
+              <option value="0.375">⅜″ both</option>
+              <option value="0">Level</option>
+              <option value="mix">Level trap</option>
+            </select>
+          </div>
+        </div>
+        <label class="box"
+          ><input type="checkbox" id="plumb" />Require an exactly plumb
+          cleanout</label
+        >
+        <p id="clearance"></p>
+        <div class="notes">
+          <h2>Compare the cuts</h2>
+          <p>
+            Choose a row or a pipe in 3D. Both tables assume the same stack and
+            wye locations.
+          </p>
+          <div class="cuthead">
+            <span>Piece</span><span>Catalog</span><span>Revit</span>
+          </div>
+          <div id="inspect"></div>
+        </div>
+        <details class="notes">
+          <summary>Connections &amp; bore checks</summary>
+          <div id="report"></div>
+        </details>
+        <div class="notes">
+          <h2>What this covers</h2>
+          <p>
+            Reconstructed example with four stud openings and five possible
+            stack locations. Tee and trap pitches are hypotheses. Fitting shells
+            are illustrative. Verify actual part axes, cleanout access, venting,
+            end connections and framing before use.
+          </p>
+          <p>
+            Charlotte Pipe 2″ ABS 400 tees, 600 wye, 321 bend and 706X trap.
+            Each straight cut includes socket engagement. Allowance adds ⅛″ to
+            the pipe diameter.
+          </p>
+        </div>
+        <button id="save">Save comparison JSON</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/stack/page.ts"></script>
+  </body>
+</html>

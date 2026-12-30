@@ -1,0 +1,132 @@
+aside .row small {
+  color: var(--teal);
+  margin: 0;
+}
+#reset {
+  font-size: 13px;
+  color: var(--teal);
+}
+#picked {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid #c4dad7;
+  border-radius: 10px;
+  background: #f5faf8;
+  margin-top: 15px;
+}
+#piece {
+  font-size: 16px;
+}
+#length,
+#held,
+#clearance,
+#range,
+#report {
+  font-size: 13px;
+}
+#pin {
+  background: var(--teal);
+  color: #fff;
+  min-height: 38px;
+}
+#pin[aria-pressed="true"],
+#pin:hover {
+  background: #ffe4ad;
+  color: #704400;
+}
+#held:not(:empty) {
+  border-left: 3px solid #df9915;
+  margin-top: 9px;
+  padding-left: 10px;
+  color: #805011;
+}
+#cap button {
+  padding: 8px 2px;
+  position: relative;
+}
+#cap button:after {
+  content: "";
+  display: block;
+  height: 4px;
+  border-radius: 5px;
+  margin: 6px auto 0;
+  background: #d1d6d7;
+  width: 60%;
+}
+#cap button[data-status="nominal"]:after {
+  background: #45c8ad;
+}
+#cap button[data-status="allowance"]:after {
+  background: #edac43;
+}
+#cap button[data-status="blocked"]:after {
+  background: #e07c64;
+}
+#cap button[aria-pressed="true"] {
+  background: #1a3947;
+}
+#station {
+  width: 100%;
+  accent-color: var(--teal);
+  margin: 0;
+}
+output {
+  color: var(--teal);
+  font-weight: 700;
+}
+#range {
+  margin: 0;
+}
+.box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.box input {
+  accent-color: var(--teal);
+  height: 18px;
+  width: 18px;
+}
+#result {
+  margin-bottom: 0;
+}
+.notes h2 {
+  margin-top: 17px;
+}
+#report {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+}
+#inspect .cuthead,
+.cuthead,
+.cut {
+  grid-template-columns: 1.6fr 1fr 1fr;
+  padding-inline: 5px;
+}
+.cut.pin {
+  box-shadow: inset 3px 0 #dd9611;
+}
+@media (max-width: 560px) {
+  .tools button,
+  nav button {
+    padding: 6px 5px;
+  }
+  .tools,
+  nav {
+    font-size: 11px;
+  }
+  #readout {
+    font-size: 11px;
+  }
+  .stage button.tag {
+    padding: 0;
+  }
+}
+@media (max-width: 360px) {
+  .tools #tags {
+    display: none;
+  }
+}

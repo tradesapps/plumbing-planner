@@ -91,13 +91,14 @@ export function assess(s: Setup, stackX: number, pin?: Pin, desired?: number) {
   if (wood) reasons.push("Pipe touches wood at stud " + (wood.i + 1));
   const tight =
     margin < 0 || band.empty || x < band.min - 1e-8 || x > band.max + 1e-8;
-  const status = reasons.length
-    ? "blocked"
-    : tight
-      ? "unverified"
-      : bores.some((o) => o.status === "allowance")
-        ? "allowance"
-        : "nominal";
+  const status: "blocked" | "unverified" | "allowance" | "nominal" =
+    reasons.length
+      ? "blocked"
+      : tight
+        ? "unverified"
+        : bores.some((o) => o.status === "allowance")
+          ? "allowance"
+          : "nominal";
   const movable = matches && !forced && !band.empty;
   return {
     s,

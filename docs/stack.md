@@ -44,3 +44,15 @@ The test assembly inserts a 600 wye and 321 eighth bend (2″ A = 1.50″, [cata
 Four 1½″ thick studs have 2⅝″ horizontal bores aligned to the control grade at mid-thickness. Evaluate both faces including the enlarged projected section of the inclined pipe. Keep model contact separate from missing 1/16″ of requested radial room. Inside the first full bay, the entire assembly translates along the arm as a single unit. Intersect the permissible X positions from projecting the hubs and riser onto the wall axis with the shortest upstream and downstream exposed lengths. Use a provisional 1½″ sweep radius around fittings. This is an assumed keep-out zone. Its conflict alone cannot establish a physical clash. The screen does not check structural rules, shields or approval to bore.
 
 The arm has two cut pieces after adding the wye. Replaying the run adds the full wye length once. Rebuild the branch from its own cuts and the two 45° turns. A retained piece fixes both pipe stops. Recover the wye position from a moving endpoint where possible and then verify both ends. A retained stack link leaves the wye free to move.
+
+## Try it
+
+Open `/stack.html`. Pick **Hold pipe** while the stack link is highlighted. Move the wye, switch from the catalog to the Revit table and inspect the two endpoint errors. Move the stack to 34″ to see gold at the original location and the incompatible trial in coral. Release the hold before trying a new installation. This is a planning pin, never a request to physically unglue a part.
+
+![Washer cleanout and two stack connections](stack-control.jpg)
+
+Reset and lift the second bore by 1/16″, then ⅛″. At the reference pitch, the pipe passes in the first trial but misses the radial reserve. The second trial intersects wood. Select a cut row to repeat the hold experiment on the diagonal connector. Only that pipe is held. The opaque parts are inferred from the selected stops.
+
+Green marks under stack choices meet the trial criteria. Amber marks miss the requested radial allowance. Gray marks indicate a fitting profile question. Red marks are blocked by a specific modeled constraint. Nominal counts cover five selected stations only. Changing station also moves the free top and bottom terminals. No floor entry or high vent connection is solved on this page.
+
+Reproduce production interactions with `python3 scripts/stack_viewer_check.py http://localhost:3000/stack.html`. The export records actual pin endpoints, trial positions, dimensions, bore readings and local checks for a second calculation.

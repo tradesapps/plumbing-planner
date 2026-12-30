@@ -11,6 +11,7 @@ export default defineConfig({
         "pair.html",
         "bay.html",
         "crossing.html",
+        "stack.html",
       ],
     },
   },
