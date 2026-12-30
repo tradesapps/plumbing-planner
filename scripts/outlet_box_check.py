@@ -6,7 +6,9 @@ from four_return_check import A as family, replay_chain
 from freeze_returns import A as printed
 
 cases={q["id"]:q for name in "AB" for q in json.load(open("tests/triple/returns/"+name+"-inputs.json")) if q["group"]!="shallow" and q["id"]!="B05"}
-expected=set(product(cases,(True,False)))
+retry=len(sys.argv)==2
+baseline={r["id"]:r for r in map(json.loads,open(sys.argv[1]))} if retry else {}
+expected=set(product(cases,(True,) if retry else (True,False)))
 corners=list(product((-1/16,1/16),repeat=3))
 counts=Counter()
 checked=separators=0
@@ -25,7 +27,17 @@ for line in sys.stdin:
     pin=row['pinned']
     expected.remove((q['id'],pin))
     status=row['status']
-    counts[status]+=1
+    if retry:
+        old=baseline[q['id']]
+        how=row["method"]
+        assert old["reported"]==row["original"]
+        assert (how=="original")==(old["held"]=="pinned")
+        if how in {"held","original"}:assert row["fixed"]==row["original"]
+        elif how=="previous cut":assert row["fixed"]==old["selected"]
+        else:assert how in {"open","new cut"} and "selected" not in old
+        assert (how=="open")==(status=="open")
+        counts[how]+=1
+    else:counts[status]+=1
     if status=='open':
         assert row['failure'] and not any(r['plans'] for r in row['refs'])
         continue

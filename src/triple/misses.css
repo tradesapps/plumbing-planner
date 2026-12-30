@@ -258,3 +258,17 @@
   background: #116452;
   color: #fff;
 }
+#heightStudy #retryRoll {
+  margin: 6px 0;
+}
+#retrySummary:not(:empty) {
+  padding: 10px;
+  background: #fff;
+  border-left: 3px solid #116452;
+  line-height: 1.45;
+}
+#heightStudy #useOrder {
+  margin-top: 8px;
+  background: #116452;
+  color: white;
+}

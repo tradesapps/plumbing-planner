@@ -1,3 +1,5 @@
+import { reorient } from "../src/triple/reorient";
+import { dropChoice } from "../src/triple/drop-choice";
 import { heightRange } from "../src/triple/height-range";
 import type { Challenge } from "../src/triple/return-batch";
 import { outletBox, corners, type Delta } from "../src/triple/outlet-box";
@@ -13,8 +15,33 @@ for (const q of [...a, ...b] as Challenge[]) {
   if (q.group === "shallow") continue;
   const p = heightRange(q).p;
   if (!p) continue;
-  for (const pinned of [false, true]) {
-    const box = outletBox(q, p, pinned);
+  const retry = process.argv.includes("--reorient");
+  for (const pinned of retry ? [true] : [false, true]) {
+    let box = outletBox(q, p, pinned);
+    let rolls = p.build.rolls;
+    const original = box.fixed;
+    let method = "original";
+    if (retry && box.failure.length) {
+      const installed = reorient(q, original);
+      if (installed.box) {
+        box = installed.box;
+        rolls = installed.p.build.rolls;
+        method = "held";
+      } else {
+        const prior = dropChoice(q, p).choice;
+        if (prior) {
+          box = prior.box;
+          method = "previous cut";
+        } else {
+          const loose = reorient(q);
+          if (loose.box) {
+            box = loose.box;
+            rolls = loose.p.build.rolls;
+            method = "new cut";
+          } else method = "open";
+        }
+      }
+    }
     const refs = box.responses.map(({ source, normals }) => {
       const plans = box.failure.length
         ? []
@@ -32,7 +59,8 @@ for (const q of [...a, ...b] as Challenge[]) {
         failure: box.failure,
         fixed: box.fixed,
         refs,
-        rolls: p.build.rolls,
+        rolls,
+        ...(retry ? { original, method } : {}),
       }),
     );
   }

@@ -466,3 +466,41 @@ node_modules/.bin/vite-node scripts/drop-choice.ts | python3 -B scripts/drop_cho
 The independent calculation uses SciPy linear programs in absolute cut
 coordinates. It checks the necessary limits and reconstructs the 448
 corner plans for the 28 positive results.
+
+### When the drop is already cut
+
+In the same range controls select A22 and Revit tables at zero offsets.
+Pin the drop and choose **Try other elbow arrangements**. Preview with
+the current pin. The 5.51321″ drop stays at both original endpoints.
+The first roll is 20.25° in the recovered 60° / 45° / 22½° arrangement.
+Move all three sliders and switch references. Restore the elbows to
+compare the original arrangement at the same offsets. For B22 the
+sampled search has no alternative for that pin. If the drop is loose,
+release it and repeat. A 7.08856″ cut covers the box in the new arrangement.
+
+For each of 27 orders, sample the first bearing at ¼° and solve both
+cone intersections when distinct. Eliminate the last run using grade.
+Lateral position and remaining fall give a two-by-two system for the
+two middle lengths. Clip against the second-center window, minimum cuts,
+first deck limits and both references at all corners. Shortlist up to 32
+in descending order of spare drop range, then require the common planes
+and forward replay described above. An empty list leaves other rolls,
+near-singular systems and more fittings open.
+
+| Cumulative coverage over the same 71 cases | Verified |
+| --- | ---: |
+| Original nominal drops and original rolls | 19 |
+| Keep those drops and try triples at whole degrees | 33 |
+| Keep those drops and try triples at quarter degrees | 36 |
+| Also allow a new drop when still loose | 40 |
+
+A22, B20 and B28 gain coverage at quarter degrees. Three additional
+pre-cut choices come from the earlier fixed-roll search and B22 from
+reorientation. The 31 remaining cases have no shared solution from
+these searches. This exercise allows the installer to measure the
+outlet before cutting the other pipes. It does not test one precut kit.
+
+```sh
+node_modules/.bin/vite-node scripts/drop-choice.ts > /tmp/drop-baseline.ndjson
+node_modules/.bin/vite-node scripts/outlet-box.ts --reorient | python3 -B scripts/outlet_box_check.py /tmp/drop-baseline.ndjson
+```

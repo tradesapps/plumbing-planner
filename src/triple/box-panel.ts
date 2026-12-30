@@ -1,3 +1,4 @@
+import { reorient } from "./reorient";
 import { dropChoice } from "./drop-choice";
 import { dropPanel } from "./drop-panel";
 import { outletBox, type Delta } from "./outlet-box";
@@ -17,10 +18,11 @@ type Draw = (
 ) => void;
 export function boxPanel(
   q: Challenge,
-  p: HeightPlan,
+  original: HeightPlan,
   body: HTMLElement,
   display: Draw,
 ) {
+  let p = original;
   body.innerHTML =
     "<p><b>Move the receiving end</b><br>Try up to 1/16″ in each direction. Keep the outlet slope and all elbow rolls. Each reading requires its own cuts.</p>" +
     ["Sideways · X", "Height · Y", "Forward · Z"]
@@ -37,7 +39,7 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const source = el("reference") as HTMLSelectElement;
   const sliders = [0, 1, 2].map((i) => el("offset" + i) as HTMLInputElement);
   const set = (d: Delta) =>
@@ -52,7 +54,69 @@ export function boxPanel(
       : "Find one drop cut for all readings";
     show();
   };
+  const summary = el("retrySummary");
+  function resetOrder(next: HeightPlan) {
+    p = next;
+    proposal = null;
+    btn("planDrop").textContent = "Find one drop cut for all readings";
+    summary.replaceChildren();
+  }
+  btn("retryRoll").onclick = () => {
+    if (p !== original) {
+      resetOrder(original);
+      range = outletBox(q, p, fixed !== undefined, fixed);
+      show();
+      return;
+    }
+    const result = reorient(q, fixed);
+    const { p: next, box } = result;
+    const mode =
+      fixed === undefined ? "Choose a new cut" : "Keep both ends pinned";
+    summary.textContent =
+      mode +
+      " · 27 three-elbow orders, first roll every ¼°, both hands where defined. " +
+      result.checked +
+      " of " +
+      result.screened +
+      " shortlisted placements checked in full (up to 32). ";
+    if (!box || !next) {
+      summary.append(
+        "No verified alternative in this search. Angles between marks and other fittings are open.",
+      );
+      return;
+    }
+    summary.append(
+      next.s.turns.join("° / ") +
+        "° covers all readings with a " +
+        f(box.fixed) +
+        "″ drop. ",
+    );
+    const apply = document.createElement("button");
+    apply.id = "useOrder";
+    apply.textContent =
+      fixed === undefined
+        ? "Preview and pin new cut"
+        : "Preview with current pin";
+    apply.onclick = () => {
+      resetOrder(next);
+      fixed = box.fixed;
+      range = box;
+      show();
+    };
+    summary.append(apply);
+  };
   function show() {
+    btn("retryRoll").textContent =
+      p === original
+        ? "Try other elbow arrangements"
+        : "Restore original elbows";
+    if (p !== original)
+      summary.textContent =
+        "Changed from " +
+        original.s.turns.join("° / ") +
+        "°. New rolls " +
+        p.build.rolls.map(f).join("° / ") +
+        "°. Restoring the elbows keeps any current pin.";
     if (proposal) {
       const choice = proposal.choice;
       dropPanel(
@@ -60,6 +124,7 @@ export function boxPanel(
         fixed,
         () => {
           if (!choice || fixed !== undefined) return;
+          summary.replaceChildren();
           fixed = choice.length;
           range = choice.box;
           show();
@@ -108,6 +173,7 @@ export function boxPanel(
       fixed === undefined ? "Pin drop" : "Release drop";
     btn("holdTop").setAttribute("aria-pressed", String(fixed !== undefined));
     btn("holdTop").onclick = () => {
+      summary.replaceChildren();
       fixed = fixed === undefined ? plan?.build.cuts[0] : undefined;
       range = outletBox(q, p, fixed !== undefined, fixed);
       show();
