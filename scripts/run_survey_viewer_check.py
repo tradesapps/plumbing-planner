@@ -25,6 +25,11 @@ with sync_playwright() as pw:
             assert before==p.inner_text("#inspect")
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
             if i==0:p.locator("#errors").screenshot(path=f"/tmp/survey-case-{w}.png")
+            p.click("#marksHeight")
+            assert ("Lower 1/64″" if i else "Keep height") in p.inner_text("#marked")
+            assert "Nearest passing" in p.inner_text("#marked")
+            assert before==p.inner_text("#inspect")
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
             p.click('[data-step="0"]')
             assert p.is_hidden("#runDetail") and not errors,errors
         p.close()

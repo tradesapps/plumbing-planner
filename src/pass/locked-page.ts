@@ -1,4 +1,4 @@
-import { surveyRun } from "./run-survey";
+import { heightMarks, surveyRun } from "./run-survey";
 import { comparisonPacket } from "./locked-replay";
 import { stayLevel } from "./run-stops";
 import { ventSite } from "./vent-choice";
@@ -147,6 +147,56 @@ function choose(r: LockRow) {
           ? "<p>Extra depth alone cannot restore full allowance through these stud holes at this stack height.</p>"
           : "") +
         "<p>Each row can use a different vent and offset. No guarantee means this family cannot cover every reading with one layout. The 3D view and download still show the nominal selection.</p>";
+      const move = document.createElement("button");
+      move.id = "marksHeight";
+      move.textContent = "Try a loose wye on 1/64″ marks";
+      move.onclick = () => {
+        const m = heightMarks(original);
+        const detail = document.createElement("div");
+        detail.id = "marked";
+        const state =
+          m.status === "nearest"
+            ? "Nearest passing height mark"
+            : m.status === "excluded"
+              ? "No passing mark"
+              : m.found.length
+                ? "Closer marks unresolved"
+                : "Search incomplete";
+        detail.innerHTML =
+          "<strong>" +
+          state +
+          "</strong><p>At +1/16″ depth with the same reading errors and drop B.</p>" +
+          m.found
+            .map(({ shift, study }) => {
+              const w = study.proof!;
+              const action =
+                shift === 0
+                  ? "Keep height"
+                  : (shift > 0 ? "Raise" : "Lower") +
+                    " " +
+                    Math.abs(shift) * 64 +
+                    "/64″";
+              return (
+                "<b>" +
+                action +
+                "</b><p>Vent cut " +
+                fmt(w.cut) +
+                " · " +
+                fmt(w.pitch) +
+                " per foot. Spare stud allowance " +
+                fmt(w.reserve) +
+                " radially. B to vent " +
+                fmt(w.row.over.clearance) +
+                ".</p>"
+              );
+            })
+            .join("") +
+          "<p>" +
+          m.tried.length +
+          " marks checked within ±1/16″. Both run stops move with the wye. Intermediate heights remain open. Nominal drawing and download unchanged.</p>";
+        move.replaceWith(detail);
+      };
+      table.append(move);
       btn.replaceWith(table);
     };
   }

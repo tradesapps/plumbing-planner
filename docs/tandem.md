@@ -713,3 +713,37 @@ node_modules/.bin/vite-node scripts/pin-trials.ts > /tmp/held.ndjson
 node_modules/.bin/vite-node scripts/run-survey.ts | python3 -B scripts/run_survey_check.py /tmp/held.ndjson
 python3 -B scripts/run_survey_viewer_check.py http://localhost:3000/locked.html
 ```
+
+### Height marks on a loose stack
+
+After the measurement comparison, choose **Try a loose wye on 1/64″ marks**.
+Keep the +1/16″ space proposal and the same two error bounds. Release both
+run stops together so the stack wye can translate and rotate. Test the
+original elevation, then both signs at each distance through ±1/16″.
+Subdivide grade and solve the cut at each mark. Only call the first passing
+distance nearest if both signs at every smaller distance were resolved.
+The measurement comparison does not change the nominal layout or authorize
+moving an installed stack.
+
+| Nearest successful height mark | Frozen inputs |
+| --- | ---: |
+| Lower 2/64″ | 5 |
+| Lower 1/64″ | 30 |
+| Keep height | 45 |
+| Raise 1/64″ | 20 |
+| Raise 2/64″ | 5 |
+| Raise 3/64″ | 20 |
+
+P02-2 moves down one mark. P01-4 moves up three. P03-4 stays in place.
+All 125 synthetic cases now have a full witness under these specific errors.
+This is a minimum over tested marks only. Intermediate elevations may need
+less movement. These nominal numbers omit molded shape, seat and placement
+errors. No physical validation is implied.
+
+```
+node_modules/.bin/vite-node scripts/height-marks.ts | python3 -B scripts/height_marks_check.py /tmp/held.ndjson
+```
+
+Use the same held input file as the survey study. Independent interval checks
+covered 2,330 grade boxes. All 125 full placements replayed with worst
+residual below 3e-13″.

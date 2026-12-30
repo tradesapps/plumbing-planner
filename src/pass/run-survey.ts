@@ -4,7 +4,7 @@ import { ventSite } from "./vent-choice";
 
 export const holeError = 1 / 64,
   wallError = 1 / 32;
-export function surveyRun(input: Setup, gain: number, limit = 2048) {
+export function surveyRun(input: Setup, gain: number, limit = 2048, shift = 0) {
   if (
     ![0, 1 / 32, 1 / 16].includes(gain) ||
     !input.locks.vent ||
@@ -14,13 +14,15 @@ export function surveyRun(input: Setup, gain: number, limit = 2048) {
     input.depth > 1.6
   )
     throw Error("Expected an original pinned wall");
+  if (!Number.isInteger(shift * 64) || Math.abs(shift) > 1 / 16)
+    throw Error("Check stack mark");
   const initial = locked(input);
   const first = initial.pick.q.row.fixed.fitting!;
   const depth = input.depth + gain - wallError;
   const wall = ventSite(depth);
   function assess(full: boolean) {
     return postRange(0, 0, full, limit, holeError, false, {
-      height: first.join.y,
+      height: first.join.y + shift,
       depth,
       accept(cut, pitch) {
         const t = wall.trial(cut, 0, pitch);
@@ -59,9 +61,10 @@ export function surveyRun(input: Setup, gain: number, limit = 2048) {
   });
   const row = result.pick;
   const next = row.q.row.fixed.fitting!;
+  const moved = (stop: typeof first.above) => stop.clone().setY(stop.y + shift);
   const drift = Math.max(
-    next.below.distanceTo(first.below),
-    next.above.distanceTo(first.above),
+    next.below.distanceTo(moved(first.below)),
+    next.above.distanceTo(moved(first.above)),
   );
   const gap = row.q.row.physical.gap - holeError,
     reserve = row.reserve - holeError;
@@ -78,4 +81,23 @@ export function surveyRun(input: Setup, gain: number, limit = 2048) {
     ...details,
     proof: { drift, cut, pitch, gap, reserve, row, result },
   };
+}
+
+// A wye may be shifted only in this separate loose-stack comparison.
+// Search both signs at each distance before selecting a winner.
+export function heightMarks(input: Setup, limit = 2048) {
+  const tried = [];
+  let open = false;
+  for (let tick = 0; tick <= 4; tick++) {
+    const batch = (tick ? [tick, -tick] : [0]).map((n) => ({
+      shift: n / 64,
+      study: surveyRun(input, 1 / 16, limit, n / 64),
+    }));
+    tried.push(...batch);
+    const found = batch.filter((v) => v.study.status === "pass");
+    if (found.length)
+      return { tried, found, status: open ? "closer-unknown" : "nearest" };
+    open ||= batch.some((v) => v.study.status === "unfinished");
+  }
+  return { tried, found: [], status: open ? "unfinished" : "excluded" };
 }

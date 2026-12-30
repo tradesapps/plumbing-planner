@@ -234,3 +234,16 @@
 .stress[data-status="allowance"] strong {
   color: #8d5012;
 }
+#marksHeight {
+  width: 100%;
+  border: 1px solid #779994;
+  padding: 9px;
+  font-size: 13px;
+  color: #095853;
+}
+#marked {
+  background: #eef6f3;
+  color: #18554a;
+  padding: 10px;
+  border-radius: 6px;
+}
