@@ -38,6 +38,22 @@ no determination about approval, joint flexibility, actual access or
 unmodeled systems. The negative checks cover the named family and constraints
 only. See [the hidden returns](triple.md) and [the shared wall](tandem.md).
 
+## Start with a decision
+
+The first chapter has four shortcuts. Each opens the same underlying
+measurement and fitting controls. Select **All controls** to return to
+the original experiment.
+
+| Start | What to try | What the comparison establishes |
+| --- | --- | --- |
+| `/tour.html?example=A14` | Restore original elbows | The first drop stays fixed. A fourth elbow holds the center mark where three cannot cover the measurement range. |
+| `/tour.html?example=A17` | Inspect high and far outlet, then try a shorter drop | The pinned reading fails for any number of these Revit hub elbows. A different drop makes the same outlet reachable. |
+| `/tour.html?example=B26` | Switch to Revit | Four height ranges work with printed dimensions. Two are verified with the table values. The other two are open. |
+| `/tour.html?example=B05` | Request ¼″ between hubs | The overshoot works at ⅛″ and misses the larger preference even with more elbows in this model. |
+
+A17 shows a conditional exclusion. B26 shows an unfinished search.
+Neither establishes that a bathroom has no physical route.
+
 ## Package and verify
 
 Run from the project root. Use an output path where you want to keep the
@@ -48,6 +64,8 @@ and license notices. No server or installation is needed to use it.
 node scripts/package-tour.mjs /tmp/Reach-walkthrough.html
 python3 -B scripts/tour_viewer_check.py /tmp/Reach-walkthrough.html
 python3 -B scripts/tour_viewer_check.py http://localhost:3000/tour.html
+python3 -B scripts/examples_viewer_check.py /tmp/Reach-walkthrough.html
+python3 -B scripts/examples_viewer_check.py http://localhost:3000/tour.html
 ```
 
 The local browser check supplies the HTML from memory on each navigation

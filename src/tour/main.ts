@@ -1,3 +1,4 @@
+import { examples } from "./examples";
 import misses from "../../misses.html?raw";
 import locked from "../../locked.html?raw";
 import "./style.css";
@@ -72,6 +73,7 @@ async function start() {
   );
   if (i < 2) {
     await import("../triple/misses-page");
+    if (i === 0) examples(params.get("example"));
     if (i === 1) {
       el<HTMLButtonElement>("#cases button").click();
       el<HTMLButtonElement>("#orders .budget").click();

@@ -135,3 +135,77 @@
     display: none;
   }
 }
+.guided .exampleNav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 15px;
+}
+.guided .exampleNav a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #193d47;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid #ccdbd9;
+  border-radius: 7px;
+  padding: 9px 7px;
+}
+.guided .exampleNav a[aria-current] {
+  background: #e4f2ed;
+  color: #006453;
+  border-color: #006453;
+}
+.guided .exampleNav b {
+  color: #006453;
+  letter-spacing: 0.03em;
+  font-size: 11px;
+}
+.guided .exampleActions {
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.guided .exampleActions a {
+  color: #06624f;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.guided .exampleActions button {
+  background: #006453;
+  color: white;
+  border: 0;
+  font-size: 13px;
+  min-height: 38px;
+}
+.guided[data-example]
+  :is(
+    #cases,
+    .methods,
+    #orders,
+    #counts,
+    #reset,
+    aside > h2,
+    aside > .notes,
+    #hubStudy .fields
+  ) {
+  display: none;
+}
+.guided[data-example] #target {
+  margin-bottom: 10px;
+}
+.guided[data-example] #hubStudy {
+  padding-top: 6px;
+}
+.guided[data-example] #refChoice > label:first-child {
+  margin-top: 0;
+}
+@media (max-width: 380px) {
+  .guided .exampleNav a {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
