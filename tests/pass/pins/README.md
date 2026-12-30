@@ -23,3 +23,30 @@ Depth means added space behind the original 3½″ wall. Seed 5831007.
 
 These cases vary dimensions of one modeled assembly. They test solver behavior
 in this family. They cannot establish field feasibility or a general failure rate.
+
+## Observed results
+
+```
+node_modules/.bin/vite-node scripts/pin-trials.ts | python3 -B scripts/pin_trials_check.py
+```
+
+| Search | Full allowance | Clears wood only | Blocked within menu |
+| --- | ---: | ---: | ---: |
+| Both pipes held | 20 | 11 | 94 |
+| Release A, 17 marks | 36 | 63 | 26 |
+| Release A, include cuts between marks | 64 | 36 | 25 |
+
+All 20 full placements survived. Of the 44 additional full placements,
+38 replaced a blocked crossing and six restored missing allowance.
+28 full placements and one physical-only placement were absent on the grid.
+The 25 remaining failures have independent interval exclusions for bare
+clearance in the selected wall and cut range. No unfinished continuous queries.
+
+The checker compared 4,808 evaluated options, including both vent endpoints,
+two nominal diameters and the limiting depth. It replayed the 120 selected
+full assemblies including repeats across modes. The largest residual in these
+checks was below 3e-13 inches. Exception-only choices did not produce exports.
+
+One especially useful example is P02-2. Keeping both pieces blocks the crossing.
+Releasing A at marked lengths clears only the wood. The intermediate cut
+4.5859375″ meets the allowance. P10-3 clears only the wood even between marks.
