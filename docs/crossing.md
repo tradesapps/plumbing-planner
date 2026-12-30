@@ -30,3 +30,22 @@ The project report describes a large drain following a joist bay in the photogra
 - `node_modules/.bin/vite-node scripts/pass.ts /path/to/saved-job.json` prints a reduced profile and six variants. Use a local job file for the input. No prior route or verdict enters the calculation.
 - `npx vitest run tests/pass` checks member indexing, error bounds, a restrictive intermediate opening, common height shifts, contact and a separated case where the straight pipe misses but rejection is unwarranted.
 - `python3 scripts/pass_viewer_check.py http://localhost:3000/crossing.html` exercises the release UI at desktop and phone widths. An optional second argument loads the original saved example locally.
+
+## Can a single opening reach any point along the main?
+
+The three-hole test assumes all openings are crossed in order. The single-plane test drops that requirement. Pick **one** joist separating the post-trap drain from the main. Keep the branch a gravity drain, at least ¼″/ft, with 2⅜″ OD at that crossing. Its centerline must cross that joist's plane somewhere. This test covers the stated receiver segment and treats all its stations as available. It does not consider an upstream extension, another main, rising branches, a trap crossing the plane, or exits above the joists.
+
+**Why the whole main can be checked at its downstream end.** After any earlier connection the path can continue downstream on the main. The main drains at the required grade. The combined path cannot be shorter in plan than a straight line from the crossing to the most downstream point. This gives every tie-in the advantage of the entire segment. No particular wye or elbow angles are required. All distances are in inches and depths are positive down from joist top.
+
+Let R be the plan distance from the nominal bore center to the end of the main, d the bore depth, h the downstream depth, and g fall per horizontal inch. The best possible change in center position at the joist midplane lies within radius r = (hole diameter − pipe OD)/2. A tilted pipe’s elliptical section still contains a disk of radius OD/2 about the centerline. A center movement of (Δz, Δd) can improve the fall inequality by at most |Δd| + g |Δz|, hence at most r √(1 + g²). With independent height allowances e₁ and e₂ toward the most favorable heights, exclude this opening if r < 0 or if
+
+    d + g R − h − r √(1 + g²) − e₁ − e₂ > 0.
+
+For a route underneath that joist, ignore the actual pipe radius. Even a center touching the joist bottom needs at least the joist depth plus g times the plan distance across to the main. If this exceeds the deepest allowed receiving depth, the underside cannot help. If both choices fail, the joist separates the post-trap drain from that main **within the joist length**, assuming wood is continuous except for the entered opening, with no drilling, trimming, overpass, competing receiver or alternate waste line. Test going around each end separately by allowing the pipe to start at zero depth anywhere beyond that end. A nonpositive lower bound only leaves that bypass open to investigation.
+
+The reduced control has three member planes at 0, 16 and 32, a receiver at 38, and level bores at 4½″ deep. At the last member, the bore route is at least 0.0645″ short and the underside at least 1.125″ short. Both ends remain unexcluded. A depth error of ⅛″ can change that bore verdict. Under an error budget an open bound does not establish that the moving parts can actually meet.
+
+Use the authored horizontal main from a saved job. Its starting elevation must use the joist-top datum. The reader does not silently relocate a main or take its height from a saved route. Check whether any original tool adjusted that elevation. For the local case the two stored main endpoints agree with the entered start, fall and length. Each branch position and all downstream elevations still need a common field datum.
+
+- Run `node_modules/.bin/vite-node scripts/receiver.ts` or supply a saved job path.
+- `python3 scripts/receiver_controls.py | node_modules/.bin/vite-node scripts/receiver.ts --controls` checks the independent controls frozen at 9115992. Of 384 cases, the bound retains all 128 known paths and 128 center contacts, and excludes 128 separated cases. These are tests of the necessary condition. They grant the most favorable crossing, independent of wood thickness or fitting access.
