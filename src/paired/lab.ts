@@ -42,7 +42,7 @@ function graph(row: Picked) {
  <path d="M${x(q.cut)} 17v31" stroke="#182f39" stroke-width="2.5"/>
  <path d="M${x(q.cut) - 5} 12h10l-5 7z" fill="#182f39"/>
  <g fill="#374c57" font-size="12"><text x="14" y="65">${inches(w.lo, 6)} min</text><text x="326" y="65" text-anchor="end">${inches(w.hi, 6)} max</text></g></svg>
- <p>${w.tape ? `${w.tape.count} sixteenth-inch mark${w.tape.count === 1 ? "" : "s"} in the socket range.${w.tape.count === 1 ? " Only " + inches(w.tape.first, 4) + "." : ""}` : `No 1/16″ mark fits between the green limits at these grades. ${row.r.A.placement.x === row.r.A.site.center && row.r.B.placement.x === row.r.B.site.center ? "Other grades may allow a tape mark." : "The tape policy checks centered pipes only."}`}</p>`;
+ <p>${w.tape ? `${w.tape.count} sixteenth-inch mark${w.tape.count === 1 ? "" : "s"} in the socket range.${w.tape.count === 1 ? " Only " + inches(w.tape.first, 4) + "." : ""}` : `No 1/16″ mark fits between the green limits at these grades. ${row.r.A.placement.x === row.r.A.site.center && row.r.B.placement.x === row.r.B.site.center ? "Other grades may allow a tape mark." : "The tape policy checks centered pipes with bends on A only."}`}</p>`;
 }
 
 function field(row: Picked, s: Settings) {
@@ -100,6 +100,7 @@ function noHit(t: Trial) {
     );
   }
   if (
+    t.s.policy !== "combined" &&
     t.s.policy !== "opposite" &&
     t.proof.physical.excluded &&
     t.proof.physical.jog.reason === "spacing"
@@ -108,6 +109,12 @@ function noHit(t: Trial) {
       "bad",
       "Wyes too close in both patterns",
       "Under the stated assumptions these two layouts cannot fit. Even the best possible spacing falls short of 8″. Other arrangements are still open.",
+    );
+  if (t.s.policy === "combined" && t.outlet.physical.excluded)
+    return status(
+      "bad",
+      "No fit in these three layouts",
+      "The two spacing checks and the remaining outlet length exclude these arrangements. Alternative fittings or other branch shapes remain open.",
     );
   switch (t.query.answer) {
     case "cutoff":
@@ -166,13 +173,13 @@ function form(t: Trial) {
  <p>Plate and deck are aligned on each wall. Other framing stays fixed.</p><button class="primary">Check these openings</button></form></details>
  ${terminalInputs(t)}
  <div class="segments">${Object.entries(policies)
-   .filter(([k]) => k !== "opposite")
+   .filter(([k]) => k !== "opposite" && k !== "combined")
    .map(
      ([k, v]) =>
        `<button data-policy="${k}" aria-pressed="${k === s.policy}">${v}</button>`,
    )
    .join("")}</div>
- <button class="reverseBends" data-policy="opposite" aria-pressed="${s.policy === "opposite"}">${s.policy === "opposite" ? "Testing bends on B" : "Try bends on B"} <span>Same openings</span></button>
+ <div class="patternButtons"><button class="reverseBends" data-policy="opposite" aria-pressed="${s.policy === "opposite"}">${s.policy === "opposite" ? "Testing bends on B" : "Try bends on B"}</button><button class="reverseBends" data-policy="combined" aria-pressed="${s.policy === "combined"}">Try all three</button></div>
  <div class="usage"><label>Probe limit <select id="budget">${budgets.map((k) => `<option ${k === s.budget ? "selected" : ""}>${k}</option>`).join("")}</select></label><span>${t.query.tried} tried · ${t.query.fit.length} fit · ${t.query.near.length} near${t.query.cutoff ? " · incomplete" : ""}</span></div></div>`;
 }
 export function studyPanel(
@@ -189,7 +196,7 @@ export function studyPanel(
   el.innerHTML =
     form(t) +
     `<div class="labBody">${row ? answer(row) : noHit(t)}
- ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
+ ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && t.s.policy !== "combined" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
  ${
    row && q
      ? `<div class="cycle"><button data-step="-1" aria-label="Previous result" ${n < 2 ? "disabled" : ""}>‹</button><span>${index + 1} / ${n} · A ${inches(q.A.grade, 5)} · B ${inches(q.B.grade, 5)} per ft</span><button data-step="1" aria-label="Next result" ${n < 2 ? "disabled" : ""}>›</button></div>
@@ -202,7 +209,7 @@ export function studyPanel(
      : ""
  }
  ${spacingPanel(t)}
- <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Only Use room can move a pipe sideways inside a fixed opening. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
+ <details><summary>What did search cover?</summary><p>Presets, Free cut, 1/16″ cut and Use room test straight branches and bends on A with centered drops first. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. Use room tries off-center pipe positions for the offset pattern after Free cut misses. Try all three solves for pipe positions and connector lengths together in each layout. It chooses one balanced trial per layout and grade pair. It can still miss a cut. Bends on B checks a third layout separately with centered drops. It tries one connector length per grade pair, favoring a sixteenth-inch mark. All searches use a limited set of grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>
  <p>96 known positives and 48 additional tight cases were recovered in the extended synthetic test. Of the 48, 37 left under 1/16″ exposed. Field reliability is unmeasured.</p></details>
  </div><footer>Geometry only. Confirm pitch, fitting profiles, installation access and structural requirements.</footer>`;
   render(row?.r ?? null);
@@ -258,7 +265,7 @@ export function studyPanel(
 }
 
 function motion(row: Picked, s: Settings) {
-  if (s.policy !== "slide") return "";
+  if (s.policy !== "slide" && s.policy !== "combined") return "";
   const q = row.choice;
   const shift = (k: "A" | "B") => q[k].x - s.site[k].x;
   if (!shift("A") && !shift("B"))
@@ -302,6 +309,6 @@ function downstream(row: Picked) {
   const r = row.r;
   const d = r.B.model.centers.J.distanceTo(r.B.model.offset!.original);
   return `<div class="slideBox"><h2>Move the second wye <small>Downstream</small></h2>
-  <p>Two elbows on B shift its wye ${inches(d, 4)} along the main. Both drops stay centered. The outlet now limits how far the wye can go.</p>
+  <p>Two elbows on B shift its wye ${inches(d, 4)} along the main. The outlet limits how far the wye can go.</p>
   <div class="locate"><button data-inspect="bridge">Link gap · ${inches(r.main.gap, 4)}</button><button data-inspect="outlet">Exit gap · ${inches(r.main.outlet.gap, 4)}</button></div></div>`;
 }

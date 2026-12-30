@@ -69,3 +69,34 @@ export function stations(site: PairSite, pins: Pin[], strict: boolean) {
     }
   return rows.sort((a, b) => b.slack - a.slack);
 }
+
+// Joint station search. In the constrained case use only the exact
+// prescribed pair. A budget limits final assembled trials, not LP work.
+export function arrangements(
+  site: PairSite,
+  pins: Pin[],
+  strict: boolean,
+  values: { A: number[]; B: number[] },
+) {
+  const proposals = [];
+  const candidates = (wall: "A" | "B") => {
+    const lean = site.vents?.[wall];
+    if (lean != null) return [lean];
+    return [...new Set([...values[wall], minGrade])].filter(
+      (v) => v >= minGrade,
+    );
+  };
+  for (const ga of candidates("A"))
+    for (const gb of candidates("B")) {
+      const a = radius(site.A.diameter, ga, strict),
+        b = radius(site.B.diameter, gb, strict);
+      if (a < 0 || b < 0) continue;
+      for (const pattern of ["direct", "A", "B"] as const) {
+        const q = fitHeld(site, ga, gb, a, b, pins, pattern, true);
+        if (q) proposals.push({ ...q, pattern });
+      }
+    }
+  return proposals.sort(
+    (x, y) => y.slack - x.slack || Number(!!x.cut) - Number(!!y.cut),
+  );
+}

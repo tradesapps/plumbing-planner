@@ -1,3 +1,4 @@
+import { outletTable, combinedEmpty } from "./outlet-panel";
 import { blockedVent } from "./terminal-panel";
 import type { Coverage, Envelope } from "./spacing";
 import type { Trial } from "./trial";
@@ -20,20 +21,24 @@ const blurb = (p: Coverage) =>
 
 export function spacingPanel(t: Trial) {
   const p = t.proof;
-  return `<details class="proofCard" ${!t.entries.length ? "open" : ""}>
- <summary>${t.s.policy === "opposite" ? "Compare straight and bends on A" : p.physical.excluded ? "Both patterns ruled out" : p.reserve.excluded ? "Full allowance ruled out" : p.centered.excluded ? "Centered fit ruled out" : "What the spacing check covers"}</summary>
+  return (
+    outletTable(t) +
+    `<details class="proofCard" ${!t.entries.length ? "open" : ""}>
+ <summary>${t.s.policy === "opposite" || t.s.policy === "combined" ? "Compare straight and bends on A" : p.physical.excluded ? "Both patterns ruled out" : p.reserve.excluded ? "Full allowance ruled out" : p.centered.excluded ? "Centered fit ruled out" : "What the spacing check covers"}</summary>
  <p>${blurb(p)}</p>
  <table><caption>Upper bounds on wye spacing · need 8″</caption>
  <thead><tr><th>Drop position</th><th>Direct</th><th>Bends on A</th></tr></thead>
  <tbody>${rows.map(([key, name]) => `<tr><th>${name}</th>${(["direct", "jog"] as const).map((k) => `<td class="${p[key][k].excluded ? "excluded" : ""}">${print(p[key][k].upperMicros)}</td>`).join("")}</tr>`).join("")}</tbody></table>
  <p>Centered and Inside holes include the extra ⅛″ diameter. Wood only uses the pipe OD. Values below 8″ exclude the pattern. A larger bound cannot establish a fit. No grade means a drop cannot clear at the required fall.</p>
  <p>This table excludes bends on B from its scope. Continuous from ¼ to ½″/ft, both wye orders and all socket-compatible offset lengths. The connector runs at ⅜″/ft. Bounds ignore fixed vent directions and pins and use nominal catalog dimensions. Other fittings, grades and field conditions remain open.</p>
- </details>`;
+ </details>`
+  );
 }
 
 export function emptyChart(t: Trial) {
   const p = t.proof;
   if (t.query.terminalConflicts.length) return blockedVent(t);
+  if (t.s.policy === "combined") return combinedEmpty(t);
   if (t.s.policy === "opposite")
     return `<article><small>TWO BENDS ON B</small><strong>${t.query.cutoff ? "Search incomplete" : "No route to display"}</strong><p>No result for this selection of grades and cuts with centered drops. Other settings and layouts remain open.</p></article>`;
   const scope = p.physical.excluded

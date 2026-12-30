@@ -1,0 +1,232 @@
+{
+  "mode": "combined",
+  "sites": 128,
+  "referenceMaxError": 2.864289338439558e-14,
+  "replayed": 96,
+  "maxEndpointError": 2.1334777765716796e-14,
+  "seconds": 22.485401032000002,
+  "groups": {
+    "center-held": {
+      "n": 16,
+      "steps": {
+        "0": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 16,
+          "cutoff": 16
+        },
+        "1": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "5": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "21": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "100": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        }
+      },
+      "tight": 16,
+      "worstGap": 0.02786670911353273
+    },
+    "center": {
+      "n": 16,
+      "steps": {
+        "0": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 16,
+          "cutoff": 16
+        },
+        "1": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "5": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "21": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "100": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        }
+      },
+      "tight": 16,
+      "worstGap": 0.029884341309684093
+    },
+    "shift-held": {
+      "n": 16,
+      "steps": {
+        "0": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 16,
+          "cutoff": 16
+        },
+        "1": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "5": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "21": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "100": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        }
+      },
+      "tight": 16,
+      "worstGap": 0.0016812298926498492
+    },
+    "shift": {
+      "n": 16,
+      "steps": {
+        "0": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 16,
+          "cutoff": 16
+        },
+        "1": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "5": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "21": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "100": {
+          "fit": 16,
+          "reserve": 0,
+          "empty": 0,
+          "cutoff": 0
+        }
+      },
+      "tight": 16,
+      "worstGap": 0.009937982468342987
+    },
+    "allowance": {
+      "n": 32,
+      "steps": {
+        "0": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 32,
+          "cutoff": 32
+        },
+        "1": {
+          "fit": 0,
+          "reserve": 32,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "5": {
+          "fit": 0,
+          "reserve": 32,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "21": {
+          "fit": 0,
+          "reserve": 32,
+          "empty": 0,
+          "cutoff": 0
+        },
+        "100": {
+          "fit": 0,
+          "reserve": 32,
+          "empty": 0,
+          "cutoff": 0
+        }
+      },
+      "tight": 32,
+      "worstGap": 0.010989852209900786
+    },
+    "short": {
+      "n": 32,
+      "steps": {
+        "0": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 32,
+          "cutoff": 0
+        },
+        "1": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 32,
+          "cutoff": 0
+        },
+        "5": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 32,
+          "cutoff": 0
+        },
+        "21": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 32,
+          "cutoff": 0
+        },
+        "100": {
+          "fit": 0,
+          "reserve": 0,
+          "empty": 32,
+          "cutoff": 0
+        }
+      },
+      "tight": 0,
+      "worstGap": null
+    }
+  }
+}

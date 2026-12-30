@@ -3,7 +3,7 @@ import {
   terminalConflict,
   type Terminals,
 } from "./terminal";
-import { stations } from "./slide";
+import { stations, arrangements } from "./slide";
 import { connectorWindow, downstreamWindow } from "./window";
 import { grades } from "../wall/model";
 import { gradeWindow } from "../study/search";
@@ -123,7 +123,7 @@ function priority(a: Suggestion, b: Suggestion) {
 }
 
 export type Policy =
-  "menu" | "length" | "adaptive" | "tape" | "slide" | "opposite";
+  "menu" | "length" | "adaptive" | "tape" | "slide" | "opposite" | "combined";
 export function findPair(
   site: PairSite,
   budget = 100,
@@ -131,9 +131,15 @@ export function findPair(
   policy: Policy = "adaptive",
 ) {
   if (
-    !["menu", "length", "adaptive", "tape", "slide", "opposite"].includes(
-      policy,
-    )
+    ![
+      "menu",
+      "length",
+      "adaptive",
+      "tape",
+      "slide",
+      "opposite",
+      "combined",
+    ].includes(policy)
   )
     throw Error("Unknown search policy");
   if (!Number.isSafeInteger(budget) || budget < 0 || budget > 1000)
@@ -177,7 +183,7 @@ export function findPair(
     reserve: 0,
   });
   const opposite = policy === "opposite";
-  const counts = opposite ? [] : patterns.map(counter);
+  const counts = opposite || policy === "combined" ? [] : patterns.map(counter);
   let total = A.values.length * B.values.length * counts.length;
   let tried = 0;
   function probe(
@@ -186,12 +192,13 @@ export function findPair(
     row: ReturnType<typeof counter>,
     ax = site.A.x,
     bx = site.B.x,
+    onB = opposite,
   ) {
     tried++;
     row.tried++;
     const r = assemble(
-      at("A", ga, opposite ? 0 : row.cut, ax),
-      at("B", gb, opposite ? row.cut : 0, bx),
+      at("A", ga, onB ? 0 : row.cut, ax),
+      at("B", gb, onB ? row.cut : 0, bx),
     );
     if (!holds(r, pins)) {
       row.pinnedOut++;
@@ -235,6 +242,7 @@ export function findPair(
         if (w) extra.push({ ga, gb, cut: w.tape?.best ?? w.best });
       }
   } else if (
+    policy !== "combined" &&
     policy !== "menu" &&
     !fit.length &&
     tried === total &&
@@ -294,6 +302,22 @@ export function findPair(
         const row = counter(cut);
         counts.push(row);
         probe(ga, gb, row, ax, bx);
+      }
+    }
+  }
+  if (policy === "combined" && A.values.length && B.values.length) {
+    for (const strict of [true, false]) {
+      if (fit.length || tried < total) break;
+      const proposals = arrangements(site, pins, strict, {
+        A: A.values,
+        B: B.values,
+      });
+      total += proposals.length;
+      for (const q of proposals) {
+        if (tried >= budget) break;
+        const row = counter(q.cut);
+        counts.push(row);
+        probe(q.ga, q.gb, row, q.ax, q.bx, q.pattern === "B");
       }
     }
   }

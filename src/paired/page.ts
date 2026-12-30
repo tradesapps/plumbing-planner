@@ -409,3 +409,14 @@ if (query === "vents") {
   );
   camera("A", "A");
 }
+
+if (query === "outlet") {
+  showTest(
+    solve({
+      ...settings,
+      site: { ...examples.outlet.site, vents: { A: 0.45, B: 0.44 } },
+      policy: "combined",
+    }),
+  );
+  camera("detail");
+}

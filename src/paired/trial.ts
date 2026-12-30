@@ -1,3 +1,4 @@
+import { outletCover } from "./outlet";
 import { terminalReport } from "./terminal";
 import { coverage, agrees } from "./spacing";
 import { compareStops } from "./datum";
@@ -13,6 +14,18 @@ import { Vector3 as V } from "three";
 
 export const examples = {
   original: { name: "Shared drain", site: original },
+  outlet: {
+    name: "Short main · A at 25⅞″",
+    site: { A: { x: 25.875, diameter: 2.7 }, B: { x: 26.25, diameter: 2.75 } },
+  },
+  reduced: {
+    name: "Short main · A at 25 15/16″",
+    site: { A: { x: 25.9375, diameter: 2.7 }, B: { x: 26.25, diameter: 2.75 } },
+  },
+  exhausted: {
+    name: "Short main · A at 26″",
+    site: { A: { x: 26, diameter: 2.7 }, B: { x: 26.25, diameter: 2.75 } },
+  },
   long: {
     name: "Beyond the menu",
     site: {
@@ -76,13 +89,14 @@ export const settings: Settings = {
   pins: [],
 };
 export const errors = [0, 1 / 64, 1 / 32, 1 / 16];
-export const budgets = [0, 21, 64, 100, 200];
+export const budgets = [0, 1, 5, 21, 64, 100, 200];
 export const policies = {
   menu: "Presets",
   adaptive: "Free cut",
   tape: "1/16″ cut",
   slide: "Use room",
   opposite: "Bends on B",
+  combined: "All three",
 };
 export function solve(s: Settings) {
   if (
@@ -117,8 +131,19 @@ export function solve(s: Settings) {
   const query = findPair(s.site, s.budget, pins, s.policy);
   const entries = [...query.fit, ...query.near];
   const proof = coverage(s.site);
+  const outlet = outletCover(s.site, proof);
   for (const q of entries) {
-    if (q.offsetSide === "B") continue; // coverage only encloses direct and A-offset geometry
+    if (q.offsetSide === "B") {
+      const mode =
+        q.status === "fit"
+          ? q.A.x === s.site.A.x && q.B.x === s.site.B.x
+            ? "centered"
+            : "reserve"
+          : "physical";
+      if (outlet[mode].b?.excluded)
+        throw Error("Witness contradicts downstream bound");
+      continue;
+    } // coverage only encloses direct and A-offset geometry
     const key = q.cut ? "jog" : "direct";
     const centered = q.A.x === s.site.A.x && q.B.x === s.site.B.x;
     const use =
@@ -133,7 +158,7 @@ export function solve(s: Settings) {
     )
       throw Error("Witness contradicts the spacing bound");
   }
-  return { s: { ...s, pins }, query, entries, proof };
+  return { s: { ...s, pins }, query, entries, proof, outlet };
 }
 export type Trial = ReturnType<typeof solve>;
 export function select(t: Trial, index = 0) {
@@ -181,6 +206,7 @@ export function serialize(t: Trial, index = 0) {
     verdict: t.query.answer,
     probes: t.query.tried,
     spacing: t.proof,
+    outlet: t.outlet,
     selected: row?.choice ?? null,
     comparison: row ? compareStops(row.r, t.s.pins) : null,
     ends: row
@@ -205,6 +231,21 @@ export function restore(x: ReturnType<typeof serialize>) {
   const t = solve(x.settings);
   if (x.spacing !== undefined && !agrees(t.s.site, x.spacing))
     throw Error("Changed spacing calculation");
+  if (x.outlet !== undefined) {
+    if (x.outlet.requiredMicros !== t.outlet.requiredMicros)
+      throw Error("Changed outlet requirement");
+    for (const mode of ["centered", "reserve", "physical"] as const) {
+      const a = x.outlet[mode],
+        b = t.outlet[mode];
+      if (
+        a.excluded !== b.excluded ||
+        a.b?.excluded !== b.b?.excluded ||
+        a.b?.reason !== b.b?.reason ||
+        a.b?.upperMicros !== b.b?.upperMicros
+      )
+        throw Error("Changed outlet bound");
+    }
+  }
   const row = select(t, x.index);
   if (t.s.site.vents) {
     for (const side of ["A", "B"] as const)

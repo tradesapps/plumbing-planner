@@ -87,3 +87,13 @@ npx vite-node scripts/outlet-challenge.ts /tmp/outlet.json /tmp/prior.json prior
 ```
 
 The [prior result](outlet-before.json) uses Use room followed by centered B with the same remaining budget. Limits of 0, 1, 5, 21 and 100 count candidate probes. Computation used to generate a candidate is separate. Search can leave probes unused. The control tests current capabilities with measurements supplied, not performance on random real sites.
+
+**Combined placement.** On these same known cases [combined](outlet-after.json) adds lateral positioning, exact pin equations and the outlet socket constraint for B. All 64 positive examples were recovered, including 32 with the real inlet held. The prior policies together found 32 and 16 respectively. Both versions found zero at zero probes. The prior results plateaued by five probes. Combined found a witness at one final probe per positive case after generating and ranking the linear programs. This is a measure of final probes only. The combined solve did more work per probe. Both times are in the linked summaries.
+
+The new search also found all 32 allowance-only examples separately. All 96 selected routes had at least one exposed length below 1/16″. Python regenerated each route including held ends to within 3 × 10⁻¹⁴″. A separate check rejected all three patterns in the 32 short controls, even with the extra clearance removed. The other 96 remained open under the physical constraint. A scalar inverse calculation confirmed the classification and outward rounding of 384 bounds, with less than one millionth inch excess. These are synthetic regression totals on a deliberately restricted construction, with real fitting pitch and dimensions still unverified.
+
+```sh
+npx vite-node scripts/outlet-challenge.ts /tmp/outlet.json /tmp/combined.json combined
+npx vite-node scripts/check-outlet.ts /tmp/outlet.json >/tmp/bounds.json
+python3 -B scripts/check_outlet.py /tmp/bounds.json
+```

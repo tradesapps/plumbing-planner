@@ -25,27 +25,43 @@ function reduce(basis: Basis, plane: Plane) {
   if (Math.abs(d) < 1e-10) return Math.abs(b) < 1e-8 ? basis : null;
   return [...basis, { pivot, row: { v: v.map((x) => x / d), b: b / d } }];
 }
-function optimize(locked: Plane[], limits: Plane[]) {
+function optimize(locked: Plane[], limits: Plane[], preferCenter: boolean) {
   let equal: Basis = [];
   for (const e of locked) {
     const next = reduce(equal, e);
     if (!next) return null;
     equal = next;
   }
+  // Absolute motion is piecewise linear. Include the two zero-motion
+  // planes when breaking ties, without making them constraints.
+  const planes = preferCenter
+    ? [...limits, { v: [1, 0, 0, 0], b: 0 }, { v: [0, 1, 0, 0], b: 0 }]
+    : limits;
   let best: number[] | null = null;
   function vertex(basis: Basis, start: number) {
     if (basis.length === 4) {
       const x = [0, 0, 0, 0];
       for (const { pivot, row } of [...basis].reverse())
         x[pivot] = row.b - dot(row.v, x);
-      if (!x.every(Number.isFinite) || (best && best[3] >= x[3])) return;
+      if (!x.every(Number.isFinite)) return;
+      if (best) {
+        const diff = x[3] - best[3];
+        const drift = (p: number[]) => Math.abs(p[0]) + Math.abs(p[1]);
+        if (
+          preferCenter
+            ? diff < -1e-10 ||
+              (Math.abs(diff) <= 1e-10 && drift(x) >= drift(best))
+            : diff <= 0
+        )
+          return;
+      }
       if (limits.some((q) => dot(q.v, x) > q.b + 1e-10)) return;
       if (locked.some((q) => Math.abs(dot(q.v, x) - q.b) > 1e-9)) return;
       best = x;
       return;
     }
-    for (let i = start; i <= limits.length - (4 - basis.length); i++) {
-      const next = reduce(basis, limits[i]);
+    for (let i = start; i <= planes.length - (4 - basis.length); i++) {
+      const next = reduce(basis, planes[i]);
       if (next && next !== basis) vertex(next, i + 1);
     }
   }
@@ -60,16 +76,31 @@ export function fitHeld(
   a: number,
   b: number,
   pins: Pin[],
+  pattern: "A" | "B" | "direct" = "A",
+  preferCenter = false,
 ) {
-  if (pins.some((p) => p.id === "B.before" || p.id === "B.middle")) return null;
   const { A, B } = site;
-  // Every sampled assembly uses A's offset branch before B's wye.
+  // Work in the A-before-B region. Do not infer a negative if it fails.
   // The probe values need not individually be feasible. They yield the
   // coefficients of the same rigid geometry used by the final replay.
   const left = (dx: number, cut: number) =>
-    branch("A", { x: A.x + dx, grade: ga }, A.diameter, false, cut, A.x);
-  const right = (dx: number) =>
-    branch("B", { x: B.x + dx, grade: gb }, B.diameter, false, 0, B.x);
+    branch(
+      "A",
+      { x: A.x + dx, grade: ga },
+      A.diameter,
+      false,
+      pattern === "A" ? cut : 0,
+      A.x,
+    );
+  const right = (dx: number, cut = 2.5) =>
+    branch(
+      "B",
+      { x: B.x + dx, grade: gb },
+      B.diameter,
+      false,
+      pattern === "B" ? cut : 0,
+      B.x,
+    );
   const step = 0.125;
   const l = left(0, 2.5),
     r = right(0);
@@ -77,7 +108,11 @@ export function fitHeld(
   const samples = [
     assemble(left(step, 2.5), r),
     assemble(l, right(step)),
-    assemble(left(0, 2.5 + step), r),
+    pattern === "A"
+      ? assemble(left(0, 2.5 + step), r)
+      : pattern === "B"
+        ? assemble(l, right(0, 2.5 + step))
+        : origin,
   ];
   if ([origin, ...samples].some((p) => p.main.first !== "A")) return null;
   function linear(measure: (p: Assembly) => number) {
@@ -85,7 +120,9 @@ export function fitHeld(
     return { constant, v: samples.map((p) => (measure(p) - constant) / step) };
   }
   const locked: Plane[] = [];
+  if (pattern === "direct") locked.push({ v: [0, 0, 1, 0], b: 0 });
   for (const pin of pins) {
+    if (!origin.cuts[pin.id]) return null;
     for (const end of ["a", "z"] as const)
       for (const axis of ["x", "y", "z"] as const) {
         const { v, constant } = linear((p) => p.cuts[pin.id]![end][axis]);
@@ -99,20 +136,28 @@ export function fitHeld(
     { v: [0, -1, 0, 1], b: b },
     { v: [0, 0, 0, -1], b: 0 },
   ];
-  for (const id of ["A.before", "A.middle", "A.branch", "bridge"] as const) {
+  const relevant =
+    pattern === "direct"
+      ? (["bridge", "outlet"] as const)
+      : pattern === "B"
+        ? (["B.before", "B.middle", "B.branch", "bridge", "outlet"] as const)
+        : (["A.before", "A.middle", "A.branch", "bridge"] as const);
+  if (pattern === "B") limits.push({ v: [0, 0, 1, 0], b: 5.5 });
+  for (const id of relevant) {
     const { v, constant } = linear((p) => p.cuts[id]!.gap);
     limits.push({ v: [...v.map((x) => -x), 1], b: constant });
   }
-  const opt = optimize(locked, limits);
+  const opt = optimize(locked, limits, preferCenter);
   if (!opt) return null;
   const [da, db, dc, slack] = opt;
-  if (dc < -1 - 1e-10 || dc > 1 + 1e-10) return null;
+  const maxCut = pattern === "B" ? 8 : 3.5;
+  if (dc < -1 - 1e-10 || dc > maxCut - 2.5 + 1e-10) return null;
   return {
     ga,
     gb,
     ax: A.x + da,
     bx: B.x + db,
-    cut: Math.max(1.5, Math.min(3.5, 2.5 + dc)),
+    cut: pattern === "direct" ? 0 : Math.max(1.5, Math.min(maxCut, 2.5 + dc)),
     slack,
   };
 }

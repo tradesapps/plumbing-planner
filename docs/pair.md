@@ -200,3 +200,21 @@ Open **[/pair.html?case=vents](../pair.html?case=vents)**. This keeps the previo
 For a single straight vent from a square tee, the arm vector (1, −G/12, 0) must be perpendicular to the vent vector (L/12, 1, 0). Therefore the prescribed lean L **fixes** G. In the branch family here the requirement of ¼″/ft on each outer diagonal additionally implies (2305G)² ≥ 2(576+G)². The minimum wall grade is approximately 0.353616964″/ft. Between ¼ and that value the arm passes while the diagonal fails. The signed grade, squared inequality and centered bore diameter bound are tested with integer arithmetic. These exclusions apply to a straight vent, nominal tee, sweep and branch geometry only. Fitting pitch, a separate vent offset or an out-of-plane connection would require another model.
 
 Direction-constrained exports use reach-site-2 to prevent older clients silently dropping the axes. In the CLI pass a vents object inside site, such as `"vents":{"A":0.39,"B":0.42}`. Both fields are required, with null meaning free. Reopening reconstructs the route and compares the actual vent cut ends with each prescribed direction. Changing an opening retains vent constraints. The separate two-pattern spacing table ignores vent directions and pins so it stays a conservative upper bound.
+
+## What the last socket changes
+
+Go to **[/pair.html?case=outlet](../pair.html?case=outlet)**. Try **Bends on B** to keep both drop axes centered, then **Try all three** to search direct branches and bends on either side while using lateral room. Choose any of the three **Short main** sites to compare. They differ only in A’s bore location. Keep both example vent axes fixed at 0.45 and 0.44″/ft.
+
+| A center | Result | Limiting measurement |
+|---|---|---|
+| 25⅞″ | Very tight nominal fit | A moves left 0.047744″ within the opening. Exposed link and outlet each measure 0.009190″. |
+| 25 15/16″ | Clears wood with an exception | This witness needs 0.106678″ more opening diameter on A to keep the extra ⅛″. The minimum shortfall on the main at full allowance is 0.034899″. |
+| 26″ | All three patterns excluded | Even using all available room, B’s path is at least 0.034855″ short. Both other patterns fail the wye spacing test. |
+
+![Very short socket gap at the finite main outlet](reach/pair-outlet.jpg)
+
+The combined solver tries an interior placement for each pattern and grade pair. At fixed grades, translating either drop and changing the connector length moves every rigid cut end affinely within the chosen wye order. A small linear program maximizes a common lower bound on bore clearance and available length around the bends, link and outlet. Both ends of every held pipe are equality constraints. When the clearance score ties, less lateral motion wins. Rebuild each candidate, check the full assembly and replay the endpoints. If no standard fit appears, try the physical pipe OD separately, without modifying the original measurements. This is a candidate generator. A clearance-exception witness reports the deficit for that placement, not the smallest possible deficit.
+
+**Exclusion check.** At the two prescribed vent leans, the A and B grades are fixed. Use interval arithmetic to bound A’s direct station in the main, at all permitted lateral positions. For the B-side offset, verify that the station gain per inch of connector is positive. Even at minimum connector length and with the most favorable allowed drop positions the B wye must still be downstream of A. If the order cannot be established this check is unavailable. The remaining length after A must be at least 8 + 0.875 + 1.5 = 10.375″. This follows from spacing the two 601s, reaching the downstream stop and providing the outlet socket depth. No adjustment to the B connector can change how much main is left after A. Exclude all three patterns only if the separate direct and A-side checks also exclude their paths. Other shapes, components and orientations remain open.
+
+See the [128-case reference](../findings/paired/README.md#outlet-challenge--fixed-in-plane-vent-directions) for a CLI check. The **combined** policy counts assembled candidate probes after computing the placement proposals. Exhausting this budget does not demonstrate a physical obstruction.
