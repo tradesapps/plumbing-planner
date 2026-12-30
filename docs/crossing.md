@@ -27,6 +27,6 @@ The project report describes a large drain following a joist bay in the photogra
 
 ## Reproduce
 
-- `node_modules/.bin/vite-node scripts/pass.ts /path/to/saved-job.json` prints a reduced profile and six variants. The prior source is the authored job in the December 8 fixture on commit 12ebe9b. No prior route or verdict enters the calculation.
+- `node_modules/.bin/vite-node scripts/pass.ts /path/to/saved-job.json` prints a reduced profile and six variants. Use a local job file for the input. No prior route or verdict enters the calculation.
 - `npx vitest run tests/pass` checks member indexing, error bounds, a restrictive intermediate opening, common height shifts, contact and a separated case where the straight pipe misses but rejection is unwarranted.
 - `python3 scripts/pass_viewer_check.py http://localhost:3000/crossing.html` exercises the release UI at desktop and phone widths. An optional second argument loads the original saved example locally.
