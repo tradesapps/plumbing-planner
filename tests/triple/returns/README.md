@@ -1,0 +1,16 @@
+# Frozen wall-to-floor challenges
+
+Dec 30, 14:44 UTC. These files predate the discovery run. A is the development batch. Keep B reserved until a recovery algorithm and its limits are committed. The answers exist for independent verification only. Never give their cuts, axes, rolls or margins to discovery.
+
+Each batch has 44 terminals. The first 12 test a free middle corner. The next 12 end within ½″ of the drop in X. The following 12 return from a middle corner at least ¾″ outside the two endpoint X coordinates. For the latter 24, constrain the middle **center** to an interval of width ⅛, 1/32 or 1/64″ as a placement challenge. This does not represent a gap through which the physical elbow fits. The final eight are shallow controls. Even a ½″ setback requires the first center at least 2″ down and the next at least another 1¼″ below that, allowing only seated cuts and elbows through 60°.
+
+The Python generator works backwards from a planted terminal direction. It chooses the preceding ray by rotation, then intersects a horizontal latitude with the middle turn cone. It checks the framing, separated non-neighbor profiles, fall, seats and endpoint ranges. A second forward calculation from relative rolls and cuts checks each construction. Inputs and answers have separate hashes. These synthetic positives deliberately share the nominal elbow library and framing model with the planner. They measure discovery under those assumptions only. Real shapes, glue access, permitted use and field dimensions remain unverified.
+
+Compare the original 1° search and a ¼° search with the same order. Keep bounded negative checks separate from search misses and budget stops. Record the original results before adapting discovery on A. Compare other fitting orders separately. A different working order can solve a terminal while leaving a miss on the specified sequence. Replay discoveries from cuts and relative rolls.
+
+From the project root, regenerate into a new directory and check the frozen hashes.
+
+```sh
+python3 -B scripts/freeze_returns.py /tmp/new-returns
+(cd tests/triple/returns && sha256sum -c SHA256SUMS)
+```
