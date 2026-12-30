@@ -1,0 +1,119 @@
+{
+  "cases": 384,
+  "trials": 1536,
+  "referenceMaxError": 2.8435583831733384e-14,
+  "replayed": 1536,
+  "maxEndpointError": 2.864289338439558e-14,
+  "seconds": 286.9392846740001,
+  "resumedAt": 0,
+  "groups": {
+    "direct-free": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 4096
+    },
+    "direct-arm": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 1024
+    },
+    "direct-branch": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 512
+    },
+    "direct-inlet": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 1936
+    },
+    "A-free": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 98,
+      "probes": 3328
+    },
+    "A-arm": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 106,
+      "probes": 832
+    },
+    "A-branch": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 512
+    },
+    "A-inlet": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 2048
+    },
+    "B-free": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 100,
+      "probes": 2476
+    },
+    "B-arm": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 98,
+      "probes": 619
+    },
+    "B-branch": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 0,
+      "probes": 512
+    },
+    "B-inlet": {
+      "n": 128,
+      "fit": 128,
+      "reserve": 0,
+      "empty": 0,
+      "cutoff": 0,
+      "underSixteenth": 113,
+      "probes": 1880
+    }
+  }
+}

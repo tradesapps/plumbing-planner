@@ -1,3 +1,4 @@
+import { pinEvidence } from "./pin-panel";
 import { terminalInputs, terminalOutput } from "./terminal-panel";
 import { spacingPanel } from "./spacing-panel";
 import { radius } from "./slide";
@@ -128,7 +129,7 @@ function noHit(t: Trial) {
         "warn",
         "No fit found here",
         t.s.pins.length
-          ? "Pins limit the available routes. Release a test pin or change the search."
+          ? "No trial matched every held end. The pins remain in place. Another arrangement or grade may still work."
           : "Checked only the listed patterns and settings. Other cuts, grades or fitting combinations may work.",
       );
     case "allowance-blocks-patterns":
@@ -196,6 +197,7 @@ export function studyPanel(
   el.innerHTML =
     form(t) +
     `<div class="labBody">${row ? answer(row) : noHit(t)}
+ ${pinEvidence(t, row?.r)}
  ${!row && !t.proof.physical.excluded && t.query.answer === "menu-miss" && t.s.policy !== "slide" && t.s.policy !== "combined" ? '<button class="primary slideBtn" data-policy="slide">Try space inside the holes</button>' : ""}
  ${
    row && q

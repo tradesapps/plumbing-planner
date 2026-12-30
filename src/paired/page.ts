@@ -1,3 +1,4 @@
+import { exampleConnector } from "./pin-panel";
 import { emptyChart } from "./spacing-panel";
 import "../wall/style.css";
 import "../study/style.css";
@@ -416,6 +417,18 @@ if (query === "outlet") {
       ...settings,
       site: { ...examples.outlet.site, vents: { A: 0.45, B: 0.44 } },
       policy: "combined",
+    }),
+  );
+  camera("detail");
+}
+
+if (query === "held") {
+  showTest(
+    solve({
+      ...settings,
+      site: examples.tight.site,
+      policy: "combined",
+      pins: [exampleConnector()],
     }),
   );
   camera("detail");

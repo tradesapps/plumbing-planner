@@ -111,3 +111,16 @@ npx vite-node scripts/hold-challenge.ts /tmp/hold.json /tmp/routes.jsonl run
 ```
 
 One hundred candidate probes per trial including retries. Run writes one record per trial and invokes the independent Python endpoint replay at the end. To resume an interrupted experiment, use resume in place of run with unchanged source and input.
+
+### Paired result
+
+| Held cut | [Baseline](hold-before.json) | [Use the held direction](hold-after.json) | New selections under 1/16″ exposed |
+|---|---:|---:|---:|
+| None | 384/384 | 384/384 | 198 |
+| A arm | 0/384 | 384/384 | 204 |
+| Diagonal or connector | 0/384 | 384/384 | 0 |
+| Inlet | 384/384 | 384/384 | 113 |
+
+No budget cutoff occurred. The baseline missed all 768 arm and branch pins before generating even one assembled probe. It never tried the grade already fixed by the known endpoints. The direction-aware search recovered the whole set. Independent scalar replay confirmed every returned route and held endpoint within 3 × 10⁻¹⁴″. On this box the two passes took about 670 and 287 seconds respectively. No wall-clock target follows.
+
+The second column of results measures recovery on the same cases after seeing baseline failures. Distinct sites number 384. Full precision is a deliberate assumption. This test alone cannot establish usability for field dimensions or the quality of the first suggestion. In particular, 515 first choices left less than 1/16″ of exposed pipe somewhere.

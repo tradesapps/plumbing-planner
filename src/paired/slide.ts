@@ -1,3 +1,4 @@
+import { fromHeld } from "./infer";
 import { fitHeld } from "./held-space";
 import type { Pin } from "./assembly";
 import type { PairSite } from "./search";
@@ -82,6 +83,8 @@ export function arrangements(
   const candidates = (wall: "A" | "B") => {
     const lean = site.vents?.[wall];
     if (lean != null) return [lean];
+    const held = fromHeld(wall, pins);
+    if (held.length) return held;
     return [...new Set([...values[wall], minGrade])].filter(
       (v) => v >= minGrade,
     );

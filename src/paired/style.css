@@ -596,3 +596,22 @@
   font-size: 12px;
   padding-inline: 5px;
 }
+.pinEvidence {
+  margin-block: 10px;
+  padding: 1px 12px;
+  background: #f3f8f7;
+  border-left: 3px solid #268170;
+}
+.pinEvidence code {
+  display: block;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #183d45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pinEvidence p {
+  color: #445d63;
+  line-height: 1.5;
+  margin-block: 7px;
+}
