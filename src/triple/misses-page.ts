@@ -1,3 +1,4 @@
+import { room, visible } from "./exposed";
 import "../bay/style.css";
 import "../bay/tags.css";
 import "../stack/style.css";
@@ -31,7 +32,16 @@ function focus(v: View) {
   draw();
 }
 const title = (v: number[]) => v.join("° · ") + "°";
-function show(id: string) {
+const gap = document.querySelector<HTMLSelectElement>("#gap")!;
+const cases = document.querySelector<HTMLSelectElement>("#spaceCase")!;
+for (const target of all.filter((t) => t.group !== "shallow"))
+  cases.append(new Option(target.id + " · " + target.group, target.id));
+cases.onchange = () => {
+  mode = "guide";
+  show(cases.value, Number(gap.value));
+};
+function show(id: string, requested = 0) {
+  cases.value = id;
   const q = all.find((r) => r.id === id)!;
 
   const rows = ordersFor("all").map((turns) => {
@@ -49,8 +59,13 @@ function show(id: string) {
     (count("open") + count("budget")) +
     " unfinished";
   e("orders").replaceChildren();
-  function pick(r: typeof initial, lower: string = "") {
-    const follow = id === "A05" && r.status === "budget";
+  function pick(
+    r: typeof initial,
+    lower: string = "",
+    study?: ReturnType<typeof room>,
+  ) {
+    gap.value = String(study ? requested : 0);
+    const follow = !study && id === "A05" && r.status === "budget";
     e("follow").hidden = !follow;
     const down = document.getElementById("down") as HTMLSelectElement;
     down.value = lower;
@@ -75,7 +90,7 @@ function show(id: string) {
       : "";
 
     const grid = mode === "guide" ? null : findReturn(item, +mode);
-    const p = next ? next.p : grid ? grid.p : r.p;
+    const p = study ? study.p : next ? next.p : grid ? grid.p : r.p;
     if (
       p &&
       (p.check.starts[0].distanceTo(wall.f.drop.a) > 1e-8 ||
@@ -83,15 +98,28 @@ function show(id: string) {
         p.check.axes[3].distanceTo(wall.f.axis) > 1e-9)
     )
       throw Error("Display terminals differ from recovered cut list");
-    const state = next
-      ? next.status
-      : p
+    const state = study
+      ? p
         ? "witness"
-        : grid
-          ? "sample"
-          : r.status;
-    const outcome =
-      state === "witness"
+        : study.kind === "excluded"
+          ? "excluded"
+          : "budget"
+      : next
+        ? next.status
+        : p
+          ? "witness"
+          : grid
+            ? "sample"
+            : r.status;
+    const outcome = study
+      ? {
+          kept: "Original cuts work",
+          same: "New cuts · same order",
+          changed: "Different order fits",
+          excluded: "Gap excluded in 27 orders",
+          unfinished: "Some orders still open",
+        }[study.kind]
+      : state === "witness"
         ? "Route recovered"
         : state === "sample"
           ? "No sampled route"
@@ -100,19 +128,28 @@ function show(id: string) {
             : state === "budget"
               ? "Work limit reached"
               : "Order still open";
-    const explanation = next
-      ? next.proof.boxes +
-        " intervals · " +
-        (Number(lower) > 0
-          ? "Changed end, " + lower + "″ lower."
-          : "Original end, trial bodies included.")
-      : grid
-        ? p
-          ? "A sampled roll clears the frame."
-          : "This spacing alone cannot rule out a route."
-        : r.proof.boxes + " intervals · " + r.probes + " midpoint trials.";
+    const explanation = study
+      ? study.p
+        ? "Started with " +
+          title(q.s.turns) +
+          ". " +
+          study.tested.length +
+          " orders rechecked."
+        : "The original route still works without this gap. Same endpoints and placement window."
+      : next
+        ? next.proof.boxes +
+          " intervals · " +
+          (Number(lower) > 0
+            ? "Changed end, " + lower + "″ lower."
+            : "Original end, trial bodies included.")
+        : grid
+          ? p
+            ? "A sampled roll clears the frame."
+            : "This spacing alone cannot rule out a route."
+          : r.proof.boxes + " intervals · " + r.probes + " midpoint trials.";
     e("target").innerHTML =
       "<b>" +
+      (study && !p ? "Original · " : "") +
       title(item.s.turns) +
       "</b>Target (" +
       [t.x, t.y, t.z].map(f).join(", ") +
@@ -129,6 +166,17 @@ function show(id: string) {
       (Number(lower) > 0 ? " · " + lower + "″ lower" : "") +
       " · " +
       outcome;
+    e("pipeFaces").textContent =
+      (study ? "Original minimum " + f(visible(study.original)) + "″. " : "") +
+      (p
+        ? "Visible pipe " +
+          f(p.build.cuts[1] - 1.5) +
+          "″ and " +
+          f(p.build.cuts[2] - 1.5) +
+          "″."
+        : study
+          ? "Required on both " + requested + "″."
+          : "Try a minimum on the original case.");
     e("cuts").innerHTML = p
       ? '<div class="row"><b>Cut length</b><b>Next roll</b></div>' +
         p.build.cuts
@@ -154,7 +202,10 @@ function show(id: string) {
             JSON.stringify(
               {
                 ...item,
-                mode: next ? "body" : mode,
+                mode: study ? "exposed" : next ? "body" : mode,
+                ...(study
+                  ? { minimumExposed: requested, originalOrder: q.s.turns }
+                  : {}),
                 lowerBy: Number(lower),
                 build: p.build,
                 scope: "Synthetic printed three-bend geometry only.",
@@ -183,13 +234,15 @@ function show(id: string) {
         p ? undefined : outcome,
       );
     buttons("[data-mode]").forEach((b) => {
-      press(b, !changed && b.dataset.mode === mode);
+      press(b, !study && !changed && b.dataset.mode === mode);
       b.onclick = () => {
         mode = b.dataset.mode!;
         pick(r);
       };
     });
-    buttons("#orders button").forEach((b, i) => press(b, rows[i] === r));
+    buttons("#orders button").forEach((b, i) =>
+      press(b, (!study || !!p) && rows[i] === r),
+    );
     draw();
   }
   for (const r of rows) {
@@ -205,6 +258,24 @@ function show(id: string) {
     e("orders").append(b);
   }
   e("reset").onclick = () => pick(initial);
+  function compare(value: number) {
+    requested = value;
+    mode = "guide";
+    if (!value) {
+      pick(initial);
+      return;
+    }
+    const t = room(q, value);
+    const selected = t.p
+      ? rows.find((row) => row.item.s.turns.join() === t.p!.s.turns.join())!
+      : initial;
+    pick(selected, "", t);
+  }
+  gap.onchange = () => compare(Number(gap.value));
+  if (requested) {
+    compare(requested);
+    return;
+  }
   const stop = rows.find((r) => r.status === "budget");
   if (
     stop &&

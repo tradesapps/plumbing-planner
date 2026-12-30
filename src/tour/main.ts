@@ -7,7 +7,7 @@ const steps = [
     key: "search",
     label: "Find a route",
     title: "What did the search miss?",
-    text: "A05 has a route. Try <b>1° steps</b>, then <b>Guided</b>. Watch the same two ends. The five cases below are the misses from 72 known routes.",
+    text: "A05 has a route. Try <b>1° steps</b>, then <b>Guided</b>. Then request <b>¼″</b> between hubs. The endpoints stay fixed.",
     evidence:
       "Guided search found all 72 in the original fitting orders. Fixed 1° steps found 67. These are generated challenges with known solutions.",
   },

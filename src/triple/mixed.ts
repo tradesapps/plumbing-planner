@@ -103,7 +103,13 @@ function grade(u: V) {
 // lip and profile conditions are affine in the other distance.
 // Optimize a common extra margin over that interval by bisection.
 export type Corridor = { left: number; right: number };
-export function best(s: Scheme, b: Branch, corridor?: Corridor, body = false) {
+export function best(
+  s: Scheme,
+  b: Branch,
+  corridor?: Corridor,
+  body = false,
+  exposed = 0,
+) {
   const { u, v } = b;
   if (!grade(u) || !grade(v)) return null;
   const solveD = Math.abs(u.x) > Math.abs(v.x);
@@ -115,6 +121,8 @@ export function best(s: Scheme, b: Branch, corridor?: Corridor, body = false) {
       : picture(s, b, r, (delta - r * u.x) / v.x);
   const reserves = (p: Path) => {
     const r = limits(p);
+    if (exposed > 0)
+      r.push(p.cuts[1] - 1.5 - exposed, p.cuts[2] - 1.5 - exposed);
     if (body) {
       // Along a shared axis each fitting extends by at least the larger
       // of its simulated ball radius and its center-to-mouth distance.

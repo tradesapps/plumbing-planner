@@ -55,6 +55,23 @@ with sync_playwright() as pw:
             q=save()
             assert q["id"]==k
             report(q)
+        page.select_option("#spaceCase","A05")
+        original=save()
+        page.select_option("#gap","0.25")
+        check("#result","Different order fits")
+        enlarged=save()
+        assert enlarged["s"]["end"]==original["s"]["end"]
+        assert enlarged["s"]["turns"]==[60,22.5,22.5]
+        assert min(enlarged["build"]["cuts"][1:3])>=1.75
+        report(enlarged)
+        page.select_option("#spaceCase","B26")
+        check("#result","Gap excluded in 27 orders")
+        assert page.is_disabled("#save")
+        page.select_option("#gap","0.0625")
+        assert page.is_disabled("#save")
+        page.select_option("#gap","0")
+        check("#result","Route recovered")
+        report(save())
         page.click("#onward")
         chapter("limit")
         check("#result","Work limit reached")

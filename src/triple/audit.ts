@@ -75,6 +75,7 @@ export function checkFamily(
     right: number;
     shell?: boolean;
     shoulder?: number;
+    exposed?: number;
     backtrack?: number;
   },
   probe?: (degrees: number) => boolean,
@@ -120,8 +121,17 @@ export function checkFamily(
     const sum = add(low(a), low(b));
     return neg(corridor?.shell && sum.lo < real(3).lo ? real(3) : sum);
   };
-  const len1 = spacing(first, second),
-    len2 = spacing(second, last);
+  const exposed = corridor?.exposed ?? 0;
+  if (!(exposed >= 0 && exposed <= 2)) throw Error("Check exposed pipe length");
+  // The exposed pipe is measured from mouth to mouth. A trial sphere
+  // may already impose a greater spacing, so take the tighter bound.
+  const separation = (a: I, b: I) => {
+    const seat = spacing(a, b);
+    const face = add(add(a, b), real(exposed));
+    return exposed === 0 ? seat : neg(bound(higher(-seat.hi, face.lo)));
+  };
+  const len1 = separation(first, second),
+    len2 = separation(second, last);
   if (seq.length === 2) {
     // d is the only inner length. Resolve the exact two possible
     // lateral components, relaxing each necessary constraint outwards.

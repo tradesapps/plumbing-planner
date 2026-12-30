@@ -74,6 +74,37 @@
           </select>
           <p id="changed"></p>
         </div>
+        <section id="hubStudy">
+          <div class="fields">
+            <div>
+              <label for="spaceCase">Original case</label
+              ><select id="spaceCase"></select>
+            </div>
+            <div>
+              <label for="gap">Between hubs</label>
+              <select id="gap">
+                <option value="0">As solved</option>
+                <option value="0.0625">At least 1/16″</option>
+                <option value="0.125">At least ⅛″</option>
+                <option value="0.25">At least ¼″</option>
+              </select>
+            </div>
+          </div>
+          <p id="pipeFaces"></p>
+          <details>
+            <summary>How is this measured?</summary>
+            <p>
+              Both inner pipes seat ¾″ at each end. The rest is visible pipe.
+              Choosing a minimum restarts from the original terminals and tries
+              the original order first. It can also try other orders. This is a
+              working preference. No code or access check is implied.
+            </p>
+            <p>
+              Changing search method or picking an order below clears the
+              preference. Order counts always show the original search.
+            </p>
+          </details>
+        </section>
         <div id="cuts"></div>
         <button id="save">Download cuts and rolls</button>
         <h2>Change the fitting order</h2>

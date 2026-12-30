@@ -120,3 +120,44 @@ The independent Python check starts at the receiving axis. It subdivides the fin
 ```sh
 node_modules/.bin/vite-node scripts/shoulder.ts | python3 -B scripts/shoulder_check.py
 ```
+
+## A little visible pipe between hubs
+
+In the first step of `/tour.html`, select ¼″ under **Between hubs**. The
+original A05 connection is real in the trial model, but leaves 0.00256″
+and 0.00563″ between facing mouths. For a quarter inch on both connectors,
+the original 60° / 45° / 45° order is excluded. A 60° / 22½° / 22½°
+arrangement meets the target without moving the terminals. Its two inner
+cuts are 2.15289″ and 3.25988″. B26 and B29 demonstrate the other outcome.
+
+Two fully seated ¾″ sockets leave the cut length minus 1½″ exposed. For
+a requested gap G, constrain adjacent center spacings by the sum of the
+two center-to-mouth lengths plus G. Keep the independent body constraint
+if it is larger. Apply the same bound in discovery and check both returned
+cuts before display. G is a preference here. No flex or partial seating.
+
+| Minimum exposed on both | Original cuts | Same order, new cuts | Changed order | All 27 orders excluded |
+| --- | ---: | ---: | ---: | ---: |
+| 1/16″ | 39 | 18 | 13 | 2 |
+| ⅛″ | 29 | 22 | 19 | 2 |
+| ¼″ | 19 | 22 | 29 | 2 |
+
+Every changed order in this run followed a scoped exclusion of the original.
+Each row reuses the same 72 original printed challenges. Search stops on
+the first witness. B26 and B29 require a particular sideways overshoot, with
+the middle center in a fixed 1/32″ interval. They still have original routes.
+For these two, a separate outlet-cone sweep eliminates all 27 triples at
+1/16″. Larger gaps are excluded by containment. It clips the admissible
+middle X by both minimum connector lengths, then bounds the depth cost at
+the extremes. The target side requires negative X on the last intermediate
+leg. Both signs for the preceding leg are checked. The proof covers 471 and
+563 angular intervals respectively. No claim about different terminal
+positions, moved placement windows, street fittings or extra bends.
+
+```
+node_modules/.bin/vite-node scripts/pipe-room.ts | python3 -B scripts/pipe_room_check.py
+```
+
+The independent reconstruction rechecks all 210 placements, including
+repeated choices, from cuts and relative roll angles. The placement gate
+limits the center of the fitting. It does not simulate a cutout.
