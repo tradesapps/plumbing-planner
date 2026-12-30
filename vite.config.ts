@@ -9,6 +9,7 @@ export default defineConfig({
         "wall.html",
         "study.html",
         "pair.html",
+        "bay.html",
       ],
     },
   },

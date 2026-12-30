@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Through the joists</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Floor section</span><small>2″ ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="View">
+          <button data-view="orbit" aria-pressed="true">3D</button
+          ><button data-view="top">Plan</button
+          ><button data-view="bore">Bore</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Joists</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="intro">
+          <h1>Through the joists</h1>
+          <p>
+            Keep both pipe ends fixed. Change the fitting limit to see which
+            paths reach the other side.
+          </p>
+          <label for="case">Floor layout</label>
+          <select id="case">
+            <option value="one">One joist · return to center</option>
+            <option value="two">Two joists · staggered openings</option>
+          </select>
+          <div class="fields">
+            <div>
+              <label for="diameter">Bore diameter</label
+              ><select id="diameter">
+                <option value="2.625">2⅝″</option>
+                <option value="2.5">2½″</option>
+                <option value="2.375">2⅜″</option>
+              </select>
+            </div>
+            <div>
+              <label for="grade">Axial fall / ft</label
+              ><select id="grade">
+                <option value="0.375">⅜″</option>
+                <option value="0.25">¼″</option>
+                <option value="0.5">½″</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <label>Elbow limit</label><span>22½° &amp; 45°</span>
+          </div>
+          <div id="cap" role="group" aria-label="Elbow limit">
+            <button>2</button><button>3</button><button>4</button
+            ><button>5</button><button>6</button>
+          </div>
+        </div>
+        <section id="result" aria-live="polite"></section>
+        <section id="inspect"></section>
+        <section class="notes">
+          <details open>
+            <summary>What did we search?</summary>
+            <p id="counts"></p>
+            <p>
+              Forward runs on one sloped plane. The pipes run straight through
+              the centers of the openings with 2½″ clear to a fitting face on
+              either side of each center. Minimum fall is ¼″ per foot.
+            </p>
+            <p>
+              One example per fitting sequence. A different plane, off-center
+              crossing, extra fitting or different part could change the result.
+            </p>
+          </details>
+          <details>
+            <summary>Dimensions and limits</summary>
+            <p>
+              Fixed cut ends face along the slope. Catalog 321 and 324 stop
+              offsets are 1½″ and ½″ with ¾″ insertion. The 324 BIM value
+              differs. Black shells are illustrative. Joists are 1½″ × 9¼″. The
+              requested ⅛″ extra diameter is a planning allowance.
+            </p>
+            <p>
+              This synthetic example checks nominal connections and bore passage
+              only. Confirm bodies, assembly access, structure, venting and
+              local requirements separately.
+            </p>
+          </details>
+          <button id="save">Download calculation ↓</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/bay/page.ts"></script>
+  </body>
+</html>

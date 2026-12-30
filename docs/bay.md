@@ -1,0 +1,27 @@
+# Through the joists
+
+Open `/bay.html` after `npm run build` and `npm run preview`. Set the one-joist case to three elbows, then try four without changing the framing. Switch to two joists and repeat at five and six. Change only the opening diameter to see a reserve shortfall and a wood intersection with the same cuts. Use Plan for the shifts, Bore for a close view and Download calculation for the cut list and reconstruction.
+
+![A cut through a centered bore](bay-joist.jpg)
+
+## What is fixed
+
+Inches, Y up. The two cut ends have forward tangents parallel to the inclined X axis. Their top datum is the joist top. The inlet is 3½″ below it. One joist is at X = 16 and Z = 4¼ at bore center. The two-joist case uses X = 16, 32 with Z = 3½, −2. The end is at Z = 0, X = 32 or 48 respectively. The joist depths and station locations describe synthetic controls.
+
+The search uses signed 2″ ABS bends with immersed ends. Catalog inputs follow [the earlier reach work](reach.md), including the 324 catalog assumption that differs from BIM. Center-to-stop setbacks for 321 and 324 are 1½″ and ½″. Full insertion is ¾″. At a crossing a straight pipe must pass through the center, parallel to the graded starting axis, with at least 2½″ from that center to each fitting lip or free end. The crossing adds no socket or joint.
+
+## What is searched
+
+The plane falls with X at g inches per foot, with h = √(1 + (g/12)²). Use in-plane distances S = h ΔX and Z = ΔZ. At heading θ the pipe advances by (cos θ, sin θ) per inch and its fall is g cos θ / hypot(cos θ, h sin θ). Each pipe runs forward with fall ≥ ¼″/ft. The minimum is a scenario setting. No roll out of this plane, change of pipe size, socket freedom, branch or arbitrary bore heading is included.
+
+Enumerate each signed list of up to six bends, partitioned at the joists with zero heading at each partition. For every span, subtract the minimum lengths required for the fitting faces and reserved straight ends. Nonnegative remaining lengths can reach a residual (s,z) exactly in real arithmetic when s ≥ 0 and s times the least and greatest direction slopes bound z. Any intermediate slope is a nonnegative combination of the two extremes. Seek the greatest common extra length before that split, to avoid placing every elbow at a limit. Each path represents an arrangement and a single choice of lengths. There can be infinitely many other cuts.
+
+Rejoin straight segments at the crossings, subtract stop setbacks to get actual cuts, then reconstruct using only the starts, cuts and turns. The numerical replay threshold is 10⁻⁸ inch, not joint play. Each independent nonzero shift needs at least two turns because both headings must be zero. This gives an exact count exclusion under the stated rules. Rounding and remaining model limitations prevent treating a failed floating-point search as physical impossibility.
+
+The horizontal bore has an elliptical pipe section, with major radius ½ OD × h and center drift ¾ × g/12 at the joist face. Compare both the nominal 2⅜″ OD and the requested extra ⅛″ diameter against the same hole. No drilling permission, fitting shell or joist capacity assessment is implied. Gray ends are reference tangents, with the cut boundaries shown in green.
+
+## Reproduction
+
+- `python3 scripts/bay_challenges.py` lays out controls independently before discovery. Only job data enters the search. Witnesses stay in tests.
+- `npx vitest run tests/bay` replays the planted controls and newly found answers, checks cut or bore perturbations and a limited search.
+- `python3 scripts/bay_viewer_check.py http://localhost:3000/bay.html` exercises a production preview using Python Playwright and Chromium at desktop and phone sizes.
