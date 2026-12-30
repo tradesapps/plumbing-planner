@@ -221,6 +221,17 @@ $("app").addEventListener("click", (e) => {
     panel();
     document.querySelector("aside")!.scrollTop = 0;
   }
+  if (d.inspect) {
+    const id = d.inspect as TubeId;
+    const [side, key] = id.split(".");
+    camera(
+      key && ["arm", "stub", "vent", "wall", "drop"].includes(key)
+        ? (side as View)
+        : "detail",
+    );
+    pick(id);
+    if (innerWidth < 760) $("world").scrollIntoView({ block: "center" });
+  }
   if (d.part) pick(d.part as PickId);
   if (d.pin) apply(changePin(plan, d.pin as TubeId));
   if (d.row) apply(selectRow(plan, plan.rows[Number(d.row)]));

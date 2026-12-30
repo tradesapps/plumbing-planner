@@ -12,7 +12,7 @@ import {
 } from "./trial";
 import type { Policy } from "./search";
 import type { Assembly } from "./assembly";
-import { title } from "./panel";
+import { title, datumTable } from "./panel";
 type Picked = NonNullable<ReturnType<typeof select>>;
 const inches = (n: number, dec = 5) =>
   (Math.abs(n) < 0.5 * 10 ** -dec ? 0 : n).toFixed(dec) + "″";
@@ -166,7 +166,7 @@ export function studyPanel(
  ${graph(row)}${field(row, t.s)}
  <div class="now"><dl>
  <dt>Lowest branch fall</dt><dd>${inches(q.branchFall, 6)}/ft</dd><dt>Link gap</dt><dd>${inches(q.linkGap)}</dd>
- <dt>Least exposed pipe</dt><dd>${inches(q.gap)}</dd><dt>Radial spare at bores</dt><dd>${inches(q.clearance)}</dd></dl></div>`
+ <dt>Least exposed pipe</dt><dd>${inches(q.gap)}</dd><dt>Radial spare at bores</dt><dd>${inches(q.clearance)}</dd></dl></div>${datumTable(row.r, t.s.pins)}`
      : ""
  }
  <details><summary>What did search cover?</summary><p>Centered drops and two patterns. Presets tries three fixed connector cuts. Free cut can solve for length after a miss. The 1/16″ grid applies to the offset connector alone. All three can try intermediate grades. ${t.query.cutoff ? "Budget reached." : "Other routes remain outside this search."}</p>

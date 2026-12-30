@@ -289,3 +289,55 @@
 .labBody details p {
   margin-top: 7px;
 }
+.datum[open] {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+}
+.datum summary {
+  font-size: 13px;
+}
+.datum p {
+  font-size: 13px;
+  margin: 8px 0;
+  color: #425760;
+}
+.motion {
+  font-size: 12px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.motion > div,
+.motion > button {
+  width: 100%;
+  padding: 6px 2px;
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 56px);
+  gap: 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--hair);
+  font: inherit;
+}
+.motion > div :first-child,
+.motion button :first-child {
+  text-align: left;
+  color: #036854;
+}
+.motion .moved,
+.datum .moved {
+  background: #fff1dd;
+  color: #823906;
+  padding: 6px;
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+}
+@media (max-width: 365px) {
+  .motion > div,
+  .motion > button {
+    grid-template-columns: 1fr repeat(3, 48px);
+    font-size: 11px;
+  }
+}

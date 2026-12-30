@@ -1,3 +1,6 @@
+import { compareStops } from "./datum";
+import rowsBim from "./bim.json";
+import type { Pin } from "./assembly";
 import { connectorCuts } from "./offset";
 import type { findPair } from "./search";
 import { svg } from "../wall/icons";
@@ -179,7 +182,7 @@ export function cuts(p: Plan) {
     .join("");
   return `<h2>Cut ends <small>${p.verified.length} fits remain</small></h2>
  <p>${r.status === "reserve" ? "Diagnostic lengths only. The opening allowance fails." : "Pin a pipe to keep both endpoints exact. Pick another opening pair in Options."}</p>
- <div class="partbook">${rows}</div><button class="primary" data-tab="explore">Back to options</button>`;
+ ${datumTable(r, p.pins)}<div class="partbook">${rows}</div><button class="primary" data-tab="explore">Back to options</button>`;
 }
 export function evidence(p: Plan, query?: Query) {
   const r = p.chosen,
@@ -204,4 +207,25 @@ export function evidence(p: Plan, query?: Query) {
  ${q ? `<h2>Replay from cut ends</h2><p>Largest joint error ${q.residual.toExponential(2)}″. ${q.ok ? "The ends, directions, grades and openings agree." : "Flagged " + q.errors.join(", ") + "."} Link cut ${size(r.main.bridge.cut)} includes 1½″ seated at each end.</p>` : ""}
  <h2>Field limits</h2><p>Two walls flanking a service space. One common 3″ main, one joist, free terminal axes. Nominal PVC 300, 304, 321, 401 and 601 parts. The fixture and trap are upstream of this test. Confirm actual shapes, grades, vent use, access and framing. Other connection patterns remain open.</p>
  <a href="/study.html">Explore continuous grades for a single wall</a>`;
+}
+
+export function datumTable(r: Assembly, pins: Pin[]) {
+  const result = compareStops(r, pins);
+  const num = (v: number) =>
+    v === 0 ? "—" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(4);
+  const conflict = result.heldConflicts.map((id) => title(id)).join(", ");
+  const rows = result.rows.filter((q) => q.moves || q.held);
+  const parts = Object.entries(rowsBim).filter(
+    ([id]) => id !== "321" || r.A.model.offset,
+  );
+  return `<details class="datum"><summary>Catalog vs. Revit · ${result.changed} lengths differ</summary>
+ <p>If Charlotte’s Revit tables use the drawing’s reference points, ${result.shifted} of ${result.rows.length} pipes would need an end moved at the same fitting centers. The 3D drawing keeps catalog cuts.</p>
+ ${conflict ? `<p class="moved">Pinned ends disagree on ${conflict}. No pins moved.</p>` : ""}
+ <p>Both ends of the link shift 0.005″ downstream. Its length stays the same. Tap a pipe to locate it.</p>
+ <div class="motion"><div><b>Pipe</b><b>Start</b><b>End</b><b>Length</b></div>
+ ${rows.map((q) => `<button data-inspect="${q.id}" class="${q.held && q.moves ? "moved" : ""}"><span>${title(q.id)}${q.held ? " · held" : ""}</span><span>${num(q.first)}</span><span>${num(q.last)}</span><span>${num(q.delta)}</span></button>`).join("")}</div>
+ <p>Inches along each pipe from start to end. A dash means no change. Showing affected and held pipes only.</p>
+ <p>Wye branch C is 4.625″ in print and 4.3333″ in the 601 table. Tee barrel B is 3.03125″ in print and 3.125″ in the 401 table.</p>
+ <p>Socket depths stay fixed. The 300 field “Hub Length” may measure something else. No molded angle or installed depth was verified.</p>
+ <div class="sources"><a href="https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf" target="_blank" rel="noopener noreferrer">Catalog</a>${parts.map(([id, item]) => `<a href="${item.url}" target="_blank" rel="noopener noreferrer">${id}</a>`).join("")}</div></details>`;
 }

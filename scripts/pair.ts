@@ -1,3 +1,4 @@
+import { compareStops } from "../src/paired/datum";
 import { restore, serialize } from "../src/paired/trial";
 import { readFileSync } from "node:fs";
 import { findPair, original, reproduce } from "../src/paired/search";
@@ -14,6 +15,9 @@ if (params.schema === "reach-site-1") {
     JSON.stringify(
       {
         status: p.chosen.status,
+        comparison: ["fit", "reserve"].includes(p.chosen.status)
+          ? compareStops(p.chosen, p.pins)
+          : null,
         remaining: p.verified.length,
         pins: p.pins.length,
         cut: p.cut,
@@ -40,6 +44,7 @@ if (params.schema === "reach-site-1") {
       {
         ...data,
         selected: choice,
+        comparison: checked ? compareStops(checked.r) : null,
         ends: checked
           ? Object.fromEntries(
               Object.entries(checked.r.cuts).map(([id, p]) => [

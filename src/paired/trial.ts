@@ -1,3 +1,4 @@
+import { compareStops } from "./datum";
 import {
   findPair,
   original,
@@ -145,6 +146,7 @@ export function serialize(t: Trial, index = 0) {
     verdict: t.query.answer,
     probes: t.query.tried,
     selected: row?.choice ?? null,
+    comparison: row ? compareStops(row.r, t.s.pins) : null,
     ends: row
       ? Object.fromEntries(
           Object.entries(row.r.cuts).map(([key, q]) => [

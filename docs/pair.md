@@ -91,3 +91,31 @@ Free cut and 1/16″ cut use the preset menu first, then additional probes if th
 The [challenge results](../findings/paired/README.md) show why a nominal fit and a reliable installation are different questions. All examples use synthetic opening data. Actual coring position, molding, socket engagement, direction at terminals, ability to install, protection and code remain separate checks.
 
 ![Connector window and bore measurement sensitivity](reach/pair-test.jpg)
+
+## What changes when the source changes?
+
+In **Cut list**, pin the link on a passing offset pair and expand **Catalog vs. Revit**. Tap a row to locate the nominal pipe. **Test site** includes the same comparison on returned routes. The geometry and pins stay put. Each row reports how far the two pipe stops would move along the pipe, measured from start toward end. New length minus old length equals end motion minus start motion.
+
+![Same-length link with two changed ends](reach/pair-bim.jpg)
+
+The manufacturer is Charlotte Pipe and Foundry. The object creators in the files differ. These are lookup rows from the manufacturer’s product library. Accessed 2026-12-30 UTC. Use the size key in the [extracted record](../src/paired/bim.json), since the family's saved description can refer to a different size. The [printed PVC drawing](https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf), DC-DWV April 2026, stays the control.
+
+| PVC part and nominal size | Revit object creator | Catalog, inches | Revit table, inches |
+|---|---|---|---|
+| [300 · 2](https://charlottepipe.archbase.io/products/6d033ad9-1df1-49f2-852c-1fda18186356) | Reed Construction Data | A 2.3125, socket .75 | A 2.3125, Hub Length 1.375 |
+| [304 · 2](https://charlottepipe.archbase.io/products/43fa57c8-8422-4f75-b956-243987de765f) | SMARTBIM, LLC | A 3.25 | A 3.25 |
+| [321 · 2](https://charlottepipe.archbase.io/products/f70d0583-5c29-4291-9dfd-80b8fa9d3927) | Reed Construction Data | A 1.5 | A 1.5 |
+| [401 · 2 × 2 × 1½](https://charlottepipe.archbase.io/products/0c26fc2d-6cc5-4f3a-8702-7eb6c4f03d8f) | SMARTBIM, LLC | A 2.1875, B 3.03125, C 1.9375 | A 2.2, B 3.125, C 1.888889 |
+| [601 · 3 × 3 × 2](https://charlottepipe.archbase.io/products/083cd9c5-01e3-403d-8040-10de12fa09ff) | SMARTBIM, LLC | A 5, B .875, C 4.625 | A 5, B .88, C 4.333333 |
+
+**Conditional comparison.** Keep fitting intersections and axes fixed and suppose A, B and C refer to the same points as the printed drawings. For 401 the three offsets are B − C, C and A. For 601 they are A − B, B and C. On the 17-cut assembly this changes the length of 10 pipes. The link is an eleventh affected pipe. Its two stops both move .005″ downstream since the 601 A dimension remains 5″. A length-only pin would miss that translation. The wye branch would need .291667″ more pipe. Neither source has been independently measured on molded fittings.
+
+The 300 field called Hub Length has an ambiguous reference. The comparison retains p.10 socket depths. The export's separate stressGap field shows the exposed length **if** the 300 field replaced the .75″ socket depth, an extra .625″ per end at a 300. Neither scenario modifies actual pins or models deflection, seat force, pitch, the Revit solid or its mating connectors. Equality of a lookup value alone cannot verify those properties.
+
+Download each Revit ZIP from the five linked product pages as 300.zip through 601.zip by part number. In an environment with Python 3 and olefile 0.47 run
+
+```sh
+python3 scripts/read-paired-bim.py /path/to/zips | diff -u src/paired/bim.json -
+```
+
+The extractor checks each RFA revision, family name, units header, row label, nominal diameters and next key. Different file versions require checking the lookup in Revit. No manufacturer files are bundled.
