@@ -24,3 +24,24 @@ python3 -B scripts/studs_viewer_check.py http://localhost:3000/studs.html
 ```
 
 No actual surveyed holes, structural approval, verified fitting shells or plumbing approval are implied. The inclined shower and other lower assumptions remain unchanged.
+
+## Check between the marks
+
+Open `/studs.html?case=gap` and try **Pipe alone**. All nine cuts on the 1/16″ grid clip wood. A 4.59375″ cut clears by about 0.000021″ on the exit face of stud 3. No cut in this interval retains the extra diameter. The difference is far below field reading precision.
+
+Try `/studs.html?case=extra` and choose **Full allowance**. None of the marks retains the full allowance. The same 4.59375″ cut does, with about 0.001″ remaining. In this second example the stack shifts −1/128″ and the last hole is 5/128″ shallower. Each preset sets both control values before testing. For an exclusion, choose **⅛″ deeper**. Under **What changes?** choose a single check to see how a budget stop leaves lengths unresolved.
+
+These are deliberately selected synthetic cases. They illustrate two ways a discrete search can miss a route, without estimating how often it happens in practice. The nominal control uses a rigid 323 seated into a 601, fixed A/A rolls, one fixed upright, free branch height, and the three existing holes of this example. The length interval is closed, 4⅜″ through 4⅞″. Each calculation is for the displayed input values.
+
+### How a range is excluded
+
+The interval calculation bounds the two wall coordinates of the pipe axis at each stud face over a whole range of cuts. In a unit direction n in that face, the projected pipe radius is r × √(1 + (n · u / ux)²), where u is the pipe direction and ux its component across the wall studs. The production test uses the direction from the hole center to the pipe center. If even the lower bound on center distance plus that projected radius exceeds the hole radius, the entire range is excluded. It also checks necessary wall-depth limits on the receiving elbow and barrel. Every remaining interval needs a passing full assembly or further subdivision. Unchecked or ambiguous intervals preclude an exclusion. The first length found is not optimized.
+
+The Python verifier independently computes yaw using bearing intervals. It uses fixed projection directions chosen separately for each box. On the 63 previous layouts plus three targeted cases, checking both physical OD and OD plus allowance gave 45 independently replayed examples and 87 exclusions in 389 independent interval checks. Two examples passed where all nine marks missed their requested target.
+
+```sh
+node_modules/.bin/vitest run tests/pass/post-range.test.ts
+node_modules/.bin/vite-node scripts/post-range.ts | python3 -B scripts/post_range_check.py
+```
+
+The independent interval test uses mpmath. Both tests take the reference bore centers and held riser endpoint as input.

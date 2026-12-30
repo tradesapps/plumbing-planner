@@ -6,6 +6,7 @@ import "./vent.css";
 import "./reverse.css";
 import "./head.css";
 import "./studs.css";
+import { postRange } from "./post-range";
 import { direct } from "./direct";
 import { headerSite } from "./head";
 import { fixedPacket, tapeRows, template } from "./fixed-posts";
@@ -26,7 +27,15 @@ let index = 5,
   wood = true,
   error = 3 / 32,
   slice = -1;
-const trials = () => tapeRows(seed, +e("offset").value / 64, error);
+const trials = () => {
+  const shift = +e("offset").value / 128;
+  const rows = tapeRows(seed, shift, error);
+  const options = [false, true].map((extra) =>
+    postRange(shift, error, extra, +e("budget").value),
+  );
+  const chosen = index < 9 ? rows[index] : options[index - 9]?.witness;
+  return { rows, options, chosen: chosen ?? rows[4] };
+};
 const state = (v: number) => (v < 0 ? "short" : "clear");
 const label = (v: number) => (v < 0 ? fmt(-v) + " short" : fmt(v) + " clear");
 function focus(v: Lens) {
@@ -34,8 +43,7 @@ function focus(v: Lens) {
   draw(true);
 }
 function draw(move = false) {
-  const rows = trials(),
-    a = rows[index],
+  const { rows, options, chosen: a } = trials(),
     q = a.fixed;
   const bad = q.status === "blocked",
     warn = q.status === "allowance";
@@ -75,6 +83,44 @@ function draw(move = false) {
       " pipe only, " +
       (9 - pass - soft) +
       " blocked",
+  );
+  e("searches").innerHTML = options
+    .map((res, i) => {
+      const msg = res.witness
+        ? fmt(res.witness.cut)
+        : res.status === "excluded"
+          ? "Excluded"
+          : "Unfinished";
+      return (
+        '<button data-result="' +
+        i +
+        '" aria-pressed="' +
+        (index === 9 + i) +
+        '" ' +
+        (res.witness ? "" : "disabled") +
+        "><span>" +
+        (i ? "Full allowance" : "Pipe alone") +
+        "</span><b>" +
+        msg +
+        "</b></button>"
+      );
+    })
+    .join("");
+  const r = options[index - 9];
+  const note = r?.witness
+    ? r.witness.fixed.status === "conditional"
+      ? r.witness.extra.reserve
+      : r.witness.physical.gap
+    : null;
+  txt(
+    "sensitivity",
+    note !== null && note < 1 / 64
+      ? "Under 1/64″ of radial margin. Verify actual dimensions."
+      : options.some((v) => v.status === "unfinished")
+        ? "Budget reached. Some cuts remain untested."
+        : options.every((v) => !v.witness)
+          ? "No passing cut in this range for this arrangement."
+          : "Select a cut to check both faces of each hole.",
   );
   e("slices").innerHTML =
     "<span>Stud</span><span>Entry gap</span><span>Exit gap</span>" +
@@ -116,8 +162,7 @@ function draw(move = false) {
       ".",
   );
   e("save").hidden = bad;
-  pressed(e("asDrawn"), !error);
-  pressed(e("asRead"), !!error);
+
   pressed(e("wood"), wood);
   pressed(e("tags"), tags);
   for (const b of lenses) pressed(b, b.dataset.lens === lens);
@@ -139,20 +184,38 @@ e("slices").onclick = (ev) => {
     focus("post");
   }
 };
-e("offset").oninput = () => {
+function refresh() {
+  if (index >= 9) index = 4;
+  slice = -1;
+  draw(true);
+}
+e("offset").oninput = refresh;
+e("budget").onchange = refresh;
+e("searches").onclick = (ev) => {
+  const b = (ev.target as HTMLElement).closest("button");
+  if (!b || b.disabled) return;
+  index = 9 + Number(b.dataset.result);
   slice = -1;
   draw(true);
 };
-e("asRead").onclick = () => {
-  error = 3 / 32;
+function preset(name: string) {
+  const values: Record<string, number[]> = {
+    read: [3 / 32, 0, 5],
+    drawn: [0, 0, 4],
+    gap: [-7 / 64, -2, 4],
+    extra: [-5 / 128, -1, 4],
+    out: [1 / 8, 0, 4],
+  };
+  if (!Object.hasOwn(values, name)) name = "read";
+  const [value, tick, mark] = values[name];
+  error = value;
+  index = mark;
   slice = -1;
-  draw(true);
-};
-e("asDrawn").onclick = () => {
-  error = 0;
-  slice = -1;
-  draw(true);
-};
+  e("preset").value = name;
+  e("offset").value = String(tick);
+  focus("post");
+}
+e("preset").onchange = () => preset(e("preset").value);
 e("wood").onclick = () => {
   wood = !wood;
   draw();
@@ -164,7 +227,7 @@ e("tags").onclick = () => {
 e("plus").onclick = () => scene.zoom(1.35);
 e("minus").onclick = () => scene.zoom(1 / 1.35);
 e("save").onclick = () => {
-  const a = trials()[index];
+  const { chosen: a } = trials();
   if (a.fixed.status === "blocked") return;
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
@@ -178,10 +241,7 @@ e("save").onclick = () => {
 };
 e("reset").onclick = () => {
   tags = wood = true;
-  error = 3 / 32;
-  slice = -1;
-  index = 5;
-  e("offset").value = "0";
-  focus("post");
+  e("budget").value = "2048";
+  preset("read");
 };
-draw(true);
+preset(new URLSearchParams(location.search).get("case") ?? "read");

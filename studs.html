@@ -49,23 +49,31 @@
         </div>
         <h1>Will the same holes work?</h1>
         <p>
-          The stack mark and cut can change. The blue riser and six drilled
-          faces stay fixed. Compare the plan with a last hole measured 3/32″
-          deeper.
+          Keep the blue riser and all six drilled faces fixed. Compare the nine
+          marked cuts with a continuous search from 4⅜″ to 4⅞″.
         </p>
-        <div id="cap">
-          <button id="asDrawn">As drawn</button
-          ><button id="asRead">3/32″ deeper</button>
-        </div>
+        <label for="preset">Third hole · measurement trial</label>
+        <select id="preset">
+          <option value="read">3/32″ deeper</option>
+          <option value="drawn">As drawn</option>
+          <option value="gap">7/64″ shallower · missed pipe fit</option>
+          <option value="extra">5/128″ shallower · missed allowance</option>
+          <option value="out">⅛″ deeper · conflict</option>
+        </select>
         <div id="result" aria-live="polite"></div>
         <div class="row">
           <label for="offset">Stack depth change</label
           ><strong id="by"></strong>
         </div>
-        <input id="offset" type="range" min="-3" max="3" step="1" value="0" />
+        <input id="offset" type="range" min="-6" max="6" step="1" value="0" />
         <label for="tape">First connector · sixteenth-inch marks</label>
         <div id="tape"></div>
         <p id="summary"></p>
+        <div id="between">
+          <strong>Continuous cuts</strong>
+          <div id="searches"></div>
+          <p id="sensitivity"></p>
+        </div>
         <div id="slices"></div>
         <div id="faceCard"></div>
         <p id="newHoles"></p>
@@ -79,16 +87,23 @@
           <summary>What changes?</summary>
           <p>
             The example uses a Revit 323 spigot and a 601 at a stack depth of
-            1.53125″, then shifts the depth in 1/64″ steps. The starting 4⅝″
+            1.53125″, then shifts the depth in 1/128″ steps. The starting 4⅝″
             connector gives the three 2⅛″ opening centers. The measured
             alternative moves only the last hole. Each test changes the straight
             cut, heading and tie height to close the geometry.
           </p>
           <p>
             Green retains the extra ⅛″ diameter. Amber clears the pipe alone.
-            Red fails a wall or bore check. Only the nine shown cuts and one
-            roll choice are compared. All lower shower assumptions remain.
+            Red fails a wall or bore check. The interval search covers one roll
+            arrangement. Each result button shows one example, not the largest
+            possible clearance. Excluded applies only to the displayed limits.
+            All lower shower assumptions remain.
           </p>
+          <label for="budget">Interval budget per test</label>
+          <select id="budget">
+            <option value="2048">2,048 checks</option>
+            <option value="1">Stop after one check</option>
+          </select>
           <a href="./sweep.html">See the continuous search with new holes</a>
         </details>
       </aside>

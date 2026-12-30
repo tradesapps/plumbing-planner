@@ -63,3 +63,42 @@ aside [data-state="allowance"] {
 #faceCard [data-gap="short"] {
   color: #983b20;
 }
+#between {
+  background: #eef5f4;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 14px 0;
+  font-size: 13px;
+}
+#between p {
+  font-size: 12px;
+}
+#searches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+#searches button {
+  background: #fff;
+  padding: 8px 4px;
+  border: 1px solid #bccdcc;
+}
+#searches button[disabled] {
+  color: #725538;
+  cursor: default;
+  background: #f9f7f4;
+}
+#searches button[aria-pressed="true"] {
+  background: #006653;
+  color: #fff;
+}
+#searches span {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+#preset,
+#budget {
+  font-size: 13px;
+}

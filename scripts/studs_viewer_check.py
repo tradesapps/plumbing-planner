@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         page.click('[data-slice="5"]')
         assert "exit" in page.inner_text("#faceCard")
         shot("exit")
-        page.click("#asDrawn")
+        page.select_option("#preset","drawn")
         status("Allowance retained",True)
         b=export()
         assert a["fixed"]==b["fixed"]
@@ -49,6 +49,27 @@ with sync_playwright() as pw:
         assert a["holes"][2]["p"]["z"]-b["holes"][2]["p"]["z"]==.09375
         page.locator("#offset").press("End")
         status("Branch bend")
+        page.click("#reset")
+        status("Pipe hits")
+        page.select_option("#preset","gap")
+        assert "9 blocked" in page.inner_text("#summary")
+        page.click('[data-result="0"]')
+        status("Only the pipe",True)
+        assert "0.00002" in page.inner_text("#result")
+        assert "Excluded" in page.inner_text('[data-result="1"]')
+        assert export()["link"]==4.59375
+        shot("between")
+        page.select_option("#preset","extra")
+        assert "0 full" in page.inner_text("#summary")
+        page.click('[data-result="1"]')
+        status("Allowance retained",True)
+        assert export()["link"]==4.59375
+        page.select_option("#preset","out")
+        status("Pipe hits")
+        assert page.locator("#searches button:disabled").count()==2
+        page.click("details summary")
+        page.select_option("#budget","1")
+        assert "Unfinished" in page.inner_text("#searches")
         page.click("#reset")
         status("Pipe hits")
         assert not errors,errors
