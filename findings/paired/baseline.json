@@ -1,0 +1,71 @@
+{
+  "count": 128,
+  "groups": {
+    "direct": {
+      "count": 24,
+      "direct4": 24,
+      "found0": 0,
+      "found21": 24,
+      "found100": 24,
+      "near": 0,
+      "hard": 0,
+      "open": 0
+    },
+    "narrow": {
+      "count": 24,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 24,
+      "near": 0,
+      "hard": 0,
+      "open": 0
+    },
+    "offset": {
+      "count": 24,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 24,
+      "near": 0,
+      "hard": 0,
+      "open": 0
+    },
+    "long": {
+      "count": 24,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 0,
+      "hard": 0,
+      "open": 24
+    },
+    "reserve": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 16,
+      "hard": 0,
+      "open": 0
+    },
+    "blocked": {
+      "count": 16,
+      "direct4": 0,
+      "found0": 0,
+      "found21": 0,
+      "found100": 0,
+      "near": 0,
+      "hard": 16,
+      "open": 0
+    }
+  },
+  "maxReferenceError": 1.5888218580782548e-14,
+  "audit": {
+    "audited": 88,
+    "maxEndpointError": 1.464821375527116e-14
+  },
+  "seconds": 11.847580224
+}
