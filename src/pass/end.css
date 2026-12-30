@@ -87,3 +87,53 @@
     font-size: 12px;
   }
 }
+.pitchOptions,
+#grades {
+  display: flex;
+  margin: 8px 0;
+  gap: 5px;
+}
+.pitchOptions button {
+  border: 1px solid var(--line);
+  font-size: 12px;
+  flex: 1;
+  padding: 8px 1px;
+}
+.pitchOptions button[aria-pressed="true"] {
+  color: white;
+  background: var(--teal);
+}
+#grades {
+  background: #f1f5f7;
+  padding: 9px;
+  border-radius: 8px;
+}
+#grades div {
+  flex: 1;
+  text-align: center;
+  color: #576f79;
+  font-size: 12px;
+}
+#grades b {
+  display: block;
+  color: #17323d;
+}
+#pitchTip,
+#seat {
+  font-size: 13px;
+}
+#find,
+#inspectTrap {
+  color: var(--teal);
+  font-size: 13px;
+  padding: 6px 0;
+}
+#result + .row {
+  margin-top: 11px;
+}
+#adjust label {
+  margin-top: 4px;
+}
+#gradeValue {
+  font-size: 13px;
+}

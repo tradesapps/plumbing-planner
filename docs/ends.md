@@ -47,3 +47,18 @@ The 768 planted plane tests include every pattern with mixed orientations and gr
 Open `/ends.html`. Choose **Add header**, move the wye from one end to the other and inspect the feed in **End** view. Then choose **Plumb inlet** and inspect the square trap. Restore **Open end**, compare the two assumed deck openings and export the trial for `python3 -B scripts/around_replay.py file.json`. These exports are centerline trials only. The original drawing is a control. Use **Load a saved job** for a local section with its own deck thickness.
 
 In the lower panel the 4″ free-start trial leaves just FFF in the example. Compare 2″, 4½″ and the actual trial shoulder. This separate test deliberately grants freedom downstream of the trap. It does not change the assembly above it.
+
+## Changing the fall with both connections rigid
+
+The preceding equal-grade drawing is a control. Its low trap centerline is not the bottom of the fitting. In the job form, zero trap bottom clearance places the outside limit at the joist undersides. The [706X drawing](reach.md) locates the low centerline B below the outlet axis. Use a **trial radius** of 1¼″ around it. This is neither a measured part nor an interpretation of the RFA socket diameter as an exterior. If D is the virtual corner depth and α the feed pitch angle, the low centerline depth lies between D+B cos α and D+B cos α+A sin α under the assumed envelope (low point between inlet and outlet stop). Report both margins after subtracting radius and any requested clearance. Reserve 1½″ above D and ¼″ to the deck as a separate upper screen. These are screening assumptions, not exact molded solids.
+
+Let β be the main pitch angle. Feed and main are parallel in plan. The unit diagonal b must have dot product 1/√2 with both axes.
+
+- **Steeper feed**. When α differs from β, b projects onto the angular bisector in longitudinal section. Its downward component is sin((α+β)/2) / (√2 cos((α−β)/2)). To meet the main grade requires tan((α−β)/2) ≥ (√2−1) tan β. Thus ⅜″/ft on the feed gives only 0.22093″/ft on the diagonal with a ¼″/ft main. The threshold is 0.45728664″/ft. This choice also increases the shower tilt. Moving the wye now changes inlet height.
+- **Roll link**. At α = β the two equations coincide and the diagonal can roll. In the longitudinal section take the unit normal pointing down and upstream. The diagonal is (main axis + transverse axis cos φ + normal sin φ) / √2. Its fall increases with φ on the tested range. For transverse separation W and c = cos β the virtual corner depth is D₀ − W c tan φ. D₀ is the projected depth for the zero-roll construction. Invert the equation at the two trap limits for a continuous range, then check socket lengths, framing, deck and entry angle separately at the selected setting. The trap height is independent of station again.
+
+Choose **Same fall**, **Steeper feed**, then **Roll link**. Trap view shows the local ceiling limit. The plotted shape is still schematic. The export is explicitly centerline-only and includes the body screen even for a failed clearance. Unsupported pitches and the plumb and header conflicts do not export. The CLI command below checks 101 stations for each of two sources and two unequal-grade constructions. Independently recompute both joint angles, the trap limits, the plate clearance and the forward endpoint.
+
+```sh
+node_modules/.bin/vite-node scripts/ends.ts --pitch | python3 -B scripts/around_replay.py
+```

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { demo, receiverFromJob } from "../src/pass/receiver";
 import { endTable, endTest } from "../src/pass/ends";
+import { directions } from "../src/pass/pitch";
 import { evaluate, exportStudy } from "../src/pass/bypass";
 const arg = process.argv[2];
 if (arg === "--controls") {
@@ -15,14 +16,22 @@ if (arg === "--controls") {
   }
   console.log({ passed, misses: miss.length, first: miss.slice(0, 3) });
   if (miss.length) process.exitCode = 1;
-} else if (arg === "--replay") {
+} else if (arg === "--replay" || arg === "--pitch") {
   const rows = [];
   const r = process.argv[3]
     ? receiverFromJob(JSON.parse(fs.readFileSync(process.argv[3], "utf8")))
     : demo();
   for (const source of ["print", "table"] as const)
     for (let i = 0; i <= 100; i++)
-      rows.push(exportStudy(evaluate(r, source, i / 100, "unknown")));
+      if (arg === "--pitch") {
+        for (const choice of [
+          { vary: "diagonal", inPerFt: 0.5 },
+          { vary: "feed", inPerFt: directions(r).threshold },
+        ] as const) {
+          const a = evaluate(r, source, i / 100, "unknown", 0.75, 2.5, choice);
+          rows.push(exportStudy(a));
+        }
+      } else rows.push(exportStudy(evaluate(r, source, i / 100, "unknown")));
   console.log(JSON.stringify(rows));
 } else {
   const site = arg

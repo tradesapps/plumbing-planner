@@ -59,6 +59,33 @@
         </div>
         <div id="result" aria-live="polite"></div>
         <div class="row">
+          <h2>Lift the trap</h2>
+          <button id="inspectTrap">Trap view ↗</button>
+        </div>
+        <div class="pitchOptions">
+          <button data-pitch="same">Same fall</button
+          ><button data-pitch="feed">Steeper feed</button
+          ><button data-pitch="diagonal">Roll link</button>
+        </div>
+        <div id="adjust">
+          <div class="row">
+            <label for="grade" id="gradeLabel">Diagonal fall</label
+            ><b id="gradeValue"></b>
+          </div>
+          <input
+            id="grade"
+            type="range"
+            min=".25"
+            max="1"
+            step=".001"
+            value=".5"
+          />
+        </div>
+        <div id="grades"></div>
+        <p id="seat"></p>
+        <p id="pitchTip"></p>
+        <button id="find"></button>
+        <div class="row">
           <label for="station">Wye past joist ends</label><b id="distance"></b>
         </div>
         <input
@@ -75,7 +102,8 @@
         <p id="range"></p>
         <p class="warning">
           The amber zone needs a site check. The trial assumes a square trap and
-          a tilted shower inlet. Venting and ceiling clearance remain open.
+          a tilted shower inlet. The trap screen assumes a 1¼″ outside radius.
+          Verify body shape, venting and clearance.
         </p>
         <div class="fields">
           <div>
@@ -148,6 +176,23 @@
             </p>
           </details>
           <details>
+            <summary>How is the ceiling tested?</summary>
+            <p>
+              The trap drawing gives the low centerline below the outlet axis.
+              It does not specify a measured outside bottom. Try a 1¼″ outside
+              radius and allow the low point anywhere between inlet and outlet
+              shoulders along the tilted trap. Both extremes are shown. The
+              upper screen reserves 1½″ above the virtual corner plus ¼″
+              clearance. These tests cover the trap only.
+            </p>
+            <p>
+              At matching feed and main slopes the two 45° bends let the
+              diagonal roll. A steeper feed fixes that roll. In both cases the
+              actual axes determine the falls. The shaded slab in Trap view
+              marks the ceiling limit.
+            </p>
+          </details>
+          <details>
             <summary>What needs checking on site?</summary>
             <p>
               Is there a header, blocking, another pipe or a wall where the feed
@@ -174,7 +219,7 @@
             <p role="alert" id="message"></p>
             <button id="restore">Restore example</button>
           </details>
-          <button id="save">Download trial for replay ↓</button>
+          <button id="save">Download centerline for replay ↓</button>
         </section>
       </aside>
     </main>

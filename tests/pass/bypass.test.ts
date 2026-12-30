@@ -25,7 +25,7 @@ it("links every station to a rigid trap and keeps room for the takeoffs", () => 
       for (const frac of [0, 0.12, 0.5, 0.675, 1]) {
         const a = evaluate(r, source, frac, "unknown");
         const { q } = a.trial;
-        expect(a.state).toBe("allowance");
+        expect(a.state).toBe("seat");
         expect(q.endGap).toBeGreaterThanOrEqual(0.25 - 1e-9);
         expect(q.lengths).toBeGreaterThanOrEqual(-1e-9);
         expect(q.terminalError).toBeLessThan(1e-9);
@@ -48,13 +48,17 @@ it("links every station to a rigid trap and keeps room for the takeoffs", () => 
 it("separates a centerline hit, degree conflict, deck allowance and insufficient main", () => {
   const r = demo();
   const trial = evaluate(r, "print", 0.5, "unknown");
+  expect(trial.body.state).toBe("below");
   expect(trial.minBeyond).toBeCloseTo(47.984183608, 7);
   expect(trial.trial.aperture.radialGap).toBeCloseTo(0.046617324, 8);
   expect(trial.trial.aperture.diameterMargin).toBeCloseTo(-0.031792476, 8);
   expect(trial.trial.tilt).toBeCloseTo(1.19348942, 7);
-  expect(evaluate(r, "table", 1, "unknown", 0.75, 2.625).state).toBe(
-    "conditional",
-  );
+  expect(
+    evaluate(r, "table", 1, "unknown", 0.75, 2.625, {
+      vary: "diagonal",
+      inPerFt: 0.5,
+    }).state,
+  ).toBe("conditional");
   expect(evaluate(r, "print", 1, "unknown", 0.75, 2.375).state).toBe("deck");
   for (const pct of [0, 0.5, 1]) {
     const beam = evaluate(r, "print", pct, "header");

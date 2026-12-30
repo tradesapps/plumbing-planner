@@ -29,7 +29,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
     const { site: r, trial: a, state } = study;
     const { section: p, main: m } = r;
     const { q, shower, inletStop, k, shoulder } = a;
-    const { v, b, join, turn, edge, pipes } = q;
+    const { v, u, b, join, turn, edge, pipes } = q;
     const { feed, diagonal, upstream, downstream } = pipes;
     const sign = m.sign,
       hand = Math.sign(m.x - shower.x);
@@ -139,24 +139,34 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
       hub(downstream.a, v, "joint", true);
       hub(diagonal.b, b.clone().negate(), "joint");
       tube(feed.a, feed.b, 1.1875, state === "hit" ? red : 0x289b92, "end");
-      tube(diagonal.a, diagonal.b, 1.1875, mint, "joint");
-      elbow(feed.b, diagonal.a, v, b, "end");
+      tube(
+        diagonal.a,
+        diagonal.b,
+        1.1875,
+        state === "grade" ? red : mint,
+        "joint",
+      );
+      elbow(feed.b, diagonal.a, u, b, "end");
       const arm = shoulder.distanceTo(a.corner);
       const curve = new T.CatmullRomCurve3(
         [
           [0, 0],
           [0.5, 1.5],
-          [2.25, 2.25],
+          [2.25, study.body.B - 2.5],
           [4, 1.5],
           [4.5, 0],
           [4.65, -1.4],
           [5.5, -2.25],
           [arm, -2.5],
-        ].map(([x, d]) => at(at(inletStop, k, d), v, x)),
+        ].map(([x, d]) => at(at(inletStop, k, d), u, x)),
       );
-      mesh(new T.TubeGeometry(curve, 64, 1.22, 36), fitting, "trap");
+      mesh(
+        new T.TubeGeometry(curve, 64, study.body.radius, 36),
+        study.body.state === "within" ? fitting : state === "seat" ? red : gold,
+        "trap",
+      );
       hub(inletStop, k.clone().negate(), "trap");
-      hub(shoulder, v, "trap");
+      hub(shoulder, u, "trap");
       tube(
         shower,
         inletStop,
@@ -205,7 +215,34 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
         slab.material.depthWrite = false;
       }
       if (lens === "trap") {
-        stage.add(inletStop, "706X · square", 34, 48, () => focus("route"));
+        const y = -study.body.height;
+        const deck = mesh(
+          new T.BoxGeometry(7, 0.12, 15),
+          study.body.state === "within" ? mint : red,
+          "trap",
+          false,
+        );
+        deck.position.set(shower.x, y - 0.06, shower.z + sign * 3);
+        deck.material.transparent = true;
+        deck.material.opacity = 0.32;
+        deck.material.depthWrite = false;
+        const x = shower.x - hand * 3.5;
+        tube(
+          new V(x, y, deck.position.z - 7.5),
+          new V(x, y, deck.position.z + 7.5),
+          0.03,
+          study.body.state === "within" ? mint : red,
+          "trap",
+          false,
+        );
+        stage.add(
+          new V(x, y, deck.position.z),
+          "Ceiling limit",
+          24,
+          37,
+          () => focus("route"),
+          study.body.state === "within" ? "pass" : "warn",
+        );
         stage.add(
           shower,
           a.tilt.toFixed(3) + "° tilt",
@@ -245,7 +282,7 @@ export function endScene(host: HTMLElement, focus: (key: Lens) => void) {
         view = new V(side, 1.38, sign * 0.37);
       if (lens === "trap" && clear)
         stage.move(
-          at(a.corner, v, 2.9),
+          at(a.corner, u, 2.9),
           new V(side, 0.36, -sign * 0.26),
           19,
           19,

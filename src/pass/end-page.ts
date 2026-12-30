@@ -5,6 +5,7 @@ import "./end.css";
 import { endScene, type Lens } from "./end-scene";
 import { evaluate, exportStudy, type Obstacle } from "./bypass";
 import { demo, receiverFromJob } from "./receiver";
+import { rollWindow, directions, type GradeChoice } from "./pitch";
 import { endTable } from "./ends";
 import type { Dimensions } from "./fall-budget";
 const el = (key: string) => document.getElementById(key)!;
@@ -24,6 +25,9 @@ let site = demo(),
   obstacle: Obstacle = "unknown",
   prior = "",
   selected = "";
+let pitch: "same" | GradeChoice["vary"] = "same",
+  slope = 0.5,
+  required = 0;
 const stage = endScene(el("space"), focus);
 function focus(target: Lens) {
   lens = target;
@@ -37,6 +41,8 @@ function solve() {
     obstacle,
     deck,
     +f("opening").value,
+    pitch === "same" ? undefined : { vary: pitch, inPerFt: slope },
+    required,
   );
 }
 function patterns() {
@@ -122,7 +128,33 @@ function render(move = false) {
   const { aperture, q } = a;
   const short = state === "short",
     hidden = short || state === "geometry";
+  const body = study.body;
+  const grade = (n: number) => inch(n, 4) + "/ft";
+  const low = body.lower,
+    high = body.upper;
+  const deficit = body.state === "below";
+  const top = body.state === "top";
+  const text = deficit
+    ? `The assumed trap bottom extends ${inch(-high)}–${inch(-low)} below the ceiling limit. Try Roll link.`
+    : top
+      ? `The trap misses the upper setback by ${inch(0.25 - body.headroom)}. Reduce the slope.`
+      : body.state === "uncertain"
+        ? `The low point could be ${inch(-low)} below or ${inch(high)} above the limit. Verify the body.`
+        : `The assumed trap has ${inch(low)}–${inch(high)} to spare above the limit.`;
+  const window = rollWindow(site, a.source, deck, required);
   const [title, why] = {
+    grade: [
+      "Diagonal too flat",
+      `The two 45° joints force ${grade(q.diag)} on the link, below ${grade(site.section.grade)}. Try Roll link.`,
+    ],
+    seat: [
+      deficit
+        ? "Trap below ceiling screen"
+        : top
+          ? "Too close to the deck"
+          : "Check the low point",
+      text,
+    ],
     short: [
       "Main ends too soon",
       `This setback screen needs ${inch(q.lower - q.upper)} more projected run. Other turn positions need separate checks.`,
@@ -137,7 +169,7 @@ function render(move = false) {
     ],
     hit: [
       "Feed runs into wood",
-      `At the header the center is ${inch(study.header.depth)} down inside ${inch(site.section.joistDepth)} of wood. Sliding the wye cannot move this feed.`,
+      `At the header the center is ${inch(study.header.depth)} down inside ${inch(site.section.joistDepth)} of wood.`,
     ],
     plumb: [
       "Square trap misses",
@@ -163,6 +195,35 @@ function render(move = false) {
         ? "clear"
         : "wood";
   el("result").innerHTML = `<h2>${title}</h2><p>${why}</p>`;
+  each("[data-pitch]").forEach((b) => press(b, b.dataset.pitch === pitch));
+  el("adjust").hidden = pitch === "same";
+  set("gradeLabel", pitch === "feed" ? "Feed fall" : "Diagonal fall");
+  set("gradeValue", grade(slope));
+  el("grades").innerHTML = [
+    ["Feed", q.feedGrade],
+    ["Diagonal", q.diag],
+    ["Main", site.section.grade],
+  ]
+    .map(([label, n]) => `<div>${label}<b>${grade(+n)}</b></div>`)
+    .join("");
+  set(
+    "seat",
+    hidden
+      ? ""
+      : (state === "seat" ? "" : text + " ") +
+          `Ceiling limit ${inch(body.height)} below joist tops. Model radius ${inch(body.radius)}.`,
+  );
+  const feed = pitch === "feed";
+  set(
+    "pitchTip",
+    feed
+      ? `For a steeper feed, the diagonal meets grade again at ${grade(q.threshold)}. Check the upper clearance as you lift the trap.`
+      : window
+        ? `Trap screen alone accepts diagonal fall ${grade(window.lo)}–${grade(window.hi)} with feed at ${grade(site.section.grade)}.`
+        : "No interval in the tested diagonal grades for this trap screen.",
+  );
+  el("find").hidden = feed ? q.threshold > 3 : !window;
+  set("find", feed ? "Try grade threshold" : "Try middle of range");
   set(
     "source",
     (site.section.source === "job" ? "Local job" : "Example") +
@@ -172,7 +233,7 @@ function render(move = false) {
   );
   set(
     "readout",
-    hidden
+    hidden || state === "grade" || state === "seat"
       ? title
       : state === "hit"
         ? "Header · centerline clash"
@@ -182,7 +243,8 @@ function render(move = false) {
             ? title
             : "No joist holes · vent unresolved",
   );
-  el("readout").dataset.tone = study.exportable ? "warn" : "bad";
+  el("readout").dataset.tone =
+    study.exportable && state !== "seat" ? "warn" : "bad";
   set("distance", hidden ? "—" : inch(q.pastEnd, 2));
   set("left", hidden ? "" : inch(study.minBeyond, 2));
   set("right", hidden ? "" : inch(study.maxBeyond, 2));
@@ -228,6 +290,42 @@ each("[data-test]").forEach(
       );
     }),
 );
+function changePitch(target: typeof pitch, n: number) {
+  pitch = target;
+  slope = n;
+  f("grade").min = String(site.section.grade);
+  f("grade").max = String(
+    Math.min(3, Math.max(1, Math.ceil(n * 2) / 2, 2 * site.section.grade)),
+  );
+  f("grade").value = String(n);
+  focus("trap");
+}
+each("[data-pitch]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      const target = b.dataset.pitch as typeof pitch;
+      changePitch(
+        target,
+        site.section.grade *
+          (target === "feed" ? 1.5 : target === "diagonal" ? 2 : 1),
+      );
+    }),
+);
+el("find").onclick = () => {
+  const w = rollWindow(
+    site,
+    f("reference").value as Dimensions,
+    deck,
+    required,
+  );
+  if (pitch === "feed") changePitch("feed", directions(site).threshold);
+  else if (w) changePitch("diagonal", (w.lo + w.hi) / 2);
+};
+el("inspectTrap").onclick = () => focus("trap");
+f("grade").oninput = () => {
+  slope = +f("grade").value;
+  render(lens === "trap" || lens === "joint");
+};
 el("match").onclick = () => {
   locked = true;
   patterns();
@@ -269,6 +367,8 @@ function reset() {
   f("reference").value = "print";
   f("opening").value = "2.5";
   f("depth").value = "4";
+  pitch = "same";
+  slope = site.section.grade;
   obstacle = "unknown";
   wood = true;
   tags = true;
@@ -282,6 +382,7 @@ let ticket = 0;
 el("restore").onclick = () => {
   ticket++;
   site = demo();
+  required = 0;
   deck = 0.75;
   set("message", "");
   f("file").value = "";
@@ -299,11 +400,15 @@ f("file").onchange = async () => {
       Number(data.job.subfloorLayerIn) * Number(data.job.subfloorLayers);
     if (Number(data.job.drainSize) !== 3 || !(d > 0 && d <= 6))
       throw Error("Check the 3″ main and deck layers.");
+    const clearance = Number(data.job.constraints?.trapBottomClearanceIn ?? 0);
+    if (!(clearance >= 0 && clearance <= r.section.joistDepth))
+      throw Error("Check trap clearance");
     const preview = evaluate(r, "print", 0.5, "unknown", d);
     endTable(r, preview.trial.start);
     endTable(r, { depth: 4, z: r.fixtureZ!, reach: 7.56 });
     site = r;
     deck = d;
+    required = clearance;
     set("message", "");
     reset();
   } catch (e) {
