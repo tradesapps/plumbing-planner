@@ -1,0 +1,44 @@
+#cap button {
+  padding: 8px 3px;
+}
+.fields > div {
+  min-width: 0;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: #006653;
+  margin: 0;
+}
+#b {
+  accent-color: #bd7015;
+}
+output {
+  float: right;
+}
+.hint {
+  font-size: 12px;
+}
+#solve {
+  width: 100%;
+  color: white;
+  background: #006653;
+  padding: 11px;
+}
+#solve:disabled {
+  color: #50616b;
+  background: #eee;
+  opacity: 1;
+}
+#progress {
+  font-size: 13px;
+  margin-top: 13px;
+}
+#progress p {
+  margin-top: 3px;
+}
+#cuts > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  font-size: 13px;
+}

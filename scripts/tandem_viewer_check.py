@@ -1,0 +1,59 @@
+"""Try both pins, a measured collision and the profile screen."""
+import sys
+import json
+from playwright.sync_api import sync_playwright
+
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox","--enable-unsafe-swiftshader"])
+    for w,h in [(390,844),(1440,900)]:
+        page=browser.new_page(viewport=dict(width=w,height=h),is_mobile=w==390,has_touch=w==390)
+        page.set_default_timeout(14000)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        if sys.argv[1].startswith("/"):
+            page.context.set_offline(True)
+            page.set_content(open(sys.argv[1]).read())
+        else:
+            page.goto(sys.argv[1])
+        def shot(name):
+            page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.screenshot(path=f"/tmp/tandem-{name}-{w}.png")
+        def export(key):
+            with page.expect_download() as d:
+                page.click("#save")
+            row=json.load(open(d.value.path()))
+            assert row["pins"]["hold"]==key
+            assert row["shared"][key]["diagonal"]==row["pins"]["initial"+key.upper()]
+            with open(f"/tmp/tandem-{key}-{w}.json","w") as out:
+                json.dump(row,out)
+        assert "intersect" in page.inner_text("#result"), errors
+        shot("start")
+        page.click('[data-view="conflict"]')
+        shot("clash")
+        page.click('[data-view="joints"]')
+        page.click("#solve")
+        assert "clear the screen" in page.inner_text("#result")
+        shot("clear")
+        export("a")
+        page.click('[data-pin="b"]')
+        assert "0.37783" in page.inner_text("#progress") and not page.is_visible("#save")
+        assert page.is_disabled("#solve")
+        page.select_option("#preset","edge")
+        assert "open" in page.inner_text("#progress")
+        assert page.is_disabled("#solve")
+        page.select_option("#preset","tight")
+        assert "too close" in page.inner_text("#result")
+        page.click("#solve")
+        export("b")
+        page.click('[data-view="whole"]')
+        shot("both")
+        page.locator("#b").press("End")
+        assert not page.is_visible("#save")
+        page.click("#reset")
+        assert "intersect" in page.inner_text("#result")
+        assert not errors,errors
+        print(w,"PASS",flush=True)
+        page.close()
+    browser.close()

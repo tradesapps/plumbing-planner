@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Shared main</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+        >
+          <path d="M3 26v-7L18 4h9M13 26v-4l9-9h5" />
+        </svg>
+        Reach</strong
+      >
+      <span>Shared main</span><small>ABS &nbsp; / &nbsp; INCHES</small>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="space"></div>
+        <nav id="camera" aria-label="Camera">
+          <button data-view="joints">Pair</button
+          ><button data-view="conflict">Detail</button
+          ><button data-view="whole">All</button
+          ><button data-view="section">Wall</button>
+        </nav>
+        <div class="tools">
+          <button id="wood" aria-pressed="true">Wood</button
+          ><button id="tags" aria-pressed="true">Labels</button>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button>
+        </div>
+        <div id="readout"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <small>TWO 601 WYES &nbsp; / &nbsp; CONTROL</small
+          ><button id="reset">Reset</button>
+        </div>
+        <h1>Two branches, one main</h1>
+        <p>
+          Each 2″ branch reaches the 3″ main on its own. Pin one diagonal and
+          see where the other can go.
+        </p>
+        <label for="preset">Starting layout</label
+        ><select id="preset">
+          <option value="cross">Two straight pipes cross</option>
+          <option value="tight">Too little pipe between wyes</option>
+          <option value="edge">Close spacing · check profiles</option>
+          <option value="clean">Room for both</option>
+          <option value="custom" disabled>Custom stations</option>
+        </select>
+        <div class="fields">
+          <div>
+            <label for="a">Shower A <output id="A"></output></label
+            ><input
+              id="a"
+              type="range"
+              min="111"
+              max="141"
+              step=".25"
+              value="120"
+            />
+          </div>
+          <div>
+            <label for="b">Branch B <output id="B"></output></label
+            ><input
+              id="b"
+              type="range"
+              min="90"
+              max="141"
+              step=".25"
+              value="134"
+            />
+          </div>
+        </div>
+        <p class="hint">
+          Inches along the main in plan. Moving a slider sets a new starting
+          layout.
+        </p>
+        <div id="cap">
+          <button data-pin="a">Pin A</button><button data-pin="b">Pin B</button
+          ><button data-pin="both">Both</button
+          ><button data-pin="free">Neither</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+        <button id="solve">Solve remainder</button>
+        <div id="progress"></div>
+        <details class="notes" open>
+          <summary>Connections</summary>
+          <div id="cuts"></div>
+        </details>
+        <details class="notes">
+          <summary>What stays fixed</summary>
+          <p>
+            Pinning holds both stop points of the selected diagonal. The blue
+            wall riser, vent holes, branch B inlet, main ends and framing stay
+            fixed throughout. The shower leans 1.19349°. The tap is a proxy. The
+            deck and plate openings are proposals.
+          </p>
+          <p>
+            Each branch follows the main at ¼″/ft then uses one 45° elbow and a
+            reducing 601 wye past the joists. Only the wye stations can change.
+            Both ends of the joists must be open. The second branch starts at a
+            supplied pipe end. Its upstream fixture and vent remain open
+            questions.
+          </p>
+          <p>
+            Two 1½″ sockets set the minimum link. The spacing screen uses
+            provisional 2¼″ envelopes and ¼″ extra space. A screen miss alone
+            remains undecided. Check profiles, venting, permission and assembly
+            access separately.
+          </p>
+        </details>
+        <button id="save">Save joint geometry · JSON</button>
+      </aside>
+    </main>
+    <script type="module" src="/src/pass/tandem-page.ts"></script>
+  </body>
+</html>

@@ -47,11 +47,21 @@ export function direct(
   source: Dimensions = "table",
   sign: 1 | -1 = 1,
   hole = 2.5,
+  fraction = initial.fraction,
 ) {
   const { r, low, deck, required } = site;
   const h = reverse(
     r,
-    { ...initial, side: -1, pitch: 0.25, source, deck, required, hole },
+    {
+      ...initial,
+      side: -1,
+      pitch: 0.25,
+      source,
+      deck,
+      required,
+      hole,
+      fraction,
+    },
     low,
     { ...nearTurn, roll: sign * singleRoll(45) },
     undefined,

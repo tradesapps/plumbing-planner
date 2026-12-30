@@ -4,11 +4,14 @@ import { headScene, type Lens } from "./head-scene";
 import { reverseScene, type ReverseLens } from "./reverse-scene";
 import type { Section } from "./section";
 export type View = Lens | ReverseLens | "section" | "whole";
-export function sectionScene(el: HTMLElement, focus: (v: View) => void) {
-  const stage: ReturnType<typeof workbench> = workbench<View>(el, focus, () => [
-    ...upper.groups(),
-    ...lower.groups(),
-  ]);
+export function sectionScene(
+  el: HTMLElement,
+  focus: (v: View) => void,
+  shared?: ReturnType<typeof workbench>,
+) {
+  const stage: ReturnType<typeof workbench> =
+    shared ??
+    workbench<View>(el, focus, () => [...upper.groups(), ...lower.groups()]);
   const lower = reverseScene(el, focus, stage);
   const upper = headScene(el, focus, stage);
   stage.renderer.domElement.setAttribute(
@@ -16,11 +19,12 @@ export function sectionScene(el: HTMLElement, focus: (v: View) => void) {
     "Shower drain and vent. Orbit or select a component to inspect.",
   );
   function draw(
-    s: Section,
+    s: Pick<Section, "row" | "header">,
     lens: View,
     wood: boolean,
     tags: boolean,
     move: boolean,
+    mainCuts?: { a: V; b: V }[],
   ) {
     const q = s.row.fixed,
       t = q.base.t;
@@ -37,6 +41,8 @@ export function sectionScene(el: HTMLElement, focus: (v: View) => void) {
         tags,
         move && low,
         t,
+        false,
+        mainCuts,
       );
     };
     const custom = lens === "section" || lens === "whole";
@@ -90,5 +96,9 @@ export function sectionScene(el: HTMLElement, focus: (v: View) => void) {
       stage.showTags(tags);
     }
   }
-  return { draw, zoom: stage.zoom };
+  return {
+    draw,
+    groups: () => [...lower.groups(), ...upper.groups()],
+    zoom: stage.zoom,
+  };
 }

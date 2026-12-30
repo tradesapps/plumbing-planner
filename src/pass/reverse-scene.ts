@@ -86,6 +86,7 @@ export function reverseScene(
     move: boolean,
     rise?: Riser,
     plumbConflict = false,
+    mainCuts?: { a: V; b: V }[],
   ) => {
     const h = t.h,
       {
@@ -403,8 +404,8 @@ export function reverseScene(
     tube(u4, feed.b, 1.1875, t.checks.next ? teal : red, "far");
     elbow(feed.b, diagonal.a, v, q.b, "far");
     tube(diagonal.a, diagonal.b, 1.1875, q.valid ? mint : red, "far");
-    tube(upstream.a, upstream.b, 1.75, abs, "far");
-    tube(downstream.a, downstream.b, 1.75, abs, "far");
+    for (const p of mainCuts ?? [upstream, downstream])
+      tube(p.a, p.b, 1.75, abs, "far");
     tube(upstream.b, downstream.a, 1.805, fitting, "far");
     tube(q.join, diagonal.b, 1.25, fitting, "far");
     hub(upstream.b, neg(v), "far", true);

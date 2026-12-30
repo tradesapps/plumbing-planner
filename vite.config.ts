@@ -24,6 +24,7 @@ export default defineConfig({
         "sweep.html",
         "studs.html",
         "section.html",
+        "tandem.html",
         "stack.html",
         "landing.html",
         "return.html",

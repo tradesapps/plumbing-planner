@@ -11,8 +11,8 @@ import { measurements, reading } from "./reading";
 import { insert, shell } from "./riser";
 
 export type Row = ReturnType<typeof fixedPosts>;
-export const siteSeed = () =>
-  template(direct(headerSite().site, "inclined", "table", 1, 2.625));
+export const siteSeed = (fraction = 0.5) =>
+  template(direct(headerSite().site, "inclined", "table", 1, 2.625, fraction));
 
 // Valid only for this three-post synthetic section. At the shared pipe
 // compare both stops against the original pin, then split the remaining
