@@ -74,6 +74,7 @@ export function checkFamily(
     left: number;
     right: number;
     shell?: boolean;
+    shoulder?: number;
     backtrack?: number;
   },
   probe?: (degrees: number) => boolean,
@@ -102,8 +103,23 @@ export function checkFamily(
   const delta = sub(real(end.x), bound(real(xlo).lo, real(xhi).hi));
   // An optional screen treats neighboring corner spheres as solid.
   // It must never be used to exclude the parts from the catalog alone.
-  const spacing = (a: I, b: I) =>
-    corridor?.shell && add(a, b).hi < real(3).lo ? real(-3) : neg(add(a, b));
+  if (
+    corridor?.shoulder !== undefined &&
+    !(corridor.shoulder >= 0 && corridor.shoulder <= 1.5)
+  )
+    throw Error("Check assumed inner radius");
+  const spacing = (a: I, b: I) => {
+    // Two full seated mouths cannot pass each other. A ball at the
+    // opposite corner also cannot enter a mouth at this spacing.
+    if (corridor?.shoulder === undefined)
+      return corridor?.shell && add(a, b).hi < real(3).lo
+        ? real(-3)
+        : neg(add(a, b));
+    const radius = real(corridor.shoulder);
+    const low = (lip: I) => bound(higher(lip.lo, radius.lo));
+    const sum = add(low(a), low(b));
+    return neg(corridor?.shell && sum.lo < real(3).lo ? real(3) : sum);
+  };
   const len1 = spacing(first, second),
     len2 = spacing(second, last);
   if (seq.length === 2) {

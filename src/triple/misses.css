@@ -91,3 +91,17 @@
 #cases button {
   min-width: 0;
 }
+#follow {
+  background: #f1f5f6;
+  padding: 12px;
+  font-size: 13px;
+  margin: 8px 0;
+  border-radius: 8px;
+}
+#follow p {
+  margin: 6px 0;
+}
+#follow select {
+  width: 100%;
+  margin: 5px 0;
+}

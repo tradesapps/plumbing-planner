@@ -8,6 +8,7 @@ import inputsB from "../../tests/triple/returns/B-inputs.json";
 import { viewer, type View } from "../landing/view";
 import { baseline, trial } from "../landing/join";
 import { findReturn, recoverReturn, type Challenge } from "./return-batch";
+import { shoulder } from "./shoulder";
 import { ordersFor } from "./overshoot";
 const e = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const buttons = (query: string) =>
@@ -32,8 +33,7 @@ function focus(v: View) {
 const title = (v: number[]) => v.join("° · ") + "°";
 function show(id: string) {
   const q = all.find((r) => r.id === id)!;
-  const job = { ...baseline(q.s.end), deck: { x: 36, diameter: 2.625 } };
-  const wall = trial(job, 36);
+
   const rows = ordersFor("all").map((turns) => {
     const item = { ...q, s: { ...q.s, turns } };
     return { item, ...recoverReturn(item) };
@@ -49,11 +49,33 @@ function show(id: string) {
     (count("open") + count("budget")) +
     " unfinished";
   e("orders").replaceChildren();
-  function pick(r: typeof initial) {
-    const item = r.item,
-      t = item.s.end;
+  function pick(r: typeof initial, lower: string = "") {
+    const follow = id === "A05" && r.status === "budget";
+    e("follow").hidden = !follow;
+    const down = document.getElementById("down") as HTMLSelectElement;
+    down.value = lower;
+    down.onchange = () => {
+      mode = "guide";
+      pick(r, down.value);
+    };
+    const changed = follow && lower !== "";
+    const t = { ...r.item.s.end, y: r.item.s.end.y - Number(lower) };
+    const item = { ...r.item, s: { ...r.item.s, end: t } };
+    const job = { ...baseline(t), deck: { x: 36, diameter: 2.625 } };
+    const wall = trial(job, 36);
+    const next = changed ? shoulder(item) : null;
+    e("changed").textContent = next
+      ? (Number(lower) > 0 ? "Changed terminal. " : "Same terminal. ") +
+        (next.p
+          ? "Tightest modeled gap " +
+            f(Math.min(next.p.clearance.margin, next.p.check.margin)) +
+            "″. Verify the actual profiles."
+          : "The closer elbow bodies require at least 3.5″ and 3.75″ between centers.") +
+        " Counts below keep the original work limit."
+      : "";
+
     const grid = mode === "guide" ? null : findReturn(item, +mode);
-    const p = grid ? grid.p : r.p;
+    const p = next ? next.p : grid ? grid.p : r.p;
     if (
       p &&
       (p.check.starts[0].distanceTo(wall.f.drop.a) > 1e-8 ||
@@ -61,7 +83,13 @@ function show(id: string) {
         p.check.axes[3].distanceTo(wall.f.axis) > 1e-9)
     )
       throw Error("Display terminals differ from recovered cut list");
-    const state = p ? "witness" : grid ? "sample" : r.status;
+    const state = next
+      ? next.status
+      : p
+        ? "witness"
+        : grid
+          ? "sample"
+          : r.status;
     const outcome =
       state === "witness"
         ? "Route recovered"
@@ -72,11 +100,17 @@ function show(id: string) {
             : state === "budget"
               ? "Work limit reached"
               : "Order still open";
-    const explanation = grid
-      ? p
-        ? "A sampled roll clears the frame."
-        : "This spacing alone cannot rule out a route."
-      : r.proof.boxes + " intervals · " + r.probes + " midpoint trials.";
+    const explanation = next
+      ? next.proof.boxes +
+        " intervals · " +
+        (Number(lower) > 0
+          ? "Changed end, " + lower + "″ lower."
+          : "Original end, trial bodies included.")
+      : grid
+        ? p
+          ? "A sampled roll clears the frame."
+          : "This spacing alone cannot rule out a route."
+        : r.proof.boxes + " intervals · " + r.probes + " midpoint trials.";
     e("target").innerHTML =
       "<b>" +
       title(item.s.turns) +
@@ -90,7 +124,11 @@ function show(id: string) {
         : "");
     e("result").dataset.state = state;
     e("result").innerHTML = "<strong>" + outcome + "</strong>" + explanation;
-    e("readout").textContent = id + " · " + outcome;
+    e("readout").textContent =
+      id +
+      (Number(lower) > 0 ? " · " + lower + "″ lower" : "") +
+      " · " +
+      outcome;
     e("cuts").innerHTML = p
       ? '<div class="row"><b>Cut length</b><b>Next roll</b></div>' +
         p.build.cuts
@@ -108,14 +146,16 @@ function show(id: string) {
     e("save").onclick = () => {
       if (!p) return;
       const a = document.createElement("a");
-      a.download = "return-" + id + ".json";
+      a.download =
+        "return-" + id + (Number(lower) > 0 ? "-lower-" + lower : "") + ".json";
       a.href = URL.createObjectURL(
         new Blob(
           [
             JSON.stringify(
               {
                 ...item,
-                mode,
+                mode: next ? "body" : mode,
+                lowerBy: Number(lower),
                 build: p.build,
                 scope: "Synthetic printed three-bend geometry only.",
               },
@@ -143,7 +183,7 @@ function show(id: string) {
         p ? undefined : outcome,
       );
     buttons("[data-mode]").forEach((b) => {
-      press(b, b.dataset.mode === mode);
+      press(b, !changed && b.dataset.mode === mode);
       b.onclick = () => {
         mode = b.dataset.mode!;
         pick(r);
@@ -165,7 +205,15 @@ function show(id: string) {
     e("orders").append(b);
   }
   e("reset").onclick = () => pick(initial);
-  pick(initial);
+  const stop = rows.find((r) => r.status === "budget");
+  if (
+    stop &&
+    id === "A05" &&
+    new URLSearchParams(location.search).get("check") === "body"
+  ) {
+    mode = "guide";
+    pick(stop, "0");
+  } else pick(initial);
 }
 for (const id of ids) {
   const b = document.createElement("button");

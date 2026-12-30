@@ -106,3 +106,17 @@ Open `/misses.html`. On A05 keep 60°, 45°, 45° in that order and switch from 
 Every option uses the selected terminal and an unchanged deck hole. If present, the X interval constrains the center of the middle elbow. The green squares each stand for one verified order of three hub elbows. A cross rules out an order by the relaxed geometric inequalities. The question mark records a work stop. Select the square to see the order and click **Restore the original order** to return. Changing orders switches to guided search. Only a verified route enables the export.
 
 Use `python3 -B scripts/triple_replay.py return-A05.json` to rebuild a download. The [frozen checks](../tests/triple/returns/README.md) record the misses, settings and limitations separately. Reproduce the browser checks with `python3 -B scripts/misses_viewer_check.py http://localhost:3000/misses.html`. The same check accepts an absolute path to the standalone HTML.
+
+## A05 after the work stop
+
+Open `/misses.html?case=A05&check=body`. The frozen 60°, 22½°, 45° result is still **Work limit reached**. Select **Same point · body check** to see why adding one necessary condition settles this order for the stated trial profiles. The original 60°, 45°, 45° order already works without changing the terminal.
+
+For two neighboring elbows, the shared centerline passes through each virtual corner, its trial 1½″ radius ball and its hub face. At minimum, each side consumes the larger of the ball radius and the center-to-mouth distance. These lengths add. Otherwise their occupied intervals overlap along that axis. With the assumed fully seated fittings the 60°, 22½°, 45° chain needs at least 3½″ then 3¾″ between centers. Counting only socket lengths had allowed 3¼″ then 3½″. The original audit only relaxed the conditions. No previously certified exclusion depended on this strengthening.
+
+The interval proof excludes the order even with a receiving point 0.325″ lower. At 0.326″ lower a reconstructed route has only about 0.000010″ of modeled clearance. At ⅜″ lower it has about 0.0198″. These are **different terminals**. No real pipe has been moved. The lower bound uses the available vertical budget. Less drop cannot restore the missing horizontal reach under these assumptions. Actual profiles, allowable elbows, assembly and support still need confirmation.
+
+The independent Python check starts at the receiving axis. It subdivides the final turn cone and solves both azimuths on the first leg's latitude. After accounting for minimum spacings, allocating all remaining drop to either leg bounds the reachable X displacement. It separately rebuilds the two deeper examples and verifies separation. Use the following command.
+
+```sh
+node_modules/.bin/vite-node scripts/shoulder.ts | python3 -B scripts/shoulder_check.py
+```
