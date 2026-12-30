@@ -1,3 +1,4 @@
+import { surveyBands } from "./survey-band";
 import { heldDepth } from "./held-depth";
 import { flexFour } from "./flex-four";
 import { anchoredFour } from "./anchored-four";
@@ -43,7 +44,7 @@ export function boxPanel(
           '" type="range" min="-16" max="16" step="1" value="0">',
       )
       .join("") +
-    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
+    '<div class="boxActions"><button id="holdTop">Pin drop</button><button id="origin">Zero offsets</button></div><p id="boxStatus" aria-live="polite"></p><button id="tryBands">Choose elbows after measuring</button><div id="surveyBands"></div><div id="wholeSurvey"><button id="showFailed">Show unverified corner</button><button id="planDrop">Find one drop cut for all readings</button><div id="commonDrop" aria-live="polite"></div><button id="retryRoll">Try other elbow arrangements</button><div id="retrySummary" aria-live="polite"></div><div id="windowTest"></div><button id="lockMiddle">Try four elbows with center on mark</button><p id="pinDepth"></p><button id="flexMiddle">Allow center travel inside window</button></div><div id="boxCuts"></div><button id="saveBox">Download this reading</button>';
   const window = windowBound(q);
   if (window) {
     const { deck, profile, width } = window;
@@ -150,6 +151,62 @@ export function boxPanel(
     };
     summary.append(apply);
   }
+  let bands: ReturnType<typeof surveyBands> | undefined;
+  let selected = 0;
+  const bandPanel = el("surveyBands");
+  function closeBands() {
+    bands = undefined;
+    sliders[1].min = "-16";
+    sliders[1].max = "16";
+    bandPanel.replaceChildren();
+  }
+  function selectBand(index: number) {
+    if (!bands) return;
+    selected = index;
+    const band = bands[selected].band;
+    sliders[1].min = String(band.low * 256);
+    sliders[1].max = String(band.high * 256);
+    sliders[1].value = String((band.low + band.high) * 128);
+    for (const [i, b] of Array.from(
+      bandPanel.querySelectorAll("button"),
+    ).entries())
+      b.setAttribute("aria-pressed", String(i === index));
+    show();
+  }
+  btn("tryBands").onclick = () => {
+    if (bands) {
+      closeBands();
+      show();
+      return;
+    }
+    if (fixed === undefined) return;
+    const ref = source.value === "family" ? "family" : "print";
+    bands = surveyBands(q, fixed, ref);
+    const count = bands.filter((t) => t.box).length;
+    bandPanel.innerHTML =
+      "<b>" +
+      (ref === "family" ? "Revit" : "Catalog") +
+      " · " +
+      count +
+      " of 4 height ranges verified</b><p>Choose an outlet height range. Each can use different elbows. Move Y within it or try the full sideways and forward ranges. Open means the search found no setup covering that range.</p>";
+    bands.forEach(({ band, box }, i) => {
+      const b = document.createElement("button");
+      b.textContent =
+        signed(band.low) +
+        "″ to " +
+        signed(band.high) +
+        "″ · " +
+        (box ? "Verified" : "Open");
+      b.onclick = () => selectBand(i);
+      bandPanel.append(b);
+    });
+    const current = Number(sliders[1].value) / 256;
+    selectBand(
+      bands.findIndex(
+        ({ band }) => current >= band.low && current <= band.high,
+      ),
+    );
+  };
   function show() {
     btn("lockMiddle").hidden = !q.gate || p !== original;
     btn("retryRoll").textContent =
@@ -185,7 +242,19 @@ export function boxPanel(
     const d = sliders.map((s) => Number(s.value) / 256) as Delta;
     d.forEach((v, i) => (el("amount" + i).textContent = signed(v) + "″"));
     const ref = source.value === "family" ? "family" : "print";
-    const plan = range.reading(d, ref);
+    const pick = bands?.[selected];
+    const plan = pick ? (pick.box?.at(d, ref) ?? null) : range.reading(d, ref);
+    btn("tryBands").hidden = !(
+      q.gate &&
+      fixed !== undefined &&
+      range.failure.length &&
+      p === original
+    );
+    btn("tryBands").textContent = pick
+      ? "Return to one setup"
+      : "Choose elbows after measuring";
+    el("wholeSurvey").hidden = !!pick;
+    btn("origin").disabled = !!pick;
     const t = q.s.end;
     const end = { ...t, x: t.x + d[0], y: t.y + d[1], z: t.z + d[2] };
     const site = { ...baseline(end), deck: { x: 36, diameter: 2.625 } };
@@ -213,24 +282,40 @@ export function boxPanel(
       (q.gate.left <= 36 && q.gate.right >= 36) ||
       p !== original ||
       depth?.status !== "open";
-    const title = blocked
+    const title = pick
       ? plan
-        ? "This reading fits"
-        : "Reading unresolved"
-      : "Full range covered";
-    el("result").dataset.state = !blocked ? "witness" : "budget";
+        ? "Height range verified"
+        : "Height range open"
+      : blocked
+        ? plan
+          ? "This reading fits"
+          : "Reading unresolved"
+        : "Full range covered";
+    el("result").dataset.state = (pick ? !!plan : !blocked)
+      ? "witness"
+      : "budget";
     el("result").innerHTML =
       "<strong>" +
       title +
       "</strong>" +
-      (blocked
-        ? "The current rolls leave some readings open. Other arrangements may work."
-        : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
+      (pick
+        ? (ref === "family" ? "Revit" : "Catalog") +
+          " only · Y " +
+          signed(pick.band.low) +
+          "″ to " +
+          signed(pick.band.high) +
+          "″. " +
+          (plan ? "Recut for each reading." : "Other arrangements may work.")
+        : blocked
+          ? "The current rolls leave some readings open. Other arrangements may work."
+          : "Both references work throughout ±1/16″ in X, Y and Z with recuts.");
     el("readout").textContent = q.id + " · " + title;
     el("target").innerHTML =
       "<b>" +
-      p.s.turns.join("° · ") +
-      "°</b>Outlet (" +
+      (pick && !plan
+        ? "No verified order"
+        : (plan?.s.turns ?? p.s.turns).join("° · ") + "°") +
+      "</b>Outlet (" +
       [end.x, end.y, end.z].map(f).join(", ") +
       ") · " +
       t.grade +
@@ -241,6 +326,7 @@ export function boxPanel(
     btn("holdTop").setAttribute("aria-pressed", String(fixed !== undefined));
     btn("holdTop").onclick = () => {
       summary.replaceChildren();
+      closeBands();
       fixed = fixed === undefined ? plan?.build.cuts[0] : undefined;
       range = outletBox(q, p, fixed !== undefined, fixed);
       show();
@@ -251,18 +337,22 @@ export function boxPanel(
         : "Both ends of the " + f(fixed) + "″ drop stay fixed. ";
     el("boxStatus").textContent =
       pin +
-      (blocked
-        ? range.failure.length +
-          " of 16 corner checks unresolved. First check stopped at " +
-          blocked.reason +
-          " (" +
-          (blocked.source === "print" ? "catalog" : "Revit") +
-          ")."
-        : range.link
-          ? "Adjust inner cut " +
-            (range.link + 1) +
-            " for sideways movement and recut the ends."
-          : "Use coordinated cuts. The rolls stay fixed.");
+      (pick
+        ? plan
+          ? "This setup covers only the selected reference and height range."
+          : "This search left the selected height range unresolved."
+        : blocked
+          ? range.failure.length +
+            " of 16 corner checks unresolved. First check stopped at " +
+            blocked.reason +
+            " (" +
+            (blocked.source === "print" ? "catalog" : "Revit") +
+            ")."
+          : range.link
+            ? "Adjust inner cut " +
+              (range.link + 1) +
+              " for sideways movement and recut the ends."
+            : "Use coordinated cuts. The rolls stay fixed.");
     btn("showFailed").hidden = !blocked;
     btn("showFailed").onclick = () => {
       if (blocked) {
@@ -315,6 +405,7 @@ export function boxPanel(
                 build: plan.build,
                 minimumExposed: 0.25,
                 offsets: d,
+                surveyBand: pick?.band,
                 pinned:
                   fixed === undefined
                     ? null
@@ -336,7 +427,10 @@ export function boxPanel(
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
   }
-  source.onchange = show;
+  source.onchange = () => {
+    closeBands();
+    show();
+  };
   sliders.forEach((s) => (s.oninput = show));
   btn("origin").onclick = () => {
     set([0, 0, 0]);

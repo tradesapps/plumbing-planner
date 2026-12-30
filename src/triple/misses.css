@@ -272,3 +272,17 @@
   background: #116452;
   color: white;
 }
+#surveyBands:not(:empty) {
+  padding: 12px;
+  background: white;
+  border-left: 3px solid #116452;
+  margin: 8px 0;
+}
+#heightStudy #surveyBands button {
+  margin: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+#heightStudy #surveyBands button[aria-pressed="true"] {
+  background: #116452;
+  color: white;
+}

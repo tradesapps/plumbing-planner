@@ -11,6 +11,18 @@ export const corners: Delta[] = ends.flatMap((x) =>
   ends.flatMap((y) => ends.map((z) => [x, y, z] as Delta)),
 );
 export const sources: Reference[] = ["family", "print"];
+export type Band = { low: number; high: number; source: Reference };
+export function bandCorners(band?: Band): Delta[] {
+  if (!band) return corners;
+  if (!(
+    band.low >= -uncertainty &&
+    band.high <= uncertainty &&
+    band.low < band.high &&
+    sources.includes(band.source)
+  ))
+    throw Error("Invalid height band");
+  return corners.map(([x, y, z]) => [x, y < 0 ? band.low : band.high, z]);
+}
 type Base = ReturnType<typeof measure>;
 function validate(d: Delta) {
   if (
@@ -56,9 +68,11 @@ export function outletBox(
   pinned: boolean,
   heldLength?: number,
   fixedFirstLink = false,
+  band?: Band,
 ) {
   const nominal = measure(q, p, 0, "family");
-  const inputs = sources.map((source) => {
+  const targets = bandCorners(band);
+  const inputs = (band ? [band.source] : sources).map((source) => {
     const base = measure(q, p, 0, source);
     return { source, base, ...planes(q, base) };
   });
@@ -78,7 +92,7 @@ export function outletBox(
         .map((_, i) => i)
         .slice(1, -1)
         .find((i) =>
-          corners.every((d) => {
+          targets.every((d) => {
             const m = single(axes, d, i);
             return (
               m && inputs.every((k) => clearance(k.limits, m).margin >= 1e-7)
@@ -90,7 +104,7 @@ export function outletBox(
   const hold = pinned ? fixed : undefined;
   const responses = inputs.map(({ source, base, limits, normals }) => {
     const pin = pinned ? fixed - base.build.cuts[0] : null;
-    const tests = corners.map((d) => {
+    const tests = targets.map((d) => {
       const candidate = link
         ? { change: single(axes, d, link)! }
         : fixedFirstLink
@@ -127,11 +141,20 @@ export function outletBox(
   );
   function at(d: Delta, source: Reference) {
     validate(d);
+    if (band && (band.source !== source || d[1] < band.low || d[1] > band.high))
+      throw Error("Outside verified band");
     if (failure.length) throw Error("Outlet range unresolved");
     const row = responses.find((t) => t.source === source)!;
     const move = axes.map(() => 0);
     for (const t of row.tests) {
-      const weight = t.d.reduce((v, x, i) => (v * (1 + d[i] / x)) / 2, 1);
+      const weight = t.d.reduce((v, x, i) => {
+        if (i === 1 && band)
+          return (
+            (v * (x === band.low ? band.high - d[i] : d[i] - band.low)) /
+            (band.high - band.low)
+          );
+        return (v * (1 + d[i] / x)) / 2;
+      }, 1);
       move.forEach((_, i) => (move[i] += weight * t.change![i]));
     }
     const e = replay(q, nominal, d, move, source, hold);
@@ -141,6 +164,8 @@ export function outletBox(
   }
   function reading(d: Delta, source: Reference) {
     validate(d);
+    if (band && (band.source !== source || d[1] < band.low || d[1] > band.high))
+      throw Error("Outside verified band");
     if (!failure.length) return at(d, source);
     const k = inputs.find((row) => row.source === source)!;
     const v = fixedFirstLink

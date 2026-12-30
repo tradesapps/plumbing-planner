@@ -647,3 +647,35 @@ node_modules/.bin/vite-node scripts/held-depth.ts < /tmp/anchored.ndjson | pytho
 
 The check uses high precision trigonometry and independently minimizes
 the first spacing cost for A17 using its monotone derivative.
+
+### Choose the loose fittings after surveying
+
+Keep the original drop pinned. Divide the ±1/16″ outlet height error
+into four bands of width 1/32″. For each reference, try a separate rigid
+four-elbow setup per band. Keep the full ±1/16″ errors along X and Z.
+Replay all eight corners of the selected band with common separating
+directions. Interpolate only within that band and only for that reference.
+The installer still measures the actual outlet before cutting the other
+three pipes.
+
+| Original drop | Printed dimensions | Revit table |
+| --- | --- | --- |
+| A17 | Lowest band | Open |
+| B26 | All four bands | Two lower bands |
+
+These are constructive results. The search starts at 60°, tries six
+first spacings and samples a 15° sector of the last cone at ⅛° steps.
+A missed band can still contain feasible readings. A change of reference
+requires checking that reference again.
+
+```sh
+node_modules/.bin/vite-node scripts/survey-band.ts | python3 -B scripts/survey_band_check.py /tmp/anchored.ndjson
+```
+
+To inspect this difference, select B26 at a ¼″ gap with Revit tables.
+Test outlet height, then all three axes. Pin the drop at zero offsets.
+Choose **Choose elbows after measuring**. The four buttons show which
+ranges have a replay. Select the highest one, then switch to the printed
+catalog and repeat. The height slider stays inside the selected range.
+Changing reference or releasing the pin leaves that comparison. A saved
+reading includes its reference, band limits and pinned endpoints.

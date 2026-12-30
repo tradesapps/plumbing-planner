@@ -3,7 +3,13 @@ import { type Challenge } from "./return-batch";
 import { type Bend, down, stop, radians } from "./mixed";
 import { relativeRolls } from "./street";
 import { between } from "./four-return";
-import { outletBox, sources, corners } from "./outlet-box";
+import {
+  outletBox,
+  sources,
+  bandCorners,
+  type Band,
+  type Delta,
+} from "./outlet-box";
 
 const bends: Bend[] = [60, 45, 22.5];
 const cos = (v: number) => Math.cos(v * radians);
@@ -12,7 +18,13 @@ type Seed = { turns: Bend[]; u: V; v: V; h: V; w: V; d: number };
 // The middle center is on its mark at *every* reading. Keep d and
 // the plumb cut fixed. Solve the remaining three cuts from the outlet.
 // Clipping the plumb length here is a shortlist, not a clearance proof.
-function screen(q: Challenge, seed: Seed, held?: number) {
+function screen(
+  q: Challenge,
+  seed: Seed,
+  held: number | undefined,
+  targets: Delta[],
+  band?: Band,
+) {
   const { s } = q,
     { turns, u, v, h, w, d } = seed,
     t = s.end;
@@ -35,11 +47,11 @@ function screen(q: Challenge, seed: Seed, held?: number) {
     else hi = Math.min(hi, (1e-5 - c) / rate);
     return lo <= hi;
   }
-  for (const ref of sources) {
+  for (const ref of band ? [band.source] : sources) {
     const [A, B, C, D] = turns.map((k) => stop(k, ref));
     lo = Math.max(lo, 5.4375, 6.1875 - A);
     if (lo > hi) return null;
-    for (const [dx, dy, dz] of corners) {
+    for (const [dx, dy, dz] of targets) {
       const y = depth - A - dy - g * dz;
       const e = ((x + dx) * b - h.x * y) / det,
         f = (v.x * y - a * (x + dx)) / det;
@@ -70,7 +82,7 @@ function screen(q: Challenge, seed: Seed, held?: number) {
   };
 }
 
-export function anchoredFour(q: Challenge, held?: number) {
+export function anchoredFour(q: Challenge, held?: number, band?: Band) {
   const { s, gate } = q;
   if (
     !gate ||
@@ -81,11 +93,14 @@ export function anchoredFour(q: Challenge, held?: number) {
     throw Error("Check gated return");
   const x = (gate.left + gate.right) / 2 - s.x;
   const w = new V(0, -s.end.grade, 12).normalize();
+  const targets = bandCorners(band);
   let tried = 0,
     checked = 0;
   const open = () => ({ tried, checked, p: null, box: null });
-  for (const spare of [0.0625, 0.25, 0.005, 0.75, 1.5, 3]) {
-    for (const a of bends)
+  for (const spare of band
+    ? [0.0001, 0.005, 0.03125, 0.0625, 0.125, 0.25]
+    : [0.0625, 0.25, 0.005, 0.75, 1.5, 3]) {
+    for (const a of band ? [60 as Bend] : bends)
       for (const b of bends) {
         const d = stop(a, "family") + stop(b, "family") + 1.75 + spare,
           ux = x / d,
@@ -95,7 +110,7 @@ export function anchoredFour(q: Challenge, held?: number) {
         for (const c of bends)
           for (const t of bends) {
             const turns = [a, b, c, t];
-            for (let i = 90; i >= 0; i--)
+            for (let i = 90; i >= (band ? 75 : 0); i -= band ? 0.125 : 1)
               for (const sign of [-1, 1]) {
                 const h = new V(
                   sign * Math.sin(i * radians),
@@ -110,10 +125,16 @@ export function anchoredFour(q: Challenge, held?: number) {
                 for (const v of between(u, h, b, c)) {
                   tried++;
                   if (-v.y < 1 / Math.sqrt(2305)) continue;
-                  const p = screen(q, { turns, u, v, h, w, d }, held);
+                  const p = screen(
+                    q,
+                    { turns, u, v, h, w, d },
+                    held,
+                    targets,
+                    band,
+                  );
                   if (!p) continue;
                   checked++;
-                  const box = outletBox(q, p, true, held, true);
+                  const box = outletBox(q, p, true, held, true, band);
                   if (box.status === "pinned")
                     return { tried, checked, p, box };
                   if (checked >= 32) return open();
