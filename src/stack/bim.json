@@ -1,0 +1,100 @@
+{
+  "300": {
+    "url": "https://charlottepipe.archbase.io/products/0be9abb5-9846-4421-a4a7-a66d754e5eb6",
+    "sha256": "916f1f085c1fb43730010634920eaa64195c46236d1ec4719b23bcc326aa2714",
+    "file": "Pipe-Fitting_Quarter-Bend_ABS-DWV_300_Charlotte.rfa",
+    "version": "2022",
+    "updated": "2023-09-26T13:20:54Z",
+    "author": "Reed Construction Data",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.39,
+      "PID": 2.067,
+      "Hub Length": 1.375,
+      "A": 2.25
+    }
+  },
+  "304": {
+    "url": "https://charlottepipe.archbase.io/products/32e332f9-915e-4503-b4ae-7c0a111d86b7",
+    "sha256": "b07389771e8f5840d725970a834342ce9f05b6581cb53359b65fe9317343d726",
+    "file": "Pipe-Fitting_Long-Sweep-Quarter-Bend_ABS-DWV_304_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:19:09Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "PID": 2.37,
+      "HL": 0.75,
+      "A": 3.25
+    }
+  },
+  "400": {
+    "url": "https://charlottepipe.archbase.io/products/11ad763f-deeb-43a9-a570-fb887d4e9468",
+    "sha256": "e178f4d392668bc903f059ba43ce3c1604ac9d6f95a858fd243c4ecff2fa22d6",
+    "file": "Pipe-Fitting_Sanitary-Tee_ABS-DWV_400_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:32:43Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "PID": 2.37,
+      "A": 2.31,
+      "HL": 0.75,
+      "B": 3.69
+    }
+  },
+  "600": {
+    "url": "https://charlottepipe.archbase.io/products/a56fb8be-a020-4c1e-8a07-e3736276ff74",
+    "sha256": "1e3701b4a9df47668244fe6aff71f0d8ae3304eee1d45943e1f97ad04f930b60",
+    "file": "Pipe-Fitting_Wye_ABS-DWV_600_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:10:00Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "2",
+    "row": {
+      "ND": 2.0,
+      "POD": 2.49,
+      "PID": 2.37,
+      "A": 5.0,
+      "B": 1.38,
+      "HL": 0.75,
+      "C": 3.63
+    }
+  },
+  "601": {
+    "url": "https://charlottepipe.archbase.io/products/0c705438-6ce9-4e73-84bc-c4dc5756c4ea",
+    "sha256": "945ca99d3349ab84024b4e13ba39303e012e571f0f8450ae0b284af30cc2450b",
+    "file": "Pipe-Fitting_Wye-Reducing_ABS-DWV_601_Charlotte_2017.rfa",
+    "version": "2017",
+    "updated": "2019-08-26T17:20:05Z",
+    "author": "SMARTBIM, LLC",
+    "manufacturer": "Charlotte Pipe and Foundry",
+    "size": "3x3x2",
+    "row": {
+      "ND1": 3.0,
+      "ND2": 3.0,
+      "ND3": 2.0,
+      "POD1": 3.62,
+      "PID1": 3.49,
+      "POD2": 3.62,
+      "PID2": 3.49,
+      "POD3": 2.49,
+      "PID3": 2.37,
+      "A": 5.0,
+      "B": 0.88,
+      "HL": 1.5,
+      "HL1": 1.5,
+      "HL2": 0.75,
+      "C": 4.63
+    }
+  }
+}
