@@ -18,12 +18,13 @@ export type Plan = Recipe & { trace: Trace; groups: Turn[][]; gap: number };
 export type Limit = { elbows: number; budget?: number };
 export const choices: Turn[] = [-45, -22.5, 22.5, 45];
 
-// The crossing divides a *continuous pipe*, not a fitting. A word closes at
+// The crossing divides a *continuous pipe*, not a fitting. Straight mode closes at
 // every station. Every legal signed word is visited in order of total count.
 export function* arrangements(
   grade: number,
   spans: number,
   count: number,
+  angular = false,
 ): Generator<Turn[][]> {
   function* visit(
     prefix: Turn[][],
@@ -31,10 +32,10 @@ export function* arrangements(
     angle: number,
     left: number,
   ): Generator<Turn[][]> {
-    if (angle === 0) {
+    if (angle === 0 || (angular && Math.abs(angle) === 22.5)) {
       if (prefix.length + 1 < spans)
-        yield* visit([...prefix, word], [], 0, left);
-      else if (left === 0) yield [...prefix, word];
+        yield* visit([...prefix, word], [], angle, left);
+      else if (left === 0 && angle === 0) yield [...prefix, word];
     }
     if (!left) return;
     for (const turn of choices) {
@@ -51,11 +52,11 @@ export function* arrangements(
   yield* visit([], [], 0, count);
 }
 
-export function cone(job: Job, index: number, turns: Turn[]) {
+export function cone(job: Job, index: number, turns: Turn[], heading = 0) {
   const stations = doors(job),
     a = stations[index],
     b = stations[index + 1];
-  let angle = 0,
+  let angle = heading,
     s = (b.x - a.x) * scale(job.grade),
     base = 0;
   const rays = Array.from({ length: turns.length + 1 }, (_, i) => {
@@ -78,9 +79,9 @@ export function cone(job: Job, index: number, turns: Turn[]) {
   return { s, base, lo, hi, rays };
 }
 
-export function span(job: Job, index: number, turns: Turn[]) {
+export function span(job: Job, index: number, turns: Turn[], heading = 0) {
   const pts = doors(job),
-    { base, lo, hi, rays, s: available } = cone(job, index, turns);
+    { base, lo, hi, rays, s: available } = cone(job, index, turns, heading);
   let z = pts[index + 1].z - pts[index].z - base,
     s = available;
   // Free runs span a cone. The two extreme slopes suffice. Maximize
@@ -88,7 +89,7 @@ export function span(job: Job, index: number, turns: Turn[]) {
   const U = rays.reduce((sum, r) => sum + r.u, 0),
     V = rays.reduce((sum, r) => sum + r.v, 0);
   if (s < -1e-9 || z < s * lo - 1e-9 || z > s * hi + 1e-9) return;
-  if (!turns.length) return [rays[0].m + s];
+  if (!turns.length) return [rays[0].m + s / rays[0].u];
   const extra = Math.max(
     0,
     Math.min(s / U, (z - s * lo) / (V - U * lo), (s * hi - z) / (U * hi - V)),

@@ -92,6 +92,25 @@ with sync_playwright() as pw:
         click("#finish")
         check("Fits within the bores")
         assert save()["coverage"]["state"]=="accounted"
+        page.select_option("#case","diagonal")
+        click("#cap button:text-is('6')")
+        check("No allowance fit found")
+        before=save()
+        assert before['coverage']['excluded']
+        click("#tryAngle")
+        click("#cap button:text-is('4')")
+        check("Fits within the bores")
+        wide=save()
+        assert wide["job"]==before["job"]
+        assert wide['selected']['headings']==[22.5,0,-22.5]
+        assert wide['coverage']['angular']
+        page.evaluate("() => {document.querySelector('aside').scrollTop=0; scrollTo(0,0)}")
+        shot("diagonal")
+        page.select_option("#diameter","3.25")
+        check("allowance short")
+        tight=save()
+        assert tight["exception"]
+        assert tight["job"]["end"]==wide["job"]["end"]
         assert not errors,errors
         print(w,four["assessment"]["plans"],six["assessment"]["plans"],"PASS",flush=True)
         page.close()

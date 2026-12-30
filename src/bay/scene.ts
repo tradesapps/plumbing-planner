@@ -82,7 +82,13 @@ export function scene(el: HTMLElement, pick: (part: string) => void) {
     for (const [i, h] of job.holes.entries()) {
       const center = pos(h);
       const id = "b" + i;
-      const color = opening(job, h).kind;
+      const depth = job.holes.length === 3 ? 11.25 : 9.25;
+      const color =
+        plan &&
+        "floor" in plan &&
+        (plan as Plan & { exception?: boolean }).exception
+          ? "allowance"
+          : opening(job, h).kind;
       if (showWood) {
         const board = timber(
           {
@@ -90,10 +96,10 @@ export function scene(el: HTMLElement, pick: (part: string) => void) {
             label: "Joist",
             kind: "joist",
             box: {
-              min: { x: h.x - 0.75, y: -9.25, z: Math.min(...zs) - 8 },
+              min: { x: h.x - 0.75, y: -depth, z: Math.min(...zs) - 8 },
               max: { x: h.x + 0.75, y: 0, z: Math.max(...zs) + 8 },
             },
-            depthIn: 9.25,
+            depthIn: depth,
             thicknessIn: 1.5,
             engineered: false,
             bearing: false,

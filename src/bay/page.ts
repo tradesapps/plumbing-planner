@@ -3,15 +3,26 @@ import "./tags.css";
 import { scene, type Camera } from "./scene";
 import { search } from "./search";
 import { coverage, explain } from "./coverage";
+import { extremum } from "./ellipse";
 import { slide } from "./slide";
 import type { Job } from "./model";
 
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLSelectElement;
-const fmt = (n: number) => n.toFixed(4) + "″";
+const fmt = (n: number) => (Math.abs(n) < 0.00005 ? 0 : n).toFixed(4) + "″";
 function read(): Job {
   const two = input("case").value === "two",
     diameter = +input("diameter").value;
+  if (input("case").value === "diagonal")
+    return {
+      grade: +input("grade").value,
+      holes: [
+        { x: 16, z: 3.25, diameter },
+        { x: 32, z: 6.5, diameter },
+        { x: 48, z: 3.25, diameter },
+      ],
+      end: { x: 64, z: 0 },
+    };
   return {
     grade: +input("grade").value,
     holes: two
@@ -36,7 +47,8 @@ function read(): Job {
     end: { x: two ? 48 : 32, z: 0 },
   };
 }
-let flexible = false;
+let flexible = false,
+  angular = false;
 const limited = el("limited") as HTMLInputElement;
 const limit = () => ({ elbows, budget: limited.checked ? 10 : undefined });
 let job = read(),
@@ -89,7 +101,14 @@ function hasException() {
 function proof() {
   if (!flexible)
     return coverage(job, limit(), "center", result.plans, result.complete);
-  return coverage(job, limit(), "allowance", movable.plans, movable.complete);
+  return coverage(
+    job,
+    limit(),
+    "allowance",
+    movable.plans,
+    movable.complete,
+    angular,
+  );
 }
 function paths() {
   return flexible
@@ -116,7 +135,7 @@ function render() {
         : "Pipe clears · allowance short";
   const reason = !plan
     ? excluded
-      ? `Each lateral shift needs a turn out and a turn back. Try ${minimum} elbows on this layout.`
+      ? `Each lateral shift needs a turn out and a turn back. ${minimum > 6 ? "Try angled crossings." : "Try " + minimum + " elbows on this layout."}`
       : "This leaves other grades and arrangements open."
     : kind === "clear"
       ? `${fmt(margin.gap)} radial gap at each bore. ${fmt(margin.spare)} remains after the allowance.`
@@ -125,13 +144,14 @@ function render() {
         : `Pipe clears by ${fmt(margin.gap)} radially. The diameter misses the target by ${fmt(margin.needed - job.holes[0].diameter)}.`;
   el("result").className = !plan ? "neutral" : kind;
   el("result").innerHTML =
-    `<h2>${title}</h2><p>${reason}</p>${!plan && excluded ? '<button id="expand">Try ' + minimum + " elbows →</button>" : ""}`;
+    `<h2>${title}</h2><p>${reason}</p>${!plan && excluded && minimum <= 6 ? '<button id="expand">Try ' + minimum + " elbows →</button>" : ""}`;
   const expand = document.getElementById("expand");
   if (expand) expand.onclick = () => solve(minimum);
   el("counts").textContent =
     `Checked ${visited} signed sequences. ${plans.length} reached B through the bore centers before the diameter check.${result.uncertain ? " Some numerical cases remain unresolved." : ""}`;
   el("center").setAttribute("aria-pressed", String(!flexible));
-  el("within").setAttribute("aria-pressed", String(flexible));
+  el("within").setAttribute("aria-pressed", String(flexible && !angular));
+  el("angle").setAttribute("aria-pressed", String(angular));
   if (flexible) {
     const path = movable.plans[index];
     const label = path
@@ -140,7 +160,7 @@ function render() {
         : "Straight pipe fits"
       : "No allowance fit found";
     const note = path
-      ? `${path.offsets.map((a, i) => "J" + (i + 1) + " offset " + fmt(a)).join(" · ")}. At least ${fmt(path.floor)} radial room left after the allowance.`
+      ? `${path.offsets.map((a, i) => "J" + (i + 1) + " · " + path.headings[i] + "° · " + fmt(a) + " offset").join(" · ")}. At least ${fmt(path.floor)} radial room left after the allowance.`
       : "Try the centered view for shortfalls. Other crossing directions remain open.";
     el("result").className = path ? "clear" : "neutral";
     el("result").innerHTML = `<h2>${label}</h2><p>${note}</p>`;
@@ -154,18 +174,38 @@ function render() {
   }
   if (hasException()) {
     const p = physical.plans[index];
+    const missing = Math.max(
+      ...job.holes.map(
+        (h, i) =>
+          extremum(job.grade, p.offsets[i], 0.125, p.headings[i]).upper -
+          h.diameter / 2,
+      ),
+    );
     el("result").className = "allowance";
     el("result").innerHTML =
-      `<h2>Pipe clears · allowance short</h2><p>Minimum radial gap ${fmt(p.floor)}. Short of the requested clearance on this path. No opening moved.</p>`;
+      `<h2>Pipe clears · allowance short</h2><p>Minimum radial gap ${fmt(p.floor)}. Allowance short by ${fmt(Math.max(0, missing))} radially. No opening moved.</p>`;
     const extra = coverage(
       job,
       limit(),
       "pipe",
       physical.plans,
       physical.complete,
+      angular,
     );
     el("coverage").innerHTML = explain(audit, elbows) + explain(extra, elbows);
   } else el("coverage").innerHTML = explain(audit, elbows);
+  if (
+    !plan &&
+    job.holes.length === 3 &&
+    !angular &&
+    audit.state !== "incomplete"
+  ) {
+    el("result").insertAdjacentHTML(
+      "beforeend",
+      '<button id="tryAngle">Allow ±22½° crossings →</button>',
+    );
+    el("tryAngle").onclick = () => el("angle").click();
+  }
   if (audit.state === "incomplete") {
     el("result").insertAdjacentHTML(
       "afterbegin",
@@ -210,8 +250,8 @@ function solve(cap: number, frame = false) {
   elbows = cap;
   job = read();
   result = search(job, limit());
-  movable = slide(job, limit());
-  physical = slide(job, limit(), 0);
+  movable = slide(job, limit(), 0.125, angular);
+  physical = slide(job, limit(), 0, angular);
   index = 0;
   selected = paths().length ? "p" + paths()[0].trace.crossings[0].run : "b0";
   el("cap")
@@ -226,7 +266,20 @@ el("cap")
   .querySelectorAll("button")
   .forEach((btn) => (btn.onclick = () => solve(+btn.textContent!)));
 for (const id of ["case", "diameter", "grade"])
-  input(id).onchange = () => solve(elbows, id === "case");
+  input(id).onchange = () => {
+    if (id === "case") {
+      if (input("case").value === "diagonal") {
+        input("diameter").value = "3.5";
+        angular = false;
+        flexible = true;
+      } else if (+input("diameter").value > 3) {
+        input("diameter").value = "2.625";
+        angular = false;
+        flexible = false;
+      }
+    }
+    solve(elbows, id === "case");
+  };
 document
   .querySelectorAll<HTMLElement>("[data-view]")
   .forEach((btn) => (btn.onclick = () => camera(btn.dataset.view as Camera)));
@@ -243,7 +296,7 @@ el("tags").onclick = () => {
 el("save").onclick = () => {
   const output = {
     scope: "Graded plane, forward only. Nominal ABS faces and bore check only.",
-    mode: flexible ? "lateral with allowance" : "centered",
+    mode: angular ? "lateral + angled" : flexible ? "lateral" : "centered",
     job,
     elbows,
     coverage: proof(),
@@ -265,10 +318,17 @@ el("save").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 el("center").onclick = () => {
+  angular = false;
   flexible = false;
   solve(elbows);
 };
 el("within").onclick = () => {
+  angular = false;
+  flexible = true;
+  solve(elbows);
+};
+el("angle").onclick = () => {
+  angular = true;
   flexible = true;
   solve(elbows);
 };
@@ -276,4 +336,10 @@ limited.onchange = () => solve(elbows);
 const initial = new URL(location.href).searchParams.get("case");
 if (["offset", "edge", "two", "miss"].includes(initial ?? ""))
   input("case").value = initial!;
-solve(initial === "offset" ? 2 : 4, true);
+if (initial === "diagonal") {
+  input("case").value = initial;
+  input("diameter").value = "3.5";
+  flexible = true;
+  angular = true;
+}
+solve(initial === "offset" || initial === "miss" ? 2 : 4, true);

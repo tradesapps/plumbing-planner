@@ -57,3 +57,13 @@ The second pass in `src/bay/audit.ts` addresses a narrower question. Do *any* pe
 5. Issue a scoped exclusion only when enumeration finishes and every partition fails a necessary check. An interrupted pass, an unresolved interval, or a disagreement with a constructed witness cannot issue this exclusion. The checkbox under **What did we search?** demonstrates a stop after ten assignments per pass.
 
 The two independent Python suites also assert that every linear-program witness survives the outward checks. Neither the audit nor the numerical reference establishes a result for an angled crossing, a change of plane, an alternate part, or a field measurement that differs from the input.
+
+## Cross at an angle
+
+![Same openings with oblique pipe](bay-diagonal.jpg)
+
+Try `/bay.html?case=diagonal`. A separate synthetic case uses three 1½″ × 11¼″ joists with Ø3½″ openings at X = 16, 32, 48 and lateral coordinates 3¼, 6½, 3¼. The same fixed 64″ run has no straight-across placement through six bends. Allow ±22½° at a joist and four bends suffice with the full allowance. Switching the diameter to 3¼″ makes this an allowance exception. It does not authorize any drilling. **This case assumes sixteenth bends are available.** The original measured bathroom settings disallow them.
+
+The revised generator can put a station on a continuous run at a heading of 0 or ±22½°. The solver carries the incoming heading across each split. For a lateral shift from the opening center, resolve that shift parallel and perpendicular to the YZ component of pipe direction. At the farther face the magnitude along the major axis adds to the center drift. Reconstruct the actual crossing by intersecting the pipe line with each joist mid-plane. The independent outward rejection pass uses the farthest major-axis tip as one necessary check for oblique travel. This can leave an unresolved band.
+
+Run `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B scripts/bay_slide_reference.py --angle`. The angular reference used seven jobs and 14,377 partitions, 59 feasible assignments and one empty job. No discrepancy. Maximum numerical endpoint error was below 1.43 × 10⁻¹⁴″. This is a family comparison on synthetic framing. Neither signed fitting count nor these cut lengths guarantee assembly access.

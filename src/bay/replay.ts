@@ -27,12 +27,16 @@ export type Run = {
 export type Trace = {
   runs: Run[];
   error: number;
-  crossings: { run: number; error: number }[];
+  crossings: { run: number; error: number; z: number }[];
 };
 
 // No construction coordinates from discovery. Rebuild the virtual intersections from
 // the two socket stops on each cut, then check the center and straight zone at every crossing.
-export function replay(job: Job, parts: Recipe): Trace {
+export function replay(
+  job: Job,
+  parts: Recipe,
+  headings = job.holes.map(() => 0),
+): Trace {
   validate(job);
   const { turns, cuts } = parts;
   const tolerance = 1e-8;
@@ -75,17 +79,21 @@ export function replay(job: Job, parts: Recipe): Trace {
   });
   const error = Math.hypot((job.end.x - from.x) * h, job.end.z - from.z);
   if (angle !== 0 || error > tolerance) throw Error("Fixed outlet missed");
-  const crossings = job.holes.map((b) => {
+  const crossings = job.holes.map((b, i) => {
+    const theta = headings[i] * rad,
+      along = h / Math.cos(theta);
     const run = runs.findIndex(
       (r) =>
-        r.angle === 0 &&
-        (b.x - r.start.x) * h >= reserve - tolerance &&
-        (r.end.x - b.x) * h >= reserve - tolerance,
+        r.angle === headings[i] &&
+        (b.x - r.start.x) * along >= reserve - tolerance &&
+        (r.end.x - b.x) * along >= reserve - tolerance,
     );
     if (run === -1) throw Error("Missing straight pipe through bore");
-    const error = Math.abs(runs[run].from.z - b.z);
+    const anchor = runs[run].from;
+    const z = anchor.z + (b.x - anchor.x) * along * Math.sin(theta);
+    const error = Math.abs(z - b.z);
     if (error > tolerance) throw Error("Bore center missed");
-    return { run, error };
+    return { run, error, z };
   });
   return { runs, error, crossings };
 }

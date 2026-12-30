@@ -20,7 +20,7 @@ import { doors, validate, type Job, type Hole, type Turn } from "./model";
 import type { Limit } from "./search";
 
 // Independent rejection pass. The family is the 2-inch ABS catalog control,
-// forward headings on a grade plane, grade >= 1/4, and zero heading at each
+// forward headings on a grade plane, grade >= 1/4, and optional ±22.5° heading at each
 // station. Stricter than the real world, deliberately wider than discovery's
 // floating-point predicates. Overlaps here are NOT witnesses.
 export type Mode = "center" | "pipe" | "allowance";
@@ -45,13 +45,36 @@ const outerGrade = (g: I) => {
 // parameter with floats, then reconstitute a point on the actual ellipse
 // by the rational circle parameterization. Even a bad guess only weakens
 // rejection. No numerical estimate here can shrink the outer set.
-export function aperture(job: Job, h: Hole, mode: Mode): I | undefined {
+export function aperture(
+  job: Job,
+  h: Hole,
+  mode: Mode,
+  diagonal = false,
+): I | undefined {
   if (mode === "center") return real(h.z);
   const extra = mode === "pipe" ? 0 : 0.125;
   const g = outerGrade(real(job.grade)),
     R = mul(real(h.diameter), real(0.5));
   const small = real((2.375 + extra) / 2),
     large = mul(small, g.stretch);
+  if (diagonal) {
+    // The major-axis extremity on the worse face is a necessary
+    // clearance check at ±22.5°. Its lateral component adds to |offset|.
+    const vz = mul(g.stretch, direction[4].slope);
+    const tilt = sqrt(add(square(g.slope), square(vz)));
+    const length = add(
+      mul(real(0.75), tilt),
+      mul(small, sqrt(add(one, square(tilt)))),
+    );
+    if (length.lo > R.hi) return;
+    const y = mul(length, div(g.slope, tilt)),
+      z = mul(length, div(vz, tilt));
+    const limit = sub(square(R), square(y));
+    if (limit.hi < 0n) return;
+    const delta = sub(sqrt(bound(0n, limit.hi)), z).hi;
+    if (delta < 0n) return;
+    return add(real(h.z), bound(-delta, delta));
+  }
   const rise = mul(g.slope, real(0.75));
   if (add(large, rise).lo > R.hi) return;
   const guess = extent(job.grade, h, extra);
@@ -68,8 +91,12 @@ export function aperture(job: Job, h: Hole, mode: Mode): I | undefined {
 }
 
 // Iterate all signed strings first. Partition at every nondecreasing list
-// of zero-heading positions; repeated positions share a straight pipe.
-export function* partitions(spans: number, size: number): Generator<Turn[][]> {
+// of permitted heading positions; repeated positions share a straight pipe.
+export function* partitions(
+  spans: number,
+  size: number,
+  angular = false,
+): Generator<Turn[][]> {
   for (let code = 0; code < 4 ** size; code++) {
     let k = 0;
     const turns: Turn[] = [],
@@ -79,7 +106,7 @@ export function* partitions(spans: number, size: number): Generator<Turn[][]> {
       k += a / 22.5;
       if (Math.abs(k) >= 4) break;
       turns.push(a);
-      if (k === 0) index.push(i + 1);
+      if (k === 0 || (angular && Math.abs(k) === 1)) index.push(i + 1);
     }
     if (k || turns.length !== size) continue;
     function* split(prefix: Turn[][], start: number): Generator<Turn[][]> {
@@ -103,12 +130,13 @@ export function inspector(job: Job, mode: Mode) {
     ...job.holes.map((h) => aperture(job, h, mode)),
     real(job.end.z),
   ];
+  const angled = job.holes.map((h) => aperture(job, h, mode, true));
   const cache = job.holes.map(() => new Map<string, I | Reason>());
   cache.push(new Map());
-  function interval(i: number, turns: Turn[]): I | Reason {
-    let k = 0,
-      min = 0,
-      max = 0;
+  function interval(i: number, turns: Turn[], initial: number): I | Reason {
+    let k = initial,
+      min = initial,
+      max = initial;
     let available = mul(stretch, sub(real(pts[i + 1].x), real(pts[i].x))),
       lateral = zero;
     for (let j = 0; j <= turns.length; j++) {
@@ -132,14 +160,17 @@ export function inspector(job: Job, mode: Mode) {
     return add(lateral, mul(bound(0n, available.hi), range));
   }
   return (groups: Turn[][]): Reason | "open" => {
-    let position = zero;
+    let position = zero,
+      heading = 0;
     for (const [i, word] of groups.entries()) {
-      const next = openings[i + 1];
+      const incoming = heading;
+      for (const a of word) heading += a / 22.5;
+      const next = heading === 0 ? openings[i + 1] : angled[i];
       if (!next) return "bore";
-      const key = word.join(",");
+      const key = incoming + "/" + word.join(",");
       let shift = cache[i].get(key);
       if (!shift) {
-        shift = interval(i, word);
+        shift = interval(i, word, incoming);
         cache[i].set(key, shift);
       }
       if (typeof shift === "string") return shift;
@@ -157,6 +188,7 @@ export function audit(
   job: Job,
   { elbows, budget = Infinity }: Limit,
   mode: Mode,
+  angular = false,
 ) {
   if (
     !Number.isInteger(elbows) ||
@@ -171,7 +203,7 @@ export function audit(
     complete = true;
   const open: Turn[][][] = [];
   outer: for (let k = 0; k <= elbows; k++) {
-    for (const groups of partitions(job.holes.length + 1, k)) {
+    for (const groups of partitions(job.holes.length + 1, k, angular)) {
       if (visited >= budget) {
         complete = false;
         break outer;
@@ -184,6 +216,7 @@ export function audit(
   }
   return {
     mode,
+    angular,
     visited,
     rejects,
     complete,

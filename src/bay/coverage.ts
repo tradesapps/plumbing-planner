@@ -8,8 +8,9 @@ export function coverage(
   mode: Mode,
   plans: Plan[],
   finished: boolean,
+  angular = false,
 ) {
-  const a = audit(job, limit, mode);
+  const a = audit(job, limit, mode, angular);
   const remaining = new Set(a.open.map((g) => JSON.stringify(g)));
   let contradiction = false;
   for (const p of plans)
@@ -53,7 +54,7 @@ export function explain(summary: ReturnType<typeof coverage>, k: number) {
     partial: `${unresolved} arrangements remain open`,
     accounted: "All arrangements accounted for",
   }[state];
-  const scope = `Up to ${k} bends · ${target} · straight across each joist.`;
+  const scope = `Up to ${k} bends · ${target} · ${summary.angular ? "0° or ±22½° through the joists" : "straight across each joist"}.`;
   const ledger = `<div class="ledger">${[
     ["Assignments checked", visited],
     ["Fall too low", r.grade],

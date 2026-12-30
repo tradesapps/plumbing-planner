@@ -6,13 +6,12 @@ import { slide } from "../src/bay/slide";
 import { audit } from "../src/bay/audit";
 import type { Job } from "../src/bay/model";
 
-const inputs: (Limit & { job: Job; lateral?: boolean })[] = JSON.parse(
-  fs.readFileSync(process.argv[2], "utf8"),
-);
-const out = inputs.map(({ job, lateral, ...limit }) => {
-  const check = audit(job, limit, lateral ? "allowance" : "center");
+const inputs: (Limit & { job: Job; lateral?: boolean; angular?: boolean })[] =
+  JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const out = inputs.map(({ job, lateral, angular, ...limit }) => {
+  const check = audit(job, limit, lateral ? "allowance" : "center", angular);
   if (lateral) {
-    const { plans, ...counts } = slide(job, limit);
+    const { plans, ...counts } = slide(job, limit, 0.125, angular);
     return {
       ...counts,
       check,

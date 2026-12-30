@@ -15,20 +15,29 @@ from scipy.optimize import linprog, brentq, minimize_scalar
 from bay_reference import directions, lists, stop, verify
 
 @lru_cache(None)
-def face_maximum(g, lateral):
+def face_maximum(g, lateral, angle=0):
     # Ellipse parameter, in the same quadrant as the center displacement.
     a=1.25
-    b=a/math.cos(math.atan(g/12))
-    y=.75*g/12
+    # Determine the slope components from the actual direction. Resolve
+    # an ellipse rim point in Y and Z, checking the two wood faces.
+    dx,dy,dz=directions(g,(abs(angle),))[-1]
+    uy,uz=abs(dy/dx),abs(dz/dx)
+    norm=math.hypot(uy,uz)
+    b=a/dx
     def negative(phi):
-        return -math.hypot(abs(lateral)+a*math.cos(phi),y+b*math.sin(phi))
+        along=b*math.sin(phi)/norm
+        across=a*math.cos(phi)/norm
+        y=uy*along-uz*across
+        z=uz*along+uy*across
+        return -max(math.hypot(.75*uy+y,.75*uz+z+abs(lateral)),
+                    math.hypot(-.75*uy+y,-.75*uz+z+abs(lateral)))
     opt=minimize_scalar(negative,bounds=(0,math.pi/2),method="bounded",options={"xatol":1e-13})
     assert opt.success
     return max(-opt.fun,-negative(0),-negative(math.pi/2))
 
 @lru_cache(None)
-def available(g,diameter):
-    residual=lambda x:face_maximum(g,x)-diameter/2
+def available(g,diameter,theta):
+    residual=lambda x:face_maximum(g,x,theta)-diameter/2
     if residual(0)>0:
         return None
     return brentq(residual,0,diameter/2,xtol=1e-14)
@@ -43,9 +52,12 @@ def solve(job, groups):
     eq=np.zeros((2*len(groups),size))
     rhs=np.zeros(2*len(groups))
     bounds=[]
+    chain=directions(g,sum(groups,()))
+    offset=0
     for i,word in enumerate(groups):
         block=slice(2*i,2*i+2)
-        mat=np.array(directions(g,word)).T[[0,2]]
+        mat=np.array(chain[offset:offset+len(word)+1]).T[[0,2]]
+        offset+=len(word)
         eq[block,len(bounds):len(bounds)+len(word)+1]=mat
         lower=[]
         offsets=[]
@@ -62,8 +74,8 @@ def solve(job, groups):
         else:
             rhs[2*i+1]+=job["end"]["z"]
         bounds.extend((a,None) for a in lower)
-    for h in job["holes"]:
-        w=available(g,h['diameter'])
+    for i,h in enumerate(job["holes"]):
+        w=available(g,h["diameter"],sum(sum(groups[:i+1],())))
         if w is None:
             return False
         bounds.append((h["z"]-w,h["z"]+w))
@@ -92,9 +104,15 @@ def suite():
     yield 'staggered',example(.375,[1.25,1.31,3.75],outlet=3.75),6
     yield 'tight',example(.375,[.02],diameter=2.5),4
 
-def run():
-    jobs=list(suite())
-    payload=[dict(job=j,elbows=k,lateral=True) for _,j,k in jobs]
+def angles():
+    for diameter,cap in [(3.5,4),(3.25,4),(3.5,6)]:
+        yield f"return-{diameter}-{cap}",example(.375,[3.25,6.5,3.25],diameter),cap
+    for offset in (3.125,3.25,3.50,4.5):
+        yield f"diagonal-{offset}",example(.375,[offset],3.5,6.5),4
+
+def run(angular=False):
+    jobs=list(angles() if angular else suite())
+    payload=[dict(job=j,elbows=k,lateral=True,angular=angular) for _,j,k in jobs]
     with tempfile.TemporaryDirectory() as tmp:
         src,dest=[Path(tmp)/p for p in ('jobs','plans')]
         src.write_text(json.dumps(payload))
@@ -106,7 +124,7 @@ def run():
     max_error=0.
     unresolved=0
     for (key,job,cap),r in zip(jobs,results):
-        candidates=lists(job['grade'],len(job['holes']),cap)
+        candidates=lists(job['grade'],len(job['holes']),cap,angular)
         expected={g for g in candidates if solve(job,g)}
         open_groups = {tuple(map(tuple,g)) for g in r['check']['open']}
         assert r['check']['complete'] and expected <= open_groups,(key,expected-open_groups)
@@ -123,12 +141,13 @@ def run():
         for groups,p in actual.items():
             holes=[dict(h,z=h['z']+d) for h,d in zip(job["holes"],p['offsets'])]
             max_error=max(max_error,verify(dict(job,holes=holes),groups,p['cuts']))
-            radial=min(h['diameter']/2-face_maximum(job['grade'],d)
-                       for h,d in zip(holes,p['offsets']))
+            radial=min(h['diameter']/2-face_maximum(job['grade'],d,sum(sum(groups[:i+1],())))
+                       for i,(h,d) in enumerate(zip(holes,p['offsets'])))
             assert radial>=p['floor']-1e-10 and p['floor']>=0
     print(json.dumps(dict(jobs=len(jobs),partitions=visited,found=found,empty=empty,
                           maxEndError=max_error,unknowns=unresolved,misses=missed),indent=2))
     assert max_error<1e-8 and all(len(m["missing"])<=m["unknowns"] for m in missed)
 
 if __name__=='__main__':
-    run()
+    import sys
+    run('--angle' in sys.argv)

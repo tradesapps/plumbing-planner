@@ -53,6 +53,7 @@
             <option value="offset">Slight offset · 1/32″</option>
             <option value="miss">Allowance only · 0.08″</option>
             <option value="edge">Long return · 9 1/32″</option>
+            <option value="diagonal">Three joists · diagonal return</option>
             <option value="two">Two joists · staggered openings</option>
           </select>
           <div class="fields">
@@ -61,6 +62,8 @@
               ><select id="diameter">
                 <option value="2.625">2⅝″</option>
                 <option value="2.5">2½″</option>
+                <option value="3.25">3¼″</option>
+                <option value="3.5">3½″</option>
                 <option value="2.375">2⅜″</option>
               </select>
             </div>
@@ -83,7 +86,8 @@
         </div>
         <div class="mode">
           <button id="center">Through center</button
-          ><button id="within">Use bore space</button>
+          ><button id="within">Use bore space</button
+          ><button id="angle">Allow ±22½°</button>
         </div>
         <section id="result" aria-live="polite"></section>
         <section id="coverage"></section>
@@ -111,8 +115,9 @@
             <p>
               Fixed cut ends face along the slope. Catalog 321 and 324 stop
               offsets are 1½″ and ½″ with ¾″ insertion. The 324 BIM value
-              differs. Black shells are illustrative. Joists are 1½″ × 9¼″. The
-              requested ⅛″ extra diameter is a planning allowance.
+              differs. Black shells are illustrative. Joists are 1½″ × 9¼″ or
+              1½″ × 11¼″ in the three-joist example. The requested ⅛″ extra
+              diameter is a planning allowance.
             </p>
             <p>
               This synthetic example checks nominal connections and bore passage

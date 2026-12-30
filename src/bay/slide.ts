@@ -18,13 +18,28 @@ import { replay } from "./replay";
 
 import { extent, extremum } from "./ellipse";
 type Range = { lo: number; hi: number };
-export type Slide = Plan & { offsets: number[]; floor: number };
+export type Slide = Plan & {
+  offsets: number[];
+  headings: number[];
+  floor: number;
+  exception: boolean;
+};
 export function width(grade: number, hole: Hole, extra: number, outer = false) {
   const w = extent(grade, hole, extra);
   return outer ? w.outer : w.inner;
 }
 export function gap(grade: number, hole: Hole, offset: number, extra: number) {
   return hole.diameter / 2 - extremum(grade, offset, extra).upper;
+}
+export function directions(groups: Turn[][]) {
+  let a = 0;
+  return [
+    0,
+    ...groups.map((group) => {
+      for (const t of group) a += t;
+      return a;
+    }),
+  ];
 }
 function intersect(a: Range, b: Range): Range | undefined {
   const lo = Math.max(a.lo, b.lo),
@@ -39,13 +54,14 @@ export function travel(
   groups: Turn[][],
   extra = allowance,
   outer = false,
-  widths = job.holes.map((h) => extent(job.grade, h, extra)),
+  heading = directions(groups),
+  widths = job.holes.map((h, i) => extent(job.grade, h, extra, heading[i + 1])),
 ) {
   const pts = doors(job);
   const reached: Range[] = [{ lo: 0, hi: 0 }],
     shifts: Range[] = [];
   for (const [i, word] of groups.entries()) {
-    const { s, base, lo, hi } = cone(job, i, word);
+    const { s, base, lo, hi } = cone(job, i, word, heading[i]);
     if (s < 0) return;
     const d = { lo: base + s * lo, hi: base + s * hi };
     const flex =
@@ -94,25 +110,31 @@ function build(
   extra: number,
 ): Slide | undefined {
   const placed = replayAt(job, offsets);
+  const heading = directions(groups);
   const lengths: number[][] = [];
   for (const [i, word] of groups.entries()) {
-    const values = span(placed, i, word);
+    const values = span(placed, i, word, heading[i]);
     if (!values) return;
     lengths.push(values);
   }
   const recipe = assemble(groups, lengths);
-  const trace = replay(placed, recipe);
-  const actual = trace.crossings.map(
-    (c, i) => trace.runs[c.run].from.z - job.holes[i].z,
-  );
+  const headings = heading.slice(1, -1);
+  const trace = replay(placed, recipe, headings);
+  const actual = trace.crossings.map((c, i) => c.z - job.holes[i].z);
   const floor = Math.min(
-    ...job.holes.map((h, i) => gap(job.grade, h, actual[i], extra)),
+    ...job.holes.map(
+      (h, i) =>
+        h.diameter / 2 -
+        extremum(job.grade, actual[i], extra, headings[i]).upper,
+    ),
   );
   if (floor < 0) return;
   return {
     ...recipe,
     groups,
+    exception: extra === 0,
     offsets: actual,
+    headings,
     trace,
     floor,
     gap: Math.min(...trace.runs.map((r) => r.exposed)),
@@ -122,6 +144,7 @@ export function slide(
   job: Job,
   { elbows, budget = Infinity }: Limit,
   extra = allowance,
+  angular = false,
 ) {
   validate(job);
   if (
@@ -134,20 +157,32 @@ export function slide(
   )
     throw Error("Invalid search limits");
   const plans: Slide[] = [];
-  const widths = job.holes.map((h) => extent(job.grade, h, extra));
+  const bounds = job.holes.map((h) => [
+    extent(job.grade, h, extra),
+    angular ? extent(job.grade, h, extra, 22.5) : undefined,
+  ]);
   let visited = 0,
     unresolved = 0,
     complete = true;
   outer: for (let k = 0; k <= elbows; k++) {
-    for (const groups of arrangements(job.grade, job.holes.length + 1, k)) {
+    for (const groups of arrangements(
+      job.grade,
+      job.holes.length + 1,
+      k,
+      angular,
+    )) {
       if (visited === budget) {
         complete = false;
         break outer;
       }
       visited++;
-      const offsets = travel(job, groups, extra, false, widths);
+      const heading = directions(groups);
+      const widths = bounds.map(
+        (pair, i) => pair[heading[i + 1] !== 0 ? 1 : 0]!,
+      );
+      const offsets = travel(job, groups, extra, false, heading, widths);
       if (!offsets) {
-        if (travel(job, groups, extra, true, widths)) unresolved++;
+        if (travel(job, groups, extra, true, heading, widths)) unresolved++;
         continue;
       }
       try {

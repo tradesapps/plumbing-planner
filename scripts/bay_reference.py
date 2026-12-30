@@ -30,7 +30,7 @@ def directions(grade, bends):
     return path
 
 @lru_cache(None)
-def lists(grade, crossings, cap):
+def lists(grade, crossings, cap, angular=False):
     # First enumerate unpartitioned strings, then insert all possible joist
     # positions, including multiple crossings on a single unbroken pipe.
     options = []
@@ -38,7 +38,7 @@ def lists(grade, crossings, cap):
         for turns in product((22.5,45,-22.5,-45),repeat=size):
             if sum(turns) or directions(grade,turns) is None:
                 continue
-            straight = [j for j in range(size+1) if sum(turns[:j])==0]
+            straight = [j for j in range(size+1) if abs(sum(turns[:j]))<=(22.5 if angular else 0)]
             for split in combinations_with_replacement(straight,crossings):
                 limits = (0,)+split+(size,)
                 options.append(tuple(turns[i:j] for i,j in zip(limits,limits[1:])))
