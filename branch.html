@@ -54,7 +54,15 @@
           <button id="fixed">B glued</button
           ><button id="free">B unbuilt</button>
         </div>
-        <div class="rise">
+        <label class="reading" for="wye"
+          >Stack wye
+          <select id="wye">
+            <option value="free">Free to turn</option>
+            <option value="a">Original pin</option>
+            <option value="b">Rotated pin</option>
+          </select></label
+        >
+        <div class="rise" id="changeRise">
           <div class="row">
             <label for="pitch">Vent rise per foot</label
             ><output id="grade"></output>
@@ -78,18 +86,21 @@
           <h2>Junction height</h2>
           <output id="height"></output>
         </div>
-        <p class="subtitle">Change from the original branch · 1/64″ steps</p>
-        <div id="bands"></div>
-        <div class="ruler">
-          <span>−⅛″</span><span>Original</span><span>+⅛″</span>
-        </div>
-        <div class="key">
-          <span>Fits</span><span>Allowance short</span><span>Overlap</span
-          ><span>Wood</span>
-        </div>
-        <div class="pair">
-          <button id="original">Original height</button
-          ><button id="nearest">Nearest fit</button>
+        <div id="wyeInfo" hidden></div>
+        <div id="changeHeight">
+          <p class="subtitle">Change from the original branch · 1/64″ steps</p>
+          <div id="bands"></div>
+          <div class="ruler">
+            <span>−⅛″</span><span>Original</span><span>+⅛″</span>
+          </div>
+          <div class="key">
+            <span>Fits</span><span>Allowance short</span><span>Overlap</span
+            ><span>Wood</span>
+          </div>
+          <div class="pair">
+            <button id="original">Original height</button
+            ><button id="nearest">Nearest fit</button>
+          </div>
         </div>
         <div id="inspect"></div>
         <button id="save">Download this layout · JSON</button>
@@ -97,9 +108,11 @@
           <summary>What is fixed?</summary>
           <p>
             The stack center is fixed in plan. Set its junction height above the
-            floor. Rotation about the stack is free. This compares one pair of
-            45s, one 323 street turn, 0.25–0.26″ per foot and 1.573″ of
-            additional depth. A’s upright and B’s lower pipes remain fixed.
+            floor. Pinning the wye fixes its center, bearing and side stop.
+            Rotated pin represents a different installation at the same height.
+            This compares one pair of 45s, one 323 street turn, 0.25–0.26″ per
+            foot and 1.573″ of additional depth. A’s upright and B’s lower pipes
+            remain fixed.
           </p>
           <p>
             B glued keeps all ten stops of the upper offset. B unbuilt permits

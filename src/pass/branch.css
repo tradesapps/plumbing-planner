@@ -85,3 +85,13 @@
 .intro {
   margin-bottom: 13px;
 }
+#wyeInfo {
+  margin-top: 12px;
+  padding: 12px;
+  background: #eef4f6;
+  border-radius: 8px;
+  font-size: 13px;
+}
+#wyeInfo p {
+  margin-top: 8px;
+}

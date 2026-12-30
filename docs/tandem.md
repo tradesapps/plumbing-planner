@@ -465,3 +465,18 @@ For pitch p in inches per foot substitute r = p/12 for 1/48 in the height equati
 node_modules/.bin/vite-node scripts/fixed-b.ts --rise | python3 -B scripts/fixed_b_check.py --rise
 python3 -B scripts/branch_viewer_check.py http://localhost:3000/branch.html
 ```
+
+### Pin the wye as well
+
+Open `/branch.html?case=pin`. Compare **Original pin** and **Rotated pin** with B glued. The wye center is identical. Its branch axis and the seat at the end of the branch differ. Each choice represents a separate installation. Releasing the wye restores the height and pitch controls.
+
+There are two possible roll relationships. The connector diagonal and the wye diagonal both rise at 45°. Each makes 45° with the vent. Their plan bearings must therefore agree or reflect across the vent bearing. For vertical direction cosine s on the vent, the angle φ between the projected vent and wye satisfies cos φ = (1 − s)/√(1 − s²). Over the selected grade range φ is positive and 2φ is acute. With opposite hands, the displacement from the first 45° corner to the final 323 corner combines positive lengths at φ and 2φ from the branch heading. Its sideways to forward ratio must reach at least tan φ. The original hand gives a ratio of 0.18553, below the floor of about 0.206.
+
+For equal bearings the diagonal is the known unit vector u. Project the corner displacement D onto u. The component normal to u has length N. The vent contributes N in each direction, so the center spacing of the initial pair is D·u − N. Subtract 2.26″ for the connector cut. The remaining vector fixes the vent direction. This leaves a single candidate for this pinned port pair and fitting arrangement. At the original bearing it overlaps B. The rotated pin permits the 0.257″ per foot solution.
+
+An independent triangle reconstruction checked 357 synthetic port frames using the sine law. It agreed with the primary projection and verified the three passing downloads. An open mirror hand or an unsupported branch must stay unresolved. This result cannot rule out another fitting sequence.
+
+```sh
+node_modules/.bin/vite-node scripts/wye-pin.ts | python3 -B scripts/wye_pin_check.py
+python3 -B scripts/wye_pin_viewer_check.py http://localhost:3000/branch.html
+```
