@@ -1,0 +1,157 @@
+{
+  "original": {
+    "intendedOutletY": -0.5,
+    "proposedLowering": 3
+  },
+  "gradeInPerFoot": 0.25,
+  "reference": {
+    "arm": 12,
+    "left": 24,
+    "oldSlope": 0.25,
+    "loss": 0,
+    "rows": [
+      {
+        "action": "unchanged",
+        "front": {
+          "actual": -0.5,
+          "required": 0.25,
+          "surplus": -0.75,
+          "flag": "fail"
+        },
+        "wall": {
+          "actual": 0.5,
+          "required": 0.5,
+          "surplus": 0,
+          "flag": "pass"
+        },
+        "grade": false
+      },
+      {
+        "action": "entry only",
+        "front": {
+          "actual": 2.5,
+          "required": 0.25,
+          "surplus": 2.25,
+          "flag": "pass"
+        },
+        "wall": {
+          "actual": -2.5,
+          "required": 0.5,
+          "surplus": -3,
+          "flag": "fail"
+        },
+        "grade": false
+      },
+      {
+        "action": "entry and receiver",
+        "front": {
+          "actual": 2.5,
+          "required": 0.25,
+          "surplus": 2.25,
+          "flag": "pass"
+        },
+        "wall": {
+          "actual": 0.5,
+          "required": 0.5,
+          "surplus": 0,
+          "flag": "pass"
+        },
+        "grade": true
+      }
+    ]
+  },
+  "tally": [
+    {
+      "action": "unchanged",
+      "grade": 0,
+      "flag": 0,
+      "total": 576
+    },
+    {
+      "action": "entry only",
+      "grade": 68,
+      "flag": 68,
+      "total": 576
+    },
+    {
+      "action": "entry and receiver",
+      "grade": 408,
+      "flag": 408,
+      "total": 576
+    }
+  ],
+  "turns": [
+    {
+      "points": [
+        {
+          "x": 0,
+          "y": -2.75,
+          "z": 13.75
+        },
+        {
+          "x": 0,
+          "y": -3,
+          "z": 1.75
+        },
+        {
+          "x": -24,
+          "y": -3.5,
+          "z": 1.75
+        }
+      ],
+      "fittings": [
+        [
+          "quarter-bend",
+          "H-H",
+          "fail"
+        ],
+        [
+          "san-tee-reducing",
+          "H-V",
+          "pass"
+        ]
+      ]
+    },
+    {
+      "points": [
+        {
+          "x": 0,
+          "y": -2.75,
+          "z": 13.75
+        },
+        {
+          "x": 0,
+          "y": -2.9471226478026584,
+          "z": 4.75
+        },
+        {
+          "x": -3,
+          "y": -3.04004715512713,
+          "z": 1.75
+        },
+        {
+          "x": -24,
+          "y": -3.5,
+          "z": 1.75
+        }
+      ],
+      "fittings": [
+        [
+          "eighth-bend",
+          "H-H",
+          "pass"
+        ],
+        [
+          "eighth-bend",
+          "H-H",
+          "pass"
+        ],
+        [
+          "san-tee-reducing",
+          "H-V",
+          "pass"
+        ]
+      ]
+    }
+  ]
+}
