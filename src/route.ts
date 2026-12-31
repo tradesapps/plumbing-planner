@@ -1,6 +1,7 @@
 import { holeDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
 import { buildMembers, joistDepth, perpAxis, stackAt, wallCenterPerp } from "./framing";
+import { drainPath, routingSlope } from "./grade";
 import {
   add,
   angleDeg,
@@ -463,22 +464,26 @@ export function slopeBudgets(project: Project, built: BuiltRun[], holes: Hole[],
   return built
     .filter((run) => run.spec.service === "drain" && run.spec.id !== "stack")
     .map((run) => budgetFor(project, run, holes, crossings))
-    .filter((budget) => budget.lengthIn >= 1);
+    .filter((budget) => budget.lengthIn > 0);
 }
 
 function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Crossing[]): SlopeBudget {
+  const path = drainPath(run.spec.points, project.slopeInPerFt);
   const horiz: { a: Vec3; b: Vec3 }[] = [];
   let plan = 0;
   let drop = 0;
+  let leastSlope = Infinity;
   for (let i = 1; i < run.spec.points.length; i++) {
     const a = run.spec.points[i - 1];
     const b = run.spec.points[i];
-    if (isVertical(sub(b, a))) continue;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    if (length === 0) continue;
     horiz.push({ a, b });
-    plan += Math.hypot(b.x - a.x, b.z - a.z);
+    plan += length;
     drop += a.y - b.y;
+    leastSlope = Math.min(leastSlope, (a.y - b.y) * 12 / length);
   }
-  const required = (plan / 12) * project.slopeInPerFt;
+  const required = (plan / 12) * routingSlope(project.slopeInPerFt);
   const radius = PIPE_OD[run.spec.size] / 2;
   const depth = joistDepth(project.floor);
   const joistTop = project.floor.topIn;
@@ -524,15 +529,15 @@ function budgetFor(project: Project, run: BuiltRun, holes: Hole[], crossings: Cr
   const roomBelow = (horiz[horiz.length - 1]?.b.y ?? low) - low;
   let status: SlopeBudget["status"] = "pass";
   const pinched = runHoles.length > 0 && margin < 0.5;
-  if (plan < 1) status = "pass";
-  else if (drop + 0.05 < required || (runHoles.length > 0 && margin < -0.05)) status = "fail";
+  if (!path.ok || (runHoles.length > 0 && margin < -0.05)) status = "fail";
   else if (pinched || (tightCrossing && tightCrossing.surfaceClearanceIn < 0.5)) status = "warn";
   return {
     runId: run.spec.id,
     name: run.spec.name,
     service: run.spec.service,
     lengthIn: plan,
-    slopeInPerFt: plan > 0 ? drop / (plan / 12) : 0,
+    slopeInPerFt: plan > 0 ? leastSlope : 0,
+    gradeStop: path.ok ? undefined : path,
     requiredFallIn: required,
     actualFallIn: drop,
     slopeSurplusIn: drop - required,
@@ -581,7 +586,15 @@ export function evaluatePolyline(project: Project, spec: RunSpec, members: Membe
   const built = buildOne(project, spec);
   const holes = findHoles(project, members, built.segments);
   const fails = hardFailCount(holes, built.fittings, spec.service);
-  return scoreRoute(countJoistAndStudHoles(holes), built.fittings.length, built.lengthIn, fails);
+  const score = scoreRoute(countJoistAndStudHoles(holes), built.fittings.length, built.lengthIn, fails);
+  if (spec.service === "drain") {
+    const path = drainPath(spec.points, project.slopeInPerFt);
+    if (!path.ok) {
+      score.gradeStop = path;
+      score.hardFails++;
+    }
+  }
+  return score;
 }
 
 export function buildCandidates(project: Project, spec: RunSpec, members: Member[]): RouteOption[] {
@@ -596,9 +609,9 @@ export function buildCandidates(project: Project, spec: RunSpec, members: Member
     recommended: false,
     bestScore: false,
   }));
-  const ranked = [...options].sort(compareOptions);
+  const ranked = options.filter((option) => !option.score.gradeStop).sort(compareOptions);
   if (ranked[0]) ranked[0].recommended = true;
-  const fewest = [...options].sort((a, b) => a.score.score - b.score.score);
+  const fewest = [...ranked].sort((a, b) => a.score.score - b.score.score);
   if (fewest[0]) fewest[0].bestScore = true;
   return options;
 }
@@ -637,18 +650,24 @@ function generatedPolylines(project: Project, spec: RunSpec): { id: string; labe
     {
       id: "under-joists",
       label: "Under the joists, then across",
-      points: dedupe([from, bayDrop, parallel, join]),
+      points: [from, bayDrop, parallel, join],
     },
     {
       id: "zigzag",
       label: "Detour across extra bays",
-      points: dedupe([from, bayDrop, parallel, zig, join]),
+      points: [from, bayDrop, parallel, zig, join],
     },
   ];
-  return items.filter((item, index, all) => {
-    const key = item.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`).join("|");
-    return all.findIndex((other) => other.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`).join("|") === key) === index;
+  const placed = items.flatMap((item) => {
+    if (item.id === "manual") return [item];
+    if (spec.service !== "drain") return [{ ...item, points: dedupe(item.points) }];
+    const path = drainPath(item.points, project.slopeInPerFt, true);
+    if (!path.ok) return [];
+    return [{ ...item, points: path.points.filter((p, i) => !i || dist(p, path.points[i - 1]) > 0) }];
   });
+  // A small elevation change can be the difference between an empty and a viable range.
+  const key = (points: Vec3[]) => points.map((p) => `${p.x},${p.y},${p.z}`).join("|");
+  return placed.filter((item, index) => placed.findIndex((other) => key(other.points) === key(item.points)) === index);
 }
 
 function ventOrDrainWall(
@@ -659,7 +678,7 @@ function ventOrDrainWall(
   inWallHorizontal: Vec3,
   inWallEnd: Vec3,
 ): Vec3[] {
-  if (spec.search?.mode !== "vent-to-stack") return dedupe([from, inWallHorizontal, inWallEnd]);
+  if (spec.search?.mode !== "vent-to-stack") return [from, inWallHorizontal, inWallEnd];
   const rim = (spec.search.floodRimIn ?? 30) + 6;
   const up = { ...from, y: Math.max(from.y, rim) };
   const over = { ...up };

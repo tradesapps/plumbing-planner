@@ -14,6 +14,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "f8e56419ccd969cbf74f00cc730f670ceeda4c27"
 PREDICTED = "812a54299038043206ed4c195a252f25d20198a4"
+DIAGNOSTIC = "4c5ddd3e5d98dc81082e20de8cc3d45fdecd276e"
 ARTIFACT = "docs/blind-234/prediction.json"
 PHOTOS = {
     "before109831.jpg": "d5d7e20d3659054417a7575998280f18b3658ae18fdfe4a670363607151c2a57",
@@ -29,13 +30,15 @@ def git(*args):
 def commitment():
     assert git("rev-parse", PREDICTED + "^").decode().strip() == BASE
     git("diff", "--exit-code", BASE, PREDICTED, "--", "src", "package.json", "package-lock.json")
-    git("diff", "--exit-code", BASE, "--", "src", "package.json", "package-lock.json")
+    # Both the blind prediction and the original post-reveal diagnostic used
+    # the frozen source. The new replay deliberately uses the current planner.
+    git("diff", "--exit-code", BASE, DIAGNOSTIC, "--", "src", "package.json", "package-lock.json")
     git("diff", "--exit-code", PREDICTED, "--", ARTIFACT,
         "docs/blind-234/prediction.md", "scripts/blind-sink.ts")
     expected = git("show", PREDICTED + ":" + ARTIFACT)
     replay = subprocess.check_output(["node_modules/.bin/vite-node", "scripts/blind-sink.ts"], cwd=ROOT)
     assert expected == replay
-    print("Frozen planner and prediction confirmed. Byte-identical replay.", hashlib.sha256(expected).hexdigest())
+    print("Frozen source at prediction and reveal confirmed. Current forecast byte-identical.", hashlib.sha256(expected).hexdigest())
     return json.loads(replay)
 
 
@@ -89,18 +92,26 @@ def grouping():
         grid.remove((key, a, b, slope, cost, outlet))
         x = outlet - cost + e
         y = b * slope / F(12) + t - e
-        for result, length, drop in zip([*r["legs"], r["whole"]], [a, b, a+b], [x, y, x+y], strict=True):
-            margin = drop - F(length, 48)
-            assert (result["plan"], result["drop"], result["surplus"]) == (length, drop, margin)
-            assert result["rule"] == result["budget"] == ("pass" if margin >= 0 else "fail")
         legs_ok = x >= F(a, 48) and y >= F(b, 48)
         total_ok = x + y >= F(a + b, 48)
+        for result, length, drop, ok in zip([*r["legs"], r["whole"]], [a, b, a+b], [x, y, x+y],
+                                             [x >= F(a, 48), y >= F(b, 48), legs_ok], strict=True):
+            margin = drop - F(length, 48)
+            assert (result["plan"], result["drop"], result["surplus"]) == (length, drop, margin)
+            assert result["rule"] == result["budget"] == ("pass" if ok else "fail")
+        stop = r["whole"]["stop"]
+        if legs_ok:
+            assert stop is None
+        else:
+            segment = 1 if x < F(a, 48) else 2
+            miss = F(a, 48) - x if segment == 1 else F(b, 48) - y
+            assert (stop["section"], stop["shortfallIn"]) == (segment, miss)
         flags = (legs_ok, total_ok, total_ok and not legs_ok, total_ok and min(x, y) < 0)
         for j, flag in enumerate(flags):
             counts[key][j] += flag
     assert not grid
     assert list(counts.values()) == [[0, 156, 156, 156], [68, 156, 88, 60], [408, 500, 92, 74]]
-    print("Grade only, separate / combined / hidden shortfall / hidden uphill", counts)
+    print("1,728 combined routes agree with separate legs. New passes / old passes / removed / uphill", counts)
 
 
     result = json.loads(turns)
@@ -117,11 +128,14 @@ def grouping():
         assert isclose(a[1] - b[1] - length/48, leg["surplus"])
     assert isclose(1.5 - projected/48, result["whole"]["surplus"])
     assert result["legs"][-1]["rule"] == "fail" and result["legs"][-1]["drop"] < 0
-    assert result["checks"] == [["dwv.slope", "pass", None],
+    assert result["whole"]["budget"] == result["whole"]["rule"] == "fail"
+    stop = result["whole"]["stop"]
+    assert stop["section"] == 3 and isclose(stop["shortfallIn"], -result["legs"][-1]["surplus"])
+    assert result["checks"] == [["dwv.slope", "fail", None],
                                 ["dwv.fitting-direction", "pass", "eighth-bend"],
                                 ["dwv.fitting-direction", "pass", "eighth-bend"],
                                 ["dwv.fitting-direction", "pass", "san-tee-reducing"]]
-    print("Two exact 45s. Aggregate passes despite a final rise of", -result["legs"][-1]["drop"])
+    print("Two exact 45s. Section 3 rejected. Rise", -result["legs"][-1]["drop"], "shortfall", stop["shortfallIn"])
 
 
 def archived(folder):

@@ -1,5 +1,6 @@
 import { FITTINGS, PIPE_OD_SOURCE } from "./data/fittings";
 import { formatFtIn, formatIn, formatSlope } from "./geom";
+import { routingSlope } from "./grade";
 import type { Analysis, Project } from "./types";
 
 export interface Panel {
@@ -77,14 +78,22 @@ function overview(analysis: Analysis): HTMLElement {
 
   const slope = el("div", "card");
   slope.append(heading("Slope budget"));
-  slope.append(note(`Asked slope is ${formatSlope(analysis.project.slopeInPerFt)}. Each horizontal drain is checked, including the main.`));
+  slope.append(note(`Each straight needs at least ${formatSlope(routingSlope(analysis.project.slopeInPerFt))} for routing. Fall and need are totals. Spare is framing space.`));
   const slopeTable = document.createElement("table");
-  slopeTable.innerHTML = "<thead><tr><th>Run</th><th>Slope</th><th>Fall</th><th>Need</th><th>Spare</th></tr></thead>";
+  slopeTable.innerHTML = "<thead><tr><th>Run</th><th>Lowest slope</th><th>Fall</th><th>Need</th><th>Spare</th></tr></thead>";
   const slopeBody = document.createElement("tbody");
   for (const budget of analysis.budgets) {
     const row = document.createElement("tr");
     row.innerHTML = `<td>${budget.name}</td><td>${formatSlope(budget.slopeInPerFt)}</td><td>${formatIn(budget.actualFallIn)}</td><td>${formatIn(budget.requiredFallIn)}</td><td class="${budget.status}">${budget.marginIn.toFixed(2)} in</td>`;
     slopeBody.append(row);
+    if (budget.gradeStop) {
+      const { section, shortfallIn } = budget.gradeStop;
+      const cell = slopeBody.insertRow().insertCell();
+      cell.colSpan = 5;
+      cell.className = "fail";
+      const gap = shortfallIn < 0.001 ? "under 0.001" : shortfallIn.toFixed(3);
+      cell.textContent = `Section ${section} falls short by ${gap} in.`;
+    }
   }
   slopeTable.append(slopeBody);
   slope.append(slopeTable);
@@ -139,6 +148,10 @@ function rulesSection(analysis: Analysis): HTMLElement {
     title.innerHTML = `<span>${rule.section} · ${rule.title}</span><b class="${rule.status}">${rule.status}</b>`;
     card.append(title);
     card.append(note(`${rule.subjectId}. ${rule.explanation}${rule.unverified ? " Threshold marked unverified." : ""}`));
+    if (rule.ruleId === "dwv.slope") {
+      const stop = analysis.budgets.find((b) => b.runId === rule.subjectId)?.gradeStop;
+      if (stop) card.append(note(`Routing stops at section ${stop.section}. See the slope budget for the required drop.`));
+    }
     wrap.append(card);
   }
   return wrap;

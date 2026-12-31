@@ -181,6 +181,13 @@ export interface BuiltRun {
   score: RouteScore;
 }
 
+export interface GradeStop {
+  /** One-based straight section, in flow order. */
+  section: number;
+  maxEndY: number;
+  shortfallIn: number;
+}
+
 export interface RouteScore {
   holes: number;
   fittings: number;
@@ -188,6 +195,7 @@ export interface RouteScore {
   /** Holes dominate, then fittings, then length. */
   score: number;
   hardFails: number;
+  gradeStop?: GradeStop;
 }
 
 export interface RouteOption {
@@ -254,7 +262,9 @@ export interface SlopeBudget {
   name: string;
   service: Service;
   lengthIn: number;
+  /** Least fall per foot on a straight. The totals below describe the whole run. */
   slopeInPerFt: number;
+  gradeStop?: GradeStop;
   requiredFallIn: number;
   actualFallIn: number;
   /** Extra fall beyond the chosen slope. Negative means the run is flatter than asked. */

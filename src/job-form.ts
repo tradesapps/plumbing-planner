@@ -138,7 +138,7 @@ export function jobFormHtml(): string {
           <option value="0.125">1/8 in/ft (1.04%)</option>
         </select>
       </label>
-      <p class="note">1/4 in/ft is about 2.08%. 1/8 in/ft is about 1.04%.</p>
+      <p class="note">Routing needs at least 1/4 in/ft per straight. A 1/8 in/ft main can still be modeled for comparison.</p>
       <label><span>Material</span>
         <select data-field="material"><option>ABS</option><option>PVC</option></select>
       </label>

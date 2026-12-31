@@ -68,21 +68,20 @@ Perspective, shadows and unknown product dimensions prevent a definitive
 identification. The ratio is a diagnostic, not a scale for measuring
 the height shift, grade or holes.
 
-## After the reveal • why a whole-run pass needs a second check
+## After the reveal • how the frozen planner missed a rise
 
-**Check each straight individually before accepting an option.** In the
-frozen planner, `slopeBudgets` totals the horizontal projections and
+In the frozen planner, `slopeBudgets` totals the horizontal projections and
 elevation changes on a drain run. The `dwv.slope` rule tests this
 aggregate. Downhill travel at the start can conceal a section that
 goes uphill. The blind forecast already evaluated the two legs
 separately. No evidence suggests the homeowner installed an uphill run.
 
-After disclosure, [replay the original scenarios](../../scripts/blind-sink-grade.ts)
+After disclosure, we [replayed the original scenarios](https://github.com/tradesapps/plumbing-planner/blob/4c5ddd3e5d98dc81082e20de8cc3d45fdecd276e/scripts/blind-sink-grade.ts)
 as single polylines and as pairs of runs. Every row uses the same inputs
 in both calls. Compare grade only. A single horizontal quarter bend can
 also fail the separate fitting check.
 
-| Change | Separate legs pass | Whole-run grade passes | Hidden grade misses | Of those, uphill |
+| Change | Separate legs pass | Frozen whole-run passes | Hidden grade misses | Of those, uphill |
 | --- | ---: | ---: | ---: | ---: |
 | Neither | 0 | 156 | 156 | 156 |
 | Entry only | 68 | 156 | 88 | 60 |
@@ -105,17 +104,46 @@ and slope rules only. It makes no claim about framing, exact socket
 positions or the physical job. The Python verifier independently
 recomputes every surplus and checks the angles by the cosine rule.
 
-The source stays frozen. Before relying on the planner’s whole-run grade
-flag, require a separate minimum slope check on each graded section and
-identify the offending segment. Keep an overall fall summary for context.
+## Follow-up • pass the elevation range through each straight
+
+**The blind forecast is unchanged.** Its original inputs already fixed the
+wall entry between two separately modeled legs. The current planner reproduces
+the [recorded JSON](prediction.json) byte for byte. Lowering the wall entry
+and the tee remains the forecast. The elbow sequence is still unknown.
+
+The [routing calculation](../../src/grade.ts) works in inches, positive up.
+For each straight it subtracts the minimum fall from the highest reachable
+upstream elevation, then intersects that ceiling with the next point's
+allowed range. At ¼″/ft the subtraction is the horizontal run divided by 48.
+The lower limit comes from the next point, since more fall is allowed.
+An empty intersection stops the route immediately. A fixed point passes
+its exact elevation onward, so the next section cannot borrow earlier fall.
+
+Generated bends can move vertically. Starting at the fixed receiver, the
+planner chooses heights within the propagated ranges that preserve enough
+fall downstream. Authored points stay fixed. A failed manual path remains
+visible for diagnosis and cannot be recommended. The routing minimum is
+¼″/ft or a steeper requested grade. The independent profile rules retain
+their own thresholds and rounding, and now see the lowest straight slope.
+The slope budget identifies the first blocked section. Its totals still
+describe the run and do not decide whether the path is reachable.
+
+In the two-45° control, section 3 starts at −2.829145″ and needs 0.414573″
+of fall. The receiver can be no higher than −3.243718″. Its fixed −2″
+elevation is 1.243718″ too high. The route and slope rule both fail,
+while all three fitting directions still pass. Across the 1,728 scenarios,
+the combined paths now agree with the separate legs in every case. Passes
+drop from 812 to 476. Of the 336 removed, 290 had a rise and 46 fell
+short without rising. These are variations of one site, not field outcomes.
 
 ## Reproduction and limits
 
 From this branch with its dependencies installed, run
 `python3 -B scripts/check_blind_sink.py`. The check confirms the source
-tree, compares live JSON with the recorded bytes, reproduces the three
-aggregate counts independently using integer arithmetic and checks the
-reference endpoint coordinates, grades and plan turns. These are
+at prediction and disclosure against the frozen commit, compares current
+JSON with the recorded bytes, reproduces the original counts independently
+and checks each first blocked section and its shortfall, the reference
+endpoint coordinates, grades and plan turns. These are
 1,728 comparisons of assumptions on **one** kitchen. They give no
 estimate of a success rate on other kitchens.
 

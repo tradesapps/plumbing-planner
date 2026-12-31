@@ -319,7 +319,7 @@ export function applyRecommended(project: Project): void {
   for (const run of project.runs) {
     if (!run.search) continue;
     const options = buildCandidates(project, run, members);
-    const winner = options.find((option) => option.recommended) ?? options[0];
+    const winner = options.find((option) => option.recommended);
     if (!winner) continue;
     run.points = winner.points.map((point) => ({ ...point }));
   }

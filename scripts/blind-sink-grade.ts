@@ -36,6 +36,7 @@ function grade(points: Vec3[]) {
     plan: b.lengthIn,
     drop: b.actualFallIn,
     surplus: b.slopeSurplusIn,
+    stop: b.gradeStop ?? null,
     budget: b.status,
     rule: hit.status,
   };
