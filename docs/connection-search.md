@@ -2,6 +2,8 @@
 
 Open `/connections.html` for two synthetic controls. Neither example uses an installation as its input. The original forecasts at `62b3e20` remain separate. Results from these controls cannot change their score.
 
+For the opt-in load-based search, see [Size controls A–C](size-controls.md) and `/sizes.html`. The examples below use the original fixed diameters.
+
 ## Try sharing a branch
 
 The 10 ft example has three free pipe ends upstream and one receiver. The two 2″ inlets have no required heading. The 4″ ends share a direction. There are no supplied junctions.
@@ -12,7 +14,7 @@ The 10 ft example has three free pipe ends upstream and one receiver. The two 2�
 
 ### What is searched
 
-`searchJunctions` in `src/forecast/junctions.ts` accepts one to five distinct inlets, a receiver and optional directed axes along flow. Positions are centerline points in inches, positive Y up. Sizes are nominal 2″, 3″ or 4″. Each possible straight through-run has to match the receiver size and respect both end directions.
+The fixed-size mode of `searchJunctions` in `src/forecast/junctions.ts` accepts one to five distinct inlets, a receiver and optional directed axes along flow. Positions are centerline points in inches, positive Y up. Sizes are nominal 1½″, 2″, 3″ or 4″. Each possible straight through-run has to match the receiver size and respect both end directions.
 
 Try each remaining source on every existing straight, recursively. Let the projection of the source onto the target line be at station t and its perpendicular separation be d. A forward 45° wye must be at station t + d. This is a 3D construction, including fall. Reject an out-of-segment placement, wrong heading, larger side inlet, missing row or insufficient space. Split the parent edge, preserving the reservations at both ends. An inserted wye creates just one new side inlet. Follow each source once to D and record it on every traversed edge. These labels describe connectivity. Pipe capacity and fixture units are outside this model.
 

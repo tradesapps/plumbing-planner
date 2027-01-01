@@ -37,6 +37,7 @@ export default defineConfig({
         "transfer.html",
         "tour.html",
         "connections.html",
+        "sizes.html",
       ],
     },
   },

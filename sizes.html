@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reach · Sizing a shared drain</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color: #173640;
+        background: #f5f5ef;
+        font:
+          16px/1.48 system-ui,
+          sans-serif;
+        --teal: #006658;
+        --navy: #173640;
+        --rule: #c6d8d4;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 1080px;
+        margin: auto;
+        padding: 30px 26px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--rule);
+        padding-bottom: 13px;
+        color: var(--teal);
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      h1,
+      h2 {
+        font:
+          600 38px/1.14 Georgia,
+          serif;
+        letter-spacing: -0.025em;
+        margin: 23px 0 10px;
+      }
+      h2 {
+        font-size: 27px;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 6px 0 14px;
+      }
+      nav {
+        display: flex;
+        gap: 9px;
+        margin: 20px 0;
+      }
+      button {
+        background: white;
+        color: var(--navy);
+        font: inherit;
+        font-weight: 650;
+        text-align: left;
+        border: 1px solid #a5bcb7;
+        border-radius: 8px;
+        cursor: pointer;
+        padding: 12px 16px;
+        flex: 1;
+      }
+      button[aria-pressed="true"] {
+        color: white;
+        background: #124c4e;
+        border-color: #124c4e;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #cb711e;
+        outline-offset: 3px;
+      }
+      button span {
+        font-weight: 400;
+        display: block;
+        font-size: 14px;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 1fr 1.08fr;
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        overflow: hidden;
+        background: white;
+      }
+      aside,
+      section {
+        padding: 23px;
+        min-width: 0;
+      }
+      aside {
+        background: #e5efeb;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        font-size: 15px;
+        cursor: pointer;
+      }
+      input {
+        accent-color: var(--teal);
+        width: 19px;
+        height: 19px;
+        vertical-align: middle;
+        margin: 0 6px 2px 0;
+      }
+      #diagram {
+        margin: 16px 0 8px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        background: #f6fbf9;
+        border-radius: 9px;
+      }
+      svg text {
+        fill: var(--navy);
+        font-weight: 650;
+        font-size: 15px;
+      }
+      #controls {
+        border-top: 1px solid #b8cec8;
+        margin-top: 16px;
+        padding-top: 16px;
+      }
+      small,
+      footer {
+        font-size: 13px;
+        color: #435e67;
+        display: block;
+      }
+      #summary {
+        background: #f0f7f4;
+        border-left: 4px solid var(--teal);
+        padding: 12px 14px;
+        margin: 0 0 16px;
+      }
+      #summary.blocked {
+        border-color: #b85d29;
+        background: #fff1e2;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        text-align: right;
+        margin: 12px 0;
+      }
+      th,
+      td {
+        padding: 8px 3px;
+        border-bottom: 1px solid #dae4e0;
+      }
+      th {
+        font-size: 12px;
+        color: #47616a;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      #load {
+        font-weight: 700;
+        color: var(--teal);
+      }
+      #fit p {
+        font-size: 15px;
+      }
+      footer {
+        margin: 16px 0 8px;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 780px) {
+        main {
+          padding: 16px 12px;
+        }
+        article {
+          grid-template-columns: 1fr;
+        }
+        aside,
+        section {
+          padding: 16px;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        h2 {
+          font-size: 24px;
+        }
+        nav {
+          gap: 5px;
+        }
+        button {
+          padding: 10px 7px;
+          font-size: 14px;
+        }
+        button span {
+          font-size: 12px;
+        }
+        header {
+          font-size: 11px;
+        }
+        th,
+        td {
+          padding: 7px 2px;
+          font-size: 12px;
+        }
+        #diagram {
+          max-width: 440px;
+          margin: auto;
+        }
+        #load {
+          margin-bottom: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span>Reach / Lane 4</span><span>Synthetic controls</span>
+      </header>
+      <h1>Where should the drain get larger?</h1>
+      <p>
+        Compare the same pipe ends one drainage fixture unit (DFU) apart. Then
+        try a wye that does both jobs.
+      </p>
+      <nav aria-label="Select a control">
+        <button data-case="A">A · 36 DFU<span>Above the limit</span></button>
+        <button data-case="B">B · 35 DFU<span>At the limit</span></button>
+        <button data-case="C">C · 2 DFU<span>Two ways to join</span></button>
+      </nav>
+      <article>
+        <aside>
+          <div id="load"></div>
+          <div id="diagram"></div>
+          <small
+            >Plan view · P and S feed outlet D. J marks the wye. I marks a
+            separate increaser when present.</small
+          >
+          <div id="controls">
+            <label id="fixedLabel"
+              ><input type="checkbox" id="fixed" />Hold the outlet to 3″</label
+            >
+            <label id="separateLabel" hidden
+              ><input type="checkbox" id="separate" />Use only constant-barrel
+              wyes</label
+            >
+            <p id="hint"></p>
+          </div>
+        </aside>
+        <section aria-live="polite">
+          <h2 id="answer"></h2>
+          <div id="summary"></div>
+          <div id="fit"></div>
+          <div id="sections"></div>
+          <small id="detail"></small>
+        </section>
+      </article>
+      <footer>
+        Each size follows the project’s horizontal DFU table. These are
+        synthetic loads with no water closets. Fittings use Charlotte ABS print
+        dimensions. The search checks pipe space and grades on straight
+        sections. Venting, fitting body interference, installation access and
+        local approval remain unverified.
+      </footer>
+    </main>
+    <script type="module" src="/src/forecast/sizes-page.ts"></script>
+  </body>
+</html>
