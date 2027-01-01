@@ -5,11 +5,12 @@ import type { Material, Nominal } from "../types";
  * PDF: https://www.charlottepipe.com/uploads/documents/technical/Plastic_Pipe_Fittings_DC-DWV609.pdf
  *
  * Letter conventions, read off the catalog figures:
- * - Quarter bend / 1/8 / 1/16 (hub×hub): A is centerline intersection to the hub face.
+ * - Quarter bend / 1/8 / 1/16 (hub×hub): A is centerline intersection to the pipe stop.
  * - Street bends: A is center to the hub face, B is center to the spigot end.
  * - Sanitary tee (part 400): A is the branch, B is each run leg (one callout).
  * - Reducing sanitary tee (part 401): A is the upper run leg, B is the branch, C is the lower run leg.
- * - Wye (part 600) and combo (part 501): A is the long run leg, B the short run leg, C the branch.
+ * - Wyes (600, 601): A spans the barrel stops, B is the downstream leg, C the branch.
+ * - These rows retain the historical name runUp for A. Use A − B upstream.
  * - Coupling (part 100): A is the stop-to-stop gap, B is overall length.
  *   Socket depth used for cut lengths is (B − A) / 2.
  *
