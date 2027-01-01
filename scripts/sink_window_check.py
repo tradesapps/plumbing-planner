@@ -48,7 +48,10 @@ for line in sys.stdin:
         continue
     bores.add(tuple(d[k] for k in ('wall','bore','error','hold')))
     assert len(d['trials'])==49
-    for target,w in d['travel'].items():
+    for target,choice in d['choices'].items():
+        w = choice['travel']
+        pairs = []
+        stable = []
         if w:
             assert 0<=w['low']<=w['high']<=3
         ticks=[]
@@ -66,6 +69,16 @@ for line in sys.stdin:
                 x=j/16
                 assert inside(band,x)==verify_bore(d,i/16,target,x)
                 counts['entry_marks']+=1
+                if inside(band,x):
+                    pair = dict(move=i/16,depth=x)
+                    pairs.append(pair)
+                    entry_error = (0,) if d['hold'] is not None else (-1/64,1/64)
+                    if all(verify_bore(d,i/16+dt,target,x+dx)
+                           for dt,dx in product((-1/64,1/64),entry_error)):
+                        stable.append(pair)
+        assert choice['pairs']==pairs and choice['stable']==stable
+        counts['pairs']+=len(pairs)
+        counts['stable']+=len(stable)
         assert (w and w['mark'])==(ticks[0] if ticks else None)
 assert len(original)==576 and len(bores)==360
 print(dict(counts))

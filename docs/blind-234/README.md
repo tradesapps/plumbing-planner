@@ -136,6 +136,13 @@ the combined paths now agree with the separate legs in every case. Passes
 drop from 812 to 476. Of the 336 removed, 290 had a rise and 46 fell
 short without rising. These are variations of one site, not field outcomes.
 
+## Try the entry heights
+
+[Sink to stack](entry.md) uses the same grade inputs to find intermediate
+entry heights. Compare an installed pipe, an adjustable entry and a
+hypothetical stud opening. This exploration happened after disclosure and
+does not change the blind score.
+
 ## Reproduction and limits
 
 From this branch with its dependencies installed, run

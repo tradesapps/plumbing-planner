@@ -6,6 +6,7 @@ export default defineConfig({
       input: [
         "index.html",
         "classic.html",
+        "entry.html",
         "wall.html",
         "study.html",
         "pair.html",

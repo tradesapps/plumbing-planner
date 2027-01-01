@@ -7,6 +7,23 @@ This follow-up after disclosure keeps the original evidence intact.
 All depths below are measured down from the old entry. All tee moves
 are measured down from the old tee.
 
+## Try it
+
+Open `/entry.html` in the experimental build or use the self-contained
+**Reach-sink-entry.html**. The left side of the drawing is the arm.
+The right side is the tee. The dark mark on the lower scale shows the
+current tee move. The shaded intervals show the moves that can accept
+an entry, potentially a different one at each move.
+
+1. **Fixed entry.** With the entry held at 3″, try the first tee mark.
+   Reset, clear **Hold entry in the search**, and try the first mark again.
+2. **Reuse a bore.** Compare **Try first mark** with **Try ±1/64″ placement**.
+   The latter finds a pair that can stand a little placement error.
+3. **Between marks.** Choose **Try continuous setting**. The model clears
+   wood with only 0.000454″ to spare at the worst reading, misses the
+   extra clearance and loses even that physical fit under placement error.
+   This is a reason to remeasure, not a field recommendation.
+
 ## Keep the tee
 
 Across the same 576 assumed sites, the fixed tee permits a 3″ entry move
@@ -45,6 +62,22 @@ It misses the preferred clearance and has very little spare space.
 A 1½″ tee move gives more fall but forces this straight too low for
 the bore, even with exact readings. Another route may work.
 
+## Can someone set it out?
+
+Reading error applies to the heights of the arm, old tee and opening.
+The separate placement test allows an additional ±1/64″ at each new
+setting independently, including the tee. Holding the entry keeps that
+one value fixed. The 0–3″ limits apply to the nominal marks.
+For each pair the solver checks all placement corners as well as all
+reading extremes. The same convexity argument below covers the interior.
+
+At exact readings, the first pair with extra clearance lowers the tee
+1″ and the entry 15/16″. Three of the seven pairs keep that clearance
+through the placement test. The first of those lowers the tee 1 1/16″
+and leaves the entry at 15/16″. With ±1/64″ reading error as well, both
+remaining full-clearance mark pairs fail the placement test. That result
+is limited to the marks. It does not exclude intermediate settings.
+
 ## How the ranges are obtained
 
 The [planner](../../src/grade.ts) propagates the highest available elevation
@@ -61,7 +94,7 @@ misalignment that axis gives the farthest edge. The center interpolates
 linearly through the stud. Checking both faces suffices by convexity.
 The sum of absolute center offset and projected radius is also convex
 in endpoint and bore readings. Its maximum over independent error intervals
-occurs at a corner. The same entry must work for all readings. Entry placement
+occurs at a corner. The same entry must work for all readings. In this step entry placement
 itself is exact. The tee move adds to its uncertain original depth.
 
 The centered stud and at least 12″ of wall run keep the change in center
@@ -85,11 +118,19 @@ Each offered mark is tested again with that actual tee setting.
 node_modules/.bin/vitest run tests/drain-grade.test.ts tests/sink-window.test.ts
 node_modules/.bin/vite-node scripts/sink-window.ts | python3 -B scripts/sink_window_check.py
 python3 -B scripts/check_blind_sink.py
+npm run build
+node scripts/package-entry.mjs /tmp/Reach-sink-entry.html
+# With dist served on port 3000 and Playwright + Chromium installed
+python3 -B scripts/sink_viewer_check.py http://localhost:3000/entry.html /tmp/Reach-sink-entry.html
 ```
 
 The independent check uses squared edge distances and separate fall
 inequalities. It covers 360 opening variants, 35,280 tee settings across
 both clearance policies, 1,728,720 entry comparisons and 2,391 boundary
-and midpoint replays. Sampling corroborates the interval math. It cannot
+and midpoint replays. The independent script also verifies 1,618 qualifying
+mark pairs and the 1,030 retaining their respective target under placement
+error. The counts include both clearance policies and repeated controls.
+Offline browser checks supply the packaged HTML in memory with the network
+disconnected. Sampling corroborates the interval math. It cannot
 validate missing site measurements, pitch in a molded fitting, socket
 insertion, structural permission, venting, code compliance or access.

@@ -195,3 +195,26 @@ export function compareMoves(s: SinkSection, target: "physical" | "full") {
   }
   return { travel, pairs, exact };
 }
+
+// Placement error is additional to survey error. The fixed entry cannot
+// move. A selected entry and tee can each be set high or low independently.
+// Convexity of all grade and aperture constraints makes the corners sufficient.
+export function toleratesSettingError(
+  s: SinkSection,
+  pair: Pair,
+  target: "physical" | "full",
+  error = 1 / 64,
+) {
+  if (!Number.isFinite(error) || error < 0)
+    throw Error("Invalid setting error");
+  if (pair.depth < s.entry.low || pair.depth > s.entry.high) return false;
+  const entryError = s.entry.low === s.entry.high ? [0] : [-error, error];
+  for (const dt of [-error, error]) {
+    for (const dx of entryError) {
+      const depth = pair.depth + dx;
+      const actual = { ...s, tee: s.tee + pair.move + dt, entry: pin(depth) };
+      if (!sinkWindow(actual)[target]) return false;
+    }
+  }
+  return true;
+}

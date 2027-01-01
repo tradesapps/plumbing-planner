@@ -3,6 +3,7 @@ import { elevationWindows } from "../src/grade";
 import { v } from "../src/geom";
 import {
   compareMoves,
+  toleratesSettingError,
   boreMargins,
   reference,
   sinkWindow,
@@ -125,4 +126,26 @@ it("finds the narrow physical window between tee marks and preserves the shortfa
   expect(trial.physical).not.toBeNull();
   expect(trial.full).toBeNull();
   expect(compareMoves(s, "full").exact).toBeNull();
+});
+it("separates setting error from survey error at both loose ends", () => {
+  const s = { ...reference, bore: 1.25 };
+  const choices = compareMoves(s, "full");
+  expect(choices.pairs).toHaveLength(7);
+  const keep = choices.pairs.filter((p) => toleratesSettingError(s, p, "full"));
+  expect(keep).toHaveLength(3);
+  expect(keep[0]).toEqual({ move: 1.0625, depth: 0.9375 });
+  const surveyed = { ...s, error: 1 / 64 };
+  expect(
+    compareMoves(surveyed, "full").pairs.filter((p) =>
+      toleratesSettingError(surveyed, p, "full"),
+    ),
+  ).toEqual([]);
+  const narrow = { ...s, error: 1 / 16 };
+  expect(
+    toleratesSettingError(
+      narrow,
+      compareMoves(narrow, "physical").exact!,
+      "physical",
+    ),
+  ).toBe(false);
 });

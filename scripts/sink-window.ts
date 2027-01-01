@@ -1,4 +1,10 @@
-import { reference, sinkWindow, teeWindow } from "../src/sink/window";
+import {
+  reference,
+  sinkWindow,
+  teeWindow,
+  compareMoves,
+  toleratesSettingError,
+} from "../src/sink/window";
 
 // The original 576 assumed sites. The editable entry spans 0–3 inches below datum.
 for (const arm of [6, 12, 18, 24])
@@ -41,14 +47,18 @@ for (const wall of [12, 24, 36])
           error,
           entry: hold === null ? reference.entry : { low: hold, high: hold },
         };
-        const travel = {
-          physical: teeWindow(s, 3, "physical"),
-          full: teeWindow(s, 3, "full"),
-        };
+        function result(target: "full" | "physical") {
+          const { travel, pairs } = compareMoves(s, target);
+          const stable = pairs.filter((pair) =>
+            toleratesSettingError(s, pair, target),
+          );
+          return { travel, pairs, stable };
+        }
+        const choices = { full: result("full"), physical: result("physical") };
         const trials = Array.from({ length: 49 }, (_, i) =>
           sinkWindow({ ...s, tee: s.tee + i / 16 }),
         );
         console.log(
-          JSON.stringify({ wall, bore, error, hold, travel, trials }),
+          JSON.stringify({ wall, bore, error, hold, choices, trials }),
         );
       }

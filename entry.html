@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reach · Sink to stack</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/sink/entry.css">
+</head>
+<body>
+<header><div><strong><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true"><path d="M1 4h9l12 16h9M1 12h5l6 8h5M16 4h5l6 8h4" fill="none" stroke="currentColor" stroke-width="3"/></svg>Reach</strong><span>SINK STUDY &nbsp; / &nbsp; 234</span></div></header>
+<main>
+<div class="intro"><h1>Sink to stack</h1><p>How far does the tee need to move?</p></div>
+<nav aria-label="Load an example"><button id="original">01 &nbsp; Fixed entry</button><button id="opening">02 &nbsp; Reuse a bore</button><button id="narrow">03 &nbsp; Between marks</button></nav>
+<div class="layout">
+<section id="drawing">
+<div class="cap"><h2>Drain profile</h2><span>SECTION &nbsp; A—A</span></div>
+<div id="diagram"></div>
+<div class="caption">Unfolded centerline · vertical scale enlarged · depths from the old entry</div>
+<div class="result" aria-live="polite"><h3 id="verdict"></h3><p id="reason"></p><p id="drift"></p></div>
+</section>
+<section class="settings">
+<div class="cap"><h2>Set the heights</h2><button class="quiet" id="reset">Reset</button></div>
+<label for="entry">Entry drop <output id="entry-val"></output></label>
+<input type="range" id="entry" min="0" max="3" step="any">
+<label class="check"><input type="checkbox" id="pin">Hold entry in the search</label>
+<label for="tee">Tee move <output id="tee-val"></output></label>
+<input type="range" id="tee" min="0" max="3" step="any">
+<p class="small">Lowering from the old tee, originally ½″ below the entry.</p>
+<div class="split"><label class="check"><input type="checkbox" id="bore">Keep the fixed stud bore</label>
+<label for="error">Reading error <select id="error"><option value="0">None</option><option value="0.015625">±1/64″</option><option value="0.03125">±1/32″</option><option value="0.0625">±1/16″</option></select></label>
+<p class="small">Independent errors at the arm, tee and bore. Placement error is tested separately.</p></div>
+</section>
+<section id="moves">
+<div class="cap"><h2>Possible tee moves</h2><span>0–3 IN</span></div>
+<p id="searchMode"></p>
+<div id="chart"></div>
+<div class="legend"><span><i></i>With allowance</span><span><i></i>Pipe alone</span><span><i></i>Current</span></div>
+<p id="range"></p><p id="available" class="small"></p>
+</section>
+<section id="options">
+<div class="cap"><h2>Try a setting</h2></div>
+<p id="count"></p>
+<button id="tape"></button><button id="continuous"></button><button id="buffer"></button>
+<p class="small" id="guide"></p>
+</section>
+</div>
+<details><summary>What this example assumes</summary>
+<p>The 12″ arm starts ½″ below the old entry. The next 24″ runs left to a tee. Each straight needs at least ¼″ of fall per foot. Both moves are limited to 0–3″ down. The chart zooms near the stud. The placement test shifts each adjustable height independently by up to 1/64″ beyond the reading error. A held entry stays exact. Values are rounded for display.</p>
+<p>The optional stud is 1½″ thick, halfway to the tee. Its level 2⅛″ bore is centered 1¼″ below the old entry. The modeled pipe has a 1.900″ outside diameter. The extra ⅛″ of diameter is a preference. Contact counts as zero clearance.</p>
+<p>These dimensions are assumptions for a follow-up to the kitchen study. The actual installation was not surveyed. No fitting seats, vent, structure approval, installation access or code compliance are established here.</p>
+</details>
+<footer>REACH &nbsp; / &nbsp; LANE 4 <span>Planning study · inches</span></footer>
+</main>
+<script type="module" src="/src/sink/entry.ts"></script>
+</body></html>
