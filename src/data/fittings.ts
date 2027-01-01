@@ -74,6 +74,7 @@ export interface FittingFamily {
     | "coupling"
     | "p-trap"
     | "cleanout"
+    | "increaser"
     | "bushing";
   /** Drainage direction changes this pattern is the usual choice for. */
   drainRoles: ("H-V" | "V-H" | "H-H" | "vent" | "trap" | "flange")[];
@@ -279,6 +280,33 @@ export const FITTINGS: FittingFamily[] = [
     },
   },
   {
+    id: "increaser",
+    name: "Pipe increaser–reducer",
+    ends: "hub × hub",
+    bendDeg: null,
+    branchDeg: null,
+    pattern: "increaser",
+    drainRoles: [],
+    rows: {
+      // DC-DWV p.13 #102. Small x large. A is overall face-to-face,
+      // N is the gap between internal stops. No change of direction.
+      "1.5x2": [
+        row("ABS", "102", 13, { overall: 2 + 3 / 32, gap: 5 / 8 }),
+        row("PVC", "102", 13, { overall: 2 + 5 / 32, gap: 17 / 32 }),
+      ],
+      "1.5x3": [row(both, "102", 13, { overall: 3 + 11 / 32, gap: 13 / 32 })],
+      "2x3": [
+        row("ABS", "102", 13, { overall: 3 + 17 / 32, gap: 1 + 1 / 8 }),
+        row("PVC", "102", 13, { overall: 3 + 5 / 32, gap: 7 / 8 }),
+      ],
+      "2x4": [
+        row("ABS", "102", 13, { overall: 4 + 1 / 16, gap: 1 + 3 / 8 }),
+        row("PVC", "102", 13, { overall: 4, gap: 1 + 3 / 8 }),
+      ],
+      "3x4": [row(both, "102", 13, { overall: 4 + 3 / 16, gap: 15 / 16 })],
+    },
+  },
+  {
     id: "wye",
     name: "Wye (45°)",
     ends: "all hub",
@@ -308,8 +336,14 @@ export const FITTINGS: FittingFamily[] = [
     pattern: "wye-reducing",
     drainRoles: ["H-V", "V-H", "H-H"],
     rows: {
-      // DC-DWV p.52, #601. Key = barrel x branch (the barrel is the
-      // same size at both ends). A spans both run stops, B is downstream.
+      // DC-DWV p.52, #601. Three terms = outlet x through inlet x side.
+      // Two terms abbreviate a constant barrel. A spans both run stops,
+      // B is downstream. A changing barrel requires a three-term row.
+      "2x1.5x1.5": [
+        row("ABS", "601", 52, { runUp: 3 + 1 / 32, runDown: 11 / 32, branch: 3 + 3 / 8 }),
+        row("PVC", "601", 52, { runUp: 3 + 1 / 2, runDown: 11 / 16, branch: 2 + 15 / 16 }),
+      ],
+      "2x1.5x2": [row(both, "601", 52, { runUp: 4 + 1 / 2, runDown: 1, branch: 3 + 7 / 16 })],
       "4x3": [
         row("PVC", "601", 52, { runUp: 6 + 5 / 8, runDown: 11 / 16, branch: 6 }),
         row("ABS", "601", 52, { runUp: 6 + 19 / 32, runDown: 1, branch: 6 }),

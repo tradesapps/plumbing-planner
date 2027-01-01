@@ -1,41 +1,25 @@
-import { PIPE_OD, sizeRow } from "../data/fittings";
+import { PIPE_OD } from "../data/fittings";
 import { add, dist, dot, len, mul, norm, segmentProximity, sub } from "../geom";
 import { conditionalDrainPath, drainPath } from "../grade";
-import { hubDepth } from "../route-fit";
+import {
+  sizes,
+  sizeTree,
+  type Edge,
+  type Link,
+  type Join,
+  type Junction,
+  type Port,
+  type Sizing,
+  type Increaser,
+} from "./junction-sizes";
+export type { Port, Size, Sizing } from "./junction-sizes";
 import type { Vec3 } from "../types";
 
-type Size = 2 | 3 | 4;
-export type Port = { id: string; point: Vec3; size: Size; axis?: Vec3 };
-type Edge = {
-  a: Vec3;
-  b: Vec3;
-  from: string;
-  to: string;
-  run: string;
-  size: Size;
-  start: number;
-  end: number;
-};
-type Join = {
-  child: string;
-  parent: string;
-  point: Vec3;
-  part: string;
-  sizes: string;
-};
 const eps = 1e-8;
-function follows(edge: Edge, axis?: Vec3) {
+function follows(edge: Link, axis?: Vec3) {
   return !axis || dist(norm(sub(edge.b, edge.a)), norm(axis)) < eps;
 }
-function splice(e: Edge, p: Port) {
-  if (p.size > e.size) return;
-  const equal = p.size === e.size;
-  const row = sizeRow(
-    equal ? "wye" : "wye-reducing",
-    equal ? String(e.size) : e.size + "x" + p.size,
-    "ABS",
-  );
-  if (!row?.runUp || !row.runDown || !row.branch) return;
+function splice(e: Link, p: Port) {
   const u = norm(sub(e.b, e.a)),
     r = sub(p.point, e.a);
   const along = dot(u, r);
@@ -51,26 +35,11 @@ function splice(e: Edge, p: Port) {
     from: p.id,
     to: id,
     run: p.id,
-    size: p.size,
-    start: 0,
-    end: row.branch + hubDepth[p.size],
   };
   if (!follows(side, p.axis)) return;
-  const edges = [
-    { ...e, b: point, to: id, end: row.runUp - row.runDown + hubDepth[e.size] },
-    { ...e, a: point, from: id, start: row.runDown + hubDepth[e.size] },
-    side,
-  ];
-  if (edges.some((k) => dist(k.a, k.b) + eps < k.start + k.end)) return;
   return {
-    edges,
-    join: {
-      child: p.id,
-      parent: e.run,
-      point,
-      part: equal ? "600" : "601",
-      sizes: [e.size, e.size, p.size].join("×"),
-    },
+    edges: [{ ...e, b: point, to: id }, { ...e, a: point, from: id }, side],
+    join: { child: p.id, parent: e.run, point },
   };
 }
 function conflict(a: Edge, b: Edge) {
@@ -91,9 +60,11 @@ function conflict(a: Edge, b: Edge) {
 function inspect(
   edges: Edge[],
   joins: Join[],
+  increasers: Increaser[],
   ports: Port[],
   out: Port,
   allowEighth: boolean,
+  inches: number,
 ) {
   const legs = [];
   for (const [i, e] of edges.entries()) {
@@ -125,18 +96,37 @@ function inspect(
   return {
     legs,
     joins,
+    increasers,
+    fittingCount: joins.length + increasers.length,
+    sizeLength: legs.reduce((n, e) => n + dist(e.a, e.b) * e.size, 0),
     yellow: legs.some((l) => l.yellow),
-    inches: legs.reduce((n, e) => n + dist(e.a, e.b), 0),
+    inches,
   };
 }
 
-/** Enumerate straight, constant-size runs with ABS 45° wyes. No offsets, reducers or fixed junctions. */
+/** Find 45° junction points from endpoints alone. Without sizing, keep
+ * the original fixed diameters. With loads, try catalog increases per link. */
 export function searchJunctions(
   ports: Port[],
   out: Port,
-  options: { trunkOnly?: boolean; allowEighth?: boolean } = {},
+  options: { trunkOnly?: boolean; allowEighth?: boolean; sizing?: Sizing } = {},
 ) {
   const all = [...ports, out];
+  const sizing = options.sizing;
+  if (
+    sizing &&
+    (ports.some(
+      (p) =>
+        !Object.hasOwn(sizing.loads, p.id) ||
+        !Number.isFinite(sizing.loads[p.id]) ||
+        sizing.loads[p.id] < 0,
+    ) ||
+      Object.keys(sizing.loads).length !== ports.length ||
+      sizing.largerOutlets?.some((n) => !sizes.includes(n) || n <= out.size))
+  )
+    throw Error(
+      "Supply each inlet load once and only larger optional outlet sizes",
+    );
   if (
     !ports.length ||
     ports.length > 5 ||
@@ -145,24 +135,47 @@ export function searchJunctions(
       (p) =>
         !p.id ||
         p.id.startsWith("@") ||
-        ![2, 3, 4].includes(p.size) ||
+        !sizes.includes(p.size) ||
         !Number.isFinite(len(p.point)) ||
         (p.axis && !(len(p.axis) > 0 && Number.isFinite(len(p.axis)))),
     )
   )
     throw Error("Expected one to five valid inlets and a distinct outlet");
-  const results = new Map<string, NonNullable<ReturnType<typeof inspect>>>();
+  const seen = new Set<string>();
+  const choices: NonNullable<ReturnType<typeof inspect>>[] = [];
   let trials = 0;
-  function visit(trunk: string, edges: Edge[], joins: Join[], left: Port[]) {
+  function visit(
+    trunk: string,
+    edges: Link[],
+    joins: Junction[],
+    left: Port[],
+  ) {
     if (!left.length) {
       const key = JSON.stringify(
         edges
           .map((e) => [e.from, e.to])
           .sort((a, b) => a[0].localeCompare(b[0])),
       );
-      if (!results.has(key)) {
-        const fit = inspect(edges, joins, ports, out, !!options.allowEighth);
-        if (fit) results.set(key, fit);
+      if (seen.has(key)) return;
+      seen.add(key);
+      // All diameter assignments on this tree have the same centerline.
+      // Summing after splitting at adapters can break ties by roundoff.
+      const inches = edges.reduce((n, e) => n + dist(e.a, e.b), 0);
+      for (const built of sizeTree(edges, joins, ports, out, sizing)) {
+        // Preserve the geometric discovery order in the public result.
+        const ordered = joins.map((j) =>
+          built.joins.find((b) => b.child === j.child)!,
+        );
+        const fit = inspect(
+          built.edges,
+          ordered,
+          built.increasers,
+          ports,
+          out,
+          !!options.allowEighth,
+          inches,
+        );
+        if (fit) choices.push(fit);
       }
       return;
     }
@@ -187,12 +200,9 @@ export function searchJunctions(
       from: p.id,
       to: out.id,
       run: p.id,
-      size: p.size,
-      start: 0,
-      end: 0,
     };
     if (
-      p.size === out.size &&
+      (sizing || p.size === out.size) &&
       dist(edge.a, edge.b) > eps &&
       follows(edge, out.axis) &&
       follows(edge, p.axis)
@@ -204,8 +214,12 @@ export function searchJunctions(
         ports.filter((q) => q !== p),
       );
   }
-  const choices = [...results.values()].sort(
-    (a, b) => Number(a.yellow) - Number(b.yellow) || a.inches - b.inches,
+  choices.sort(
+    (a, b) =>
+      Number(a.yellow) - Number(b.yellow) ||
+      a.fittingCount - b.fittingCount ||
+      a.inches - b.inches ||
+      a.sizeLength - b.sizeLength,
   );
   return { choices, trials };
 }
