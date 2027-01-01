@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Reach · Pipe connections</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f4f5ef;
+        color: #163541;
+        font:
+          16px/1.48 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1000px;
+        margin: auto;
+        padding: 32px 24px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid #bccdc8;
+        padding-bottom: 14px;
+        color: #08665f;
+        font-weight: 750;
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      h1,
+      h2 {
+        font:
+          600 36px/1.1 Georgia,
+          serif;
+        letter-spacing: -0.025em;
+        margin: 24px 0 12px;
+      }
+      h2 {
+        font-size: 26px;
+        margin: 4px 0 10px;
+      }
+      p {
+        margin: 8px 0 14px;
+      }
+      button,
+      select {
+        border: 1px solid #9db2ab;
+        background: white;
+        color: #163541;
+        font: inherit;
+        border-radius: 6px;
+        padding: 9px;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        background: #104e50;
+        border-color: #104e50;
+        color: white;
+      }
+      nav {
+        display: flex;
+        gap: 8px;
+        margin: 20px 0;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 40% 60%;
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #cfdbd7;
+      }
+      aside {
+        background: #e2efeb;
+        padding: 18px;
+      }
+      section {
+        padding: 24px;
+        min-width: 0;
+      }
+      fieldset {
+        border: none;
+        padding: 0;
+        margin: 0;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 650;
+        margin-bottom: 12px;
+      }
+      select,
+      input[type="range"] {
+        display: block;
+        width: 100%;
+        margin: 4px 0 0;
+        accent-color: #096963;
+      }
+      input[type="checkbox"] {
+        accent-color: #096963;
+        width: 18px;
+        height: 18px;
+        vertical-align: middle;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 360px;
+        margin: 8px auto;
+      }
+      svg text {
+        font-size: 13px;
+        fill: #163541;
+        font-weight: 700;
+      }
+      table {
+        width: 100%;
+        font-size: 14px;
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        padding: 7px 2px;
+        border-bottom: 1px solid #dce5e2;
+        text-align: left;
+      }
+      th {
+        font-size: 12px;
+      }
+      small,
+      footer {
+        display: block;
+        font-size: 13px;
+        color: #48626a;
+        margin-top: 14px;
+      }
+      .warn,
+      .fail,
+      .ok {
+        padding: 12px;
+        border-left: 4px solid #bc7407;
+        background: #fff0d4;
+        font-size: 15px;
+      }
+      .fail {
+        border-color: #ae462d;
+        background: #fff0e9;
+      }
+      .ok {
+        border-color: #087468;
+        background: #e2f6ed;
+      }
+      b {
+        font-weight: 700;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 730px) {
+        main {
+          padding: 18px 12px;
+        }
+        article {
+          grid-template-columns: 1fr;
+        }
+        aside,
+        section {
+          padding: 15px;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        header,
+        th {
+          font-size: 11px;
+        }
+        button {
+          font-size: 14px;
+          flex: 1;
+        }
+        svg {
+          max-height: 260px;
+        }
+        td {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span>Reach / Lane 4</span><span>Synthetic controls</span>
+      </header>
+      <h1>Where can the pipes join?</h1>
+      <p>
+        Change a pipe end or the available fall. Each change runs the search
+        again.
+      </p>
+      <nav>
+        <button id="network" aria-pressed="true">Shared branches</button
+        ><button id="return" aria-pressed="false">180° return</button>
+      </nav>
+      <article>
+        <aside>
+          <fieldset id="inlets">
+            <label
+              >Main length<select id="run">
+                <option value="120">10 ft</option>
+                <option value="72">6 ft</option>
+              </select></label
+            >
+            <label
+              >Main fall per foot<select id="grade">
+                <option value=".125">⅛″</option>
+                <option value=".25">¼″</option>
+                <option value=".1">1/10″</option>
+              </select></label
+            >
+            <label
+              ><input id="conditional" type="checkbox" checked /> Try ⅛″/ft on
+              4″ only</label
+            >
+            <label
+              ><input id="share" type="checkbox" checked /> Let the two branches
+              share a run</label
+            >
+            <label
+              ><input id="low" type="checkbox" /> Lower inlet C to ¼″ above
+              outlet</label
+            >
+          </fieldset>
+          <fieldset id="wall" hidden>
+            <label
+              >2″ uprights · <output id="span"></output> between axes<input
+                type="range"
+                min="3.5"
+                max="10"
+                value="8"
+                step=".125"
+                id="width"
+            /></label>
+            <p>
+              Travel up at the left end and down at the right. The direct line
+              misses both directions.
+            </p>
+          </fieldset>
+          <div id="plan"></div>
+        </aside>
+        <section id="result" aria-live="polite"></section>
+      </article>
+      <footer>
+        Examples use Charlotte ABS dimensions and ideal centerlines. No field
+        measurements, site obstacles, load sizing, assembly check or code
+        approval. An empty search leaves other arrangements open.
+      </footer>
+    </main>
+    <script type="module" src="/src/forecast/connections-page.ts"></script>
+  </body>
+</html>

@@ -36,6 +36,7 @@ export default defineConfig({
         "misses.html",
         "transfer.html",
         "tour.html",
+        "connections.html",
       ],
     },
   },
