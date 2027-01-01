@@ -307,6 +307,16 @@ export const FITTINGS: FittingFamily[] = [
     pattern: "wye-reducing",
     drainRoles: ["H-V", "V-H", "H-H"],
     rows: {
+      // DC-DWV p.52, #601. Key = barrel x branch (the barrel is the
+      // same size at both ends). A spans both run stops, B is downstream.
+      "4x3": [
+        row("PVC", "601", 52, { runUp: 6 + 5 / 8, runDown: 11 / 16, branch: 6 }),
+        row("ABS", "601", 52, { runUp: 6 + 19 / 32, runDown: 1, branch: 6 }),
+      ],
+      "4x2": [
+        row("PVC", "601", 52, { runUp: 4 + 31 / 32, runDown: 11 / 32, branch: 5 + 17 / 32 }),
+        row("ABS", "601", 52, { runUp: 5, runDown: 1 / 4, branch: 5 + 9 / 16 }),
+      ],
       "3x2": [
         row("PVC", "601", 52, { runUp: 5, runDown: 7 / 8, branch: 4 + 5 / 8 }),
         row("ABS", "601", 52, { runUp: 5, runDown: 13 / 16, branch: 4 + 21 / 32 }),
