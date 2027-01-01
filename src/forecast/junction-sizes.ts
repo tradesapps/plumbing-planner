@@ -8,7 +8,12 @@ export const sizes = [1.5, 2, 3, 4] as const;
 export type Size = (typeof sizes)[number];
 export type Port = { id: string; point: Vec3; size: Size; axis?: Vec3 };
 export type Link = { a: Vec3; b: Vec3; from: string; to: string; run: string };
-export type Junction = { child: string; parent: string; point: Vec3 };
+export type Junction = {
+  child: string;
+  parent: string;
+  point: Vec3;
+  tee?: boolean;
+};
 export type Edge = Link & {
   size: Size;
   start: number;
@@ -43,7 +48,11 @@ export type Increaser = {
   first: number;
   last: number;
 };
-type Assembly = { edges: Edge[]; joins: Join[]; increasers: Increaser[] };
+export type Assembly = {
+  edges: Edge[];
+  joins: Join[];
+  increasers: Increaser[];
+};
 type Tail = Assembly & { size: Size; start: number; dfu: number };
 const capacity = UPC_703_2.horizontalDfu;
 const eps = 1e-8;
@@ -77,6 +86,37 @@ const wyes = sizes.flatMap((outlet) =>
       ];
     }),
   ),
+);
+
+// #400 and #401, Charlotte pp. 36–37. In the existing #401
+// data the stored runUp, branch and runDown are A, B and C in print.
+// A is horizontal. B spans the vertical stops, C is below center. #400 repeats A below center.
+const tees = sizes.flatMap((outlet) =>
+  sizes.flatMap((side) => {
+    if (side > outlet) return [];
+    const same = side === outlet;
+    const row = sizeRow(
+      same ? "san-tee" : "san-tee-reducing",
+      same ? String(outlet) : outlet + "x" + side,
+      "ABS",
+    );
+    if (!row) return [];
+    const a = same ? row.branch! : row.runUp!;
+    const b = same ? row.run! : row.branch!;
+    const c = same ? a : row.runDown!;
+    return [
+      {
+        part: row.note.part,
+        sizes: [outlet, outlet, side].join("×"),
+        through: outlet,
+        side,
+        outlet,
+        up: b - c + hubDepth[outlet],
+        down: c + hubDepth[outlet],
+        lateral: a + hubDepth[side],
+      },
+    ];
+  }),
 );
 
 // A straight is coaxial. Split at a physical #102 only if its whole body
@@ -135,6 +175,10 @@ export function* sizeTree(
   ports: Port[],
   out: Port,
   sizing?: Sizing,
+  corner?: (
+    node: string,
+    size: Size,
+  ) => { before: number; after: number } | undefined,
 ): Generator<Assembly> {
   const outlets = [...new Set([out.size, ...(sizing?.largerOutlets ?? [])])];
   const max = Math.max(...outlets);
@@ -157,7 +201,24 @@ export function* sizeTree(
             },
           ];
     }
-    const joint = joints.get(id)!;
+    const joint = joints.get(id);
+    if (!joint) {
+      const link = links.find((e) => e.to === id)!;
+      const out: Tail[] = [];
+      for (const tail of upstream(link.from)) {
+        const turn = corner?.(id, tail.size);
+        if (!turn) continue;
+        const built = extend(link, tail, tail.size, turn.before);
+        if (built)
+          out.push({
+            ...built,
+            dfu: tail.dfu,
+            size: tail.size,
+            start: turn.after,
+          });
+      }
+      return out;
+    }
     const main = links.find((e) => e.to === id && e.run === joint.parent)!;
     const lateral = links.find((e) => e.to === id && e.run === joint.child)!;
     const left = upstream(main.from),
@@ -166,7 +227,9 @@ export function* sizeTree(
     for (const a of left)
       for (const b of right) {
         const dfu = a.dfu + b.dfu;
-        for (const { up, down, lateral: reach, ...w } of wyes) {
+        for (const { up, down, lateral: reach, ...w } of joint.tee
+          ? tees
+          : wyes) {
           if (
             w.outlet > max ||
             dfu > capacity[w.outlet] ||
