@@ -46,9 +46,13 @@ export function elevationWindows(
 ):
   | { ok: true; points: Vec3[]; windows: ElevationRange[] }
   | ({ ok: false } & GradeStop) {
+  return place(points, routingSlope(requested), allowed);
+}
+
+function place(points: Vec3[], slope: number, allowed: ElevationRange[]) {
   if (
     points.length !== allowed.length ||
-    !Number.isFinite(requested) ||
+    !Number.isFinite(slope) ||
     allowed.some(
       ({ low, high }) =>
         !Number.isFinite(low) || !Number.isFinite(high) || low > high,
@@ -59,7 +63,7 @@ export function elevationWindows(
       "Supply a finite point and an ordered elevation range at each vertex",
     );
   }
-  const slope = routingSlope(requested);
+
   const windows = allowed.map(({ low, high }) => ({ low, high }));
   const falls: number[] = [];
   for (let i = 1; i < points.length; i++) {
@@ -88,7 +92,7 @@ export function elevationWindows(
     const y = Math.min(window.high, Math.max(low, points[i].y));
     if (y !== points[i].y) placed[i] = { ...points[i], y };
   }
-  return { ok: true, points: placed, windows };
+  return { ok: true, points: placed, windows } as const;
 }
 
 /** Fixed endpoints. Only generated bends may move, and only in elevation. */
@@ -97,7 +101,29 @@ export function drainPath(
   requested: number,
   freeBends = false,
 ) {
-  const allowed = points.map(({ y }, i) =>
+  return place(points, routingSlope(requested), bounds(points, freeBends));
+}
+
+/** A second, review-only search for a 4″ UPC run. Normal budgets stay strict. */
+export function conditionalDrainPath(
+  points: Vec3[],
+  requested: number,
+  size: number,
+  profile: string,
+  freeBends = false,
+) {
+  if (
+    size !== 4 ||
+    profile !== "upc-wa" ||
+    requested > 0.25 ||
+    !(requested > 0)
+  )
+    return;
+  return place(points, 0.125, bounds(points, freeBends));
+}
+
+function bounds(points: Vec3[], freeBends: boolean) {
+  return points.map(({ y }, i) =>
     freeBends && i > 0 && i < points.length - 1
       ? {
           low: Math.min(points[0].y, points[points.length - 1].y),
@@ -105,5 +131,4 @@ export function drainPath(
         }
       : { low: y, high: y },
   );
-  return elevationWindows(points, requested, allowed);
 }

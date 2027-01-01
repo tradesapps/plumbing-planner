@@ -109,6 +109,9 @@ export interface RouteSearch {
    * Omitted searches keep the original stack behavior.
    */
   target?: Vec3;
+  /** Fixed pipe headings, in traversal order. Omit when direction is unknown. */
+  fromAxis?: Vec3;
+  targetAxis?: Vec3;
 }
 
 export type FixtureKind =
@@ -196,6 +199,9 @@ export interface RouteScore {
   score: number;
   hardFails: number;
   gradeStop?: GradeStop;
+  fitStop?: string;
+  /** Inspect only. Never used for automatic placement. */
+  caution?: string;
 }
 
 export interface RouteOption {

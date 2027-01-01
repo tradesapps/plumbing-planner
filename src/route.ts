@@ -1,7 +1,8 @@
 import { holeDiameter, layingLength, PIPE_OD, sizeRow } from "./data/fittings";
 import { lookupPrice } from "./data/prices";
 import { buildMembers, joistDepth, perpAxis, stackAt, wallCenterPerp } from "./framing";
-import { drainPath, routingSlope } from "./grade";
+import { checkRouteFit, hubDepth } from "./route-fit";
+import { conditionalDrainPath, drainPath, routingSlope } from "./grade";
 import {
   add,
   angleDeg,
@@ -134,6 +135,7 @@ export function chooseFitting(
 }
 
 export function buildOne(project: Project, spec: RunSpec): BuiltRun {
+  const explicitEnd = spec.search?.target && spec.search.targetAxis;
   const segments: Segment[] = [];
   const fittings: FittingUse[] = [];
   for (let i = 1; i < spec.points.length; i++) {
@@ -141,7 +143,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     const b = spec.points[i];
     if (dist(a, b) < 0.2) continue;
     let end = b;
-    if (i === spec.points.length - 1 && spec.id !== "stack" && onStack(project, b)) {
+    if (i === spec.points.length - 1 && spec.id !== "stack" && !explicitEnd && onStack(project, b)) {
       const approach = sub(b, a);
       const reach = len(approach);
       const stop = PIPE_OD[project.stack.size] / 2;
@@ -163,6 +165,8 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
     if (len(incoming) < 0.2 || len(outgoing) < 0.2) continue;
     const dir = dirClass(incoming, outgoing);
     const angle = angleDeg(incoming, outgoing);
+    // A reversal cannot be represented by a single catalog elbow.
+    if (angle > 90 + 1e-7 || angle < 1e-7) continue;
     const chosen = chooseFitting(project, spec, dir, angle, false);
     fittings.push({
       id: `${spec.id}-f${i}`,
@@ -178,7 +182,7 @@ export function buildOne(project: Project, spec: RunSpec): BuiltRun {
   }
   const last = spec.points[spec.points.length - 1];
   const prev = spec.points[spec.points.length - 2];
-  if (last && prev && onStack(project, last) && spec.id !== "stack") {
+  if (last && prev && !explicitEnd && onStack(project, last) && spec.id !== "stack") {
     const approach = sub(last, prev);
     const dir = dirClass(approach, { x: 0, y: -1, z: 0 });
     const fromHoriz = (Math.asin(Math.min(1, Math.abs(approach.y) / Math.max(len(approach), 1e-6))) * 180) / Math.PI;
@@ -587,11 +591,22 @@ export function evaluatePolyline(project: Project, spec: RunSpec, members: Membe
   const holes = findHoles(project, members, built.segments);
   const fails = hardFailCount(holes, built.fittings, spec.service);
   const score = scoreRoute(countJoistAndStudHoles(holes), built.fittings.length, built.lengthIn, fails);
+  if (spec.search) {
+    const target = spec.search.target ?? stackAt(project, spec.search.joinY);
+    score.fitStop = checkRouteFit(spec, project.material, target, built.fittings.filter(f => f.role === "elbow"));
+    if (score.fitStop) score.hardFails++;
+    if (spec.service === "vent" && spec.points.some((p,i) => i && p.y < spec.points[i-1].y))
+      score.caution = "Check vent use and drainage of the descending leg";
+  }
   if (spec.service === "drain") {
     const path = drainPath(spec.points, project.slopeInPerFt);
     if (!path.ok) {
-      score.gradeStop = path;
-      score.hardFails++;
+      if (conditionalDrainPath(spec.points, project.slopeInPerFt, spec.size, project.profile)?.ok) {
+        score.caution = `4″ at ≥⅛″/ft. Verify ¼″/ft is impractical and obtain local approval. Section ${path.section} misses target by ${path.shortfallIn.toFixed(3)}″.`;
+      } else {
+        score.gradeStop = path;
+        score.hardFails++;
+      }
     }
   }
   return score;
@@ -609,7 +624,9 @@ export function buildCandidates(project: Project, spec: RunSpec, members: Member
     recommended: false,
     bestScore: false,
   }));
-  const ranked = options.filter((option) => !option.score.gradeStop).sort(compareOptions);
+  const ranked = options
+    .filter((option) => !option.score.hardFails && !option.score.caution)
+    .sort(compareOptions);
   if (ranked[0]) ranked[0].recommended = true;
   const fewest = [...ranked].sort((a, b) => a.score.score - b.score.score);
   if (fewest[0]) fewest[0].bestScore = true;
@@ -661,7 +678,9 @@ function generatedPolylines(project: Project, spec: RunSpec): { id: string; labe
   const placed = items.flatMap((item) => {
     if (item.id === "manual") return [item];
     if (spec.service !== "drain") return [{ ...item, points: dedupe(item.points) }];
-    const path = drainPath(item.points, project.slopeInPerFt, true);
+    const normal = drainPath(item.points, project.slopeInPerFt, true);
+    const path = normal.ok ? normal :
+      conditionalDrainPath(item.points, project.slopeInPerFt, spec.size, project.profile, true) ?? normal;
     if (!path.ok) return [];
     return [{ ...item, points: path.points.filter((p, i) => !i || dist(p, path.points[i - 1]) > 0) }];
   });
@@ -684,10 +703,17 @@ function ventOrDrainWall(
   const over = { ...up };
   const perp = perpAxis(project.wall.along);
   if (spec.search.target) {
-    const into = { ...join, y: Math.max(join.y, up.y) };
-    over[project.wall.along] = into[project.wall.along];
-    over[perp] = into[perp];
-    return dedupe([from, up, over, into]);
+    // When the directions call for a return, lift the crossing above both
+    // terminals even if the assumed flood rim is below the work.
+    if ((spec.search.fromAxis?.y ?? 0) > 0 && (spec.search.targetAxis?.y ?? 0) < 0) {
+      const bend = sizeRow("quarter-bend", String(spec.size), project.material);
+      if (bend?.centerToEnd) {
+        const endRoom = bend.centerToEnd + hubDepth[spec.size];
+        up.y = Math.max(up.y, Math.max(from.y, join.y) + endRoom);
+      }
+    }
+    // Keep the true endpoint, even when the crossing is higher.
+    return dedupe([from, up, { ...join, y: up.y }, join]);
   }
   over[project.wall.along] = join[project.wall.along];
   over[perp] = wallCenterPerp(project.wall);

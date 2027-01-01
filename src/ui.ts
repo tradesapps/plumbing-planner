@@ -59,7 +59,7 @@ function overview(analysis: Analysis): HTMLElement {
   }
   const scores = el("div", "card");
   scores.append(heading("Route scores"));
-  scores.append(note("Holes count first, then fittings, then pipe. A route with a hard failure is ranked behind one that passes, even if it drills less."));
+  scores.append(note("Holes count first, then fittings, then pipe. Blocked routes and yellow alternatives are never applied automatically."));
   for (const comparison of analysis.comparisons) {
     scores.append(el("h3", "", comparison.name));
     const table = document.createElement("table");
@@ -70,6 +70,13 @@ function overview(analysis: Analysis): HTMLElement {
       const mark = option.recommended ? "recommended" : option.manual ? "manual" : "";
       row.innerHTML = `<td>${option.label}</td><td>${option.score.holes}</td><td>${option.score.fittings}</td><td class="${option.score.hardFails ? "fail" : "pass"}">${option.score.hardFails}</td><td>${mark}</td>`;
       body.append(row);
+      const reason = option.score.fitStop ?? (option.score.hardFails ? undefined : option.score.caution);
+      if (reason) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 5;
+        cell.className = option.score.fitStop ? "fail" : "warn";
+        cell.textContent = reason;
+      }
     }
     table.append(body);
     scores.append(table);
@@ -78,7 +85,7 @@ function overview(analysis: Analysis): HTMLElement {
 
   const slope = el("div", "card");
   slope.append(heading("Slope budget"));
-  slope.append(note(`Each straight needs at least ${formatSlope(routingSlope(analysis.project.slopeInPerFt))} for routing. Fall and need are totals. Spare is framing space.`));
+  slope.append(note(`Standard placement requires ${formatSlope(routingSlope(analysis.project.slopeInPerFt))} per straight. Yellow 4″ options require separate approval. Fall and need are totals. Spare is framing space.`));
   const slopeTable = document.createElement("table");
   slopeTable.innerHTML = "<thead><tr><th>Run</th><th>Lowest slope</th><th>Fall</th><th>Need</th><th>Spare</th></tr></thead>";
   const slopeBody = document.createElement("tbody");
