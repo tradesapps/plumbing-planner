@@ -13,6 +13,7 @@ export type Junction = {
   parent: string;
   point: Vec3;
   tee?: boolean;
+  inverted?: boolean;
 };
 export type Edge = Link & {
   size: Size;
@@ -245,12 +246,12 @@ export function* sizeTree(
           )
             continue;
           if (sizing?.integrated === false && w.through !== w.outlet) continue;
-          const first = extend(main, a, w.through, up),
+          const first = extend(main, a, w.through, joint.inverted ? down : up),
             second = extend(lateral, b, w.side, reach);
           if (!first || !second) continue;
           fits.push({
             size: w.outlet,
-            start: down,
+            start: joint.inverted ? up : down,
             dfu,
             edges: [...first.edges, ...second.edges],
             joins: [...first.joins, ...second.joins, { ...joint, ...w }],

@@ -111,6 +111,27 @@ export function lengths(dirs: Vec3[], delta: Vec3, lo: number[], hi: number[]) {
     lo.some((a, i) => a > hi[i])
   )
     return [];
+  // In a coplanar return two lengths may be free. Contract both
+  // intervals against the seats of the pivot lengths before sampling.
+  lo = lo.slice();
+  hi = hi.slice();
+  if (free.length > 1)
+    for (let pass = 0; pass < 4; pass++)
+      for (const [i, p] of piv.entries())
+        for (const j of free) {
+          const coeff = m[i][j];
+          if (Math.abs(coeff) < 1e-10) continue;
+          let low = m[i][n] - hi[p],
+            high = m[i][n] - lo[p];
+          for (const k of free)
+            if (k !== j) {
+              low -= Math.max(lo[k] * m[i][k], hi[k] * m[i][k]);
+              high -= Math.min(lo[k] * m[i][k], hi[k] * m[i][k]);
+            }
+          lo[j] = Math.max(lo[j], Math.min(low / coeff, high / coeff));
+          hi[j] = Math.min(hi[j], Math.max(low / coeff, high / coeff));
+          if (lo[j] > hi[j] + 1e-8) return [];
+        }
   const result: number[][] = [];
   const fixed = Array(n).fill(0) as number[];
   function visit(q: number) {
@@ -170,6 +191,7 @@ export function* paths(
   t: Target,
   count: 0 | 1 | 2 | 3,
   step = 15,
+  gap = 0,
 ): Generator<Path> {
   const u = p.axis && norm(p.axis),
     w = norm(t.axis),
@@ -183,6 +205,7 @@ export function* paths(
       (a) => bendInfo(p.size, a, a === 90 || p.vent).reach,
     );
     const lo = axes.map((_, j) => (reach[j - 1] ?? 0) + (reach[j] ?? 0));
+    for (let j = 1; j < turns.length; j++) lo[j] += gap;
     const hi = lo.map(() => max);
     if (host) {
       lo[lo.length - 1] += t.hostReach ?? 0;

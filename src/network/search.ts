@@ -163,6 +163,7 @@ export function solve(site: Site, opts: Options = {}): Report {
           { end: out.point, axis: out.axis! },
           n,
           step,
+          site.extraGap,
         )) {
           accept(append(seed, p, path, out.id), [p]);
           if (stats.budget) break;
@@ -196,7 +197,7 @@ export function solve(site: Site, opts: Options = {}): Report {
                 angle,
                 hostReach: p.size * 0.75,
               };
-              for (const path of paths(p, target, n, step)) {
+              for (const path of paths(p, target, n, step, site.extraGap)) {
                 accept(append(tree, p, path, out.id, host, angle === 90), [
                   ...inputs,
                   p,

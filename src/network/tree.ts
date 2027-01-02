@@ -27,15 +27,13 @@ export function append(
   }));
   const end = host ? "@" + source.id : out;
   const ids = [source.id, ...corners.map((c) => c.id), end];
-  const links = p
-    .slice(1)
-    .map((b, i) => ({
-      a: p[i],
-      b,
-      from: ids[i],
-      to: ids[i + 1],
-      run: source.id,
-    }));
+  const links = p.slice(1).map((b, i) => ({
+    a: p[i],
+    b,
+    from: ids[i],
+    to: ids[i + 1],
+    run: source.id,
+  }));
   const joints = [...tree.joints];
   if (host) {
     const point = p[p.length - 1];
@@ -43,7 +41,13 @@ export function append(
       { ...host, b: point, to: end },
       { ...host, a: point, from: end },
     );
-    joints.push({ point, parent: host.run, child: source.id, tee });
+    joints.push({
+      point,
+      parent: host.run,
+      child: source.id,
+      inverted: tee && source.vent,
+      tee,
+    });
   }
   return {
     corners: [...tree.corners, ...corners],
@@ -96,7 +100,12 @@ export function* compile(
       return;
     if (p.dfu === undefined && !p.vent)
       base.push("Loads unknown · geometry only");
-    if (p.vent) base.push("Vent walk only · confirm service, rim and drainage");
+    if (p.vent)
+      base.push(
+        p.fixture === "vent"
+          ? "Check vent tie-in and flood rim"
+          : "Vent walk only · confirm service, rim and drainage",
+      );
   }
   const last = tree.links.find((e) => e.to === site.out.id);
   if (
@@ -135,11 +144,19 @@ export function* compile(
     sizing,
     getCorner,
   )) {
+    if (built.increasers.some((i) => ports.get(i.run)?.vent)) continue;
     const warnings = base.slice(),
       conflicts: string[] = [];
     const legs = built.edges.map((e) => {
       const vent = !!ports.get(e.run)?.vent;
       const h = Math.hypot(e.b.x - e.a.x, e.b.z - e.a.z);
+      if (
+        vent &&
+        ports.get(e.run)?.fixture === "vent" &&
+        (!drainPath([e.b, e.a], 0.25).ok ||
+          (h > 1e-7 && e.a.y < (site.rim ?? 36) + 6))
+      )
+        conflicts.push("Vent cannot drain back above the rim");
       if (!vent && !drainPath([e.a, e.b], 0.25).ok) {
         if (
           site.allowEighth &&
@@ -184,6 +201,13 @@ export function* compile(
         part: fitting(c, size, ports.get(c.run)!, falls(c)).part,
       };
     });
+    for (const b of bends) {
+      if (b.part === "304" && b.run !== "Stack") {
+        const d = dir(input(b.id, b.run));
+        if (!vertical(d) && !vertical(dir(output(b.id))))
+          warnings.push("Verify long sweep on horizontal turn");
+      }
+    }
     const length = legs.reduce((t, e) => t + dist(e.a, e.b), 0);
     const pieces = bends.length + built.increasers.length + built.joins.length;
     yield {
@@ -197,6 +221,14 @@ export function* compile(
       conflicts,
       bores: [],
       shells: [],
+      strokes: [],
+      cutLength: legs.reduce(
+        (n, l) =>
+          n +
+          l.exposed +
+          hubDepth[l.size] * ((l.start > 0 ? 1 : 0) + (l.end > 0 ? 1 : 0)),
+        0,
+      ),
       space: Math.min(...legs.map((l) => l.exposed)),
     };
   }

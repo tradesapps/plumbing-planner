@@ -27,6 +27,9 @@ export type Site = {
     wall: number;
     allowBores: boolean;
   };
+  rim?: number;
+  studBores?: boolean;
+  extraGap?: number;
   allowEighth?: boolean;
   extraOutlets?: Size[];
 };
@@ -58,6 +61,13 @@ export type Result = Assembly & {
   conflicts: string[];
   bores: Bore[];
   shells: Shell[];
+  strokes: {
+    node: string;
+    travel: number;
+    direction: Vec3;
+    blocked: string[];
+  }[];
+  cutLength: number;
   length: number;
   pieces: number;
   space: number;

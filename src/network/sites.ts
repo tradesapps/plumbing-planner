@@ -18,3 +18,47 @@ export function collector(): Site {
     wood: [],
   };
 }
+
+export function offset(shift = 0.25): Site {
+  const axis = v(0, -1, 0);
+  return {
+    sources: [{ point: v(0, 12, 0), size: 1.5, id: "In", axis, dfu: 1 }],
+    out: { point: v(shift, 0, 0), id: "Exit", axis, size: 1.5 },
+    extraGap: 0.25,
+    wood: [],
+  };
+}
+export function obstruction(): Site {
+  const s = collector();
+  s.wood.push({
+    kind: "blocking",
+    id: "Pad",
+    min: v(30, 0, 23),
+    max: v(34, 9, 27),
+  });
+  return s;
+}
+
+export function crossing(size: 1.5 | 2 | 3 = 2): Site {
+  const a = v(6, -4.5, 24),
+    b = v(50, -4.5 - 44 / 48, 24),
+    axis = sub(b, a);
+  return {
+    sources: [{ point: a, axis, id: "Up", size, dfu: 1 }],
+    out: { point: b, id: "Down", axis, size },
+    floor: {
+      top: -0.75,
+      bottom: -10,
+      width: 64,
+      depth: 48,
+      wall: 3.5,
+      allowBores: true,
+    },
+    wood: [16, 32, 48].map((x) => ({
+      kind: "joist",
+      id: "J" + x,
+      min: v(x - 0.75, -10, 0),
+      max: v(x + 0.75, -0.75, 48),
+    })),
+  };
+}
