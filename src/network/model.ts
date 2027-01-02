@@ -27,6 +27,7 @@ export type Site = {
     wall: number;
     allowBores: boolean;
   };
+  nominalPitch?: boolean;
   rim?: number;
   studBores?: boolean;
   extraGap?: number;

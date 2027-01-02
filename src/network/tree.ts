@@ -65,6 +65,11 @@ function fitting(c: Corner, size: Size, p: Endpoint, down = false) {
       after: tee.branch! + hubDepth[size],
     };
   }
+  if (p.vent && c.angle === 90 && size < 4) {
+    const row = sizeRow("vent-ell", String(size), "ABS")!;
+    const reach = row.centerToEnd! + hubDepth[size];
+    return { part: row.note.part, before: reach, after: reach };
+  }
   const bend = bendInfo(size, c.angle, down || p.vent);
   return { part: bend.part, before: bend.reach, after: bend.reach };
 }
@@ -119,7 +124,7 @@ export function* compile(
       b = dir(output(c.id));
     const error = Math.abs(angleDeg(a, b) - c.angle);
     if (error > 1e-5) {
-      if (!site.floor || error > 1.194) return;
+      if (!(site.floor || site.nominalPitch) || error > 1.194) return;
       base.push("Nominal turn only · check actual port angles");
     }
   }
@@ -131,7 +136,7 @@ export function* compile(
     if (j.tee && (!vertical(run) || run.y > 0)) return;
     const err = Math.abs(angleDeg(lateral, run) - (j.tee ? 90 : 45));
     if (err > 1e-5) {
-      if (!site.floor || err > 1.194) return;
+      if (!(site.floor || site.nominalPitch) || err > 1.194) return;
       base.push("Nominal junction angle · verify socket pitch");
     }
     if (ports.get(j.parent)?.vent) return;

@@ -1,3 +1,4 @@
+import { bounds } from "./bounds";
 import { len } from "../geom";
 import { paths, vertical, unit } from "./geometry";
 import type { Endpoint, Options, Report, Result, Site, Tree } from "./model";
@@ -125,7 +126,13 @@ export function solve(site: Site, opts: Options = {}): Report {
     let good = false;
     for (const r of compile(site, tree, inputs)) {
       stats.assemblies++;
-      if (r.conflicts.length) continue;
+      if (r.conflicts.length) {
+        if (inputs.length === sources.length) {
+          screen(site, r);
+          retain(report.rejected, r);
+        }
+        continue;
+      }
       screen(site, r);
       if (!best || compare(r, best) < 0) best = r;
       if (inputs.length === sources.length) {
@@ -164,6 +171,7 @@ export function solve(site: Site, opts: Options = {}): Report {
           n,
           step,
           site.extraGap,
+          site.nominalPitch,
         )) {
           accept(append(seed, p, path, out.id), [p]);
           if (stats.budget) break;
@@ -178,12 +186,23 @@ export function solve(site: Site, opts: Options = {}): Report {
     const states = shortlist(pool, beam);
     stats.pruned += pool.length - states.length;
     pool = [];
-    for (const n of [0, 1, 2] as const) {
+    const cap = Math.ceil(
+      stats.paths + (work - stats.paths) / (sources.length - level),
+    );
+    pathsAtLevel: for (const n of [0, 1, 2] as const) {
       if (n > turns || stats.budget) break;
       for (const { tree, inputs } of states) {
         if (stats.budget) break;
         for (const p of sources) {
           if (inputs.includes(p) || stats.budget) continue;
+          if (
+            !p.axis &&
+            n > 0 &&
+            report.solutions.some((r) => !r.warnings.length && !r.bends.length)
+          ) {
+            stats.pruned++;
+            continue;
+          }
           for (const host of tree.links) {
             if (stats.budget || sources.find((s) => s.id === host.run)?.vent)
               continue;
@@ -197,7 +216,18 @@ export function solve(site: Site, opts: Options = {}): Report {
                 angle,
                 hostReach: p.size * 0.75,
               };
-              for (const path of paths(p, target, n, step, site.extraGap)) {
+              for (const path of paths(
+                p,
+                target,
+                n,
+                step,
+                site.extraGap,
+                site.nominalPitch,
+              )) {
+                if (stats.paths >= cap && level + 1 < sources.length) {
+                  stats.pruned++;
+                  break pathsAtLevel;
+                }
                 accept(append(tree, p, path, out.id, host, angle === 90), [
                   ...inputs,
                   p,
@@ -211,6 +241,7 @@ export function solve(site: Site, opts: Options = {}): Report {
     }
   }
   stats.orders = orders.size;
+  bounds(site, report);
   if (report.solutions.length) delete report.partial;
   if (!report.solutions.length)
     report.notes.push(

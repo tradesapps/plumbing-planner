@@ -192,17 +192,23 @@ export function* paths(
   count: 0 | 1 | 2 | 3,
   step = 15,
   gap = 0,
+  nominal = false,
 ): Generator<Path> {
   const u = p.axis && norm(p.axis),
     w = norm(t.axis),
     host = t.host;
   const delta = sub(t.end, p.point);
   const max = 2 * len(delta) + 100 + (host ? dist(host.a, host.b) : 0);
-  const join = t.angle ?? 45;
+  const pitch = Math.atan(1 / 48) / rad;
+  const join =
+    t.angle === 90 && nominal && !p.vent ? 90 - pitch : (t.angle ?? 45);
   function* chain(axes: Vec3[], turns: Angle[]) {
     if (!p.vent && axes.some((q) => q.y > 1e-9)) return;
-    const reach = turns.map(
-      (a) => bendInfo(p.size, a, a === 90 || p.vent).reach,
+    const reach = turns.map((a) =>
+      p.vent && a === 90 && p.size < 4
+        ? sizeRow("vent-ell", String(p.size), "ABS")!.centerToEnd! +
+          hubDepth[p.size]
+        : bendInfo(p.size, a, a === 90 || p.vent).reach,
     );
     const lo = axes.map((_, j) => (reach[j - 1] ?? 0) + (reach[j] ?? 0));
     for (let j = 1; j < turns.length; j++) lo[j] += gap;
@@ -237,14 +243,45 @@ export function* paths(
     } else if (!u || along(u, w)) yield* chain([w], []);
     return;
   }
-  if (!u) return;
+  if (!u) {
+    // No prescribed heading. At each trial station use the terminal
+    // plane and the last direction to recover an exact first turn.
+    if (count !== 1) return;
+    for (const last of host
+      ? around(w, join, Math.max(step, 30), delta)
+      : [w]) {
+      const stations = host ? [0.125, 0.25, 0.5, 0.75, 0.875] : [0];
+      for (const f of stations) {
+        const target = host ? at(delta, w, dist(host.a, host.b) * f) : delta;
+        const transverse = at(target, last, -dot(target, last));
+        if (len(transverse) < 1e-8) continue;
+        for (const a of angles) {
+          const first = add(
+            mul(last, Math.cos(a * rad)),
+            mul(norm(transverse), Math.sin(a * rad)),
+          );
+          yield* chain([first, last], [a]);
+        }
+      }
+    }
+    return;
+  }
   if (count === 1) {
     if (host) {
       for (const a of angles)
-        for (const b of intersect(u, w, a, join, delta))
+        for (const b of intersect(
+          u,
+          w,
+          nominal && vertical(u) && a === 90 && !p.vent ? a - pitch : a,
+          join,
+          delta,
+        ))
           yield* chain([u, b], [a]);
     } else {
-      const a = angles.find((a) => Math.abs(angleDeg(u, w) - a) < 1e-6);
+      const a = angles.find(
+        (a) =>
+          Math.abs(angleDeg(u, w) - a) < (nominal && a === 90 ? 1.194 : 1e-6),
+      );
       if (a) yield* chain([u, w], [a]);
     }
   } else if (count === 2) {
