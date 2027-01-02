@@ -38,6 +38,7 @@ export default defineConfig({
         "tour.html",
         "connections.html",
         "sizes.html",
+        "network.html",
       ],
     },
   },

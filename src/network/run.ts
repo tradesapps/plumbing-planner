@@ -62,6 +62,6 @@ export const samples = {
   offset: () => run("offset", offset()),
   pair: () => run("pair", offset(2)),
   joists: () => run("joists", crossing(), { maxBends: 0 }),
-  limit: () => run("limit", offset(), { work: 1 }),
+  limit: () => run("limit", collector(), { maxBends: 0, work: 1 }),
 };
 export type Sample = keyof typeof samples;
