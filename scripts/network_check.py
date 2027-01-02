@@ -102,6 +102,12 @@ def verify(site,q,full):
         a,b=verify_corner('@@'+i['from'],i['run'],0)
         close(math.dist(xyz(i['point']),xyz(a['b'])),0)
         reach[(a['from'],'end')]=reach[(b['from'],'start')]=ADAPT[(a['size'],b['size'])]/2
+    if 'Upper' in (l['to'] for l in legs):
+        top=site['ventOut']
+        assert 'Vent' in outgoing
+        close(math.dist(xyz(outgoing['Vent']['b']),xyz(top['point'])),0)
+        close(angle(xyz(top['axis']),direction(outgoing['Vent'])),0)
+        assert outgoing['Vent']['size']==top['size']
     loads=Counter()
     visited=set()
     for p in site['sources']:

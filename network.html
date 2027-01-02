@@ -647,10 +647,18 @@
               <option value="no">None</option>
             </select></label
           >
-          <button class="action" id="solve" type="submit">Find routes</button
+          <label
+            >Vent target<select id="outlet">
+              <option value="stack">Stack</option>
+              <option value="upper">Above lav</option>
+            </select></label
+          ><button class="action" id="solve" type="submit">Find routes</button
           ><button id="resetLayout" type="button">Reset</button>
         </div>
-        <div id="pending" hidden role="status">Showing previous inputs. Choose Find routes to update.</div><small id="datum"
+        <div id="pending" hidden role="status">
+          Showing previous inputs. Choose Find routes to update.
+        </div>
+        <small id="datum"
           >112 × 96″ room. X from left, Z from front. Lav station from left on
           front or rear, from front on left. Stack at (40, 1.75). Stud pitch
           16″. First joist at X = 4″.</small

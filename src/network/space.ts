@@ -189,7 +189,11 @@ export function screen(site: Site, r: Result) {
     });
     if (r.legs.some((l) => l.vent && dist(l.a, up) < eps)) {
       r.cutLength += hubDepth[1.5];
-      yellow.add("Confirm vent loop closure and wet vent eligibility");
+      yellow.add(
+        site.ventOut
+          ? "Check wet vent eligibility and independent upper terminal"
+          : "Confirm vent loop closure and wet vent eligibility",
+      );
     } else yellow.add("Trap tee vent remains open");
   }
   const links = (s: Item) =>

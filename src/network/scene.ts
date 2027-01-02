@@ -210,7 +210,11 @@ export function viewport(frame: HTMLElement, pick: (ref: Handle) => void) {
   ) {
     flush();
     box = new T.Box3();
-    const endpoints: Site["sources"] = [...site.sources, site.out];
+    const endpoints: Site["sources"] = [
+      ...site.sources,
+      site.out,
+      ...(site.ventOut ? [{ ...site.ventOut, vent: true }] : []),
+    ];
     const points = [
       ...endpoints.map((p) => p.point),
       ...(r?.legs.flatMap((l) => [l.a, l.b]) ?? []),
@@ -350,7 +354,8 @@ export function viewport(frame: HTMLElement, pick: (ref: Handle) => void) {
             );
           }
         }
-        if (d > 24 && l.vent && l.from === "Vent") label(at(l.a, u, d / 2), "Vent", "vent");
+        if (d > 24 && l.vent && l.from === "Vent")
+          label(at(l.a, u, d / 2), "Vent", "vent");
       }
       for (const [i, o] of r.bends.entries())
         if (o.trap) {

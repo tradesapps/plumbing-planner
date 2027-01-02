@@ -29,6 +29,7 @@ export type Site = {
   };
   nominalPitch?: boolean;
   rim?: number;
+  ventOut?: Port;
   studBores?: boolean;
   extraGap?: number;
   allowEighth?: boolean;

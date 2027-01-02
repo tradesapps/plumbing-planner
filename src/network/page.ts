@@ -1,3 +1,4 @@
+import { staging, shortage } from "./feed";
 import { viewport } from "./scene";
 import { samples, run, type Packet, type Sample } from "./run";
 import { bathroom, customRoom } from "./bath";
@@ -121,7 +122,7 @@ const group = (k: string) =>
     } as Record<string, string>
   )[k] ??
   k;
-const tabs = ["Sections", "Fittings", "Bores", "Terminals"] as const;
+const tabs = ["Sections", "Fittings", "Bores", "Feed", "Terminals"] as const;
 type Tab = (typeof tabs)[number];
 let packet: Packet,
   code = "",
@@ -171,18 +172,35 @@ function options(
 }
 const editor = $("editor") as HTMLFormElement;
 function solveInput() {
-  const values = ["wall", "origin", "wcX", "wcZ", "station", "drill"].map(
-    (k) => ($(k) as HTMLInputElement).value,
-  );
-  const [k, phase, x, z, lav, bore] = values;
+  const values = [
+    "wall",
+    "origin",
+    "wcX",
+    "wcZ",
+    "station",
+    "drill",
+    "outlet",
+  ].map((k) => ($(k) as HTMLInputElement).value);
+  const [k, phase, x, z, lav, bore, destination] = values;
   return load("design", values.join("/"), () =>
     run(
       "design",
-      customRoom(k as Variant, +phase, +x, +z, +lav, bore === "yes"),
+      customRoom(
+        k as Variant,
+        +phase,
+        +x,
+        +z,
+        +lav,
+        bore === "yes",
+        destination === "upper",
+      ),
     ),
   );
 }
-editor.oninput=()=>{$("pending").hidden=false;($("save") as HTMLButtonElement).disabled=true}
+editor.oninput = () => {
+  $("pending").hidden = false;
+  ($("save") as HTMLButtonElement).disabled = true;
+};
 editor.onsubmit = (e) => {
   e.preventDefault();
   solveInput();
@@ -272,7 +290,7 @@ function settings() {
 }
 async function load(id: string, variant = "", custom?: () => Packet) {
   const seq = ++runId;
-  $("pending").hidden=true
+  $("pending").hidden = true;
   code = id;
   if (!custom) settings();
   $("src").textContent =
@@ -467,6 +485,10 @@ function show(index: number, reset = false) {
   if (state === "rejected" && r.solutions.length)
     story =
       "The highlighted trial fails the model. Select a connected option to see what changes.";
+  if (site.ventOut && q && q.legs.some((l) => l.to === site.ventOut!.id)) {
+    story =
+      "A separate plumb vent can end 60″ above the floor at the assumed upper connection. This changes the available endpoints. Confirm it exists and can continue.";
+  }
   if (code === "collector" && q && state === "candidate")
     story = q.joins.some((j) => j.parent !== "A")
       ? "B and C share a branch. Compare separate wyes, then put a pad in the shorter path. Length is a proxy for cost."
@@ -526,6 +548,23 @@ function show(index: number, reset = false) {
     view.scrollTop +=
       sel.getBoundingClientRect().top - view.getBoundingClientRect().top - 50;
   const issues = [...(q?.warnings ?? []), ...r.notes];
+  const feed = q ? staging(site, q) : [];
+  const tight = feed.filter((m) => shortage(m) > 1e-6);
+  if (tight.length)
+    issues.unshift(
+      tight.length +
+        " of " +
+        feed.length +
+        " cuts need another feed method. See Feed for clear lengths.",
+    );
+  else if (feed.length)
+    issues.unshift(
+      "Straight feed clears framing for " +
+        feed.length +
+        " cut(s). Check assembly order.",
+    );
+  if (site.ventOut && q && !q.legs.some((l) => l.to === site.ventOut!.id))
+    issues.unshift("Separate vent terminal is unconnected");
   $("cautions").innerHTML =
     '<div class="k">Check before use</div>' +
     (q?.conflicts ?? [])
@@ -657,6 +696,29 @@ function data(t: Tab) {
         ]);
       }
     }
+  } else if (t === "Feed") {
+    headers = [
+      "Section",
+      "Members",
+      "Cut",
+      "From start",
+      "From end",
+      "Extra needed",
+      "Stops",
+    ];
+    if (q)
+      for (const f of staging(site, q)) {
+        const l = q.legs[f.leg];
+        rows.push([
+          l.from + " → " + l.to,
+          f.openings.join(", "),
+          inch(f.cut),
+          inch(f.fromStart),
+          inch(f.fromEnd),
+          shortage(f) > 1e-6 ? inch(shortage(f)) : "Clear",
+          f.startStop + " / " + f.endStop,
+        ]);
+      }
   } else if (t === "Bores") {
     headers = [
       "Member",
@@ -675,11 +737,19 @@ function data(t: Tab) {
       ]);
   } else {
     headers = ["Terminal", "Service", "X / Y / Z", "Size", "Direction", "DFU"];
-    for (const p of [...site.sources, site.out]) {
+    for (const p of [
+      ...site.sources,
+      site.out,
+      ...(site.ventOut ? [site.ventOut] : []),
+    ]) {
       const s = site.sources.find((s) => s.id === p.id);
       rows.push([
         p.id,
-        s ? (s.fixture ?? (s.vent ? "Vent trial" : "Drain")) : "Receiver",
+        s
+          ? (s.fixture ?? (s.vent ? "Vent trial" : "Drain"))
+          : p.id === site.ventOut?.id
+            ? "Vent boundary"
+            : "Receiver",
         point(p.point),
         inch(p.size),
         p.axis ? point(p.axis) : "Free",
@@ -729,7 +799,13 @@ function chooseRow(t: Tab, index: number) {
   ))
     row.onclick = () => chooseRow(t, +row.dataset.index!);
   ($("focus") as HTMLButtonElement).disabled = index < 0;
-  scene.select(index < 0 ? undefined : { tab: t, index });
+  scene.select(
+    index < 0
+      ? undefined
+      : t === "Feed"
+        ? { tab: "Sections", index: staging(packet.site, q!)[index].leg }
+        : { tab: t, index },
+  );
   let head = "Select a pipe or a schedule row",
     body = q
       ? "Shortest exposed section " +
@@ -738,6 +814,11 @@ function chooseRow(t: Tab, index: number) {
         inch(q.cutLength) +
         ". Excludes terminal allowances."
       : "Use Terminals to inspect the required endpoints.";
+  if (t === "Feed") {
+    head = "Straight feed before fittings";
+    body =
+      "Checks whether a whole loose cut can slide along its axis through the bores from either side. Room edges are closed. Open framing, splices or another sequence may help.";
+  }
   if (index >= 0 && rows[index]) {
     head = rows[index][0];
     body = rows[index]
@@ -791,7 +872,14 @@ $("save").onclick = () => {
   const blob = new Blob(
     [
       JSON.stringify(
-        { case: code, selected: choices[choice], ...packet },
+        {
+          case: code,
+          selected: choices[choice],
+          feed: choices[choice].r
+            ? staging(packet.site, choices[choice].r!)
+            : [],
+          ...packet,
+        },
         null,
         2,
       ),

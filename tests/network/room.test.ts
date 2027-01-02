@@ -122,3 +122,21 @@ it("design finds competing floor and wall topologies and respects a drilling hol
       .every((l) => l.bores.every((o) => !o.wood.startsWith("J"))),
   ).toBe(true);
 }, 45000);
+
+it("checks loose pipe entry separately from final fit and local seating", async () => {
+  const { staging, shortage } = await import("../../src/network/feed");
+  const { samples } = await import("../../src/network/run");
+  const { site, result } = samples.upper();
+  const q = result.solutions[0];
+  expect(q.pieces).toBe(7);
+  expect(q.bores.length).toBe(1);
+  expect(q.legs.find((l) => l.to === "Upper")!.b).toEqual(site.ventOut!.point);
+  expect(q.strokes.every((s) => s.blocked.length === 0)).toBe(true);
+  const free = staging(site, q);
+  expect(free.length).toBe(1);
+  expect(free[0].cut).toBeCloseTo(13.12869, 4);
+  expect(shortage(free[0])).toBe(0);
+  const through = samples.joists();
+  const blocked = staging(through.site, through.result.solutions[0]);
+  expect(shortage(blocked[0])).toBeGreaterThan(28);
+}, 20000);

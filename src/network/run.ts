@@ -54,7 +54,7 @@ export function run(id: string, site: Site, options: Options = {}): Packet {
   return { id, site, options, result };
 }
 export function challenge(step: number) {
-  return run("tight", structuredClone(tight) as Site, {
+  return run(step === 2 ? "refine" : "tight", structuredClone(tight) as Site, {
     step,
     maxBends: 2,
     beam: 16,
@@ -62,6 +62,7 @@ export function challenge(step: number) {
   });
 }
 export const samples = {
+  upper: () => run("upper", customRoom("opposite", 8, 40, 24, 64, true, true)),
   design: () => run("design", customRoom("opposite", 8, 40, 24, 64, true)),
   tight: () => challenge(15),
   refine: () => challenge(2),

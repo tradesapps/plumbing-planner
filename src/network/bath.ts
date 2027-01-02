@@ -255,6 +255,7 @@ function attach(
 }
 
 function* vents(site: Site, tree: Tree, stack: Endpoint) {
+  if (site.ventOut) return;
   const tee = tree.corners.find((c) => c.trap);
   if (!tee) return;
   const start = ventFace(tee.at);
@@ -310,6 +311,50 @@ export function fitRoom(site: Site): Report {
     let accepted = false;
     for (const q of compile(site, tree, inputs)) {
       r.stats.assemblies++;
+      const tee = q.bends.find((b) => b.trap);
+      const high = site.ventOut;
+      if (high && tee && inputs.length === 3) {
+        const a = ventFace(tee.at),
+          b = high.point;
+        if (
+          span(a, b) < 1e-7 &&
+          high.size === tee.size &&
+          b.y > a.y &&
+          b.y >= (site.rim ?? 36) + 6 &&
+          high.axis &&
+          high.axis.y > 0 &&
+          high.axis.x === 0 &&
+          high.axis.z === 0
+        ) {
+          const length = dist(a, b);
+          const link = {
+            a,
+            b,
+            from: "Vent",
+            to: high.id,
+            run: "Vent",
+            size: high.size,
+            start: 0,
+            end: 0,
+            dfu: 0,
+          };
+          q.edges.push(link);
+          q.legs.push({
+            ...link,
+            grade: null,
+            vent: true,
+            feeds: [],
+            exposed: length,
+          });
+          q.length += length;
+          q.cutLength += length;
+          q.space = Math.min(q.space, length);
+          q.order += " · Vent→" + high.id;
+          q.warnings.push(
+            "Confirm the separate vent destination and its continuation",
+          );
+        }
+      }
       screen(site, q);
       if (!q.conflicts.length) {
         accepted = true;
@@ -435,6 +480,7 @@ export function customRoom(
   wcZ: number,
   lavStation: number,
   bores: boolean,
+  overhead = false,
 ) {
   const s = bathroom(k, sidePhase);
   const wc = s.sources[1],
@@ -444,5 +490,14 @@ export function customRoom(
   if (k === "side") lav.point.z = lavStation;
   else lav.point.x = lavStation;
   s.floor!.allowBores = bores;
+  if (overhead) {
+    const f = s.floor!,
+      w = f.wall / 2;
+    const point =
+      k === "side"
+        ? v(w, 60, lavStation)
+        : v(lavStation, 60, k === "swap" ? w : f.depth - w);
+    s.ventOut = { id: "Upper", point, axis: v(0, 1, 0), size: 1.5 };
+  }
   return s;
 }
