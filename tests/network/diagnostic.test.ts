@@ -61,3 +61,18 @@ it("finds an opposed pair only with room to seat the vent hub, separately flags 
   s.nominalPitch = false;
   expect(solve(s, { maxBends: 1 }).solutions.length).toBe(0);
 });
+
+it("resolves a known miss by search resolution alone", async () => {
+  const { challenge } = await import("../../src/network/run");
+  const a = challenge(15),
+    b = challenge(2);
+  expect(a.site).toEqual(b.site);
+  expect(a.result.blocked.length).toBe(0);
+  expect(a.result.solutions.length).toBe(0);
+  expect(a.result.partial).toBeDefined();
+  expect(b.result.solutions[0].bends.map((e) => e.part)).toEqual([
+    "324",
+    "324",
+  ]);
+  expect(b.result.stats.budget).toBe(true);
+}, 20000);

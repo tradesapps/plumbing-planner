@@ -1,6 +1,6 @@
 import { viewport } from "./scene";
 import { samples, run, type Packet, type Sample } from "./run";
-import { bathroom } from "./bath";
+import { bathroom, customRoom } from "./bath";
 import { collector, obstruction, offset, crossing } from "./sites";
 import { dist } from "../geom";
 import { hubDepth } from "../route-fit";
@@ -14,6 +14,12 @@ const extras: Record<string, Extra> =
   (window as Window & { localEvidence?: Record<string, Extra> })
     .localEvidence ?? {};
 const info: Record<string, Intro> = {
+  design: {
+    name: "Design",
+    title: "From fixtures to a shared drain",
+    story:
+      "Choose fixture locations, then compare the paths to one vertical stack.",
+  },
   side: {
     name: "Side wall",
     title: "One stack, two fixtures",
@@ -74,6 +80,18 @@ const info: Record<string, Intro> = {
     story:
       "This is the four-inlet problem with a one-path budget. Restore the budget to see the routes the first pass skipped.",
   },
+  tight: {
+    name: "Missed route",
+    title: "Can a tighter search recover it?",
+    story:
+      "With a 15° roll step the search connects only two inlets. Switch to 2° to try the same terminals and work budget.",
+  },
+  refine: {
+    name: "Missed route",
+    title: "Same endpoints, smaller angular steps",
+    story:
+      "Two 22½° bends now join A into the main. The 15° pass missed a real solution. The finer pass still has a work limit.",
+  },
   ...extras,
 };
 const $ = (id: string) => document.getElementById(id)!;
@@ -81,6 +99,7 @@ const num = (x: number) => String(+x.toFixed(3));
 const inch = (x: number) => num(x) + "″";
 const point = (p: Vec3) => [p.x, p.y, p.z].map(num).join(" / ");
 const names = [
+  "design",
   "side",
   "swap",
   "opposite",
@@ -88,15 +107,18 @@ const names = [
   "offset",
   "joists",
   "limit",
+  "tight",
   ...Object.keys(extras).filter((k) => extras[k].group === k),
 ];
 const group = (k: string) =>
   extras[k]?.group ??
   (
-    { phase: "opposite", post: "collector", pair: "offset" } as Record<
-      string,
-      string
-    >
+    {
+      refine: "tight",
+      phase: "opposite",
+      post: "collector",
+      pair: "offset",
+    } as Record<string, string>
   )[k] ??
   k;
 const tabs = ["Sections", "Fittings", "Bores", "Terminals"] as const;
@@ -147,7 +169,31 @@ function options(
   box.appendChild(menu);
   $("settings").appendChild(box);
 }
+const editor = $("editor") as HTMLFormElement;
+function solveInput() {
+  const values = ["wall", "origin", "wcX", "wcZ", "station", "drill"].map(
+    (k) => ($(k) as HTMLInputElement).value,
+  );
+  const [k, phase, x, z, lav, bore] = values;
+  return load("design", values.join("/"), () =>
+    run(
+      "design",
+      customRoom(k as Variant, +phase, +x, +z, +lav, bore === "yes"),
+    ),
+  );
+}
+editor.oninput=()=>{$("pending").hidden=false;($("save") as HTMLButtonElement).disabled=true}
+editor.onsubmit = (e) => {
+  e.preventDefault();
+  solveInput();
+};
+$("resetLayout").onclick = () => {
+  editor.reset();
+  load("design");
+};
 function settings() {
+  editor.hidden = code !== "design";
+  if (!editor.hidden) editor.reset();
   const base = group(code);
   $("cases").replaceChildren();
   $("settings").replaceChildren();
@@ -161,6 +207,14 @@ function settings() {
       keys.map((k) => extras[k].head),
       keys.indexOf(code),
       (i) => load(keys[i]),
+    );
+  } else if (base === "tight") {
+    options(
+      "Roll step",
+      "resolution",
+      ["15°", "2°"],
+      code === "refine" ? 1 : 0,
+      (i) => load(i ? "refine" : "tight"),
     );
   } else if (base === "opposite") {
     options(
@@ -218,6 +272,7 @@ function settings() {
 }
 async function load(id: string, variant = "", custom?: () => Packet) {
   const seq = ++runId;
+  $("pending").hidden=true
   code = id;
   if (!custom) settings();
   $("src").textContent =
@@ -263,13 +318,25 @@ async function load(id: string, variant = "", custom?: () => Packet) {
       choices.push({ r: q, title: "Rejected trial", state: "rejected" });
     if (!choices.length)
       choices.push({ title: "Terminals only", state: "open" });
+    if (code === "design")
+      choices.sort((a, b) => {
+        const rank = (c: Item) =>
+          c.state !== "candidate"
+            ? 1000
+            : c.r!.warnings.includes("Trap tee vent remains open")
+              ? 500
+              : c.r!.strokes.some((s) => s.blocked.length)
+                ? 200 + c.r!.pieces
+                : c.r!.pieces;
+        return rank(a) - rank(b);
+      });
     const first =
       group(id) === "opposite" && !r.solutions.length
         ? choices.findIndex((c) => c.state === "rejected")
         : 0;
     tab = "Sections";
     show(Math.max(first, 0), true);
-    ($("save") as HTMLButtonElement).disabled = false;
+    ($("save") as HTMLButtonElement).disabled = !$("pending").hidden;
     $("wait").hidden = true;
   } catch (e) {
     $("wait").textContent = "Could not display this case. " + String(e);
@@ -277,6 +344,19 @@ async function load(id: string, variant = "", custom?: () => Packet) {
   }
 }
 function labelFor(q: Result, i: number) {
+  if (code === "design") {
+    const branch = q.joins.some((j) => j.parent === "WC");
+    return (
+      (q.warnings.includes("Trap tee vent remains open")
+        ? "Drain only"
+        : branch
+          ? "Floor wye"
+          : "Wall route") +
+      " · " +
+      q.pieces +
+      " parts"
+    );
+  }
   if (group(code) === "collector")
     return (
       (q.joins.some((j) => j.parent !== "A") ? "Shared" : "Separate") +
@@ -331,6 +411,34 @@ function show(index: number, reset = false) {
         : connected.length + " of " + total + " inlets connected" + closed;
   if (state === "rejected" && blocked) verdict = "Excluded under stated limits";
   let story = info[code].story;
+  if (code === "design") {
+    const branch = q?.joins.some((j) => j.parent === "WC");
+    const other = choices.find(
+      (c) =>
+        c.state === "candidate" &&
+        !c.r?.warnings.includes("Trap tee vent remains open") &&
+        c.r?.joins.some((j) => j.parent === "WC") !== branch,
+    );
+    if (open)
+      story =
+        "No complete route passed the selected menu. Check unconnected terminals and framing. A different fitting or connection order could change the result.";
+    else if (other?.r && q) {
+      const count = Math.abs(q.pieces - other.r.pieces),
+        delta = Math.abs(q.length - other.r.length);
+      story =
+        (branch
+          ? "A wye joins the lavatory to the closet drain. Check the joist bore."
+          : "This layout keeps the lavatory drain above the joists.") +
+        " The two options differ by " +
+        count +
+        " fittings and " +
+        inch(delta) +
+        " of centerline.";
+    } else
+      story = branch
+        ? "A reducing wye lets the lavatory share the closet drain. Confirm the wet vent arrangement and any proposed bores."
+        : "The lavatory connects at the stack. Confirm stud holes, venting and clearance at the corners.";
+  }
   if (!r.solutions.length && code === "side")
     story =
       "The selected bore policy removes all of the wall routes on this menu. The joist and vent constraints remain active.";
@@ -447,7 +555,7 @@ function show(index: number, reset = false) {
         " turns on the first run and up to " +
         Math.min(packet.options.maxBends ?? 3, 2) +
         " on incoming branches. Loads are horizontal DFU screens. Missing loads leave sizing unverified.") +
-    "</p><p>Cases rank conflicts, cautions, fittings, bores and centerline. The room view prioritizes a connected vent. Shaded shells add ¼″ radially to pipe radius at hubs. Seating checks move one fitting toward its outlet, with downstream parts present. Hand access and complete assembly sequence remain untested.</p>";
+    "</p><p>Design puts connected vents and clear individual strokes first, then counts fittings. Other cases rank conflicts, cautions, fittings, bores and centerline. The room view prioritizes a connected vent. Shaded shells add ¼″ radially to pipe radius at hubs. Seating checks move one fitting toward its outlet, with downstream parts present. Hand access and complete assembly sequence remain untested.</p>";
   chooseRow(q ? tab : "Terminals", -1);
 }
 function data(t: Tab) {
@@ -620,6 +728,7 @@ function chooseRow(t: Tab, index: number) {
     document.querySelectorAll<HTMLTableRowElement>("tr[data-index]"),
   ))
     row.onclick = () => chooseRow(t, +row.dataset.index!);
+  ($("focus") as HTMLButtonElement).disabled = index < 0;
   scene.select(index < 0 ? undefined : { tab: t, index });
   let head = "Select a pipe or a schedule row",
     body = q
@@ -673,6 +782,7 @@ for (const b of Array.from(
       a.setAttribute("aria-pressed", String(a === b));
     scene.fit(b.dataset.view!);
   };
+$("focus").onclick = () => scene.focus();
 const check = (id: string) => ($(id) as HTMLInputElement).checked;
 for (const name of ["frame", "names", "bodies"])
   $(name).onchange = () =>
@@ -694,4 +804,4 @@ $("save").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 };
-load(preset(new URLSearchParams(location.search).get("case") ?? "side"));
+load(preset(new URLSearchParams(location.search).get("case") ?? "design"));

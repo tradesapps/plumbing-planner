@@ -35,11 +35,21 @@ with sync_playwright() as pw:
         def change(selector,i,*words):
             page.select_option('#'+selector,str(i))
             ready(*words)
-        ready("2 of 2","Conditional layout","Drain + vent","12")
+        ready("2 of 2","Conditional layout","Floor wye · 11","Wall route · 13","81.29")
+        choose("Bores","J52","2.057")
+        page.select_option("#drill","no")
+        page.click('#solve')
+        ready("2 of 2","Wall route · 13")
+        assert "Floor wye" not in page.inner_text('#choices')
+        page.fill("#wcX","64")
+        page.click("#solve")
+        ready("J52","Excluded under stated limits")
+        choose("side","2 of 2","Conditional layout","Drain + vent","12")
         choose("Fittings","#331","#401","Clear in trial")
         assert page.locator('#table tbody tr').count()==11
         page.click('tr[data-index="0"] button')
         assert '#304' in page.inner_text('#inspect')
+        page.click('#focus')
         for v in ['plan','side','front','orbit']:page.click('[data-view='+v+']')
         for toggle in ['frame','names','bodies']:
             page.click('#'+toggle)
@@ -64,6 +74,8 @@ with sync_playwright() as pw:
         change('spread',2,'Two elbows')
         choose('joists','drift')
         change('diameter',2,'Rejected trial','overlaps')
+        choose('tight','15° roll step','Partial network')
+        change('resolution',1,'3 of 3','Two 22½° bends')
         choose('limit','work budget reached' if page.locator('details[open]').count() else 'Restore search budget')
         choose('restore','35.829')
         if local and page.locator('[data-key=soil]').count():

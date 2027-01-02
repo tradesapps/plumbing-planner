@@ -1,5 +1,6 @@
+import tight from "./tight.json";
 import { v } from "../geom";
-import { fitRoom, bathroom } from "./bath";
+import { fitRoom, bathroom, customRoom } from "./bath";
 import { solve } from "./search";
 import { collector, crossing, obstruction, offset } from "./sites";
 import type { Report, Site, Options, Wood } from "./model";
@@ -52,7 +53,18 @@ export function run(id: string, site: Site, options: Options = {}): Packet {
     : solve(site, options);
   return { id, site, options, result };
 }
+export function challenge(step: number) {
+  return run("tight", structuredClone(tight) as Site, {
+    step,
+    maxBends: 2,
+    beam: 16,
+    work: 3000,
+  });
+}
 export const samples = {
+  design: () => run("design", customRoom("opposite", 8, 40, 24, 64, true)),
+  tight: () => challenge(15),
+  refine: () => challenge(2),
   side: () => run("side", bathroom("side")),
   swap: () => run("swap", bathroom("swap")),
   opposite: () => run("opposite", bathroom("opposite")),

@@ -338,6 +338,11 @@ export function fitRoom(site: Site): Report {
         site.out.id,
       );
       if (!main || !submit(main, [stack, wc])) continue;
+      for (const branch of lateralTrees(site, main, wc, lav)) {
+        if (!submit(branch, site.sources)) continue;
+        for (const { graph, dry } of vents(site, branch, stack))
+          submit(graph, [...site.sources, dry]);
+      }
       for (const { path, trap } of options) {
         const tree = attach(main, lav, path, stack, site.out.id, trap);
         if (tree) {
@@ -375,4 +380,69 @@ export function fitRoom(site: Site): Report {
     "Synthetic 16″ centers · assumed stack, stud phase, nonbearing stud bores and open corners. Confirm chase, floor penetrations and vent route.",
   );
   return r;
+}
+
+// On a long closet leg the arriving fixture can meet a reducing wye
+// before the closet tee. Work backwards from candidate stations, deriving
+// every cut elevation from the actual host instead of a separate datum.
+function* lateralTrees(site: Site, main: Tree, wc: Endpoint, lav: Endpoint) {
+  const host = main.links.find((e) => e.run === wc.id && e.to === "@" + wc.id);
+  if (!host || host.a.x !== host.b.x || host.a.z <= host.b.z) return;
+  const toward = host.b.z - host.a.z;
+  // 3″ #304, #601 3×3×1½ and #400. The actual sizes, stops and
+  // clearances will still be re-evaluated in compile().
+  const high = host.a.z - (5.5 + 5.1875) / Math.hypot(1, 1 / 48);
+  const low = host.b.z + (2 + 4.53125) / Math.hypot(1, 1 / 48);
+  if (high < low) return;
+  const stations = [(low + high) / 2, low, high];
+  for (const arm of arms(site, lav.point)) {
+    const a = arm.at(-1)!;
+    if (Math.abs(a.x - host.a.x) < 8) continue;
+    for (const z of stations) {
+      const x = host.a.x;
+      const join = v(
+        x,
+        host.a.y + ((z - host.a.z) / toward) * (host.b.y - host.a.y),
+        z,
+      );
+      for (const trim of [5.5, 7, 9]) {
+        const first = v(x + Math.sign(a.x - x) * trim, 0, z + trim);
+        const pivot = v(a.x, 0, first.z);
+        if (span(a, pivot) < 8 || span(first, pivot) < 5) continue;
+        const path = [join, first, pivot, a];
+        const projected = pitch(path, 0)
+          .map((p) => v(p.x, join.y - p.y, p.z))
+          .reverse();
+        if (projected[0].y + 3.437 > site.floor!.top + 1e-7) continue;
+        yield append(
+          main,
+          lav,
+          fromPoints([...arm, ...projected]),
+          site.out.id,
+          host,
+          false,
+          arm.length - 2,
+        );
+      }
+    }
+  }
+}
+
+export function customRoom(
+  k: Variant,
+  sidePhase: number,
+  wcX: number,
+  wcZ: number,
+  lavStation: number,
+  bores: boolean,
+) {
+  const s = bathroom(k, sidePhase);
+  const wc = s.sources[1],
+    lav = s.sources[2];
+  wc.point.x = wcX;
+  wc.point.z = wcZ;
+  if (k === "side") lav.point.z = lavStation;
+  else lav.point.x = lavStation;
+  s.floor!.allowBores = bores;
+  return s;
 }

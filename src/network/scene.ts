@@ -350,7 +350,7 @@ export function viewport(frame: HTMLElement, pick: (ref: Handle) => void) {
             );
           }
         }
-        if (d > 24 && l.vent) label(at(l.a, u, d / 2), "Vent", "vent");
+        if (d > 24 && l.vent && l.from === "Vent") label(at(l.a, u, d / 2), "Vent", "vent");
       }
       for (const [i, o] of r.bends.entries())
         if (o.trap) {
@@ -400,10 +400,27 @@ export function viewport(frame: HTMLElement, pick: (ref: Handle) => void) {
     }
     paint();
   }
+  function focus() {
+    if (!selected) return;
+    const subset = new T.Box3();
+    for (const t of targets) {
+      if (
+        t.userData.ref.tab === selected.tab &&
+        t.userData.ref.index === selected.index
+      )
+        subset.expandByObject(t);
+    }
+    if (subset.isEmpty()) return;
+    const full = box;
+    box = subset.expandByScalar(4);
+    fit();
+    box = full;
+  }
   shells.visible = false;
   return {
     show,
     fit,
+    focus,
     select,
     visible: (showWood: boolean, showNames: boolean, showShells: boolean) => {
       members.visible = showWood;

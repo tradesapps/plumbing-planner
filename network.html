@@ -521,6 +521,59 @@
           max-width: 100%;
         }
       }
+      #editor {
+        margin: 0 0 14px;
+        padding: 12px 15px;
+        background: white;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+      }
+      #editor[hidden] {
+        display: none;
+      }
+      #editor label {
+        font-size: 12px;
+        color: #4b646c;
+        display: grid;
+        gap: 3px;
+      }
+      #editor input,
+      #editor select {
+        max-width: 130px;
+        color: #142f39;
+        padding: 6px 9px;
+        font-size: 14px;
+      }
+      #editor input {
+        width: 86px;
+        cursor: text;
+      }
+      #editor .row {
+        align-items: end;
+        gap: 12px;
+      }
+      #editor small {
+        display: block;
+        margin-top: 9px;
+      }
+      #editor button {
+        font-size: 14px;
+      }
+      #editor [aria-invalid="true"] {
+        border-color: #a43d24;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      @media (max-width: 600px) {
+        #editor .row {
+          gap: 7px;
+        }
+        #editor input {
+          width: 72px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -539,6 +592,70 @@
         </div>
         <div class="row" id="settings"></div>
       </div>
+      <form id="editor" hidden>
+        <div class="row">
+          <label
+            >Vanity wall<select id="wall">
+              <option value="opposite">Opposite</option>
+              <option value="side">Left</option>
+              <option value="swap">Front</option>
+            </select></label
+          >
+          <label
+            >Lav station (in)<input
+              type="number"
+              id="station"
+              min="20"
+              max="76"
+              value="64"
+              step="0.25"
+              required
+          /></label>
+          <label
+            >WC X (in)<input
+              type="number"
+              id="wcX"
+              min="8"
+              max="104"
+              value="40"
+              step="0.25"
+              required
+          /></label>
+          <label
+            >WC Z (in)<input
+              type="number"
+              id="wcZ"
+              min="12"
+              max="42"
+              value="24"
+              step="0.25"
+              required
+          /></label>
+          <label
+            >First side stud (in)<input
+              type="number"
+              id="origin"
+              min="5"
+              max="16"
+              value="8"
+              step="0.25"
+              required
+          /></label>
+          <label
+            >Joist bores<select id="drill">
+              <option value="yes">≤2″ pipe</option>
+              <option value="no">None</option>
+            </select></label
+          >
+          <button class="action" id="solve" type="submit">Find routes</button
+          ><button id="resetLayout" type="button">Reset</button>
+        </div>
+        <div id="pending" hidden role="status">Showing previous inputs. Choose Find routes to update.</div><small id="datum"
+          >112 × 96″ room. X from left, Z from front. Lav station from left on
+          front or rear, from front on left. Stack at (40, 1.75). Stud pitch
+          16″. First joist at X = 4″.</small
+        >
+      </form>
       <div class="layout">
         <section class="panel">
           <div class="bar">
@@ -546,7 +663,8 @@
               <button data-view="orbit" aria-pressed="true">3D</button
               ><button data-view="plan">Plan</button
               ><button data-view="side">Side</button
-              ><button data-view="front">Front</button>
+              ><button data-view="front">Front</button
+              ><button id="focus" disabled>Focus</button>
             </div>
             <div class="row">
               <label><input type="checkbox" id="frame" checked />Framing</label

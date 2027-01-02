@@ -90,3 +90,35 @@ it("a different stud phase changes a miss without an impossibility claim", () =>
   expect(a.rejected[0].conflicts.join()).toContain("92");
   expect(b.solutions[0].legs.some((l) => l.vent)).toBe(true);
 }, 30000);
+
+it("design finds competing floor and wall topologies and respects a drilling hold", async () => {
+  const { customRoom } = await import("../../src/network/bath");
+  const s = customRoom("opposite", 8, 40, 24, 64, true);
+  const complete = (q: ReturnType<typeof fitRoom>["solutions"][number]) =>
+    q.legs.some((l) => l.run === "Vent");
+  const r = fitRoom(s).solutions.filter(complete);
+  const wall = r.find((q) =>
+    q.joins.some((j) => j.child === "Lav" && j.parent === "Stack"),
+  )!;
+  const floor = r.find((q) =>
+    q.joins.some((j) => j.child === "Lav" && j.parent === "WC"),
+  )!;
+  expect(floor.pieces).toBe(11);
+  expect(wall.pieces).toBe(13);
+  expect(wall.length - floor.length).toBeCloseTo(81.2896, 3);
+  expect(floor.bores.find((o) => o.wood === "J52")!.diameter).toBeCloseTo(
+    2.05666,
+    4,
+  );
+  expect(floor.legs.find((l) => l.from === "@Lav")!.feeds.sort()).toEqual([
+    "Lav",
+    "WC",
+  ]);
+  expect(floor.legs.find((l) => l.from === "@Lav")!.dfu).toBe(4);
+  s.floor!.allowBores = false;
+  expect(
+    fitRoom(s)
+      .solutions.filter(complete)
+      .every((l) => l.bores.every((o) => !o.wood.startsWith("J"))),
+  ).toBe(true);
+}, 45000);
